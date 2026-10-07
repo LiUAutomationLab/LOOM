@@ -1,0 +1,43 @@
+MT ProfileProjector {
+  naturalLanguage {
+    summary "Projects a closed profile onto a supplied target surface.";
+    concepts {
+      Geometry.ClosedProfile;
+      Geometry.Surface;
+    }
+  }
+
+  configuration {
+    parameter ProjectionDirection direction default NormalToProfile;
+  }
+
+  geometryObjects {
+    module Geometry.Interfaces.ProfilePlaneInterface source;
+    module Geometry.Interfaces.SurfaceInterface target;
+    module Geometry.Interfaces.ProfilePlaneInterface resultInterface;
+    require interface source.contract as sourcePort cardinality [1, 1];
+    require interface target.contract as targetPort cardinality [1, 1];
+    expose interface resultInterface.contract as projectedProfilePort cardinality [0, 64];
+    output ClosedProfile projectedProfile {
+      requires {
+        sourcePort;
+        targetPort;
+      }
+      realization auto;
+    }
+  }
+  geometryMethods {
+    operation projectProfile;
+    arguments {
+      profile = source.contract.profile;
+      sourcePlane = source.contract.plane;
+      targetSurface = target.contract.surface;
+      direction = configuration.direction;
+    }
+    bindings {
+      resultInterface.contract.profile = projectedProfile;
+      resultInterface.contract.plane = fittedPlane(projectedProfile);
+    }
+  }
+}
+

@@ -1,0 +1,473 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { Box, Code2, RefreshCw, RotateCcw, X } from 'lucide-react';
+import { api } from './model.js';
+import { geometrySelection } from './geometrySelection.js';
+function coordinateValue(value) {
+  if (Array.isArray(value) && value.length >= 3) {
+    return [Number(value[0]) || 0, Number(value[1]) || 0, Number(value[2]) || 0];
+  }
+  if (value && typeof value === 'object') {
+    return [Number(value.x ?? value.X ?? 0) || 0, Number(value.y ?? value.Y ?? 0) || 0, Number(value.z ?? value.Z ?? 0) || 0];
+  }
+  return null;
+}
+function collectPoints(geometry) {
+  const points = new Map();
+  (geometry?.geometry_objects || []).forEach(item => {
+    if (item.type !== 'Point') return;
+    const coordinates = coordinateValue(item.coordinates);
+    if (coordinates) points.set(item.id, {
+      id: item.id,
+      label: item.label || item.id,
+      coordinates
+    });
+  });
+  (geometry?.wireframe?.points || []).forEach(item => {
+    const coordinates = coordinateValue(item.coordinates);
+    if (coordinates) points.set(item.id, {
+      id: item.id,
+      label: item.label || item.id,
+      coordinates
+    });
+  });
+  return points;
+}
+function lineRelations(geometry) {
+  const endpoints = new Map();
+  (geometry?.geometry_relations || []).forEach(relation => {
+    if (!['StartPoint', 'EndPoint'].includes(relation.predicate)) return;
+    const current = endpoints.get(relation.subject_id) || {};
+    endpoints.set(relation.subject_id, {
+      ...current,
+      [relation.predicate === 'StartPoint' ? 'start' : 'end']: relation.object_id
+    });
+  });
+  return endpoints;
+}
+function geometrySegments(geometry) {
+  const points = collectPoints(geometry);
+  const segments = [];
+  (geometry?.wireframe?.edges || []).forEach(edge => {
+    if (!points.has(edge.source) || !points.has(edge.target)) return;
+    segments.push({
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      from: points.get(edge.source).coordinates,
+      to: points.get(edge.target).coordinates,
+      basis: 'Geometry wireframe'
+    });
+  });
+  if (segments.length) return {
+    points,
+    segments
+  };
+  const endpoints = lineRelations(geometry);
+  (geometry?.geometry_objects || []).forEach(item => {
+    if (item.type !== 'Line') return;
+    const pair = endpoints.get(item.id);
+    if (!pair || !points.has(pair.start) || !points.has(pair.end)) return;
+    segments.push({
+      id: item.id,
+      source: pair.start,
+      target: pair.end,
+      from: points.get(pair.start).coordinates,
+      to: points.get(pair.end).coordinates,
+      basis: 'Geometry relations'
+    });
+  });
+  return {
+    points,
+    segments
+  };
+}
+function toThreePoint([x, y, z]) {
+  return new THREE.Vector3(x, z, -y);
+}
+function boundsForSegments(segments) {
+  const box = new THREE.Box3();
+  segments.forEach(segment => {
+    box.expandByPoint(toThreePoint(segment.from));
+    box.expandByPoint(toThreePoint(segment.to));
+  });
+  if (box.isEmpty()) box.expandByPoint(new THREE.Vector3(0, 0, 0));
+  return box;
+}
+function ThreeScene({
+  renderData,
+  selectionInfo = {},
+  selectedObjectId,
+  onObjectSelect
+}) {
+  const containerRef = useRef(null);
+  const [error, setError] = useState('');
+  const [hover, setHover] = useState(null);
+  const current = useRef({}),
+    repaint = useRef(null);
+  current.current = {
+    selectionInfo,
+    selectedObjectId,
+    onObjectSelect
+  };
+  useEffect(() => {
+    repaint.current?.();
+  }, [selectedObjectId, selectionInfo]);
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return undefined;
+    container.innerHTML = '';
+    setError('');
+    setHover(null);
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true
+      });
+    } catch (exc) {
+      setError(exc.message || 'WebGL is unavailable.');
+      return undefined;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setClearColor(0xf7f9f9, 1);
+    container.appendChild(renderer.domElement);
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf7f9f9);
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 10000);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    const light = new THREE.HemisphereLight(0xffffff, 0xd7dde1, 1.8);
+    scene.add(light);
+    const segments = renderData.segments || [];
+    const box = boundsForSegments(segments);
+    if (!segments.length) box.makeEmpty();
+    renderData.points.forEach(point => box.expandByPoint(toThreePoint(point.coordinates)));
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const radius = Math.max(size.x, size.y, size.z, 1);
+    const grid = new THREE.GridHelper(Math.max(radius * 1.8, 4), 12, 0xcbd3d6, 0xe2e7e8);
+    grid.position.set(center.x, Math.min(0, box.min.y), center.z);
+    scene.add(grid);
+    const axes = new THREE.AxesHelper(Math.max(radius * 0.35, 0.75));
+    axes.position.copy(center);
+    scene.add(axes);
+    const linePositions = [];
+    segments.forEach(segment => {
+      const from = toThreePoint(segment.from);
+      const to = toThreePoint(segment.to);
+      linePositions.push(from.x, from.y, from.z, to.x, to.y, to.z);
+    });
+    const lineGeometry = new THREE.BufferGeometry();
+    lineGeometry.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
+    const lines = new THREE.LineSegments(lineGeometry, new THREE.LineBasicMaterial({
+      color: 0x18765c,
+      linewidth: 2
+    }));
+    scene.add(lines);
+    const pointMaterial = new THREE.MeshBasicMaterial({
+      color: 0x18765c
+    });
+    const pointGeometry = new THREE.SphereGeometry(Math.max(radius * 0.008, 0.025), 10, 8);
+    const markers = new Map();
+    renderData.points.forEach(point => {
+      const marker = new THREE.Mesh(pointGeometry, pointMaterial);
+      marker.position.copy(toThreePoint(point.coordinates));
+      marker.userData.objectId = point.id;
+      markers.set(point.id, marker);
+      scene.add(marker);
+    });
+    const hoverMaterial = new THREE.MeshBasicMaterial({
+      color: 0xb87920
+    });
+    const selectedMaterial = new THREE.MeshBasicMaterial({
+      color: 0xc44363
+    });
+    const overlays = [0xb87920, 0xc44363].map(color => {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(Math.max(6, segments.length * 6)), 3));
+      geometry.setDrawRange(0, 0);
+      const overlay = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
+        color,
+        depthTest: false
+      }));
+      overlay.renderOrder = 2;
+      overlay.frustumCulled = false;
+      scene.add(overlay);
+      return overlay;
+    });
+    let hoveredId = null,
+      pointerStart = null;
+    const highlight = () => {
+      const groups = [hoveredId, current.current.selectedObjectId].map(id => {
+        const ids = new Set(current.current.selectionInfo[id]?.hoverObjectIds || (id ? [id] : []));
+        const highlighted = segments.filter(segment => ids.has(segment.id));
+        highlighted.forEach(segment => {
+          ids.add(segment.source);
+          ids.add(segment.target);
+        });
+        return {
+          ids,
+          highlighted
+        };
+      });
+      markers.forEach((marker, id) => {
+        marker.material = groups[1].ids.has(id) ? selectedMaterial : groups[0].ids.has(id) ? hoverMaterial : pointMaterial;
+      });
+      groups.forEach(({
+        highlighted
+      }, index) => {
+        const geometry = overlays[index].geometry,
+          positions = geometry.attributes.position;
+        geometry.setDrawRange(0, highlighted.length * 2);
+        highlighted.forEach((segment, edge) => {
+          [segment.from, segment.to].forEach((point, vertex) => {
+            const value = toThreePoint(point);
+            positions.setXYZ(edge * 2 + vertex, value.x, value.y, value.z);
+          });
+        });
+        positions.needsUpdate = true;
+      });
+    };
+    repaint.current = highlight;
+    highlight();
+    const raycaster = new THREE.Raycaster(),
+      pointer = new THREE.Vector2();
+    const pick = event => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) return null;
+      pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1);
+      raycaster.params.Line.threshold = camera.position.distanceTo(controls.target) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 16 / rect.height;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects([...markers.values(), lines], false);
+      const marker = hits.find(hit => hit.object.userData.objectId);
+      if (marker) return marker.object.userData.objectId;
+      const line = hits.find(hit => hit.object === lines);
+      return line ? segments[Math.floor(line.index / 2)]?.id : null;
+    };
+    const move = event => {
+      hoveredId = event.buttons ? null : pick(event);
+      const rect = renderer.domElement.getBoundingClientRect(),
+        hit = current.current.selectionInfo[hoveredId];
+      const info = current.current.selectionInfo[hit?.hoverInstanceId] || hit;
+      setHover(info ? {
+        ...info,
+        hit,
+        x: Math.max(8, Math.min(event.clientX - rect.left + 14, rect.width - 250)),
+        y: Math.max(8, Math.min(event.clientY - rect.top + 14, rect.height - 160))
+      } : null);
+      renderer.domElement.style.cursor = event.buttons ? 'grabbing' : hoveredId ? 'pointer' : 'grab';
+      highlight();
+    };
+    const down = event => {
+      if (event.button === 0) pointerStart = [event.clientX, event.clientY];
+    };
+    const up = event => {
+      if (event.button === 0 && pointerStart && Math.hypot(event.clientX - pointerStart[0], event.clientY - pointerStart[1]) < 5) current.current.onObjectSelect?.(pick(event));
+      pointerStart = null;
+    };
+    const leave = () => {
+      hoveredId = null;
+      setHover(null);
+      highlight();
+    };
+    renderer.domElement.addEventListener('pointermove', move);
+    renderer.domElement.addEventListener('pointerdown', down);
+    renderer.domElement.addEventListener('pointerup', up);
+    renderer.domElement.addEventListener('pointerleave', leave);
+    controls.target.copy(center);
+    camera.position.set(center.x + radius * 1.4, center.y + radius * 0.9, center.z + radius * 1.65);
+    camera.near = Math.max(radius / 1000, 0.01);
+    camera.far = Math.max(radius * 20, 100);
+    camera.updateProjectionMatrix();
+    controls.update();
+    const resize = () => {
+      const width = Math.max(container.clientWidth, 1);
+      const height = Math.max(container.clientHeight, 1);
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(container);
+    resize();
+    let frame = 0;
+    const animate = () => {
+      controls.update();
+      renderer.render(scene, camera);
+      frame = window.requestAnimationFrame(animate);
+    };
+    animate();
+    return () => {
+      renderer.domElement.removeEventListener('pointermove', move);
+      renderer.domElement.removeEventListener('pointerdown', down);
+      renderer.domElement.removeEventListener('pointerup', up);
+      renderer.domElement.removeEventListener('pointerleave', leave);
+      repaint.current = null;
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+      controls.dispose();
+      const resources = new Set([pointMaterial, hoverMaterial, selectedMaterial]);
+      scene.traverse(object => {
+        if (object.geometry) resources.add(object.geometry);
+        (Array.isArray(object.material) ? object.material : [object.material]).filter(Boolean).forEach(material => resources.add(material));
+      });
+      resources.forEach(resource => resource.dispose());
+      renderer.dispose();
+      renderer.forceContextLoss();
+      container.innerHTML = '';
+    };
+  }, [renderData]);
+  return <div className="three-scene-shell">
+      <div className="three-scene" ref={containerRef} data-selected-object-id={selectedObjectId || ''} data-selected-instance-id={selectionInfo[selectedObjectId]?.hoverInstanceId || selectedObjectId || ''} />
+      {hover && <div className="three-object-tooltip" data-object-id={hover.hit.id} data-instance-id={hover.id} data-highlighted-object-ids={hover.hit.hoverObjectIds.join(',')} style={{
+      left: hover.x,
+      top: hover.y
+    }}>
+        <strong>{hover.label}</strong><code>{hover.id}</code><small>{hover.method || hover.type}</small>
+        {hover.id !== hover.hit.id && <small className="three-tooltip-member">{hover.hit.label}<br />{hover.hit.method || hover.hit.type}</small>}
+      </div>}
+      {error && <div className="three-empty">{error}</div>}
+    </div>;
+}
+export function WireframePreview({
+  wireframe
+}) {
+  const renderData = useMemo(() => geometrySegments({
+    wireframe
+  }), [wireframe]);
+  return renderData.points.size ? <ThreeScene renderData={renderData} /> : <div className="three-empty"><Box size={24} /><strong>No point-line realization</strong></div>;
+}
+export default function ThreeWireframe({
+  designId,
+  geometryScope,
+  componentId,
+  geometry,
+  geometryRevision,
+  recipePreview,
+  onParameterChange,
+  onReset,
+  onSave,
+  saving,
+  dockHeader,
+  rightPanelContent,
+  libraryPreviewPath = '',
+  librarySource = '',
+  catalog,
+  selectedObjectId,
+  onObjectSelect,
+  onShowSource,
+  previewGeometry = false,
+  editingLocked = false
+}) {
+  const [evaluated, setEvaluated] = useState(null);
+  const [loadingRecipe, setLoadingRecipe] = useState(false);
+  const [message, setMessage] = useState('');
+  const route = '/api/library/evaluate';
+  const parameterValues = useMemo(() => Object.fromEntries((geometry?.parameters || []).map(item => [item.id, item.default_value])), [geometry?.parameters]);
+  const preview = recipePreview?.designId === designId && recipePreview?.recipe?.owner_id === (geometryScope === 'product' ? designId : componentId) && recipePreview.recipe.goal_revision_id === geometryRevision ? recipePreview.recipe : null;
+  useEffect(() => {
+    let cancelled = false;
+    setEvaluated(null);
+    setMessage('');
+    if (!route || !geometryRevision && !libraryPreviewPath) return () => {
+      cancelled = true;
+    };
+    setLoadingRecipe(true);
+    const timer = window.setTimeout(() => api(route, {
+      method: 'POST',
+      body: JSON.stringify({
+        geometry_revision_id: geometryRevision,
+        ...{
+          source_path: libraryPreviewPath,
+          source: librarySource
+        },
+        ...(previewGeometry ? {
+          geometry
+        } : {}),
+        parameter_values: parameterValues,
+        ...(preview ? {
+          recipe: preview
+        } : {})
+      })
+    }).then(result => {
+      if (cancelled) return;
+      setEvaluated(result);
+      setMessage((result.warnings || []).join('; '));
+    }).catch(error => {
+      if (cancelled) return;
+      setMessage(error.message);
+    }).finally(() => {
+      if (!cancelled) setLoadingRecipe(false);
+    }), 150);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [route, geometryRevision, parameterValues, preview, libraryPreviewPath, librarySource, previewGeometry, previewGeometry ? geometry : null]);
+  const renderData = useMemo(() => geometrySegments({
+    wireframe: evaluated?.wireframe
+  }), [evaluated]);
+  const basis = evaluated?.basis || (loadingRecipe ? 'Evaluating' : 'No line geometry');
+  const selectionInfo = useMemo(() => geometrySelection(geometry, preview, catalog), [geometry, preview, catalog]);
+  const selectedInfo = selectionInfo[selectedObjectId];
+  const renderedIds = [...renderData.points.keys(), ...renderData.segments.map(row => row.id)];
+  const visibleParameters = selectedInfo ? (geometry?.parameters || []).filter(row => selectedInfo.parameterIds.includes(row.id)) : geometry?.parameters || [];
+  return <section className="three-workspace">
+      <div className="three-toolbar">
+        <div className="three-title">
+          <Box size={16} />
+          <strong>3D wireframe</strong>
+          <span>{basis}</span>
+        </div>
+        <div className="three-stats">
+          {loadingRecipe && <span><RefreshCw className="spin" size={13} />Loading node model</span>}
+          <span>{renderData.points.size} points</span>
+          <span>{renderData.segments.length} lines</span>
+        </div>
+      </div>
+      <div className="three-layout">
+        <div className="three-viewport">
+          {renderData.points.size ? <ThreeScene renderData={renderData} selectionInfo={selectionInfo} selectedObjectId={selectedObjectId} onObjectSelect={onObjectSelect} /> : <div className="three-empty">
+              {loadingRecipe ? <RefreshCw className="spin" size={26} /> : <Box size={26} />}
+              <strong>{loadingRecipe ? 'Evaluating geometry' : 'No point-line skeleton available'}</strong>
+              <span>{message}</span>
+            </div>}
+          {message && renderData.points.size > 0 && <div className="three-message">{message}</div>}
+          {editingLocked && <div className="three-edit-status" role="status">MT edit pending. Showing the last valid model.</div>}
+        </div>
+        <aside className="three-parameters">
+          {dockHeader}
+          {rightPanelContent || <>
+          {onObjectSelect && <div className="three-object-selection"><label><span>Object</span><select aria-label="Selected geometry object" value={renderedIds.includes(selectedObjectId) ? selectedObjectId : ''} onChange={event => onObjectSelect(event.target.value || null)}>
+            <option value="">All geometry</option>{renderedIds.map(id => <option key={id} value={id}>{selectionInfo[id]?.label || id}</option>)}</select></label>
+            {selectedInfo && <><div className="selected-geometry-heading"><strong>{selectedInfo.label}</strong><button className="icon-button" title="Clear geometry selection" onClick={() => onObjectSelect(null)}><X size={14} /></button></div>
+              <code>{selectedInfo.symbol}</code><small>{selectedInfo.method || selectedInfo.type}</small>
+              {onShowSource && <button className="tool-button" onClick={onShowSource}><Code2 size={14} />MT declaration</button>}</>}
+          </div>}
+          <div className="three-parameter-heading">
+            <strong>{selectedInfo ? 'Driving parameters' : 'Dimensions'}</strong>
+            <button className="icon-button" title="Reset dimensions to the source baseline" onClick={onReset} disabled={saving || editingLocked}>
+              <RotateCcw size={15} />
+            </button>
+          </div>
+          {geometry?.baseline_kind && <small className="three-baseline">{geometry.baseline_kind}</small>}
+          {selectedInfo && !visibleParameters.length && <p className="three-fixed-object">No driving parameters</p>}
+          {visibleParameters.map(parameter => <label className="three-parameter" key={parameter.id}>
+              <span>{parameter.label}</span>
+              <div>
+                <input type={typeof parameter.default_value === 'number' ? 'number' : 'text'} aria-label={parameter.label} value={parameter.default_value ?? ''} min={parameter.minimum} max={parameter.maximum} step="any" disabled={saving || editingLocked || parameter.editable === false || parameter.parameter_role === 'Derived'} onChange={event => onParameterChange(parameter.id, event.target.value === '' ? '' : Number(event.target.value))} />
+                <small>{parameter.unit}</small>
+              </div>
+            </label>)}
+          {(evaluated?.measurements || []).map(item => <div className="three-measurement" key={item.id}>
+              <span>{item.label}</span><strong>{Number(item.value.toFixed(4))} {item.unit}</strong>
+            </div>)}
+          {geometry?.fixed_topology?.station_count && <div className="three-measurement"><span>Ribs</span><strong>{geometry.fixed_topology.station_count}</strong></div>}
+          </>}
+        </aside>
+      </div>
+    </section>;
+}

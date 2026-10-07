@@ -1,0 +1,24 @@
+{
+  "name": "kg1-node-studio",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "verify-layout": "node verify-layout.mjs",
+    "verify-node-modeller": "node verify-node-modeller.mjs"
+  },
+  "dependencies": {
+    "@xyflow/react": "12.8.6",
+    "lucide-react": "0.468.0",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "5.0.2",
+    "playwright-core": "^1.55.0",
+    "vite": "^7.3.6"
+  }
+}
