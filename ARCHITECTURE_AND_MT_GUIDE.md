@@ -59,7 +59,7 @@ selection and connections; it does not invent, rank, or choose methods.
 ## 2. The modeling method from the `.mt` author's point of view
 
 An MT file declares one local class: `MT ClassName { ... }`. Its path supplies
-the namespace. For example, `model_library/03Geometry/02Points/PointXYZ.mt`
+the namespace. For example, `model_library/Standard Library/Geometry/02Points/PointXYZ.mt`
 defines `Geometry.Points.PointXYZ` when referenced by another class: the numeric
 folder prefixes are for ordering, not part of the qualified name. A file used
 to create a new class must have a filename matching its MT class name.
@@ -76,20 +76,23 @@ The intended authoring sequence is:
    output. `objectMapping` can say which output-object property supplies a
    method port. This explicit signature is what the node editor uses for
    compatibility; legacy interface bundles alone are not sufficient.
-4. Declare *what exists* in `geometryObjects`: typed objects, optional frames,
-   owner/origin/state, geometric relationships, or an output/interface
-   contract. A native descriptor may also declare an `engineering` product and
-   components, and a `descriptor` metadata block.
-5. Declare *how an object is produced* in `geometryMethods`. A module instance
-   names a reusable method class, targets an object, and binds values and
-   geometry inputs. The compact form and explicit module/realize/bindings form
-   are both parsed. A declared object may also be supplied directly with its
-   coordinates or other properties rather than produced by a method.
+4. Declare exactly one local frame in the single `geometry` block. Imported
+   `Provided` objects may declare their geometric facts directly. A native
+   descriptor may also declare an `engineering` product and components, and a
+   `descriptor` metadata block.
+5. Construct each derived object with a catalog method in the same block.
+   Prefer `module Geometry.Profiles.RectangleProfile2 rib0 { ... };`: the
+   method's output supplies the object type, and its value and geometry ports
+   supply dimensions and position. For example, the rectangle method uses
+   `ox`, `oy`, and `oz` inputs for translation. Older separate `geometry.object = module
+   ...` and explicit module/realize/bindings forms remain readable, but
+   authored `placement` and `profilePlacement` declarations are rejected.
+   Structural assemblies group member objects; they do not position them.
 6. Optionally keep diagram positions in `annotation { diagram { place ...; } }`.
    These are UI layout data embedded in the MT source, not geometric facts.
 
 For a concrete example, `PointLineExample.mt` declares two Point objects and
-one Line. Its `geometryMethods` creates each point with `PointXYZ`, passing
+one Line. Its `geometry` block creates each point with `PointXYZ`, passing
 `configuration.startX` and similar parameters, then creates the line with
 `TwoPointLine`, binding `startPoint` and `endPoint` to those same objects. The
 recipe therefore contains three selected method instances and dependencies
@@ -98,27 +101,36 @@ point coordinates and thus the line preview; it does not create a second line
 or copy either method class into the example file.
 
 `PointXYZ.mt` itself is a *method class*: its `methodSignature` exposes value
-ports `x`, `y`, and `z` and a `Point` output, while `geometryMethods` declares
+ports `x`, `y`, and `z` and a `Point` output, while `geometry` declares
 the operation `pointXYZ`. `TwoPointLine.mt` exposes two cardinality `[1, 1]`
 Point inputs and a Line output, with operation `lineBetweenPoints`. The
 catalog reads these contracts; the evaluator recognizes those operations. The
 operation is significant, not merely the class filename.
 
-Native descriptor files such as `Sandbox/DescriptorReview/ThreeSectionWing.mt`
-go further. They describe an engineering component, placed coordinate frames,
-cross-sections sharing a profile, derived points and lines, assembly membership,
-symmetry, and explicit method instances for the skeleton. The compiler keeps
-the cross-sections, profile, assembly, and symmetry as modeled facts; the local
-preview evaluates the supported point/line skeleton. It does **not** generate
-a full wing surface or mirror the authored side. An input-dependent method may
-remain unresolved by itself until another class supplies its inputs.
+Native descriptor files such as `User Library/DescriptorReview/ThreeSectionWing.mt`
+go further. They describe an engineering component with one local frame,
+cross-sections sharing an imported profile, connected points, lines and support
+planes, assembly membership, and symmetry. `PlaneThroughPointNormal` creates
+each inclined support plane; `AngleNormalLine` rotates the span reference
+direction within that plane, and `LineEndpoint` supplies the next segment's
+start point. Each constructed object uses `module ClassName objectName { ... };`:
+the library method's single output supplies the object type, `Derived` and
+`Resolved` are inferred, and the file's sole local frame is used.
+`GeometryGroup` constructs the two assembly memberships as ordered structural
+facts; it does not fuse or mesh their members. The three imported cross-sections
+remain descriptive `object` inputs with explicit point anchors
+and profile scales, but their full profile geometry is descriptive. The preview
+draws the authored-side point/line skeleton; it does **not** generate a wing
+surface or mirror the geometry. An input-dependent method may remain unresolved
+by itself until another class supplies its inputs.
 
 This is a *declarative modeling plus explicit realization* approach: MT says
 what objects, parameters, and relations mean, and identifies methods to realize
 particular objects. It is not a general CAD scripting language in this app.
 The supported executable preview is intentionally narrow: `pointXYZ`,
-`pointOffset`, `lineBetweenPoints`, and authored point/line composites built
-from supported operations. Other MT method declarations remain visible and
+`pointOffset`, `lineEndpoint`, `lineBetweenPoints`, `angleNormalLine`,
+`planeThroughPointNormal`, and authored point/line composites built from
+supported operations. Other MT method declarations remain visible and
 type-checkable where possible, but their CAD/analysis/production operations
 are not executed here.
 
@@ -132,13 +144,19 @@ are not executed here.
   arithmetic, indexing, and a restricted set of calls. The compiler checks
   dimensions and parameter bounds; preview values are converted to meters and
   radians. The evaluator does not run arbitrary Python from an MT expression.
-- Frames are parented transforms in a right-handed 3D system. The compiler
-  resolves source-local coordinates through those frames and checks for
-  cycles. This iteration requires fixed numeric quaternion rotation values.
+- Each `.mt` file declares one local `CoordinateFrame`. Additional authored
+  placements are not supported; constructed geometry receives position through
+  library method inputs. Imported geometry can reference the shared frame and
+  point anchors. Identity frames in imported geometry-only modules are folded
+  into the caller's local frame; transformed imported frames require an
+  explicit method-based migration.
 - `Provided` versus `Derived`, and `Resolved` versus `Placeholder`, distinguish
   authored facts from targets or results. The geometry contract uses relations
   such as `OrderedMember`, `StartPoint`, `EndPoint`, and `BoundedBy` to represent
   topology even when no drawable point/line result exists.
+- Parameter edits in the 3D workspace patch configuration defaults in the MT
+  source. They do not rewrite commented geometry declarations; the same
+  updated source drives subsequent preview evaluations and can be saved.
 - Source symbols and canonical internal IDs are distinct. Annotation
   `identities`, when present, helps restore stable editor IDs after source is
   parsed or regenerated; diagram `place` entries restore node positions.
@@ -154,7 +172,7 @@ are not executed here.
    `source_path` confines the request to an existing `.mt` inside the library;
    `library_source` reads the actual text and computes its hash.
 3. `library_workspace` compiles an in-memory catalog, extracts parameters, and
-   takes one of three paths: (a) parse and compile native `geometryObjects`
+   takes one of three paths: (a) parse and compile native `geometry`
    declarations; (b) construct a method template from a signature; or (c)
    recognize explicitly connected legacy geometry modules. If none produces a
    model, it returns a **definition-only** workspace with modules and
@@ -203,6 +221,10 @@ are not executed here.
   caller under a lock, removing the new class on the supported failure path.
   This is coordinated file work with rollback checks, not a database
   transaction.
+- `POST /api/library/group` uses the same extraction transaction for a 3D
+  multi-selection in a User Library project. It writes the reusable class to
+  `<project>/library/<GroupName>.mt` and saves the updated caller MT at the
+  project root. Existing local assemblies remain in the caller.
 - `POST /api/library/create` validates a new MT class and creates its file
   only if the path is free; it deletes that new file if workspace validation
   fails. All three write paths are confined to `model_library`.
@@ -219,10 +241,12 @@ names in backticks are useful search points when following a request.
 The HTTP entry point. `main` selects host/port, static UI directory, and
 library root, then starts `ThreadingHTTPServer`. `StudioHandler` serves the
 built UI and routes the library/workspace/edit/project/save/evaluate/create/
-extract/composite API requests. JSON responses disable caching; request bodies
+group/extract/composite API requests. JSON responses disable caching; request bodies
 are capped at 2 MB and non-finite JSON constants are rejected. Its
 `create_file` checks the path and class identity, writes with exclusive-create,
 and validates the new workspace; `extract_and_save` coordinates both files.
+`create_project` makes a unique project folder with an empty `library`
+subfolder, and `create_reusable_group` places 3D-created groups there.
 The process has no model store beyond the `.mt` files and in-memory requests.
 
 #### `studio_library.py`
@@ -266,9 +290,12 @@ server; it protects this process's writes, not edits made by other processes.
 Low-level source-preserving utilities. `mask` hides comments and strings
 without moving character offsets; `closing`, `sections`, and `statements`
 locate balanced blocks and statements. `geometry_program` combines relevant
-geometry bodies for catalog scanning. `migrate_source` can split an older
-`geometry` block into `geometryObjects` and `geometryMethods` (it is a helper,
-not an automatic server migration). `read_source` keeps newline bytes as
+geometry bodies for catalog scanning. `migrate_source` merges older
+`geometryObjects` and `geometryMethods` blocks into one `geometry` block,
+preserving comments and strings; `migrate_library` applies that conversion
+to library files. `migrate_local_frame` adds a missing local frame but rejects
+multiple frames for manual method-input migration; `require_local_frame` guards authored
+saves and new files. `read_source` keeps newline bytes as
 text, `content_hash` hashes that text, and `replace_section`/
 `patch_parameters` edit targeted portions. `identity_block` serializes stable
 editor IDs into MT annotation text.
@@ -318,7 +345,7 @@ with unresolved inputs instead of pretending they were computed.
 
 The reverse direction: `model_source` serializes an architecture, geometry,
 and recipe into native MT text. It emits configuration, engineering,
-geometry objects/frames/facts, and method instances with qualified class
+geometry objects, the local frame, facts, and method instances with qualified class
 references and port bindings. `model_symbols` maps internal IDs back to MT
 symbols, including composite member names; expression formatting keeps
 parameter and composite-input references meaningful. Unchanged composite
@@ -425,6 +452,8 @@ the catalog. It then constructs a parent composite instance in the caller's
 temporary recipe, compares before/after wireframes, and returns proposed
 source plus caller geometry/recipe. This function itself does not write the
 files; `studio_server.extract_and_save` performs the coordinated save.
+For User Library projects, the class path defaults to the project's `library`
+subfolder; Standard Library extraction retains its originating directory.
 
 ### Test Python files
 
@@ -442,17 +471,16 @@ files; `studio_server.extract_and_save` performs the coordinated save.
 | `tests/test_mt_only_server.py` | End-to-end API workspace/evaluation/save/create/extraction behavior, rollback, and absence of old AI/database endpoints. |
 
 The UI also has JavaScript tests in `ui/test-*.mjs`; those are not Python files
-but cover tree, geometry-selection, extraction-layout, and editing workflows.
+but cover tree, geometry-selection, extraction-layout, editing workflows, and
+ThreeSectionWing parameter/source synchronization.
 
 ## 5. Boundaries worth remembering
 
 - The `.mt` source is durable; catalog, recipe, architecture, and wireframe
   are not independently persisted here. `output/backups` contains old MT
   copies after saves, not a model database.
-- `model_library/README.md` was copied from the larger project and still
-  mentions SQLite indexing, adapters, and project lineage. Those statements
-  do **not** describe this MT-only runtime. Use this guide and the root
-  `README.md` for the current application boundary.
+- `model_library/README.md` describes the same file-backed library roots and
+  project-local reusable class folder used by this runtime.
 - A syntactically readable MT class is not automatically previewable. Native
   compilation can fail; legacy classes may be definition-only; methods whose
   operations are outside the point/line subset may be described but not drawn.

@@ -8,7 +8,7 @@ const browser = await chromium.launch({
 
 try {
   const page = await browser.newPage();
-  await page.goto('http://127.0.0.1:3031/');
+  await page.goto(process.argv[2] || 'http://127.0.0.1:3031/');
   await page.locator('.workspace-warnings').waitFor();
   assert.match(await page.locator('.workspace-warnings').innerText(), /Node edits cannot safely rewrite/);
   await page.locator('.tabs button').filter({ hasText: 'MT source' }).click();
@@ -16,8 +16,8 @@ try {
   await editor.waitFor();
   const original = await editor.inputValue();
   const invalid = original.replace(
-    'rootLeadingM.x = geometryObjects.sectionProfile.airfoil.samples[80][0];',
-    'rootLeadingM.x = 5 deg;',
+    'x = configuration.offsetX + geometry.sectionProfile.airfoil.samples[80][0];',
+    'x = 5 deg;',
   );
   assert.notEqual(invalid, original);
   await editor.fill(invalid);
@@ -51,7 +51,7 @@ try {
   assert.equal(await editor.inputValue(), original);
 
   const baseline = await page.evaluate(async () => {
-    const response = await fetch('/api/library/workspace?path=Sandbox%2FDescriptorReview%2FThreeSectionWing.mt');
+    const response = await fetch('/api/library/workspace?path=' + encodeURIComponent('User Library/DescriptorReview/ThreeSectionWing.mt'));
     return response.json();
   });
   await page.route('**/api/library/save', async route => {
@@ -63,7 +63,7 @@ try {
         content_hash: 'browser-test-hash', layout_positions: payload.node_positions }),
     });
   });
-  const valid = original.replace('Three placed cross-sections', 'Three checked cross-sections');
+  const valid = original.replace('Three anchored cross-sections', 'Three checked cross-sections');
   assert.notEqual(valid, original);
   await editor.fill(valid);
   await page.waitForFunction(() => !document.querySelector('[title="Save MT file"]')?.disabled);

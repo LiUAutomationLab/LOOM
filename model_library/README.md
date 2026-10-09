@@ -1,50 +1,21 @@
-# Modeling Template Library
+# Model Library
 
-This is the readable MT class library and the writable project area. Folder paths define class namespaces; class declarations remain local names.
+`Standard Library` contains shared MT definitions grouped by domain:
+Geometry, Engineering, Analysis, Optimization, and Production. `User Library`
+contains one folder per user project. The GUI mirrors these Windows folders.
 
-Example:
+The root folder names are not part of MT class names. Numeric prefixes on
+subfolders are also omitted. Thus
+`Standard Library/Geometry/02Points/PointXYZ.mt` defines
+`Geometry.Points.PointXYZ`, and `User Library/house/Components/RibFrame.mt`
+defines `house.Components.RibFrame`.
 
-```mt
-MT SplineCurve {
-  // local declaration
-}
-```
-
-Referenced from another class as:
-
-```mt
-module Geometry.Curves.SplineCurve guideCurve;
-```
-
-## Domain roots
-
-- `01Optimization`: DOE, optimizer, visualization, and optimization examples.
-- `02Engineering`: physical product classes, engineering interfaces, and examples.
-- `03Geometry`: geometry interfaces, points, planes, curves, profiles, solids, operations, boolean operations, assemblies, and examples.
-- `04Production`: production equipment and process models.
-- `05Analysis`: FEM, CFD, and analysis workflows.
-- `Sandbox`: one writable directory per design.
-
-## Catalog rules
-
-- Directory numbers control display order only and are omitted from qualified names.
-- Catalog entries are indexed incrementally by file hash in SQLite `library_object` and `library_catalog` rows.
-- Every MT file has a `naturalLanguage` block.
-- Geometry primitives do not contain an `engineering` block.
-- Examples compose reusable classes; input-dependent primitives need not be independently visualizable.
-- MT remains backend-neutral. Three.js and CAD operation mappings live in `config/adapters`, outside the class source.
-- Exact port compatibility is generated from parsed MT interface contracts and is not duplicated as hand-written RDF.
-- A library class is never copied into a project merely because it is instantiated.
-- Copy-on-write creates one project-local class, records its base-class lineage, and rewrites only the chosen project reference.
-
-## Sandbox hierarchy
-
-```text
-Sandbox/<ProjectName>/
-  <ProjectName>.mt
-  <ProjectOwnedClass>.mt
-  <ParentClass>/
-    <ExpandedChildClass>.mt
-```
-
-Only recursive expansion creates a child folder. Ordinary project-owned files at one level remain flat. Stable class and instance IDs in SQLite preserve identity even when display names change.
+The app scans `.mt` files to build its passive method catalog. It does not copy
+standard classes into projects just because a project references them. A new
+project starts with an empty `library` subfolder. New MT file and Import CPACS
+create a matching project folder by default; an existing project can be chosen
+explicitly. They place project models at the project root; reusable classes and 3D-created
+groups are written to `library`. For example,
+`User Library/MyProject/library/WingRibs.mt` is referenced as
+`MyProject.library.WingRibs`. Imported CPACS wireframes use standard point and
+line methods.

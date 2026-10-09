@@ -20,15 +20,18 @@ def source_path(root: Path, relative: str) -> Path:
 
 def _entry(root: Path, path: Path) -> dict[str, Any]:
     relative = path.relative_to(root).as_posix()
-    folders = [re.sub('^\\d+', '', part) for part in path.relative_to(root).parts[:-1]]
-    entry: dict[str, Any] = {'source_path': relative, 'source_absolute_path': str(path.resolve()), 'name': path.stem, 'namespace': '.'.join(folders), 'category': folders[0] if folders else 'Library', 'kind': 'Definition', 'summary': '', 'parameters': [], 'method_signature': None, 'operations': [], 'parse_error': None, 'geometry_descriptor': None}
+    parts = path.relative_to(root).parts
+    group = parts[0] if parts and parts[0] in {'Standard Library', 'User Library'} else 'Unsorted'
+    folders = [re.sub('^\\d+', '', part) for part in (parts[1:-1] if group != 'Unsorted' else parts[:-1])]
+    entry: dict[str, Any] = {'source_path': relative, 'source_absolute_path': str(path.resolve()), 'name': path.stem, 'namespace': '.'.join(folders), 'category': folders[0] if folders else 'Library', 'library_group': group, 'project': parts[1] if group == 'User Library' and len(parts) > 2 else None, 'kind': 'Definition', 'summary': '', 'parameters': [], 'method_signature': None, 'operations': [], 'parse_error': None, 'geometry_descriptor': None}
     try:
         record = parse_mt(path, root)
         entry.update({key: record[key] for key in ('name', 'summary', 'parameters', 'method_signature')})
         entry['operations'] = [method['operation'] for method in record['methods']]
         entry['kind'] = 'Example' if record['is_example'] else 'Method' if record['method_signature'] else 'Interface' if 'Interfaces' in folders else 'Definition'
         source = _without_comments(path.read_text(encoding='utf-8'))
-        if _block(source, 'geometryObjects') is not None and re.search('\\bobject\\s+\\w+\\s+[\\w.]+\\s*\\{', _block(source, 'geometryObjects') or ''):
+        geometry_block = _block(source, 'geometry') or _block(source, 'geometryObjects') or ''
+        if re.search('\\bobject\\s+\\w+\\s+[\\w.]+\\s*\\{', geometry_block):
             descriptor = parse_descriptor(source)
             entry['kind'] = 'Example' if record['is_example'] else 'Descriptor'
             entry['geometry_descriptor'] = {'usage': descriptor['metadata'].get('usage', 'Instance'), 'object_count': len(descriptor['objects']), 'method_count': len(descriptor['methods']), 'frame_count': len(descriptor['frames']), 'module_count': len(descriptor['modules'])}
@@ -49,6 +52,21 @@ def library_inventory(root: Path) -> list[dict[str, Any]]:
         if path.resolve().is_relative_to(root):
             entries.append(_entry(root, path))
     return entries
+
+
+def library_projects(root: Path) -> list[str]:
+    user = root.resolve() / 'User Library'
+    return sorted(path.name for path in user.iterdir() if path.is_dir()) if user.is_dir() else []
+
+
+def library_folders(root: Path) -> list[str]:
+    root = root.resolve()
+    user = root / 'User Library'
+    if not user.is_dir():
+        return []
+    return sorted(path.relative_to(root).as_posix() for path in user.rglob('*')
+                  if path.is_dir() and not path.is_symlink() and not (hasattr(path, 'is_junction') and path.is_junction())
+                  and path.resolve().is_relative_to(user))
 
 def library_source(root: Path, relative: str) -> dict[str, Any]:
     root = root.resolve()

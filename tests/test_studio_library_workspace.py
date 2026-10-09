@@ -18,8 +18,8 @@ from studio_server import StudioHandler
 
 
 ROOT = Path(__file__).resolve().parents[1] / "model_library"
-POINT = "03Geometry/02Points/PointXYZ.mt"
-RECTANGLE = "03Geometry/05Profiles/RectangleProfile2.mt"
+POINT = "Standard Library/Geometry/02Points/PointXYZ.mt"
+RECTANGLE = "Standard Library/Geometry/05Profiles/RectangleProfile2.mt"
 
 
 class LibraryWorkspaceTests(unittest.TestCase):
@@ -56,14 +56,14 @@ class LibraryWorkspaceTests(unittest.TestCase):
         self.assertEqual(result["wireframe"]["unit"], "m")
 
     def test_explicit_legacy_point_line_connections_are_preserved(self):
-        path = "03Geometry/09Examples/01PointAndLine/PointLineExample.mt"
+        path = "Standard Library/Geometry/09Examples/01PointAndLine/PointLineExample.mt"
         result = evaluate_library_workspace(ROOT, {"source_path": path, "parameter_values": {"geometry_end_x": 7}})
         self.assertEqual(len(result["wireframe"]["points"]), 2)
         self.assertEqual(len(result["wireframe"]["edges"]), 1)
         self.assertIn([7., 2., 0.], [row["coordinates"] for row in result["wireframe"]["points"]])
 
     def test_missing_inputs_do_not_invent_geometry(self):
-        path = "03Geometry/04Curves/TwoPointLine.mt"
+        path = "Standard Library/Geometry/04Curves/TwoPointLine.mt"
         workspace = library_workspace(ROOT, path)
         self.assertEqual(set(workspace["recipe"]["methods"][0]["inputs"]), {'startPoint', 'endPoint'})
         result = evaluate_library_workspace(ROOT, {"source_path": path})
@@ -71,7 +71,7 @@ class LibraryWorkspaceTests(unittest.TestCase):
         self.assertTrue(result['warnings'])
 
     def test_non_geometric_classes_keep_modules_and_parameters(self):
-        path = "02Engineering/02Aircraft/Wing.mt"
+        path = "Standard Library/Engineering/02Aircraft/Wing.mt"
         workspace = library_workspace(ROOT, path)
         self.assertTrue(workspace["definition_only"])
         self.assertEqual(len(workspace["geometry"]["parameters"]), 5)
@@ -81,7 +81,7 @@ class LibraryWorkspaceTests(unittest.TestCase):
         self.assertIn("No geometric realization", result["warnings"][0])
 
     def test_unrecognized_quantity_types_are_retained_read_only(self):
-        workspace = library_workspace(ROOT, "04Production/03Robots/Robot.mt")
+        workspace = library_workspace(ROOT, "Standard Library/Production/03Robots/Robot.mt")
         self.assertTrue(any(row.get("editable") is False for row in workspace["geometry"]["parameters"]))
 
     def test_foreign_recipe_and_path_are_rejected(self):

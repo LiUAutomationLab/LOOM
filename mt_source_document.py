@@ -113,36 +113,91 @@ def geometry_program(source: str) -> str | None:
     return '\n'.join(bodies) if bodies else None
 
 
+def require_local_frame(source: str) -> str:
+    row = next((item for item in sections(source) if item['name'] == 'geometry'), None)
+    if row is None:
+        raise ValueError('MT source needs a geometry block with one local frame')
+    declarations = [match[1] for statement in statements(row['body'])
+                    if (match := re.match(r'\s*frame\s+CoordinateFrame\s+([A-Za-z_]\w*)\s*\{', mask(statement)))]
+    if len(declarations) != 1:
+        raise ValueError('An MT file must declare exactly one local CoordinateFrame in geometry')
+    return declarations[0]
+
+
 def migrate_source(source: str) -> str:
     rows = sections(source)
-    legacy = next((row for row in rows if row['name'] == 'geometry'), None)
-    if not legacy:
+    old = [row for row in rows if row['name'] in {'geometryObjects', 'geometryMethods'}]
+    if not old:
         return source
-    objects, methods = [], []
-    for statement in statements(legacy['body']):
-        clean = mask(statement).strip()
-        kind = clean.split(None, 1)[0] if clean else ''
-        object_declaration = kind in {'output', 'interface', 'require', 'expose', 'placeholder', 'point', 'plane', 'profile', 'axis', 'direction'}
-        if kind == 'module' and '.Interfaces.' in clean:
-            object_declaration = True
-        (objects if object_declaration else methods).append(statement)
+    if any(row['name'] == 'geometry' for row in rows):
+        raise ValueError('Cannot merge split geometry blocks with an existing geometry block')
+    old.sort(key=lambda row: row['start'])
     newline = '\r\n' if '\r\n' in source else '\n'
-    replacements = [(legacy['start'], legacy['end'], '')]
-    additions = []
-    for name, values in (('geometryObjects', objects), ('geometryMethods', methods)):
-        existing = next((row for row in rows if row['name'] == name), None)
-        body = ''.join(values).strip('\r\n')
-        if existing:
-            if body.strip():
-                replacements.append((existing['end'] - 1, existing['end'] - 1, newline + body + newline + '  '))
-        else:
-            additions.append(name + ' {' + newline + body + newline + '  }')
-    replacements[0] = (legacy['start'], legacy['end'], (newline + '  ').join(additions))
+    bodies = [row['body'].strip('\r\n').rstrip() for row in old]
+    body = (newline + newline).join(part for part in bodies if part)
+    merged = 'geometry {' + newline + body + newline + '  }'
+    replacements = [(old[0]['start'], old[0]['end'], merged)]
+    replacements.extend((row['start'], row['end'], '') for row in old[1:])
     result = source
     for start, end, text in sorted(replacements, reverse=True):
         result = result[:start] + text + result[end:]
+    clean = mask(result)
+    for match in reversed(list(re.finditer(r'\bgeometryObjects\b', clean))):
+        result = result[:match.start()] + 'geometry' + result[match.end():]
     sections(result)
     return result
+
+
+def migrate_library(root: Path) -> list[Path]:
+    changed = []
+    root = root.resolve()
+    for path in sorted(root.rglob('*.mt')):
+        if not path.resolve().is_relative_to(root):
+            raise ValueError('MT file resolves outside the library')
+        source = read_source(path)
+        migrated = migrate_source(source)
+        if migrated != source:
+            with path.open('w', encoding='utf-8', newline='') as handle:
+                handle.write(migrated)
+            changed.append(path)
+    return changed
+
+
+def migrate_local_frame(source: str) -> str:
+    row = next((item for item in sections(source) if item['name'] == 'geometry'), None)
+    if row is None:
+        return replace_section(source, 'geometry',
+                               '    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }')
+    body = row['body']
+    clean = mask(body)
+    declarations = list(re.finditer(r'\bframe\s+CoordinateFrame\s+([A-Za-z_]\w*)\s*\{', clean))
+    newline = '\r\n' if '\r\n' in source else '\n'
+    if not declarations:
+        name, index = 'localFrame', 2
+        while re.search(r'\b' + re.escape(name) + r'\b', clean):
+            name = 'localFrame' + str(index)
+            index += 1
+        insertion = (newline + f'    frame CoordinateFrame {name} '
+                     '{ translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }')
+        return source[:row['open'] + 1] + insertion + source[row['open'] + 1:]
+    if len(declarations) == 1:
+        return source
+    raise ValueError('MT geometry must have exactly one local frame; migrate geometry into method inputs')
+
+
+def migrate_library_frames(root: Path) -> list[Path]:
+    changed = []
+    root = root.resolve()
+    for path in sorted(root.rglob('*.mt')):
+        if not path.resolve().is_relative_to(root):
+            raise ValueError('MT file resolves outside the library')
+        source = read_source(path)
+        migrated = migrate_local_frame(source)
+        if migrated != source:
+            with path.open('w', encoding='utf-8', newline='') as handle:
+                handle.write(migrated)
+            changed.append(path)
+    return changed
 
 
 def read_source(path: Path) -> str:
@@ -191,3 +246,14 @@ def identity_block(geometry: dict, recipe: dict) -> str:
         lines.extend(f'      {kind} {json.dumps(name)} id {json.dumps(key)};' for key, name in symbols[category].items())
     lines.extend(f'      method {json.dumps(symbols["objects"][row["output_object_id"]])} catalog {json.dumps(row["method_id"])} id {json.dumps(row["id"])};' for row in recipe.get('methods', []) if row['output_object_id'] in symbols['objects'])
     return '\n'.join([*lines, '    }'])
+
+
+if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser(description='Merge legacy MT geometry blocks')
+    parser.add_argument('library_root', type=Path)
+    parser.add_argument('--one-local-frame', action='store_true')
+    arguments = parser.parse_args()
+    operation = migrate_library_frames if arguments.one_local_frame else migrate_library
+    for path in operation(arguments.library_root):
+        print(path)

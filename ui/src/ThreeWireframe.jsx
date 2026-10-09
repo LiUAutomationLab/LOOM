@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { Box, Code2, RefreshCw, RotateCcw, X } from 'lucide-react';
+import { Box, Code2, FolderPlus, RefreshCw, RotateCcw, X } from 'lucide-react';
 import { api } from './model.js';
 import { geometrySelection } from './geometrySelection.js';
+import { highlightedGeometryIds, nextGeometrySelection } from './geometryMultiSelection.js';
 function coordinateValue(value) {
   if (Array.isArray(value) && value.length >= 3) {
     return [Number(value[0]) || 0, Number(value[1]) || 0, Number(value[2]) || 0];
@@ -99,21 +100,26 @@ function ThreeScene({
   renderData,
   selectionInfo = {},
   selectedObjectId,
-  onObjectSelect
+  selectedObjectIds = [],
+  onObjectSelect,
+  onContextMenu
 }) {
   const containerRef = useRef(null);
   const [error, setError] = useState('');
   const [hover, setHover] = useState(null);
   const current = useRef({}),
-    repaint = useRef(null);
+    repaint = useRef(null),
+    view = useRef(null);
   current.current = {
     selectionInfo,
     selectedObjectId,
-    onObjectSelect
+    selectedObjectIds,
+    onObjectSelect,
+    onContextMenu
   };
   useEffect(() => {
     repaint.current?.();
-  }, [selectedObjectId, selectionInfo]);
+  }, [selectedObjectIds, selectionInfo]);
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
@@ -201,18 +207,8 @@ function ThreeScene({
     let hoveredId = null,
       pointerStart = null;
     const highlight = () => {
-      const groups = [hoveredId, current.current.selectedObjectId].map(id => {
-        const ids = new Set(current.current.selectionInfo[id]?.hoverObjectIds || (id ? [id] : []));
-        const highlighted = segments.filter(segment => ids.has(segment.id));
-        highlighted.forEach(segment => {
-          ids.add(segment.source);
-          ids.add(segment.target);
-        });
-        return {
-          ids,
-          highlighted
-        };
-      });
+      const groups = [highlightedGeometryIds(hoveredId ? [hoveredId] : [], current.current.selectionInfo, segments),
+        highlightedGeometryIds(current.current.selectedObjectIds, current.current.selectionInfo, segments)];
       markers.forEach((marker, id) => {
         marker.material = groups[1].ids.has(id) ? selectedMaterial : groups[0].ids.has(id) ? hoverMaterial : pointMaterial;
       });
@@ -265,8 +261,14 @@ function ThreeScene({
       if (event.button === 0) pointerStart = [event.clientX, event.clientY];
     };
     const up = event => {
-      if (event.button === 0 && pointerStart && Math.hypot(event.clientX - pointerStart[0], event.clientY - pointerStart[1]) < 5) current.current.onObjectSelect?.(pick(event));
+      if (event.button === 0 && pointerStart && Math.hypot(event.clientX - pointerStart[0], event.clientY - pointerStart[1]) < 5)
+        current.current.onObjectSelect?.(pick(event), event.ctrlKey || event.metaKey);
       pointerStart = null;
+    };
+    const context = event => {
+      event.preventDefault();
+      setHover(null);
+      current.current.onContextMenu?.({ x: event.clientX, y: event.clientY });
     };
     const leave = () => {
       hoveredId = null;
@@ -276,9 +278,15 @@ function ThreeScene({
     renderer.domElement.addEventListener('pointermove', move);
     renderer.domElement.addEventListener('pointerdown', down);
     renderer.domElement.addEventListener('pointerup', up);
+    renderer.domElement.addEventListener('contextmenu', context);
     renderer.domElement.addEventListener('pointerleave', leave);
-    controls.target.copy(center);
-    camera.position.set(center.x + radius * 1.4, center.y + radius * 0.9, center.z + radius * 1.65);
+    if (view.current) {
+      controls.target.copy(view.current.target);
+      camera.position.copy(view.current.position);
+    } else {
+      controls.target.copy(center);
+      camera.position.set(center.x + radius * 1.4, center.y + radius * 0.9, center.z + radius * 1.65);
+    }
     camera.near = Math.max(radius / 1000, 0.01);
     camera.far = Math.max(radius * 20, 100);
     camera.updateProjectionMatrix();
@@ -301,9 +309,11 @@ function ThreeScene({
     };
     animate();
     return () => {
+      view.current = { position: camera.position.clone(), target: controls.target.clone() };
       renderer.domElement.removeEventListener('pointermove', move);
       renderer.domElement.removeEventListener('pointerdown', down);
       renderer.domElement.removeEventListener('pointerup', up);
+      renderer.domElement.removeEventListener('contextmenu', context);
       renderer.domElement.removeEventListener('pointerleave', leave);
       repaint.current = null;
       window.cancelAnimationFrame(frame);
@@ -321,7 +331,7 @@ function ThreeScene({
     };
   }, [renderData]);
   return <div className="three-scene-shell">
-      <div className="three-scene" ref={containerRef} data-selected-object-id={selectedObjectId || ''} data-selected-instance-id={selectionInfo[selectedObjectId]?.hoverInstanceId || selectedObjectId || ''} />
+      <div className="three-scene" ref={containerRef} data-selected-object-id={selectedObjectId || ''} data-selected-object-ids={selectedObjectIds.join(',')} data-selected-instance-id={selectionInfo[selectedObjectId]?.hoverInstanceId || selectedObjectId || ''} />
       {hover && <div className="three-object-tooltip" data-object-id={hover.hit.id} data-instance-id={hover.id} data-highlighted-object-ids={hover.hit.hoverObjectIds.join(',')} style={{
       left: hover.x,
       top: hover.y
@@ -358,6 +368,7 @@ export default function ThreeWireframe({
   catalog,
   selectedObjectId,
   onObjectSelect,
+  onCreateGroup,
   onShowSource,
   previewGeometry = false,
   editingLocked = false
@@ -365,12 +376,45 @@ export default function ThreeWireframe({
   const [evaluated, setEvaluated] = useState(null);
   const [loadingRecipe, setLoadingRecipe] = useState(false);
   const [message, setMessage] = useState('');
+  const [selectedObjectIds, setSelectedObjectIds] = useState([]);
+  const [contextMenu, setContextMenu] = useState(null);
+  const [groupOpen, setGroupOpen] = useState(false);
+  const [groupName, setGroupName] = useState('');
+  const [groupError, setGroupError] = useState('');
+  const [groupBusy, setGroupBusy] = useState(false);
+  const selectedIdsRef = useRef([]);
+  const emittedSelection = useRef(undefined);
+  useEffect(() => {
+    selectedIdsRef.current = [];
+    setSelectedObjectIds([]);
+    setContextMenu(null);
+    setGroupOpen(false);
+    setGroupName('');
+  }, [designId]);
+  useEffect(() => {
+    if (!contextMenu && !groupOpen) return undefined;
+    const closeOnEscape = event => {
+      if (event.key !== 'Escape') return;
+      setContextMenu(null);
+      if (!groupBusy) setGroupOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [contextMenu, groupOpen, groupBusy]);
+  useEffect(() => {
+    if (emittedSelection.current === selectedObjectId) {
+      emittedSelection.current = undefined;
+      return;
+    }
+    const next = selectedObjectId ? [selectedObjectId] : [];
+    selectedIdsRef.current = next;
+    setSelectedObjectIds(next);
+  }, [selectedObjectId]);
   const route = '/api/library/evaluate';
   const parameterValues = useMemo(() => Object.fromEntries((geometry?.parameters || []).map(item => [item.id, item.default_value])), [geometry?.parameters]);
   const preview = recipePreview?.designId === designId && recipePreview?.recipe?.owner_id === (geometryScope === 'product' ? designId : componentId) && recipePreview.recipe.goal_revision_id === geometryRevision ? recipePreview.recipe : null;
   useEffect(() => {
     let cancelled = false;
-    setEvaluated(null);
     setMessage('');
     if (!route || !geometryRevision && !libraryPreviewPath) return () => {
       cancelled = true;
@@ -398,6 +442,7 @@ export default function ThreeWireframe({
       setMessage((result.warnings || []).join('; '));
     }).catch(error => {
       if (cancelled) return;
+      setEvaluated(null);
       setMessage(error.message);
     }).finally(() => {
       if (!cancelled) setLoadingRecipe(false);
@@ -412,9 +457,38 @@ export default function ThreeWireframe({
   }), [evaluated]);
   const basis = evaluated?.basis || (loadingRecipe ? 'Evaluating' : 'No line geometry');
   const selectionInfo = useMemo(() => geometrySelection(geometry, preview, catalog), [geometry, preview, catalog]);
+  const selectInScene = (hit, additive = false) => {
+    const id = selectionInfo[hit]?.hoverInstanceId || hit;
+    const next = nextGeometrySelection(selectedIdsRef.current, id, additive);
+    selectedIdsRef.current = next;
+    setSelectedObjectIds(next);
+    setContextMenu(null);
+    const focused = next.at(-1) || null;
+    emittedSelection.current = focused;
+    onObjectSelect?.(focused);
+  };
+  const clearSelection = () => selectInScene(null, false);
+  const createGroup = async event => {
+    event.preventDefault();
+    if (!onCreateGroup || selectedIdsRef.current.length < 2) return;
+    setGroupBusy(true);
+    setGroupError('');
+    try {
+      const id = await onCreateGroup(selectedIdsRef.current, groupName.trim());
+      setGroupOpen(false);
+      setGroupName('');
+      if (id) selectInScene(id, false);
+    } catch (error) {
+      setGroupError(error.message);
+    } finally {
+      setGroupBusy(false);
+    }
+  };
   const selectedInfo = selectionInfo[selectedObjectId];
-  const renderedIds = [...renderData.points.keys(), ...renderData.segments.map(row => row.id)];
-  const visibleParameters = selectedInfo ? (geometry?.parameters || []).filter(row => selectedInfo.parameterIds.includes(row.id)) : geometry?.parameters || [];
+  const renderedIds = [...renderData.points.keys(), ...renderData.segments.map(row => row.id),
+    ...(geometry?.geometry_objects || []).filter(row => row.type === 'GeometricAssembly').map(row => row.id)];
+  const visibleParameters = selectedObjectIds.length > 1 ? [] : selectedInfo ? (geometry?.parameters || []).filter(row => selectedInfo.parameterIds.includes(row.id)) : geometry?.parameters || [];
+  const canGroup = Boolean(onCreateGroup && selectedObjectIds.length >= 2 && !editingLocked && !saving && !groupBusy);
   return <section className="three-workspace">
       <div className="three-toolbar">
         <div className="three-title">
@@ -426,35 +500,42 @@ export default function ThreeWireframe({
           {loadingRecipe && <span><RefreshCw className="spin" size={13} />Loading node model</span>}
           <span>{renderData.points.size} points</span>
           <span>{renderData.segments.length} lines</span>
+          {selectedObjectIds.length > 1 && <span>{selectedObjectIds.length} selected</span>}
         </div>
       </div>
       <div className="three-layout">
         <div className="three-viewport">
-          {renderData.points.size ? <ThreeScene renderData={renderData} selectionInfo={selectionInfo} selectedObjectId={selectedObjectId} onObjectSelect={onObjectSelect} /> : <div className="three-empty">
+          {renderData.points.size ? <ThreeScene renderData={renderData} selectionInfo={selectionInfo} selectedObjectId={selectedObjectId} selectedObjectIds={selectedObjectIds} onObjectSelect={selectInScene} onContextMenu={setContextMenu} /> : <div className="three-empty">
               {loadingRecipe ? <RefreshCw className="spin" size={26} /> : <Box size={26} />}
               <strong>{loadingRecipe ? 'Evaluating geometry' : 'No point-line skeleton available'}</strong>
               <span>{message}</span>
             </div>}
           {message && renderData.points.size > 0 && <div className="three-message">{message}</div>}
           {editingLocked && <div className="three-edit-status" role="status">MT edit pending. Showing the last valid model.</div>}
+          {contextMenu && <><div className="scene-context-shield" onPointerDown={() => setContextMenu(null)} onContextMenu={event => { event.preventDefault(); setContextMenu(null); }} /><div className="scene-context-menu" role="menu" style={{ left: Math.max(4, Math.min(contextMenu.x, window.innerWidth - 220)), top: Math.max(4, Math.min(contextMenu.y, window.innerHeight - 100)) }}>
+            <button role="menuitem" disabled={!canGroup} title={!onCreateGroup ? 'Open a User Library project MT file' : ''} onClick={() => { setContextMenu(null); setGroupError(''); setGroupOpen(true); }}><FolderPlus size={15} />Create MT group{selectedObjectIds.length > 1 ? ` (${selectedObjectIds.length})` : ''}</button>
+            <button role="menuitem" disabled={!selectedObjectIds.length} onClick={clearSelection}><X size={15} />Clear selection</button>
+          </div></>}
         </div>
         <aside className="three-parameters">
           {dockHeader}
           {rightPanelContent || <>
-          {onObjectSelect && <div className="three-object-selection"><label><span>Object</span><select aria-label="Selected geometry object" value={renderedIds.includes(selectedObjectId) ? selectedObjectId : ''} onChange={event => onObjectSelect(event.target.value || null)}>
+          {onObjectSelect && <div className="three-object-selection"><label><span>Object</span><select aria-label="Selected geometry object" value={selectedObjectIds.length > 1 ? '' : renderedIds.includes(selectedObjectId) ? selectedObjectId : ''} onChange={event => selectInScene(event.target.value || null, false)}>
             <option value="">All geometry</option>{renderedIds.map(id => <option key={id} value={id}>{selectionInfo[id]?.label || id}</option>)}</select></label>
-            {selectedInfo && <><div className="selected-geometry-heading"><strong>{selectedInfo.label}</strong><button className="icon-button" title="Clear geometry selection" onClick={() => onObjectSelect(null)}><X size={14} /></button></div>
+            {selectedObjectIds.length > 1 ? <div className="three-multi-selection"><div className="selected-geometry-heading"><strong>{selectedObjectIds.length} objects selected</strong><button className="icon-button" title="Clear geometry selection" onClick={clearSelection}><X size={14} /></button></div>
+              <ul>{selectedObjectIds.map(id => <li key={id}>{selectionInfo[id]?.label || id}</li>)}</ul>
+              <button className="tool-button" disabled={!canGroup} onClick={() => { setGroupError(''); setGroupOpen(true); }}><FolderPlus size={14} />Create MT group</button></div> : selectedInfo && <><div className="selected-geometry-heading"><strong>{selectedInfo.label}</strong><button className="icon-button" title="Clear geometry selection" onClick={clearSelection}><X size={14} /></button></div>
               <code>{selectedInfo.symbol}</code><small>{selectedInfo.method || selectedInfo.type}</small>
               {onShowSource && <button className="tool-button" onClick={onShowSource}><Code2 size={14} />MT declaration</button>}</>}
           </div>}
           <div className="three-parameter-heading">
-            <strong>{selectedInfo ? 'Driving parameters' : 'Dimensions'}</strong>
+            <strong>{selectedObjectIds.length > 1 ? 'Selection' : selectedInfo ? 'Driving parameters' : 'Dimensions'}</strong>
             <button className="icon-button" title="Reset dimensions to the source baseline" onClick={onReset} disabled={saving || editingLocked}>
               <RotateCcw size={15} />
             </button>
           </div>
           {geometry?.baseline_kind && <small className="three-baseline">{geometry.baseline_kind}</small>}
-          {selectedInfo && !visibleParameters.length && <p className="three-fixed-object">No driving parameters</p>}
+          {selectedObjectIds.length === 1 && selectedInfo && !visibleParameters.length && <p className="three-fixed-object">No driving parameters</p>}
           {visibleParameters.map(parameter => <label className="three-parameter" key={parameter.id}>
               <span>{parameter.label}</span>
               <div>
@@ -469,5 +550,12 @@ export default function ThreeWireframe({
           </>}
         </aside>
       </div>
+      {groupOpen && <div className="modal-backdrop"><form className="modal" role="dialog" aria-modal="true" aria-labelledby="geometry-group-title" onSubmit={createGroup}>
+        <div className="modal-heading"><h2 id="geometry-group-title">Create MT group</h2><button type="button" className="icon-button" title="Close" disabled={groupBusy} onClick={() => setGroupOpen(false)}><X size={16} /></button></div>
+        <div className="modal-body"><label className="field"><span>Group name</span><input autoFocus aria-label="Group name" required maxLength={80} pattern="[A-Za-z_][A-Za-z0-9_]*" value={groupName} onChange={event => setGroupName(event.target.value)} /></label>
+          <div className="library-path" aria-label="New MT group file">{libraryPreviewPath.split('/').slice(0, 2).join('/')}/library/{groupName || 'GroupName'}.mt</div>
+          <p>{selectedObjectIds.length} geometry objects</p>{groupError && <p className="three-group-error" role="alert">{groupError}</p>}</div>
+        <div className="modal-actions"><button type="button" className="button" disabled={groupBusy} onClick={() => setGroupOpen(false)}>Cancel</button><button className="button primary" disabled={groupBusy || !canGroup}>{groupBusy ? 'Creating...' : 'Create MT group'}</button></div>
+      </form></div>}
     </section>;
 }

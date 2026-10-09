@@ -5,10 +5,12 @@ from __future__ import annotations
 import copy
 import math
 import re
+from pathlib import Path
 from typing import Any
 
 from kg1_contract import GEOMETRY_TYPES, validate_architecture, validate_component_geometry
-from mt_descriptor import DescriptorError, literal, reference
+from kg2_methods import OUTPUT_TYPE_COMPATIBILITY
+from mt_descriptor import DescriptorError, literal, qualified_name, reference
 from mt_composites import expand_composites
 from mt_expressions import simplify_expression
 from point_line_evaluator import (
@@ -23,6 +25,11 @@ def identifier(value: str) -> str:
     value = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", value)
     value = re.sub(r"[^a-z0-9]+", "_", value.lower()).strip("_")
     return value if value and value[0].isalpha() else "object_" + value
+
+
+def catalog_class(catalog: dict, method: dict) -> str:
+    root = Path(catalog['source_root'])
+    return qualified_name(root, root / method['source_path'])
 
 
 def number(value: float) -> str:
@@ -52,6 +59,28 @@ class Compiler:
         self.objects = {item["id"]: item for item in descriptor["objects"]}
         self.method_targets = {item["target"].removeprefix("geometryObjects.") for item in descriptor["realizations"]}
         self.frames = {item["id"]: item for item in descriptor["frames"]}
+        local_frames = [item["id"] for item in descriptor["frames"] if item.get("source_kind", "frame") == "frame"]
+        for item in descriptor["objects"]:
+            if item.get("source_kind") != "method_output":
+                continue
+            module = next((row for row in descriptor["methods"] if row.get("target") == item["id"]), None)
+            matches = [row for row in catalog.get("methods", []) if module and row.get("selectable")
+                       and catalog_class(catalog, row) == module["class"]]
+            if len(matches) != 1:
+                raise DescriptorError(f"Unavailable or ambiguous method class for {item['id']}")
+            output = (matches[0].get("method_signature") or {}).get("output", {}).get("type")
+            compatible = OUTPUT_TYPE_COMPATIBILITY.get(output, [output])
+            concrete = output if output in GEOMETRY_TYPES else compatible[0] if len(compatible) == 1 else None
+            if concrete not in GEOMETRY_TYPES:
+                raise DescriptorError(f"{item['id']}: method must declare one supported geometry output")
+            if len(local_frames) != 1:
+                raise DescriptorError(f"{item['id']}: module output requires one local frame")
+            item["type"] = concrete
+            item["properties"].update(frame={"kind": "ref", "path": [local_frames[0]]},
+                                      origin={"kind": "ref", "path": ["Derived"]},
+                                      state={"kind": "ref", "path": ["Resolved"]})
+            if module.get("label") is not None:
+                item["properties"]["label"] = module["label"]
         self.entities = {**self.objects, **self.frames}
         self.bindings: dict[tuple[str, str], dict] = {}
         self.method_bindings = {item["target"].removeprefix("geometryMethods."): item["expression"] for item in descriptor["method_bindings"]}
@@ -61,7 +90,7 @@ class Compiler:
         self.cache: dict[tuple[str, str], Any] = {}
         self.source_path = descriptor.get("source_path", descriptor["name"] + ".mt")
         if not self.objects:
-            raise DescriptorError("geometryObjects must declare at least one object")
+            raise DescriptorError("geometry must declare at least one object")
         conventions = descriptor["conventions"]
         if conventions.get("handedness", "Right") != "Right" or conventions.get("dimension", 3) != 3:
             raise DescriptorError("This iteration supports three-dimensional, right-handed geometry")
@@ -355,7 +384,7 @@ class Compiler:
         if module is None:
             raise DescriptorError(f"Unknown composite method {method_id}")
         expression = self.method_bindings.get(module["id"] + "." + port)
-        method = next((item for item in self.catalog["methods"] if item.get("composite") and ".".join(re.sub(r"^\d+", "", part) for part in item["source_path"].removesuffix(".mt").split("/")) == module["class"]), None)
+        method = next((item for item in self.catalog["methods"] if item.get("composite") and catalog_class(self.catalog, item) == module["class"]), None)
         spec = next((item for item in (method or {}).get("method_signature", {}).get("value_inputs", []) if item["name"] == port), None)
         if not spec or expression is None:
             raise DescriptorError(f"Unknown composite input {method_id}.{port}")
@@ -423,6 +452,9 @@ class Compiler:
         item = self.objects[symbol]
         coordinates = self.vector(self.field(symbol, "coordinates"), 3, symbol)
         return self.frame_transform(literal(item["properties"].get("frame")), coordinates)
+
+    def coordinate_frame_id(self, symbol: str | None) -> str:
+        return self.ids[symbol] if symbol is not None else "product_global"
 
     def object_reference(self, expression: dict, visited: frozenset[str] = frozenset()) -> str:
         name = reference(expression).removeprefix("geometryObjects.")
@@ -495,11 +527,11 @@ class Compiler:
     def geometry(self) -> dict:
         geometry = {"geometry_mode": "SourceTopology", "component_id": self.component_id,
             "parameters": copy.deepcopy(self.parameters), "geometry_objects": [],
-            "geometry_relations": [], "parameter_bindings": [], "coordinate_frames": [],
+            "geometry_relations": [], "parameter_bindings": [], "coordinate_frames": [], "placements": [],
             "coordinate_frame": {"id": "product_global", "parent_frame_id": None,
                 "handedness": "RightHanded", "axes": {"x": "X", "y": "Y", "z": "Z"}, "provenance": "Imported"},
             "source_refs": [{"source_type": "MT", "source_file": self.source_path,
-                "source_id": self.descriptor["name"], "source_path": "geometryObjects"}]}
+                "source_id": self.descriptor["name"], "source_path": "geometry"}]}
         parameter_ids = set(self.parameter_ids.values())
 
         def relation(source: str, predicate: str, target: str, sequence: int | None = None):
@@ -533,18 +565,20 @@ class Compiler:
                 raise DescriptorError(f"{symbol}: use Provided/Derived origin and Resolved/Placeholder state")
             definition = {"origin": origin, "state": state}
             definition["mt_symbol"] = symbol
+            if item.get("source_kind") == "method_output":
+                definition["local_frame_id"] = self.coordinate_frame_id(frame)
             row = {"id": self.ids[symbol], "type": item["type"], "label": literal(properties.get("label"), self.label(symbol)),
                 "roles": ["SourceGeometry"], "concepts": ["Geometry." + item["type"]],
                 "resolution_state": "Atomic" if item["type"] in {"Point", "Direction"} else "Placeholder",
                 "provenance": "Derived" if origin == "Derived" else "Imported", "value_state": state,
-                "frame_id": self.ids.get(frame, "product_global"), "definition": definition}
+                "frame_id": self.coordinate_frame_id(frame), "definition": definition}
             if properties.get("sourceId"):
                 row["external_ref"] = {"source_id": literal(properties["sourceId"])}
             if item["type"] == "Point" and state == "Resolved":
                 if "coordinates" in properties or (symbol, "coordinates") in self.bindings:
                     expressions = self.world_point(symbol)
                     row.update(coordinates=self.numeric(expressions), coordinate_expressions=dict(zip("xyz", expressions)), frame_id="product_global")
-                    definition["local_frame_id"] = self.ids.get(frame, "product_global")
+                    definition["local_frame_id"] = self.coordinate_frame_id(frame)
                     definition["local_coordinate_expressions"] = self.field(symbol, "coordinates")
                 elif symbol not in self.method_targets:
                     raise DescriptorError(f"{symbol}: resolved Point needs provided coordinates or a producing method")
@@ -568,10 +602,16 @@ class Compiler:
                     raise DescriptorError(f"{symbol}: profile must reference a Profile object")
                 relation(symbol, "DefinedBy", profile)
                 definition["profile_id"] = self.ids[profile]
+            if "anchorPoint" in properties:
+                anchor = self.object_reference(properties["anchorPoint"])
+                if self.objects[anchor]["type"] != "Point":
+                    raise DescriptorError(f"{symbol}: anchorPoint must reference a Point object")
+                relation(symbol, "References", anchor)
+                definition["anchor_point_id"] = self.ids[anchor]
             if "profileFrame" in properties:
                 placed_frame = literal(properties["profileFrame"])
                 if placed_frame not in self.frames:
-                    raise DescriptorError(f"{symbol}: unknown profile placement frame")
+                    raise DescriptorError(f"{symbol}: unknown profile frame")
                 definition["profile_frame_id"] = self.ids[placed_frame]
             if "members" in properties:
                 members = properties["members"]
@@ -579,7 +619,7 @@ class Compiler:
                     raise DescriptorError("Assembly members must be an ordered reference list")
                 for index, member in enumerate(members["items"], start=1):
                     relation(symbol, "OrderedMember", self.object_reference(member), index)
-            numeric_fields = {"samples", "xSize", "ySize", "depth", "direction"}
+            numeric_fields = {"samples", "xSize", "ySize", "depth", "direction", "profileScale"}
             for field in numeric_fields:
                 if field in properties or (symbol, field) in self.bindings:
                     expression = self.field(symbol, field)
@@ -611,7 +651,7 @@ class Compiler:
             elif item["type"] == "MirrorSymmetry":
                 geometry.setdefault("symmetry", []).append({"type": "PlaneSymmetry",
                     "target_id": self.ids[self.object_reference(properties["target"])],
-                    "frame_id": self.ids.get(literal(properties.get("frame")), "product_global"),
+                    "frame_id": self.coordinate_frame_id(literal(properties.get("frame"))),
                     "plane_origin": self.numeric(self.expression(properties["planeOrigin"])),
                     "plane_normal": self.numeric(self.expression(properties["planeNormal"]))})
             else:
@@ -637,7 +677,14 @@ class Compiler:
             realizations[method] = target
         modules = {item["id"]: item for item in self.descriptor["methods"]}
         if set(realizations) != set(modules):
-            raise DescriptorError("Each geometryMethods module needs exactly one realize declaration")
+            raise DescriptorError("Each geometry method module needs exactly one realization")
+        produced = set(realizations.values())
+        class_outputs = {item["id"] for item in self.descriptor.get("outputs", [])} if self.descriptor.get("operations") else set()
+        for symbol, item in self.objects.items():
+            origin = literal(item["properties"].get("origin"), "Provided")
+            state = literal(item["properties"].get("state"), "Resolved")
+            if origin == "Derived" and state == "Resolved" and symbol not in class_outputs and item["type"] != "GeometricAssembly" and symbol not in produced:
+                raise DescriptorError(f"{symbol}: derived geometry needs a producing library method")
         bindings = {}
         for item in self.descriptor["method_bindings"]:
             key = item["target"].removeprefix("geometryMethods.")
@@ -650,7 +697,7 @@ class Compiler:
         parameter_ids = set(self.parameter_ids.values())
         for method_id, module in modules.items():
             methods = [item for item in self.catalog.get("methods", []) if item.get("selectable")
-                and ".".join(re.sub(r"^\d+", "", part) for part in item["source_path"].removesuffix(".mt").split("/")) == module["class"]]
+                and catalog_class(self.catalog, item) == module["class"]]
             if len(methods) != 1:
                 raise DescriptorError(f"Unavailable or ambiguous method class {module['class']}")
             method = methods[0]
@@ -705,13 +752,17 @@ class Compiler:
                 instance["values"] = dict(zip("xyz", self.frame_transform(frame, local)))
                 source_row = next(item for item in geometry["geometry_objects"] if item["id"] == row["id"])
                 if "coordinates" not in source_row or source_row["definition"]["origin"] == "Derived":
-                    source_row["definition"].update(local_frame_id=self.ids.get(frame, "product_global"), local_coordinate_expressions=local)
+                    source_row["definition"].update(local_frame_id=self.coordinate_frame_id(frame), local_coordinate_expressions=local)
             elif method_operation(method) == "pointOffset":
                 if set(instance["values"]) != {"dx", "dy", "dz"}:
                     raise DescriptorError(f"{method_id}: PointOffset requires dx, dy and dz inputs")
                 frame = literal(self.objects[target]["properties"].get("frame"))
                 delta = [instance["values"][port] for port in ("dx", "dy", "dz")]
                 instance["values"] = dict(zip(("dx", "dy", "dz"), self.frame_transform(frame, delta, vector=True)))
+            elif method_operation(method) == "planeThroughPointNormal":
+                frame = literal(self.objects[target]["properties"].get("frame"))
+                normal = [instance["values"][port] for port in ("nx", "ny", "nz")]
+                instance["values"] = dict(zip(("nx", "ny", "nz"), self.frame_transform(frame, normal, vector=True)))
             if module.get("composite_parent"):
                 instance["composite_parent"] = identifier(module["composite_parent"])
             for port, expression in instance["values"].items():
@@ -737,7 +788,7 @@ class Compiler:
                 "member_method_ids": [identifier(item) for item in group["methods"]], "checks": checks,
                 "member_frame_ids": [self.ids[item] for item in group.get('frames', [])],
                 "explicit_method_ids": [identifier(item) for item in group["explicit_methods"]],
-                "frame_id": self.ids.get(literal(parent["properties"].get("frame")), "product_global"),
+                "frame_id": self.coordinate_frame_id(literal(parent["properties"].get("frame"))),
                 "mt_symbol": group["target"],
                 "exposed_ports": {key: self.ids[value] for key, value in group.get('exposed_ports', {}).items()},
                 "initial_methods": {identifier(item): copy.deepcopy(next(row for row in recipe["methods"] if row["id"] == identifier(item))) for item in group["methods"]}})
@@ -759,9 +810,10 @@ class Compiler:
             raise DescriptorError("; ".join(problems))
         return recipe
 
-    def enrich_geometry(self, geometry: dict, recipe: dict, wireframe: dict):
+    def enrich_geometry(self, geometry: dict, recipe: dict, wireframe: dict, planes: list[dict] | None = None):
         rows = {item["id"]: item for item in geometry["geometry_objects"]}
         producers = {item["output_object_id"]: item for item in recipe["methods"]}
+        catalog_methods = {item["id"]: item for item in self.catalog["methods"]}
         for point in wireframe["points"]:
             row = rows[point["id"]]
             producer = producers.get(row["id"])
@@ -777,6 +829,10 @@ class Compiler:
             row.update(coordinates=point["coordinates"], coordinate_expressions=expressions,
                        frame_id="product_global", value_state="Resolved", provenance="Derived")
             row["definition"].update(state="Resolved", evaluated_by_method=producer["id"])
+            if method_operation(catalog_methods[producer["method_id"]]) == "lineEndpoint":
+                geometry["geometry_relations"].append({"id": row["id"] + "_source_line",
+                    "subject_id": row["id"], "predicate": "References",
+                    "object_id": producer["inputs"]["line"][0], "provenance": "Derived"})
             dependencies = {identifier for value in producer["values"].values()
                             for identifier in expression_parameter_ids(value, set(self.parameter_ids.values()))}
             existing = {(item["parameter_id"], item["geometry_object_id"]) for item in geometry["parameter_bindings"]}
@@ -798,6 +854,31 @@ class Compiler:
             row.update(resolution_state="Decomposed", value_state="Resolved", provenance="Derived")
             row["definition"].update(state="Resolved", evaluated_by_method=producer["id"],
                 start_point_id=edge["source"], end_point_id=edge["target"])
+            if method_operation(catalog_methods[producer["method_id"]]) == "angleNormalLine":
+                for predicate, port in (("References", "referenceLine"), ("SupportedBy", "referencePlane")):
+                    geometry["geometry_relations"].append({"id": row["id"] + "_" + identifier(predicate) + "_" + identifier(port),
+                        "subject_id": row["id"], "predicate": predicate,
+                        "object_id": producer["inputs"][port][0], "provenance": "Derived"})
+        for item in planes or []:
+            row = rows[item["id"]]
+            row.update(value_state="Resolved", provenance="Derived")
+            row["definition"].update(state="Resolved", origin_point=item["origin"], normal=item["normal"])
+            producer = producers[item["id"]]
+            geometry["geometry_relations"].append({"id": row["id"] + "_anchor_point",
+                "subject_id": row["id"], "predicate": "References",
+                "object_id": producer["inputs"]["point"][0], "provenance": "Derived"})
+        for producer in recipe["methods"]:
+            if method_operation(catalog_methods[producer["method_id"]]) != "groupGeometry":
+                continue
+            row = rows[producer["output_object_id"]]
+            row.update(resolution_state="Decomposed", value_state="Resolved", provenance="Derived")
+            row["definition"].update(state="Resolved", evaluated_by_method=producer["id"])
+            geometry["geometry_relations"] = [relation for relation in geometry["geometry_relations"]
+                if relation["subject_id"] != row["id"] or relation["predicate"] != "OrderedMember"]
+            for sequence, member_id in enumerate(producer["inputs"]["members"], start=1):
+                geometry["geometry_relations"].append({"id": row["id"] + "_member_" + str(sequence),
+                    "subject_id": row["id"], "predicate": "OrderedMember", "object_id": member_id,
+                    "sequence_index": sequence, "provenance": "Derived"})
         geometry["wireframe"] = copy.deepcopy(wireframe)
         for item in recipe["objects"]:
             for key in ("coordinates", "coordinate_expressions", "frame_id"):
@@ -807,6 +888,8 @@ class Compiler:
 
 def compile_descriptor(descriptor: dict, catalog: dict, *, design_id: str | None = None,
                        goal_revision_id: int = 0, parameter_values: dict | None = None, allow_unresolved=False) -> dict:
+    if any(frame.get("source_kind") == "placement" for frame in descriptor["frames"]):
+        raise DescriptorError("Authored placements are no longer supported; use method inputs")
     descriptor = expand_composites(descriptor, catalog)
     compiler = Compiler(descriptor, catalog, design_id or identifier(descriptor["name"]), parameter_values, allow_unresolved=allow_unresolved)
     architecture, geometry = compiler.architecture(), compiler.geometry()
@@ -818,15 +901,22 @@ def compile_descriptor(descriptor: dict, catalog: dict, *, design_id: str | None
         wireframe = evaluation["wireframe"]; evaluation_warnings = evaluation.get("warnings", [])
     except ValueError as exc:
         if not allow_unresolved: raise
+        evaluation = {}
         wireframe = {"points": [], "edges": [], "unit": "m", "component_id": geometry["component_id"]}
         evaluation_warnings = ["Unresolved class inputs: " + str(exc)]
     if recipe["methods"]:
-        compiler.enrich_geometry(geometry, recipe, wireframe)
+        compiler.enrich_geometry(geometry, recipe, wireframe, evaluation.get("planes", []))
     problems = validate_component_geometry(geometry, component, architecture)
     if problems:
         raise DescriptorError("; ".join(problems))
     composite_outputs = {item["output_object_id"] for item in recipe.get("composites", [])}
-    described_types = sorted({item["type"] for item in geometry["geometry_objects"] if item["type"] not in {"Point", "Line"} and item["id"] not in composite_outputs})
+    catalog_methods = {item["id"]: item for item in catalog.get("methods", [])}
+    evaluated_planes = {item["output_object_id"] for item in recipe["methods"]
+                        if method_operation(catalog_methods[item["method_id"]]) == "planeThroughPointNormal"}
+    evaluated_groups = {item["output_object_id"] for item in recipe["methods"]
+                        if method_operation(catalog_methods[item["method_id"]]) == "groupGeometry"}
+    described_types = sorted({item["type"] for item in geometry["geometry_objects"] if item["type"] not in {"Point", "Line"}
+                              and item["id"] not in composite_outputs | evaluated_planes | evaluated_groups})
     warnings = evaluation_warnings + (["Descriptive only: " + ", ".join(described_types)] if described_types else [])
     if geometry.get("symmetry"):
         warnings.append("Symmetry is retained as a geometric fact; the preview shows the authored side only.")
@@ -836,7 +926,7 @@ def compile_descriptor(descriptor: dict, catalog: dict, *, design_id: str | None
                 "frame": literal(source["properties"].get("frame")),
                 "method": next((item["method"] for item in descriptor["realizations"] if item["target"].removeprefix("geometryObjects.") == source["id"]), None)} for source in descriptor["objects"]]
     return {"name": descriptor["name"], "metadata": descriptor["metadata"], "summary": descriptor["summary"],
-            "source_path": compiler.source_path, "objects": objects, "frames": geometry["coordinate_frames"],
+            "source_path": compiler.source_path, "objects": objects, "frames": geometry["coordinate_frames"], "placements": geometry["placements"],
             "methods": [{**module, "target": next(item["target"].removeprefix("geometryObjects.") for item in descriptor["realizations"] if item["method"] == module["id"])} for module in descriptor["methods"]],
             "architecture": architecture, "geometry": geometry, "recipe": recipe,
             "wireframe": wireframe, "warnings": warnings}

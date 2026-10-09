@@ -2,14 +2,16 @@
 from __future__ import annotations
 
 import copy
-import re
+from pathlib import Path
 
-from mt_descriptor import DescriptorError, reference
+from kg2_methods import OUTPUT_TYPE_COMPATIBILITY
+from mt_descriptor import DescriptorError, literal, qualified_name, reference
 
 
 def method_class(catalog, class_name):
+    root = Path(catalog['source_root'])
     matches = [item for item in catalog.get("methods", []) if item.get("selectable")
-               and ".".join(re.sub(r"^\d+", "", part) for part in item["source_path"].removesuffix(".mt").split("/")) == class_name]
+               and qualified_name(root, root / item["source_path"]) == class_name]
     if len(matches) != 1:
         raise DescriptorError(f"Unavailable or ambiguous method class {class_name}")
     return matches[0]
@@ -39,6 +41,12 @@ def expand_composites(descriptor, catalog):
             if host is None:
                 raise DescriptorError(f"Composite target {target} is not declared")
             original = next((item for item in body["objects"] if item["id"] == root), None)
+            if original is None or original["type"] not in OUTPUT_TYPE_COMPATIBILITY.get(signature["output"]["type"], [signature["output"]["type"]]):
+                raise DescriptorError("Composite output must name a compatible declared geometry object")
+            if host["type"] == "MethodOutput":
+                host["type"] = original["type"]
+            if module.get("label") is not None:
+                host["properties"]["label"] = copy.deepcopy(module["label"])
             if original is None or original["type"] != host["type"]:
                 raise DescriptorError("Composite output must name a matching declared geometry object")
             bindings = {item["target"].removeprefix("geometryMethods."): item["expression"] for item in result["method_bindings"]}
@@ -58,8 +66,23 @@ def expand_composites(descriptor, catalog):
                     if not parameter:
                         raise DescriptorError(f"Missing composite input {key}")
                     result["method_bindings"].append({"target": key, "expression": copy.deepcopy(parameter["default"])})
+            local_frames = [row["id"] for row in result["frames"] if row.get("source_kind", "frame") == "frame"]
+            if not local_frames:
+                result["frames"].append({"type": "CoordinateFrame", "id": "localFrame", "source_kind": "frame",
+                                         "properties": {}})
+                local_frames = ["localFrame"]
+            if len(local_frames) != 1:
+                raise DescriptorError("Composite caller must have one local frame")
+            for frame in body["frames"]:
+                properties = frame["properties"]
+                if (literal(properties.get("parent")) not in (None, "none")
+                    or literal(properties.get("translation"), [0, 0, 0]) != [0, 0, 0]
+                    or literal(properties.get("rotation"), [0, 0, 0, 1]) != [0, 0, 0, 1]
+                    or literal(properties.get("scale"), [1, 1, 1]) != [1, 1, 1]):
+                    raise DescriptorError("Composite frame must be identity; use method inputs for positioning")
             symbols = {item["id"]: target if item["id"] == root else target + "." + item["id"]
                        for key in ("objects", "frames") for item in body[key]}
+            symbols.update({frame["id"]: local_frames[0] for frame in body["frames"]})
             symbols.update(borrowed)
             method_ids = {item["id"]: module["id"] + "__" + item["id"] for item in body["methods"]}
 
@@ -85,7 +108,7 @@ def expand_composites(descriptor, catalog):
             host["properties"] = {**qualify(copy.deepcopy(original["properties"])), **host["properties"]}
             for port, spec in ports.items():
                 host["properties"].setdefault(port, {"kind": "method_value", "method": module["id"], "port": port, "type": spec["type"]})
-            group = {"method": module["id"], "target": target, "members": [], "methods": [], "checks": [], "explicit_methods": [], 'frames': [symbols[frame['id']] for frame in body['frames']]}
+            group = {"method": module["id"], "target": target, "members": [], "methods": [], "checks": [], "explicit_methods": [], 'frames': []}
             declared = {item["id"]: item for item in result["objects"]}
             authored_targets = {item["target"].removeprefix("geometryObjects.") for item in result["realizations"]}
             for item in body["objects"]:
@@ -102,9 +125,6 @@ def expand_composites(descriptor, catalog):
                 else:
                     result["objects"].append({**item, "id": identifier, "properties": properties})
                 group["members"].append(identifier)
-            for frame in body["frames"]:
-                row = qualify(copy.deepcopy(frame)); row["id"] = symbols[frame["id"]]
-                result["frames"].append(row)
             child_realizations = {item["method"]: item["target"].removeprefix("geometryObjects.") for item in body["realizations"]}
             for child in body["methods"]:
                 child_target = symbols[child_realizations[child["id"]]]

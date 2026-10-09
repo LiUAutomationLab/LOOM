@@ -4,7 +4,7 @@ import copy
 import re
 from pathlib import Path
 from kg2_methods import _block, _without_comments, compile_catalog
-from mt_descriptor import DescriptorError, parse_descriptor, load_descriptor
+from mt_descriptor import DescriptorError, parse_descriptor, load_descriptor, qualified_name
 from mt_descriptor_compile import Compiler, compile_descriptor, identifier
 from point_line_evaluator import evaluate_point_line_recipe
 from recipe_contract import seed_recipe, validate_recipe
@@ -20,7 +20,7 @@ def _parameters(entry, source):
         match = re.search('\\bparameter\\s+\\w+\\s+' + re.escape(row['name']) + '\\b[^;]*;', configuration)
         declaration = match[0] if match else f"parameter {row['type']} {row['name']} default {row.get('default') or '0'};"
         try:
-            parameter = parse_descriptor('MT Preview { configuration {' + declaration + '} geometryObjects { object GeometricAssembly parameters {} } }')['parameters'][0]
+            parameter = parse_descriptor('MT Preview { configuration {' + declaration + '} geometry { object GeometricAssembly parameters {} } }')['parameters'][0]
         except DescriptorError:
             parameter = {'id': row['name'], 'type': row['type'], 'default': {'kind': 'string', 'value': row.get('default') or ''}}
         result.append(parameter)
@@ -67,7 +67,8 @@ def _legacy_geometry(source, entry, catalog):
     """Lower only explicitly typed, connected legacy geometry modules."""
     block = geometry_program(source) or ''
     modules = re.findall('\\bmodule\\s+([A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*)\\s+([A-Za-z_]\\w*)\\s*;', block)
-    methods = {'.'.join((re.sub('^\\d+', '', part) for part in item['source_path'].removesuffix('.mt').split('/'))): item for item in catalog['methods'] if item.get('selectable') and item.get('method_signature')}
+    root = Path(catalog['source_root'])
+    methods = {qualified_name(root, root / item['source_path']): item for item in catalog['methods'] if item.get('selectable') and item.get('method_signature')}
     if not modules or any((name not in methods for name, _ in modules)):
         return None
     objects, declarations, outputs = ([], [], {})
@@ -76,10 +77,10 @@ def _legacy_geometry(source, entry, catalog):
         if not method['kg1_types']:
             return None
         objects.append(f"object {method['kg1_types'][0]} {alias} {{ origin Derived; }}")
-        declarations.append(f'geometryObjects.{alias} = module {class_name} {{}};')
+        declarations.append(f'geometry.{alias} = module {class_name} {{}};')
         outputs[alias] = method['method_signature']['output']['name']
     configuration = _block(_without_comments(source), 'configuration') or ''
-    descriptor = parse_descriptor(f"MT {entry['name']} {{ configuration {{ {configuration} }} geometryObjects {{ {' '.join(objects)} }} geometryMethods {{ {' '.join(declarations)} }} }}")
+    descriptor = parse_descriptor(f"MT {entry['name']} {{ configuration {{ {configuration} }} geometry {{ {' '.join(objects + declarations)} }} }}")
     ids = {item['target'].removeprefix('geometryObjects.'): item['method'] for item in descriptor['realizations']}
     bindings = _block(block, 'bindings') or ''
     for statement in bindings.split(';'):
@@ -94,7 +95,7 @@ def _legacy_geometry(source, entry, catalog):
         port = path[-1]
         if port not in {item['name'] for item in signature['geometry_inputs'] + signature['value_inputs']}:
             return None
-        parsed = parse_descriptor(f'MT Binding {{ geometryObjects {{ object GeometricAssembly placeholder {{}} }} geometryMethods {{ {ids[path[0]]}.{port} = {expression}; }} }}')['method_bindings'][0]
+        parsed = parse_descriptor(f'MT Binding {{ geometry {{ object GeometricAssembly placeholder {{}} {ids[path[0]]}.{port} = {expression}; }} }}')['method_bindings'][0]
         value = parsed['expression']
         if value.get('kind') == 'ref' and value['path'][0] in outputs:
             if value['path'][1:] != [outputs[value['path'][0]]]:
@@ -126,7 +127,10 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
             Compiler.parameter_default(expression, parameter['type'])
     method = next((item for item in catalog['methods'] if item['source_path'] == relative and item.get('selectable') and item.get('method_signature')), None)
     model, problem = (None, '')
-    native = bool(re.search('\\bobject\\s+\\w+\\s+[\\w.]+\\s*\\{', _block(_without_comments(source), 'geometryObjects') or ''))
+    clean_source = _without_comments(source)
+    geometry_body = _block(clean_source, 'geometry') or _block(clean_source, 'geometryObjects') or ''
+    native = bool(re.search('\\bobject\\s+\\w+\\s+[\\w.]+\\s*\\{', geometry_body)
+                  or (method is None and re.search('\\bmodule\\s+[\\w.]+\\s+\\w+\\s*\\{', geometry_body)))
     if native:
         try:
             descriptor = load_descriptor(root / relative, root, source_override=source)

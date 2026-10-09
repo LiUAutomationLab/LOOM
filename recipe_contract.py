@@ -1,7 +1,10 @@
 from __future__ import annotations
 from typing import Any
+from kg1_contract import GEOMETRY_TYPES
 from recipe_parameter_binding import normalize_recipe
 MT_INPUT_TYPES = {'Geometry': {'GeometricAssembly'}, 'GeometryCollection': {'GeometricAssembly'}, 'SolidCollection': {'GeometricAssembly', 'GeometricRegion'}, 'Solid': {'GeometricRegion'}, 'Surface': {'Surface'}, 'ClosedProfile': {'CrossSection', 'Profile'}, 'Profile': {'CrossSection', 'Profile'}, 'SplineCurve': {'Spline', 'Curve'}, 'Curve': {'Curve', 'Line', 'Circle', 'Arc', 'Spline'}, 'Line3D': {'Line'}, 'Line2D': {'Line'}, 'Line': {'Line'}, 'Circle': {'Circle'}, 'Arc': {'Arc'}, 'Plane': {'Plane'}, 'Axis': {'Axis'}, 'Point3D': {'Point'}, 'Point': {'Point'}, 'Direction3D': {'Direction'}, 'Direction': {'Direction'}}
+
+MT_INPUT_TYPES['GeometryMember'] = GEOMETRY_TYPES
 
 def seed_recipe(scope: str, owner_id: str, goal_revision_id: int, catalog_revision_id: int, geometry: dict[str, Any]) -> dict[str, Any]:
     """Create an unsaved manual recipe containing only approved goal objects."""

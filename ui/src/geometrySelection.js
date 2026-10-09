@@ -7,6 +7,11 @@ export function geometrySelection(geometry, recipe, catalog) {
   const frames = new Map((geometry?.coordinate_frames || []).map((row) => [row.id, row]));
   const composites = new Map((recipe?.composites || []).map((row) => [row.output_object_id, row]));
   const compositeMethods = new Map((recipe?.composites || []).map((row) => [row.method_instance_id, row]));
+  const assemblyMembers = new Map();
+  (geometry?.geometry_relations || []).filter(row => row.predicate === 'OrderedMember').forEach(row => {
+    if (!assemblyMembers.has(row.subject_id)) assemblyMembers.set(row.subject_id, []);
+    assemblyMembers.get(row.subject_id).push(row.object_id);
+  });
   const memberOwners = new Map();
   [...composites.values()].sort((a, b) => a.member_object_ids.length - b.member_object_ids.length).forEach((group) => {
     group.member_object_ids.forEach((id) => { if (!memberOwners.has(id)) memberOwners.set(id, group); });
@@ -14,7 +19,7 @@ export function geometrySelection(geometry, recipe, catalog) {
   const members = (id, seen = new Set()) => {
     if (seen.has(id)) return [];
     seen.add(id);
-    return [id, ...(composites.get(id)?.member_object_ids || []).flatMap((member) => members(member, seen))];
+    return [id, ...(composites.get(id)?.member_object_ids || assemblyMembers.get(id) || []).flatMap((member) => members(member, seen))];
   };
   const references = (values) => String(JSON.stringify(values) || '').match(/\b[A-Za-z_]\w*\b/g)?.filter((id) => parameters.has(id)) || [];
   const dependencies = (objectId, seen = new Set()) => {

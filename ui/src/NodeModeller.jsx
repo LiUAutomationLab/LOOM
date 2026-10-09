@@ -6,6 +6,7 @@ import { MT_METHOD_DRAG } from './LibraryPanel.jsx';
 import { DockTabs, StructureList } from './WorkspaceDock.jsx';
 import { extractedClassPosition, nodeBounds } from './extractedClassLayout.js';
 const INPUT_OBJECT_TYPES = {
+  GeometryMember: 'GeometricAssembly',
   Geometry: 'GeometricAssembly',
   GeometryCollection: 'GeometricAssembly',
   SolidCollection: 'GeometricRegion',
@@ -28,6 +29,7 @@ const INPUT_OBJECT_TYPES = {
   Direction: 'Direction'
 };
 const INPUT_COMPATIBILITY = {
+  GeometryMember: ['GeometricAssembly', 'GeometricRegion', 'CrossSection', 'Profile', 'Surface', 'Curve', 'Line', 'Circle', 'Arc', 'Spline', 'Plane', 'Axis', 'Point', 'Direction'],
   Geometry: ['GeometricAssembly'],
   GeometryCollection: ['GeometricAssembly'],
   SolidCollection: ['GeometricAssembly', 'GeometricRegion'],
@@ -76,13 +78,13 @@ function RecipeNode({
   const method = data.kind === 'method';
   const constructed = method || data.constructed;
   const parameter = data.kind === 'parameter';
-  return <div className={'recipe-node ' + data.kind + (selected ? ' selected' : '')}>
-      {!method && !parameter && <Handle id="object-input" type="target" position={Position.Left} />}
+  return <div className={'recipe-node ' + data.kind + (constructed && !method ? ' constructed' : '') + (selected ? ' selected' : '')}>
+      {!constructed && !parameter && <Handle id="object-input" type="target" position={Position.Left} />}
       <div className="node-type">
-        {method ? 'MT method' : parameter ? 'Design parameter' : data.type}
+        {method ? 'MT method' : parameter ? 'Design parameter' : constructed ? 'MT method · ' + data.type : data.type}
       </div>
-      <div className="node-label">{data.label}</div>
-      <div className="node-meta">{data.meta}</div>
+      <div className="node-label">{constructed && !method ? data.methodName : data.label}</div>
+      {(!constructed || method || data.meta && data.meta !== data.methodName) && <div className="node-meta">{data.meta}</div>}
       {constructed && data.slots.map(slot => <div className="node-port-row" key={slot.name}>
           <Handle id={'input:' + slot.name} type="target" position={Position.Left} className="typed-handle input-handle" />
           <span>{slot.name}</span>
@@ -93,11 +95,15 @@ function RecipeNode({
           <span>{slot.name}</span>
           <small>{slot.type}{slot.bound ? ' · bound' : ''}</small>
         </div>)}
+      {constructed && !method && <div className="node-port-row output-port-row main-output-row">
+        <span>{data.label}</span><small>{data.type}</small>
+        <Handle id="object-output" type="source" position={Position.Right} className="typed-handle output-handle" />
+      </div>}
       {(data.outputPorts || []).map(port => <div className="node-port-row output-port-row" key={port.name}>
         <span>{port.name}</span><small>{port.type}</small>
         <Handle id={'export:' + port.name} type="source" position={Position.Right} className="typed-handle output-handle" />
       </div>)}
-      <Handle id={method ? 'method-output' : parameter ? 'parameter-output' : 'object-output'} type="source" position={Position.Right} className={method || parameter ? 'typed-handle output-handle' : ''} />
+      {(method || parameter || !constructed) && <Handle id={method ? 'method-output' : parameter ? 'parameter-output' : 'object-output'} type="source" position={Position.Right} className={method || parameter ? 'typed-handle output-handle' : ''} />}
     </div>;
 }
 const nodeTypes = {
@@ -1071,13 +1077,14 @@ function NodeModeller({
     return visible;
   }, [focusId, recipe, showInternals]);
   const viewGraph = useMemo(() => {
-    if (!recipe?.composites?.length) return {
+    if (!recipe) return {
       nodes,
       edges
     };
-    const hidden = new Set(showInternals ? [] : recipe.composites.flatMap(group => [...group.member_object_ids, ...group.member_method_ids]));
+    const composites = recipe.composites || [];
+    const hidden = new Set(showInternals ? [] : composites.flatMap(group => [...group.member_object_ids, ...group.member_method_ids]));
     const aliases = new Map();
-    if (!showInternals) recipe.composites.forEach(group => [...group.member_object_ids, ...group.member_method_ids].forEach(id => aliases.set(id, group.output_object_id)));
+    if (!showInternals) composites.forEach(group => [...group.member_object_ids, ...group.member_method_ids].forEach(id => aliases.set(id, group.output_object_id)));
     recipe.methods.filter(item => !hidden.has(item.id)).forEach(item => {
       hidden.add(item.id);
       aliases.set(item.id, item.output_object_id);
@@ -1089,7 +1096,7 @@ function NodeModeller({
       const source = aliases.get(edge.source) || edge.source,
         target = aliases.get(edge.target) || edge.target;
       if (source === target) return;
-      const sourceGroup = recipe.composites?.find(group => group.output_object_id === source);
+      const sourceGroup = composites.find(group => group.output_object_id === source);
       const exposedPort = Object.entries(sourceGroup?.exposed_ports || {}).find(([, id]) => id === edge.source)?.[0];
       const mapped = {
         ...edge,
@@ -1098,10 +1105,8 @@ function NodeModeller({
         sourceHandle: source !== edge.source ? exposedPort ? 'export:' + exposedPort : 'object-output' : edge.sourceHandle,
         targetHandle: edge.targetHandle
       };
-      if (!showInternals && edge.data?.kind === 'value' && recipe.composites.some(group => group.member_method_ids.includes(edge.target))) {
-        mapped.targetHandle = 'value:placement';
-        mapped.label = 'placement';
-        mapped.selectable = false;
+      if (!showInternals && edge.data?.kind === 'value' && composites.some(group => group.member_method_ids.includes(edge.target))) {
+        return;
       }
       edgeMap.set([source, target, mapped.targetHandle].join(':'), mapped);
     });
@@ -1119,6 +1124,7 @@ function NodeModeller({
           data: {
             ...node.data,
             constructed: true,
+            methodName: method?.mt_name || instance.method_id,
             outputPorts: (methodSignature(method)?.output_ports || []).map(port => ({
               ...port
             })),
@@ -1127,21 +1133,17 @@ function NodeModeller({
               ...slot,
               count: (instance.inputs[slot.name] || []).length
             })),
-            valueSlots: [...(methodSignature(method)?.value_inputs || []).filter(slot => slot.type !== 'PlaneSelection').map(slot => ({
+            valueSlots: (methodSignature(method)?.value_inputs || []).filter(slot => slot.type !== 'PlaneSelection').map(slot => ({
               ...slot,
               bound: recipe.value_bindings.some(item => item.method_instance_id === instance.id && item.value_port === slot.name)
-            })), ...(method?.composite && [...edgeMap.values()].some(edge => edge.target === node.id && edge.targetHandle === 'value:placement') ? [{
-              name: 'placement',
-              type: 'Frame',
-              bound: true
-            }] : [])]
+            }))
           }
         };
       }),
       edges: [...edgeMap.values()]
     };
   }, [recipe, nodes, edges, catalog, showInternals]);
-  const compactView = Boolean(visibleIds || recipe?.composites?.length);
+  const compactView = Boolean(recipe);
   const presentationId = useCallback(id => '@view/' + encodeURIComponent(JSON.stringify([focusId, Boolean(recipe?.composites?.length && showInternals), id])), [focusId, recipe?.composites?.length, showInternals]);
   const compactNodes = useMemo(() => {
     if (!compactView) return nodes;
@@ -1559,8 +1561,11 @@ function NodeModeller({
   const copySelection = useCallback(() => {
     if (!recipe) return;
     const selectedIds = new Set(selectionRef.current.nodeIds);
-    const selectedNodes = nodesRef.current.filter(item => selectedIds.has(item.id));
     const objects = recipe.objects.filter(item => selectedIds.has(item.id));
+    objects.forEach(item => {
+      if (item.producer_method_instance_id) selectedIds.add(item.producer_method_instance_id);
+    });
+    const selectedNodes = nodesRef.current.filter(item => selectedIds.has(item.id));
     const objectIds = new Set(objects.map(item => item.id));
     const methods = recipe.methods.filter(item => selectedIds.has(item.id) && objectIds.has(item.output_object_id)).map(item => ({
       ...item,
@@ -1711,7 +1716,7 @@ function NodeModeller({
         <button className="icon-button danger" title="Delete selected nodes or connectors" onClick={deleteSelection} disabled={definitionOnly || editingLocked || !selection.nodeIds.length && !selection.edgeIds.length}>
           <Trash2 size={15} />
         </button>
-        <button className="icon-button" onClick={autoLayout} disabled={busy || !recipe} title="Arrange object and method nodes into readable point-line columns">
+        <button className="icon-button" onClick={autoLayout} disabled={busy || !recipe} title="Arrange geometry and parameter nodes">
           <SlidersHorizontal size={15} />
         </button>
         {false}
@@ -1776,15 +1781,15 @@ function NodeModeller({
           label: 'Parameters',
           items: recipe?.parameters || []
         }, {
-          label: 'Objects',
-          items: recipe?.objects || []
-        }, {
-          label: 'Methods',
-          items: recipe?.methods || []
+          label: 'Geometry',
+          items: (recipe?.objects || []).map(object => {
+            const instance = recipe.methods.find(method => method.id === object.producer_method_instance_id);
+            const method = catalog?.methods.find(item => item.id === instance?.method_id);
+            return { ...object, label: instance ? (method?.mt_name || instance.method_id) + ' · ' + object.label : object.label };
+          })
         }]} selectedId={selectedId} onSelect={item => {
-          const id = recipe.methods.find(method => method.id === item.id)?.output_object_id || item.id;
-          setSelectedId(id);
-          onObjectSelect?.(id);
+          setSelectedId(item.id);
+          onObjectSelect?.(item.id);
           onRightPanelChange('inspector');
         }} /> : <fieldset className="model-edit-controls" disabled={editingLocked}>
           <div className="inspector-heading">
@@ -1958,7 +1963,9 @@ function NodeModeller({
       {extractOpen && <div className="modal-backdrop"><form className="modal mt-import-modal" role="dialog" aria-modal="true" aria-labelledby="create-class-title" onSubmit={createClass}>
         <div className="modal-heading"><h2 id="create-class-title">Create MT class</h2><button type="button" className="icon-button" title="Close class creation" disabled={busy} onClick={() => setExtractOpen(false)}><X size={16} /></button></div>
         <div className="modal-body"><label className="field"><span>Class name</span><input autoFocus aria-label="MT class name" value={className} required maxLength={80} pattern="[A-Za-z_][A-Za-z0-9_]*" disabled={busy} onChange={event => setClassName(event.target.value)} /></label>
-          <div className="library-path" aria-label="New MT class file">{workspacePreview?.entry.source_absolute_path?.replace(/[^\\/]+$/, '') || workspacePreview?.entry.source_path?.replace(/[^/]+$/, '')}{className || 'NewClass'}.mt</div>
+          <div className="library-path" aria-label="New MT class file">{workspacePreview?.entry.source_path?.startsWith('User Library/')
+            ? `${workspacePreview.entry.source_path.split('/').slice(0, 2).join('/')}/library/`
+            : workspacePreview?.entry.source_path?.replace(/[^/]+$/, '')}{className || 'NewClass'}.mt</div>
           <ul aria-label="Selected class nodes">{displayNodes.filter(row => !row.hidden && selection.nodeIds.includes(row.id)).map(row => <li key={row.id}>{row.data.label}</li>)}</ul>
         </div>
         <div className="modal-actions"><button type="button" className="button" disabled={busy} onClick={() => setExtractOpen(false)}>Cancel</button><button className="button primary" disabled={busy || extractionBlocked || editingLocked} type="submit"><PackagePlus size={16} />Create class</button></div>

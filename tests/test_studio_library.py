@@ -22,14 +22,14 @@ class StudioLibraryTests(unittest.TestCase):
         self.assertEqual(entries['PointXYZ']['method_signature']['output']['type'], 'Point')
         self.assertEqual(len(entries['PointXYZ']['parameters']), 3)
         self.assertEqual(entries['PointLineExample']['kind'], 'Example')
-        physical_wing = next((entry for entry in library_inventory(ROOT / 'model_library') if entry['source_path'] == '02Engineering/02Aircraft/Wing.mt'))
+        physical_wing = next((entry for entry in library_inventory(ROOT / 'model_library') if entry['source_path'] == 'Standard Library/Engineering/02Aircraft/Wing.mt'))
         self.assertEqual(physical_wing['kind'], 'Definition')
         self.assertEqual(entries['PointInterface']['kind'], 'Interface')
         self.assertTrue(all((not entry['parse_error'] for entry in entries.values())))
 
     def test_source_matches_file_and_read_operations_do_not_modify_it(self):
         root = ROOT / 'model_library'
-        relative = '03Geometry/02Points/PointXYZ.mt'
+        relative = 'Standard Library/Geometry/02Points/PointXYZ.mt'
         before = (root / relative).read_bytes()
         source = library_source(root, relative)
         self.assertEqual(source['source'], (root / relative).read_text(encoding='utf-8'))
@@ -40,7 +40,7 @@ class StudioLibraryTests(unittest.TestCase):
 
     def test_invalid_source_paths_are_rejected(self):
         root = ROOT / 'model_library'
-        for path in ('', '../README.md', '../studio_server.py', 'README.md', 'missing.mt', str(ROOT / 'model_library/03Geometry/02Points/PointXYZ.mt')):
+        for path in ('', '../README.md', '../studio_server.py', 'README.md', 'missing.mt', str(ROOT / 'model_library/Standard Library/Geometry/02Points/PointXYZ.mt')):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 library_source(root, path)
 

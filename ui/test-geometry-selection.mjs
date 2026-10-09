@@ -58,3 +58,16 @@ test('primitive selection and driving parameters are unchanged', () => {
   assert.deepEqual(info.point.hoverObjectIds, ['point']);
   assert.deepEqual(info.point.parameterIds, ['offset']);
 });
+
+test('an MT geometry group highlights its ordered point and line members', () => {
+  const geometry = {
+    geometry_objects: [{ id: 'group', type: 'GeometricAssembly' }, { id: 'point', type: 'Point' }, { id: 'line', type: 'Line' }],
+    geometry_relations: [
+      { subject_id: 'group', predicate: 'OrderedMember', object_id: 'point' },
+      { subject_id: 'group', predicate: 'OrderedMember', object_id: 'line' },
+    ],
+  };
+  const info = geometrySelection(geometry, null, null);
+  assert.deepEqual(info.group.hoverObjectIds, ['group', 'point', 'line']);
+  assert.deepEqual(info.point.hoverObjectIds, ['point']);
+});

@@ -25,7 +25,8 @@ def instantiate_composite(geometry: dict, recipe: dict, catalog: dict, instance_
     temporary_geometry = {"component_id": owner, "parameters": geometry.get("parameters", []),
         "coordinate_frames": geometry.get("coordinate_frames", []),
         "geometry_objects": [{"id": target["id"], "label": target["label"], "type": target["type"],
-            "frame_id": fact.get("frame_id", "product_global")}], "geometry_relations": []}
+            "frame_id": fact.get("frame_id", "product_global"),
+            "definition": {}}], "geometry_relations": []}
     temporary_recipe = {**recipe, "objects": [target], "methods": [instance], "composites": []}
     architecture = {"product": {"id": "compositePreview", "label": "Composite preview"},
                     "functions": [{"id": "compose", "label": "Describe composite geometry"}],

@@ -21,12 +21,21 @@ class MTCompositeTests(unittest.TestCase):
         cls.catalog = compile_catalog(LIBRARY)
 
     def compile(self, name):
-        return compile_descriptor(load_descriptor(LIBRARY / 'Sandbox/DescriptorReview' / (name + '.mt'), LIBRARY), self.catalog)
+        return compile_descriptor(load_descriptor(LIBRARY / 'User Library/DescriptorReview' / (name + '.mt'), LIBRARY), self.catalog)
 
     def rectangle(self, plane='XY', sizes=(2000, 1000, 0), centres=(0.5, 0.5, 0.5), placement=''):
         frame = 'frame CoordinateFrame local { ' + placement + ' }' if placement else ''
         source = f'''MT RectangleTest {{\n          geometryObjects {{ {frame} object Profile rectangle {{ owner component; {('frame local;' if placement else '')} }} }}\n          geometryMethods {{ geometryObjects.rectangle = module Geometry.Profiles.RectangleProfile2 {{\n            plane = "{plane}"; lx = {sizes[0]} mm; ly = {sizes[1]} mm; lz = {sizes[2]} mm;\n            cx = {centres[0]}; cy = {centres[1]}; cz = {centres[2]};\n          }}; }}\n        }}'''
         return compile_descriptor(parse_descriptor(source), self.catalog)
+
+    def test_rectangle_method_accepts_signed_xyz_offsets(self):
+        source = ('MT X { geometry { frame CoordinateFrame world { translation [0 m, 0 m, 0 m]; } '
+                  'module Geometry.Profiles.RectangleProfile2 rectangle { '
+                  'plane = "XY"; lx = 2 m; ly = 1 m; lz = 0 m; '
+                  'cx = 0.5; cy = 0.5; cz = 0; '
+                  'ox = -2 m; oy = 3 m; oz = -1 m; }; } }')
+        result = compile_descriptor(parse_descriptor(source), self.catalog)
+        self.assertEqual(self.bounds(result), [(-2, 0), (3, 4), (-1, -1)])
 
     @staticmethod
     def bounds(result):
@@ -97,7 +106,9 @@ class MTCompositeTests(unittest.TestCase):
             connector = next((item for item in result['recipe']['methods'] if item['output_object_id'] == f'wall_vertical{index}'))
             self.assertEqual(connector['inputs'], {'startPoint': [f'wall_footprint_{corner}'], 'endPoint': [f'wall_top_{corner}']})
         parents = [item for item in result['recipe']['methods'] if item['id'] in {group['method_instance_id'] for group in result['recipe']['composites']}]
-        self.assertEqual(parents[0]['values'], parents[1]['values'])
+        self.assertEqual({key: value for key, value in parents[0]['values'].items() if key != 'oz'},
+                         {key: value for key, value in parents[1]['values'].items() if key != 'oz'})
+        self.assertNotEqual(parents[0]['values']['oz'], parents[1]['values']['oz'])
         bound = {p for binding in result['recipe']['value_bindings'] for p in binding['parameter_ids']}
         self.assertEqual(bound, {p['id'] for p in result['geometry']['parameters']})
 
@@ -119,7 +130,7 @@ class MTCompositeTests(unittest.TestCase):
             source = model_source(result['architecture'], result['geometry'], result['recipe'], self.catalog, LIBRARY)
             self.assertNotIn('object Point rib0.baseLeft', source)
             self.assertNotIn('input(', source)
-            self.assertIn('= module Geometry.Profiles.RectangleProfile2 {', source)
+            self.assertIn('method Geometry.Profiles.RectangleProfile2 {', source)
             after = compile_descriptor(parse_descriptor(source), self.catalog)
             self.assertEqual({p['id']: p['coordinates'] for p in result['wireframe']['points']}, {p['id']: p['coordinates'] for p in after['wireframe']['points']})
             self.assertEqual(len(result['recipe']['composites']), len(after['recipe']['composites']))
@@ -152,7 +163,7 @@ class MTCompositeTests(unittest.TestCase):
     def test_composite_execution_uses_authored_class_not_its_name(self):
         catalog = copy.deepcopy(self.catalog)
         method = next((item for item in catalog['methods'] if item.get('composite')))
-        method.update(mt_name='AnotherProfile', source_path='03Geometry/05Profiles/AnotherProfile.mt')
+        method.update(mt_name='AnotherProfile', source_path='Standard Library/Geometry/05Profiles/AnotherProfile.mt')
         source = 'MT X {geometryObjects {object Profile p {}} geometryMethods {geometryObjects.p = module Geometry.Profiles.AnotherProfile {};}}'
         result = compile_descriptor(parse_descriptor(source), catalog)
         self.assertEqual(len(result['wireframe']['edges']), 4)

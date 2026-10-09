@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Code2, GitBranch, Plus, Wrench, X } from 'lucide-react';
+import { Box, Code2, FileInput, FilePlus2, FolderPlus, GitBranch, Trash2, Wrench, X } from 'lucide-react';
 import LibraryPanel from './LibraryPanel.jsx';
 import LibraryWorkspace from './LibraryWorkspace.jsx';
 import { api } from './model.js';
@@ -7,25 +7,36 @@ import { api } from './model.js';
 const INITIAL_SOURCE = `MT NewModel {
   descriptor { version "0.4"; usage Instance; }
   configuration { parameter Length length default 1 m; }
-  geometryObjects {
-    object Point start { origin Derived; }
-    object Point end { origin Derived; }
-    object Line axis { origin Derived; }
-  }
-  geometryMethods {
-    geometryObjects.start = module Geometry.Points.PointXYZ { x = 0 m; y = 0 m; z = 0 m; };
-    geometryObjects.end = module Geometry.Points.PointXYZ { x = configuration.length; y = 0 m; z = 0 m; };
-    geometryObjects.axis = module Geometry.Curves.TwoPointLine { startPoint = geometryObjects.start; endPoint = geometryObjects.end; };
+  geometry {
+    frame CoordinateFrame world { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
+    module Geometry.Points.PointXYZ start { x = 0 m; y = 0 m; z = 0 m; };
+    module Geometry.Points.PointXYZ end { x = configuration.length; y = 0 m; z = 0 m; };
+    module Geometry.Curves.TwoPointLine axis { startPoint = geometry.start; endPoint = geometry.end; };
   }
 }`;
 
 export default function App() {
-  const [sourcePath, setSourcePath] = useState('Sandbox/DescriptorReview/ThreeSectionWing.mt');
+  const [sourcePath, setSourcePath] = useState('User Library/DescriptorReview/ThreeSectionWing.mt');
   const [tab, setTab] = useState('recipe'), [rightPanel, setRightPanel] = useState('inspector');
   const [collapsed, setCollapsed] = useState(false), [notice, setNotice] = useState(''), [problems, setProblems] = useState([]);
   const [createOpen, setCreateOpen] = useState(false), [creating, setCreating] = useState(false);
-  const [newPath, setNewPath] = useState('UserClasses/NewModel.mt'), [newSource, setNewSource] = useState(INITIAL_SOURCE);
+  const [projectOpen, setProjectOpen] = useState(false), [projectCreating, setProjectCreating] = useState(false);
+  const [importOpen, setImportOpen] = useState(false), [importing, setImporting] = useState(false);
+  const [projects, setProjects] = useState([]), [newProject, setNewProject] = useState('');
+  const [fileProject, setFileProject] = useState(''), [newFileName, setNewFileName] = useState('NewModel.mt');
+  const [newSource, setNewSource] = useState(INITIAL_SOURCE);
+  const [importProject, setImportProject] = useState(''), [importName, setImportName] = useState('ImportedAircraft');
+  const [importFile, setImportFile] = useState(null);
+  const [deleteDialog, setDeleteDialog] = useState(null), [deleting, setDeleting] = useState(false), [deleteError, setDeleteError] = useState('');
+  const [folderConfirmation, setFolderConfirmation] = useState('');
   const dirtyRef = useRef(false);
+  useEffect(() => {
+    const refresh = () => api('/api/library').then(({ projects: names }) => {
+      setProjects(names || []);
+    }).catch(error => setProblems([error.message]));
+    refresh(); window.addEventListener('mt-library-changed', refresh);
+    return () => window.removeEventListener('mt-library-changed', refresh);
+  }, []);
   const onDirtyChange = useCallback(value => { dirtyRef.current = value; }, []);
   useEffect(() => {
     const warn = event => {
@@ -47,40 +58,144 @@ export default function App() {
     if (dirtyRef.current && !window.confirm('Discard unsaved MT changes?')) return;
     setCreating(true); setProblems([]);
     try {
-      const result = await api('/api/library/create', { method: 'POST', body: JSON.stringify({ source_path: newPath, source: newSource }) });
+      if (!/^[A-Za-z_]\w*\.mt$/.test(newFileName)) throw new Error('Choose a valid .mt filename');
+      const project = fileProject || newFileName.slice(0, -3);
+      const path = `User Library/${project}/${newFileName}`;
+      const result = await api('/api/library/create', { method: 'POST', body: JSON.stringify({ source_path: path, source: newSource, create_project: !fileProject }) });
       dirtyRef.current = false;
-      open(result.entry.source_path); setCreateOpen(false);
-      window.dispatchEvent(new CustomEvent('mt-library-changed', { detail: { created_source_path: result.entry.source_path } }));
+      open(result.entry.source_path); setCreateOpen(false); setFileProject('');
+      window.dispatchEvent(new CustomEvent('mt-library-changed', { detail: { created_project: fileProject ? null : project, created_source_path: result.entry.source_path } }));
       setNotice('Created ' + result.entry.source_path + '.');
     } catch (error) { setProblems(error.problems || [error.message]); }
     finally { setCreating(false); }
+  };
+  const createProject = async event => {
+    event.preventDefault(); setProjectCreating(true); setProblems([]);
+    try {
+      const result = await api('/api/library/projects', { method: 'POST', body: JSON.stringify({ name: newProject.trim() }) });
+      setProjectOpen(false); setNewProject(''); setFileProject(result.name); setImportProject(result.name);
+      window.dispatchEvent(new CustomEvent('mt-library-changed', { detail: { created_project: result.name } }));
+      setNotice('Created project ' + result.name + '.');
+      setCreateOpen(true);
+    } catch (error) { setProblems(error.problems || [error.message]); }
+    finally { setProjectCreating(false); }
+  };
+  const importCpacs = async event => {
+    event.preventDefault();
+    if (dirtyRef.current && !window.confirm('Discard unsaved MT changes?')) return;
+    if (!importFile) { setProblems(['Choose a CPACS XML file']); return; }
+    setImporting(true); setProblems([]);
+    try {
+      if (importFile.size > 6_000_000) throw new Error('CPACS file must be smaller than 6 MB');
+      const result = await api('/api/library/import/cpacs', { method: 'POST', body: JSON.stringify({
+        project: importProject, class_name: importName.trim(), source_name: importFile.name, xml: await importFile.text(),
+      }) });
+      dirtyRef.current = false;
+      open(result.source_path); setImportOpen(false); setImportFile(null); setImportProject('');
+      window.dispatchEvent(new CustomEvent('mt-library-changed', { detail: { created_project: result.created_project, created_source_path: result.source_path } }));
+      setNotice(`Imported ${result.counts.wings} wing(s), ${result.counts.fuselages} fuselage(s), ${result.counts.points} points, ${result.counts.lines} lines.${result.warnings.length ? ' ' + result.warnings.join(' ') : ''}`);
+    } catch (error) { setProblems(error.problems || [error.message]); }
+    finally { setImporting(false); }
+  };
+  const requestDelete = async path => {
+    setDeleteError('');
+    try {
+      const file = await api('/api/library/source?path=' + encodeURIComponent(path));
+      setDeleteDialog({ kind: 'file', path, name: file.entry.name, contentHash: file.content_hash });
+    } catch (error) { setProblems([error.message]); }
+  };
+  const requestDeleteFolder = async path => {
+    setDeleteError(''); setFolderConfirmation('');
+    try {
+      const folder = await api('/api/library/folder?path=' + encodeURIComponent(path));
+      setDeleteDialog({ kind: 'folder', path: folder.source_path, name: folder.name, contentHash: folder.content_hash,
+        mtFileCount: folder.mt_file_count, otherFileCount: folder.other_file_count, directoryCount: folder.directory_count });
+    } catch (error) { setProblems([error.message]); }
+  };
+  const deleteItem = async event => {
+    event.preventDefault();
+    if (!deleteDialog) return;
+    setDeleting(true); setDeleteError('');
+    try {
+      const { kind, path } = deleteDialog;
+      await api(kind === 'folder' ? '/api/library/folder/delete' : '/api/library/delete', { method: 'POST', body: JSON.stringify({
+        source_path: path, content_hash: deleteDialog.contentHash, ...(kind === 'folder' ? { confirm_name: folderConfirmation } : {}),
+      }) });
+      setDeleteDialog(null);
+      if (sourcePath === path || (kind === 'folder' && sourcePath.startsWith(path + '/'))) {
+        dirtyRef.current = false;
+        setSourcePath('');
+        const { entries } = await api('/api/library').catch(() => ({ entries: [] }));
+        const project = path.split('/')[1];
+        const next = entries.find(row => row.source_path !== path && row.project === project)
+          || entries.find(row => row.source_path !== path && row.library_group === 'User Library')
+          || entries.find(row => row.source_path !== path);
+        setSourcePath(next?.source_path || '');
+      }
+      window.dispatchEvent(new CustomEvent('mt-library-changed'));
+      setProblems([]); setNotice(`Deleted ${kind === 'folder' ? 'folder ' : ''}${path}.`);
+    } catch (error) { setDeleteError(error.message); }
+    finally { setDeleting(false); }
   };
   return <div className="app-shell">
     <header className="topbar">
       <div className="brand"><GitBranch size={20} /><span>MT Studio</span></div>
       <div className="current-product"><strong title={sourcePath}>{sourcePath.split('/').pop()?.replace(/\.mt$/, '') || 'MT Studio'}</strong></div>
-      <button className="button secondary" onClick={() => setCreateOpen(true)}><Plus size={16} />New MT file</button>
+      <div className="topbar-actions">
+        <button className="button secondary" onClick={() => setProjectOpen(true)} title="New project"><FolderPlus size={16} /><span>New project</span></button>
+        <button className="button" onClick={() => setCreateOpen(true)} title="New MT file"><FilePlus2 size={16} /><span>New MT file</span></button>
+        <button className="button" onClick={() => setImportOpen(true)} title="Import CPACS"><FileInput size={16} /><span>Import CPACS</span></button>
+      </div>
     </header>
     <nav className="tabs">{[['recipe', 'Node modeller', Wrench], ['three', '3D', Box], ['source', 'MT source', Code2]].map(([mode, label, Icon]) =>
       <button key={mode} className={tab === mode ? 'active' : ''} onClick={() => setTab(mode)}><Icon size={16} />{label}</button>)}</nav>
     <div className={`studio-body mt-workspace ${collapsed ? 'library-collapsed' : ''}`}>
       <LibraryPanel selectedPath={sourcePath} collapsed={collapsed} onToggle={() => setCollapsed(value => !value)}
-        onSelect={entry => open(entry.source_path)} onSource={path => open(path, 'source')} />
-      <div className="studio-content"><LibraryWorkspace key={sourcePath} sourcePath={sourcePath} mode={tab}
+        onSelect={entry => open(entry.source_path)} onSource={path => open(path, 'source')} onDelete={requestDelete} onDeleteFolder={requestDeleteFolder} />
+      <div className="studio-content">{sourcePath ? <LibraryWorkspace key={sourcePath} sourcePath={sourcePath} mode={tab}
         rightPanel={rightPanel} onRightPanelChange={setRightPanel} setNotice={setNotice} setProblems={setProblems}
-        onDirtyChange={onDirtyChange} onShowSource={() => setTab('source')} /></div>
+        onDirtyChange={onDirtyChange} onShowSource={() => setTab('source')} onDelete={requestDelete} /> : <div className="library-message">No MT files in the library.</div>}</div>
     </div>
+    {projectOpen && <div className="modal-backdrop"><form className="modal" role="dialog" aria-modal="true" aria-labelledby="new-project-title" onSubmit={createProject}>
+      <div className="modal-heading"><h2 id="new-project-title">New project</h2><button type="button" className="icon-button" title="Close" disabled={projectCreating} onClick={() => setProjectOpen(false)}><X size={16} /></button></div>
+      <div className="modal-body"><label className="field"><span>Project name</span><input aria-label="Project name" required pattern="[A-Za-z_][A-Za-z0-9_]*" value={newProject} onChange={event => setNewProject(event.target.value)} /></label></div>
+      <div className="modal-actions"><button type="button" className="button" disabled={projectCreating} onClick={() => setProjectOpen(false)}>Cancel</button><button className="button primary" disabled={projectCreating}>{projectCreating ? 'Creating...' : 'Create project'}</button></div>
+    </form></div>}
     {createOpen && <div className="modal-backdrop"><form className="modal" role="dialog" aria-modal="true" aria-labelledby="new-mt-title" onSubmit={create}>
       <div className="modal-heading"><h2 id="new-mt-title">New MT file</h2><button type="button" className="icon-button" title="Close" disabled={creating} onClick={() => setCreateOpen(false)}><X size={16} /></button></div>
       <div className="modal-body">
         <label className="field"><span>MT file</span><input type="file" accept=".mt,text/plain" aria-label="Open MT file" onChange={async event => {
           const file = event.target.files?.[0]; if (!file) return;
-          setNewSource(await file.text()); setNewPath('UserClasses/' + file.name);
+          setNewSource(await file.text()); setNewFileName(file.name);
         }} /></label>
-        <label className="field"><span>Library path</span><input aria-label="New MT library path" required value={newPath} onChange={event => setNewPath(event.target.value)} /></label>
+        <label className="field"><span>Destination</span><select aria-label="MT file project" value={fileProject} onChange={event => setFileProject(event.target.value)}><option value="">New project</option>{projects.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
+        <label className="field"><span>Filename</span><input aria-label="New MT filename" required pattern="[A-Za-z_][A-Za-z0-9_]*\.mt" value={newFileName} onChange={event => {
+          const name = event.target.value; setNewFileName(name);
+          if (/^[A-Za-z_]\w*\.mt$/.test(name)) setNewSource(source => source.replace(/^MT\s+[A-Za-z_]\w*/, `MT ${name.slice(0, -3)}`));
+        }} /></label>
         <label className="field"><span>MT source</span><textarea className="product-mt-editor" aria-label="New MT source" required spellCheck={false} value={newSource} onChange={event => setNewSource(event.target.value)} /></label>
+        <div className="library-path">User Library/{fileProject || newFileName.replace(/\.mt$/, '')}/{newFileName}</div>
       </div>
       <div className="modal-actions"><button type="button" className="button" disabled={creating} onClick={() => setCreateOpen(false)}>Cancel</button><button className="button primary" disabled={creating}>{creating ? 'Creating...' : 'Create MT file'}</button></div>
+    </form></div>}
+    {importOpen && <div className="modal-backdrop"><form className="modal" role="dialog" aria-modal="true" aria-labelledby="import-cpacs-title" onSubmit={importCpacs}>
+      <div className="modal-heading"><h2 id="import-cpacs-title">Import CPACS</h2><button type="button" className="icon-button" title="Close" disabled={importing} onClick={() => setImportOpen(false)}><X size={16} /></button></div>
+      <div className="modal-body">
+        <label className="field"><span>Destination</span><select aria-label="Import project" value={importProject} onChange={event => setImportProject(event.target.value)}><option value="">New project</option>{projects.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
+        <label className="field"><span>CPACS XML</span><input type="file" accept=".xml,text/xml,application/xml" aria-label="CPACS XML file" required onChange={event => setImportFile(event.target.files?.[0] || null)} /></label>
+        <label className="field"><span>MT class name</span><input aria-label="Imported MT class name" required pattern="[A-Za-z_][A-Za-z0-9_]*" value={importName} onChange={event => setImportName(event.target.value)} /></label>
+        <div className="library-path">User Library/{importProject || importName}/{importName}.mt</div>
+      </div>
+      <div className="modal-actions"><button type="button" className="button" disabled={importing} onClick={() => setImportOpen(false)}>Cancel</button><button className="button primary" disabled={importing}>{importing ? 'Importing...' : 'Import wireframe'}</button></div>
+    </form></div>}
+    {deleteDialog && <div className="modal-backdrop"><form className="modal" role="dialog" aria-modal="true" aria-labelledby="delete-mt-title" onSubmit={deleteItem}>
+      <div className="modal-heading"><h2 id="delete-mt-title">Delete {deleteDialog.kind === 'folder' ? `folder ${deleteDialog.name}` : `${deleteDialog.name}.mt` }?</h2><button type="button" className="icon-button" title="Close" disabled={deleting} onClick={() => setDeleteDialog(null)}><X size={16} /></button></div>
+      <div className="modal-body"><div className="library-path">{deleteDialog.path}</div>
+        {deleteDialog.kind === 'folder' && <><p>{deleteDialog.mtFileCount} MT files, {deleteDialog.otherFileCount} other files, {deleteDialog.directoryCount} subfolders will be removed.</p>
+          <label className="field"><span>Type {deleteDialog.name} to confirm</span><input aria-label="Confirm folder name" required value={folderConfirmation} onChange={event => setFolderConfirmation(event.target.value)} /></label></>}
+        {(sourcePath === deleteDialog.path || (deleteDialog.kind === 'folder' && sourcePath.startsWith(deleteDialog.path + '/'))) && dirtyRef.current && <p>Unsaved changes in the open file will be lost.</p>}
+        {deleteError && <p role="alert" className="three-group-error">{deleteError}</p>}</div>
+      <div className="modal-actions"><button type="button" className="button" disabled={deleting} onClick={() => setDeleteDialog(null)}>Cancel</button><button className="button primary" disabled={deleting || (deleteDialog.kind === 'folder' && folderConfirmation !== deleteDialog.name)}><Trash2 size={15} />{deleting ? 'Deleting...' : `Delete ${deleteDialog.kind}`}</button></div>
     </form></div>}
     {(notice || problems.length > 0) && <div className={`toast ${problems.length ? 'error' : 'success'}`}>{problems.length ? problems.map(problem => <div key={problem}>{problem}</div>) : notice}</div>}
   </div>;

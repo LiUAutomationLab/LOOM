@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Code2, Copy, RefreshCw, Save } from 'lucide-react';
+import { Code2, Copy, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { api } from './model.js';
 import NodeModeller from './NodeModeller.jsx';
 import ThreeWireframe from './ThreeWireframe.jsx';
@@ -14,7 +14,8 @@ export default function LibraryWorkspace({
   setNotice,
   setProblems,
   onDirtyChange,
-  onShowSource
+  onShowSource,
+  onDelete
 }) {
   const [document, setDocument] = useState(null),
     [geometry, setGeometry] = useState(null);
@@ -86,6 +87,18 @@ export default function LibraryWorkspace({
     setSelectedObjectId(id);
     if (id) onRightPanelChange('inspector');
   }, [onRightPanelChange]);
+  const createGroup = async (objectIds, name) => {
+    if (editing.locked || editing.pending || saving) throw new Error('Wait for the current MT edit to finish.');
+    const result = await api('/api/library/group', {
+      method: 'POST',
+      body: JSON.stringify({ source_path: sourcePath, source: editing.source, content_hash: document.content_hash,
+        object_ids: objectIds, name, node_positions: positions })
+    });
+    editing.acceptSaved(result.workspace);
+    window.dispatchEvent(new CustomEvent('mt-library-changed', { detail: { created_source_path: result.source_path } }));
+    setNotice(`Created ${result.source_path} and saved ${sourcePath}.`);
+    return result.root_object_id;
+  };
   const dirty = Boolean(document && geometry && (
     editing.locked || editing.pending ||
     (editing.source && editing.source !== document.saved_source) ||
@@ -141,11 +154,12 @@ export default function LibraryWorkspace({
         if (dirty && !window.confirm('Discard unsaved MT changes?')) return;
         onDirtyChange?.(false);
         setRefresh(value => value + 1);
-      }}><RefreshCw size={15} /></button></div>
+      }}><RefreshCw size={15} /></button>
+      {sourcePath.startsWith('User Library/') && <button className="icon-button" title="Delete this MT file" onClick={() => onDelete?.(sourcePath)}><Trash2 size={15} /></button>}</div>
     {warnings.length > 0 && <div className="workspace-warnings" role="alert">{warnings.map(warning => <div key={warning}>{warning}</div>)}</div>}
     {mode === 'source' ? <main className="workspace source-workspace">{source}<aside className="inspector">{dock}{rightPanel === 'structure' ? structure : product}</aside></main> : mode === 'three' ? <ThreeWireframe designId={workspaceId} componentId={geometry.component_id} geometryScope="component" geometry={geometry} geometryRevision={0} recipePreview={preview || {
       designId: workspaceId,
       recipe: document.recipe
-    }} libraryPreviewPath={sourcePath} librarySource={editing.source} onParameterChange={changeParameter} onReset={() => setGeometry(document.geometry)} saving={saving} catalog={document.catalog} selectedObjectId={selectedObjectId} onObjectSelect={selectObject} previewGeometry={editing.hasSourceEdits} editingLocked={editing.locked || saving} onShowSource={() => onShowSource?.()} dockHeader={dock} rightPanelContent={rightPanel === 'structure' ? structure : rightPanel === 'product' ? product : null} /> : <NodeModeller designId={workspaceId} componentId={geometry.component_id} setNotice={setNotice} setProblems={setProblems} onRecipeChange={setPreview} initialRecipePreview={preview} workspacePreview={document} initialPreviewLayout={positions} onPreviewLayoutChange={rememberLayout} sourcePanel={source} rightPanel={rightPanel} onRightPanelChange={onRightPanelChange} productPanel={product} geometryRevision={0} geometryParameters={geometry.parameters} onParameterChange={changeParameter} geometry={geometry} selectedObjectId={selectedObjectId} onObjectSelect={selectObject} modelEpoch={editing.modelEpoch} editingLocked={editing.locked || saving || Boolean(validationError || document.node_edit_error)} extractionBlocked={editing.pending || Boolean(validationError || document.node_edit_error) || saving} workingSource={editing.source} onExtractionSaved={editing.acceptSaved} />}
+    }} libraryPreviewPath={sourcePath} librarySource={editing.source} onParameterChange={changeParameter} onReset={() => setGeometry(document.geometry)} saving={saving} catalog={document.catalog} selectedObjectId={selectedObjectId} onObjectSelect={selectObject} onCreateGroup={sourcePath.startsWith('User Library/') ? createGroup : null} previewGeometry={editing.hasSourceEdits} editingLocked={editing.locked || editing.pending || saving} onShowSource={() => onShowSource?.()} dockHeader={dock} rightPanelContent={rightPanel === 'structure' ? structure : rightPanel === 'product' ? product : null} /> : <NodeModeller designId={workspaceId} componentId={geometry.component_id} setNotice={setNotice} setProblems={setProblems} onRecipeChange={setPreview} initialRecipePreview={preview} workspacePreview={document} initialPreviewLayout={positions} onPreviewLayoutChange={rememberLayout} sourcePanel={source} rightPanel={rightPanel} onRightPanelChange={onRightPanelChange} productPanel={product} geometryRevision={0} geometryParameters={geometry.parameters} onParameterChange={changeParameter} geometry={geometry} selectedObjectId={selectedObjectId} onObjectSelect={selectObject} modelEpoch={editing.modelEpoch} editingLocked={editing.locked || saving || Boolean(validationError || document.node_edit_error)} extractionBlocked={editing.pending || Boolean(validationError || document.node_edit_error) || saving} workingSource={editing.source} onExtractionSaved={editing.acceptSaved} />}
   </section>;
 }

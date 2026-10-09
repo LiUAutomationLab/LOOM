@@ -199,7 +199,7 @@ def _method_signature(source: str) -> dict[str, Any] | None:
         "output": outputs[0],
     }
     exposed = [{"type": kind, "name": name, "source": target} for kind, name, target in re.findall(
-        r'\bexpose\s+(\w+)\s+(\w+)\s+source\s+geometryObjects\.([\w.]+)\s*;', block)]
+        r'\bexpose\s+(\w+)\s+(\w+)\s+source\s+(?:geometry|geometryObjects)\.([\w.]+)\s*;', block)]
     if exposed:
         signature["output_ports"] = exposed
     mapping = _block(block, "objectMapping")

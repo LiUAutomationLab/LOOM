@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import copy
 import re
 import shutil
 import tempfile
@@ -11,7 +12,7 @@ from pathlib import Path
 
 from kg2_methods import compile_catalog
 from mt_model_source import model_source
-from mt_source_document import content_hash, mask, patch_parameters, read_source, replace_section, sections, statements, identity_block
+from mt_source_document import content_hash, mask, patch_parameters, read_source, replace_section, sections, statements, identity_block, migrate_source, require_local_frame
 from studio_library import source_path
 from studio_library_workspace import library_workspace
 from studio_model_editing import source_map
@@ -35,12 +36,12 @@ def _has_comment(source: str) -> bool:
 
 def _check_geometry_rewrite(source: str) -> None:
     preserved = ('operation ', 'output ', 'interface ', 'require ', 'expose ')
-    object_fields = {'owner', 'label', 'origin', 'state', 'frame', 'profileFrame', 'sourceId', 'members'}
+    object_fields = {'owner', 'label', 'origin', 'state', 'frame', 'profileFrame', 'sourceId', 'members', 'anchorPoint', 'profileScale', 'method'}
     frame_fields = {'parent', 'translation', 'rotation', 'scale'}
-    assigned_fields = {'coordinates', 'samples', 'xSize', 'ySize', 'depth', 'direction',
+    assigned_fields = {'coordinates', 'samples', 'xSize', 'ySize', 'depth', 'direction', 'profileScale', 'anchorPoint',
                        'representation', 'plane', 'closure', 'profile', 'startPoint', 'endPoint'}
     for row in sections(source):
-        if row['name'] not in {'geometryObjects', 'geometryMethods'}:
+        if row['name'] not in {'geometry', 'geometryObjects', 'geometryMethods'}:
             continue
         if _has_comment(row['body']):
             raise ValueError('Node edits cannot safely rewrite MT geometry containing comments. Edit the MT source directly.')
@@ -48,25 +49,39 @@ def _check_geometry_rewrite(source: str) -> None:
             clean = mask(statement).strip()
             if not clean or clean.startswith(preserved):
                 continue
-            if row['name'] == 'geometryObjects':
-                if re.fullmatch(r'conventions\s*\{\s*lengthUnit\s+m;\s*angleUnit\s+rad;\s*handedness\s+Right;\s*\}', clean):
-                    continue
-                declaration = re.match(r'(object\s+\w+\s+[\w.]+|frame\s+CoordinateFrame\s+\w+)\s*\{', clean)
-                if declaration:
-                    allowed = object_fields if clean.startswith('object ') else frame_fields
-                    body = clean[declaration.end():clean.rfind('}')]
-                    if all((mask(field).strip().split(None, 1) or [''])[0] in allowed for field in statements(body)):
-                        continue
-                if clean.startswith('relationships {') and not re.search(r'\brelation\s+(?!ReferenceFor\b|BoundaryOf\b|MirrorSymmetry\b)', clean):
-                    continue
-            elif re.match(r'geometryObjects\.[\w.]+\s*=\s*module\b', clean):
+            if re.fullmatch(r'conventions\s*\{\s*lengthUnit\s+m;\s*angleUnit\s+rad;\s*handedness\s+Right;\s*\}', clean):
                 continue
-            elif re.match(r'geometryObjects\.[\w.]+\.(' + '|'.join(assigned_fields) + r')\s*=', clean):
+            declaration = re.match(r'(object\s+\w+\s+[\w.]+|frame\s+CoordinateFrame\s+\w+)\s*\{', clean)
+            if declaration:
+                allowed = object_fields if clean.startswith('object ') else frame_fields
+                body = clean[declaration.end():clean.rfind('}')]
+                fields = statements(body)
+                if all((mask(field).strip().split(None, 1) or [''])[0] in allowed for field in fields) and all(
+                    not mask(field).strip().startswith('method ') or re.fullmatch(r'method\s+[\w.]+\s*\{(?:\s*\w+\s*=\s*[^;{}]+;)*\s*\}\s*;', mask(field).strip())
+                    for field in fields):
+                    continue
+            if clean.startswith('relationships {') and not re.search(r'\brelation\s+(?!ReferenceFor\b|BoundaryOf\b|MirrorSymmetry\b)', clean):
+                continue
+            if re.fullmatch(r'module\s+[\w.]+\s+\w+\s*\{(?:\s*(?:label\s+[^;{}]+|\w+\s*=\s*[^;{}]+);)*\s*\}\s*;', clean):
+                continue
+            if re.match(r'(?:geometry|geometryObjects)\.[\w.]+\s*=\s*module\b', clean):
+                continue
+            if re.match(r'(?:geometry|geometryObjects)\.[\w.]+\.(' + '|'.join(assigned_fields) + r')\s*=', clean):
                 continue
             raise ValueError('Node edits cannot safely rewrite this MT geometry declaration. Edit the MT source directly.')
 
 
+def _recipe_structure(recipe: dict) -> dict:
+    result = copy.deepcopy(recipe)
+    for parameter in result.get('parameters', []):
+        parameter.pop('default_value', None)
+        parameter.pop('baseline_value', None)
+    return result
+
+
 def authored_workspace(root: Path, relative: str, source: str | None = None, catalog_revision_id=0) -> dict:
+    if source is not None:
+        require_local_frame(source)
     result = library_workspace(root, relative, catalog_revision_id, source_override=source)
     identities = {}
     from mt_descriptor_compile import identifier
@@ -108,16 +123,20 @@ def project_source(root: Path, payload: dict) -> dict:
         return authored_workspace(root, relative, source)
     source = patch_parameters(source, payload['geometry'].get('parameters', []))
     recipe = payload.get('recipe')
-    if recipe and recipe != current['recipe']:
-        native = bool(re.search(r'\bobject\s+\w+\s+[\w.]+\s*\{', next((row['body'] for row in sections(source) if row['name'] == 'geometryObjects'), '')))
+    if recipe and _recipe_structure(recipe) != _recipe_structure(current['recipe']):
+        geometry_body = next((row['body'] for row in sections(source) if row['name'] in {'geometry', 'geometryObjects'}), '')
+        has_objects = bool(re.search(r'\bobject\s+\w+\s+[\w.]+\s*\{', geometry_body))
+        has_direct_modules = bool(re.search(r'\bmodule\s+[\w.]+\s+\w+\s*\{', geometry_body))
+        native = has_objects or has_direct_modules
         if native:
             _check_geometry_rewrite(source)
-            generated = model_source(current['architecture'], payload['geometry'], recipe, payload.get('catalog') or current['catalog'], root)
-            for name in ('geometryObjects', 'geometryMethods'):
-                old = next((row['body'] for row in sections(source) if row['name'] == name), '')
-                opaque = [statement for statement in statements(old) if mask(statement).strip().startswith(('operation ', 'output ', 'interface ', 'require ', 'expose '))]
-                body = next(row['body'] for row in sections(generated) if row['name'] == name)
-                source = replace_section(source, name, body + '\n' + ''.join(opaque))
+            generated = model_source(current['architecture'], payload['geometry'], recipe, payload.get('catalog') or current['catalog'], root,
+                                     direct_modules=has_direct_modules and not has_objects)
+            old_bodies = [row['body'] for row in sections(source) if row['name'] in {'geometry', 'geometryObjects', 'geometryMethods'}]
+            opaque = [statement for old in old_bodies for statement in statements(old)
+                      if mask(statement).strip().startswith(('operation ', 'output ', 'interface ', 'require ', 'expose '))]
+            body = next(row['body'] for row in sections(generated) if row['name'] == 'geometry')
+            source = replace_section(migrate_source(source), 'geometry', body + '\n' + ''.join(opaque))
         else:
             # Primitive declarations keep their operation and interface contracts.
             values = next(iter(recipe.get('methods', [])), {}).get('values', {})
@@ -157,6 +176,7 @@ def save_source(root: Path, relative: str, source: str, expected_hash: str, *, n
         if not expected_hash or content_hash(read_source(path)) != expected_hash:
             raise ValueError('The MT file changed on disk. Reload or reconcile it before saving.')
         if node_positions is not None: source = patch_diagram(source, node_positions)
+        require_local_frame(source)
         workspace = authored_workspace(root, relative, source)
         if workspace['entry'].get('parse_error'):
             raise ValueError(workspace['entry']['parse_error'])

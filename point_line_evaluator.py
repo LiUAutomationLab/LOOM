@@ -181,6 +181,17 @@ def evaluate_point_line_recipe(
     resolved: dict[str, list[float]] = {}
     visiting: set[str] = set()
     input_stack: set[tuple[str, str]] = set()
+    resolved_lines: dict[str, tuple[str, str, list[float], list[float]]] = {}
+    visiting_lines: set[str] = set()
+    resolved_planes: dict[str, tuple[list[float], list[float]]] = {}
+    visiting_planes: set[str] = set()
+    line_endpoints: dict[str, str] = {}
+    for instance in recipe.get("methods", []):
+        if method_operation(catalog_methods.get(instance.get("method_id"), {})) == "lineEndpoint":
+            references = instance.get("inputs", {}).get("line", [])
+            if len(references) != 1 or references[0] in line_endpoints:
+                raise EvaluationError(f"{instance['id']}: LineEndpoint needs one uniquely claimed line")
+            line_endpoints[references[0]] = instance["output_object_id"]
 
     def method_input(identifier: str, port: str):
         key = identifier, port
@@ -219,6 +230,92 @@ def evaluate_point_line_recipe(
     def coordinate(identifier: str, axis: str, anchored: bool) -> float:
         return (source_coordinates(identifier, True) if anchored else point(identifier))["xyz".index(axis)]
 
+    def port_value(instance: dict, port: str, dimension: str) -> float:
+        binding = bindings.get((instance["id"], port))
+        expression = binding["expression"] if binding else instance.get("values", {}).get(port)
+        if expression is None:
+            raise EvaluationError(f"{instance['id']}.{port}: value is unresolved")
+        return evaluate_expression(expression, parameters, coordinate,
+                                   expected_dimension=dimension, method_input=method_input)
+
+    def one_input(instance: dict, port: str) -> str:
+        identifiers = instance.get("inputs", {}).get(port, [])
+        if len(identifiers) != 1:
+            raise EvaluationError(f"{instance['id']}.{port}: needs exactly one geometry input")
+        return identifiers[0]
+
+    def plane(identifier: str) -> tuple[list[float], list[float]]:
+        if identifier in resolved_planes:
+            return resolved_planes[identifier]
+        if identifier in visiting_planes:
+            raise EvaluationError(f"Cyclic plane dependency at {identifier}")
+        item = objects.get(identifier)
+        producer = methods.get((item or {}).get("producer_method_instance_id"))
+        operation = method_operation(catalog_methods.get((producer or {}).get("method_id"), {}))
+        if not item or item.get("type") != "Plane" or operation != "planeThroughPointNormal":
+            raise EvaluationError(f"{identifier}: plane needs a supported producing method")
+        visiting_planes.add(identifier)
+        try:
+            origin = point(one_input(producer, "point"))
+            components = [port_value(producer, port, "scalar") for port in ("nx", "ny", "nz")]
+            magnitude = math.sqrt(sum(value * value for value in components))
+            if not math.isfinite(magnitude) or magnitude <= 1e-12:
+                raise EvaluationError(f"{producer['id']}: plane normal must be nonzero")
+            result = (origin, [value / magnitude for value in components])
+            resolved_planes[identifier] = result
+            return result
+        finally:
+            visiting_planes.remove(identifier)
+
+    def line(identifier: str) -> tuple[str, str, list[float], list[float]]:
+        if identifier in resolved_lines:
+            return resolved_lines[identifier]
+        if identifier in visiting_lines:
+            raise EvaluationError(f"Cyclic line dependency at {identifier}")
+        item = objects.get(identifier)
+        producer = methods.get((item or {}).get("producer_method_instance_id"))
+        operation = method_operation(catalog_methods.get((producer or {}).get("method_id"), {}))
+        if not item or item.get("type") != "Line" or operation not in {"lineBetweenPoints", "angleNormalLine"}:
+            raise EvaluationError(f"{identifier}: line needs a supported producing method")
+        visiting_lines.add(identifier)
+        try:
+            start_id = one_input(producer, "startPoint")
+            start = point(start_id)
+            if operation == "lineBetweenPoints":
+                end_id = one_input(producer, "endPoint")
+                end = point(end_id)
+            else:
+                reference = line(one_input(producer, "referenceLine"))
+                plane_origin, normal = plane(one_input(producer, "referencePlane"))
+                if abs(sum((value - origin) * axis for value, origin, axis in zip(start, plane_origin, normal))) > 1e-8:
+                    raise EvaluationError(f"{producer['id']}: start point must lie in the support plane")
+                direction = [b - a for a, b in zip(reference[2], reference[3])]
+                projection = sum(value * axis for value, axis in zip(direction, normal))
+                direction = [value - projection * axis for value, axis in zip(direction, normal)]
+                magnitude = math.sqrt(sum(value * value for value in direction))
+                if not math.isfinite(magnitude) or magnitude <= 1e-12:
+                    raise EvaluationError(f"{producer['id']}: reference line is perpendicular to the support plane")
+                basis = [value / magnitude for value in direction]
+                tangent = [normal[1] * basis[2] - normal[2] * basis[1],
+                           normal[2] * basis[0] - normal[0] * basis[2],
+                           normal[0] * basis[1] - normal[1] * basis[0]]
+                angle = port_value(producer, "angle", "angle")
+                length = port_value(producer, "length", "length")
+                if length <= 1e-10:
+                    raise EvaluationError(f"{producer['id']}: line length must be positive")
+                end = [start[axis] + length * (math.cos(angle) * basis[axis] + math.sin(angle) * tangent[axis])
+                       for axis in range(3)]
+                end_id = line_endpoints.get(identifier)
+                if end_id is None:
+                    raise EvaluationError(f"{producer['id']}: AngleNormalLine needs a LineEndpoint point")
+            if start_id == end_id or math.dist(start, end) <= 1e-10:
+                raise EvaluationError(f"{producer['id']}: line endpoints coincide")
+            result = (start_id, end_id, start, end)
+            resolved_lines[identifier] = result
+            return result
+        finally:
+            visiting_lines.remove(identifier)
+
     def point(identifier: str) -> list[float]:
         if identifier in resolved:
             return resolved[identifier]
@@ -232,23 +329,18 @@ def evaluate_point_line_recipe(
         if producer:
             method = catalog_methods.get(producer.get("method_id"), {})
             operation = method_operation(method)
-            if operation not in {"pointXYZ", "pointOffset"}:
+            if operation not in {"pointXYZ", "pointOffset", "lineEndpoint"}:
                 raise EvaluationError(f"{identifier}: preview does not support {method.get('operation') or method.get('mt_name')}")
-            origin = [0.0, 0.0, 0.0]
-            ports = "xyz"
-            if operation == "pointOffset":
-                references = producer.get("inputs", {}).get("referencePoint", [])
-                if len(references) != 1:
-                    raise EvaluationError(f"{producer['id']}.referencePoint: needs exactly one point")
-                origin = point(references[0])
-                ports = ("dx", "dy", "dz")
-            values = []
-            for index, axis in enumerate(ports):
-                binding = bindings.get((producer["id"], axis))
-                expression = binding["expression"] if binding else producer.get("values", {}).get(axis)
-                if expression is None:
-                    raise EvaluationError(f"{producer['id']}.{axis}: coordinate is unresolved")
-                values.append(origin[index] + evaluate_expression(expression, parameters, coordinate, method_input=method_input))
+            if operation == "lineEndpoint":
+                values = list(line(one_input(producer, "line"))[3])
+            else:
+                origin = [0.0, 0.0, 0.0]
+                ports = "xyz"
+                if operation == "pointOffset":
+                    origin = point(one_input(producer, "referencePoint"))
+                    ports = ("dx", "dy", "dz")
+                values = [origin[index] + port_value(producer, axis, "length")
+                          for index, axis in enumerate(ports)]
         else:
             values = source_coordinates(identifier)
         visiting.remove(identifier)
@@ -272,29 +364,26 @@ def evaluate_point_line_recipe(
                     or check["kind"] == "range" and not check["minimum"] <= value <= check["maximum"]):
                 raise EvaluationError(f"{instance['id']}: composite {check['kind']} constraint failed")
 
-    edges = []
     warnings = []
     for instance in recipe.get("methods", []):
         method = catalog_methods.get(instance.get("method_id"), {})
         operation = method_operation(method)
-        if operation in {"pointXYZ", "pointOffset"}:
+        if operation in {"pointXYZ", "pointOffset", "lineEndpoint"}:
             point(instance["output_object_id"])
-        elif operation == "lineBetweenPoints":
-            endpoints = []
-            for port in ("startPoint", "endPoint"):
-                identifiers = instance.get("inputs", {}).get(port, [])
-                if len(identifiers) != 1:
-                    raise EvaluationError(f"{instance['id']}.{port}: needs exactly one point")
-                point(identifiers[0])
-                endpoints.append(identifiers[0])
-            if math.dist(resolved[endpoints[0]], resolved[endpoints[1]]) <= 1e-10:
-                raise EvaluationError(f"{instance['id']}: line endpoints coincide")
-            edges.append({"id": instance["output_object_id"], "source": endpoints[0], "target": endpoints[1]})
+        elif operation in {"lineBetweenPoints", "angleNormalLine"}:
+            line(instance["output_object_id"])
+        elif operation == "planeThroughPointNormal":
+            plane(instance["output_object_id"])
+        elif operation == "groupGeometry":
+            pass
         elif operation == "compositePointLine":
             if not any(group["method_instance_id"] == instance["id"] for group in recipe.get("composites", [])):
                 raise EvaluationError(f"{instance['id']}: composite has not been expanded")
         else:
             warnings.append(f"{instance['id']}: {operation or method.get('mt_name')} is outside the point/line preview")
+    edges = [{"id": instance["output_object_id"], "source": resolved_lines[instance["output_object_id"]][0],
+              "target": resolved_lines[instance["output_object_id"]][1]}
+             for instance in recipe.get("methods", []) if instance["output_object_id"] in resolved_lines]
     wireframe = {
         "component_id": geometry["component_id"],
         "frame_id": geometry.get("wireframe", {}).get("frame_id", "product_global"),
@@ -307,6 +396,8 @@ def evaluate_point_line_recipe(
     measurements = [{"id": item["id"], "label": item["label"], "unit": item.get("unit", "m"),
                      "value": evaluate_expression(item["expression"], parameters, coordinate)}
                     for item in geometry.get("measurements", [])]
-    return {"wireframe": wireframe, "warnings": warnings, "measurements": measurements,
+    return {"wireframe": wireframe, "planes": [{"id": identifier, "origin": origin, "normal": normal}
+            for identifier, (origin, normal) in resolved_planes.items()],
+            "warnings": warnings, "measurements": measurements,
             "parameter_values": {item["id"]: (overrides or {}).get(item["id"], item["default_value"])
                                  for item in geometry.get("parameters", [])}}

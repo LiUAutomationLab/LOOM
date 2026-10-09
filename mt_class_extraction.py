@@ -26,10 +26,16 @@ def extract_class(root: Path, payload: dict, catalog: dict) -> dict:
     if origin: source_path(root, origin)
     if not origin and not payload.get('class_path'):
         raise ValueError('Open the originating MT file before extracting a class')
-    relative = payload.get('class_path') or (Path(origin).parent / (name + '.mt')).as_posix()
+    origin_parts = Path(origin).parts if origin else ()
+    default_parent = (Path('User Library') / origin_parts[1] / 'library'
+                      if len(origin_parts) >= 3 and origin_parts[0] == 'User Library'
+                      else Path(origin).parent if origin else Path('.'))
+    relative = payload.get('class_path') or (default_parent / (name + '.mt')).as_posix()
     path = (root / relative).resolve()
     if Path(relative).is_absolute() or not path.is_relative_to(root.resolve()) or path.suffix != '.mt' or path.stem != name:
         raise ValueError('Choose an MT class path inside the library matching its name')
+    if len(origin_parts) >= 3 and origin_parts[0] == 'User Library' and path.parent != (root / default_parent).resolve():
+        raise ValueError('Reusable project classes belong in that project\'s library folder')
     if path.exists():
         raise ValueError('That MT class already exists; choose a new name')
     geometry, recipe = copy.deepcopy(payload['geometry']), copy.deepcopy(payload['recipe'])
@@ -54,6 +60,7 @@ def extract_class(root: Path, payload: dict, catalog: dict) -> dict:
     facts = {row['id']: row for row in geometry.get('geometry_objects', [])}
     available_frames = {row['id']: row for row in geometry.get('coordinate_frames', [])}
     frame_ids = {facts[key].get('frame_id') for key in selected_objects if key in facts}
+    frame_ids.update(facts[key].get('definition', {}).get('profile_frame_id') for key in selected_objects if key in facts)
     frame_ids.update(group.get('frame_id') for group in recipe.get('composites', []) if group['output_object_id'] in selected_objects)
     pending = list(frame_ids)
     while pending:
@@ -73,7 +80,8 @@ def extract_class(root: Path, payload: dict, catalog: dict) -> dict:
         return set()
     used_parameters = dependencies(expressions)
     parameters = [row for row in geometry.get('parameters', []) if row['id'] in used_parameters]
-    subgroup = {**geometry, 'parameters': parameters, 'coordinate_frames': [row for row in available_frames.values() if row['id'] in frame_ids],
+    subgroup = {**geometry, 'parameters': parameters,
+                'coordinate_frames': [row for row in geometry.get('coordinate_frames', []) if row['id'] in frame_ids],
                 'geometry_objects': [facts.get(key, objects[key]) for key in objects if key in selected_objects | incoming],
                 'geometry_relations': [row for row in geometry.get('geometry_relations', []) if row['subject_id'] in selected_objects and row['object_id'] in selected_objects | incoming]}
     subrecipe = {**recipe, 'objects': [row for row in recipe['objects'] if row['id'] in selected_objects | incoming],
@@ -88,25 +96,23 @@ def extract_class(root: Path, payload: dict, catalog: dict) -> dict:
     input_ports = {key: 'input_' + identifier(symbols['objects'][key]) for key in sorted(incoming)}
     for key, port in input_ports.items():
         symbol = symbols['objects'][key]
-        body['geometryMethods'] = ''.join(statement for statement in statements(body['geometryMethods'])
-            if not re.match(r'geometryObjects\.' + re.escape(symbol) + r'\.', mask(statement).strip()))
-        body['geometryObjects'] = re.sub(r'\bobject\s+\w+\s+' + re.escape(symbol) + r'\s*\{[^{}]*\}',
-            f'object {objects[key]["type"]} {port} {{ origin Provided; state Placeholder; }}', body['geometryObjects'])
-        for section in ('geometryObjects', 'geometryMethods'):
-            body[section] = re.sub(r'\bgeometryObjects\.' + re.escape(symbol) + r'\b', 'geometryObjects.' + port, body[section])
-    body['geometryObjects'] = re.sub(r'\bowner\s+\w+\s*;', '', body['geometryObjects'])
+        body['geometry'] = ''.join(statement for statement in statements(body['geometry'])
+            if not re.match(r'geometry\.' + re.escape(symbol) + r'\.', mask(statement).strip()))
+        body['geometry'] = re.sub(r'\bobject\s+\w+\s+' + re.escape(symbol) + r'\s*\{[^{}]*\}',
+            f'object {objects[key]["type"]} {port} {{ origin Provided; state Placeholder; }}', body['geometry'])
+        body['geometry'] = re.sub(r'\bgeometry\.' + re.escape(symbol) + r'\b', 'geometry.' + port, body['geometry'])
+    body['geometry'] = re.sub(r'\bowner\s+\w+\s*;', '', body['geometry'])
     visible_selected = selected_objects - {member for group in subrecipe['composites'] for member in group['member_object_ids']}
-    body['geometryObjects'] += f'\n    object GeometricAssembly {class_root} {{ origin Derived; state Resolved; members [' + ', '.join(symbols['objects'][key] for key in sorted(visible_selected)) + ']; }\n'
+    body['geometry'] += f'\n    object GeometricAssembly {class_root} {{ origin Derived; state Resolved; members [' + ', '.join(symbols['objects'][key] for key in sorted(visible_selected)) + ']; }\n'
     ports = {key: identifier(symbols['objects'][key].replace('.', '_')) for key in sorted(selected_objects)}
     signature = [f'    input {objects[key]["type"]} {port} cardinality [1, 1];' for key, port in input_ports.items()]
     signature += [f'    value {row["type"]} {symbols["parameters"][row["id"]]} source configuration.{symbols["parameters"][row["id"]]};' for row in parameters]
     signature += [f'    output GeometryCollection {class_root};']
-    signature += [f'    expose {objects[key]["type"]} {port} source geometryObjects.{symbols["objects"][key]};' for key, port in ports.items()]
+    signature += [f'    expose {objects[key]["type"]} {port} source geometry.{symbols["objects"][key]};' for key, port in ports.items()]
     source = f'MT {name} {{\n  naturalLanguage {{ summary "Reusable extracted geometry."; }}\n  descriptor {{ version "0.4"; usage Template; }}\n  methodSignature {{\n' + '\n'.join(signature) + '\n  }\n'
-    for section in ('configuration', 'geometryObjects', 'geometryMethods'):
+    for section in ('configuration', 'geometry'):
         source += f'  {section} {{\n' + body[section]
-        if section == 'geometryMethods': source += f'\n    operation compositePointLine;\n'
-        if section == 'geometryObjects': source += f'\n    output GeometryCollection {class_root} {{ realization auto; }}\n'
+        if section == 'geometry': source += f'\n    output GeometryCollection {class_root} {{ realization auto; }}\n    operation compositePointLine;\n'
         source += '\n  }\n'
     source += '}\n'
     selected_positions = {symbols['objects'].get(key, key): value for key, value in payload.get('node_positions', {}).items() if key in selected_objects}

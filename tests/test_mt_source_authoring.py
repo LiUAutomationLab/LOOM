@@ -9,9 +9,10 @@ from mt_class_extraction import extract_class
 from mt_source_document import content_hash, read_source
 from studio_source_editing import authored_workspace, project_source, save_source
 ROOT = Path(__file__).resolve().parents[1] / 'model_library'
-POINT = '03Geometry/02Points/PointXYZ.mt'
-EXAMPLE = '03Geometry/09Examples/01PointAndLine/PointLineExample.mt'
-WING = 'Sandbox/DescriptorReview/ThreeSectionWing.mt'
+POINT = 'Standard Library/Geometry/02Points/PointXYZ.mt'
+EXAMPLE = 'Standard Library/Geometry/09Examples/01PointAndLine/PointLineExample.mt'
+WING = 'User Library/DescriptorReview/ThreeSectionWing.mt'
+RIBS = 'User Library/DescriptorReview/RibFrameRectangles.mt'
 
 class SourceAuthoringTests(unittest.TestCase):
 
@@ -24,7 +25,7 @@ class SourceAuthoringTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_source_is_the_actual_class_and_all_angle_inputs_are_visible(self):
-        path = '03Geometry/04Curves/AngleNormalLine.mt'
+        path = 'Standard Library/Geometry/04Curves/AngleNormalLine.mt'
         workspace = authored_workspace(self.root, path)
         self.assertEqual(workspace['source'], read_source(self.root / path))
         self.assertNotIn('library_preview', workspace['source'])
@@ -56,22 +57,65 @@ class SourceAuthoringTests(unittest.TestCase):
         workspace = authored_workspace(self.root, EXAMPLE)
         self.assertFalse(workspace['node_edit_error'])
         self.assertIn('containing comments', authored_workspace(self.root, WING)['node_edit_error'])
-        source = workspace['source'].replace('geometryObjects {', 'geometryObjects {\n    // An authored note.', 1)
+        source = workspace['source'].replace('geometry {', 'geometry {\n    // An authored note.', 1)
         recipe = copy.deepcopy(workspace['recipe'])
         recipe['objects'][0]['label'] = 'Changed'
         with self.assertRaisesRegex(ValueError, 'cannot safely rewrite'):
             project_source(self.root, {'source_path': EXAMPLE, 'source': source,
                                        'geometry': workspace['geometry'], 'recipe': recipe})
 
+    def test_rib_methods_stay_direct_after_node_edit(self):
+        workspace = authored_workspace(self.root, RIBS)
+        self.assertFalse(workspace['node_edit_error'])
+        self.assertEqual(len(workspace['geometry']['coordinate_frames']), 1)
+        self.assertNotIn('placement ', workspace['source'])
+        recipe = copy.deepcopy(workspace['recipe'])
+        next(item for item in recipe['objects'] if item['id'] == 'rib_frame_rib0')['label'] = 'First rib'
+        result = project_source(self.root, {'source_path': RIBS, 'source': workspace['source'],
+                                             'geometry': workspace['geometry'], 'recipe': recipe})
+        self.assertFalse(result['compilation_error'])
+        self.assertIn('module Geometry.Profiles.RectangleProfile2 rib0 {', result['source'])
+        self.assertNotIn('placement ', result['source'])
+        self.assertIn('ox = 0.0;', result['source'])
+        self.assertIn('label "First rib";', result['source'])
+        self.assertIn('module Geometry.Assembly.GeometryGroup frameAssembly {', result['source'])
+        self.assertNotIn('object Profile ', result['source'])
+        self.assertEqual(next(item for item in result['recipe']['objects'] if item['id'] == 'rib_frame_rib0')['label'], 'First rib')
+        self.assertEqual(len(result['geometry']['coordinate_frames']), 1)
+
     def test_semantically_invalid_descriptor_cannot_be_saved(self):
         workspace = authored_workspace(self.root, WING)
-        source = workspace['source'].replace('rootLeadingM.x = geometryObjects.sectionProfile.airfoil.samples[80][0];',
-                                             'rootLeadingM.x = 5 deg;', 1)
+        source = workspace['source'].replace('x = configuration.offsetX + geometry.sectionProfile.airfoil.samples[80][0];',
+                                             'x = 5 deg;', 1)
         invalid = authored_workspace(self.root, WING, source)
         self.assertTrue(invalid['compilation_error'])
         with self.assertRaises(ValueError):
             save_source(self.root, WING, source, workspace['content_hash'])
         self.assertEqual(read_source(self.root / WING), workspace['source'])
+
+    def test_wing_dimensions_project_into_source_and_geometry(self):
+        workspace = authored_workspace(self.root, WING)
+        geometry = copy.deepcopy(workspace['geometry'])
+        recipe = copy.deepcopy(workspace['recipe'])
+        changes = {'wing_outer_distance': 4, 'wing_inner_sweep': 25, 'wing_outer_sweep': -15}
+        for parameter in geometry['parameters']:
+            if parameter['id'] in changes:
+                parameter['default_value'] = changes[parameter['id']]
+        for parameter in recipe['parameters']:
+            if parameter['id'] in changes:
+                parameter['default_value'] = changes[parameter['id']]
+        result = project_source(self.root, {'source_path': WING, 'source': workspace['source'],
+                                           'geometry': geometry, 'recipe': recipe})
+        self.assertFalse(result['compilation_error'])
+        for declaration in ('parameter Length outerDistance default 4 m;',
+                            'parameter Angle innerSweep default 25 deg;',
+                            'parameter Angle outerSweep default -15 deg;'):
+            self.assertIn(declaration, result['source'])
+        self.assertIn('module Geometry.Curves.AngleNormalLine outerLeading {', result['source'])
+        before = {row['id']: row['coordinates'] for row in workspace['wireframe']['points']}
+        after = {row['id']: row['coordinates'] for row in result['wireframe']['points']}
+        self.assertNotEqual(before['wing_middle_leading'], after['wing_middle_leading'])
+        self.assertNotEqual(before['wing_tip_leading'], after['wing_tip_leading'])
 
     def test_catalog_cache_isolated_and_invalidated_by_file_change(self):
         first = compile_catalog(self.root)
@@ -91,8 +135,8 @@ class SourceAuthoringTests(unittest.TestCase):
         workspace, result = self.extraction(['geometry_start_point', 'geometry_end_point'], 'PointPairCheck')
         self.assertEqual(len(result['output_ports']), 2)
         self.assertEqual(result['input_ports'], [])
-        self.assertIn('expose Point start_point source geometryObjects.startPoint;', result['source'])
-        self.assertIn('expose Point end_point source geometryObjects.endPoint;', result['source'])
+        self.assertIn('expose Point start_point source geometry.startPoint;', result['source'])
+        self.assertIn('expose Point end_point source geometry.endPoint;', result['source'])
         self.assertEqual(len(result['recipe']['composites']), 1)
         self.assertFalse((self.root / result['source_path']).exists(), 'Extraction validation must not write a file')
         untouched_line = next((row for row in result['recipe']['methods'] if row['output_object_id'] == 'geometry_segment'))
@@ -122,6 +166,18 @@ class SourceAuthoringTests(unittest.TestCase):
         self.assertIn('input Point input_start_point cardinality [1, 1];', result['source'])
         self.assertIn('input Point input_end_point cardinality [1, 1];', result['source'])
         self.assertNotIn('input_start_point.coordinates =', result['source'])
+
+    def test_rib_rails_can_be_extracted_as_reusable_class(self):
+        workspace = authored_workspace(self.root, RIBS)
+        symbols = {'rail4_topLeft', 'rail4_topRight', 'rail4_baseRight', 'rail4_baseLeft'}
+        selected = [row['id'] for row in workspace['geometry']['geometry_objects']
+                    if row.get('definition', {}).get('mt_symbol') in symbols]
+        self.assertEqual(len(selected), 4)
+        result = extract_class(self.root, {'source_path': RIBS, 'class_name': 'Rail4Group',
+            'geometry': workspace['geometry'], 'recipe': workspace['recipe'], 'node_ids': selected}, workspace['catalog'])
+        self.assertEqual(result['source_path'], 'User Library/DescriptorReview/library/Rail4Group.mt')
+        self.assertEqual(len(result['output_ports']), 4)
+        self.assertEqual(len(result['input_ports']), 8)
 
     def test_extracted_class_and_caller_source_roundtrip(self):
         workspace, result = self.extraction(['geometry_start_point', 'geometry_end_point'], 'RoundTripPair')

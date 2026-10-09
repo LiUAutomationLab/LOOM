@@ -62,6 +62,9 @@ class Parser:
             if match.lastgroup != "space":
                 self.tokens.append((match.lastgroup, match.group(), offset))
             offset = match.end()
+        for index, token in enumerate(self.tokens[:-1]):
+            if token[0] == "name" and token[1] == "geometry" and self.tokens[index + 1][1] == ".":
+                self.tokens[index] = ("name", "geometryObjects", token[2])
         self.index = 0
         self.depth = 0
 
@@ -162,6 +165,36 @@ class Parser:
         self.take("}")
         return result
 
+    def object_properties(self, identifier: str) -> tuple[dict, dict | None, list[dict]]:
+        self.take("{")
+        properties, method, bindings = {}, None, []
+        while self.peek() != "}":
+            key = self.name()
+            if key == "method":
+                if method is not None:
+                    self.fail("A geometry object can have only one producing method")
+                class_name = reference(self.expression())
+                method_id = "realize_" + identifier.replace(".", "__")
+                method = {"id": method_id, "class": class_name, "target": "geometryObjects." + identifier,
+                          "anonymous": True}
+                self.take("{")
+                while self.peek() != "}":
+                    port = self.name()
+                    if port == "placement":
+                        self.fail("placement is no longer supported; pass position through method inputs")
+                    self.take("=")
+                    bindings.append({"target": method_id + "." + port, "expression": self.expression()})
+                    self.take(";")
+                self.take("}")
+                self.take(";")
+            else:
+                if key in properties:
+                    self.fail(f"Duplicate property '{key}'")
+                properties[key] = self.expression()
+                self.take(";")
+        self.take("}")
+        return properties, method, bindings
+
     def bindings(self) -> list[dict]:
         self.take("{")
         result = []
@@ -186,19 +219,40 @@ class Parser:
             depth += (token[1] == "{") - (token[1] == "}")
         return self.tokens[start:self.index - 1]
 
-    def module(self, allow_target: bool = False) -> dict:
+    def module(self, allow_target: bool = False, allow_body: bool = False) -> tuple[dict, list[dict], bool]:
         class_name = reference(self.expression())
         identifier = self.name()
         result = {"id": identifier, "class": class_name}
+        if allow_body and self.peek() == "{":
+            method_id = "realize_" + identifier
+            result.update(id=method_id, target=identifier, anonymous=True)
+            bindings = []
+            self.take("{")
+            while self.peek() != "}":
+                port = self.name()
+                if port == "placement":
+                    self.fail("placement is no longer supported; pass position through method inputs")
+                if port == "label" and self.peek() != "=":
+                    if "label" in result:
+                        self.fail("A module output can declare only one label")
+                    result["label"] = self.expression()
+                    self.take(";")
+                    continue
+                self.take("=")
+                bindings.append({"target": method_id + "." + port, "expression": self.expression()})
+                self.take(";")
+            self.take("}")
+            self.take(";")
+            return result, bindings, True
         if allow_target and self.peek() == "=":
             self.take("=")
             result["target"] = reference(self.expression())
         self.take(";")
-        return result
+        return result, [], False
 
     def object_method(self, target: str) -> tuple[dict, list[dict]]:
         if not target.startswith("geometryObjects."):
-            self.fail("Object-first realizations must target geometryObjects")
+            self.fail("Object-first realizations must target a geometry object")
         self.take("module")
         class_name = reference(self.expression())
         identifier = "realize_" + target.removeprefix("geometryObjects.").replace(".", "__")
@@ -222,7 +276,7 @@ class Parser:
                   "frames": [], "objects": [], "modules": [], "bindings": [], "relationships": [],
                   "products": [], "components": [], "methods": [], "realizations": [],
                   "functions": [], "physical_relationships": [],
-                  "method_bindings": [], "positions": {}, "conventions": {}, "constraints": []}
+                  "method_bindings": [], "positions": {}, "conventions": {}, "constraints": [], "outputs": []}
         self.take("{")
         sections = set()
         while self.peek() != "}":
@@ -257,57 +311,77 @@ class Parser:
                     else:
                         self.fail("Descriptor engineering supports product, component, function and relationship declarations")
                 self.take("}")
-            elif section == "geometryObjects":
+            elif section in {"geometry", "geometryObjects", "geometryMethods"}:
+                unified = section == "geometry"
+                object_syntax = section != "geometryMethods"
+                method_syntax = section != "geometryObjects"
                 self.take("{")
                 while self.peek() != "}":
                     kind = self.name()
-                    if kind in {"frame", "object"}:
-                        type_name, identifier = self.name(), reference(self.expression())
-                        result["frames" if kind == "frame" else "objects"].append(
-                            {"type": type_name, "id": identifier, "properties": self.properties()})
+                    if kind == "placement":
+                        self.fail("placement is no longer supported; use one local frame and method inputs")
+                    if object_syntax and kind in {"frame", "object"}:
+                        type_name = self.name()
+                        identifier = reference(self.expression())
+                        properties, method, bindings = self.object_properties(identifier) if kind == "object" and unified else (self.properties(), None, [])
+                        if kind == "object":
+                            if "placement" in properties or "profilePlacement" in properties:
+                                self.fail("placement is no longer supported; use one local frame and method inputs")
+                        result["objects" if kind == "object" else "frames"].append(
+                            {"type": type_name, "id": identifier, "properties": properties,
+                             **({"source_kind": kind} if kind != "object" else {})})
+                        if method is not None:
+                            result["methods"].append(method)
+                            result["realizations"].append({"target": method["target"], "method": method["id"]})
+                            result["method_bindings"].extend(bindings)
                     elif kind == "module":
-                        result["modules"].append(self.module())
+                        module, bindings, produces_object = self.module(allow_target=method_syntax, allow_body=unified)
+                        if produces_object:
+                            result["objects"].append({"type": "MethodOutput", "id": module["target"],
+                                                      "properties": {}, "source_kind": "method_output"})
+                            result["methods"].append(module)
+                            result["realizations"].append({"target": module["target"], "method": module["id"]})
+                            result["method_bindings"].extend(bindings)
+                        elif section == "geometryMethods" or "target" in module:
+                            result["methods"].append(module)
+                            if "target" in module:
+                                result["realizations"].append({"target": module["target"], "method": module["id"]})
+                        else:
+                            result["modules"].append(module)
                     elif kind == "bindings":
-                        result["bindings"].extend(self.bindings())
-                    elif kind == "conventions":
+                        result["method_bindings" if section == "geometryMethods" else "bindings"].extend(self.bindings())
+                    elif object_syntax and kind == "conventions":
                         result["conventions"] = {key: literal(value) for key, value in self.properties().items()}
-                    elif kind == "relationships":
+                    elif object_syntax and kind == "relationships":
                         self.take("{")
                         while self.peek() != "}":
                             self.take("relation")
-                            result["relationships"].append({"type": self.name(), "id": self.name(), "properties": self.properties()})
+                            relation_type, identifier = self.name(), self.name()
+                            properties = self.properties()
+                            if "placement" in properties:
+                                self.fail("placement is no longer supported; use the local frame")
+                            result["relationships"].append({"type": relation_type, "id": identifier, "properties": properties})
                         self.take("}")
-                    elif kind in {"output", "interface"}:
-                        self.name(); self.name(); self.skip_block()
-                    elif kind in {"require", "expose", "placeholder"}:
+                    elif object_syntax and kind in {"output", "interface"}:
+                        type_name, identifier = self.name(), self.name()
+                        self.skip_block()
+                        if kind == "output":
+                            result["outputs"].append({"type": type_name, "id": identifier})
+                    elif object_syntax and kind in {"require", "expose", "placeholder"}:
                         while self.peek() != ";":
                             if self.peek() == "{": self.skip_block()
                             else: self.take()
                         self.take(";")
-                    else:
-                        self.fail(f"Unsupported geometryObjects declaration '{kind}'")
-                self.take("}")
-            elif section == "geometryMethods":
-                self.take("{")
-                while self.peek() != "}":
-                    kind = self.name()
-                    if kind == "module":
-                        module = self.module(allow_target=True)
-                        result["methods"].append(module)
-                        if "target" in module:
-                            result["realizations"].append({"target": module["target"], "method": module["id"]})
-                    elif kind == "realize":
+                    elif method_syntax and kind == "realize":
                         target = reference(self.expression())
                         self.take("using")
                         result["realizations"].append({"target": target, "method": self.name()})
                         self.take(";")
-                    elif kind == "bindings":
-                        result["method_bindings"].extend(self.bindings())
-                    elif kind == "operation":
+                    elif method_syntax and kind == "operation":
                         result.setdefault("operations", []).append(self.name()); self.take(";")
-                    elif kind in {"arguments", "connections"}:
+                    elif method_syntax and kind in {"arguments", "connections"}:
                         self.skip_block()
-                    elif self.peek() in {".", "="}:
+                    elif method_syntax and self.peek() in {".", "="}:
                         self.index -= 1
                         target = reference(self.expression())
                         self.take("=")
@@ -321,7 +395,7 @@ class Parser:
                                 {"target": target, "expression": self.expression()})
                             self.take(";")
                     else:
-                        self.fail(f"Unsupported geometryMethods declaration '{kind}'")
+                        self.fail(f"Unsupported {section} declaration '{kind}'")
                 self.take("}")
             elif section == "constraints":
                 self.take("{")
@@ -342,8 +416,29 @@ class Parser:
         self.take("}")
         if self.peek():
             self.fail("Unexpected content after MT declaration")
-        if "geometryObjects" not in sections:
-            raise DescriptorError("MT descriptor requires a geometryObjects block")
+        if "geometry" in sections and ({"geometryObjects", "geometryMethods"} & sections):
+            raise DescriptorError("Use one geometry block or the legacy split blocks, not both")
+        if not ({"geometry", "geometryObjects"} & sections):
+            raise DescriptorError("MT descriptor requires a geometry block")
+        if "geometry" in sections:
+            realized = {item["method"] for item in result["realizations"]}
+            for module in result["modules"][:]:
+                if module["id"] in realized:
+                    result["modules"].remove(module)
+                    result["methods"].append(module)
+            method_ids = {item["id"] for item in result["methods"]}
+            object_bindings = []
+            for binding in result["bindings"]:
+                target = binding["target"]
+                candidate = target.removeprefix("geometryObjects.").split(".", 1)[0]
+                if not target.startswith("geometryObjects.") and candidate in method_ids:
+                    result["method_bindings"].append({**binding, "target": target.removeprefix("geometryObjects.")})
+                else:
+                    object_bindings.append(binding)
+            result["bindings"] = object_bindings
+        for binding in [*result["bindings"], *result["method_bindings"]]:
+            if binding["target"].split(".")[-1] in {"placement", "profilePlacement"}:
+                raise DescriptorError("placement is no longer supported; use method inputs")
         for key in ("parameters", "frames", "objects", "modules", "components", "methods", "relationships", "functions", "physical_relationships"):
             ids = [item["id"] for item in result[key]]
             if len(ids) != len(set(ids)):
@@ -363,6 +458,8 @@ def parse_descriptor(source: str) -> dict:
 
 def qualified_name(root: Path, path: Path) -> str:
     parts = path.relative_to(root).with_suffix("").parts
+    if parts and parts[0] in {"Standard Library", "User Library"}:
+        parts = parts[1:]
     return ".".join(re.sub(r"^\d+", "", part) for part in parts)
 
 
@@ -388,6 +485,17 @@ def load_descriptor(path: Path, root: Path, stack: tuple[Path, ...] = (), *, sou
         child = load_descriptor(candidates[0], root, (*stack, path))
         if child["parameters"] or child["methods"] or child["components"]:
             raise DescriptorError("Reusable descriptor modules currently support geometry-only definitions")
+        local_frame = next((row["id"] for row in result["frames"] if row.get("source_kind", "frame") == "frame"), None)
+        if len(child["frames"]) > 1 or child["frames"] and local_frame is None:
+            raise DescriptorError("Imported geometry must use one identity local frame")
+        for frame in child["frames"]:
+            properties = frame["properties"]
+            if (literal(properties.get("parent")) not in (None, "none")
+                or literal(properties.get("translation"), [0, 0, 0]) != [0, 0, 0]
+                or literal(properties.get("rotation"), [0, 0, 0, 1]) != [0, 0, 0, 1]
+                or literal(properties.get("scale"), [1, 1, 1]) != [1, 1, 1]):
+                raise DescriptorError("Imported geometry frame must be identity; use method inputs for positioning")
+        frame_aliases = {row["id"]: local_frame for row in child["frames"]}
         symbols = {item["id"] for key in ("frames", "objects") for item in child[key]}
         prefix = module["id"] + "."
 
@@ -399,12 +507,15 @@ def load_descriptor(path: Path, root: Path, stack: tuple[Path, ...] = (), *, sou
             value = {key: qualify(item) for key, item in value.items()}
             if value.get("kind") == "ref":
                 ref = ".".join(value["path"])
+                if ref in frame_aliases:
+                    value["path"] = [frame_aliases[ref]]
+                    return value
                 first = value["path"][0]
                 if ref in symbols or first in symbols:
                     value["path"] = [module["id"], *value["path"]]
             return value
 
-        for key in ("frames", "objects", "relationships"):
+        for key in ("objects", "relationships"):
             for item in child[key]:
                 copied = qualify(copy.deepcopy(item))
                 copied["id"] = prefix + item["id"]
