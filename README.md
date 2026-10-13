@@ -86,6 +86,9 @@ delegate requests to this module. The three skills are **Model inspector**,
 inspection. The method finder works backwards from an output type to candidate
 contracts and one further level of geometry input prerequisites; it does not
 claim to produce a complete executable plan.
+Successful match reports are generated directly from verified tool data. Boundary
+providers and their points stay unchanged; only matched line constructions are
+replacement candidates. Consumer names come from the individual output maps.
 
 Create the project virtual environment and install chat dependencies:
 

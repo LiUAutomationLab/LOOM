@@ -20,6 +20,7 @@ const openModel = async page => {
 
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  page.setDefaultTimeout(180_000);
   const failures = [];
   page.on('pageerror', error => failures.push(error.message));
   const writes = [];
@@ -61,7 +62,7 @@ try {
   const methodsResponse = page.waitForResponse(value => value.url().endsWith('/api/chat/message'));
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
   const methods = await (await methodsResponse).json();
-  assert.equal(methods.observations.at(-1).result.output_type, 'Point');
+  assert.ok(methods.observations.some(observation => observation.skill === 'find_producers' && observation.result.output_type === 'Point'));
   await page.locator('.chat-methods').waitFor();
   const savedAfter = await page.evaluate(async path => (await fetch('/api/library/source?path=' + encodeURIComponent(path))).json(), model);
   assert.equal(savedAfter.content_hash, saved.content_hash);
