@@ -7,6 +7,14 @@ MT ProfileProjector {
     }
   }
 
+  methodSignature {
+    input Profile profile cardinality [1, 1];
+    input Plane sourcePlane cardinality [1, 1];
+    input Surface targetSurface cardinality [1, 1];
+    value ProjectionDirection direction source configuration.direction;
+    output Profile projectedProfile;
+  }
+
   configuration {
     parameter ProjectionDirection direction default NormalToProfile;
   }

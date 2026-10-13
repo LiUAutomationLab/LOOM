@@ -320,12 +320,15 @@ def _cached_mt(path: Path, source_root: Path, modified_ns: int, size: int) -> di
     return parse_mt(path, source_root)
 
 
-def compile_catalog(source_root: Path, *, source_overrides: dict[str, str] | None = None) -> dict[str, Any]:
+def compile_catalog(source_root: Path, *, source_overrides: dict[str, str] | None = None,
+                    allowed_paths: set[str] | None = None) -> dict[str, Any]:
     source_root = source_root.resolve()
     templates: list[dict[str, Any]] = []
     methods: list[dict[str, Any]] = []
     problems: list[str] = []
     for path in sorted(source_root.rglob("*.mt")):
+        if allowed_paths is not None and path.relative_to(source_root).as_posix() not in allowed_paths:
+            continue
         try:
             override = (source_overrides or {}).get(path.relative_to(source_root).as_posix())
             if override is None:
@@ -333,6 +336,13 @@ def compile_catalog(source_root: Path, *, source_overrides: dict[str, str] | Non
                 template = deepcopy(_cached_mt(path, source_root, stat.st_mtime_ns, stat.st_size))
             else:
                 template = parse_mt(path, source_root, source=override)
+            if allowed_paths is not None:
+                # Scoped tools must not confuse two classes with the same basename.
+                parts=path.relative_to(source_root).with_suffix('').parts
+                if parts and parts[0] in {'Standard Library','User Library'}:parts=parts[1:]
+                namespace='.'.join(re.sub(r'^\d+','',part) for part in parts)
+                for method in template['methods']:
+                    method['id']=f'method_{slug(namespace)}_{slug(method["operation"])}'
             templates.append(template)
             methods.extend(template["methods"])
         except (OSError, UnicodeError, MTParseError) as exc:

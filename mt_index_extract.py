@@ -1,0 +1,246 @@
+"""Source-backed, tabular MT extraction; no LLM or geometry invention."""
+from __future__ import annotations
+
+import re
+
+from kg2_methods import _without_comments
+from mt_descriptor import DescriptorError, Parser
+from mt_source_document import mask, sections, statements
+
+
+def expression(text):
+    try:
+        return Parser(text).expression()
+    except (DescriptorError, IndexError):
+        return None
+
+
+def quantity(value):
+    if value and value['kind']=='number':return value['value'],value.get('unit')
+    if value and value['kind']=='unary':
+        number,unit=quantity(value['operand'])
+        return (number * (-1 if value['operator']=='-' else 1),unit) if number is not None else (None,None)
+    return None,None
+
+
+def scalar(text):
+    value = expression(text)
+    number,unit=quantity(value)
+    if number is not None:return number,None,unit
+    if value and value['kind'] == 'string':
+        return None, value['value'], None
+    if text.strip() in {'true', 'false'}:
+        return int(text.strip() == 'true'), None, None
+    return None, text.strip(), None
+
+
+def reference_paths(text):
+    """Keep field/index paths; quoted literals are not symbol references."""
+    clean = mask(text)
+    return list(dict.fromkeys(re.findall(r'\b[A-Za-z_]\w*(?:\.[A-Za-z_]\w*|\[[^\]]+\])+', clean)))
+
+
+class Extractor:
+    def __init__(self, source, record):
+        self.source, self.record = source, record
+        self.elements, self.bindings, self.diagnostics = {}, [], []
+        self.add('@class', 'ClassRoot', parent=None, display_name=record['name'])
+
+    def add(self, symbol, kind, parent='@class', **values):
+        row = self.elements.setdefault(symbol, {
+            'symbol_path': symbol, 'kind': kind, 'parent_path': parent,
+            'display_name': symbol.rsplit('.', 1)[-1], 'section': symbol.split('.', 1)[0],
+            'mt_type': None, 'value_number': None, 'value_text': None, 'unit': None,
+            'minimum': None, 'maximum': None, 'direction': None, 'cardinality_min': None,
+            'cardinality_max': None, 'unbounded': 0, 'optional': 0, 'construction_name': None,
+            'operation_name': None, 'expression_text': None, 'geometry_origin': None,
+            'resolution_state': None, 'source_text': None, 'origin': 'Authored'})
+        row.update(values)
+        return symbol
+
+    def bind(self, target, slot, rhs, kind='Assignment', position=0):
+        self.bindings.append({'target_path': target, 'target_slot': slot, 'rhs': rhs.strip(),
+                              'kind': kind, 'position': position})
+
+    def field(self, parent, key, value):
+        row = self.elements[parent]
+        if key == 'label':
+            row['display_name'] = scalar(value)[1] or value
+        elif key == 'origin':
+            row['geometry_origin'] = value.strip()
+        elif key == 'state':
+            row['resolution_state'] = value.strip()
+        node = expression(value)
+        if node and node['kind'] == 'list':
+            # Coordinates and sampled profiles are stored component by component.
+            def flatten(item, suffix):
+                if item['kind'] == 'list':
+                    for i, child in enumerate(item['items']): flatten(child, suffix + f'[{i}]')
+                else:
+                    number = item.get('value') if item['kind'] == 'number' else None
+                    self.add(parent + '.' + key + suffix, 'Field', parent, value_number=number,
+                             value_text=item.get('value') if item['kind'] == 'string' else None,
+                             unit=item.get('unit'), expression_text=value if number is None else None)
+            flatten(node, '')
+        else:
+            number, text, unit = scalar(value)
+            self.add(parent + '.' + key, 'Field', parent, value_number=number, value_text=text,
+                     unit=unit, expression_text=value)
+        self.bind(parent, key, value, 'Membership' if key == 'members' else 'Property')
+
+    def walk(self, body, parent, section):
+        for raw in statements(body):
+            text = _without_comments(raw).strip().rstrip(';').strip()
+            if not text: continue
+            parameter = re.match(r'(parameter|derived)\s+(\w+)\s+(\w+)(.*)', text, re.S)
+            if parameter:
+                role, typ, name, tail = parameter.groups()
+                symbol = 'configuration.' + name
+                row = self.elements[self.add(symbol, 'Parameter', mt_type=typ,
+                                              optional=int(role == 'derived'), source_text=raw)]
+                domain = re.search(r'\bdomain\s*(\[[^\]]+\])', tail)
+                if domain:
+                    parsed = expression(domain[1])
+                    if parsed and parsed['kind'] == 'list' and len(parsed['items']) == 2:
+                        left, right = parsed['items']
+                        lo,lo_unit=quantity(left);hi,hi_unit=quantity(right)
+                        if lo is not None and hi is not None and lo_unit==hi_unit:
+                            row.update(minimum=lo, maximum=hi, unit=lo_unit)
+                default = re.search(r'\bdefault\s+(.+)', tail, re.S)
+                if default:
+                    number, value, unit = scalar(default[1])
+                    row.update(value_number=number, value_text=value, unit=unit or row['unit'], expression_text=default[1])
+                continue
+            declaration = re.match(r'(object|frame|interface|module)\s+([\w.]+)\s+([\w.]+)\s*(.*)', text, re.S)
+            if declaration:
+                kind, typ, name, tail = declaration.groups()
+                symbol = section + '.' + name
+                mapping = {'object': 'GeometryObject', 'frame': 'Frame', 'interface': 'Interface', 'module': 'Module'}
+                self.add(symbol, mapping[kind], parent, mt_type=None if kind == 'module' else typ,
+                         construction_name=typ if kind == 'module' else None, source_text=raw)
+                if tail.startswith('{'): self.walk(tail[1:tail.rfind('}')], symbol, section)
+                continue
+            architecture = re.match(r'(product|component|function)\s+(\w+)\s*\{(.*)\}', text, re.S)
+            if architecture:
+                kind, name, inner = architecture.groups()
+                symbol = self.add(section + '.' + name, kind.title(), parent, source_text=raw)
+                self.walk(inner, symbol, section)
+                continue
+            method = re.match(r'method\s+([\w.]+)\s*\{(.*)\}', text, re.S)
+            if method:
+                self.elements[parent]['construction_name'] = method[1]
+                self.walk(method[2], parent, section)
+                continue
+            realize = re.match(r'((?:geometry|geometryObjects)\.[\w.]+)\s*=\s*module\s+([\w.]+)\s*\{(.*)\}', text, re.S)
+            if realize:
+                symbol = realize[1].replace('geometryObjects.', 'geometry.', 1)
+                self.add(symbol, 'GeometryObject', construction_name=realize[2], source_text=raw)
+                self.walk(realize[3], symbol, section)
+                continue
+            output = re.match(r'output\s+(\w+)\s+(\w+)\s*\{(.*)\}', text, re.S)
+            if output:
+                symbol = self.add(section + '.output.' + output[2], 'Port', mt_type=output[1], direction='Output', source_text=raw)
+                self.walk(output[3], symbol, section)
+                continue
+            interface = re.match(r'(require|expose)\s+interface\s+([\w.]+)\s+as\s+(\w+)\s+cardinality\s*\[(\d+),\s*(\d+|\*)\]', text)
+            if interface:
+                direction, ref, name, minimum, maximum = interface.groups()
+                symbol = self.add(section + '.port.' + name, 'Port', direction='Input' if direction == 'require' else 'Output',
+                                  cardinality_min=int(minimum), cardinality_max=None if maximum == '*' else int(maximum),
+                                  unbounded=int(maximum == '*'), source_text=raw)
+                self.bind(symbol, 'contract', ref, 'InterfaceMapping')
+                continue
+            field = re.match(r'field\s+(\w+)\s+(\w+)(.*)', text, re.S)
+            if field:
+                typ, name, tail = field.groups()
+                symbol = self.add(parent + '.' + name, 'InterfaceField', parent, mt_type=typ,
+                                  optional=int(bool(re.search(r'\boptional\b', tail))), source_text=raw)
+                placeholder = re.search(r'\bplaceholder\s+(.+)', tail, re.S)
+                if placeholder:
+                    self.elements[symbol]['expression_text'] = placeholder[1]
+                    self.bind(symbol, 'placeholder', placeholder[1], 'Placeholder')
+                continue
+            operation = re.fullmatch(r'operation\s+(\w+)', text)
+            if operation:
+                self.elements['@class']['operation_name'] = operation[1]
+                self.add(section + '.operation', 'Operation', operation_name=operation[1], source_text=raw)
+                continue
+            block = re.match(r'(\w+)\s*\{(.*)\}', text, re.S)
+            if block:
+                name, inner = block.groups()
+                if name in {'constraints', 'relationships', 'connections', 'relations', 'bindings', 'arguments', 'conventions', 'requires'}:
+                    self.walk(inner, parent, name)
+                elif name in {'aliases', 'concepts'}:
+                    for i, statement in enumerate(statements(inner)):
+                        value = statement.strip().rstrip(';')
+                        self.add(f'@class.{name}[{i}]', 'Alias' if name == 'aliases' else 'Concept',
+                                 value_text=scalar(value)[1], source_text=statement)
+                else:
+                    self.add(f'{parent}.{name}', 'Metadata', parent, source_text=raw, expression_text=inner)
+                continue
+            assignment = re.match(r'([\w.\[\]]+)\s*=\s*(.+)', text, re.S)
+            if assignment:
+                lhs, rhs = assignment.groups()
+                if '.' in lhs:
+                    target, slot = lhs.rsplit('.', 1)
+                    target = target.replace('geometryObjects.', 'geometry.', 1)
+                    if not target.startswith(('geometry.', 'configuration.', 'engineering.')):
+                        target = ('engineering.' if 'engineering.'+target in self.elements else 'geometry.') + target
+                else:
+                    target, slot = parent, lhs
+                    if section=='relations' and 'configuration.'+lhs in self.elements:
+                        target,slot='configuration.'+lhs,'expression'
+                self.bind(target, slot, rhs, 'Membership' if slot == 'members' else 'Assignment')
+                continue
+            constraint = re.match(r'(positive|zero)\s+(.+)', text, re.S)
+            if constraint or section == 'constraints':
+                symbol = f'@constraint.{len(self.elements)}'
+                expr = constraint[2] if constraint else text
+                self.add(symbol, 'Constraint', parent, mt_type=constraint[1] if constraint else 'Comparison',
+                         expression_text=expr, source_text=raw, display_name=text)
+                self.bind(symbol, 'condition', expr, 'Dependency')
+                continue
+            relation = re.fullmatch(r'(\w+)\s+(AttachedTo|ContainedIn|AdjacentTo|AlignedWith)\s+(\w+)(?:\s+role\s+"[^"]*")?', text)
+            if relation:
+                self.bind('engineering.' + relation[3], relation[2], 'engineering.' + relation[1], 'PhysicalRelation')
+                continue
+            relation_block = re.match(r'(?:relation|relationship)\s+(\w+)\s+(\w+)\s*\{(.*)\}', text, re.S)
+            if relation_block:
+                symbol = self.add(section + '.' + relation_block[2], 'Relationship', mt_type=relation_block[1], source_text=raw)
+                self.walk(relation_block[3], symbol, section)
+                continue
+            connect = re.match(r'connect\s+([\w.]+)\s+to\s+([\w.]+)', text)
+            if connect:
+                target, slot = connect[2].rsplit('.', 1)
+                self.bind('engineering.' + target, slot, 'engineering.' + connect[1], 'Connection')
+                continue
+            prop = re.match(r'(\w+)\s+(.+)', text, re.S)
+            if prop:
+                self.field(parent, prop[1], prop[2])
+            else:
+                self.add(f'{parent}.raw.{len(self.elements)}', 'RawDeclaration', parent, source_text=raw)
+                if section != 'requires': self.diagnostics.append('Unmodeled declaration: ' + text[:100])
+
+    def extract(self):
+        for block in sections(self.source):
+            if block['name'] == 'methodSignature': continue
+            self.walk(block['body'], '@class', block['name'])
+        signature = self.record.get('method_signature')
+        if signature:
+            for direction, ports in [('Input', signature['geometry_inputs']), ('ValueInput', signature['value_inputs']), ('Output', [signature['output']])]:
+                for port in ports:
+                    path = self.add('methodSignature.' + port['name'], 'Port', mt_type=port['type'], direction=direction,
+                                    optional=int(port.get('optional', False)), cardinality_min=port.get('minimum'),
+                                    cardinality_max=port.get('maximum'), unbounded=int('maximum' in port and port['maximum'] is None))
+                    if port.get('source'): self.bind(path, 'source', port['source'], 'ParameterSource')
+            for port in signature.get('output_ports', []):
+                path = self.add('methodSignature.expose.' + port['name'], 'Port', mt_type=port['type'], direction='Output')
+                self.bind(path, 'member', 'geometry.' + port['source'], 'ExposedOutput')
+            for port,field in signature.get('object_mapping', {}).items():
+                self.bind('methodSignature.'+port,'objectProperty',
+                          'geometry.output.'+signature['output']['name']+'.'+field,'ObjectMapping')
+        return list(self.elements.values()), self.bindings, self.diagnostics
+
+
+def extract(source, record):
+    return Extractor(source, record).extract()

@@ -37,6 +37,9 @@ MT PointOffset {
       dy = configuration.dy;
       dz = configuration.dz;
     }
+    bindings {
+      result.contract.point = point;
+    }
 
   }
 

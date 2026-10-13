@@ -10,7 +10,7 @@ from mt_source_document import content_hash, read_source
 from studio_source_editing import authored_workspace, project_source, save_source
 ROOT = Path(__file__).resolve().parents[1] / 'model_library'
 POINT = 'Standard Library/Geometry/02Points/PointXYZ.mt'
-EXAMPLE = 'Standard Library/Geometry/09Examples/01PointAndLine/PointLineExample.mt'
+EXAMPLE = 'User Library/Examples/Geometry/01PointAndLine/PointLineExample.mt'
 WING = 'User Library/DescriptorReview/ThreeSectionWing.mt'
 RIBS = 'User Library/DescriptorReview/RibFrameRectangles.mt'
 

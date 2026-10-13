@@ -463,11 +463,14 @@ def qualified_name(root: Path, path: Path) -> str:
     return ".".join(re.sub(r"^\d+", "", part) for part in parts)
 
 
-def load_descriptor(path: Path, root: Path, stack: tuple[Path, ...] = (), *, source_override: str | None = None) -> dict:
+def load_descriptor(path: Path, root: Path, stack: tuple[Path, ...] = (), *, source_override: str | None = None,
+                    allowed_paths: set[str] | None = None) -> dict:
     """Resolve native descriptor modules, confined to the existing library."""
     root, path = root.resolve(), path.resolve()
     if not path.is_relative_to(root) or path.suffix != ".mt" or not path.is_file():
         raise DescriptorError("MT descriptor must be a file inside the library")
+    if allowed_paths is not None and path.relative_to(root).as_posix() not in allowed_paths:
+        raise DescriptorError('MT descriptor is outside the active project')
     if path in stack or len(stack) > 12:
         raise DescriptorError("Cyclic or excessively nested MT descriptor module")
     result = parse_descriptor(path.read_text(encoding="utf-8") if source_override is None else source_override)
@@ -476,13 +479,15 @@ def load_descriptor(path: Path, root: Path, stack: tuple[Path, ...] = (), *, sou
         return result
     library = {}
     for candidate in root.rglob("*.mt"):
+        if allowed_paths is not None and candidate.relative_to(root).as_posix() not in allowed_paths:
+            continue
         if candidate.resolve().is_relative_to(root):
             library.setdefault(qualified_name(root, candidate), []).append(candidate)
     for module in result["modules"]:
         candidates = library.get(module["class"], [])
         if len(candidates) != 1:
             raise DescriptorError(f"Descriptor module '{module['class']}' is missing or ambiguous")
-        child = load_descriptor(candidates[0], root, (*stack, path))
+        child = load_descriptor(candidates[0], root, (*stack, path), allowed_paths=allowed_paths)
         if child["parameters"] or child["methods"] or child["components"]:
             raise DescriptorError("Reusable descriptor modules currently support geometry-only definitions")
         local_frame = next((row["id"] for row in result["frames"] if row.get("source_kind", "frame") == "frame"), None)

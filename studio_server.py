@@ -21,6 +21,9 @@ from mt_source_document import content_hash, read_source, require_local_frame
 from studio_library import library_folders, library_inventory, library_projects, library_source, source_path
 from studio_library_workspace import evaluate_library_workspace
 from studio_source_editing import SOURCE_LOCK, authored_workspace, project_source, save_source
+from mt_knowledge import knowledge_index
+from studio_chat import chat_service
+from mt_reuse_match import match_line_group
 
 ROOT = Path(__file__).resolve().parent
 
@@ -28,6 +31,8 @@ ROOT = Path(__file__).resolve().parent
 def project_folder(root: Path, name: str, *, existing: bool) -> Path:
     if not isinstance(name, str) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', name):
         raise ValueError('Project name must start with a letter or underscore and contain only letters, digits, or underscores')
+    if name=='standard':
+        raise ValueError('The project identifier standard is reserved for shared definitions')
     root = root.resolve()
     folder = (root / 'User Library' / name).resolve()
     if not folder.is_relative_to(root / 'User Library'):
@@ -40,11 +45,13 @@ def project_folder(root: Path, name: str, *, existing: bool) -> Path:
 
 
 def create_project(root: Path, name: str) -> dict:
+    knowledge_index(root).initialize()
     with SOURCE_LOCK:
         folder = project_folder(root, name, existing=False)
         folder.parent.mkdir(parents=True, exist_ok=True)
         folder.mkdir()
         (folder / 'library').mkdir()
+        knowledge_index(root).register_project(name)
     return {'name': name, 'path': folder.relative_to(root.resolve()).as_posix()}
 
 
@@ -65,6 +72,7 @@ def import_cpacs(root: Path, payload: dict) -> dict:
 
 
 def create_file(root: Path, relative: str, source: str, *, create_project: bool = False) -> dict:
+    knowledge_index(root).initialize()
     root = root.resolve()
     requested = Path(relative)
     path = (root / requested).resolve()
@@ -97,6 +105,7 @@ def create_file(root: Path, relative: str, source: str, *, create_project: bool 
             if workspace['entry'].get('parse_error'): raise ValueError(workspace['entry']['parse_error'])
             if workspace.get('compilation_error'): raise ValueError(workspace['compilation_error'])
             if workspace['catalog']['problems']: raise ValueError('; '.join(workspace['catalog']['problems']))
+            if create_project: knowledge_index(root).register_project(parts[1])
             return workspace
         except Exception:
             if path.is_file() and content_hash(read_source(path)) == content_hash(source): path.unlink()
@@ -293,7 +302,17 @@ class StudioHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         route = urlparse(self.path)
         try:
-            if route.path == '/api/library':
+            if route.path == '/api/chat/status':
+                self.json_response(chat_service(self.library_root).status())
+            elif route.path == '/api/knowledge/projects':
+                self.json_response({'projects': knowledge_index(self.library_root).projects()})
+            elif route.path in {'/api/knowledge/graph','/api/knowledge/producers'}:
+                query=parse_qs(route.query)
+                project=query.get('project',[''])[0]
+                index=knowledge_index(self.library_root)
+                result=index.graph(project,query.get('path',[''])[0]) if route.path.endswith('/graph') else index.producers(project,query.get('type',[''])[0])
+                self.json_response(result)
+            elif route.path == '/api/library':
                 self.json_response({'entries': library_inventory(self.library_root), 'projects': library_projects(self.library_root),
                                     'folders': library_folders(self.library_root)})
             elif route.path == '/api/library/folder':
@@ -314,13 +333,24 @@ class StudioHandler(BaseHTTPRequestHandler):
         route = urlparse(self.path).path
         allowed = {'/api/library/edit', '/api/library/project', '/api/library/save', '/api/library/evaluate', '/api/library/group', '/api/library/delete', '/api/library/folder/delete',
                    '/api/library/create', '/api/library/projects', '/api/library/import/cpacs',
-                   '/api/library/classes/extract', '/api/model/expand-composite'}
+                   '/api/library/classes/extract', '/api/model/expand-composite',
+                   '/api/knowledge/index','/api/knowledge/match','/api/knowledge/graph',
+                   '/api/chat/context', '/api/chat/history', '/api/chat/message'}
         if route not in allowed:
             self.json_response({'error': 'Unknown endpoint'}, HTTPStatus.NOT_FOUND)
             return
         try:
             payload = self.read_json()
-            if route == '/api/library/edit':
+            if route.startswith('/api/chat/'):
+                chat = chat_service(self.library_root)
+                result = chat.send(payload) if route.endswith('/message') else chat.history(payload) if route.endswith('/history') else chat.public_context(payload)
+            elif route == '/api/knowledge/index':
+                result=knowledge_index(self.library_root).sync(payload.get('project'))
+            elif route == '/api/knowledge/graph':
+                result=knowledge_index(self.library_root).graph(payload['project'],payload['source_path'],source_override=payload.get('source'))
+            elif route == '/api/knowledge/match':
+                result=match_line_group(knowledge_index(self.library_root),payload['project'],payload['source_path'],payload['template_path'],payload.get('source'))
+            elif route == '/api/library/edit':
                 result = authored_workspace(self.library_root, payload['source_path'], payload['source'])
                 if result.get('compilation_error'): raise ValueError(result['compilation_error'])
             elif route == '/api/library/group':
@@ -384,6 +414,7 @@ def main():
     args = parser.parse_args()
     StudioHandler.library_root = args.library_root.resolve()
     StudioHandler.static_root = args.static.resolve()
+    knowledge_index(StudioHandler.library_root).sync()
     print(f'MT-only Studio running at http://{args.host}:{args.port}', flush=True)
     ThreadingHTTPServer((args.host, args.port), StudioHandler).serve_forever()
 

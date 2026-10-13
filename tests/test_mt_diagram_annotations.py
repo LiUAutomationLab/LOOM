@@ -48,7 +48,7 @@ class DiagramSourceTests(unittest.TestCase):
         from mt_class_extraction import extract_class
         before = authored_workspace(self.root, EXAMPLE)
         result = extract_class(self.root, {'source_path': EXAMPLE, 'class_name': 'LocalPair', 'geometry': before['geometry'], 'recipe': before['recipe'], 'node_ids': ['geometry_start_point', 'geometry_end_point'], 'node_positions': {'geometry_start_point': {'x': 100, 'y': 200}, 'geometry_end_point': {'x': 100, 'y': 400}}}, before['catalog'])
-        self.assertEqual(Path(result['source_path']).parent, Path(EXAMPLE).parent)
-        self.assertEqual(result['qualified_name'], 'Geometry.Examples.PointAndLine.LocalPair')
+        self.assertEqual(Path(result['source_path']).parent, Path('User Library/Examples/library'))
+        self.assertEqual(result['qualified_name'], 'Examples.library.LocalPair')
         self.assertEqual(set(diagram_positions(result['source'])), {'startPoint', 'endPoint'})
         self.assertTrue(next((row for row in result['catalog']['methods'] if row['source_path'] == result['source_path']))['selectable'])

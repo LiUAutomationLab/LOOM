@@ -14,7 +14,7 @@ MT Parameterization {
   }
 
   configuration {
-    parameter Real parameter domain [0, 1] default 0.5;
+    parameter Ratio parameter domain [0, 1] default 0.5;
   }
 
   geometry {

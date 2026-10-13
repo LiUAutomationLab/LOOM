@@ -1,0 +1,336 @@
+"""Rebuildable SQLite library indexes and project-isolated graph queries."""
+from __future__ import annotations
+
+import hashlib
+import re
+import sqlite3
+import threading
+from contextlib import contextmanager
+from pathlib import Path
+
+from kg2_methods import parse_mt, compile_catalog
+from mt_descriptor import qualified_name
+from mt_index_extract import extract, expression, reference_paths, scalar
+from mt_source_document import content_hash, read_source, mask
+from studio_library import library_projects
+
+INDEX_VERSION = 'mt-knowledge-v4'
+SEED_PROJECTS = {'DescriptorReview', 'Examples'}
+EXECUTABLE = {'pointXYZ', 'pointOffset', 'lineEndpoint', 'lineBetweenPoints',
+              'angleNormalLine', 'planeThroughPointNormal', 'groupGeometry'}
+
+
+def identity(*parts):
+    return hashlib.sha256('\0'.join(map(str, parts)).encode()).hexdigest()
+
+
+SCHEMA = '''
+CREATE TABLE IF NOT EXISTS mt_class (
+ project_id TEXT NOT NULL, class_id TEXT NOT NULL, qualified_name TEXT NOT NULL,
+ display_name TEXT NOT NULL, domain TEXT, source_path TEXT NOT NULL,
+ current_revision_id TEXT, active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
+ PRIMARY KEY(project_id,class_id), UNIQUE(project_id,qualified_name)
+);
+CREATE TABLE IF NOT EXISTS mt_revision (
+ project_id TEXT NOT NULL, revision_id TEXT NOT NULL, class_id TEXT NOT NULL,
+ source_hash TEXT NOT NULL, source_text TEXT NOT NULL, source_path TEXT NOT NULL,
+ source_set_hash TEXT NOT NULL, revision_kind TEXT NOT NULL DEFAULT 'Saved',
+ indexer_version TEXT NOT NULL, index_status TEXT NOT NULL,
+ diagnostic_text TEXT, summary TEXT, indexed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(project_id,revision_id),
+ FOREIGN KEY(project_id,class_id) REFERENCES mt_class(project_id,class_id)
+);
+CREATE TABLE IF NOT EXISTS mt_element (
+ project_id TEXT NOT NULL, revision_id TEXT NOT NULL, element_id TEXT NOT NULL,
+ symbol_path TEXT NOT NULL, parent_element_id TEXT, kind TEXT NOT NULL,
+ display_name TEXT NOT NULL, section TEXT, mt_type TEXT,
+ value_number REAL, value_text TEXT, unit TEXT, minimum REAL, maximum REAL,
+ direction TEXT, cardinality_min INTEGER, cardinality_max INTEGER,
+ unbounded INTEGER NOT NULL DEFAULT 0, optional INTEGER NOT NULL DEFAULT 0,
+ construction_name TEXT, definition_scope TEXT, definition_hash TEXT,
+ operation_name TEXT, execution_support TEXT,
+ expression_text TEXT, geometry_origin TEXT, resolution_state TEXT,
+ source_text TEXT, origin TEXT NOT NULL,
+ PRIMARY KEY(project_id,revision_id,element_id), UNIQUE(project_id,revision_id,symbol_path),
+ FOREIGN KEY(project_id,revision_id) REFERENCES mt_revision(project_id,revision_id),
+ FOREIGN KEY(project_id,revision_id,parent_element_id) REFERENCES mt_element(project_id,revision_id,element_id)
+);
+CREATE TABLE IF NOT EXISTS mt_binding (
+ project_id TEXT NOT NULL, revision_id TEXT NOT NULL, binding_id TEXT NOT NULL,
+ parent_binding_id TEXT, source_element_id TEXT, target_element_id TEXT NOT NULL,
+ source_path TEXT, target_slot TEXT NOT NULL, kind TEXT NOT NULL,
+ position INTEGER NOT NULL DEFAULT 0, expression_text TEXT NOT NULL,
+ value_number REAL, value_text TEXT, unit TEXT,
+ resolution_status TEXT NOT NULL, display_text TEXT NOT NULL,
+ PRIMARY KEY(project_id,revision_id,binding_id),
+ FOREIGN KEY(project_id,revision_id) REFERENCES mt_revision(project_id,revision_id),
+ FOREIGN KEY(project_id,revision_id,source_element_id) REFERENCES mt_element(project_id,revision_id,element_id),
+ FOREIGN KEY(project_id,revision_id,target_element_id) REFERENCES mt_element(project_id,revision_id,element_id),
+ FOREIGN KEY(project_id,revision_id,parent_binding_id) REFERENCES mt_binding(project_id,revision_id,binding_id)
+);
+CREATE INDEX IF NOT EXISTS elements_kind_type ON mt_element(project_id,revision_id,kind,mt_type);
+CREATE INDEX IF NOT EXISTS binding_sources ON mt_binding(project_id,revision_id,source_element_id);
+CREATE INDEX IF NOT EXISTS binding_targets ON mt_binding(project_id,revision_id,target_element_id,target_slot);
+'''
+
+
+class KnowledgeIndex:
+    def __init__(self, root, storage=None):
+        self.root = Path(root).resolve()
+        self.storage = Path(storage or self.root.parent / 'output' / 'knowledge').resolve()
+        self.standard_db = self.storage / 'standard.sqlite'
+        self.user_db = self.storage / 'user.sqlite'
+        self.lock = threading.RLock()
+
+    @contextmanager
+    def db(self, user=False):
+        self.storage.mkdir(parents=True, exist_ok=True)
+        con = sqlite3.connect(self.user_db if user else self.standard_db, timeout=30)
+        con.row_factory = sqlite3.Row
+        con.execute('PRAGMA foreign_keys=ON')
+        try:
+            con.executescript(SCHEMA)
+            if user:
+                con.execute('''CREATE TABLE IF NOT EXISTS project (
+                    project_id TEXT PRIMARY KEY, display_name TEXT NOT NULL,
+                    root_path TEXT NOT NULL, enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),
+                    origin TEXT NOT NULL, registered_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
+            yield con
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        finally:
+            con.close()
+
+    def initialize(self):
+        """Persist the initial exclusion list, then opt in subsequently added folders."""
+        with self.lock, self.db(True) as con:
+            initial = con.execute('PRAGMA user_version').fetchone()[0] == 0
+            for name in library_projects(self.root):
+                folder = self.root / 'User Library' / name
+                if folder.is_symlink() or not folder.resolve().is_relative_to(self.root / 'User Library'):
+                    continue
+                enabled = int(name!='standard' and (name in SEED_PROJECTS or not initial))
+                con.execute('INSERT OR IGNORE INTO project(project_id,display_name,root_path,enabled,origin) VALUES(?,?,?,?,?)',
+                            (name, name, f'User Library/{name}', enabled, 'seed' if enabled and initial else 'new' if enabled else 'excluded-at-initialization'))
+            con.execute('PRAGMA user_version=1')
+
+    def register_project(self, name):
+        if name=='standard' or not re.fullmatch(r'[A-Za-z_]\w*', name or ''):
+            raise ValueError('Invalid project identifier')
+        self.initialize()
+        with self.lock, self.db(True) as con:
+            row = con.execute('SELECT enabled FROM project WHERE project_id=?', (name,)).fetchone()
+            if row is not None and not row['enabled']:
+                raise ValueError('Existing project is excluded from knowledge indexing')
+            con.execute('INSERT OR IGNORE INTO project(project_id,display_name,root_path,enabled,origin) VALUES(?,?,?,1,?)',
+                        (name, name, f'User Library/{name}', 'created'))
+
+    def projects(self):
+        self.initialize()
+        with self.db(True) as con:
+            return [dict(row) for row in con.execute('SELECT * FROM project ORDER BY project_id')]
+
+    def require_project(self, name):
+        self.initialize()
+        with self.db(True) as con:
+            row = con.execute('SELECT * FROM project WHERE project_id=? AND enabled=1', (name,)).fetchone()
+        if row is None:
+            raise ValueError('Project is not enabled for knowledge queries')
+        folder = self.root / row['root_path']
+        if not folder.is_dir() or folder.is_symlink() or not folder.resolve().is_relative_to(self.root / 'User Library'):
+            raise ValueError('Project folder is missing or linked outside the library')
+        return dict(row)
+
+    def allowed_paths(self, project):
+        row = self.require_project(project)
+        folders = [self.root / 'Standard Library', self.root / row['root_path']]
+        return {p.relative_to(self.root).as_posix() for folder in folders for p in folder.rglob('*.mt')
+                if not folder.is_symlink() and folder.resolve().is_relative_to(self.root)
+                and p.resolve().is_relative_to(folder.resolve()) and not p.is_symlink()}
+
+    def scoped_catalog(self, project, overrides=None):
+        return compile_catalog(self.root, source_overrides=overrides, allowed_paths=self.allowed_paths(project))
+
+    def sync(self, project=None):
+        self.initialize()
+        if project is not None: self.require_project(project)
+        with self.lock:
+            enabled = [p['project_id'] for p in self.projects() if p['enabled'] and (project is None or p['project_id'] == project)]
+            groups = [('standard', self.root / 'Standard Library'), *[(p, self.root / 'User Library' / p) for p in enabled]]
+            definitions = {}
+            for scope, folder in groups:
+                if folder.is_symlink() or not folder.resolve().is_relative_to(self.root):continue
+                for path in sorted(folder.rglob('*.mt')):
+                    if path.is_symlink() or not path.resolve().is_relative_to(folder.resolve()): continue
+                    definitions[(scope, qualified_name(self.root, path))] = (path, content_hash(read_source(path)))
+            counts = {}
+            for scope, folder in groups:
+                with self.db(scope != 'standard') as con:
+                    con.execute('UPDATE mt_class SET active=0 WHERE project_id=?', (scope,))
+                    indexed = 0
+                    for (definition_scope, name), (path, source_hash) in definitions.items():
+                        if definition_scope != scope: continue
+                        class_id = identity(scope, name)
+                        source_set_hash = identity(*sorted(s + ':' + n + ':' + value[1] for (s,n),value in definitions.items() if s in {'standard',scope}))
+                        revision_id = identity(class_id, source_hash, source_set_hash, INDEX_VERSION)
+                        rel = path.relative_to(self.root).as_posix()
+                        con.execute('''INSERT INTO mt_class(project_id,class_id,qualified_name,display_name,domain,source_path,active)
+                            VALUES(?,?,?,?,?,?,1) ON CONFLICT(project_id,class_id) DO UPDATE SET active=1,source_path=excluded.source_path''',
+                            (scope, class_id, name, path.stem, name.split('.')[0], rel))
+                        if not con.execute('SELECT 1 FROM mt_revision WHERE project_id=? AND revision_id=?', (scope, revision_id)).fetchone():
+                            source = read_source(path)
+                            if content_hash(source) != source_hash: raise ValueError('Library changed during indexing; retry')
+                            self._index_revision(con, scope, class_id, revision_id, rel, source, definitions, source_set_hash)
+                        con.execute('UPDATE mt_class SET current_revision_id=? WHERE project_id=? AND class_id=?', (revision_id, scope, class_id))
+                        indexed += 1
+                    counts[scope] = indexed
+            return {'classes': counts, 'standard_db': str(self.standard_db), 'user_db': str(self.user_db), 'indexer_version': INDEX_VERSION}
+
+    def _index_revision(self, con, scope, class_id, revision_id, relative, source, definitions, source_set_hash, revision_kind='Saved'):
+        diagnostics = []
+        try:
+            record = parse_mt(self.root / relative, self.root, source=source)
+            elements, bindings, diagnostics = extract(source, record)
+        except (ValueError, IndexError) as exc:
+            record = {'summary': ''}; elements = []; bindings = []; diagnostics = [str(exc)]
+        con.execute('INSERT INTO mt_revision(project_id,revision_id,class_id,source_hash,source_text,source_path,source_set_hash,revision_kind,indexer_version,index_status,diagnostic_text,summary) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+                    (scope, revision_id, class_id, content_hash(source), source, relative, source_set_hash, revision_kind, INDEX_VERSION, 'Partial' if diagnostics else 'Complete', '\n'.join(diagnostics), record.get('summary', '')))
+        paths = {row['symbol_path']: identity(revision_id, row['symbol_path']) for row in elements}
+        root=next((e for e in elements if e['symbol_path']=='@class'),None)
+        if root and root['operation_name']=='angleNormalLine':
+            runtime={'symbol_path':'@runtime.lineEndpoint','kind':'ExecutionRequirement','parent_path':'@class',
+                     'display_name':'Register a LineEndpoint instance before evaluating the produced line',
+                     'section':'runtime','mt_type':None,'expression_text':'LineEndpoint.input.line = this.output.line',
+                     'source_text':'point_line_evaluator.py: line_endpoints lookup in line()',
+                     'origin':'RuntimeDerived','unbounded':0,'optional':0}
+            elements.append(runtime);paths[runtime['symbol_path']]=identity(revision_id,runtime['symbol_path'])
+        for row in elements:
+            construction = row.get('construction_name')
+            if construction:
+                candidates = [(s, value) for (s, n), value in definitions.items() if n == construction and s in {'standard', scope}]
+                if len(candidates) == 1:
+                    s, (definition_path, h) = candidates[0]; row.update(definition_scope=s, definition_hash=h)
+                    definition=parse_mt(definition_path,self.root)
+                    if not row.get('mt_type') and definition.get('method_signature'):
+                        row['mt_type']=definition['method_signature']['output']['type']
+                else:
+                    diagnostics.append('Unavailable scoped class: ' + construction)
+            operation = row.get('operation_name')
+            support = 'Wireframe' if operation == 'compositePointLine' else 'Supported' if operation in EXECUTABLE else 'DefinitionOnly' if operation else None
+            columns = ['symbol_path', 'kind', 'display_name', 'section', 'mt_type', 'value_number', 'value_text', 'unit', 'minimum', 'maximum',
+                       'direction', 'cardinality_min', 'cardinality_max', 'unbounded', 'optional', 'construction_name', 'definition_scope', 'definition_hash',
+                       'operation_name', 'expression_text', 'geometry_origin', 'resolution_state', 'source_text', 'origin']
+            values = [row.get(k) for k in columns]
+            con.execute('INSERT INTO mt_element(project_id,revision_id,element_id,parent_element_id,execution_support,' + ','.join(columns) + ') VALUES(' + ','.join('?' for _ in range(len(columns)+5)) + ')',
+                        [scope, revision_id, paths[row['symbol_path']], paths.get(row.get('parent_path')), support, *values])
+        def resolve(ref):
+            ref = ref.replace('geometryObjects.', 'geometry.', 1)
+            choices = [ref] if ref.startswith(('geometry.', 'configuration.', 'engineering.', '@')) else ['configuration.'+ref, 'geometry.'+ref, 'engineering.'+ref, 'geometry.output.'+ref, ref]
+            for candidate in choices:
+                matches = [key for key in paths if candidate == key or candidate.startswith(key + '.') or candidate.startswith(key + '[')]
+                if matches:
+                    key = max(matches, key=len)
+                    return paths[key], candidate[len(key):].lstrip('.') or None
+            return None, ref
+        for i, row in enumerate(bindings):
+            target, target_field = resolve(row['target_path'])
+            if target is None:
+                diagnostics.append('Unresolved binding target: ' + row['target_path']); continue
+            slot = '.'.join(filter(None, [target_field, row['target_slot']]))
+            rhs = row['rhs']; node = expression(rhs)
+            refs = reference_paths(rhs)
+            # Simple local output/parameter references do not contain dots.
+            if node and node['kind'] == 'ref': refs = ['.'.join(node['path'])]
+            refs += [name for name in re.findall(r'\b[A-Za-z_]\w*\b', mask(rhs)) if 'configuration.'+name in paths]
+            refs = list(dict.fromkeys(refs))
+            items = node['items'] if node and node['kind'] == 'list' and row['kind'] == 'Membership' else None
+            expressions = [(j, item, '.'.join(item['path'])) for j,item in enumerate(items) if item['kind']=='ref'] if items is not None else [(row['position'], node, rhs)]
+            for position, item, value in expressions:
+                direct = item and item['kind']=='ref'
+                source, field = resolve('.'.join(item['path'])) if direct else (None, None)
+                number, text, unit = scalar(value)
+                key = identity(revision_id, 'binding', i, position)
+                status = 'Resolved' if source else 'Literal' if item and item['kind'] in {'number','string'} else 'Expression'
+                if direct and source is None: status = 'Unresolved'
+                self._binding(con, scope, revision_id, key, None, source, target, field, slot, row['kind'], position, value, number, text, unit, status)
+                if not direct and items is None:
+                    for j, ref in enumerate(refs):
+                        dependency, member = resolve(ref)
+                        if dependency is not None:
+                            self._binding(con, scope, revision_id, identity(key,j), key, dependency,target,member,slot,'Dependency',j,ref,None,None,None,'Resolved')
+        con.execute('UPDATE mt_revision SET index_status=?,diagnostic_text=? WHERE project_id=? AND revision_id=?',
+                    ('Partial' if diagnostics else 'Complete', '\n'.join(diagnostics), scope, revision_id))
+
+    @staticmethod
+    def _binding(con, scope, revision, key, parent, source, target, field, slot, kind, position, expr, number, text, unit, status):
+        con.execute('''INSERT INTO mt_binding(project_id,revision_id,binding_id,parent_binding_id,source_element_id,target_element_id,
+            source_path,target_slot,kind,position,expression_text,value_number,value_text,unit,resolution_status,display_text)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''', (scope,revision,key,parent,source,target,field,slot,kind,position,expr,number,text,unit,status,f'{slot} ← {expr}'))
+
+    def graph(self, project, relative, source_override=None):
+        scope = 'standard' if relative.startswith('Standard Library/') else project
+        allowed = self.allowed_paths(project)
+        if relative not in allowed: raise ValueError('Source is outside the active project and Standard Library')
+        self.sync(project)
+        with self.db(scope != 'standard') as con:
+            cls = con.execute('SELECT * FROM mt_class WHERE project_id=? AND source_path=? AND active=1', (scope,relative)).fetchone()
+            if cls is None: raise ValueError('Class is not indexed')
+            revision_id = cls['current_revision_id']
+            if source_override is not None:
+                if parse_mt(self.root / relative,self.root,source=source_override)['name'] != Path(relative).stem:
+                    raise ValueError('A draft cannot rename its indexed class')
+                definitions = {}
+                for path in sorted(allowed):
+                    p=self.root/path;s='standard' if path.startswith('Standard Library/') else project
+                    definitions[(s,qualified_name(self.root,p))]=(p,content_hash(source_override if path==relative else read_source(p)))
+                source_set_hash=identity(*sorted(s+':'+n+':'+v[1] for (s,n),v in definitions.items()))
+                revision_id=identity(cls['class_id'],content_hash(source_override),source_set_hash,INDEX_VERSION,'draft')
+                if not con.execute('SELECT 1 FROM mt_revision WHERE project_id=? AND revision_id=?',(scope,revision_id)).fetchone():
+                    self._index_revision(con,scope,cls['class_id'],revision_id,relative,source_override,definitions,source_set_hash,'Draft')
+            revision = con.execute('SELECT * FROM mt_revision WHERE project_id=? AND revision_id=?', (scope,revision_id)).fetchone()
+            nodes = [dict(r) for r in con.execute('SELECT * FROM mt_element WHERE project_id=? AND revision_id=? ORDER BY symbol_path', (scope,revision['revision_id']))]
+            links = [dict(r) for r in con.execute('SELECT * FROM mt_binding WHERE project_id=? AND revision_id=? ORDER BY target_element_id,target_slot,position', (scope,revision['revision_id']))]
+        return {'project_id': project, 'class': dict(cls), 'revision': dict(revision), 'nodes': nodes, 'bindings': links}
+
+    def source_set_hash(self, project, relative=None, source_override=None):
+        values=[]
+        for path in self.allowed_paths(project):
+            p=self.root/path;scope='standard' if path.startswith('Standard Library/') else project
+            source=source_override if path==relative and source_override is not None else read_source(p)
+            values.append(scope+':'+qualified_name(self.root,p)+':'+content_hash(source))
+        return identity(*sorted(values))
+
+    def producers(self, project, output_type):
+        from recipe_contract import MT_INPUT_TYPES
+        from kg2_methods import OUTPUT_TYPE_COMPATIBILITY
+        self.sync(project); result = []
+        accepted=MT_INPUT_TYPES.get(output_type,{output_type})
+        for scope in ['standard', project]:
+            with self.db(scope != 'standard') as con:
+                rows = con.execute('''SELECT c.qualified_name,c.source_path,r.source_hash,r.source_set_hash,r.index_status,r.revision_id,
+                    e.mt_type,e.display_name,e.direction,e.symbol_path,root.operation_name,root.execution_support
+                    FROM mt_class c JOIN mt_revision r ON r.project_id=c.project_id AND r.revision_id=c.current_revision_id
+                    JOIN mt_element e ON e.project_id=r.project_id AND e.revision_id=r.revision_id
+                    JOIN mt_element root ON root.project_id=r.project_id AND root.revision_id=r.revision_id AND root.symbol_path='@class'
+                    WHERE c.project_id=? AND c.active=1 AND e.section='methodSignature' AND e.direction='Output' ''', (scope,)).fetchall()
+                for row in rows:
+                    if not accepted & set(OUTPUT_TYPE_COMPATIBILITY.get(row['mt_type'],[row['mt_type']])):continue
+                    inputs=[dict(r) for r in con.execute('''SELECT symbol_path,mt_type,direction,cardinality_min,cardinality_max,
+                        unbounded,optional FROM mt_element WHERE project_id=? AND revision_id=? AND section='methodSignature'
+                        AND direction IN ('Input','ValueInput') ORDER BY symbol_path''',(scope,row['revision_id']))]
+                    requirements=[dict(r) for r in con.execute('SELECT display_name,expression_text,source_text,origin FROM mt_element WHERE project_id=? AND revision_id=? AND kind=?',
+                                                               (scope,row['revision_id'],'ExecutionRequirement'))]
+                    result.append({'scope':scope,**dict(row),'inputs':inputs,'runtime_requirements':requirements})
+        return result
+
+
+_INDEXES = {}
+_INDEX_LOCK = threading.Lock()
+
+
+def knowledge_index(root):
+    root = str(Path(root).resolve())
+    with _INDEX_LOCK:
+        return _INDEXES.setdefault(root, KnowledgeIndex(root))

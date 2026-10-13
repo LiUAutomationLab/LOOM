@@ -1,6 +1,6 @@
 MT SplineCurve {
   naturalLanguage {
-    summary "Creates an open spline through an ordered point set with optional endpoint tangency.";
+    summary "Creates an open or closed spline through an ordered point set with optional endpoint tangency.";
     concepts {
       Geometry.SplineCurve;
     }
@@ -14,7 +14,7 @@ MT SplineCurve {
     value Real endTangencyStrength optional;
     value SplineType splineType source configuration.splineType;
     value Boolean closed source configuration.closed;
-    output Curve spline;
+    output SplineCurve spline;
   }
 
   configuration {

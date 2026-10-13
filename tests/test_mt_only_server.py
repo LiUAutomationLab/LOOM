@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 from studio_server import StudioHandler
 
 ROOT = Path(__file__).resolve().parents[1]
-EXAMPLE = 'Standard Library/Geometry/09Examples/01PointAndLine/PointLineExample.mt'
+EXAMPLE = 'User Library/Examples/Geometry/01PointAndLine/PointLineExample.mt'
 CPACS = '<cpacs><vehicles><aircraft><model><wings><wing uID="W"><sections><section uID="S"><elements><element uID="E"><airfoilUID>A</airfoilUID></element></elements></section></sections></wing></wings></model></aircraft></vehicles><profiles><wingAirfoils><wingAirfoil uID="A"><pointList><x>0;1</x></pointList></wingAirfoil></wingAirfoils></profiles></cpacs>'
 
 
@@ -149,8 +149,10 @@ class MTOnlyServerTests(unittest.TestCase):
         self.assertFalse((self.root / 'library' / path).exists())
         self.assertTrue((self.root / 'library/User Library/TestDeleteModel/library').is_dir())
         self.assertIn('TestDeleteModel', self.request('/api/library')[1]['projects'])
+        standard='Standard Library/Geometry/02Points/PointXYZ.mt'
+        _, standard_source=self.request('/api/library/source?path='+standard)
         status, _ = self.request('/api/library/delete', {
-            'source_path': EXAMPLE, 'content_hash': original['content_hash'],
+            'source_path': standard, 'content_hash': standard_source['content_hash'],
         })
         self.assertEqual(status, 400)
         self.assertTrue((self.root / 'library' / EXAMPLE).is_file())
@@ -219,7 +221,7 @@ class MTOnlyServerTests(unittest.TestCase):
             'source': original['source'], 'content_hash': original['content_hash'],
             'geometry': original['geometry'], 'recipe': original['recipe'], 'node_ids': ['geometry_start_point', 'geometry_end_point']})
         self.assertEqual(status, 200, group)
-        self.assertEqual(Path(group['source_path']).parent, Path(EXAMPLE).parent)
+        self.assertEqual(Path(group['source_path']).parent, Path('User Library/Examples/library'))
         self.assertNotEqual(group['workspace']['content_hash'], original['content_hash'])
         _, reloaded = self.request('/api/library/workspace?path=' + EXAMPLE)
         self.assertEqual(len(reloaded['recipe']['composites']), 1)
@@ -259,9 +261,13 @@ class MTOnlyServerTests(unittest.TestCase):
         self.assertFalse((self.root / 'library' / Path(EXAMPLE).parent / 'RolledBackPair.mt').exists())
         self.assertEqual((self.root / 'library' / EXAMPLE).read_text(encoding='utf-8'), original['source'])
 
-    def test_no_ai_database_or_external_source_endpoints(self):
+    def test_legacy_product_agent_endpoints_remain_removed(self):
         for path in ['/api/designs/import/cpacs-wing', '/api/designs/propose', '/api/design/example/chat/messages',
                      '/api/design/example/architecture/approve', '/api/design/example/recipe/component/body/auto-bind']:
             self.assertEqual(self.request(path, {})[0], 404)
-        for name in ['studio_agent', 'studio_chat', 'generate_kg1', 'semantic_role_classifier', 'kg1_store', 'kg2_store']:
+        for name in ['studio_agent', 'generate_kg1', 'semantic_role_classifier', 'kg1_store', 'kg2_store']:
             self.assertIsNone(importlib.util.find_spec(name), name)
+        self.assertIsNotNone(importlib.util.find_spec('studio_chat'))
+        status, chat = self.request('/api/chat/status')
+        self.assertEqual(status, 200)
+        self.assertTrue(chat['read_only'])

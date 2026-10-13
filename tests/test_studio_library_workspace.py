@@ -56,7 +56,7 @@ class LibraryWorkspaceTests(unittest.TestCase):
         self.assertEqual(result["wireframe"]["unit"], "m")
 
     def test_explicit_legacy_point_line_connections_are_preserved(self):
-        path = "Standard Library/Geometry/09Examples/01PointAndLine/PointLineExample.mt"
+        path = "User Library/Examples/Geometry/01PointAndLine/PointLineExample.mt"
         result = evaluate_library_workspace(ROOT, {"source_path": path, "parameter_values": {"geometry_end_x": 7}})
         self.assertEqual(len(result["wireframe"]["points"]), 2)
         self.assertEqual(len(result["wireframe"]["edges"]), 1)

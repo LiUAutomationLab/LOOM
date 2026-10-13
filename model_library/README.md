@@ -4,6 +4,15 @@
 Geometry, Engineering, Analysis, Optimization, and Production. `User Library`
 contains one folder per user project. The GUI mirrors these Windows folders.
 
+Example folders have moved out of Standard Library into `User Library/Examples`.
+For example, `Examples.Geometry.PointAndLine.PointLineExample` references the
+shared `Geometry.Points.PointXYZ` and `Geometry.Curves.TwoPointLine` definitions.
+Examples are scoped to their own user project; they do not become shared classes.
+
+The derived SQL/KG index starts with `DescriptorReview` and `Examples`. Existing
+other user projects are excluded from knowledge queries; newly added projects
+are registered automatically. MT source files remain authoritative.
+
 The root folder names are not part of MT class names. Numeric prefixes on
 subfolders are also omitted. Thus
 `Standard Library/Geometry/02Points/PointXYZ.mt` defines

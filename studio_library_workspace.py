@@ -104,7 +104,10 @@ def _legacy_geometry(source, entry, catalog):
         descriptor['method_bindings'].append(parsed)
     return compile_descriptor(descriptor, catalog)
 
-def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, source_override: str | None=None):
+def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, source_override: str | None=None,
+                      allowed_paths: set[str] | None=None):
+    if allowed_paths is not None and relative not in allowed_paths:
+        raise ValueError('Source is outside the active project')
     document = library_source(root, relative)
     document['saved_source'] = document['source']
     if source_override is not None:
@@ -116,7 +119,8 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
         document['source'] = source_override
         document['entry'] = {**document['entry'], **{key: record[key] for key in ('name', 'summary', 'parameters', 'method_signature')}}
     entry, source = (document['entry'], document['source'])
-    catalog = compile_catalog(root, source_overrides={relative: source_override} if source_override is not None else None)
+    catalog = compile_catalog(root, source_overrides={relative: source_override} if source_override is not None else None,
+                              allowed_paths=allowed_paths)
     catalog['catalog_revision_id'] = int(catalog_revision_id or 0)
     parameters = _parameters(entry, source)
     for parameter in parameters:
@@ -133,7 +137,7 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
                   or (method is None and re.search('\\bmodule\\s+[\\w.]+\\s+\\w+\\s*\\{', geometry_body)))
     if native:
         try:
-            descriptor = load_descriptor(root / relative, root, source_override=source)
+            descriptor = load_descriptor(root / relative, root, source_override=source, allowed_paths=allowed_paths)
             constants = {row['id']: row['default'] for row in descriptor['parameters'] if row['type'] not in {'Length', 'Angle', 'Ratio', 'Real', 'Integer'}}
 
             def substitute(value):

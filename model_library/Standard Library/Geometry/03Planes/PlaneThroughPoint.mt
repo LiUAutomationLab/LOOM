@@ -16,7 +16,9 @@ MT PlaneThroughPoint {
   geometry {
     frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
     module Geometry.Interfaces.PointPlaneInterface reference;
+    module Geometry.Interfaces.PlaneInterface resultInterface;
     require interface reference.contract as referencePort cardinality [1, 1];
+    expose interface resultInterface.contract as planePort cardinality [0, 64];
     output Plane plane {
       requires {
         referencePort;
@@ -29,6 +31,9 @@ MT PlaneThroughPoint {
     arguments {
       point = reference.contract.point;
       plane = reference.contract.plane;
+    }
+    bindings {
+      resultInterface.contract.plane = plane;
     }
 
   }

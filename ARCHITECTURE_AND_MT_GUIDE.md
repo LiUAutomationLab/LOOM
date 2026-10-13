@@ -33,13 +33,18 @@ studio_server.py <--- HTTP/JSON ---> React UI in ui/src
         +--> mt_class_extraction.py     turn selected nodes into a new MT class
 ```
 
-The browser does not talk to a database or a CAD kernel. `studio_server.py`
+The model editor does not use a database as its authoritative model store or call a CAD kernel. `studio_server.py`
 serves the built React UI and exposes a small JSON API. The `.mt` files are the
 saved model. Catalogs, architecture dictionaries, geometry dictionaries,
 recipes, layout maps, and wireframes are derived or temporary working data.
 Some internal dictionary fields still say `kg1` or `kg2` because they were
-retained from the original codebase; there is no RDF store, SQL catalog, graph
-database, semantic reasoner, or independent saved recipe in this copy.
+retained from the original codebase. The scoped knowledge tools now add a derived
+SQLite index through `mt_knowledge.py` and `mt_index_extract.py`; `mt_reuse_match.py`
+uses those records for read-only exact line-group matching. There is no RDF store,
+separate graph database, general semantic reasoner, or independent saved recipe.
+Standard definitions and each enabled user project are isolated; refer to the
+root README for the knowledge API and CLI. Example classes now live under
+`User Library/Examples` and have `Examples`-qualified namespaces.
 
 ### The four important in-memory representations
 

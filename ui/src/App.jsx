@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Code2, FileInput, FilePlus2, FolderPlus, GitBranch, Trash2, Wrench, X } from 'lucide-react';
+import { Box, Code2, FileInput, FilePlus2, FolderPlus, GitBranch, MessageSquare, Trash2, Wrench, X } from 'lucide-react';
 import LibraryPanel from './LibraryPanel.jsx';
 import LibraryWorkspace from './LibraryWorkspace.jsx';
 import { api } from './model.js';
@@ -147,7 +147,7 @@ export default function App() {
         <button className="button" onClick={() => setImportOpen(true)} title="Import CPACS"><FileInput size={16} /><span>Import CPACS</span></button>
       </div>
     </header>
-    <nav className="tabs">{[['recipe', 'Node modeller', Wrench], ['three', '3D', Box], ['source', 'MT source', Code2]].map(([mode, label, Icon]) =>
+    <nav className="tabs">{[['recipe', 'Node modeller', Wrench], ['three', '3D', Box], ['source', 'MT source', Code2], ['chat', 'Chats', MessageSquare]].map(([mode, label, Icon]) =>
       <button key={mode} className={tab === mode ? 'active' : ''} onClick={() => setTab(mode)}><Icon size={16} />{label}</button>)}</nav>
     <div className={`studio-body mt-workspace ${collapsed ? 'library-collapsed' : ''}`}>
       <LibraryPanel selectedPath={sourcePath} collapsed={collapsed} onToggle={() => setCollapsed(value => !value)}

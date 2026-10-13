@@ -6,6 +6,19 @@ MT CrossSectionGenerator {
     }
   }
 
+  methodSignature {
+    input Profile profile cardinality [1, 1];
+    input Plane plane cardinality [1, 1];
+    value Real scaleX source configuration.scaleX;
+    value Real scaleY source configuration.scaleY;
+    value Length offsetX source configuration.offsetX;
+    value Length offsetY source configuration.offsetY;
+    value Length offsetZ source configuration.offsetZ;
+    value Angle rotation source configuration.rotation;
+    output Profile crossSection;
+    expose Plane transformedPlane source geometry.transformedPlane;
+  }
+
   configuration {
     parameter Real scaleX domain [0.001, 1000] default 1;
     parameter Real scaleY domain [0.001, 1000] default 1;

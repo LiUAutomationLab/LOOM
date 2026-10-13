@@ -6,6 +6,14 @@ MT FollowAngleLine {
     }
   }
 
+  methodSignature {
+    input Point startPoint cardinality [1, 1];
+    input Plane referencePlane cardinality [1, 1];
+    value Length length source configuration.length;
+    value Angle angle source configuration.angle;
+    output Line line;
+  }
+
   configuration {
     parameter Length length domain [0.001 m, 1000 m] default 1 m;
     parameter Angle angle domain [-360 deg, 360 deg] default 0 deg;

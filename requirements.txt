@@ -1,1 +1,4 @@
-# The MT-only backend uses the Python standard library exclusively.
+# Core MT editing and knowledge tools use the standard library.
+# Install these for the Chats tab and optional model supervisor.
+langgraph==1.2.15
+langchain-openai==1.7.1

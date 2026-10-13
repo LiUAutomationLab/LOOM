@@ -34,6 +34,7 @@ MT ClosedProfile {
     }
     bindings {
       resultInterface.contract.profile = profile;
+      resultInterface.contract.plane = fittedPlane(profile);
     }
 
   }

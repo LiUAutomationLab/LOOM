@@ -1,18 +1,18 @@
 MT StandardPlane {
   naturalLanguage {
-    summary "Creates one of the standard XY, YZ, or ZX reference planes.";
+    summary "Creates one of the standard XY, XZ, or YZ reference planes.";
     concepts {
       Geometry.Plane;
     }
   }
 
   methodSignature {
-    value PlaneOrientation orientation source configuration.orientation;
+    value PlaneSelection orientation source configuration.orientation;
     output Plane plane;
   }
 
   configuration {
-    parameter PlaneOrientation orientation default XY;
+    parameter PlaneSelection orientation default "XY";
   }
 
   geometry {
