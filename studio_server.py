@@ -306,6 +306,11 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self.json_response(chat_service(self.library_root).status())
             elif route.path == '/api/knowledge/projects':
                 self.json_response({'projects': knowledge_index(self.library_root).projects()})
+            elif route.path == '/api/knowledge/visualization':
+                relative = parse_qs(route.query).get('path', [''])[0]
+                self.json_response(knowledge_index(self.library_root).visualization_graph(relative))
+            elif route.path == '/api/knowledge/library-map':
+                self.json_response(knowledge_index(self.library_root).library_map())
             elif route.path in {'/api/knowledge/graph','/api/knowledge/producers'}:
                 query=parse_qs(route.query)
                 project=query.get('project',[''])[0]

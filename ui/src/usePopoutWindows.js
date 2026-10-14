@@ -1,0 +1,57 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+export default function usePopoutWindows() {
+  const windows = useRef(new Map());
+  const [targets, setTargets] = useState({});
+
+  const close = useCallback(id => {
+    const popup = windows.current.get(id);
+    windows.current.delete(id);
+    setTargets(current => {
+      if (!current[id]) return current;
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
+    if (popup && !popup.closed) popup.close();
+  }, []);
+
+  const focus = useCallback(id => {
+    const popup = windows.current.get(id);
+    if (popup && !popup.closed) { popup.focus(); return true; }
+    return false;
+  }, []);
+
+  const open = useCallback((id, title) => {
+    if (focus(id)) return true;
+    let popup;
+    try { popup = window.open('', `mt-studio-${id}`, 'popup,width=1100,height=780,resizable=yes,scrollbars=yes'); }
+    catch { return false; }
+    if (!popup || popup.closed) return false;
+    popup.document.title = `${title} - MT Studio`;
+    popup.document.head.innerHTML = '<meta name="viewport" content="width=device-width, initial-scale=1">';
+    document.querySelectorAll('link[rel="stylesheet"], style').forEach(sheet => {
+      const copy = sheet.cloneNode(true);
+      if (sheet.tagName === 'LINK') copy.href = sheet.href;
+      popup.document.head.appendChild(copy);
+    });
+    popup.document.body.className = 'mt-popout-body';
+    const root = popup.document.createElement('div');
+    root.className = 'mt-popout-root';
+    popup.document.body.appendChild(root);
+    windows.current.set(id, popup);
+    popup.addEventListener('pagehide', () => {
+      if (windows.current.get(id) === popup) close(id);
+    }, { once: true });
+    setTargets(current => ({ ...current, [id]: root }));
+    popup.focus();
+    return true;
+  }, [close, focus]);
+
+  useEffect(() => () => {
+    windows.current.forEach(popup => { if (!popup.closed) popup.close(); });
+    windows.current.clear();
+  }, []);
+
+  return { targets, open, close, focus };
+}

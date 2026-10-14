@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Box, Code2, FolderPlus, RefreshCw, RotateCcw, X } from 'lucide-react';
@@ -363,6 +364,7 @@ export default function ThreeWireframe({
   saving,
   dockHeader,
   rightPanelContent,
+  dockTarget,
   libraryPreviewPath = '',
   librarySource = '',
   catalog,
@@ -517,7 +519,7 @@ export default function ThreeWireframe({
             <button role="menuitem" disabled={!selectedObjectIds.length} onClick={clearSelection}><X size={15} />Clear selection</button>
           </div></>}
         </div>
-        <aside className="three-parameters">
+        {((panel) => dockTarget ? createPortal(panel, dockTarget) : panel)(<aside className="three-parameters">
           {dockHeader}
           {rightPanelContent || <>
           {onObjectSelect && <div className="three-object-selection"><label><span>Object</span><select aria-label="Selected geometry object" value={selectedObjectIds.length > 1 ? '' : renderedIds.includes(selectedObjectId) ? selectedObjectId : ''} onChange={event => selectInScene(event.target.value || null, false)}>
@@ -548,7 +550,7 @@ export default function ThreeWireframe({
             </div>)}
           {geometry?.fixed_topology?.station_count && <div className="three-measurement"><span>Ribs</span><strong>{geometry.fixed_topology.station_count}</strong></div>}
           </>}
-        </aside>
+        </aside>)}
       </div>
       {groupOpen && <div className="modal-backdrop"><form className="modal" role="dialog" aria-modal="true" aria-labelledby="geometry-group-title" onSubmit={createGroup}>
         <div className="modal-heading"><h2 id="geometry-group-title">Create MT group</h2><button type="button" className="icon-button" title="Close" disabled={groupBusy} onClick={() => setGroupOpen(false)}><X size={16} /></button></div>

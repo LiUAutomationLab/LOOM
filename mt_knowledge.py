@@ -5,14 +5,14 @@ import hashlib
 import re
 import sqlite3
 import threading
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 from kg2_methods import parse_mt, compile_catalog
 from mt_descriptor import qualified_name
 from mt_index_extract import extract, expression, reference_paths, scalar
 from mt_source_document import content_hash, read_source, mask
-from studio_library import library_projects
+from studio_library import library_projects, source_path
 
 INDEX_VERSION = 'mt-knowledge-v4'
 SEED_PROJECTS = {'DescriptorReview', 'Examples'}
@@ -293,6 +293,89 @@ class KnowledgeIndex:
             nodes = [dict(r) for r in con.execute('SELECT * FROM mt_element WHERE project_id=? AND revision_id=? ORDER BY symbol_path', (scope,revision['revision_id']))]
             links = [dict(r) for r in con.execute('SELECT * FROM mt_binding WHERE project_id=? AND revision_id=? ORDER BY target_element_id,target_slot,position', (scope,revision['revision_id']))]
         return {'project_id': project, 'class': dict(cls), 'revision': dict(revision), 'nodes': nodes, 'bindings': links}
+
+    def visualization_graph(self, relative):
+        """Inspect any library MT file without adding its project to the agent index."""
+        path = source_path(self.root, relative)
+        relative = path.relative_to(self.root).as_posix()
+        parts = path.relative_to(self.root).parts
+        if parts[0] == 'Standard Library':
+            scope = 'standard'
+            folders = [('standard', self.root / 'Standard Library')]
+        elif parts[0] == 'User Library' and len(parts) >= 3:
+            scope = parts[1]
+            folders = [('standard', self.root / 'Standard Library'), (scope, self.root / 'User Library' / scope)]
+        else:
+            raise ValueError('Choose a Standard or User Library MT file')
+        definitions = {}
+        for definition_scope, folder in folders:
+            if not folder.is_dir() or folder.is_symlink() or not folder.resolve().is_relative_to(self.root):
+                continue
+            for candidate in folder.rglob('*.mt'):
+                if candidate.is_symlink() or not candidate.resolve().is_relative_to(folder.resolve()):
+                    continue
+                definitions[(definition_scope, qualified_name(self.root, candidate))] = (candidate, content_hash(read_source(candidate)))
+        name = qualified_name(self.root, path)
+        if (scope, name) not in definitions:
+            raise ValueError('MT file is not available for visualization')
+        source = read_source(path)
+        source_set_hash = identity(*sorted(s + ':' + n + ':' + value[1] for (s, n), value in definitions.items()))
+        class_id = identity(scope, name)
+        revision_id = identity(class_id, content_hash(source), source_set_hash, INDEX_VERSION, 'visualization')
+        with closing(sqlite3.connect(':memory:')) as con:
+            con.row_factory = sqlite3.Row
+            con.execute('PRAGMA foreign_keys=ON')
+            con.executescript(SCHEMA)
+            con.execute('''INSERT INTO mt_class(project_id,class_id,qualified_name,display_name,domain,source_path,current_revision_id)
+                VALUES(?,?,?,?,?,?,?)''', (scope, class_id, name, path.stem, name.split('.')[0], relative, revision_id))
+            self._index_revision(con, scope, class_id, revision_id, relative, source, definitions, source_set_hash, 'Visualization')
+            cls = dict(con.execute('SELECT * FROM mt_class WHERE project_id=? AND class_id=?', (scope, class_id)).fetchone())
+            revision = dict(con.execute('SELECT * FROM mt_revision WHERE project_id=? AND revision_id=?', (scope, revision_id)).fetchone())
+            nodes = [dict(row) for row in con.execute('SELECT * FROM mt_element WHERE project_id=? AND revision_id=? ORDER BY symbol_path', (scope, revision_id))]
+            bindings = [dict(row) for row in con.execute('SELECT * FROM mt_binding WHERE project_id=? AND revision_id=? ORDER BY target_element_id,target_slot,position', (scope, revision_id))]
+        revision.pop('source_text', None)
+        for node in nodes:
+            node.pop('source_text', None)
+        return {'project_id': scope, 'class': cls, 'revision': revision, 'nodes': nodes, 'bindings': bindings,
+                'visualization_only': True}
+
+    def library_map(self):
+        """Resolve authored module references across library files without indexing projects."""
+        files = {}
+        for path in self.root.rglob('*.mt'):
+            if path.is_symlink() or not path.resolve().is_relative_to(self.root):
+                continue
+            parts = path.relative_to(self.root).parts
+            if not parts or parts[0] not in {'Standard Library', 'User Library'}:
+                continue
+            if parts[0] == 'User Library' and len(parts) < 3:
+                continue
+            relative = path.relative_to(self.root).as_posix()
+            scope = 'standard' if parts[0] == 'Standard Library' else parts[1]
+            files[(scope, qualified_name(self.root, path))] = (relative, path)
+
+        links = {}
+        unresolved = {}
+        for (scope, _), (relative, path) in files.items():
+            try:
+                source = read_source(path)
+                record = parse_mt(path, self.root, source=source)
+                elements, _, _ = extract(source, record)
+            except (ValueError, IndexError, OSError, UnicodeError):
+                continue
+            for element in elements:
+                name = element.get('construction_name')
+                if not name:
+                    continue
+                target = files.get((scope, name)) or files.get(('standard', name))
+                if target is None:
+                    unresolved[relative] = unresolved.get(relative, 0) + 1
+                    continue
+                key = (relative, target[0])
+                links[key] = links.get(key, 0) + 1
+        return {'links': [{'source_path': source, 'target_path': target, 'count': count}
+                          for (source, target), count in sorted(links.items())],
+                'unresolved': unresolved}
 
     def source_set_hash(self, project, relative=None, source_override=None):
         values=[]

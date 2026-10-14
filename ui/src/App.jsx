@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Code2, FileInput, FilePlus2, FolderPlus, GitBranch, MessageSquare, Trash2, Wrench, X } from 'lucide-react';
+import { Box, Code2, ExternalLink, FileInput, FilePlus2, FolderPlus, GitBranch, Network, PanelTopClose, Trash2, Wrench, X } from 'lucide-react';
 import LibraryPanel from './LibraryPanel.jsx';
 import LibraryWorkspace from './LibraryWorkspace.jsx';
 import { api } from './model.js';
+import usePopoutWindows from './usePopoutWindows.js';
 
 const INITIAL_SOURCE = `MT NewModel {
   descriptor { version "0.4"; usage Instance; }
@@ -16,6 +17,7 @@ const INITIAL_SOURCE = `MT NewModel {
 }`;
 
 export default function App() {
+  const popouts = usePopoutWindows();
   const [sourcePath, setSourcePath] = useState('User Library/DescriptorReview/ThreeSectionWing.mt');
   const [tab, setTab] = useState('recipe'), [rightPanel, setRightPanel] = useState('inspector');
   const [collapsed, setCollapsed] = useState(false), [notice, setNotice] = useState(''), [problems, setProblems] = useState([]);
@@ -30,6 +32,7 @@ export default function App() {
   const [deleteDialog, setDeleteDialog] = useState(null), [deleting, setDeleting] = useState(false), [deleteError, setDeleteError] = useState('');
   const [folderConfirmation, setFolderConfirmation] = useState('');
   const dirtyRef = useRef(false);
+  const libraryBeforeKnowledge = useRef(null);
   useEffect(() => {
     const refresh = () => api('/api/library').then(({ projects: names }) => {
       setProjects(names || []);
@@ -47,10 +50,41 @@ export default function App() {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, []);
+  const changeTab = next => {
+    if (next === 'knowledge' && tab !== 'knowledge') {
+      libraryBeforeKnowledge.current = collapsed;
+      setCollapsed(true);
+    } else if (tab === 'knowledge' && next !== 'knowledge' && libraryBeforeKnowledge.current !== null) {
+      setCollapsed(libraryBeforeKnowledge.current);
+      libraryBeforeKnowledge.current = null;
+    }
+    setTab(next);
+  };
+  const activateTab = next => {
+    if (popouts.targets[`view:${next}`]) popouts.focus(`view:${next}`);
+    else changeTab(next);
+  };
+  const toggleViewPopout = (mode, label) => {
+    const id = `view:${mode}`;
+    if (popouts.targets[id]) { popouts.close(id); changeTab(mode); return; }
+    if (!popouts.open(id, label)) { setProblems(['Your browser blocked the pop-out window. Allow pop-ups for this local app and try again.']); return; }
+    if (tab === mode) changeTab(['recipe', 'three', 'source', 'knowledge'].find(item => item !== mode && !popouts.targets[`view:${item}`]) || mode);
+  };
+  const toggleDockPopout = () => {
+    if (popouts.targets.dock) popouts.close('dock');
+    else if (!popouts.open('dock', 'Workspace panels')) setProblems(['Your browser blocked the pop-out window. Allow pop-ups for this local app and try again.']);
+  };
+  const togglePanelPopout = (panel, label) => {
+    const id = `panel:${panel}`;
+    if (popouts.targets[id]) { popouts.close(id); setRightPanel(panel); return; }
+    if (popouts.targets.dock) popouts.close('dock');
+    if (!popouts.open(id, label)) { setProblems(['Your browser blocked the pop-out window. Allow pop-ups for this local app and try again.']); return; }
+    if (rightPanel === panel) setRightPanel(panel === 'inspector' ? 'product' : 'inspector');
+  };
   const open = (path, mode = 'recipe') => {
     if (path !== sourcePath && dirtyRef.current && !window.confirm('Discard unsaved MT changes?')) return;
     if (path !== sourcePath) dirtyRef.current = false;
-    setSourcePath(path); setTab(mode); setNotice(''); setProblems([]);
+    setSourcePath(path); changeTab(mode); setNotice(''); setProblems([]);
     if (window.innerWidth < 680) setCollapsed(true);
   };
   const create = async event => {
@@ -142,19 +176,22 @@ export default function App() {
       <div className="brand"><GitBranch size={20} /><span>MT Studio</span></div>
       <div className="current-product"><strong title={sourcePath}>{sourcePath.split('/').pop()?.replace(/\.mt$/, '') || 'MT Studio'}</strong></div>
       <div className="topbar-actions">
+        {popouts.targets.dock && <button className="button secondary" onClick={() => popouts.close('dock')} title="Dock workspace panels"><PanelTopClose size={16} /><span>Dock panels</span></button>}
         <button className="button secondary" onClick={() => setProjectOpen(true)} title="New project"><FolderPlus size={16} /><span>New project</span></button>
         <button className="button" onClick={() => setCreateOpen(true)} title="New MT file"><FilePlus2 size={16} /><span>New MT file</span></button>
         <button className="button" onClick={() => setImportOpen(true)} title="Import CPACS"><FileInput size={16} /><span>Import CPACS</span></button>
       </div>
     </header>
-    <nav className="tabs">{[['recipe', 'Node modeller', Wrench], ['three', '3D', Box], ['source', 'MT source', Code2], ['chat', 'Chats', MessageSquare]].map(([mode, label, Icon]) =>
-      <button key={mode} className={tab === mode ? 'active' : ''} onClick={() => setTab(mode)}><Icon size={16} />{label}</button>)}</nav>
+    <nav className="tabs" aria-label="Modelling views">{[['recipe', 'Node modeller', Wrench], ['three', '3D', Box], ['source', 'MT source', Code2], ['knowledge', 'Knowledge graph', Network]].map(([mode, label, Icon]) =>
+      <div className="tab-slot" key={mode}><button className={tab === mode ? 'active' : ''} onClick={() => activateTab(mode)}><Icon size={16} />{label}</button>
+        <button className="tab-popout" title={popouts.targets[`view:${mode}`] ? `Dock ${label}` : `Pop out ${label}`} aria-label={popouts.targets[`view:${mode}`] ? `Dock ${label}` : `Pop out ${label}`} onClick={() => toggleViewPopout(mode, label)}>
+          {popouts.targets[`view:${mode}`] ? <PanelTopClose size={13} /> : <ExternalLink size={13} />}</button></div>)}</nav>
     <div className={`studio-body mt-workspace ${collapsed ? 'library-collapsed' : ''}`}>
       <LibraryPanel selectedPath={sourcePath} collapsed={collapsed} onToggle={() => setCollapsed(value => !value)}
         onSelect={entry => open(entry.source_path)} onSource={path => open(path, 'source')} onDelete={requestDelete} onDeleteFolder={requestDeleteFolder} />
-      <div className="studio-content">{sourcePath ? <LibraryWorkspace key={sourcePath} sourcePath={sourcePath} mode={tab}
-        rightPanel={rightPanel} onRightPanelChange={setRightPanel} setNotice={setNotice} setProblems={setProblems}
-        onDirtyChange={onDirtyChange} onShowSource={() => setTab('source')} onDelete={requestDelete} /> : <div className="library-message">No MT files in the library.</div>}</div>
+      <div className="studio-content">{sourcePath ? <LibraryWorkspace key={sourcePath} sourcePath={sourcePath} mode={tab} popoutTargets={popouts.targets} onDockPopout={toggleDockPopout} onPanelPopout={togglePanelPopout} onPanelDock={panel => { popouts.close(`panel:${panel}`); setRightPanel(panel); }} onViewDock={mode => { popouts.close(`view:${mode}`); changeTab(mode); }} onViewFocus={mode => popouts.focus(`view:${mode}`)}
+        rightPanel={rightPanel} onRightPanelChange={panel => popouts.targets[`panel:${panel}`] ? popouts.focus(`panel:${panel}`) : setRightPanel(panel)} setNotice={setNotice} setProblems={setProblems}
+        onDirtyChange={onDirtyChange} onShowSource={() => changeTab('source')} onOpenSource={path => open(path)} onDelete={requestDelete} /> : <div className="library-message">No MT files in the library.</div>}</div>
     </div>
     {projectOpen && <div className="modal-backdrop"><form className="modal" role="dialog" aria-modal="true" aria-labelledby="new-project-title" onSubmit={createProject}>
       <div className="modal-heading"><h2 id="new-project-title">New project</h2><button type="button" className="icon-button" title="Close" disabled={projectCreating} onClick={() => setProjectOpen(false)}><X size={16} /></button></div>

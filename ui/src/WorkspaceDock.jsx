@@ -1,10 +1,14 @@
 import React from 'react';
-import { Box, GitBranch, MessageSquare, SlidersHorizontal } from 'lucide-react';
+import { Box, ExternalLink, GitBranch, MessageSquare, PanelTopClose, SlidersHorizontal } from 'lucide-react';
 
-export function DockTabs({ value, onChange }) {
+export function DockTabs({ value, onChange, onPopout, onPanelPopout, detachedPanels = {}, detached = false }) {
   return <div className="dock-tabs" role="tablist" aria-label="Workspace panels">
-    {[['inspector', 'Inspector', SlidersHorizontal], ['structure', 'Structure', GitBranch], ['product', 'Product', MessageSquare]].map(([id, label, Icon]) =>
-      <button key={id} role="tab" aria-selected={value === id} className={value === id ? 'active' : ''} onClick={() => onChange(id)} title={label}><Icon size={14} /><span>{label}</span></button>)}
+    {[['inspector', 'Inspector', SlidersHorizontal], ['structure', 'Structure', GitBranch], ['product', 'Product', Box], ['chat', 'Chat', MessageSquare]].map(([id, label, Icon]) =>
+      <div className={`dock-tab-slot${value === id ? ' active' : ''}`} key={id}><button role="tab" aria-selected={value === id} className={value === id ? 'active' : ''} onClick={() => onChange(id)} title={label}><Icon size={14} /><span>{label}</span></button>
+        {onPanelPopout && <button className="dock-tab-popout" title={detachedPanels[`panel:${id}`] ? `Dock ${label} panel` : `Pop out ${label} panel`} aria-label={detachedPanels[`panel:${id}`] ? `Dock ${label} panel` : `Pop out ${label} panel`} onClick={() => onPanelPopout(id, label)}>
+          {detachedPanels[`panel:${id}`] ? <PanelTopClose size={12} /> : <ExternalLink size={12} />}</button>}</div>)}
+    {onPopout && <button className="dock-popout" role="button" title={detached ? 'Dock workspace panels' : 'Pop out workspace panels'} aria-label={detached ? 'Dock workspace panels' : 'Pop out workspace panels'} onClick={onPopout}>
+      {detached ? <PanelTopClose size={14} /> : <ExternalLink size={14} />}</button>}
   </div>;
 }
 

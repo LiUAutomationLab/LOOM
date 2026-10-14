@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, ReactFlowProvider, useEdgesState, useNodesState } from '@xyflow/react';
 import { ChevronDown, ChevronRight, CircleDot, ClipboardPaste, Copy, Plus, RefreshCw, SlidersHorizontal, Trash2, Wrench, PackagePlus, X } from 'lucide-react';
 import { api, slug } from './model.js';
@@ -557,6 +558,10 @@ function NodeModeller({
   initialRecipePreview,
   rightPanel = 'inspector',
   onRightPanelChange,
+  onDockPopout,
+  onPanelPopout,
+  detachedPanels,
+  dockTarget,
   productPanel,
   geometryRevision,
   geometryParameters = [],
@@ -1775,8 +1780,8 @@ function NodeModeller({
             </ReactFlowProvider>}
         </section>}
         </section>
-        <aside className="recipe-inspector">
-          <DockTabs value={rightPanel} onChange={onRightPanelChange} />
+        {((panel) => dockTarget ? createPortal(panel, dockTarget) : panel)(<aside className="recipe-inspector">
+          <DockTabs value={rightPanel} onChange={onRightPanelChange} onPopout={onDockPopout} onPanelPopout={onPanelPopout} detachedPanels={detachedPanels} detached={Boolean(dockTarget)} />
           {rightPanel === 'product' ? productPanel : rightPanel === 'structure' ? <StructureList groups={[{
           label: 'Parameters',
           items: recipe?.parameters || []
@@ -1945,7 +1950,7 @@ function NodeModeller({
           </button>
           {sourceOpen && <pre className="recipe-source">{JSON.stringify(recipe, null, 2)}</pre>}
           </fieldset>}
-        </aside>
+        </aside>)}
       </div>
       {contextMenu && <><div className="scene-context-shield" onPointerDown={() => setContextMenu(null)} onContextMenu={event => {
         event.preventDefault();

@@ -65,15 +65,25 @@ Constrained, transformed, nested, or value-parameterized templates outside this
 first matcher are rejected rather than approximately replaced.
 
 JSON APIs are `GET /api/knowledge/projects`, `GET /api/knowledge/producers?project=...&type=...`,
-`GET /api/knowledge/graph?project=...&path=...`, and
+`GET /api/knowledge/graph?project=...&path=...`,
+`GET /api/knowledge/visualization?path=...`,
+`GET /api/knowledge/library-map`, and
 `POST /api/knowledge/index`, `/api/knowledge/graph`, or `/api/knowledge/match`.
 Graph/match POST requests can include `source` for an unsaved draft. Drafts get
 their own immutable index revision without changing the saved file or current
 saved revision. Match requests specify `project`, `source_path`, and `template_path`.
 
-The knowledge APIs and matcher use a project-scoped catalog/resolver. Existing
-manual editor workflows remain available for the other library projects.
-The Chats tab connects these tools to a read-only LangGraph supervisor.
+The knowledge APIs and matcher use a project-scoped catalog/resolver. The
+**Knowledge graph** tab beside **MT source** browses both Standard and User
+Library files. Its matrix shows resolved class-to-class module references,
+including definitions in the same project; an optional network view shows those links as a
+graph. Select a class to inspect a focused neighborhood of MT elements and
+bindings, filter by kind, section, relationship, and hop depth, or search for a
+specific element. The visualization endpoints can show excluded older projects
+read-only without adding them to the chat index. Existing manual
+editor workflows remain available for those projects. **Chat** lives in the
+right dock beside **Product**, so conversations remain visible while changing
+modeling tabs; it connects these tools to a read-only LangGraph supervisor.
 Applying replacement drafts is a subsequent milestone.
 
 ## Project chats
@@ -135,7 +145,7 @@ context needed for MT facts and tool results, as described in the
 
 Conversations are saved separately in `output/chat/chat.sqlite`, scoped to both
 project and source file. New conversation and conversation selection are in the
-Chats header. Each turn records source and library hashes. Old results are marked
+Chat panel header. Each turn records source and library hashes. Old results are marked
 as earlier snapshots if the current source/library changes. The active editor
 draft and selected object's MT symbol accompany each request; no save is required.
 Standard definitions can be inspected in the selected enabled project's context.
@@ -143,7 +153,7 @@ Existing excluded projects cannot be queried through chat. No skill can edit,
 apply replacements, execute code, or access a different user project's data.
 
 For the first acceptance example, open `DescriptorReview/RibFrameRectangles`,
-click **Chats**, choose `ds` (or allow its existing instance to identify it), and
+open **Chat** in the right dock, choose `ds` (or allow its existing instance to identify it), and
 click **Find similar groups**. Five candidate groups / twenty lines appear with
 boundary maps, output maps and consumer evidence. Unsupported or ambiguous group
 structures produce an explanation rather than an approximate replacement.

@@ -61,6 +61,37 @@ class KnowledgeTests(unittest.TestCase):
         catalog=self.index.scoped_catalog('DescriptorReview')
         self.assertTrue(all(r['source_path'].startswith(('Standard Library/','User Library/DescriptorReview/')) for r in catalog['templates']))
 
+    def test_visualization_reads_excluded_project_without_enrolling_it(self):
+        before = self.hashes()
+        relative = 'User Library/house/Components/RibFrame.mt'
+        graph = self.index.visualization_graph(relative)
+        self.assertTrue(graph['visualization_only'])
+        self.assertEqual(graph['revision']['revision_kind'], 'Visualization')
+        self.assertTrue(graph['nodes'])
+        self.assertTrue(graph['bindings'])
+        self.assertEqual(before, self.hashes())
+        self.assertFalse(next(project for project in self.index.projects() if project['project_id'] == 'house')['enabled'])
+        with self.assertRaisesRegex(ValueError, 'not enabled'):
+            self.index.graph('house', relative)
+        with self.assertRaises(ValueError):
+            self.index.visualization_graph('../outside.mt')
+
+    def test_library_map_links_consumers_to_scoped_methods_without_indexing(self):
+        before = self.hashes()
+        result = self.index.library_map()
+        links = {(link['source_path'], link['target_path']): link['count'] for link in result['links']}
+        self.assertGreater(links[(
+            'User Library/DescriptorReview/ThreeSectionWing.mt',
+            'Standard Library/Geometry/02Points/PointXYZ.mt')], 0)
+        self.assertGreater(links[(
+            'User Library/DescriptorReview/ThreeSectionWing.mt',
+            'Standard Library/Geometry/04Curves/AngleNormalLine.mt')], 0)
+        self.assertGreater(links[(
+            'User Library/DescriptorReview/ThreeSectionWing.mt',
+            'User Library/DescriptorReview/Profiles/SourceAirfoil.mt')], 0)
+        self.assertEqual(before, self.hashes())
+        self.assertFalse(next(project for project in self.index.projects() if project['project_id'] == 'house')['enabled'])
+
     def test_new_projects_are_registered_and_excluded_projects_stay_excluded(self):
         self.index.initialize()
         create_project(self.root,'FreshProject')
@@ -195,6 +226,10 @@ class KnowledgeTests(unittest.TestCase):
             with urlopen(request) as response:self.assertEqual(json.load(response)['candidate_count'],5)
             with self.assertRaises(HTTPError):
                 urlopen(f'http://127.0.0.1:{server.server_port}/api/knowledge/graph?project=DescriptorReview&path=User%20Library/house/Components/RibFrame.mt')
+            with urlopen(f'http://127.0.0.1:{server.server_port}/api/knowledge/visualization?path=User%20Library/house/Components/RibFrame.mt') as response:
+                self.assertTrue(json.load(response)['visualization_only'])
+            with urlopen(f'http://127.0.0.1:{server.server_port}/api/knowledge/library-map') as response:
+                self.assertTrue(json.load(response)['links'])
             self.assertEqual(before,self.hashes())
         finally:
             server.shutdown();server.server_close();thread.join()

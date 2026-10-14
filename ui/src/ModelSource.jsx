@@ -14,6 +14,7 @@ export default function ModelSource({
   title = 'Current model',
   onSave,
   saving = false,
+  readOnly = false,
   validationError = '',
   saveLabel = 'Save model draft',
   filename
@@ -32,8 +33,8 @@ export default function ModelSource({
   return <main className="model-source">
     <div className="canvas-toolbar model-source-toolbar"><Code2 size={16} /><strong>{title}</strong><span className="toolbar-label">{architecture?.product?.label}</span>
       <div className="toolbar-spacer" />
-      {<><span className={`source-state ${validationError ? 'invalid' : ''}`} role="status">{editor.pending ? 'Validating' : validationError ? 'Invalid MT' : editor.sourceBacked ? 'Working source' : 'Live preview'}</span><ModelHistoryButtons editor={editor} /></>}
-      {onSave && <button className="icon-button" title={saveLabel} disabled={saving || editor?.locked || editor?.pending || Boolean(validationError) || !text} onClick={onSave}><Save size={16} /></button>}
+      {<><span className={`source-state ${validationError ? 'invalid' : ''}`} role="status">{readOnly ? 'Live read-only view' : editor.pending ? 'Validating' : validationError ? 'Invalid MT' : editor.sourceBacked ? 'Working source' : 'Live preview'}</span>{!readOnly && <ModelHistoryButtons editor={editor} />}</>}
+      {onSave && !readOnly && <button className="icon-button" title={saveLabel} disabled={saving || editor?.locked || editor?.pending || Boolean(validationError) || !text} onClick={onSave}><Save size={16} /></button>}
       <button className="icon-button" title="Copy current model MT" disabled={!text} onClick={() => navigator.clipboard.writeText(text).then(() => setNotice('Model MT copied.')).catch(() => setNotice('Clipboard access failed.'))}><Copy size={16} /></button>
       <button className="icon-button" title="Download current model MT" disabled={!text} onClick={() => {
         const url = URL.createObjectURL(new Blob([text], {
@@ -48,7 +49,7 @@ export default function ModelSource({
     </div>
     {<div className="source-editor">
       <div className="source-editor-body"><pre className="source-gutter" aria-hidden="true">{text.split('\n').map((_, index) => <span className={location?.line === index + 1 ? 'selected' : ''} key={index}>{index + 1}</span>)}</pre>
-        <textarea ref={textarea} aria-label="Current model MT source" spellCheck={false} wrap="off" readOnly={saving} value={text} onChange={event => editor.editSource(event.target.value)} onScroll={event => {
+        <textarea ref={textarea} aria-label="Current model MT source" spellCheck={false} wrap="off" readOnly={saving || readOnly} value={text} onChange={event => editor.editSource(event.target.value)} onScroll={event => {
           event.target.previousElementSibling.scrollTop = event.target.scrollTop;
         }} /></div>
       {validationError && <div className="source-diagnostics" role="alert">{validationError}</div>}

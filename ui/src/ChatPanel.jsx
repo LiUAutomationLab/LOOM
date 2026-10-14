@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUp, GitBranch, MessageSquare, Plus } from 'lucide-react';
+import { ArrowUp, GitBranch, MessageSquare, Plus, Settings2 } from 'lucide-react';
 import { api } from './model.js';
 
 function Evidence({ observation, onShowObject, stale }) {
@@ -33,7 +33,7 @@ function Evidence({ observation, onShowObject, stale }) {
   </details>;
 }
 
-export default function ChatPanel({ visible, sourcePath, source, selectedSymbol, blocked, onShowObject }) {
+export default function ChatPanel({ visible, compact = false, sourcePath, source, selectedSymbol, blocked, onShowObject }) {
   const fileProject = sourcePath.startsWith('User Library/') ? sourcePath.split('/')[1] : '';
   const [status, setStatus] = useState(null), [project, setProject] = useState(fileProject);
   const [context, setContext] = useState(null), [template, setTemplate] = useState('');
@@ -42,6 +42,7 @@ export default function ChatPanel({ visible, sourcePath, source, selectedSymbol,
   const [restoring, setRestoring] = useState(false);
   const [error, setError] = useState(''), [contextError, setContextError] = useState('');
   const [outputType, setOutputType] = useState('Line');
+  const [contextOpen, setContextOpen] = useState(false);
   const end = useRef(null), scopeRef = useRef('');
   const storageKey = `mt-chat:${project}:${sourcePath}`;
   const payload = { project, source_path: sourcePath, source, selected_symbol: selectedSymbol, template_path: template };
@@ -105,11 +106,12 @@ export default function ChatPanel({ visible, sourcePath, source, selectedSymbol,
     } catch (failure) { setError(failure.message); }
     finally { setPending(false); }
   };
-  return <main className="mt-chat" style={visible ? undefined : { display: 'none' }} aria-label="MT project chat">
+  return <section className={`mt-chat ${compact ? 'compact' : ''}`} style={visible ? undefined : { display: 'none' }} aria-label="MT project chat">
     <section className="chat-conversation">
-      <header className="chat-heading"><MessageSquare size={19} /><div><h2>Project assistant</h2><p>{status?.model_configured ? status.model : 'Library tools'} · Read-only</p></div>
-        <select aria-label="Conversation" value={threadId || ''} disabled={pending || restoring} onChange={event => chooseThread(event.target.value)}><option value="">New conversation</option>{threads.map(item => <option key={item.thread_id} value={item.thread_id}>{item.title?.slice(0, 60) || 'Conversation'}</option>)}</select>
+      <header className="chat-heading"><MessageSquare size={19} /><div><h2>{compact ? 'Assistant' : 'Project assistant'}</h2><p>{status?.model_configured ? status.model : 'Library tools'}{compact ? '' : ' · Read-only'}</p></div>
+        <select aria-label="Conversation" value={threadId || ''} disabled={pending || restoring} onChange={event => chooseThread(event.target.value)}><option value="">{compact ? 'New' : 'New conversation'}</option>{threads.map(item => <option key={item.thread_id} value={item.thread_id}>{item.title?.slice(0, 60) || 'Conversation'}</option>)}</select>
         <button className="icon-button" title="New conversation" disabled={pending || restoring} onClick={() => chooseThread('')}><Plus size={16} /></button>
+        {compact && <button className="icon-button" title="Chat context and tools" aria-expanded={contextOpen} onClick={() => setContextOpen(value => !value)}><Settings2 size={16} /></button>}
       </header>
       <div className="chat-messages" role="log" aria-label="Conversation messages">
         {!turns.length && <div className="chat-empty"><GitBranch size={30} /><h3>Understand the model before changing it</h3><p>Inspect connections, trace methods from a required output, or find constructions that match a reusable group.</p><p>{status?.message || 'Loading assistant…'}</p></div>}
@@ -135,7 +137,7 @@ export default function ChatPanel({ visible, sourcePath, source, selectedSymbol,
         }} /><button className="button primary" aria-label="Send message" disabled={!canSend || !text.trim()}><ArrowUp size={19} /></button></form>
       </div>
     </section>
-    <aside className="chat-context"><h3>Working context</h3>
+    <aside className={`chat-context ${contextOpen ? 'open' : ''}`}><h3>Working context</h3>
       <label className="field"><span>Project</span><select aria-label="Chat project" disabled={Boolean(fileProject) || pending} value={project} onChange={event => setProject(event.target.value)}>
         {fileProject && !enabled && <option value={fileProject}>{fileProject} (excluded)</option>}{enabledProjects.map(row => <option key={row.project_id} value={row.project_id}>{row.project_id}</option>)}</select></label>
       <p className="library-path">{sourcePath}</p><p>{context?.unsaved ? 'Using the unsaved MT draft' : 'Using the current MT source'}</p>
@@ -149,5 +151,5 @@ export default function ChatPanel({ visible, sourcePath, source, selectedSymbol,
       {loading && <p role="status">Reading current model…</p>}
       <h3>Available skills</h3><ol className="chat-skills">{status?.skills.map(skill => <li key={skill.name}><strong>{skill.label}</strong><span>{skill.description}</span></li>)}</ol>
     </aside>
-  </main>;
+  </section>;
 }

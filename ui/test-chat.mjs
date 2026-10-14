@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 
-const base = process.argv[2] || 'http://127.0.0.1:3031/';
+const base = process.argv[2] || process.env.STUDIO_URL || 'http://127.0.0.1:3033/';
 const model = 'User Library/DescriptorReview/RibFrameRectangles.mt';
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  executablePath: process.env.CHROME_PATH || (process.platform === 'win32'
+    ? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+    : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'),
   headless: true,
 });
 const openModel = async page => {
@@ -13,7 +15,7 @@ const openModel = async page => {
   await page.getByRole('textbox', { name: 'Search library' }).fill('RibFrameRectangles');
   await page.locator('.library-entry').filter({ hasText: 'RibFrameRectangles' }).click();
   await page.locator(`.library-model-workspace[data-source-path="${model}"]`).waitFor();
-  await page.locator('.tabs button').filter({ hasText: 'Chats' }).click();
+  await page.getByRole('tab', { name: 'Chat' }).click();
   await page.getByRole('button', { name: 'Find similar groups' }).waitFor();
   await page.waitForFunction(() => !document.querySelector('.chat-actions button:last-child')?.disabled);
 };
@@ -26,8 +28,10 @@ try {
   const writes = [];
   page.on('request', request => { if (/\/api\/library\/(save|group|delete)$/.test(request.url())) writes.push(request.url()); });
   await openModel(page);
+  await page.getByRole('button', { name: 'Chat context and tools' }).click();
   assert.equal(await page.locator('.chat-context').evaluate(element => getComputedStyle(element).display), 'block');
   assert.ok((await page.getByRole('combobox', { name: 'Chat project' }).boundingBox()).width > 150);
+  await page.getByRole('button', { name: 'Chat context and tools' }).click();
   const saved = await page.evaluate(async path => (await fetch('/api/library/source?path=' + encodeURIComponent(path))).json(), model);
   const response = page.waitForResponse(value => value.url().endsWith('/api/chat/message'));
   await page.getByRole('button', { name: 'Find similar groups' }).click();
@@ -45,8 +49,10 @@ try {
   assert.notEqual(draft, original);
   await editor.fill(draft);
   await page.waitForFunction(() => !document.querySelector('[title="Save MT file"]')?.disabled);
-  await page.locator('.tabs button').filter({ hasText: 'Chats' }).click();
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  await page.getByRole('button', { name: 'Chat context and tools' }).click();
   await page.getByText('Using the unsaved MT draft', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Chat context and tools' }).click();
   await page.waitForFunction(() => !document.querySelector('.chat-actions button:last-child')?.disabled);
   const draftResponse = page.waitForResponse(value => value.url().endsWith('/api/chat/message'));
   await page.getByRole('button', { name: 'Find similar groups' }).click();
@@ -79,7 +85,7 @@ try {
   await page.reload();
   await page.getByRole('textbox', { name: 'Search library' }).fill('RibFrameRectangles');
   await page.locator('.library-entry').filter({ hasText: 'RibFrameRectangles' }).click();
-  await page.locator('.tabs button').filter({ hasText: 'Chats' }).click();
+  await page.getByRole('tab', { name: 'Chat' }).click();
   await page.locator('.chat-turn').nth(2).waitFor();
   assert.equal(await page.getByRole('combobox', { name: 'Conversation', exact: true }).inputValue(), previousId);
 
