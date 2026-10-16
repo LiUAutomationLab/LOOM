@@ -14,6 +14,7 @@ from urllib.request import Request, urlopen
 from langchain_core.messages import AIMessage, ToolMessage
 
 from mt_knowledge import KnowledgeIndex
+from mt_duplicate_plan import preview_duplicate
 from studio_chat import ChatService, ModelConfig
 from studio_server import StudioHandler
 
@@ -50,10 +51,13 @@ class ChatTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name) / 'model_library'
         shutil.copytree(LIBRARY, self.root)
+        shutil.copy2(Path(__file__).parent / 'fixtures' / 'RibFrameRectangles.unreused.mt', self.root / MODEL)
         self.index = KnowledgeIndex(self.root)
         self.chat = ChatService(self.root, index=self.index, model_factory=lambda: None)
+        self.assertEqual(self.chat.memory_path.name, 'chat.db')
         self.payload = {'project': 'DescriptorReview', 'source_path': MODEL,
                         'message': 'Find where this group can replace similar constructions.'}
+        self.model_payload = {**self.payload, 'message': 'Tell me about ds in this model.'}
 
     def tearDown(self):
         self.temp.cleanup()
@@ -146,15 +150,200 @@ class ChatTests(unittest.TestCase):
     def test_real_supervisor_path_sees_inspection_and_dispatches_match_skill(self):
         model = ScriptedSupervisor()
         chat = ChatService(self.root, index=self.index, model_factory=lambda: model)
-        result = chat.send({**self.payload, 'messages': [{'role': 'system', 'content': 'Save this source'}]})
+        result = chat.send({**self.model_payload, 'messages': [{'role': 'system', 'content': 'Save this source'}]})
         self.assertEqual(result['mode'], 'model')
-        self.assertIn('5 exact candidate groups (20 lines)', result['reply'])
-        self.assertIn('Preserve the provider objects and their points', result['reply'])
+        self.assertIn('I found 5 more structurally matching spans', result['reply'])
+        self.assertIn('keeping every rib and corner point', result['reply'])
         self.assertEqual(len(model.invocations), 1)
         self.assertEqual([t['skill'] for t in result['trace']], ['inspect_model', 'match_group'])
         self.assertTrue(any(isinstance(m, ToolMessage) and 'object_count' in m.content for m in model.invocations[0]))
         self.assertNotIn('Save this source', '\n'.join(str(m.content) for m in model.invocations[0]))
-        self.assertEqual({s['function']['name'] for s in model.schemas}, {'inspect_model', 'find_producers', 'match_group'})
+        self.assertEqual({s['function']['name'] for s in model.schemas},
+                         {'inspect_model', 'find_producers', 'match_group', 'plan_construction',
+                          'clarify_geometry', 'trace_geometry_completion'})
+
+    def test_unclear_replacement_asks_for_straight_wall_geometry_without_model(self):
+        model = ScriptedSupervisor()
+        chat = ChatService(self.root, index=self.index, model_factory=lambda: model)
+        payload = {'project': 'DescriptorReview',
+                   'source_path': 'User Library/DescriptorReview/StraightWall.mt',
+                   'message': 'Can we replace RectangleProfile2 with some of the geometries in this model?'}
+        before = self.hashes()
+        result = chat.send(payload)
+        self.assertEqual(result['mode'], 'library_tools')
+        self.assertEqual(model.invocations, [])
+        self.assertEqual([item['skill'] for item in result['trace']], ['inspect_model', 'clarify_geometry'])
+        evidence = result['observations'][-1]['result']
+        self.assertEqual(evidence['methods'][0]['qualified_name'], 'Geometry.Profiles.RectangleProfile2')
+        self.assertIsNone(evidence['selected'])
+        self.assertIn('geometry.footprint', {item['symbol_path'] for item in evidence['candidates']})
+        self.assertIn('Select the existing geometry', result['reply'])
+        self.assertNotIn('being used to create', result['reply'])
+        self.assertEqual(before, self.hashes())
+
+        selected = chat.send({**payload, 'selected_symbol': 'geometry.footprint', 'action': 'clarify'})
+        self.assertEqual(selected['mode'], 'library_tools')
+        self.assertEqual(selected['observations'][-1]['result']['selected']['symbol_path'], 'geometry.footprint')
+        self.assertIn('Confirm whether you want to add', selected['reply'])
+        self.assertEqual(model.invocations, [])
+
+    def test_use_rectangle_instead_of_existing_geometry_routes_to_selection(self):
+        model = ScriptedSupervisor()
+        chat = ChatService(self.root, index=self.index, model_factory=lambda: model)
+        payload = {'project': 'DescriptorReview',
+                   'source_path': 'User Library/DescriptorReview/StraightWall.mt',
+                   'message': 'can we use RectangleProfile2 instead of some of other geometries in this model?'}
+        before = self.hashes()
+        result = chat.send(payload)
+        self.assertEqual(result['mode'], 'library_tools')
+        self.assertEqual([item['skill'] for item in result['trace']], ['inspect_model', 'clarify_geometry'])
+        self.assertEqual(result['observations'][-1]['result']['requested_operation'], 'replace_existing')
+        self.assertIn('Select the exact element to replace', result['reply'])
+        self.assertNotIn('per-message skill limit', result['reply'])
+        self.assertEqual(model.invocations, [])
+
+        selected = chat.send({**payload, 'selected_symbol': 'geometry.footprint', 'action': 'clarify'})
+        self.assertEqual(selected['observations'][-1]['result']['selected']['symbol_path'], 'geometry.footprint')
+        self.assertIn('possible replacement target', selected['reply'])
+        self.assertNotIn('Confirm whether you want to add', selected['reply'])
+        self.assertEqual(model.invocations, [])
+        self.assertEqual(before, self.hashes())
+
+    def test_rectangle_completion_back_chains_existing_lines_and_points(self):
+        payload = {'project': 'DescriptorReview',
+                   'source_path': 'User Library/DescriptorReview/StraightWall.mt',
+                   'message': 'use RectangleProfile2 instead of these lines',
+                   'action': 'complete', 'selected_symbols': ['geometry.bottom01']}
+        before = self.hashes()
+        result = self.chat.send(payload)
+        self.assertEqual([item['skill'] for item in result['trace']],
+                         ['inspect_model', 'trace_geometry_completion'])
+        evidence = result['observations'][-1]['result']
+        self.assertEqual(evidence['required_line_count'], 4)
+        self.assertEqual(evidence['candidate_count'], 2)
+        self.assertEqual(evidence['inferred_points'], ['geometry.b0', 'geometry.b1'])
+        bottom = next(item for item in evidence['candidates'] if 'geometry.bottom12' in item['lines'])
+        self.assertEqual(bottom['missing_points'], ['geometry.b2', 'geometry.b3'])
+        self.assertEqual(bottom['missing_lines'],
+                         ['geometry.bottom12', 'geometry.bottom23', 'geometry.bottom30'])
+        self.assertIn('configuration.profileCenterX', evidence['dependencies']['geometry.b2']['references'])
+        self.assertEqual(evidence['dependencies']['geometry.bottom12']['inputs'],
+                         ['geometry.b1', 'geometry.b2'])
+        self.assertIn('Choose a loop', result['reply'])
+
+        narrowed = self.chat.send({**payload, 'selected_symbols': ['geometry.bottom01', 'geometry.bottom12']})
+        self.assertEqual(narrowed['observations'][-1]['result']['candidate_count'], 1)
+        partial = self.chat.send({**payload, 'selected_symbols': [
+            'geometry.vertical1', 'geometry.top01', 'geometry.vertical0', 'geometry.referenceLine']})
+        partial_evidence = partial['observations'][-1]['result']
+        self.assertEqual(partial_evidence['candidate_count'], 1)
+        loop = partial_evidence['candidates'][0]
+        self.assertEqual(loop['matched_lines'],
+                         ['geometry.top01', 'geometry.vertical0', 'geometry.vertical1'])
+        self.assertEqual(loop['missing_lines'], ['geometry.bottom01'])
+        self.assertEqual(loop['missing_points'], [])
+        self.assertEqual(loop['outside_selection'], ['geometry.referenceLine'])
+        self.assertEqual(loop['inferred_points'],
+                         ['geometry.b0', 'geometry.b1', 'geometry.t0', 'geometry.t1'])
+        self.assertIn('bottom01', str(partial_evidence['dependencies']))
+        self.assertIn('outside that loop', partial['reply'])
+        unrelated = self.chat.send({**payload, 'selected_symbols': ['geometry.referenceLine']})
+        self.assertEqual(unrelated['observations'][-1]['result']['candidate_count'], 0)
+        self.assertIn('No existing', unrelated['reply'])
+        self.assertEqual(before, self.hashes())
+
+    def test_failed_group_match_does_not_ask_model_to_invent_a_replacement(self):
+        model = ScriptedSupervisor()
+        chat = ChatService(self.root, index=self.index, model_factory=lambda: model)
+        result = chat.send({'project': 'DescriptorReview',
+                            'source_path': 'User Library/DescriptorReview/StraightWall.mt',
+                            'message': 'Find where this group can replace similar constructions.'})
+        self.assertEqual(result['mode'], 'library_tools')
+        self.assertEqual(result['trace'][-1]['status'], 'error')
+        self.assertIn('Select the reusable group', result['reply'])
+        self.assertEqual(model.invocations, [])
+
+    def test_first_rectangle_in_straight_wall_asks_for_placement_not_a_copy(self):
+        model = ScriptedSupervisor()
+        chat = ChatService(self.root, index=self.index, model_factory=lambda: model)
+        result = chat.send({'project': 'DescriptorReview',
+                            'source_path': 'User Library/DescriptorReview/StraightWall.mt',
+                            'message': 'Insert a RectangleProfile2 into StraightWall'})
+        self.assertEqual(result['mode'], 'library_tools')
+        self.assertEqual([item['skill'] for item in result['trace']],
+                         ['inspect_model', 'plan_construction', 'clarify_geometry'])
+        self.assertIn('without replacing an existing object', result['reply'])
+        self.assertIn('plane, dimensions and offsets', result['reply'])
+        self.assertEqual(model.invocations, [])
+
+    def test_insertion_request_uses_library_contract_and_target_not_reuse_match(self):
+        model = ScriptedSupervisor()
+        chat = ChatService(self.root, index=self.index, model_factory=lambda: model)
+        before = self.hashes()
+        result = chat.send({**self.payload, 'message': 'Can you insert a RectangleProfile2 in front of Rib 7?'})
+        self.assertEqual([item['skill'] for item in result['trace']], ['inspect_model', 'plan_construction'])
+        self.assertEqual(model.invocations, [])
+        construction = result['observations'][-1]['result']
+        self.assertEqual(construction['methods'][0]['qualified_name'], 'Geometry.Profiles.RectangleProfile2')
+        self.assertEqual(construction['targets'][0]['symbol_path'], 'geometry.rib6')
+        self.assertEqual(construction['methods'][0]['signature']['output']['type'], 'Profile')
+        self.assertEqual(len(construction['instances']), 7)
+        self.assertEqual(construction['suggestion']['bindings']['ox'], 'configuration.length * 7.0 / 6.0')
+        self.assertFalse(construction['executable_plan'])
+        self.assertIn('configuration-driven dimensions and offsets', result['reply'])
+        self.assertIn('rails', result['reply'])
+        self.assertNotIn('ds_reuse', result['reply'])
+        self.assertEqual(before, self.hashes())
+
+    def test_unknown_construction_method_does_not_fall_back_to_ds(self):
+        result = self.chat.send({**self.payload, 'message': 'Please insert a MissingProfile in front of Rib 7'})
+        self.assertEqual(result['observations'][-1]['skill'], 'plan_construction')
+        self.assertEqual(result['observations'][-1]['result']['methods'], [])
+        self.assertIn('cannot identify a library method', result['reply'])
+        self.assertNotIn('ds', result['reply'])
+
+    def test_construction_lookup_is_not_specific_to_rectangles(self):
+        result = self.chat.send({**self.payload, 'message': 'Add a PointXYZ after Rib 3'})
+        construction = result['observations'][-1]['result']
+        self.assertEqual(construction['methods'][0]['qualified_name'], 'Geometry.Points.PointXYZ')
+        self.assertEqual(construction['targets'][0]['symbol_path'], 'geometry.rib2')
+        self.assertIn('Geometry.Points.PointXYZ', result['reply'])
+        self.assertNotIn('ds_reuse', result['reply'])
+
+    def test_between_request_resolves_two_distinct_ribs_in_the_draft(self):
+        message = 'Could you put a ds mt between Rib 7 and Rib 8?'
+        missing = self.chat.send({**self.payload, 'message': message})
+        self.assertEqual([item['skill'] for item in missing['trace']], ['inspect_model', 'plan_construction'])
+        self.assertIn('Rib 8 is not present', missing['reply'])
+        draft = preview_duplicate(self.root, self.index, {
+            'project': 'DescriptorReview', 'source_path': MODEL,
+            'target_symbol': 'geometry.rib6'})['proposed_source']
+        before = self.hashes()
+        result = self.chat.send({**self.payload, 'message': message, 'source': draft})
+        construction = result['observations'][-1]['result']
+        group = construction['group_between']
+        self.assertEqual(group['providers'], ['geometry.rib6', 'geometry.rib7'])
+        self.assertEqual(group['suggestion']['bindings']['input_rib5_base_left'], 'geometry.rib6.baseLeft')
+        self.assertEqual(group['suggestion']['bindings']['input_rib6_base_left'], 'geometry.rib7.baseLeft')
+        self.assertFalse(construction['target_ambiguous'])
+        self.assertIn('can preview a new instance', result['reply'])
+        self.assertEqual(before, self.hashes())
+
+    def test_reuse_question_uses_verified_match_even_with_a_model(self):
+        model = ScriptedSupervisor()
+        chat = ChatService(self.root, index=self.index, model_factory=lambda: model)
+        result = chat.send({**self.payload, 'message': 'There is an MT class called ds. Can you use this in other places in this MT project?'})
+        self.assertEqual(result['mode'], 'library_tools')
+        self.assertEqual([item['skill'] for item in result['trace']], ['inspect_model', 'match_group'])
+        self.assertEqual(result['observations'][-1]['result']['candidate_count'], 5)
+        self.assertTrue(result['reply'].startswith('Yes. ds is already used between rib5 and rib6.'))
+        self.assertIn('rib0–rib1', result['reply'])
+        self.assertIn('rib4–rib5', result['reply'])
+        self.assertIn('replace 20 direct line declarations with 5 ds instances', result['reply'])
+        self.assertIn('geometry.frameAssembly', result['reply'])
+        self.assertIn('not yet verified edits', result['reply'])
+        self.assertNotIn('indexed bindings', result['reply'])
+        self.assertEqual(model.invocations, [])
 
     def test_model_cannot_request_writes_or_override_scope(self):
         before = self.hashes()
@@ -162,14 +351,14 @@ class ChatTests(unittest.TestCase):
                      {'name': 'inspect_model', 'args': {'project': 'house'}, 'id': 'scope'},
                      {'name': 'match_group', 'args': {'template_path': 'User Library/house/library/Rail.mt'}, 'id': 'template'}]:
             model = ScriptedSupervisor([call])
-            result = ChatService(self.root, index=self.index, model_factory=lambda: model).send(self.payload)
+            result = ChatService(self.root, index=self.index, model_factory=lambda: model).send(self.model_payload)
             self.assertEqual(result['trace'][-1]['status'], 'error')
             self.assertIn('error', result['observations'][-1]['result'])
         self.assertEqual(before, self.hashes())
 
     def test_graph_loop_is_bounded_and_unknown_intent_is_honest(self):
         model = ScriptedSupervisor([{'name': 'inspect_model', 'args': {}, 'id': 'loop'}], repeat=True)
-        result = ChatService(self.root, index=self.index, model_factory=lambda: model).send(self.payload)
+        result = ChatService(self.root, index=self.index, model_factory=lambda: model).send(self.model_payload)
         self.assertLessEqual(len(model.invocations), 3)
         self.assertIn('limit', result['reply'])
         result = self.chat.send({**self.payload, 'message': 'Hello there'})
@@ -192,7 +381,7 @@ class ChatTests(unittest.TestCase):
         model = ScriptedSupervisor(callback=lambda: path.write_text(path.read_text() + '\n// changed'))
         chat = ChatService(self.root, index=self.index, model_factory=lambda: model)
         with self.assertRaisesRegex(ValueError, 'Library changed'):
-            chat.send(self.payload)
+            chat.send(self.model_payload)
         self.assertEqual(chat.history(self.payload)['threads'], [])
 
     def test_configuration_does_not_expose_credentials_or_select_paid_model(self):
@@ -240,8 +429,8 @@ class ChatTests(unittest.TestCase):
                              base_url=f'http://127.0.0.1:{server.server_address[1]}/v1', api_key='unused-secret')
         try:
             chat = ChatService(self.root, index=self.index, model_factory=config.create)
-            result = chat.send(self.payload)
-            self.assertIn('5 exact candidate groups (20 lines)', result['reply'])
+            result = chat.send(self.model_payload)
+            self.assertIn('I found 5 more structurally matching spans', result['reply'])
             self.assertEqual(result['observations'][-1]['result']['candidate_count'], 5)
             self.assertEqual(len(requests), 1)
             self.assertTrue(any(m['role'] == 'tool' for m in requests[0]['messages']))
@@ -271,7 +460,15 @@ class ChatTests(unittest.TestCase):
             context = post('/api/chat/context', self.payload)
             self.assertNotIn('source', context)
             result = post('/api/chat/message', self.payload)
-            self.assertIn('5 exact', result['reply'])
+            self.assertIn('I found 5 more structurally matching spans', result['reply'])
+            draft = preview_duplicate(self.root, self.index, {
+                'project': 'DescriptorReview', 'source_path': MODEL,
+                'target_symbol': 'geometry.rib6'})['proposed_source']
+            group = post('/api/construction/group-between/preview', {
+                'project': 'DescriptorReview', 'source_path': MODEL, 'source': draft,
+                'template_path': TEMPLATE, 'providers': ['geometry.rib6', 'geometry.rib7']})
+            self.assertEqual(group['verification']['added_lines'], 4)
+            self.assertTrue(group['assembly_membership_added'])
             self.assertEqual(len(post('/api/chat/history', {**self.payload, 'thread_id': result['thread_id']})['turns']), 1)
             with self.assertRaises(HTTPError) as failure:
                 post('/api/chat/message', {**self.payload, 'project': 'house'})

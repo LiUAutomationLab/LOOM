@@ -191,7 +191,7 @@ export default function App() {
         onSelect={entry => open(entry.source_path)} onSource={path => open(path, 'source')} onDelete={requestDelete} onDeleteFolder={requestDeleteFolder} />
       <div className="studio-content">{sourcePath ? <LibraryWorkspace key={sourcePath} sourcePath={sourcePath} mode={tab} popoutTargets={popouts.targets} onDockPopout={toggleDockPopout} onPanelPopout={togglePanelPopout} onPanelDock={panel => { popouts.close(`panel:${panel}`); setRightPanel(panel); }} onViewDock={mode => { popouts.close(`view:${mode}`); changeTab(mode); }} onViewFocus={mode => popouts.focus(`view:${mode}`)}
         rightPanel={rightPanel} onRightPanelChange={panel => popouts.targets[`panel:${panel}`] ? popouts.focus(`panel:${panel}`) : setRightPanel(panel)} setNotice={setNotice} setProblems={setProblems}
-        onDirtyChange={onDirtyChange} onShowSource={() => changeTab('source')} onOpenSource={path => open(path)} onDelete={requestDelete} /> : <div className="library-message">No MT files in the library.</div>}</div>
+        onDirtyChange={onDirtyChange} onShowSource={() => changeTab('source')} onShowNode={() => changeTab('recipe')} onOpenSource={path => open(path)} onDelete={requestDelete} /> : <div className="library-message">No MT files in the library.</div>}</div>
     </div>
     {projectOpen && <div className="modal-backdrop"><form className="modal" role="dialog" aria-modal="true" aria-labelledby="new-project-title" onSubmit={createProject}>
       <div className="modal-heading"><h2 id="new-project-title">New project</h2><button type="button" className="icon-button" title="Close" disabled={projectCreating} onClick={() => setProjectOpen(false)}><X size={16} /></button></div>

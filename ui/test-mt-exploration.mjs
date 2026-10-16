@@ -44,3 +44,26 @@ test('focus shows one hop and hiding removes an instance and its links', () => {
   assert.ok(!hidden.nodes.some(node => node.id === 'instance:length'));
   assert.ok(!hidden.edges.some(edge => edge.source === 'instance:length'));
 });
+
+test('zoom reveals the nearest section progressively without clicking its hub', () => {
+  const center = { x: 0, y: 175 };
+  const collapsed = mtExploration(model, path, { zoom: 0.7, center });
+  assert.equal(collapsed.nodes.filter(node => node.kind === 'instance').length, 0);
+  const expanded = mtExploration(model, path, { zoom: 0.9, center });
+  assert.equal(expanded.automaticSection, 'geometry');
+  assert.deepEqual(new Set(expanded.nodes.filter(node => node.kind === 'instance').map(node => node.label)), new Set(['point1', 'point2']));
+  const configuration = mtExploration(model, path, { zoom: 0.9, center: { x: 0, y: -175 } });
+  assert.deepEqual(configuration.nodes.filter(node => node.kind === 'instance').map(node => node.label), ['length']);
+  assert.equal(mtExploration(model, path, { zoom: 0.7, center }).nodes.filter(node => node.kind === 'instance').length, 0);
+});
+
+test('close zoom includes less-connected rail methods, not only the first page', () => {
+  const extraNodes = Array.from({ length: 30 }, (_, index) => ({ element_id: `extra${index}`, kind: 'Module',
+    section: 'geometry', parent_element_id: 'root', display_name: `extra${index}`, symbol_path: `geometry.extra${index}` }));
+  const rail = { element_id: 'rail', kind: 'Module', section: 'geometry', parent_element_id: 'root',
+    display_name: 'rail1_baseRight', symbol_path: 'geometry.rail1_baseRight', construction_name: 'Geometry.Curves.TwoPointLine' };
+  const large = currentMtGraph(entries, path, path, { ...graph, nodes: [...graph.nodes, ...extraNodes, rail] }, { limit: 100 });
+  const close = mtExploration(large, path, { zoom: 1.35, center: { x: 0, y: 175 } });
+  assert.ok(close.nodes.some(node => node.label === 'rail1_baseRight'));
+  assert.equal(close.nodes.filter(node => node.kind === 'instance').length, 33);
+});

@@ -12,6 +12,7 @@ from kg2_methods import parse_mt, compile_catalog
 from mt_descriptor import qualified_name
 from mt_index_extract import extract, expression, reference_paths, scalar
 from mt_source_document import content_hash, read_source, mask
+from studio_database import database_path
 from studio_library import library_projects, source_path
 
 INDEX_VERSION = 'mt-knowledge-v4'
@@ -78,8 +79,8 @@ class KnowledgeIndex:
     def __init__(self, root, storage=None):
         self.root = Path(root).resolve()
         self.storage = Path(storage or self.root.parent / 'output' / 'knowledge').resolve()
-        self.standard_db = self.storage / 'standard.sqlite'
-        self.user_db = self.storage / 'user.sqlite'
+        self.standard_db = database_path(self.storage, 'standard')
+        self.user_db = database_path(self.storage, 'user')
         self.lock = threading.RLock()
 
     @contextmanager

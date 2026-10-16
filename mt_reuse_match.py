@@ -1,6 +1,8 @@
 """Read-only exact line-group matching against the scoped SQL graph."""
 from collections import defaultdict
 
+from mt_descriptor_compile import identifier
+
 from mt_knowledge import KnowledgeIndex
 from studio_library_workspace import library_workspace
 
@@ -64,7 +66,7 @@ def match_line_group(index: KnowledgeIndex, project, source_path, template_path,
         raise ValueError(workspace.get('compilation_error') or 'Candidate model has no compiled construction graph')
     anchors=[n for n in model['nodes'] if n['construction_name']==template['class']['qualified_name']]
     if not anchors: raise ValueError('An existing instance is needed to establish provider/member roles')
-    patterns=[]
+    patterns=[]; existing_instance_providers=[]
     for anchor in anchors:
         instance=bindings[anchor['element_id']]; pattern=[]; owners=set()
         for line,start,end in line_inputs:
@@ -79,6 +81,8 @@ def match_line_group(index: KnowledgeIndex, project, source_path, template_path,
                             'start_member':a['source_path'],'end_member':b['source_path'],
                             'start_class':pa['construction_name'],'end_class':pb['construction_name']})
         if len(owners)!=1: raise ValueError('Template context is not a single pair of providers')
+        existing_instance_providers.append({'instance':anchor['symbol_path'],
+                                            'providers':[nodes[k]['symbol_path'] for k in next(iter(owners))]})
         patterns.append(pattern)
     pattern=patterns[0]
     signature=lambda p:[(r['start_port'],r['end_port'],r['start_member'],r['end_member'],r['start_class'],r['end_class']) for r in p]
@@ -103,6 +107,7 @@ def match_line_group(index: KnowledgeIndex, project, source_path, template_path,
         groups[(pa['element_id'],pb['element_id'])][role].append((line,a,b))
     candidates=[]; ambiguous=[]
     occupied={n['symbol_path'].removeprefix('geometry.') for n in model['nodes']}
+    canonical_occupied={identifier(name) for name in occupied}
     for providers,roles in sorted(groups.items(),key=lambda item:tuple(nodes[k]['symbol_path'] for k in item[0])):
         matched=[]
         for expected in pattern:
@@ -115,9 +120,12 @@ def match_line_group(index: KnowledgeIndex, project, source_path, template_path,
             continue
         selected={line['element_id'] for _,line,_,_ in matched}
         if len(selected)!=len(pattern):continue
-        alias=f'{template["class"]["display_name"]}_reuse_{len(candidates)+1}'
-        while alias in occupied:alias+='_'
-        occupied.add(alias); input_map={}; output_map=[]
+        ordinal=len(candidates)+1
+        alias=f'{template["class"]["display_name"]}_reuse_{ordinal}'
+        while alias in occupied or identifier(alias) in canonical_occupied:
+            ordinal+=1
+            alias=f'{template["class"]["display_name"]}_reuse_{ordinal}'
+        occupied.add(alias); canonical_occupied.add(identifier(alias)); input_map={}; output_map=[]
         for expected,line,a,b in matched:
             input_map[expected['start_port']]=a['expression_text']
             input_map[expected['end_port']]=b['expression_text']
@@ -140,6 +148,7 @@ def match_line_group(index: KnowledgeIndex, project, source_path, template_path,
             'candidate_count':len(candidates),'matched_line_count':sum(len(c['output_map']) for c in candidates),
             'candidates':candidates,'ambiguous_provider_pairs':ambiguous,
             'existing_instances':[n['symbol_path'] for n in anchors],
+            'existing_instance_providers':existing_instance_providers,
             'preview_counts':{'points':len(workspace.get('wireframe',{}).get('points',[])),
                               'lines':len(workspace.get('wireframe',{}).get('edges',[]))},
-            'read_only':True,'limitations':['Exact explicit line groups only; no approximate geometry matching or source rewriting']}
+            'read_only':True,'limitations':['Exact explicit line groups only; no approximate geometry matching. Replacement requires a verified preview plan.']}

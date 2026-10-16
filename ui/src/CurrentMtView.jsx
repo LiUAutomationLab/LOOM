@@ -7,7 +7,7 @@ import { mtExploration, mtNeighbors } from './mtExploration.js';
 
 function GraphNode({ data }) {
   const Icon = data.kind === 'project' || data.kind === 'section' ? Layers3 : data.kind === 'file' ? FileCode2
-    : data.element?.construction_name ? Wrench : data.element?.kind === 'GeometryObject' ? CircleDot : Box;
+    : data.kind === 'plan' || data.element?.construction_name ? Wrench : data.element?.kind === 'GeometryObject' ? CircleDot : Box;
   return <><Handle type="target" position={Position.Top} /><Icon size={data.kind === 'project' ? 29 : data.kind === 'file' ? 21 : 15} />
     <span className="kg-current-label">{data.label}</span>{data.kind === 'section' && <small>{data.count}</small>}
     <Handle type="source" position={Position.Bottom} /></>;
@@ -19,8 +19,8 @@ function PortNode({ data }) {
 
 const nodeTypes = { instance: GraphNode, port: PortNode };
 
-export default function CurrentMtView({ entries, sourcePath, onOpenSource }) {
-  const [activePath, setActivePath] = useState(sourcePath), [mode, setMode] = useState('overview');
+export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSelectSymbol, reusePlan, planFocus }) {
+  const [activePath, setActivePath] = useState(sourcePath), [mode, setMode] = useState('detail');
   const [graph, setGraph] = useState(null), [loading, setLoading] = useState(false), [error, setError] = useState('');
   const [search, setSearch] = useState(''), [kind, setKind] = useState('all');
   const [pages, setPages] = useState({}), [expanded, setExpanded] = useState({});
@@ -28,12 +28,15 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource }) {
   const [direction, setDirection] = useState('both'), [showAllLinks, setShowAllLinks] = useState(false);
   const [selected, setSelected] = useState(null), [selectedEdge, setSelectedEdge] = useState(null);
   const [focusOnly, setFocusOnly] = useState(false), [menu, setMenu] = useState(null);
-  const [positions, setPositions] = useState({}), [zoom, setZoom] = useState(0.6), [revealId, setRevealId] = useState(null);
-  const flow = useRef(null), canvas = useRef(null);
+  const [positions, setPositions] = useState({}), [zoom, setZoom] = useState(0.6);
+  const [viewCenter, setViewCenter] = useState({ x: 0, y: 0 }), [revealId, setRevealId] = useState(null);
+  const flow = useRef(null), canvas = useRef(null), revealStage = useRef('');
 
   useEffect(() => {
-    setActivePath(sourcePath); setMode('overview'); setSelected(null); setSelectedEdge(null);
+    setActivePath(sourcePath); setMode('detail'); setSelected(null); setSelectedEdge(null);
     setPages({}); setExpanded({}); setPinned([]); setHidden([]); setFocusOnly(false); setPositions({});
+    setViewCenter({ x: 0, y: 0 });
+    revealStage.current = '';
   }, [sourcePath]);
   useEffect(() => {
     if (!activePath) { setGraph(null); return; }
@@ -48,13 +51,33 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource }) {
 
   const model = useMemo(() => currentMtGraph(entries, sourcePath, activePath, graph,
     { kind, limit: graph?.nodes.length || 0 }), [entries, sourcePath, activePath, graph, kind]);
+  const activePlan = reusePlan?.source_path === activePath ? reusePlan : null;
+  const planSymbols = new Set(activePlan?.steps.flatMap(step => step.symbols) || []);
+  const focusSymbols = new Set(activePlan && planFocus?.symbols || []);
+  const planPins = activePlan ? model.nodes.filter(node => node.kind === 'instance' && planSymbols.has(node.element.symbol_path)).map(node => node.id) : [];
   const exploration = useMemo(() => mtExploration(model, activePath,
-    { pages, expanded, pinned, hidden, direction, showAllLinks, selected, focusOnly }),
-  [model, activePath, pages, expanded, pinned, hidden, direction, showAllLinks, selected, focusOnly]);
+    { pages, expanded, pinned: [...pinned, ...planPins], hidden, direction, showAllLinks: showAllLinks || Boolean(activePlan), selected,
+      focusOnly: focusOnly && !activePlan, zoom, center: viewCenter }),
+  [model, activePath, pages, expanded, pinned, planPins.join(','), hidden, direction, showAllLinks, selected, focusOnly, activePlan, zoom, viewCenter]);
   const activeEntry = entries.find(entry => entry.source_path === activePath);
-  const displayed = mode === 'overview' ? model.nodes.filter(node => node.kind !== 'instance') : exploration.nodes;
+  const planView = useMemo(() => {
+    if (!activePlan) return null;
+    const source = new Map(model.nodes.filter(node => node.kind === 'instance').map(node => [node.element.symbol_path, node]));
+    const providers = activePlan.preserved_symbols.map(symbol => source.get(symbol)).filter(Boolean);
+    const rails = activePlan.removed_symbols.map(symbol => source.get(symbol)).filter(Boolean);
+    const consumerSymbols = [...new Set(activePlan.output_map.flatMap(output => output.consumers.map(consumer => consumer.target)))];
+    const consumers = consumerSymbols.map(symbol => source.get(symbol)).filter(Boolean);
+    const place = (rows, x, spread) => rows.map((node, index) => ({ ...node,
+      position: { x, y: (index - (rows.length - 1) / 2) * spread } }));
+    const file = model.nodes.find(node => node.id === `file:${activePath}`);
+    const nodes = [file && { ...file, position: { x: 0, y: -320 } },
+      ...place(providers, -420, 180), ...place(rails, -140, 120), ...place(consumers, 620, 160)].filter(Boolean);
+    const ids = new Set(nodes.map(node => node.id));
+    return { nodes, edges: model.edges.filter(edge => edge.kind === 'dependency' && ids.has(edge.source) && ids.has(edge.target)) };
+  }, [activePlan, model, activePath]);
+  const displayed = mode === 'overview' ? model.nodes.filter(node => node.kind !== 'instance') : planView?.nodes || exploration.nodes;
   const displayedIds = new Set(displayed.map(node => node.id));
-  const displayedEdges = mode === 'overview' ? model.edges.filter(edge => edge.kind === 'contains' && displayedIds.has(edge.target)) : exploration.edges;
+  const displayedEdges = mode === 'overview' ? model.edges.filter(edge => edge.kind === 'contains' && displayedIds.has(edge.target)) : planView?.edges || exploration.edges;
   const selectedNode = displayed.find(node => node.id === selected);
   const selectedSection = exploration.sections.find(section => section.id === selected);
   const matchQuery = search.trim().toLowerCase();
@@ -64,12 +87,33 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource }) {
   const kinds = useMemo(() => [...new Set((graph?.nodes || []).map(node => node.kind))]
     .filter(value => ['Parameter', 'Module', 'GeometryObject', 'Frame', 'Port', 'Operation', 'Product', 'Component', 'Function', 'Interface', 'Relationship', 'Constraint'].includes(value)).sort(), [graph]);
   const connections = selectedNode?.kind === 'instance' ? mtNeighbors(model, selectedNode.id, direction) : [];
+  const zoomLevel = zoom >= 1.3 ? 3 : zoom >= 1.05 ? 2 : zoom >= 0.82 ? 1 : 0;
+
+  useEffect(() => {
+    if (mode !== 'detail' || activePlan || !graph || !exploration.sections.length || selected || focusOnly) return;
+    const key = `${activePath}:${zoomLevel}:${exploration.automaticSection || ''}`;
+    if (revealStage.current === key) return;
+    revealStage.current = key;
+    if (!zoomLevel) { flow.current?.setCenter(0, 0, { zoom }); return; }
+    const index = exploration.sections.findIndex(section => section.name === exploration.automaticSection);
+    if (index < 0) return;
+    const angle = -Math.PI / 2 + 2 * Math.PI * index / exploration.sections.length;
+    const distance = [0, 265, 330, 520][zoomLevel];
+    flow.current?.setCenter(Math.cos(angle) * distance, Math.sin(angle) * distance, { zoom });
+  }, [mode, activePath, graph, zoomLevel, zoom, exploration.automaticSection, exploration.sections, selected, focusOnly, activePlan]);
+  useEffect(() => {
+    if (!activePlan || !planView || mode !== 'detail') return;
+    const frame = requestAnimationFrame(() => flow.current?.fitView({ padding: 0.17, maxZoom: 0.95, duration: 220 }));
+    return () => cancelAnimationFrame(frame);
+  }, [activePlan?.plan_id, planView, mode]);
 
   const openFile = path => {
     setActivePath(path); setMode('detail'); setSelected(null); setSelectedEdge(null);
     setPages({}); setExpanded({}); setPinned([]); setHidden([]); setFocusOnly(false); setPositions({}); setMenu(null);
+    revealStage.current = '';
   };
-  const expandSection = name => setPages(value => ({ ...value, [name]: (value[name] || 0) + exploration.pageSize }));
+  const expandSection = name => setPages(value => ({ ...value,
+    [name]: Math.max(value[name] || 0, exploration.shownPages[name] || 0) + exploration.pageSize }));
   const collapseSection = name => setPages(value => ({ ...value, [name]: 0 }));
   const expandInstance = id => setExpanded(value => ({ ...value, [id]: (value[id] || 0) + 8 }));
   const collapseInstance = id => setExpanded(value => ({ ...value, [id]: 0 }));
@@ -77,9 +121,18 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource }) {
   const reset = () => {
     setPages({}); setExpanded({}); setPinned([]); setHidden([]); setSelected(null); setSelectedEdge(null);
     setFocusOnly(false); setPositions({}); setMenu(null);
+    setViewCenter({ x: 0, y: 0 });
     flow.current?.setCenter(0, 0, { zoom: 0.65, duration: 180 });
   };
+  const selectInstance = node => {
+    if (activePath === sourcePath && node?.kind === 'instance' &&
+        ['GeometryObject', 'Module', 'Method'].includes(node.element?.kind) &&
+        node.element?.symbol_path?.startsWith('geometry.')) {
+      onSelectSymbol?.(node.element.symbol_path);
+    }
+  };
   const reveal = id => {
+    selectInstance(model.nodes.find(node => node.id === id));
     setMode('detail'); setPinned(value => [...new Set([...value, id])]);
     setHidden(value => value.filter(item => item !== id)); setFocusOnly(false);
     setSelected(id); setSelectedEdge(null); setSearch(''); setRevealId(id);
@@ -100,12 +153,41 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource }) {
         initialWidth: size, initialHeight: size, style: { width: size, height: size },
         handles: [{ type: 'target', position: Position.Top, x: size / 2, y: 0, width: 1, height: 1 },
           { type: 'source', position: Position.Bottom, x: size / 2, y: size, width: 1, height: 1 }],
-        className: `kg-current-node kg-current-${node.kind}${selected === node.id ? ' kg-current-selected' : ''}${node.kind === 'instance' && node.element.construction_name ? ' kg-current-method' : ''}`,
+        className: `kg-current-node kg-current-${node.kind}${selected === node.id ? ' kg-current-selected' : ''}${node.kind === 'instance' && node.element.construction_name ? ' kg-current-method' : ''}${node.element && focusSymbols.has(node.element.symbol_path) ? ` kg-plan-affected plan-${planFocus.effect}` : ''}`,
         data: node, ariaLabel: `${node.kind === 'section' ? 'MT section' : node.kind === 'instance' ? node.element.kind : node.kind} ${node.label}` };
     });
     const edges = displayedEdges.map(edge => ({ ...edge, type: edge.kind === 'dependency' ? 'default' : 'smoothstep',
-      className: `kg-current-edge kg-current-${edge.kind}${selected && (edge.source === selected || edge.target === selected) ? ' kg-current-related' : ''}`,
+      className: `kg-current-edge kg-current-${edge.kind}${selected && (edge.source === selected || edge.target === selected) ? ' kg-current-related' : ''}${focusSymbols.size && [edge.source, edge.target].some(id => focusSymbols.has(displayed.find(node => node.id === id)?.element?.symbol_path)) ? ' kg-plan-connection' : ''}`,
       markerEnd: edge.kind === 'dependency' ? { type: MarkerType.ArrowClosed, width: 9, height: 9 } : undefined, data: edge }));
+    if (mode === 'detail' && activePlan) {
+      const id = `plan:${activePlan.candidate_id}`, size = 52;
+      nodes.push({ id, type: 'instance', position: { x: 170 - size / 2, y: -size / 2 }, draggable: false,
+        initialWidth: size, initialHeight: size, style: { width: size, height: size },
+        className: `kg-current-node kg-current-plan${focusSymbols.has(`geometry.${activePlan.candidate_id}`) ? ' kg-plan-affected plan-add' : ''}`,
+        data: { id, kind: 'plan', label: activePlan.candidate_id, size }, ariaLabel: `Planned MT instance ${activePlan.candidate_id}` });
+      activePlan.output_map.forEach((output, index) => {
+        const outputId = `plan-output:${output.replacement_reference}`, outputSize = 30;
+        nodes.push({ id: outputId, type: 'instance', position: { x: 370 - outputSize / 2, y: (index - (activePlan.output_map.length - 1) / 2) * 120 - outputSize / 2 },
+          draggable: false, initialWidth: outputSize, initialHeight: outputSize,
+          style: { width: outputSize, height: outputSize },
+          className: `kg-current-node kg-current-plan-output${focusSymbols.has(output.replacement_reference) ? ' kg-plan-affected plan-add' : ''}`,
+          data: { id: outputId, kind: 'plan-output', label: output.old_symbol.split('_').slice(1).join('_'), size: outputSize },
+          ariaLabel: `Planned output ${output.replacement_reference}` });
+        edges.push({ id: `plan-expose:${outputId}`, source: id, target: outputId, type: 'smoothstep',
+          className: `kg-current-edge kg-plan-proposed-edge${['instance', 'rewire', 'verify'].includes(planFocus?.id) ? ' active' : ' muted'}` });
+      });
+      const providerIds = new Set(activePlan.preserved_symbols.flatMap(symbol => nodes.filter(node => node.data.element?.symbol_path === symbol).map(node => node.id)));
+      const consumerSymbols = new Set(activePlan.output_map.flatMap(output => output.consumers.map(consumer => consumer.target)));
+      const consumerIds = new Set(nodes.filter(node => consumerSymbols.has(node.data.element?.symbol_path)).map(node => node.id));
+      [...providerIds].forEach(provider => edges.push({ id: `plan-input:${provider}`, source: provider, target: id,
+        type: 'smoothstep', className: `kg-current-edge kg-plan-proposed-edge${['inputs', 'instance', 'verify'].includes(planFocus?.id) ? ' active' : ' muted'}` }));
+      activePlan.output_map.forEach(output => output.consumers.forEach(consumer => {
+        const consumerId = nodes.find(node => node.data.element?.symbol_path === consumer.target)?.id;
+        if (consumerId && consumerIds.has(consumerId)) edges.push({ id: `plan-consumer:${output.old_symbol}:${consumer.binding_id}`,
+          source: `plan-output:${output.replacement_reference}`, target: consumerId, type: 'smoothstep',
+          className: `kg-current-edge kg-plan-proposed-edge${['rewire', 'verify'].includes(planFocus?.id) ? ' active' : ' muted'}` });
+      }));
+    }
     if (mode === 'detail' && selectedNode?.element?.construction_name && zoom >= 1.4) {
       const method = nodes.find(node => node.id === selected);
       const signature = entries.find(entry => entry.qualified_name === selectedNode.element.construction_name)?.method_signature;
@@ -128,7 +210,7 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource }) {
       }
     }
     return { nodes, edges };
-  }, [displayed, displayedEdges, positions, mode, selected, selectedNode, entries, zoom]);
+  }, [displayed, displayedEdges, positions, mode, selected, selectedNode, entries, zoom, activePlan, planFocus]);
 
   return <>
     <div className="kg-atlas-filters kg-current-filters">
@@ -151,7 +233,8 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource }) {
     {matches.length > 0 && <div className="kg-results kg-current-results" aria-label="Matching MT instances">{matches.map(node =>
       <button key={node.id} onClick={() => reveal(node.id)}>{node.label}<small>{node.element.construction_name || node.element.kind}</small></button>)}</div>}
     <div className={`kg-stage kg-current-stage kg-explore-stage${selectedNode || selectedEdge ? ' has-inspector' : ''}`}>
-      <div ref={canvas} className={`kg-canvas kg-current-canvas${mode === 'overview' ? ' kg-current-overview' : ` kg-current-explore kg-current-zoom-${zoom < 0.72 ? 'overview' : zoom < 1.25 ? 'context' : 'detail'}`}`}>
+      {activePlan && planFocus && <div className={`kg-plan-status plan-${planFocus.effect}`} role="status">{planFocus.title}</div>}
+      <div ref={canvas} style={{ '--kg-label-scale': mode === 'detail' ? 1 / zoom : 1 }} className={`kg-canvas kg-current-canvas${mode === 'overview' ? ' kg-current-overview' : ` kg-current-explore kg-current-zoom-${zoom < 0.72 ? 'overview' : zoom < 1.25 ? 'context' : 'detail'}`}`}>
         {error ? <p className="kg-message" role="alert">{error}</p>
           : !drawing.nodes.length ? <p className="kg-message">Select an MT file to explore it.</p>
             : <ReactFlow key={`${sourcePath}:${activePath}:${mode}:${focusOnly}`} nodes={drawing.nodes} edges={drawing.edges} nodeTypes={nodeTypes}
@@ -159,9 +242,16 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource }) {
                 onInit={instance => { flow.current = instance;
                   const height = canvas.current?.clientHeight || 420;
                   const initialZoom = mode === 'overview' ? Math.max(0.36, Math.min(0.82, (height - 65) / 670))
-                    : focusOnly ? 0.95 : Math.max(0.5, Math.min(0.9, (height - 75) / 430));
+                    : focusOnly ? 0.95 : Math.max(0.5, Math.min(0.72, (height - 75) / 430));
                   instance.setCenter(0, 0, { zoom: initialZoom }); }}
-                onMove={(_, viewport) => setZoom(value => Math.abs(value - viewport.zoom) < 0.02 ? value : viewport.zoom)}
+                onMove={(_, viewport) => {
+                  setZoom(value => Math.abs(value - viewport.zoom) < 0.02 ? value : viewport.zoom);
+                  if (mode === 'detail') {
+                    const center = { x: ((canvas.current?.clientWidth || 0) / 2 - viewport.x) / viewport.zoom,
+                      y: ((canvas.current?.clientHeight || 0) / 2 - viewport.y) / viewport.zoom };
+                    setViewCenter(value => Math.hypot(value.x - center.x, value.y - center.y) < 30 ? value : center);
+                  }
+                }}
                 onNodesChange={mode === 'detail' ? changes => setPositions(value => {
                   const moved = changes.filter(change => change.type === 'position' && change.position);
                   if (!moved.length) return value;
@@ -172,10 +262,10 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource }) {
                 }) : undefined}
                 onNodeClick={(_, node) => {
                   setMenu(null); setSelectedEdge(null);
+                  selectInstance(node.data);
                   if (node.data.kind === 'file' && mode === 'overview') openFile(node.data.path);
                   else if (node.data.kind === 'section') {
                     setSelected(node.id);
-                    if (!pages[node.data.section]) expandSection(node.data.section);
                     flow.current?.setCenter(node.data.position.x * 1.5, node.data.position.y * 1.5, { zoom: 0.82, duration: 220 });
                   } else setSelected(node.data.parentId || node.id);
                 }}
@@ -226,14 +316,14 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource }) {
               {graph?.bindings.filter(binding => binding.target_element_id === selectedNode.element.element_id && !binding.source_element_id).slice(0, 8).map(binding =>
                 <p key={binding.binding_id}><code>{binding.target_slot}</code> ← {binding.expression_text}</p>)}
             </>}
-            {selectedSection && <><button className="kg-open-class" disabled={(pages[selectedSection.name] || 0) >= selectedSection.nodes.length} onClick={() => expandSection(selectedSection.name)}>Show more instances</button>
-              {(pages[selectedSection.name] || 0) > 0 && <button className="kg-open-class" onClick={() => collapseSection(selectedSection.name)}>Collapse section</button>}
+            {selectedSection && <><button className="kg-open-class" disabled={(exploration.shownPages[selectedSection.name] || 0) >= selectedSection.nodes.length} onClick={() => expandSection(selectedSection.name)}>Show more instances</button>
+              {(pages[selectedSection.name] || 0) > 0 && <button className="kg-open-class" onClick={() => collapseSection(selectedSection.name)}>Reset section</button>}
               <div className="kg-neighbor-list"><strong>Instances</strong>{selectedSection.nodes.slice(0, 16).map(node =>
                 <button key={node.id} onClick={() => reveal(node.id)}>{node.label}<small>{node.element.construction_name || node.element.kind}</small></button>)}</div></>}
           </>}
       </aside>}
     </div>
-    <div className="kg-footer"><span>{mode === 'overview' ? 'Select an MT file to explore its authored structure.'
-      : focusOnly ? 'Focused on one instance and its direct relationships.' : 'Expand sections and instances to follow real MT dependencies. Right-click a node for more actions.'}</span></div>
+    <div className="kg-footer"><span>{mode === 'overview' ? `${model.files.length} MT files in ${model.nodes[0]?.label || 'project'}`
+      : `${exploration.total} authored instances · ${model.edges.filter(edge => edge.kind === 'dependency').length} dependencies`}</span></div>
   </>;
 }

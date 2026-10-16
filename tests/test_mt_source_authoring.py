@@ -147,7 +147,9 @@ class SourceAuthoringTests(unittest.TestCase):
         roots = []
         for key, name in [('geometry_start_point', 'FirstIndependent'), ('geometry_end_point', 'SecondIndependent')]:
             extracted = extract_class(self.root, {'source_path': EXAMPLE, 'class_name': name, 'geometry': current['geometry'], 'recipe': current['recipe'], 'node_ids': [key]}, current['catalog'])
-            (self.root / extracted['source_path']).write_text(extracted['source'], encoding='utf-8')
+            class_path = self.root / extracted['source_path']
+            class_path.parent.mkdir(parents=True, exist_ok=True)
+            class_path.write_text(extracted['source'], encoding='utf-8')
             current = project_source(self.root, {'source_path': EXAMPLE, 'source': current['source'], 'geometry': extracted['geometry'], 'recipe': extracted['recipe'], 'catalog': extracted['catalog']})
             roots.append(extracted['root_object_id'])
         groups = {group['output_object_id']: group for group in current['recipe']['composites']}
@@ -168,6 +170,7 @@ class SourceAuthoringTests(unittest.TestCase):
         self.assertNotIn('input_start_point.coordinates =', result['source'])
 
     def test_rib_rails_can_be_extracted_as_reusable_class(self):
+        shutil.copy2(Path(__file__).parent / 'fixtures' / 'RibFrameRectangles.unreused.mt', self.root / RIBS)
         workspace = authored_workspace(self.root, RIBS)
         symbols = {'rail4_topLeft', 'rail4_topRight', 'rail4_baseRight', 'rail4_baseLeft'}
         selected = [row['id'] for row in workspace['geometry']['geometry_objects']

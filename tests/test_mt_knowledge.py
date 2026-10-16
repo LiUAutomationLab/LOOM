@@ -24,6 +24,7 @@ class KnowledgeTests(unittest.TestCase):
         self.temp=tempfile.TemporaryDirectory()
         self.root=Path(self.temp.name)/'library'
         shutil.copytree(LIBRARY,self.root)
+        shutil.copy2(Path(__file__).parent/'fixtures'/'RibFrameRectangles.unreused.mt',self.root/MODEL)
         self.index=KnowledgeIndex(self.root)
 
     def tearDown(self):
@@ -75,6 +76,13 @@ class KnowledgeTests(unittest.TestCase):
             self.index.graph('house', relative)
         with self.assertRaises(ValueError):
             self.index.visualization_graph('../outside.mt')
+
+    def test_rib_frame_rail_methods_are_present_in_visualization_graph(self):
+        graph = self.index.visualization_graph(MODEL)
+        names = {node['symbol_path']: node for node in graph['nodes']}
+        for rail in ('rail1_baseLeft', 'rail1_baseRight', 'rail1_topLeft', 'rail1_topRight'):
+            node = names[f'geometry.{rail}']
+            self.assertEqual(node['construction_name'], 'Geometry.Curves.TwoPointLine')
 
     def test_library_map_links_consumers_to_scoped_methods_without_indexing(self):
         before = self.hashes()

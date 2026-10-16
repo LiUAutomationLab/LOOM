@@ -61,28 +61,25 @@ test('method signatures show declared ports and network labels follow zoom', asy
   }
 });
 
-test('Current MT progressively reveals sections, instances, and dependencies', async () => {
+test('Current MT opens the file and reveals instances through zoom', async () => {
   const browser = await chromium.launch({ executablePath, headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(base);
     await page.getByRole('button', { name: 'Knowledge graph', exact: true }).click();
     assert.equal(await page.getByRole('button', { name: 'Current MT' }).getAttribute('aria-pressed'), 'true');
-    await page.locator('.kg-current-project').waitFor();
-    assert.match(await page.locator('.kg-current-project').textContent(), /DescriptorReview/);
-    assert.ok(await page.locator('.kg-current-file').count() > 1);
-    assert.equal(await page.locator('.kg-current-instance').count(), 0, 'overview should not be obscured by instance links');
-    assert.equal(await page.locator('.kg-current-dependency').count(), 0);
-    await page.locator('.kg-current-file').first().click();
-    await page.locator('.kg-current-loading').waitFor({ state: 'hidden' });
+    await page.locator('.react-flow__node.kg-current-file').waitFor();
+    assert.match(await page.locator('.react-flow__node.kg-current-file').textContent(), /ThreeSectionWing/);
+    assert.equal(await page.locator('.react-flow__node.kg-current-project').count(), 0);
     assert.ok(await page.locator('.react-flow__node.kg-current-section').count() > 0);
-    assert.equal(await page.locator('.react-flow__node.kg-current-instance').count(), 0, 'file view starts at section level');
+    assert.equal(await page.locator('.react-flow__node.kg-current-instance').count(), 0);
     assert.equal(await page.locator('.kg-current-dependency').count(), 0);
-    await page.locator('.react-flow__node.kg-current-section').first().click();
+    for (let index = 0; index < 2; index++) await page.locator('.react-flow__controls-zoomin').click();
     await page.waitForFunction(() => document.querySelectorAll('.react-flow__node.kg-current-instance').length > 0);
     assert.ok(await page.locator('.react-flow__node.kg-current-instance').count() <= 6);
     assert.equal(await page.locator('.kg-network-type').count(), 0);
-    await page.locator('.react-flow__node.kg-current-instance').first().click();
+    await page.locator('.react-flow__node.kg-current-section').filter({ hasText: 'Geometry' }).click();
+    await page.locator('.react-flow__node.kg-current-instance').first().click({ force: true });
     await page.getByRole('button', { name: /Expand neighbors/ }).click();
     assert.ok(await page.locator('.react-flow__node.kg-current-instance').count() >= 1);
     await page.getByRole('button', { name: 'Focus' }).click();
@@ -91,7 +88,7 @@ test('Current MT progressively reveals sections, instances, and dependencies', a
     await page.getByRole('button', { name: 'Reset exploration' }).click();
     assert.equal(await page.locator('.react-flow__node.kg-current-instance').count(), 0);
     await page.getByRole('button', { name: 'Project overview' }).click();
-    await page.waitForFunction(() => document.querySelectorAll('.react-flow__node.kg-current-instance').length === 0);
+    await page.locator('.react-flow__node.kg-current-project').waitFor();
     await page.locator('.react-flow__node.kg-current-file').filter({ hasText: 'RibFrameRectangles' }).click({ force: true });
     await page.locator('.kg-current-loading').waitFor({ state: 'hidden' });
     await page.getByRole('textbox', { name: 'Search MT instances' }).fill('rib0');
@@ -111,7 +108,7 @@ test('Current MT instance view remains usable in a narrow viewport', async () =>
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await page.goto(base);
     await page.getByRole('button', { name: 'Knowledge graph', exact: true }).click();
-    await page.locator('.kg-current-project').waitFor();
+    await page.locator('.react-flow__node.kg-current-file').waitFor();
     const geometry = await page.locator('.kg-canvas').evaluate(element => {
       const canvas = element.getBoundingClientRect();
       const controls = element.querySelector('.react-flow__controls').getBoundingClientRect();
@@ -120,6 +117,40 @@ test('Current MT instance view remains usable in a narrow viewport', async () =>
     assert.ok(geometry.width > 200 && geometry.height > 120);
     assert.ok(geometry.controlsVisible, 'zoom controls should remain inside the graph canvas');
     assert.equal(await page.getByRole('button', { name: 'Current MT' }).getAttribute('aria-pressed'), 'true');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('selecting RibFrameRectangles opens its file graph and zoom reveals rail lines', async () => {
+  const browser = await chromium.launch({ executablePath, headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(base);
+    await page.getByRole('textbox', { name: 'Search library' }).fill('RibFrameRectangles');
+    await page.locator('.library-entry').filter({ hasText: 'RibFrameRectangles' }).click();
+    await page.getByRole('button', { name: 'Knowledge graph', exact: true }).click();
+    await page.locator('.react-flow__node.kg-current-file').waitFor();
+    assert.equal(await page.locator('.react-flow__node.kg-current-project').count(), 0);
+    assert.match(await page.locator('.react-flow__node.kg-current-file').textContent(), /RibFrameRectangles/);
+    for (let index = 0; index < 5; index++) await page.locator('.react-flow__controls-zoomin').click();
+    await page.waitForTimeout(400);
+    const railPosition = await page.evaluate(() => {
+      const node = [...document.querySelectorAll('.react-flow__node.kg-current-instance')]
+        .find(item => item.textContent.includes('rail1_baseRight'));
+      const canvas = document.querySelector('.kg-current-canvas');
+      if (!node || !canvas) return null;
+      const bounds = node.getBoundingClientRect(), viewport = canvas.getBoundingClientRect();
+      return { node: { left: bounds.left, right: bounds.right, top: bounds.top, bottom: bounds.bottom },
+        canvas: { left: viewport.left, right: viewport.right, top: viewport.top, bottom: viewport.bottom } };
+    });
+    assert.ok(railPosition, 'rail1_baseRight should be in the graph');
+    assert.ok(railPosition.node.left >= railPosition.canvas.left && railPosition.node.right <= railPosition.canvas.right &&
+      railPosition.node.top >= railPosition.canvas.top && railPosition.node.bottom <= railPosition.canvas.bottom,
+    `rail1_baseRight should be fully in the viewport: ${JSON.stringify(railPosition)}`);
+    for (const rail of ['rail1_baseLeft', 'rail1_baseRight', 'rail1_topLeft', 'rail1_topRight']) {
+      assert.equal(await page.locator('.react-flow__node.kg-current-instance').filter({ hasText: rail }).count(), 1);
+    }
   } finally {
     await browser.close();
   }

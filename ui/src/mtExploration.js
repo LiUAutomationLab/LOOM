@@ -54,9 +54,21 @@ export function mtExploration(model, activePath, state = {}) {
       sections, visible: ids, pageSize: PAGE_SIZE, total: model.nodes.filter(node => node.kind === 'instance').length,
       focused: true };
   }
+  const zoom = state.zoom || 0;
+  const center = state.center || { x: 0, y: 0 };
+  const automaticSection = zoom >= 0.82 && sections.length ? sections.reduce((nearest, section, index) => {
+    const angle = -Math.PI / 2 + 2 * Math.PI * index / sections.length;
+    const x = Math.cos(angle) * 175, y = Math.sin(angle) * 175;
+    const distance = (x - center.x) ** 2 + (y - center.y) ** 2;
+    return !nearest || distance < nearest.distance - 1 || Math.abs(distance - nearest.distance) <= 1 && section.nodes.length > nearest.section.nodes.length
+      ? { section, distance } : nearest;
+  }, null)?.section : null;
+  const automaticCount = zoom >= 1.3 ? Infinity : zoom >= 1.05 ? 24 : zoom >= 0.82 ? PAGE_SIZE : 0;
+  const shownPages = Object.fromEntries(sections.map(section => [section.name, Math.max(pages[section.name] || 0,
+    automaticSection?.name === section.name ? automaticCount : 0)]));
   const visible = new Set([fileId, ...sections.map(section => section.id)]);
   const pageMembers = new Set();
-  sections.forEach(section => section.nodes.slice(0, pages[section.name] || 0).forEach(node => {
+  sections.forEach(section => section.nodes.slice(0, shownPages[section.name]).forEach(node => {
     visible.add(node.id); pageMembers.add(node.id);
   }));
   pinned.forEach(id => visible.add(id));
@@ -104,10 +116,11 @@ export function mtExploration(model, activePath, state = {}) {
   const ids = new Set(nodes.map(node => node.id));
   const edges = [
     ...sections.map(section => ({ id: `section-link:${section.id}`, source: fileId, target: section.id, kind: 'section' })),
-    ...sections.flatMap(section => section.nodes.filter(node => pageMembers.has(node.id) && ids.has(node.id))
+    ...sections.flatMap(section => section.nodes.filter(node => zoom < 1.3 && pageMembers.has(node.id) && ids.has(node.id))
       .map(node => ({ id: `section-member:${node.id}`, source: section.id, target: node.id, kind: 'member' }))),
     ...model.edges.filter(edge => edge.kind === 'dependency' && ids.has(edge.source) && ids.has(edge.target) &&
       (state.showAllLinks || expanded[edge.source] || expanded[edge.target] || state.selected === edge.source || state.selected === edge.target)),
   ];
-  return { nodes, edges, sections, visible, pageSize: PAGE_SIZE, total: model.nodes.filter(node => node.kind === 'instance').length };
+  return { nodes, edges, sections, visible, shownPages, automaticSection: automaticSection?.name,
+    pageSize: PAGE_SIZE, total: model.nodes.filter(node => node.kind === 'instance').length };
 }

@@ -13,6 +13,7 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 from studio_server import StudioHandler
+from mt_source_document import read_source
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = 'User Library/Examples/Geometry/01PointAndLine/PointLineExample.mt'
@@ -231,6 +232,8 @@ class MTOnlyServerTests(unittest.TestCase):
 
     def test_rib_rail_group_creates_project_library_class(self):
         origin = 'User Library/DescriptorReview/RibFrameRectangles.mt'
+        shutil.copy2(ROOT / 'tests' / 'fixtures' / 'RibFrameRectangles.unreused.mt',
+                     self.root / 'library' / origin)
         _, original = self.request('/api/library/workspace?path=' + origin)
         symbols = {'rail4_topLeft', 'rail4_topRight', 'rail4_baseRight', 'rail4_baseLeft'}
         selected = [row['id'] for row in original['geometry']['geometry_objects']
@@ -259,7 +262,7 @@ class MTOnlyServerTests(unittest.TestCase):
         self.assertEqual(status, 400, response)
         self.assertIn('cannot safely rewrite', response['error'])
         self.assertFalse((self.root / 'library' / Path(EXAMPLE).parent / 'RolledBackPair.mt').exists())
-        self.assertEqual((self.root / 'library' / EXAMPLE).read_text(encoding='utf-8'), original['source'])
+        self.assertEqual(read_source(self.root / 'library' / EXAMPLE), original['source'])
 
     def test_legacy_product_agent_endpoints_remain_removed(self):
         for path in ['/api/designs/import/cpacs-wing', '/api/designs/propose', '/api/design/example/chat/messages',

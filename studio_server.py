@@ -24,6 +24,8 @@ from studio_source_editing import SOURCE_LOCK, authored_workspace, project_sourc
 from mt_knowledge import knowledge_index
 from studio_chat import chat_service
 from mt_reuse_match import match_line_group
+from mt_reuse_plan import apply_reuse, preview_reuse, undo_reuse
+from mt_duplicate_plan import preview_duplicate, preview_group_between
 
 ROOT = Path(__file__).resolve().parent
 
@@ -340,7 +342,9 @@ class StudioHandler(BaseHTTPRequestHandler):
                    '/api/library/create', '/api/library/projects', '/api/library/import/cpacs',
                    '/api/library/classes/extract', '/api/model/expand-composite',
                    '/api/knowledge/index','/api/knowledge/match','/api/knowledge/graph',
-                   '/api/chat/context', '/api/chat/history', '/api/chat/message'}
+                   '/api/chat/context', '/api/chat/history', '/api/chat/message',
+                   '/api/reuse/preview', '/api/reuse/apply', '/api/reuse/undo',
+                   '/api/construction/preview', '/api/construction/group-between/preview'}
         if route not in allowed:
             self.json_response({'error': 'Unknown endpoint'}, HTTPStatus.NOT_FOUND)
             return
@@ -349,6 +353,16 @@ class StudioHandler(BaseHTTPRequestHandler):
             if route.startswith('/api/chat/'):
                 chat = chat_service(self.library_root)
                 result = chat.send(payload) if route.endswith('/message') else chat.history(payload) if route.endswith('/history') else chat.public_context(payload)
+            elif route == '/api/reuse/preview':
+                result = preview_reuse(self.library_root, knowledge_index(self.library_root), payload)
+            elif route == '/api/reuse/apply':
+                result = apply_reuse(self.library_root, knowledge_index(self.library_root), payload)
+            elif route == '/api/reuse/undo':
+                result = undo_reuse(self.library_root, knowledge_index(self.library_root), payload)
+            elif route == '/api/construction/preview':
+                result = preview_duplicate(self.library_root, knowledge_index(self.library_root), payload)
+            elif route == '/api/construction/group-between/preview':
+                result = preview_group_between(self.library_root, knowledge_index(self.library_root), payload)
             elif route == '/api/knowledge/index':
                 result=knowledge_index(self.library_root).sync(payload.get('project'))
             elif route == '/api/knowledge/graph':

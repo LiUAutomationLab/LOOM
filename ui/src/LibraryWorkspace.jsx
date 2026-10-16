@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Code2, Copy, PanelTopClose, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { api } from './model.js';
@@ -25,6 +25,7 @@ export default function LibraryWorkspace({
   setProblems,
   onDirtyChange,
   onShowSource,
+  onShowNode,
   onOpenSource,
   onDelete
 }) {
@@ -36,12 +37,19 @@ export default function LibraryWorkspace({
     [refresh, setRefresh] = useState(0);
   const [selectedObjectId, setSelectedObjectId] = useState(null),
     [saving, setSaving] = useState(false);
+  const [selectedMtSymbol, setSelectedMtSymbol] = useState(null);
+  const [nodeFocusRequest, setNodeFocusRequest] = useState(null);
+  const [reusePlan, setReusePlan] = useState(null), [reuseStep, setReuseStep] = useState(null);
   const viewRef = useRef(null);
   const chatHostRef = useRef(null);
   const chatContainer = useRef(null);
   if (!chatContainer.current) chatContainer.current = window.document.createElement('div');
   const [dockBounds, setDockBounds] = useState(null);
   const workspaceId = 'library:' + sourcePath;
+  const chatGeometryItems = useMemo(() => (geometry?.geometry_objects || [])
+    .filter(object => object.definition?.mt_symbol).map(object => ({
+      symbol: fullGeometrySymbol(object.definition.mt_symbol), label: object.label, type: object.type
+    })), [geometry?.geometry_objects]);
   const recipe = preview?.recipe || document?.recipe;
   const editing = useModelEditing({
     scopeKey: `${sourcePath}:${refresh}`,
@@ -64,12 +72,15 @@ export default function LibraryWorkspace({
   });
   useEffect(() => {
     let cancelled = false;
+    setReusePlan(null); setReuseStep(null);
     setDocument(null);
     setGeometry(null);
     setPreview(null);
     setPositions({});
     setError('');
     setSelectedObjectId(null);
+    setSelectedMtSymbol(null);
+    setNodeFocusRequest(null);
     api('/api/library/workspace?path=' + encodeURIComponent(sourcePath)).then(result => {
       if (cancelled) return;
       setDocument(result);
@@ -85,6 +96,7 @@ export default function LibraryWorkspace({
       cancelled = true;
     };
   }, [sourcePath, refresh]);
+  useEffect(() => { setReusePlan(null); setReuseStep(null); }, [editing.source]);
   const rememberLayout = useCallback((changed, replace) => setPositions(current => replace ? changed : {
     ...current,
     ...changed
@@ -101,8 +113,25 @@ export default function LibraryWorkspace({
   }, [editing.locked]);
   const selectObject = useCallback(id => {
     setSelectedObjectId(id);
-    if (id) onRightPanelChange('inspector');
-  }, [onRightPanelChange]);
+    setSelectedMtSymbol(null);
+    if (id && rightPanel !== 'chat' && !popoutTargets['panel:chat']) onRightPanelChange('inspector');
+  }, [onRightPanelChange, rightPanel, popoutTargets]);
+  const selectSymbol = symbol => {
+    const normalized = fullGeometrySymbol(symbol);
+    const object = geometry?.geometry_objects?.find(item => fullGeometrySymbol(item.definition?.mt_symbol) === normalized);
+    setSelectedObjectId(object?.id || null);
+    setSelectedMtSymbol(normalized || null);
+  };
+  const locateReuse = (alias, view, objects = geometry?.geometry_objects) => {
+    const object = objects?.find(item => fullGeometrySymbol(item.definition?.mt_symbol) === `geometry.${alias}`);
+    if (object) {
+      setSelectedObjectId(object.id);
+      setSelectedMtSymbol(null);
+      setNodeFocusRequest({ id: object.id, key: Date.now() });
+    }
+    if (view === 'source') onShowSource?.();
+    else if (view === 'nodes') onShowNode?.();
+  };
   const createGroup = async (objectIds, name) => {
     if (editing.locked || editing.pending || saving) throw new Error('Wait for the current MT edit to finish.');
     const result = await api('/api/library/group', {
@@ -150,7 +179,14 @@ export default function LibraryWorkspace({
     target.appendChild(container);
     container.className = panelTarget ? 'panel-popout-chat' : popoutTargets.dock ? 'dock-popout-chat' : 'dock-chat-surface';
     container.removeAttribute('style');
-    if (!panelTarget && !popoutTargets.dock) Object.assign(container.style, dockBounds || { display: 'none' });
+    if (!panelTarget && !popoutTargets.dock) {
+      if (dockBounds) {
+        container.style.left = `${dockBounds.left}px`;
+        container.style.top = `${dockBounds.top}px`;
+        container.style.width = `${dockBounds.width}px`;
+        container.style.height = `${dockBounds.height}px`;
+      } else container.style.display = 'none';
+    }
     container.hidden = rightPanel !== 'chat' && !panelTarget;
   }, [popoutTargets['panel:chat'], popoutTargets.dock, dockBounds, rightPanel, document]);
   if (!document || !geometry) return <div className="library-message" role={error ? 'alert' : 'status'}>{error || 'Loading MT workspace...'}</div>;
@@ -178,6 +214,7 @@ export default function LibraryWorkspace({
     }
   };
   const validationError = editing.error || document.compilation_error;
+  const planFocus = reusePlan?.steps.find(step => step.id === reuseStep) || null;
   const warnings = [...new Set([validationError, document.node_edit_error, ...(document.warnings || [])].filter(Boolean))];
   const sourceFor = detached => <ModelSource architecture={document.architecture} editor={editing} validationError={validationError} setNotice={setNotice} selectedObjectId={selectedObjectId} title={document.entry.name} filename={sourcePath.split('/').pop()} onSave={saveFile} saving={saving} readOnly={detached} saveLabel="Save MT file" />;
   const product = <div className="library-file-details"><h2>{document.entry.name}</h2><p className="library-path">{document.entry.source_path}</p>
@@ -198,12 +235,12 @@ export default function LibraryWorkspace({
   const renderMode = (view, detached = false) => {
     const target = detached ? null : dockTarget;
     const side = <aside className="inspector">{detached ? null : dock}{detached ? null : rightContent}</aside>;
-    if (view === 'knowledge') return <main className="workspace knowledge-workspace"><KnowledgeExplorer sourcePath={sourcePath} onOpenSource={onOpenSource} />{detached ? null : target ? createPortal(side, target) : side}</main>;
+    if (view === 'knowledge') return <main className="workspace knowledge-workspace"><KnowledgeExplorer sourcePath={sourcePath} onOpenSource={onOpenSource} onSelectSymbol={selectSymbol} reusePlan={reusePlan} planFocus={planFocus} />{detached ? null : target ? createPortal(side, target) : side}</main>;
     if (view === 'source') return <main className="workspace source-workspace">{sourceFor(detached)}{detached ? null : target ? createPortal(side, target) : side}</main>;
     if (view === 'three') return <ThreeWireframe designId={workspaceId} componentId={geometry.component_id} geometryScope="component" geometry={geometry} geometryRevision={0} recipePreview={preview || {
       designId: workspaceId, recipe: document.recipe
-    }} libraryPreviewPath={sourcePath} librarySource={editing.source} onParameterChange={detached ? () => {} : changeParameter} onReset={() => setGeometry(document.geometry)} saving={saving} catalog={document.catalog} selectedObjectId={selectedObjectId} onObjectSelect={selectObject} onCreateGroup={!detached && sourcePath.startsWith('User Library/') ? createGroup : null} previewGeometry={editing.hasSourceEdits} editingLocked={detached || editing.locked || editing.pending || saving} onShowSource={() => onShowSource?.()} dockHeader={detached ? null : dock} rightPanelContent={detached ? null : rightContent} dockTarget={target} />;
-    return <NodeModeller designId={workspaceId} componentId={geometry.component_id} setNotice={setNotice} setProblems={setProblems} onRecipeChange={detached ? () => {} : setPreview} initialRecipePreview={preview} workspacePreview={document} initialPreviewLayout={positions} onPreviewLayoutChange={detached ? () => {} : rememberLayout} sourcePanel={sourceFor(detached)} rightPanel={detached ? 'inspector' : rightPanel} onRightPanelChange={detached ? () => {} : onRightPanelChange} onDockPopout={detached ? null : onDockPopout} onPanelPopout={detached ? null : onPanelPopout} detachedPanels={popoutTargets} dockTarget={target} productPanel={product} geometryRevision={0} geometryParameters={geometry.parameters} onParameterChange={detached ? () => {} : changeParameter} geometry={geometry} selectedObjectId={selectedObjectId} onObjectSelect={selectObject} modelEpoch={editing.modelEpoch} editingLocked={detached || editing.locked || saving || Boolean(validationError || document.node_edit_error)} extractionBlocked={detached || editing.pending || Boolean(validationError || document.node_edit_error) || saving} workingSource={editing.source} onExtractionSaved={detached ? () => {} : editing.acceptSaved} />;
+    }} libraryPreviewPath={sourcePath} librarySource={editing.source} onParameterChange={detached ? () => {} : changeParameter} onReset={() => setGeometry(document.geometry)} saving={saving} catalog={document.catalog} selectedObjectId={selectedObjectId} onObjectSelect={selectObject} onCreateGroup={!detached && sourcePath.startsWith('User Library/') ? createGroup : null} previewGeometry={editing.hasSourceEdits} editingLocked={detached || editing.locked || editing.pending || saving} onShowSource={() => onShowSource?.()} dockHeader={detached ? null : dock} rightPanelContent={detached ? null : rightContent} dockTarget={target} planFocus={planFocus} />;
+    return <NodeModeller designId={workspaceId} componentId={geometry.component_id} setNotice={setNotice} setProblems={setProblems} onRecipeChange={detached ? () => {} : setPreview} initialRecipePreview={preview} workspacePreview={document} initialPreviewLayout={positions} onPreviewLayoutChange={detached ? () => {} : rememberLayout} sourcePanel={sourceFor(detached)} rightPanel={detached ? 'inspector' : rightPanel} onRightPanelChange={detached ? () => {} : onRightPanelChange} onDockPopout={detached ? null : onDockPopout} onPanelPopout={detached ? null : onPanelPopout} detachedPanels={popoutTargets} dockTarget={target} productPanel={product} geometryRevision={0} geometryParameters={geometry.parameters} onParameterChange={detached ? () => {} : changeParameter} geometry={geometry} selectedObjectId={selectedObjectId} focusRequest={nodeFocusRequest} onObjectSelect={selectObject} modelEpoch={editing.modelEpoch} editingLocked={detached || editing.locked || saving || Boolean(validationError || document.node_edit_error)} extractionBlocked={detached || editing.pending || Boolean(validationError || document.node_edit_error) || saving} workingSource={editing.source} onExtractionSaved={detached ? () => {} : editing.acceptSaved} />;
   };
   return <section className={`library-model-workspace ${warnings.length ? 'with-warnings' : ''}`} aria-label="Library MT workspace" data-source-path={sourcePath}>
     <div className="library-model-toolbar"><Code2 size={16} /><span className="library-workspace-path" title={document.entry.source_absolute_path || sourcePath}>{sourcePath}</span>
@@ -229,11 +266,18 @@ export default function LibraryWorkspace({
       <div className="popout-heading"><strong>{document.entry.name} · {id.slice(6)}</strong><button className="icon-button" title="Dock panel" onClick={() => onPanelDock?.(id.slice(6))}><PanelTopClose size={16} /></button></div>
       <div className="popout-panel-content">{panelContent(id.slice(6))}</div></div>, target))}
     {createPortal(<ChatPanel visible={rightPanel === 'chat' || Boolean(popoutTargets['panel:chat'])} compact sourcePath={sourcePath} source={editing.source || document.source}
-      selectedSymbol={fullGeometrySymbol(geometry.geometry_objects?.find(object => object.id === selectedObjectId)?.definition?.mt_symbol)}
+      selectedSymbol={selectedMtSymbol || fullGeometrySymbol(geometry.geometry_objects?.find(object => object.id === selectedObjectId)?.definition?.mt_symbol)}
+      geometryItems={chatGeometryItems}
+      onSelectSymbol={selectSymbol}
       blocked={editing.pending || Boolean(validationError)}
+      reusePlan={reusePlan} onReusePlan={value => { setReusePlan(value); setReuseStep(value?.steps[0]?.id || null); }} onReuseStep={setReuseStep}
+      onReuseApplied={(result, alias) => { editing.acceptSaved(result.workspace); locateReuse(alias, null, result.workspace.geometry.geometry_objects); setReusePlan(null); setReuseStep(null); setNotice('Reusable group applied and MT file saved.'); window.dispatchEvent(new Event('mt-library-changed')); }}
+      onReuseUndone={result => { editing.acceptSaved(result.workspace); setSelectedObjectId(null); setSelectedMtSymbol(null); setNodeFocusRequest(null); setNotice('Reusable group change undone.'); window.dispatchEvent(new Event('mt-library-changed')); }}
+      onLocateReuse={locateReuse}
+      onInsertDraft={plan => { editing.editSource(plan.proposed_source); setNotice(`${plan.label} added to the unsaved MT draft. Review it in MT source and save when ready.`); onShowSource?.(); }}
       onShowObject={symbol => {
         const object = geometry.geometry_objects?.find(item => fullGeometrySymbol(item.definition?.mt_symbol) === symbol);
-        if (object) setSelectedObjectId(object.id);
+        if (object) selectSymbol(symbol);
         onShowSource?.();
       }} />, chatContainer.current)}
   </section>;

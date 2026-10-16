@@ -97,11 +97,13 @@ function boundsForSegments(segments) {
   if (box.isEmpty()) box.expandByPoint(new THREE.Vector3(0, 0, 0));
   return box;
 }
+const PLAN_COLORS = { keep: 0x2878aa, add: 0x138e85, change: 0xb87920, remove: 0xc44363, verify: 0x2878aa };
 function ThreeScene({
   renderData,
   selectionInfo = {},
   selectedObjectId,
   selectedObjectIds = [],
+  planFocus,
   onObjectSelect,
   onContextMenu
 }) {
@@ -115,12 +117,13 @@ function ThreeScene({
     selectionInfo,
     selectedObjectId,
     selectedObjectIds,
+    planFocus,
     onObjectSelect,
     onContextMenu
   };
   useEffect(() => {
     repaint.current?.();
-  }, [selectedObjectIds, selectionInfo]);
+  }, [selectedObjectIds, selectionInfo, planFocus]);
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
@@ -192,7 +195,8 @@ function ThreeScene({
     const selectedMaterial = new THREE.MeshBasicMaterial({
       color: 0xc44363
     });
-    const overlays = [0xb87920, 0xc44363].map(color => {
+    const planMaterial = new THREE.MeshBasicMaterial({ color: PLAN_COLORS.keep });
+    const overlays = [0xb87920, 0xc44363, PLAN_COLORS.keep].map(color => {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(Math.max(6, segments.length * 6)), 3));
       geometry.setDrawRange(0, 0);
@@ -205,13 +209,38 @@ function ThreeScene({
       scene.add(overlay);
       return overlay;
     });
+    const planTubeGeometry = new THREE.CylinderGeometry(1, 1, 1, 7);
+    const planTubeMaterial = new THREE.MeshBasicMaterial({ color: PLAN_COLORS.keep, depthTest: false });
+    const planTubes = segments.map(segment => {
+      const from = toThreePoint(segment.from), to = toThreePoint(segment.to);
+      const direction = new THREE.Vector3().subVectors(to, from);
+      const length = direction.length();
+      const tube = new THREE.Mesh(planTubeGeometry, planTubeMaterial);
+      tube.position.copy(from).add(to).multiplyScalar(0.5);
+      if (length > 0) tube.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+      tube.scale.set(Math.max(radius * 0.018, 0.035), length, Math.max(radius * 0.018, 0.035));
+      tube.renderOrder = 3;
+      tube.visible = false;
+      scene.add(tube);
+      return tube;
+    });
     let hoveredId = null,
       pointerStart = null;
     const highlight = () => {
+      const planIds = new Set(current.current.planFocus?.geometry_ids || []);
+      const planSegments = segments.filter(segment => planIds.has(segment.id));
+      planSegments.forEach(segment => { planIds.add(segment.source); planIds.add(segment.target); });
       const groups = [highlightedGeometryIds(hoveredId ? [hoveredId] : [], current.current.selectionInfo, segments),
-        highlightedGeometryIds(current.current.selectedObjectIds, current.current.selectionInfo, segments)];
+        highlightedGeometryIds(current.current.selectedObjectIds, current.current.selectionInfo, segments),
+        { ids: planIds, highlighted: planSegments }];
+      const color = PLAN_COLORS[current.current.planFocus?.effect] || PLAN_COLORS.keep;
+      planMaterial.color.setHex(color);
+      planTubeMaterial.color.setHex(color);
+      overlays[2].material.color.setHex(color);
+      const planLineIds = new Set(planSegments.map(segment => segment.id));
+      planTubes.forEach((tube, index) => { tube.visible = planLineIds.has(segments[index].id); });
       markers.forEach((marker, id) => {
-        marker.material = groups[1].ids.has(id) ? selectedMaterial : groups[0].ids.has(id) ? hoverMaterial : pointMaterial;
+        marker.material = groups[2].ids.has(id) ? planMaterial : groups[1].ids.has(id) ? selectedMaterial : groups[0].ids.has(id) ? hoverMaterial : pointMaterial;
       });
       groups.forEach(({
         highlighted
@@ -320,7 +349,7 @@ function ThreeScene({
       window.cancelAnimationFrame(frame);
       observer.disconnect();
       controls.dispose();
-      const resources = new Set([pointMaterial, hoverMaterial, selectedMaterial]);
+      const resources = new Set([pointMaterial, hoverMaterial, selectedMaterial, planMaterial]);
       scene.traverse(object => {
         if (object.geometry) resources.add(object.geometry);
         (Array.isArray(object.material) ? object.material : [object.material]).filter(Boolean).forEach(material => resources.add(material));
@@ -332,7 +361,7 @@ function ThreeScene({
     };
   }, [renderData]);
   return <div className="three-scene-shell">
-      <div className="three-scene" ref={containerRef} data-selected-object-id={selectedObjectId || ''} data-selected-object-ids={selectedObjectIds.join(',')} data-selected-instance-id={selectionInfo[selectedObjectId]?.hoverInstanceId || selectedObjectId || ''} />
+      <div className="three-scene" ref={containerRef} data-selected-object-id={selectedObjectId || ''} data-selected-object-ids={selectedObjectIds.join(',')} data-selected-instance-id={selectionInfo[selectedObjectId]?.hoverInstanceId || selectedObjectId || ''} data-plan-step={planFocus?.id || ''} data-plan-geometry-ids={planFocus?.geometry_ids?.join(',') || ''} data-plan-line-count={renderData.segments.filter(segment => planFocus?.geometry_ids?.includes(segment.id)).length} />
       {hover && <div className="three-object-tooltip" data-object-id={hover.hit.id} data-instance-id={hover.id} data-highlighted-object-ids={hover.hit.hoverObjectIds.join(',')} style={{
       left: hover.x,
       top: hover.y
@@ -373,7 +402,8 @@ export default function ThreeWireframe({
   onCreateGroup,
   onShowSource,
   previewGeometry = false,
-  editingLocked = false
+  editingLocked = false,
+  planFocus = null
 }) {
   const [evaluated, setEvaluated] = useState(null);
   const [loadingRecipe, setLoadingRecipe] = useState(false);
@@ -507,12 +537,13 @@ export default function ThreeWireframe({
       </div>
       <div className="three-layout">
         <div className="three-viewport">
-          {renderData.points.size ? <ThreeScene renderData={renderData} selectionInfo={selectionInfo} selectedObjectId={selectedObjectId} selectedObjectIds={selectedObjectIds} onObjectSelect={selectInScene} onContextMenu={setContextMenu} /> : <div className="three-empty">
+          {renderData.points.size ? <ThreeScene renderData={renderData} selectionInfo={selectionInfo} selectedObjectId={selectedObjectId} selectedObjectIds={selectedObjectIds} planFocus={planFocus} onObjectSelect={selectInScene} onContextMenu={setContextMenu} /> : <div className="three-empty">
               {loadingRecipe ? <RefreshCw className="spin" size={26} /> : <Box size={26} />}
               <strong>{loadingRecipe ? 'Evaluating geometry' : 'No point-line skeleton available'}</strong>
               <span>{message}</span>
             </div>}
           {message && renderData.points.size > 0 && <div className="three-message">{message}</div>}
+          {planFocus && <div className={`three-plan-status plan-${planFocus.effect}`} role="status">{planFocus.title}</div>}
           {editingLocked && <div className="three-edit-status" role="status">MT edit pending. Showing the last valid model.</div>}
           {contextMenu && <><div className="scene-context-shield" onPointerDown={() => setContextMenu(null)} onContextMenu={event => { event.preventDefault(); setContextMenu(null); }} /><div className="scene-context-menu" role="menu" style={{ left: Math.max(4, Math.min(contextMenu.x, window.innerWidth - 220)), top: Math.max(4, Math.min(contextMenu.y, window.innerHeight - 100)) }}>
             <button role="menuitem" disabled={!canGroup} title={!onCreateGroup ? 'Open a User Library project MT file' : ''} onClick={() => { setContextMenu(null); setGroupError(''); setGroupOpen(true); }}><FolderPlus size={15} />Create MT group{selectedObjectIds.length > 1 ? ` (${selectedObjectIds.length})` : ''}</button>

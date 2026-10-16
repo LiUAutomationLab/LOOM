@@ -572,6 +572,7 @@ function NodeModeller({
   onPreviewLayoutChange,
   sourcePanel,
   selectedObjectId = null,
+  focusRequest = null,
   onObjectSelect,
   modelEpoch = 0,
   editingLocked = false,
@@ -662,6 +663,9 @@ function NodeModeller({
       selected: row.id === selectedObjectId
     })));
   }, [selectedObjectId, recipe?.objects, onObjectSelect]);
+  useEffect(() => {
+    if (focusRequest?.id && recipe?.objects.some(row => row.id === focusRequest.id)) setFocusId(focusRequest.id);
+  }, [focusRequest?.id, focusRequest?.key, recipe?.objects]);
   useEffect(() => {
     previewLayoutRef.current = initialPreviewLayout;
   }, [initialPreviewLayout]);
@@ -1401,7 +1405,7 @@ function NodeModeller({
     activeEdgeRef.current = null;
     setContextMenu(null);
     if (['object', 'parameter'].includes(node.data.kind)) {
-      const id = event.ctrlKey && node.selected === false ? nodesRef.current.find(row => row.selected && row.id !== node.id)?.id || null : node.id;
+      const id = node.id;
       skipLocalSelection.current = id;
       setSelectedId(id);
       onObjectSelect?.(id);

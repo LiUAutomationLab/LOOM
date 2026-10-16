@@ -50,7 +50,7 @@ export function currentMtGraph(entries, sourcePath, activePath, graph, options =
     const angle = angleFor(index % 20, ringCount) + ring * 0.17;
     const radius = 190 + ring * 135;
     const size = node.kind === 'Module' || node.construction_name ? 42 : node.kind === 'Component' || node.kind === 'Product' ? 52 : 32;
-    nodes.push({ id: instanceId(node.element_id), kind: 'instance', label: node.display_name || node.symbol_path,
+    nodes.push({ id: instanceId(node.element_id), kind: 'instance', label: node.symbol_path?.replace(/^[^.]+\./, '') || node.display_name,
       subtitle: node.construction_name || node.mt_type || node.kind, position: { x: Math.cos(angle) * radius - size / 2,
         y: Math.sin(angle) * radius - size / 2 }, size, element: node });
     const parent = nearest(node.parent_element_id);
