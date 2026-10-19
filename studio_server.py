@@ -26,6 +26,7 @@ from studio_chat import chat_service
 from mt_reuse_match import match_line_group
 from mt_reuse_plan import apply_reuse, preview_reuse, undo_reuse
 from mt_duplicate_plan import preview_duplicate, preview_group_between
+from mt_profile_replace_plan import preview_profile_replacement
 
 ROOT = Path(__file__).resolve().parent
 
@@ -344,7 +345,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                    '/api/knowledge/index','/api/knowledge/match','/api/knowledge/graph',
                    '/api/chat/context', '/api/chat/history', '/api/chat/message',
                    '/api/reuse/preview', '/api/reuse/apply', '/api/reuse/undo',
-                   '/api/construction/preview', '/api/construction/group-between/preview'}
+                   '/api/construction/preview', '/api/construction/group-between/preview',
+                   '/api/profile-replacement/preview'}
         if route not in allowed:
             self.json_response({'error': 'Unknown endpoint'}, HTTPStatus.NOT_FOUND)
             return
@@ -363,6 +365,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                 result = preview_duplicate(self.library_root, knowledge_index(self.library_root), payload)
             elif route == '/api/construction/group-between/preview':
                 result = preview_group_between(self.library_root, knowledge_index(self.library_root), payload)
+            elif route == '/api/profile-replacement/preview':
+                result = preview_profile_replacement(self.library_root, knowledge_index(self.library_root), payload)
             elif route == '/api/knowledge/index':
                 result=knowledge_index(self.library_root).sync(payload.get('project'))
             elif route == '/api/knowledge/graph':

@@ -112,6 +112,18 @@ def trace_geometry_completion(index, context: dict, request: str):
         candidates = [row for row in candidates if row['support'] == strongest]
     candidates.sort(key=lambda row: (len(row['outside_selection']),
                                       len(row['missing_lines']) + len(row['missing_points']), row['lines']))
+    if not selected:
+        selection_status = 'empty'
+    elif not candidates:
+        selection_status = 'unmatched'
+    elif len(candidates) > 1:
+        selection_status = 'ambiguous'
+    elif candidates[0]['outside_selection']:
+        selection_status = 'mixed'
+    elif candidates[0]['missing_lines'] or candidates[0]['missing_points']:
+        selection_status = 'incomplete'
+    else:
+        selection_status = 'complete'
 
     # Producer inputs and authored expressions explain why each suggested object exists.
     recipe_methods = {item['id']: item for item in context['_recipe']['methods']}
@@ -148,6 +160,7 @@ def trace_geometry_completion(index, context: dict, request: str):
         'output_type': output['type'],
         'required_line_count': len(member_lines),
         'selected_symbols': selected,
+        'selection_status': selection_status,
         'inferred_points': sorted(inferred_points),
         'unsupported_symbols': unsupported,
         'disconnected_lines': disconnected,

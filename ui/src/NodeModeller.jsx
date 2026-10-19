@@ -574,6 +574,7 @@ function NodeModeller({
   selectedObjectId = null,
   focusRequest = null,
   onObjectSelect,
+  reviewSelectedObjectIds = [],
   modelEpoch = 0,
   editingLocked = false,
   extractionBlocked = false,
@@ -768,6 +769,7 @@ function NodeModeller({
       const objectNodes = recipe.objects.map((item, index) => ({
         id: item.id,
         type: 'recipe',
+        className: reviewSelectedObjectIds.includes(item.id) ? 'recipe-review-selected' : '',
         position: positioned(item.id, {
           x: layoutPositions[item.id]?.x ?? (item.origin === 'Goal' ? 780 : 80 + index % 3 * 245),
           y: layoutPositions[item.id]?.y ?? 70 + Math.floor(index / 3) * 145
@@ -843,7 +845,7 @@ function NodeModeller({
     });
     pendingPositionsRef.current = {};
     pendingSelectionRef.current = new Set();
-  }, [recipe, catalog, layoutKey, layoutState, setEdges, setNodes, definitionOnly]);
+  }, [recipe, catalog, layoutKey, layoutState, setEdges, setNodes, definitionOnly, reviewSelectedObjectIds]);
   const persistLayout = useCallback(async (positions, replace = false) => {
     const changed = Object.fromEntries(positions.map(item => [item.node_id, {
       x: item.x,

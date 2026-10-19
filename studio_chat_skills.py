@@ -81,10 +81,10 @@ SKILLS = {
         },
     },
     'trace_geometry_completion': {
-        'label': 'Geometry completion',
+        'label': 'Geometry review',
         'requires': ['inspect_model'],
         'produces': ['ProfileTopology', 'DependencyClosure', 'MissingGeometryCandidates'],
-        'description': 'Trace selected project points and lines backward through producers and compare existing loops with the requested library profile. Suggest missing existing objects; never edit MT source.',
+        'description': 'Review selected project points and lines against the requested library profile. Report whether the boundary is complete, incomplete, ambiguous, or unmatched; suggest existing missing objects without editing MT source.',
         'parameters': {
             'type': 'object',
             'properties': {'request': {'type': 'string', 'description': 'The requested library method and replacement intent'}},

@@ -94,7 +94,7 @@ function ClarificationEvidence({ result, selectedSymbols, geometryItems, onRemov
       <button className="icon-button" title={`Remove ${symbol} from selection`} onClick={() => onRemoveSymbol(symbol)}><X size={13} /></button>
     </li>)}</ol> : <p className="chat-hint">Click points or lines in 3D, Node, or the current-MT knowledge graph.</p>}
     <button className="button" disabled={!canSend || stale || !selected.length} onClick={onClarify}>
-      <Crosshair size={14} />{result.requested_operation === 'add' ? 'Review placement reference' : 'Find missing geometry'}
+      <Crosshair size={14} />{result.requested_operation === 'add' ? 'Review placement reference' : 'Review selected geometry'}
     </button>
     {result.selected && <details className="chat-match"><summary>References to {result.selected.display_name}</summary>
       {result.selected_consumers.length ? <ul>{result.selected_consumers.map((item, index) =>
@@ -105,25 +105,60 @@ function ClarificationEvidence({ result, selectedSymbols, geometryItems, onRemov
   </div>;
 }
 
-function CompletionEvidence({ result, onUseLoop, stale }) {
+function CompletionEvidence({ result, selectedSymbols, onUseLoop, onInsertDraft, onProfileFocus, payload, sourceHash, stale }) {
+  const [preview, setPreview] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const selectionKey = selectedSymbols.join('|');
+  useEffect(() => { setPreview(null); setError(''); onProfileFocus?.(null); }, [selectionKey, payload.source]);
+  const prepare = async () => {
+    setBusy(true); setError(''); setPreview(null);
+    try {
+      setPreview(await api('/api/profile-replacement/preview', { method: 'POST', body: JSON.stringify({
+        project: payload.project, source_path: payload.source_path, source: payload.source,
+        source_hash: result.source_hash, selected_symbols: selectedSymbols
+      }) }));
+    } catch (failure) { setError(failure.message); }
+    finally { setBusy(false); }
+  };
   return <div className="chat-methods chat-completion">
-    {result.candidates.map((candidate, index) => <article className="chat-match" key={candidate.lines.join(':')}>
-      <strong>Profile loop {index + 1}</strong>
+    {result.candidates.map((candidate, index) => {
+      const members = [...candidate.lines, ...candidate.points];
+      const allSelected = selectedSymbols.length === members.length && members.every(symbol => selectedSymbols.includes(symbol));
+      return <article className="chat-match" key={candidate.lines.join(':')}>
+      <strong>{result.selection_status === 'complete' ? 'Complete boundary' : `Profile loop ${index + 1}`}</strong>
       <span>{candidate.lines.length} lines · {candidate.points.length} points</span>
       <p>Selected here: {[...candidate.matched_lines, ...candidate.matched_points].map(value => value.replace('geometry.', '')).join(', ')}</p>
       {candidate.inferred_points.length > 0 && <p>Points from selected lines: {candidate.inferred_points.map(value => value.replace('geometry.', '')).join(', ')}</p>}
-      <p>Suggested lines: {candidate.missing_lines.length ? candidate.missing_lines.map(value => value.replace('geometry.', '')).join(', ') : 'none'}</p>
-      <p>Suggested points: {candidate.missing_points.length ? candidate.missing_points.map(value => value.replace('geometry.', '')).join(', ') : 'none'}</p>
+      {candidate.missing_lines.length > 0 && <p>Suggested lines: {candidate.missing_lines.map(value => value.replace('geometry.', '')).join(', ')}</p>}
+      {candidate.missing_points.length > 0 && <p>Suggested points: {candidate.missing_points.map(value => value.replace('geometry.', '')).join(', ')}</p>}
+      {!candidate.missing_lines.length && !candidate.missing_points.length && <p>No boundary members are missing.</p>}
       {candidate.outside_selection.length > 0 && <p>Outside this loop: {candidate.outside_selection.map(value => value.replace('geometry.', '')).join(', ')}</p>}
-      <details><summary>Producer dependencies</summary><ul>{[...candidate.missing_lines, ...candidate.missing_points].map(symbol =>
-        <li key={symbol}><code>{symbol}</code> ← {[...(result.dependencies[symbol]?.inputs || []), ...(result.dependencies[symbol]?.references || [])].join(', ') || 'No indexed inputs'}</li>)}</ul></details>
-      <button className="button" disabled={stale} onClick={() => onUseLoop(candidate)}>Use complete loop as selection</button>
-    </article>)}
+      {(candidate.missing_lines.length > 0 || candidate.missing_points.length > 0) && <details><summary>Producer dependencies</summary><ul>{[...candidate.missing_lines, ...candidate.missing_points].map(symbol =>
+        <li key={symbol}><code>{symbol}</code> ← {[...(result.dependencies[symbol]?.inputs || []), ...(result.dependencies[symbol]?.references || [])].join(', ') || 'No indexed inputs'}</li>)}</ul></details>}
+      {allSelected ? <div className="chat-completion-actions"><p className="chat-selection-confirmation" role="status">{members.length} loop members selected for review. MT source unchanged.</p>
+        <button className="button" disabled={stale || busy} onClick={prepare}>{busy ? 'Checking…' : 'Preview RectangleProfile2 replacement'}</button></div>
+        : <button className="button" disabled={stale} onClick={() => onUseLoop(candidate)}>Select all loop members</button>}
+    </article>; })}
+    {error && <p className="chat-error" role="alert">{error}</p>}
+    {preview && <section className="chat-profile-plan" aria-label="RectangleProfile2 replacement preview">
+      <strong>{preview.label} · {preview.plane} plane</strong>
+      <p>The 3D line geometry is unchanged in {preview.verification.parameter_cases.length} parameter cases. Four template corner points coincide with the preserved originals.</p>
+      <ol>{preview.steps.map((step, index) => <li key={step.id} onMouseEnter={() => onProfileFocus?.(step)} onMouseLeave={() => onProfileFocus?.(null)}>
+        <span>{index + 1}</span><div><strong>{step.title}</strong><small>{step.detail}</small></div>
+      </li>)}</ol>
+      <details><summary>Bindings and exact MT diff</summary><dl>{Object.entries(preview.bindings).map(([port, value]) =>
+        <React.Fragment key={port}><dt>{port}</dt><dd><code>{value}</code></dd></React.Fragment>)}</dl>
+        <pre>{preview.diff}</pre></details>
+      <p>Existing lines redirected: {Object.entries(preview.output_map).map(([old, replacement]) => `${old} → ${replacement}`).join('; ')}.</p>
+      <button className="button primary" disabled={stale || busy || preview.source_hash !== sourceHash}
+        onClick={() => { onProfileFocus?.(null); onInsertDraft?.(preview); }}>Add verified replacement to MT draft</button>
+    </section>}
     {result.candidate_count > result.candidates.length && <p className="chat-hint">Showing {result.candidates.length} of {result.candidate_count} possible loops.</p>}
   </div>;
 }
 
-function Evidence({ observation, question, selectedSymbols, geometryItems, onRemoveSymbol, onClearSymbols, onUseLoop, onClarify, canSend, onPreview, onLocateReuse, onInsertDraft, previewBusy, stale, payload }) {
+function Evidence({ observation, question, selectedSymbols, geometryItems, onRemoveSymbol, onClearSymbols, onUseLoop, onClarify, canSend, onPreview, onLocateReuse, onInsertDraft, onProfileFocus, previewBusy, sourceHash, stale, payload }) {
   const { skill, result } = observation;
   if (result.error) return <p className="chat-error">{result.error}</p>;
   if (skill === 'match_group') return <div className="chat-matches">
@@ -151,14 +186,15 @@ function Evidence({ observation, question, selectedSymbols, geometryItems, onRem
   if (skill === 'clarify_geometry') return <ClarificationEvidence result={result} selectedSymbols={selectedSymbols}
     geometryItems={geometryItems} onRemoveSymbol={onRemoveSymbol} onClearSymbols={onClearSymbols} canSend={canSend} stale={stale}
     onClarify={() => onClarify(question, result.requested_operation === 'replace_existing' ? 'complete' : 'clarify')} />;
-  if (skill === 'trace_geometry_completion') return <CompletionEvidence result={result} onUseLoop={onUseLoop} stale={stale} />;
+  if (skill === 'trace_geometry_completion') return <CompletionEvidence result={result} selectedSymbols={selectedSymbols} onUseLoop={onUseLoop}
+    onInsertDraft={onInsertDraft} onProfileFocus={onProfileFocus} payload={payload} sourceHash={sourceHash} stale={stale} />;
   return <details className="chat-raw"><summary>Model objects and connections{result.truncated ? ' (limited view)' : ''}</summary>
     <pre>{JSON.stringify({ objects: result.objects, parameters: result.parameters, connections: result.connections }, null, 2)}</pre>
   </details>;
 }
 
 export default function ChatPanel({ visible, compact = false, sourcePath, source, selectedSymbol, blocked, onShowObject,
-  onSelectSymbol, geometryItems = [], reusePlan, onReusePlan, onReuseStep, onReuseApplied, onReuseUndone, onLocateReuse, onInsertDraft }) {
+  onSelectSymbol, onGeometrySelectionChange, geometryItems = [], reusePlan, onReusePlan, onReuseStep, onReuseApplied, onReuseUndone, onLocateReuse, onInsertDraft, onProfileFocus }) {
   const fileProject = sourcePath.startsWith('User Library/') ? sourcePath.split('/')[1] : '';
   const [status, setStatus] = useState(null), [project, setProject] = useState(fileProject);
   const [context, setContext] = useState(null), [template, setTemplate] = useState('');
@@ -168,6 +204,8 @@ export default function ChatPanel({ visible, compact = false, sourcePath, source
   const [error, setError] = useState(''), [contextError, setContextError] = useState('');
   const [outputType, setOutputType] = useState('Line');
   const [selectedSymbols, setSelectedSymbols] = useState([]);
+  const [selectionActive, setSelectionActive] = useState(false);
+  useEffect(() => { onGeometrySelectionChange?.(selectionActive ? selectedSymbols : []); }, [selectionActive, selectedSymbols, onGeometrySelectionChange]);
   const [contextOpen, setContextOpen] = useState(false);
   const [planBusy, setPlanBusy] = useState(false), [planError, setPlanError] = useState('');
   const [selectedStep, setSelectedStep] = useState(null);
@@ -186,7 +224,7 @@ export default function ChatPanel({ visible, compact = false, sourcePath, source
   }, [fileProject]);
   useEffect(() => {
     setTemplate(''); setContext(null); setContextError(''); setError('');
-    setSelectedSymbols([]);
+    setSelectedSymbols([]); setSelectionActive(false);
     setUndoReceipt(null);
     setRefreshAfterSave('');
     setTurns([]); setThreads([]); setThreadId(null);
@@ -204,13 +242,14 @@ export default function ChatPanel({ visible, compact = false, sourcePath, source
     return () => controller.abort();
   }, [project, sourcePath, enabled, storageKey]);
   const hasGeometrySelectionRequest = turns.at(-1)?.observations?.some(item =>
-    ['clarify_geometry', 'trace_geometry_completion'].includes(item.skill));
+    ['clarify_geometry', 'trace_geometry_completion'].includes(item.skill) && !item.result?.error);
+  useEffect(() => { setSelectionActive(false); setSelectedSymbols([]); }, [source]);
   useEffect(() => {
-    if (!hasGeometrySelectionRequest || !selectedSymbol?.startsWith('geometry.')) return;
+    if (!selectionActive || !selectedSymbol?.startsWith('geometry.')) return;
     if (geometryItems.some(item => item.symbol === selectedSymbol)) {
       setSelectedSymbols(current => current.includes(selectedSymbol) ? current : [...current, selectedSymbol]);
     }
-  }, [selectedSymbol, hasGeometrySelectionRequest, storageKey, geometryItems]);
+  }, [selectedSymbol, selectionActive, storageKey, geometryItems]);
   useEffect(() => {
     if (!visible || !enabled || !status?.graph_available || blocked) return;
     const controller = new AbortController();
@@ -239,6 +278,10 @@ export default function ChatPanel({ visible, compact = false, sourcePath, source
       setThreadId(value.thread_id); sessionStorage.setItem(storageKey, value.thread_id);
       setTurns(current => [...current, { question: message, ...value }]);
       setThreads(current => current.some(item => item.thread_id === value.thread_id) ? current : [{ thread_id: value.thread_id, title: message }, ...current]);
+      const reviewRequested = value.observations?.some(item =>
+        ['clarify_geometry', 'trace_geometry_completion'].includes(item.skill) && !item.result?.error);
+      setSelectionActive(Boolean(reviewRequested));
+      if (!reviewRequested) setSelectedSymbols([]);
     } catch (failure) {
       if (scopeRef.current === requestScope) { setError(failure.message); setText(message); }
     } finally { setPending(false); }
@@ -284,7 +327,7 @@ export default function ChatPanel({ visible, compact = false, sourcePath, source
   };
   const planStale = Boolean(reusePlan && (reusePlan.source_hash !== context?.source_hash || reusePlan.source_set_hash !== context?.source_set_hash));
   const chooseThread = async id => {
-    setSelectedSymbols([]);
+    setSelectedSymbols([]); setSelectionActive(false); onSelectSymbol?.(null);
     setError('');
     if (!id) { setThreadId(null); setTurns([]); sessionStorage.removeItem(storageKey); return; }
     setPending(true);
@@ -294,11 +337,19 @@ export default function ChatPanel({ visible, compact = false, sourcePath, source
     } catch (failure) { setError(failure.message); }
     finally { setPending(false); }
   };
+  const endGeometrySelection = () => {
+    setSelectionActive(false); setSelectedSymbols([]);
+    onSelectSymbol?.(null); onProfileFocus?.(null);
+  };
+  const insertDraft = plan => { endGeometrySelection(); onInsertDraft?.(plan); };
   return <section className={`mt-chat ${compact ? 'compact' : ''}`} style={visible ? undefined : { display: 'none' }} aria-label="MT project chat">
     <section className="chat-conversation">
       <header className="chat-heading"><MessageSquare size={19} /><div><h2>{compact ? 'Assistant' : 'Project assistant'}</h2><p>{status?.model_configured ? status.model : 'Library tools'}{compact ? '' : ' · Read-only'}</p></div>
         <select aria-label="Conversation" value={threadId || ''} disabled={pending || restoring} onChange={event => chooseThread(event.target.value)}><option value="">{compact ? 'New' : 'New conversation'}</option>{threads.map(item => <option key={item.thread_id} value={item.thread_id}>{item.title?.slice(0, 60) || 'Conversation'}</option>)}</select>
         <button className="icon-button" title="New conversation" disabled={pending || restoring} onClick={() => chooseThread('')}><Plus size={16} /></button>
+        {selectionActive ? <button className="icon-button" title="Finish geometry selection" onClick={endGeometrySelection}><X size={16} /></button>
+          : hasGeometrySelectionRequest && turns.at(-1)?.context?.source_hash === context?.source_hash
+            ? <button className="icon-button" title="Resume geometry selection" onClick={() => setSelectionActive(true)}><Crosshair size={16} /></button> : null}
         {compact && <button className="icon-button" title="Chat context and tools" aria-expanded={contextOpen} onClick={() => setContextOpen(value => !value)}><Settings2 size={16} /></button>}
       </header>
       <div ref={messagesRef} className="chat-messages" role="log" aria-label="Conversation messages">
@@ -322,8 +373,9 @@ export default function ChatPanel({ visible, compact = false, sourcePath, source
                       ...members.filter(symbol => !current.includes(symbol))];
                   })}
                   onClarify={(question, action) => send(question, action, true)} canSend={canSend}
-                  stale={stale} payload={payload} onPreview={previewReuse} onLocateReuse={onLocateReuse}
-                  onInsertDraft={onInsertDraft} previewBusy={planBusy} />)}
+                  stale={stale} payload={payload} sourceHash={context?.source_hash} onPreview={previewReuse} onLocateReuse={onLocateReuse}
+                  onProfileFocus={onProfileFocus}
+                  onInsertDraft={insertDraft} previewBusy={planBusy} />)}
             </article></div>;
         })}
         {pending && <p className="chat-progress" role="status">Checking the project…</p>}

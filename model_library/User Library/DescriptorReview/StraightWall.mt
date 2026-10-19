@@ -91,23 +91,18 @@ MT StraightWall {
     object Point t1 { frame world; origin Derived; state Resolved; }
     object Point t2 { frame world; origin Derived; state Resolved; }
     object Point t3 { frame world; origin Derived; state Resolved; }
-
-    object Line bottom01 { origin Derived; state Resolved; }
     object Line bottom12 { origin Derived; state Resolved; }
     object Line bottom23 { origin Derived; state Resolved; }
     object Line bottom30 { origin Derived; state Resolved; }
-    object Line top01 { origin Derived; state Resolved; }
     object Line top12 { origin Derived; state Resolved; }
     object Line top23 { origin Derived; state Resolved; }
     object Line top30 { origin Derived; state Resolved; }
-    object Line vertical0 { origin Derived; state Resolved; }
-    object Line vertical1 { origin Derived; state Resolved; }
     object Line vertical2 { origin Derived; state Resolved; }
     object Line vertical3 { origin Derived; state Resolved; }
 
     object GeometricAssembly wallSkeleton {
       owner wall; frame world; origin Derived; state Resolved;
-      members [bottom01, bottom12, bottom23, bottom30, top01, top12, top23, top30, vertical0, vertical1, vertical2, vertical3];
+      members [geometry.rectangleProfile_reuse_1.bottomEdge, bottom12, bottom23, bottom30, geometry.rectangleProfile_reuse_1.topEdge, top12, top23, top30, geometry.rectangleProfile_reuse_1.leftEdge, geometry.rectangleProfile_reuse_1.rightEdge, vertical2, vertical3];
     }
     object GeometricAssembly wallAssembly {
       owner wall; frame world; origin Provided; state Resolved;
@@ -171,10 +166,6 @@ MT StraightWall {
     t3M.dy = geometry.body.direction[1] * geometry.body.depth;
     t3M.dz = geometry.body.direction[2] * geometry.body.depth;
 
-    module Geometry.Curves.TwoPointLine bottom01M = geometry.bottom01;
-    bottom01M.startPoint = geometry.b0;
-    bottom01M.endPoint = geometry.b1;
-
     module Geometry.Curves.TwoPointLine bottom12M = geometry.bottom12;
     bottom12M.startPoint = geometry.b1;
     bottom12M.endPoint = geometry.b2;
@@ -186,10 +177,6 @@ MT StraightWall {
     module Geometry.Curves.TwoPointLine bottom30M = geometry.bottom30;
     bottom30M.startPoint = geometry.b3;
     bottom30M.endPoint = geometry.b0;
-
-    module Geometry.Curves.TwoPointLine top01M = geometry.top01;
-    top01M.startPoint = geometry.t0;
-    top01M.endPoint = geometry.t1;
 
     module Geometry.Curves.TwoPointLine top12M = geometry.top12;
     top12M.startPoint = geometry.t1;
@@ -203,14 +190,6 @@ MT StraightWall {
     top30M.startPoint = geometry.t3;
     top30M.endPoint = geometry.t0;
 
-    module Geometry.Curves.TwoPointLine vertical0M = geometry.vertical0;
-    vertical0M.startPoint = geometry.b0;
-    vertical0M.endPoint = geometry.t0;
-
-    module Geometry.Curves.TwoPointLine vertical1M = geometry.vertical1;
-    vertical1M.startPoint = geometry.b1;
-    vertical1M.endPoint = geometry.t1;
-
     module Geometry.Curves.TwoPointLine vertical2M = geometry.vertical2;
     vertical2M.startPoint = geometry.b2;
     vertical2M.endPoint = geometry.t2;
@@ -220,12 +199,27 @@ MT StraightWall {
     vertical3M.endPoint = geometry.t3;
 
 
+
+    module Geometry.Profiles.RectangleProfile2 rectangleProfile_reuse_1 {
+      label "rectangleProfile_reuse_1";
+      plane = "XZ";
+      lx = (configuration.profileCenterX + geometry.footprint.xSize / 2) - (configuration.profileCenterX - geometry.footprint.xSize / 2);
+      ly = 0 m;
+      lz = ((0 m) + (geometry.body.direction[2] * geometry.body.depth)) - (0 m);
+      ox = configuration.profileCenterX - geometry.footprint.xSize / 2;
+      oy = configuration.profileCenterY - geometry.footprint.ySize / 2;
+      oz = 0 m;
+      cx = 0.5;
+      cy = 0.5;
+      cz = 0.5;
+    };
   }
 
 
 
 
   annotation {
+
     diagram {
       canvas width 1100 height 640;
       place footprint x 100 y 140;
@@ -233,6 +227,12 @@ MT StraightWall {
       place body x 430 y 140;
       place wallSkeleton x 760 y 140;
       place wallAssembly x 760 y 440;
+
+      place wall_body x 430 y 140;
+      place wall_footprint x 100 y 140;
+      place wall_reference_line x 100 y 440;
+      place wall_wall_assembly x 760 y 440;
+      place wall_wall_skeleton x 760 y 140;
     }
     preferredView diagram;
   }

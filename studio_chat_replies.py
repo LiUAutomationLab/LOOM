@@ -157,25 +157,38 @@ def format_observations(observations):
     for item in reversed(observations):
         if item['skill'] == 'trace_geometry_completion' and 'error' not in item['result']:
             result = item['result']
-            if not result['selected_symbols']:
+            status = result['selection_status']
+            if status == 'empty':
                 return ('Select one or more existing lines or points in 3D, the node modeller, or the '
-                        'current-MT knowledge graph to trace a possible profile. No MT file was changed.')
-            if not result['candidates']:
+                        'current-MT knowledge graph to review a possible profile. No MT file was changed.')
+            if status == 'unmatched':
                 return (f'No existing {result["required_line_count"]}-edge closed loop could be linked to '
-                        'the selected geometry. Select an edge or corner point of the profile you mean. '
+                        'the selected geometry. Select another boundary edge or corner point; this does not '
+                        'rule out constructing new geometry. '
                         'No MT file was changed.')
             count = result['candidate_count']
-            outside = result['candidates'][0]['outside_selection']
-            outside_text = (f' {", ".join(outside)} is outside that loop and would be removed from the '
-                            'selection only if you choose it.' if len(outside) == 1 else
-                            f' {", ".join(outside)} are outside that loop and would be removed from the '
-                            'selection only if you choose it.' if outside else '')
-            return (f'The project graph contains {count} strongest {result["required_line_count"]}-edge '
-                    f'loop candidate{"s" if count != 1 else ""} supported by your selection. The cards show '
-                    'which points and lines are already covered, what is missing, and their authored '
-                    f'dependencies.{outside_text} These are topological candidates only; planarity, right '
-                    'angles, dimensions, and consumers are not verified. Choose a loop to complete your '
-                    'selection before planning any replacement. No MT file was changed.')
+            caution = (' This checks topology only; planarity, right angles, dimensions, consumers, and the '
+                       'replacement itself have not been verified. No MT file was changed.')
+            if status == 'complete':
+                return (f'Your selection already defines a complete {result["required_line_count"]}-edge closed '
+                        f'boundary. All corner points are selected or traced from the selected lines; no existing '
+                        f'points or lines are missing. {result["method"]} is a possible profile method, not yet '
+                        'a verified replacement.' + caution)
+            if status == 'ambiguous':
+                return (f'Your selection fits {count} equally supported {result["required_line_count"]}-edge '
+                        'boundaries. Choose the intended loop; the cards show what each one includes or still '
+                        'needs.' + caution)
+            candidate = result['candidates'][0]
+            missing = [*candidate['missing_lines'], *candidate['missing_points']]
+            missing_text = f' Existing members missing from the selection: {", ".join(missing)}.' if missing else ''
+            if status == 'mixed':
+                outside = candidate['outside_selection']
+                return (f'Part of your selection traces a {result["required_line_count"]}-edge boundary, but '
+                        f'{", ".join(outside)} is outside that loop.{missing_text} Choosing the loop would '
+                        'remove outside objects from the selection only.' + caution)
+            return (f'Your selection traces one incomplete {result["required_line_count"]}-edge boundary.'
+                    f'{missing_text} Points at selected line endpoints are already accounted for. Review the '
+                    'suggested members before choosing the loop.' + caution)
     for item in reversed(observations):
         if item['skill'] == 'clarify_geometry' and 'error' not in item['result']:
             return _clarification_reply(item['result'])

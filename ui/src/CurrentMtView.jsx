@@ -19,7 +19,7 @@ function PortNode({ data }) {
 
 const nodeTypes = { instance: GraphNode, port: PortNode };
 
-export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSelectSymbol, reusePlan, planFocus }) {
+export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSelectSymbol, reviewSelectedSymbols = [], reusePlan, planFocus }) {
   const [activePath, setActivePath] = useState(sourcePath), [mode, setMode] = useState('detail');
   const [graph, setGraph] = useState(null), [loading, setLoading] = useState(false), [error, setError] = useState('');
   const [search, setSearch] = useState(''), [kind, setKind] = useState('all');
@@ -53,7 +53,7 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSel
     { kind, limit: graph?.nodes.length || 0 }), [entries, sourcePath, activePath, graph, kind]);
   const activePlan = reusePlan?.source_path === activePath ? reusePlan : null;
   const planSymbols = new Set(activePlan?.steps.flatMap(step => step.symbols) || []);
-  const focusSymbols = new Set(activePlan && planFocus?.symbols || []);
+  const focusSymbols = new Set(planFocus?.symbols || []);
   const planPins = activePlan ? model.nodes.filter(node => node.kind === 'instance' && planSymbols.has(node.element.symbol_path)).map(node => node.id) : [];
   const exploration = useMemo(() => mtExploration(model, activePath,
     { pages, expanded, pinned: [...pinned, ...planPins], hidden, direction, showAllLinks: showAllLinks || Boolean(activePlan), selected,
@@ -146,6 +146,7 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSel
   }, [revealId, mode, exploration]);
 
   const drawing = useMemo(() => {
+    const reviewSymbols = new Set(reviewSelectedSymbols);
     const nodes = displayed.map(node => {
       const size = node.size || 38, place = positions[node.id] || node.position;
       const position = mode === 'overview' ? place : { x: place.x - size / 2, y: place.y - size / 2 };
@@ -153,7 +154,7 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSel
         initialWidth: size, initialHeight: size, style: { width: size, height: size },
         handles: [{ type: 'target', position: Position.Top, x: size / 2, y: 0, width: 1, height: 1 },
           { type: 'source', position: Position.Bottom, x: size / 2, y: size, width: 1, height: 1 }],
-        className: `kg-current-node kg-current-${node.kind}${selected === node.id ? ' kg-current-selected' : ''}${node.kind === 'instance' && node.element.construction_name ? ' kg-current-method' : ''}${node.element && focusSymbols.has(node.element.symbol_path) ? ` kg-plan-affected plan-${planFocus.effect}` : ''}`,
+        className: `kg-current-node kg-current-${node.kind}${selected === node.id ? ' kg-current-selected' : ''}${node.element && reviewSymbols.has(node.element.symbol_path) ? ' kg-review-selected' : ''}${node.kind === 'instance' && node.element.construction_name ? ' kg-current-method' : ''}${node.element && focusSymbols.has(node.element.symbol_path) ? ` kg-plan-affected plan-${planFocus.effect}` : ''}`,
         data: node, ariaLabel: `${node.kind === 'section' ? 'MT section' : node.kind === 'instance' ? node.element.kind : node.kind} ${node.label}` };
     });
     const edges = displayedEdges.map(edge => ({ ...edge, type: edge.kind === 'dependency' ? 'default' : 'smoothstep',
@@ -210,7 +211,7 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSel
       }
     }
     return { nodes, edges };
-  }, [displayed, displayedEdges, positions, mode, selected, selectedNode, entries, zoom, activePlan, planFocus]);
+  }, [displayed, displayedEdges, positions, mode, selected, selectedNode, entries, zoom, activePlan, planFocus, reviewSelectedSymbols]);
 
   return <>
     <div className="kg-atlas-filters kg-current-filters">
@@ -233,7 +234,7 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSel
     {matches.length > 0 && <div className="kg-results kg-current-results" aria-label="Matching MT instances">{matches.map(node =>
       <button key={node.id} onClick={() => reveal(node.id)}>{node.label}<small>{node.element.construction_name || node.element.kind}</small></button>)}</div>}
     <div className={`kg-stage kg-current-stage kg-explore-stage${selectedNode || selectedEdge ? ' has-inspector' : ''}`}>
-      {activePlan && planFocus && <div className={`kg-plan-status plan-${planFocus.effect}`} role="status">{planFocus.title}</div>}
+      {planFocus && <div className={`kg-plan-status plan-${planFocus.effect}`} role="status">{planFocus.title}</div>}
       <div ref={canvas} style={{ '--kg-label-scale': mode === 'detail' ? 1 / zoom : 1 }} className={`kg-canvas kg-current-canvas${mode === 'overview' ? ' kg-current-overview' : ` kg-current-explore kg-current-zoom-${zoom < 0.72 ? 'overview' : zoom < 1.25 ? 'context' : 'detail'}`}`}>
         {error ? <p className="kg-message" role="alert">{error}</p>
           : !drawing.nodes.length ? <p className="kg-message">Select an MT file to explore it.</p>

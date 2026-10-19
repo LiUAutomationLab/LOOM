@@ -360,7 +360,7 @@ function GroupUseMatrix({ data, group, onSelect }) {
   </div>;
 }
 
-export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSymbol, reusePlan, planFocus }) {
+export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSymbol, reviewSelectedSymbols = [], reusePlan, planFocus }) {
   const flowRef = useRef(null), canvasRef = useRef(null), networkDragRef = useRef(null);
   const [entries, setEntries] = useState([]), [projects, setProjects] = useState([]), [libraryLinks, setLibraryLinks] = useState([]);
   const [selectedPath, setSelectedPath] = useState(sourcePath), [view, setView] = useState('atlas');
@@ -555,7 +555,7 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
           <option value="">All output types</option>{fullNetwork.nodes.filter(node => node.kind === 'type').map(node => <option key={node.id} value={node.label}>{node.label} ({node.count})</option>)}
         </select>}</>}
       </div>}
-      {view === 'atlas' && scope === 'current' ? <CurrentMtView entries={entries} sourcePath={sourcePath} onOpenSource={onOpenSource} onSelectSymbol={onSelectSymbol} reusePlan={reusePlan} planFocus={planFocus} /> : <>
+      {view === 'atlas' && scope === 'current' ? <CurrentMtView entries={entries} sourcePath={sourcePath} onOpenSource={onOpenSource} onSelectSymbol={onSelectSymbol} reviewSelectedSymbols={reviewSelectedSymbols} reusePlan={reusePlan} planFocus={planFocus} /> : <>
       {view === 'class' && <div className="kg-controls">
         <label className="kg-search kg-node-search"><Search size={15} /><input aria-label="Find graph node" placeholder="Find node" value={nodeSearch} onChange={event => setNodeSearch(event.target.value)} /></label>
         <label>Relationship<select aria-label="Filter relationship" value={relation} onChange={event => { setRelation(event.target.value); setSelectedEdge(null); }}>

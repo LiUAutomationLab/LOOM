@@ -15,6 +15,8 @@ from langchain_core.messages import AIMessage, ToolMessage
 
 from mt_knowledge import KnowledgeIndex
 from mt_duplicate_plan import preview_duplicate
+from mt_profile_replace_plan import preview_profile_replacement
+from mt_source_document import content_hash, read_source
 from studio_chat import ChatService, ModelConfig
 from studio_server import StudioHandler
 
@@ -52,6 +54,8 @@ class ChatTests(unittest.TestCase):
         self.root = Path(self.temp.name) / 'model_library'
         shutil.copytree(LIBRARY, self.root)
         shutil.copy2(Path(__file__).parent / 'fixtures' / 'RibFrameRectangles.unreused.mt', self.root / MODEL)
+        shutil.copy2(Path(__file__).parent / 'fixtures' / 'StraightWall.unreplaced.mt',
+                     self.root / 'User Library/DescriptorReview/StraightWall.mt')
         self.index = KnowledgeIndex(self.root)
         self.chat = ChatService(self.root, index=self.index, model_factory=lambda: None)
         self.assertEqual(self.chat.memory_path.name, 'chat.db')
@@ -220,6 +224,7 @@ class ChatTests(unittest.TestCase):
                          ['inspect_model', 'trace_geometry_completion'])
         evidence = result['observations'][-1]['result']
         self.assertEqual(evidence['required_line_count'], 4)
+        self.assertEqual(evidence['selection_status'], 'ambiguous')
         self.assertEqual(evidence['candidate_count'], 2)
         self.assertEqual(evidence['inferred_points'], ['geometry.b0', 'geometry.b1'])
         bottom = next(item for item in evidence['candidates'] if 'geometry.bottom12' in item['lines'])
@@ -229,14 +234,30 @@ class ChatTests(unittest.TestCase):
         self.assertIn('configuration.profileCenterX', evidence['dependencies']['geometry.b2']['references'])
         self.assertEqual(evidence['dependencies']['geometry.bottom12']['inputs'],
                          ['geometry.b1', 'geometry.b2'])
-        self.assertIn('Choose a loop', result['reply'])
+        self.assertIn('Choose the intended loop', result['reply'])
 
         narrowed = self.chat.send({**payload, 'selected_symbols': ['geometry.bottom01', 'geometry.bottom12']})
         self.assertEqual(narrowed['observations'][-1]['result']['candidate_count'], 1)
+        self.assertEqual(narrowed['observations'][-1]['result']['selection_status'], 'incomplete')
+        self.assertIn('incomplete', narrowed['reply'])
+        complete_lines = ['geometry.bottom01', 'geometry.bottom12',
+                          'geometry.bottom23', 'geometry.bottom30']
+        complete = self.chat.send({**payload, 'selected_symbols': complete_lines})
+        complete_evidence = complete['observations'][-1]['result']
+        self.assertEqual(complete_evidence['selection_status'], 'complete')
+        self.assertEqual(complete_evidence['candidate_count'], 1)
+        self.assertEqual(complete_evidence['candidates'][0]['missing_lines'], [])
+        self.assertEqual(complete_evidence['candidates'][0]['missing_points'], [])
+        self.assertEqual(complete_evidence['candidates'][0]['outside_selection'], [])
+        self.assertIn('no existing points or lines are missing', complete['reply'])
+        complete_with_points = self.chat.send({**payload, 'selected_symbols': [
+            *complete_lines, *complete_evidence['candidates'][0]['points']]})
+        self.assertEqual(complete_with_points['observations'][-1]['result']['selection_status'], 'complete')
         partial = self.chat.send({**payload, 'selected_symbols': [
             'geometry.vertical1', 'geometry.top01', 'geometry.vertical0', 'geometry.referenceLine']})
         partial_evidence = partial['observations'][-1]['result']
         self.assertEqual(partial_evidence['candidate_count'], 1)
+        self.assertEqual(partial_evidence['selection_status'], 'mixed')
         loop = partial_evidence['candidates'][0]
         self.assertEqual(loop['matched_lines'],
                          ['geometry.top01', 'geometry.vertical0', 'geometry.vertical1'])
@@ -249,8 +270,41 @@ class ChatTests(unittest.TestCase):
         self.assertIn('outside that loop', partial['reply'])
         unrelated = self.chat.send({**payload, 'selected_symbols': ['geometry.referenceLine']})
         self.assertEqual(unrelated['observations'][-1]['result']['candidate_count'], 0)
+        self.assertEqual(unrelated['observations'][-1]['result']['selection_status'], 'unmatched')
         self.assertIn('No existing', unrelated['reply'])
         self.assertEqual(before, self.hashes())
+
+    def test_rectangle_replacement_preview_is_parametric_and_read_only(self):
+        path = 'User Library/DescriptorReview/StraightWall.mt'
+        source = read_source(self.root / path)
+        selected = ['geometry.' + name for name in
+                    ('bottom01', 'top01', 'vertical0', 'vertical1', 'b0', 'b1', 't0', 't1')]
+        payload = {'project': 'DescriptorReview', 'source_path': path, 'source': source,
+                   'source_hash': content_hash(source), 'selected_symbols': selected}
+        before = self.hashes()
+        plan = preview_profile_replacement(self.root, self.index, payload)
+        self.assertEqual(plan['plane'], 'XZ')
+        self.assertEqual(len(plan['removed_symbols']), 4)
+        self.assertEqual(len(plan['preserved_symbols']), 4)
+        self.assertEqual(plan['output_map']['geometry.top01'],
+                         'geometry.rectangleProfile_reuse_1.topEdge')
+        self.assertIn('configuration.profileCenterX', plan['bindings']['lx'])
+        self.assertIn('geometry.body.depth', plan['bindings']['lz'])
+        self.assertEqual(len(plan['verification']['parameter_cases']), 7)
+        self.assertIn('module Geometry.Profiles.RectangleProfile2 rectangleProfile_reuse_1', plan['diff'])
+        self.assertNotIn('object Line bottom01', plan['proposed_source'])
+        bottom = ['geometry.' + name for name in
+                  ('bottom01', 'bottom12', 'bottom23', 'bottom30', 'b0', 'b1', 'b2', 'b3')]
+        bottom_plan = preview_profile_replacement(self.root, self.index,
+                                                  {**payload, 'selected_symbols': bottom})
+        self.assertEqual(bottom_plan['plane'], 'XY')
+        self.assertTrue(bottom_plan['verification']['wireframe_equal'])
+        self.assertEqual(before, self.hashes())
+        with self.assertRaisesRegex(ValueError, 'changed'):
+            preview_profile_replacement(self.root, self.index, {**payload, 'source_hash': 'old'})
+        with self.assertRaisesRegex(ValueError, 'Select all'):
+            preview_profile_replacement(self.root, self.index,
+                                        {**payload, 'selected_symbols': selected[:-1]})
 
     def test_failed_group_match_does_not_ask_model_to_invent_a_replacement(self):
         model = ScriptedSupervisor()

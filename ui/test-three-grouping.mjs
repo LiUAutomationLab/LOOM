@@ -25,7 +25,7 @@ test('3D Ctrl-click creates a reusable group in the project library', async () =
   fs.cpSync(path.join(repo, 'model_library'), library, { recursive: true });
   const project = path.join(library, 'User Library', 'SelectionDemo');
   fs.mkdirSync(path.join(project, 'library'), { recursive: true });
-  const original = fs.readFileSync(path.join(library, 'Standard Library', 'Geometry', '09Examples', '01PointAndLine', 'PointLineExample.mt'), 'utf8');
+  const original = fs.readFileSync(path.join(library, 'User Library', 'Examples', 'Geometry', '01PointAndLine', 'PointLineExample.mt'), 'utf8');
   fs.writeFileSync(path.join(project, 'SelectionDemo.mt'), original.replace('MT PointLineExample', 'MT SelectionDemo'), 'utf8');
   const port = await freePort();
   const server = spawn(python, [path.join(repo, 'studio_server.py'), '--port', String(port), '--library-root', library,

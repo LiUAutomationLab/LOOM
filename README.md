@@ -98,7 +98,7 @@ runs the bounded LangGraph supervisor; and `studio_chat_skills.py` declares and
 executes the read-only library skills. Server routes delegate to the chat
 service. The six skills are **Model inspector**, **Method finder**,
 **Group matcher**, **Construction check**, **Geometry selection**, and
-**Geometry completion**. Each method/match request first requires
+**Geometry review**. Each method/match request first requires
 inspection. The method finder works backwards from an output type to candidate
 contracts and one further level of geometry input prerequisites; it does not
 claim to produce a complete executable plan.
@@ -168,11 +168,21 @@ tool results into user-facing text. Skill contracts and execution live in
 database filename migration.
 
 An ambiguous replacement request uses Geometry selection instead of the
-reusable-group matcher. Select an existing MT element in 3D, the node modeller,
-or the current-MT knowledge graph, then use that selection in chat. This shows
-the element's MT symbol and indexed consumers; it does not plan or apply a
-replacement. The assistant asks whether to add a new method instance or replace
-the selected element before any edit workflow begins.
+reusable-group matcher. Select existing MT elements in 3D, the node modeller,
+or the current-MT knowledge graph, then review the selection in chat. For a
+`RectangleProfile2` request, a four-edge loop can be completed from indexed
+point/line connections. **Select all loop members** only changes the review
+selection. **Preview RectangleProfile2 replacement** then checks an axis-aligned
+rectangle, traces parametric point-producer expressions, rewrites only supported
+line declarations and assembly members in memory, compiles the result, and
+compares the wireframe across editable parameter probes. The staged preview
+includes exact MT changes and highlights affected geometry on hover. **Add
+verified replacement to MT draft** updates the editor, node modeller, and 3D
+preview; the MT file is not saved until the user uses Save. Unsupported shapes
+or references must be edited directly in MT source. Geometry review selection
+ends when the draft is added or the MT source changes; it can also be ended
+manually from the chat header. Ordinary 3D selection remains available without
+adding objects to an old chat review.
 
 For the first acceptance example, open `DescriptorReview/RibFrameRectangles`,
 open **Chat** in the right dock, choose `ds` (or allow its existing instance to identify it), and
