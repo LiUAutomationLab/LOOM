@@ -12,6 +12,12 @@ MT SplineCurve {
     input Plane endTangencyPlane cardinality [0, 1];
     value Real startTangencyStrength optional;
     value Real endTangencyStrength optional;
+    value Real startTangentX optional;
+    value Real startTangentY optional;
+    value Real startTangentZ optional;
+    value Real endTangentX optional;
+    value Real endTangentY optional;
+    value Real endTangentZ optional;
     value SplineType splineType source configuration.splineType;
     value Boolean closed source configuration.closed;
     output SplineCurve spline;
@@ -44,8 +50,14 @@ MT SplineCurve {
       );
       startTangencyPlane = splineInput.contract.startTangencyPlane;
       startTangencyStrength = splineInput.contract.startTangencyStrength;
+      startTangentX = splineInput.contract.startTangentX;
+      startTangentY = splineInput.contract.startTangentY;
+      startTangentZ = splineInput.contract.startTangentZ;
       endTangencyPlane = splineInput.contract.endTangencyPlane;
       endTangencyStrength = splineInput.contract.endTangencyStrength;
+      endTangentX = splineInput.contract.endTangentX;
+      endTangentY = splineInput.contract.endTangentY;
+      endTangentZ = splineInput.contract.endTangentZ;
       splineType = configuration.splineType;
       closed = configuration.closed;
     }

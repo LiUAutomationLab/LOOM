@@ -185,6 +185,8 @@ def evaluate_point_line_recipe(
     visiting_lines: set[str] = set()
     resolved_planes: dict[str, tuple[list[float], list[float]]] = {}
     visiting_planes: set[str] = set()
+    resolved_curves: list[dict[str, Any]] = []
+    represented_profiles: set[str] = set()
     line_endpoints: dict[str, str] = {}
     for instance in recipe.get("methods", []):
         if method_operation(catalog_methods.get(instance.get("method_id"), {})) == "lineEndpoint":
@@ -347,6 +349,57 @@ def evaluate_point_line_recipe(
         resolved[identifier] = values
         return values
 
+    def preview_spline(instance: dict) -> bool:
+        endpoints = instance.get('inputs', {}).get('points', [])
+        tangent_ports = tuple(f'{end}Tangent{axis}' for end in ('start', 'end') for axis in 'XYZ')
+        strengths = ('startTangencyStrength', 'endTangencyStrength')
+        if len(endpoints) != 2 or any(port not in instance.get('values', {}) for port in tangent_ports + strengths):
+            return False
+        start, end = (point(identifier) for identifier in endpoints)
+        chord = math.dist(start, end)
+        if chord <= 1e-10:
+            raise EvaluationError(f"{instance['id']}: spline endpoints coincide")
+        tangents = []
+        for side in ('start', 'end'):
+            direction = [port_value(instance, f'{side}Tangent{axis}', 'scalar') for axis in 'XYZ']
+            magnitude = math.sqrt(sum(value * value for value in direction))
+            strength = port_value(instance, f'{side}TangencyStrength', 'scalar')
+            if magnitude <= 1e-12 or strength < 0:
+                raise EvaluationError(f"{instance['id']}: spline tangent needs a direction and nonnegative strength")
+            tangents.append([chord * strength * value / magnitude for value in direction])
+        # A cubic Hermite curve uses one position and one scaled tangent at each endpoint.
+        samples = []
+        for index in range(33):
+            t = index / 32
+            h00, h10 = 2*t**3 - 3*t**2 + 1, t**3 - 2*t**2 + t
+            h01, h11 = -2*t**3 + 3*t**2, t**3 - t**2
+            samples.append([h00*start[axis] + h10*tangents[0][axis] + h01*end[axis] + h11*tangents[1][axis]
+                            for axis in range(3)])
+        resolved_curves.append({'id': instance['output_object_id'], 'points': samples,
+                                'source': endpoints[0], 'target': endpoints[1]})
+        return True
+
+    def preview_circle(instance: dict) -> None:
+        center_id = one_input(instance, 'centerPoint')
+        center = point(center_id)
+        _, normal = plane(one_input(instance, 'plane'))
+        radius = port_value(instance, 'radius', 'length')
+        if radius <= 1e-10:
+            raise EvaluationError(f"{instance['id']}: circle radius must be positive")
+        reference = [0, 0, 1] if abs(normal[2]) < 0.9 else [1, 0, 0]
+        u = [reference[1]*normal[2] - reference[2]*normal[1],
+             reference[2]*normal[0] - reference[0]*normal[2],
+             reference[0]*normal[1] - reference[1]*normal[0]]
+        length = math.sqrt(sum(value*value for value in u))
+        u = [value / length for value in u]
+        v = [normal[1]*u[2] - normal[2]*u[1], normal[2]*u[0] - normal[0]*u[2],
+             normal[0]*u[1] - normal[1]*u[0]]
+        samples = [[center[axis] + radius*(math.cos(index*math.tau/48)*u[axis]
+                    + math.sin(index*math.tau/48)*v[axis]) for axis in range(3)]
+                   for index in range(49)]
+        resolved_curves.append({'id': instance['output_object_id'], 'points': samples,
+                                'source': center_id, 'target': center_id})
+
     for group in recipe.get("composites", []):
         instance = methods.get(group["method_instance_id"])
         if not instance or not catalog_methods.get(instance.get("method_id"), {}).get("composite"):
@@ -374,6 +427,20 @@ def evaluate_point_line_recipe(
             line(instance["output_object_id"])
         elif operation == "planeThroughPointNormal":
             plane(instance["output_object_id"])
+        elif operation == 'createSpline':
+            if not preview_spline(instance):
+                warnings.append(f"{instance['id']}: spline preview needs two points and both tangent vectors and strengths")
+        elif operation == 'circleProfile':
+            preview_circle(instance)
+        elif operation == 'createClosedProfile':
+            boundary_ids = instance.get('inputs', {}).get('boundaryCurves', [])
+            curves_by_id = {curve['id']: curve for curve in resolved_curves}
+            boundary = [curves_by_id.get(identifier) for identifier in boundary_ids]
+            if boundary and all(boundary) and all(curve['target'] == boundary[(index + 1) % len(boundary)]['source']
+                                                   for index, curve in enumerate(boundary)):
+                represented_profiles.add(instance['output_object_id'])
+            else:
+                warnings.append(f"{instance['id']}: closed profile boundary is not fully previewed or connected")
         elif operation == "groupGeometry":
             pass
         elif operation == "compositePointLine":
@@ -392,12 +459,13 @@ def evaluate_point_line_recipe(
                     "label": objects[identifier].get("label", identifier), "value_state": "Derived"}
                    for identifier, values in resolved.items()],
         "edges": edges,
+        "curves": resolved_curves,
     }
     measurements = [{"id": item["id"], "label": item["label"], "unit": item.get("unit", "m"),
                      "value": evaluate_expression(item["expression"], parameters, coordinate)}
                     for item in geometry.get("measurements", [])]
     return {"wireframe": wireframe, "planes": [{"id": identifier, "origin": origin, "normal": normal}
             for identifier, (origin, normal) in resolved_planes.items()],
-            "warnings": warnings, "measurements": measurements,
+            "warnings": warnings, "represented_profiles": sorted(represented_profiles), "measurements": measurements,
             "parameter_values": {item["id"]: (overrides or {}).get(item["id"], item["default_value"])
                                  for item in geometry.get("parameters", [])}}

@@ -76,15 +76,37 @@ class CPACSWireframeTests(unittest.TestCase):
                 self.assertEqual(points[first], baseline[first])
 
     def test_unsupported_or_unsafe_cpacs_is_rejected(self):
-        with self.assertRaisesRegex(ValueError, 'rotated'):
-            cpacs_wireframe_source(SAMPLE.replace('<wing uID="Wing"', '<wing uID="Wing"').replace(
-                '<transformation><translation><x>2.8</x>', '<transformation><rotation><z>90</z></rotation><translation><x>2.8</x>'), 'X')
         with self.assertRaisesRegex(ValueError, 'DTD'):
             cpacs_wireframe_source('<!DOCTYPE cpacs [<!ENTITY x SYSTEM "file:///etc/passwd">]>' + SAMPLE, 'X')
         with self.assertRaisesRegex(ValueError, 'No CPACS aircraft wings'):
             cpacs_wireframe_source('<cpacs><vehicles><aircraft><model/></aircraft></vehicles></cpacs>', 'X')
         with self.assertRaisesRegex(ValueError, 'absLocal'):
             cpacs_wireframe_source(SAMPLE.replace('<translation><x>2.8</x>', '<translation refType="relative"><x>2.8</x>'), 'X')
+
+    def test_wing_section_and_element_rotations_compose_and_remain_parametric(self):
+        rotated = SAMPLE.replace('<translation><x>2.8</x>',
+                                 '<rotation><z>90</z></rotation><translation><x>2.8</x>')
+        rotated = rotated.replace('<section uID="s3">',
+                                  '<section uID="s3"><transformation><rotation><y>-30</y></rotation></transformation>')
+        rotated = rotated.replace('<scaling><x>0.5</x></scaling>',
+                                  '<scaling><x>0.5</x></scaling><rotation><y>10</y></rotation>')
+        compiled = compile_descriptor(parse_descriptor(
+            cpacs_wireframe_source(rotated, 'RotatedWing')['source']), self.catalog)
+
+        def chord(wireframe):
+            points = {row['id'].removeprefix('geometry_'): row['coordinates']
+                      for row in wireframe['points']}
+            return [b - a for a, b in zip(points['w1_leading3'], points['w1_trailing3'])]
+
+        baseline = chord(compiled['wireframe'])
+        self.assertAlmostEqual(baseline[0], 0, places=8)
+        self.assertAlmostEqual(baseline[1], 0.5 * math.cos(math.radians(20)), places=8)
+        self.assertAlmostEqual(baseline[2], 0.5 * math.sin(math.radians(20)), places=8)
+        section_angle = next(row['id'] for row in compiled['geometry']['parameters']
+                             if row['id'].endswith('_w1_section3_rotation_y'))
+        changed = evaluate_point_line_recipe(compiled['geometry'], compiled['recipe'], self.catalog,
+                                             {section_angle: 0})['wireframe']
+        self.assertAlmostEqual(chord(changed)[2], -0.5 * math.sin(math.radians(10)), places=8)
 
     def test_positioning_without_from_section_starts_at_wing_origin(self):
         direct = SAMPLE.replace('<fromSectionUID>s2</fromSectionUID>', '')

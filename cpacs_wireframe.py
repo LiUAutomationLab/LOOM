@@ -46,18 +46,19 @@ def _vector(element: ET.Element | None, default: float) -> tuple[float, float, f
     return tuple(_number(_child(element, axis), default) for axis in 'xyz')
 
 
-def _transform(element: ET.Element, *, allow_zero_scale: bool = False) -> tuple[tuple[float, ...], tuple[float, ...]]:
+def _transform(element: ET.Element, *, allow_zero_scale: bool = False,
+               allow_rotation: bool = False) -> tuple[tuple[float, ...], tuple[float, ...], tuple[float, ...]]:
     transform = _child(element, 'transformation')
     translation = _child(transform, 'translation')
     if translation is not None and translation.get('refType', 'absLocal') != 'absLocal':
         raise ValueError('only absLocal CPACS translations are supported by the wireframe importer')
     rotation = _vector(_child(transform, 'rotation'), 0)
-    if any(abs(value) > 1e-9 for value in rotation):
+    if not allow_rotation and any(abs(value) > 1e-9 for value in rotation):
         raise ValueError('rotated component, section, or element transformations are not supported by the wireframe importer')
     scale = _vector(_child(transform, 'scaling'), 1)
     if any(value < 0 if allow_zero_scale else value <= 0 for value in scale):
         raise ValueError('negative or unsupported zero component, section, or element scaling')
-    return _vector(translation, 0), scale
+    return _vector(translation, 0), scale, rotation
 
 
 def _format(value: float) -> str:
@@ -70,6 +71,41 @@ def _length(value: float) -> str:
 
 def _angle(value: float) -> str:
     return _format(value) + ' deg'
+
+
+def _sum_vectors(left: tuple[str, ...], right: tuple[str, ...]) -> tuple[str, ...]:
+    return tuple(b if a == '0 m' else a if b == '0 m' else f'({a}) + ({b})'
+                 for a, b in zip(left, right))
+
+
+def _scale_vector(vector: tuple[str, ...], scale: tuple[float, ...]) -> tuple[str, ...]:
+    return tuple('0 m' if value == '0 m' else f'{_format(factor)} * ({value})'
+                 for factor, value in zip(scale, vector))
+
+
+def _rotate_vector(vector: tuple[str, ...], angles: tuple[str | None, ...]) -> tuple[str, ...]:
+    # CPACS uses intrinsic X, Y, Z Euler rotations: R_x R_y R_z on column vectors.
+    def component(a: str, b: str, angle: str, second_sign: int) -> str:
+        terms = []
+        if a != '0 m':
+            terms.append(f'({a}) * cos({angle})')
+        if b != '0 m':
+            term = f'({b}) * sin({angle})'
+            terms.append(('-' if second_sign < 0 else '+') + ' ' + term if terms else
+                         ('-' if second_sign < 0 else '') + term)
+        return ' '.join(terms) if terms else '0 m'
+
+    x, y, z = vector
+    if angles[2]:
+        angle = angles[2]
+        x, y = component(x, y, angle, -1), component(y, x, angle, 1)
+    if angles[1]:
+        angle = angles[1]
+        x, z = component(x, z, angle, 1), component(z, x, angle, -1)
+    if angles[0]:
+        angle = angles[0]
+        y, z = component(y, z, angle, -1), component(z, y, angle, 1)
+    return x, y, z
 
 
 def _profile_chords(root: ET.Element) -> dict[str, tuple[float, float]]:
@@ -170,6 +206,10 @@ def cpacs_wireframe_source(xml: str, class_name: str, source_name: str = 'aircra
         parameters.append(f'    parameter {kind} {name} default {unit};')
         return f'configuration.{name}'
 
+    def rotation_parameters(name: str, values: tuple[float, ...]) -> tuple[str | None, ...]:
+        return tuple(parameter('Angle', name + axis.upper(), value) if abs(value) > 1e-9 else None
+                     for axis, value in zip('xyz', values))
+
     def point(name: str, method: str, bindings: dict[str, str], label: str):
         values = ' '.join(f'{key} = {value};' for key, value in bindings.items())
         geometry.append(f'    module Geometry.Points.{method} {name} {{ label {json.dumps(label)}; {values} }};')
@@ -194,10 +234,10 @@ def cpacs_wireframe_source(xml: str, class_name: str, source_name: str = 'aircra
                 parent = next((row for row in model.iter() if row.get('uID') == parent_uid), None)
                 if parent is None:
                     raise ValueError(f'parent {parent_uid} was not found')
-                parent_translation, parent_scale = _transform(parent)
+                parent_translation, parent_scale, _ = _transform(parent)
                 if parent_translation != (0, 0, 0) or parent_scale != (1, 1, 1):
                     raise ValueError('nonidentity parent transformations are not supported by the wireframe importer')
-            fuselage_translation, fuselage_scale = _transform(fuselage)
+            fuselage_translation, fuselage_scale, _ = _transform(fuselage)
             offsets = [parameter('Length', prefix + 'Offset' + axis.upper(), value)
                        for axis, value in zip('xyz', fuselage_translation)]
             element_to_section = {}
@@ -212,8 +252,8 @@ def cpacs_wireframe_source(xml: str, class_name: str, source_name: str = 'aircra
                 if profile_uid not in profiles:
                     raise ValueError(f'fuselage profile {profile_uid or "(missing)"} was not found')
                 landmarks = _profile_coordinates(profiles[profile_uid])
-                section_translation, section_scale = _transform(section)
-                element_translation, element_scale = _transform(element, allow_zero_scale=True)
+                section_translation, section_scale, _ = _transform(section)
+                element_translation, element_scale, _ = _transform(element, allow_zero_scale=True)
                 center = [section_translation[i] + section_scale[i] * element_translation[i]
                           for i in range(3)]
                 center_refs = [parameter('Length', f'{prefix}Section{section_index}{axis.upper()}', value)
@@ -274,12 +314,13 @@ def cpacs_wireframe_source(xml: str, class_name: str, source_name: str = 'aircra
                 parent = next((row for row in model.iter() if row.get('uID') == parent_uid), None)
                 if parent is None:
                     raise ValueError(f'parent {parent_uid} was not found')
-                parent_translation, parent_scale = _transform(parent)
+                parent_translation, parent_scale, _ = _transform(parent)
                 if parent_translation != (0, 0, 0) or parent_scale != (1, 1, 1):
                     raise ValueError('nonidentity parent transformations are not supported by the wireframe importer')
-            wing_translation, wing_scale = _transform(wing)
+            wing_translation, wing_scale, wing_rotation = _transform(wing, allow_rotation=True)
             offsets = [parameter('Length', prefix + 'Offset' + axis.upper(), value)
                        for axis, value in zip('xyz', wing_translation)]
+            wing_angles = rotation_parameters(prefix + 'Rotation', wing_rotation)
             section_rows = []
             element_to_section = {}
             for section_index, section in enumerate(sections, 1):
@@ -293,24 +334,28 @@ def cpacs_wireframe_source(xml: str, class_name: str, source_name: str = 'aircra
                 airfoil_uid = _text(_child(element, 'airfoilUID'))
                 if airfoil_uid not in airfoils:
                     raise ValueError(f'airfoil {airfoil_uid or "(missing)"} has no usable pointList/x')
-                section_translation, section_scale = _transform(section)
-                element_translation, element_scale = _transform(element)
+                section_translation, section_scale, section_rotation = _transform(section, allow_rotation=True)
+                element_translation, element_scale, element_rotation = _transform(element, allow_rotation=True)
                 xmin, xmax = airfoils[airfoil_uid]
-                local = [section_translation[i] + section_scale[i] * element_translation[i] for i in range(3)]
-                local[0] += section_scale[0] * element_scale[0] * xmin
-                chord = (xmax - xmin) * section_scale[0] * element_scale[0] * wing_scale[0]
-                if chord <= 0:
+                if xmax <= xmin:
                     raise ValueError('an airfoil has zero chord')
-                local_names = [parameter('Length', f'{prefix}Section{section_index}{axis.upper()}', value)
-                               for axis, value in zip('xyz', local)]
-                chord_name = parameter('Length', f'{prefix}Chord{section_index}', chord)
-                section_rows.append((section_uid, element.get('uID'), local_names, chord_name))
+                section_offsets = tuple(parameter('Length', f'{prefix}Section{section_index}{axis.upper()}', value)
+                                        for axis, value in zip('xyz', section_translation))
+                element_offsets = tuple(parameter('Length', f'{prefix}Element{section_index}{axis.upper()}', value)
+                                        for axis, value in zip('xyz', element_translation))
+                section_angles = rotation_parameters(f'{prefix}Section{section_index}Rotation', section_rotation)
+                element_angles = rotation_parameters(f'{prefix}Element{section_index}Rotation', element_rotation)
+                chord = parameter('Length', f'{prefix}Chord{section_index}', (xmax - xmin) * element_scale[0])
+                section_rows.append((section_uid, element.get('uID'), section_offsets, element_offsets,
+                                     section_scale, section_angles, element_angles, chord, xmin / (xmax - xmin)))
                 element_to_section[element.get('uID')] = section_index
             positionings = {_text(_child(row, 'toSectionUID')): row
                             for row in _children(_child(wing, 'positionings'), 'positioning')
                             if _text(_child(row, 'toSectionUID'))}
             section_index_by_uid = {row[0]: index for index, row in enumerate(section_rows, 1)}
-            for index, (uid, _, local, chord) in enumerate(section_rows, 1):
+            positions: list[tuple[str, ...]] = []
+            for index, (uid, _, section_offsets, element_offsets, section_scale,
+                        section_angles, element_angles, chord, xmin_fraction) in enumerate(section_rows, 1):
                 lead, trail = f'{prefix}Leading{index}', f'{prefix}Trailing{index}'
                 positioning = positionings.get(uid)
                 from_index = None
@@ -331,18 +376,21 @@ def cpacs_wireframe_source(xml: str, class_name: str, source_name: str = 'aircra
                     step = ['0 m'] * 3
                     if index > 1:
                         warnings.append(f'{wing_name}: section {uid} has no positioning; using section translation only')
-                if from_index is None:
-                    values = {axis: f'{offsets[i]} + {_format(wing_scale[i])} * ({local[i]} + {step[i]})'
-                              for i, axis in enumerate('xyz')}
-                    point(lead, 'PointXYZ', values, f'{wing_name} section {index} leading')
-                else:
-                    from_local = section_rows[from_index - 1][2]
-                    values = {'referencePoint': f'geometry.{prefix}Leading{from_index}'}
-                    values.update({key: f'{_format(wing_scale[i])} * ({step[i]} + {local[i]} - {from_local[i]})'
-                                   for i, key in enumerate(('dx', 'dy', 'dz'))})
-                    point(lead, 'PointOffset', values, f'{wing_name} section {index} leading')
-                point(trail, 'PointOffset', {'referencePoint': f'geometry.{lead}', 'dx': chord,
-                                            'dy': '0 m', 'dz': '0 m'}, f'{wing_name} section {index} trailing')
+                position = tuple(step) if from_index is None else _sum_vectors(positions[from_index - 1], tuple(step))
+                positions.append(position)
+                airfoil_start = (f'{_format(xmin_fraction)} * {chord}', '0 m', '0 m')
+                element_point = _sum_vectors(element_offsets, _rotate_vector(airfoil_start, element_angles))
+                section_point = _sum_vectors(section_offsets,
+                    _rotate_vector(_scale_vector(element_point, section_scale), section_angles))
+                wing_point = _sum_vectors(tuple(offsets),
+                    _rotate_vector(_scale_vector(_sum_vectors(position, section_point), wing_scale), wing_angles))
+                point(lead, 'PointXYZ', dict(zip('xyz', wing_point)), f'{wing_name} section {index} leading')
+                chord_vector = _rotate_vector(_scale_vector(
+                    _rotate_vector(_scale_vector(_rotate_vector((chord, '0 m', '0 m'), element_angles), section_scale),
+                                   section_angles), wing_scale), wing_angles)
+                point(trail, 'PointOffset', dict(referencePoint=f'geometry.{lead}',
+                                                **dict(zip(('dx', 'dy', 'dz'), chord_vector))),
+                      f'{wing_name} section {index} trailing')
                 line(f'{prefix}Chord{index}Line', lead, trail)
             segments = _children(_child(wing, 'segments'), 'segment')
             pairs = []

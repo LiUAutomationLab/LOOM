@@ -62,6 +62,20 @@ function geometrySegments(geometry) {
       basis: 'Geometry wireframe'
     });
   });
+  (geometry?.wireframe?.curves || []).forEach(curve => {
+    (curve.points || []).slice(1).forEach((to, index) => {
+      const from = curve.points[index];
+      if (!coordinateValue(from) || !coordinateValue(to)) return;
+      segments.push({
+        id: curve.id,
+        source: curve.source || curve.id,
+        target: curve.target || curve.id,
+        from: coordinateValue(from),
+        to: coordinateValue(to),
+        basis: 'Curve preview'
+      });
+    });
+  });
   if (segments.length) return {
     points,
     segments
@@ -536,7 +550,8 @@ export default function ThreeWireframe({
         <div className="three-stats">
           {loadingRecipe && <span><RefreshCw className="spin" size={13} />Loading node model</span>}
           <span>{renderData.points.size} points</span>
-          <span>{renderData.segments.length} lines</span>
+          <span>{renderData.segments.filter(segment => segment.basis !== 'Curve preview').length} lines</span>
+          {!!evaluated?.wireframe?.curves?.length && <span>{evaluated.wireframe.curves.length} curves</span>}
           {selectedObjectIds.length > 1 && <span>{selectedObjectIds.length} selected</span>}
         </div>
       </div>

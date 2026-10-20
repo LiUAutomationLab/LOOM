@@ -63,14 +63,17 @@ class Compiler:
         for item in descriptor["objects"]:
             if item.get("source_kind") != "method_output":
                 continue
-            module = next((row for row in descriptor["methods"] if row.get("target") == item["id"]), None)
+            module = next((row for row in descriptor["methods"]
+                           if row.get("target", "").removeprefix("geometryObjects.") == item["id"]), None)
             matches = [row for row in catalog.get("methods", []) if module and row.get("selectable")
                        and catalog_class(catalog, row) == module["class"]]
             if len(matches) != 1:
                 raise DescriptorError(f"Unavailable or ambiguous method class for {item['id']}")
             output = (matches[0].get("method_signature") or {}).get("output", {}).get("type")
             compatible = OUTPUT_TYPE_COMPATIBILITY.get(output, [output])
-            concrete = output if output in GEOMETRY_TYPES else compatible[0] if len(compatible) == 1 else None
+            concrete = (output if output in GEOMETRY_TYPES else
+                        'Spline' if output == 'SplineCurve' else
+                        compatible[0] if len(compatible) == 1 else None)
             if concrete not in GEOMETRY_TYPES:
                 raise DescriptorError(f"{item['id']}: method must declare one supported geometry output")
             if len(local_frames) != 1:
@@ -915,8 +918,10 @@ def compile_descriptor(descriptor: dict, catalog: dict, *, design_id: str | None
                         if method_operation(catalog_methods[item["method_id"]]) == "planeThroughPointNormal"}
     evaluated_groups = {item["output_object_id"] for item in recipe["methods"]
                         if method_operation(catalog_methods[item["method_id"]]) == "groupGeometry"}
+    evaluated_curves = {item['id'] for item in wireframe.get('curves', [])}
+    represented_profiles = set(evaluation.get('represented_profiles', []))
     described_types = sorted({item["type"] for item in geometry["geometry_objects"] if item["type"] not in {"Point", "Line"}
-                              and item["id"] not in composite_outputs | evaluated_planes | evaluated_groups})
+                              and item["id"] not in composite_outputs | evaluated_planes | evaluated_groups | evaluated_curves | represented_profiles})
     warnings = evaluation_warnings + (["Descriptive only: " + ", ".join(described_types)] if described_types else [])
     if geometry.get("symmetry"):
         warnings.append("Symmetry is retained as a geometric fact; the preview shows the authored side only.")

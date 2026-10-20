@@ -227,7 +227,10 @@ two points per section (leading and trailing), one chord line per section, and
 leading/trailing connectors for wing segments. It reads airfoil x coordinates
 only to determine chord extent. The resulting MT contains only point and line
 methods, one local frame, and editable parameters for wing offsets, section
-offsets, chord lengths, positioning distances, sweep angles, and dihedral angles.
+offsets, chord lengths, positioning distances, sweep angles, dihedral angles,
+and nonzero wing, section, and element rotation angles. Wing section placement
+and chord directions compose those transforms in CPACS order. Highly stacked
+multi-axis rotations may exceed the MT expression complexity limit.
 For fuselages it creates section center and top/bottom/left/right points, section
 connectors, and longitudinal rails. Section positions and profile scales are
 editable MT parameters. Standard superellipses and rectangles contribute their
@@ -236,9 +239,9 @@ The preview shows the authored side, without mirroring symmetry.
 
 This is a deliberately limited wireframe translator, not a full CPACS geometry
 implementation. Nacelles, rotors, control surfaces, full profile curves,
-surfaces, solids, and internal structure are omitted. Rotated component, section, or
-element transformations and negative scales are rejected rather than
-silently approximated. Only `absLocal` translations are supported. A wing needs airfoil `pointList/x` data; positioning
+surfaces, solids, and internal structure are omitted. Rotated fuselage and
+nonidentity parent transformations, and negative scales, are rejected rather
+than silently approximated. Only `absLocal` translations are supported. A wing needs airfoil `pointList/x` data; positioning
 references must point to earlier sections. Imported source XML is not stored; the generated MT
 file is the editable project artifact. The positioning vector follows the
 [CPACS positioning definition](https://www.cpacs.de/documentation/CPACS_3_4_0_Docs/html/078d005d-1551-0839-b03a-0677c404a45a.htm).

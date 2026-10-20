@@ -17,8 +17,14 @@ MT SplineInputInterface {
       );
       field Plane startTangencyPlane optional placeholder standardPlane(XY);
       field Real startTangencyStrength optional placeholder 0;
+      field Real startTangentX optional placeholder 1;
+      field Real startTangentY optional placeholder 0;
+      field Real startTangentZ optional placeholder 0;
       field Plane endTangencyPlane optional placeholder standardPlane(XY);
       field Real endTangencyStrength optional placeholder 0;
+      field Real endTangentX optional placeholder 1;
+      field Real endTangentY optional placeholder 0;
+      field Real endTangentZ optional placeholder 0;
     }
 
 
