@@ -5,6 +5,7 @@ import { api } from './model.js';
 import { groupFor, libraryView, preferredFocus, selectNeighborhood, semanticGraph } from './knowledgeGraphModel.js';
 import { focusLibraryNetwork, focusLibraryNetworkType, layoutLibraryNetwork, libraryNetwork, networkDragMembers } from './libraryNetwork.js';
 import CurrentMtView from './CurrentMtView.jsx';
+import LibraryAggregationView from './LibraryAggregationView.jsx';
 
 const RELATIONS = [['data', 'All bindings'], ['Dependency', 'Dependencies'], ['Assignment', 'Assignments'],
   ['Property', 'Properties'], ['Membership', 'Membership'], ['structure', 'Containment'], ['all', 'Everything']];
@@ -365,7 +366,7 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
   const [entries, setEntries] = useState([]), [projects, setProjects] = useState([]), [libraryLinks, setLibraryLinks] = useState([]);
   const [selectedPath, setSelectedPath] = useState(sourcePath), [view, setView] = useState('atlas');
   const [expandedGroup, setExpandedGroup] = useState(''), [browserOpen, setBrowserOpen] = useState(false);
-  const [atlasStyle, setAtlasStyle] = useState('matrix'), [networkFocus, setNetworkFocus] = useState(null);
+  const [atlasStyle, setAtlasStyle] = useState('network'), [networkFocus, setNetworkFocus] = useState(null);
   const [methodPath, setMethodPath] = useState(null), [networkZoomLevel, setNetworkZoomLevel] = useState('context');
   const [autoLabelIds, setAutoLabelIds] = useState([]);
   const [networkGroup, setNetworkGroup] = useState('');
@@ -443,7 +444,8 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
     [scope, currentEntry?.project, sourcePath, project, kind, search, networkGroup, networkType]);
   const manualPositions = useMemo(() => draggedNetwork.key === networkLayoutKey
     ? draggedNetwork.positions : readNetworkPositions(networkLayoutKey), [draggedNetwork, networkLayoutKey]);
-  const automaticPositions = useMemo(() => layoutLibraryNetwork(network), [network]);
+  const automaticPositions = useMemo(() => view === 'atlas' && atlasStyle === 'network' && scope !== 'current'
+    ? new Map() : layoutLibraryNetwork(network), [network, view, atlasStyle, scope]);
   const networkPositions = useMemo(() => new Map(network.nodes.map(node =>
     [node.id, manualPositions[node.id] || automaticPositions.get(node.id)])), [network, manualPositions, automaticPositions]);
   const networkById = useMemo(() => new Map(network.nodes.map(node => [node.id, node])), [network]);
@@ -457,9 +459,11 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
   const showNetworkPorts = networkZoomLevel === 'ports' || networkZoomLevel === 'port-labels';
   const drawing = useMemo(() => view === 'method' ? methodDrawing(methodEntry)
     : view === 'atlas' ? atlasStyle === 'network'
-      ? networkDrawing(network, networkPositions, networkFocus, networkLinks, showNetworkPorts, autoLabelIds) : atlasDrawing(atlas, expandedGroup)
+      ? scope !== 'current' ? { nodes: [], edges: [] }
+        : networkDrawing(network, networkPositions, networkFocus, networkLinks, showNetworkPorts, autoLabelIds)
+      : atlasDrawing(atlas, expandedGroup)
       : neighborhood ? classDrawing(neighborhood, layout) : { nodes: [], edges: [] },
-  [view, methodEntry, atlas, atlasStyle, expandedGroup, neighborhood, layout, network, networkPositions, networkFocus, networkLinks, showNetworkPorts, autoLabelIds]);
+  [view, methodEntry, atlas, atlasStyle, scope, expandedGroup, neighborhood, layout, network, networkPositions, networkFocus, networkLinks, showNetworkPorts, autoLabelIds]);
   const kinds = [...new Set(entries.map(entry => entry.kind))].sort();
   const sections = [...new Set((model?.nodes || []).map(node => node.section).filter(Boolean))].sort();
   const focusedNode = model?.byId.get(neighborhood?.focus);
@@ -530,7 +534,6 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
         <span className="kg-graph-count">{view === 'atlas' && scope === 'current' ? `${entries.filter(entry => entry.project === currentEntry?.project && entry.library_group !== 'Standard Library').length} MT files`
           : view === 'atlas' && atlasStyle === 'network' ? `${network.groups} groups · ${network.types} types · ${network.classes} classes · ${network.uses} references${showNetworkPorts ? ` · ${drawing.nodes.length - network.nodes.length} ports` : ''}`
           : view === 'atlas' && atlasStyle === 'matrix' && atlas.mode === 'groups' ? `${atlas.groups.length} groups · ${atlas.links.length} relationships` : `${drawing.nodes.length} nodes · ${drawing.edges.length} links`}</span>
-        {view === 'atlas' && scope !== 'current' && atlasStyle === 'network' && <button className="icon-button" title="Reset network layout" aria-label="Reset network layout" disabled={!Object.keys(manualPositions).length} onClick={resetNetworkLayout}><RotateCcw size={16} /></button>}
         {view === 'class' && selectedEntry && <button className="icon-button" title="Open MT class in modeller" onClick={() => onOpenSource?.(selectedPath)}><ArrowUpRight size={17} /></button>}
         {view === 'method' && methodEntry && <button className="icon-button" title="Open MT method in modeller" onClick={() => onOpenSource?.(methodPath)}><ArrowUpRight size={17} /></button>}
       </div>
@@ -571,7 +574,12 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
       {view === 'atlas' && search.trim() && <div className="kg-results" aria-label="Matching library classes">{filtered.slice(0, 12).map(entry =>
         <button key={entry.source_path} onClick={() => chooseClass(entry.source_path)}>{entry.name}<small>{entry.kind}</small></button>)}</div>}
       {nodeMatches.length > 0 && view === 'class' && <div className="kg-results" aria-label="Matching graph nodes">{nodeMatches.map(node => <button key={node.element_id} onClick={() => chooseNode(node.element_id)}>{node.display_name}<small>{node.kind}</small></button>)}</div>}
-      <div className={`kg-stage${(view === 'class' && inspectorOpen && (focusedNode || selectedEdge)) ||
+      {view === 'atlas' && atlasStyle === 'network' && scope !== 'current'
+        ? <LibraryAggregationView entries={mapEntries} links={libraryLinks} connection={networkLinks}
+            layoutKey={networkLayoutKey}
+            outputType={networkType} group={networkGroup} onGroupChange={setNetworkGroup}
+            onChooseClass={chooseClass} onChooseMethod={chooseMethod} />
+        : <div className={`kg-stage${(view === 'class' && inspectorOpen && (focusedNode || selectedEdge)) ||
         (view === 'atlas' && atlasStyle === 'network' && (selectedNetworkNode || networkEdge)) ? ' has-inspector' : ''}`}>
         {view === 'atlas' && atlasStyle === 'matrix' && !error && entries.length > 0
           ? atlas.mode === 'groups'
@@ -644,11 +652,11 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
               {literals.length > 0 && <div className="kg-neighbor-list"><strong>Values</strong>{literals.map(binding => <p key={binding.binding_id}><code>{binding.target_slot}</code> ← {binding.expression_text}</p>)}</div>}
             </>}
         </aside>}
-      </div>
+      </div>}
       <div className="kg-footer"><GitBranch size={13} /><span>{view === 'atlas'
         ? atlasStyle === 'matrix'
           ? atlas.mode === 'groups' ? 'Select a project row or a use count to inspect its class relationships.' : 'Select a class to inspect its dependencies and consumers.'
-          : 'Output-type hubs connect methods with the same declared result. Colored links are authored module references; pale links show classification.'
+          : 'Aggregate nodes summarize MT classes and their indexed references. Open a cluster to inspect its members and direct links.'
         : view === 'method' ? 'Declared method signature from the MT library. Connections show required inputs and available outputs.'
           : graph ? `${graph.revision.index_status} · ${graph.visualization_only ? 'View only; not in chat index' : 'Indexed revision'} · ${neighborhood?.edges.length || 0} visible relationships`
           : 'MT source is the authority for this graph.'}</span></div>

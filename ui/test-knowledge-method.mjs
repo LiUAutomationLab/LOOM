@@ -14,9 +14,11 @@ test('method signatures show declared ports and network labels follow zoom', asy
     assert.equal(await page.getByRole('button', { name: 'Current MT' }).getAttribute('aria-pressed'), 'true');
     await page.getByRole('button', { name: 'All', exact: true }).click();
     await page.getByRole('button', { name: 'Network', exact: true }).click();
+    await page.locator('.kg-library-group').first().waitFor();
     await page.getByRole('textbox', { name: 'Search library classes' }).fill('PointXYZ');
     const method = page.locator('.kg-network-method');
     await method.waitFor();
+    await page.waitForTimeout(1050);
     assert.equal(await method.count(), 1);
 
     const canvas = page.locator('.kg-network-canvas');
@@ -29,8 +31,9 @@ test('method signatures show declared ports and network labels follow zoom', asy
     await method.click({ force: true });
     assert.notEqual(await method.locator('.kg-network-label').evaluate(element => getComputedStyle(element).display), 'none');
     await method.click({ force: true });
-    for (let index = 0; index < 7; index++) await page.locator('.react-flow__controls-zoomin').click();
-    await page.waitForFunction(() => document.querySelector('.kg-network-canvas')?.classList.contains('kg-zoom-detail'));
+    for (let index = 0; index < 14; index++) await page.locator('.react-flow__controls-zoomin').click();
+    await page.waitForFunction(() => /kg-zoom-(detail|ports)/.test(
+      document.querySelector('.kg-network-canvas')?.className || ''));
     assert.notEqual(await method.locator('.kg-network-label').evaluate(element => getComputedStyle(element).display), 'none');
     await method.click({ force: true });
 
@@ -61,7 +64,7 @@ test('method signatures show declared ports and network labels follow zoom', asy
   }
 });
 
-test('Current MT opens the file and reveals instances through zoom', async () => {
+test('Current MT opens the file and drills from aggregate sections to instances', async () => {
   const browser = await chromium.launch({ executablePath, headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -73,12 +76,12 @@ test('Current MT opens the file and reveals instances through zoom', async () =>
     assert.equal(await page.locator('.react-flow__node.kg-current-project').count(), 0);
     assert.ok(await page.locator('.react-flow__node.kg-current-section').count() > 0);
     assert.equal(await page.locator('.react-flow__node.kg-current-instance').count(), 0);
-    assert.equal(await page.locator('.kg-current-dependency').count(), 0);
-    for (let index = 0; index < 2; index++) await page.locator('.react-flow__controls-zoomin').click();
-    await page.waitForFunction(() => document.querySelectorAll('.react-flow__node.kg-current-instance').length > 0);
-    assert.ok(await page.locator('.react-flow__node.kg-current-instance').count() <= 6);
-    assert.equal(await page.locator('.kg-network-type').count(), 0);
+    assert.ok(await page.locator('.kg-current-dependency').count() > 0, 'dependency counts are visible between collapsed sections');
     await page.locator('.react-flow__node.kg-current-section').filter({ hasText: 'Geometry' }).click();
+    await page.locator('.react-flow__node.kg-current-aggregate').filter({ hasText: 'Point' }).first().click();
+    await page.waitForFunction(() => document.querySelectorAll('.react-flow__node.kg-current-instance').length > 0);
+    assert.ok(await page.locator('.react-flow__node.kg-current-instance').count() <= 9);
+    assert.equal(await page.locator('.kg-network-type').count(), 0);
     await page.locator('.react-flow__node.kg-current-instance').first().click({ force: true });
     await page.getByRole('button', { name: /Expand neighbors/ }).click();
     assert.ok(await page.locator('.react-flow__node.kg-current-instance').count() >= 1);
@@ -122,7 +125,7 @@ test('Current MT instance view remains usable in a narrow viewport', async () =>
   }
 });
 
-test('selecting RibFrameRectangles opens its file graph and zoom reveals rail lines', async () => {
+test('search reveals a rail inside the aggregated RibFrameRectangles graph', async () => {
   const browser = await chromium.launch({ executablePath, headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -133,8 +136,10 @@ test('selecting RibFrameRectangles opens its file graph and zoom reveals rail li
     await page.locator('.react-flow__node.kg-current-file').waitFor();
     assert.equal(await page.locator('.react-flow__node.kg-current-project').count(), 0);
     assert.match(await page.locator('.react-flow__node.kg-current-file').textContent(), /RibFrameRectangles/);
-    for (let index = 0; index < 5; index++) await page.locator('.react-flow__controls-zoomin').click();
-    await page.waitForTimeout(400);
+    await page.getByRole('textbox', { name: 'Search MT instances' }).fill('rail1_baseRight');
+    await page.locator('.kg-current-results button').first().click();
+    await page.locator('.react-flow__node.kg-current-instance.kg-current-selected').waitFor();
+    await page.waitForTimeout(700);
     const railPosition = await page.evaluate(() => {
       const node = [...document.querySelectorAll('.react-flow__node.kg-current-instance')]
         .find(item => item.textContent.includes('rail1_baseRight'));
@@ -144,13 +149,11 @@ test('selecting RibFrameRectangles opens its file graph and zoom reveals rail li
       return { node: { left: bounds.left, right: bounds.right, top: bounds.top, bottom: bounds.bottom },
         canvas: { left: viewport.left, right: viewport.right, top: viewport.top, bottom: viewport.bottom } };
     });
-    assert.ok(railPosition, 'rail1_baseRight should be in the graph');
+    assert.ok(railPosition, 'rail1_baseRight should be revealed by search');
     assert.ok(railPosition.node.left >= railPosition.canvas.left && railPosition.node.right <= railPosition.canvas.right &&
       railPosition.node.top >= railPosition.canvas.top && railPosition.node.bottom <= railPosition.canvas.bottom,
     `rail1_baseRight should be fully in the viewport: ${JSON.stringify(railPosition)}`);
-    for (const rail of ['rail1_baseLeft', 'rail1_baseRight', 'rail1_topLeft', 'rail1_topRight']) {
-      assert.equal(await page.locator('.react-flow__node.kg-current-instance').filter({ hasText: rail }).count(), 1);
-    }
+    assert.equal(await page.locator('.react-flow__node.kg-current-instance').filter({ hasText: 'rail1_baseRight' }).count(), 1);
   } finally {
     await browser.close();
   }

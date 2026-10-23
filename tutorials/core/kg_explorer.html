@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MT knowledge graph lesson</title>
+<style>
+  :root { font-family: system-ui, sans-serif; color: #21303b; background: #f7faf9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px;
+           padding: 12px 18px; border-bottom: 1px solid #d8e3e1; background: white; }
+  h1 { font-size: 18px; margin: 0; }
+  .actions, #groups { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  button { border: 1px solid #a9bfbd; border-radius: 5px; background: white; color: #1c3a39;
+           padding: 6px 10px; min-height: 34px; font: inherit; cursor: pointer; }
+  button:hover, button:focus-visible { border-color: #167f75; outline-color: #167f75; }
+  button.active { color: white; background: #166e68; border-color: #166e68; }
+  #groups { padding: 8px 18px; border-bottom: 1px solid #d8e3e1; background: #f1f6f5; }
+  .hint { color: #536672; font-size: 12px; margin-right: 10px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 280px; min-height: 520px; }
+  #graph { width: 100%; height: 100%; min-height: 520px; cursor: grab; touch-action: none;
+           background-color: #f7faf9; background-image: radial-gradient(#d8e5e3 0.7px, transparent 0.7px);
+           background-size: 22px 22px; }
+  #graph.panning, #graph.dragging { cursor: grabbing; }
+  #graph .link { fill: none; stroke-opacity: .42; cursor: pointer; transition: stroke-opacity .15s; }
+  #graph .link:hover, #graph .link.selected { stroke-opacity: 1; }
+  #graph .node { cursor: pointer; }
+  #graph .node circle { stroke: white; stroke-width: 3; filter: drop-shadow(0 2px 2px #26423b26); }
+  #graph .node.selected circle { stroke: #182f3a; stroke-width: 4; }
+  #graph text { pointer-events: none; fill: #20313e; }
+  #graph .group-count { fill: white; font-weight: 700; }
+  #graph .member-label { display: none; font-size: 11px; paint-order: stroke;
+                         stroke: #f7faf9; stroke-width: 4px; stroke-linejoin: round; }
+  #graph.detail .member-label { display: block; }
+  #graph .column-label { font-size: 15px; font-weight: 700; fill: #42566a; }
+  aside { border-left: 1px solid #d8e3e1; background: white; padding: 18px; overflow: auto; }
+  aside h2 { margin: 0 0 12px; font-size: 16px; }
+  #details { overflow-wrap: anywhere; white-space: pre-line; font-size: 13px; line-height: 1.55; }
+  #status { font-size: 12px; color: #536672; margin-top: 20px; border-top: 1px solid #e3ebea; padding-top: 12px; }
+  @media (max-width: 800px) {
+    main { grid-template-columns: 1fr; grid-template-rows: minmax(450px, 70vh) auto; }
+    aside { border-left: 0; border-top: 1px solid #d8e3e1; }
+  }
+</style>
+<header>
+  <h1>FrameStructure · knowledge graph</h1>
+  <div class="actions">
+    <button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+    <button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+    <button id="reset" title="Reset zoom and positions">Reset view</button>
+  </div>
+</header>
+<div id="groups"><span class="hint">Expand groups independently:</span></div>
+<main>
+  <svg id="graph" viewBox="0 0 1200 720" role="img" aria-label="Interactive MT dependency graph">
+    <g id="viewport"><g id="links"></g><g id="nodes"></g></g>
+  </svg>
+  <aside>
+    <h2>Inspect</h2>
+    <div id="details">Open a group, select a node, or hover a link to inspect its source bindings.</div>
+    <div id="status"></div>
+  </aside>
+</main>
+<script type="application/json" id="graph-data">__GRAPH_DATA__</script>
+<script>
+  // The payload is an exported view of SQLite/MT evidence, not an editable model.
+  const data = JSON.parse(document.getElementById('graph-data').textContent);
+  const svg = document.getElementById('graph');
+  const viewport = document.getElementById('viewport');
+  const linkLayer = document.getElementById('links');
+  const nodeLayer = document.getElementById('nodes');
+  const details = document.getElementById('details');
+  const status = document.getElementById('status');
+  const groupBar = document.getElementById('groups');
+  const NS = 'http://www.w3.org/2000/svg';
+  const groups = ['Configuration', 'Ribs', 'Rails', 'Assembly', 'Interface'];
+  const colors = {Configuration: '#167f75', Ribs: '#3275b8', Rails: '#ba6c3a',
+                  Assembly: '#8c5aa8', Interface: '#64748b'};
+  const original = new Map(data.nodes.map(node => [node.id, node]));
+  const expanded = new Set();
+  const overrides = new Map();
+  let zoom = 1, pan = {x: 0, y: 0}, selectedId = null, drag = null;
+
+  function element(tag, attrs, parent) {
+    const node = document.createElementNS(NS, tag);
+    for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, String(value));
+    parent.appendChild(node);
+    return node;
+  }
+
+  function project() {
+    // Every original endpoint maps either to itself or to its closed group.
+    const endpoint = id => expanded.has(original.get(id).group) ? id : 'group:' + original.get(id).group;
+    const nodes = new Map();
+    for (const member of data.nodes) {
+      const id = endpoint(member.id);
+      if (!nodes.has(id)) nodes.set(id, {id, group: member.group,
+        label: id === member.id ? member.label : member.group, members: []});
+      nodes.get(id).members.push(member.id);
+    }
+    const links = new Map();
+    let internal = 0;
+    for (const edge of data.edges) {
+      const source = endpoint(edge.source), target = endpoint(edge.target);
+      if (source === target) { internal++; continue; }
+      const key = JSON.stringify([source, target]);
+      if (!links.has(key)) links.set(key, {source, target, records: []});
+      links.get(key).records.push(edge);
+    }
+    return {nodes: [...nodes.values()], links: [...links.values()], internal};
+  }
+
+  function layout(visible) {
+    // Stable columns are a teaching-friendly constraint; members reflow within them.
+    const positions = new Map();
+    const active = groups.filter(group => visible.nodes.some(node => node.group === group));
+    active.forEach((group, column) => {
+      const members = visible.nodes.filter(node => node.group === group);
+      const x = 130 + column * (940 / Math.max(active.length - 1, 1));
+      members.forEach((node, index) => {
+        const y = members.length === 1 ? 360 : 100 + index * 520 / (members.length - 1);
+        positions.set(node.id, overrides.get(node.id) || {x, y});
+      });
+    });
+    return positions;
+  }
+
+  function linkPath(a, b) {
+    const middle = (a.x + b.x) / 2;
+    const offset = a.x === b.x ? 60 : 0;
+    return `M ${a.x} ${a.y} C ${middle + offset} ${a.y}, ${middle + offset} ${b.y}, ${b.x} ${b.y}`;
+  }
+
+  function inspectNode(node, visible) {
+    selectedId = node.id;
+    const incident = visible.links.filter(link => link.source === node.id || link.target === node.id);
+    details.textContent = `${node.label}\n${node.members.length} original element(s)\n`
+      + `Group: ${node.group}\nVisible connections: ${incident.length}\n\n`
+      + node.members.map(id => original.get(id).label).join('\n');
+    render();
+  }
+
+  function inspectLink(link) {
+    const names = link.records.slice(0, 12).map(edge =>
+      `${original.get(edge.source).label} --${edge.slot}--> ${original.get(edge.target).label}`);
+    details.textContent = `${link.records.length} original binding(s)\n\n${names.join('\n')}`
+      + (link.records.length > names.length ? `\n… ${link.records.length - names.length} more` : '');
+  }
+
+  function render() {
+    const visible = project(), positions = layout(visible);
+    linkLayer.replaceChildren();
+    nodeLayer.replaceChildren();
+    groups.forEach((group, index) => {
+      if (!visible.nodes.some(node => node.group === group)) return;
+      const active = groups.filter(name => visible.nodes.some(node => node.group === name));
+      const x = 130 + active.indexOf(group) * (940 / Math.max(active.length - 1, 1));
+      const label = element('text', {x, y: 42, 'text-anchor': 'middle', class: 'column-label'}, nodeLayer);
+      label.textContent = group;
+    });
+    for (const link of visible.links) {
+      const source = positions.get(link.source), target = positions.get(link.target);
+      const line = element('path', {d: linkPath(source, target), class: 'link',
+        stroke: colors[original.get(link.records[0].source).group],
+        'stroke-width': (1 + Math.log2(link.records.length + 1)).toFixed(1)}, linkLayer);
+      line.addEventListener('mouseenter', () => inspectLink(link));
+      const title = element('title', {}, line);
+      title.textContent = `${link.records.length} binding(s)`;
+    }
+    for (const node of visible.nodes) {
+      const point = positions.get(node.id), isGroup = node.id.startsWith('group:');
+      const g = element('g', {class: 'node' + (selectedId === node.id ? ' selected' : ''),
+        transform: `translate(${point.x} ${point.y})`}, nodeLayer);
+      element('circle', {r: isGroup ? 27 : 11, fill: colors[node.group]}, g);
+      if (isGroup) {
+        const count = element('text', {y: 5, 'text-anchor': 'middle', class: 'group-count'}, g);
+        count.textContent = String(node.members.length);
+        const label = element('text', {y: 48, 'text-anchor': 'middle'}, g);
+        label.textContent = node.label;
+      } else {
+        const label = element('text', {y: 27, 'text-anchor': 'middle', class: 'member-label'}, g);
+        label.textContent = node.label.replace(/^geometry\.|^configuration\./, '');
+      }
+      const title = element('title', {}, g);
+      title.textContent = node.label;
+      g.addEventListener('pointerdown', event => {
+        event.stopPropagation();
+        drag = {id: node.id, node, start: worldPoint(event), moved: false};
+        svg.setPointerCapture(event.pointerId);
+        svg.classList.add('dragging');
+      });
+    }
+    status.textContent = `${visible.nodes.length} visible nodes · ${visible.links.length} visible links · `
+      + `${visible.internal} bindings inside closed groups · ${data.edges.length} original bindings`;
+    updateView();
+  }
+
+  function syncButtons() {
+    for (const button of groupBar.querySelectorAll('button')) {
+      const active = expanded.has(button.dataset.group);
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
+  }
+
+  function updateView() {
+    viewport.setAttribute('transform', `translate(${pan.x} ${pan.y}) scale(${zoom})`);
+    svg.classList.toggle('detail', zoom >= 1.35);
+  }
+
+  function setZoom(next) {
+    zoom = Math.max(0.55, Math.min(2.8, next));
+    updateView();
+  }
+
+  function worldPoint(event) {
+    const point = svg.createSVGPoint();
+    point.x = event.clientX; point.y = event.clientY;
+    return point.matrixTransform(viewport.getScreenCTM().inverse());
+  }
+
+  for (const group of groups) {
+    const button = document.createElement('button');
+    button.dataset.group = group;
+    button.textContent = group;
+    button.title = `Expand or collapse ${group}`;
+    button.addEventListener('click', () => {
+      if (expanded.has(group)) expanded.delete(group); else expanded.add(group);
+      overrides.clear(); selectedId = null; syncButtons(); render();
+    });
+    groupBar.appendChild(button);
+  }
+  document.getElementById('zoom-in').onclick = () => setZoom(zoom * 1.2);
+  document.getElementById('zoom-out').onclick = () => setZoom(zoom / 1.2);
+  document.getElementById('reset').onclick = () => {
+    zoom = 1; pan = {x: 0, y: 0}; overrides.clear(); selectedId = null; render();
+  };
+  svg.addEventListener('wheel', event => {
+    event.preventDefault(); setZoom(zoom * (event.deltaY < 0 ? 1.1 : 1 / 1.1));
+  }, {passive: false});
+  svg.addEventListener('pointerdown', event => {
+    if (event.target !== svg && event.target !== viewport) return;
+    drag = {pan: true, x: event.clientX, y: event.clientY, original: {...pan}};
+    svg.setPointerCapture(event.pointerId);
+    svg.classList.add('panning');
+  });
+  svg.addEventListener('pointermove', event => {
+    if (!drag) return;
+    if (drag.pan) {
+      const rect = svg.getBoundingClientRect();
+      pan.x = drag.original.x + (event.clientX - drag.x) * 1200 / rect.width;
+      pan.y = drag.original.y + (event.clientY - drag.y) * 720 / rect.height;
+      updateView();
+    } else {
+      const point = worldPoint(event);
+      if (Math.abs(point.x - drag.start.x) + Math.abs(point.y - drag.start.y) > 3) drag.moved = true;
+      if (drag.moved) { overrides.set(drag.id, {x: point.x, y: point.y}); render(); }
+    }
+  });
+  svg.addEventListener('pointerup', () => {
+    if (drag && !drag.pan && !drag.moved) {
+      if (drag.id.startsWith('group:')) {
+        expanded.add(drag.node.group); syncButtons(); selectedId = null; render();
+      } else inspectNode(drag.node, project());
+    }
+    drag = null; svg.classList.remove('panning', 'dragging');
+  });
+  svg.addEventListener('pointercancel', () => {
+    drag = null; svg.classList.remove('panning', 'dragging');
+  });
+  syncButtons(); render();
+</script>
+</html>

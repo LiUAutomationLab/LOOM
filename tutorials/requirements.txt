@@ -1,0 +1,2 @@
+# VS Code runs a Python notebook with ipykernel; the teaching code uses the standard library.
+ipykernel>=6.29,<8

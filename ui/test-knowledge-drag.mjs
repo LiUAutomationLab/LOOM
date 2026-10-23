@@ -2,86 +2,95 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
 
-const base = process.env.STUDIO_URL || 'http://127.0.0.1:3033/';
+const base = process.env.STUDIO_URL || 'http://127.0.0.1:3032/';
 const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const positions = page => page.locator('.react-flow__node.kg-network-node').evaluateAll(nodes =>
+const positions = page => page.locator('.kg-library-aggregation-canvas .react-flow__node').evaluateAll(nodes =>
   Object.fromEntries(nodes.map(node => [node.dataset.id, node.style.transform])));
-const coordinates = value => value.match(/translate\(([-\d.]+)px, ([-\d.]+)px\)/).slice(1).map(Number);
-const edges = page => page.locator('.kg-canvas .react-flow__edge-path[d]').count();
-async function drag(page, node, onMove) {
+const edgeCount = page => page.locator('.kg-library-aggregation-canvas .react-flow__edge-path[d]').count();
+
+async function drag(page, node) {
   const bounds = await node.boundingBox();
   assert.ok(bounds?.width > 0 && bounds?.height > 0);
-  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
+  await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(bounds.x + bounds.width / 2 + 110, bounds.y + bounds.height / 2 + 75, { steps: 12 });
-  if (onMove) await onMove();
+  await page.mouse.move(x + 90, y + 60, { steps: 10 });
   await page.mouse.up();
 }
 
-test('KG network nodes can be moved, restored, and reset', async () => {
+test('aggregated library hubs drag their visible children without losing links', async () => {
   const browser = await chromium.launch({ executablePath, headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(base);
     await page.getByRole('button', { name: 'Knowledge graph', exact: true }).click();
     await page.getByRole('button', { name: 'All', exact: true }).click();
-    await page.getByRole('button', { name: 'Network', exact: true }).click();
-    const hub = page.locator('.react-flow__node.kg-network-group').first();
-    await hub.waitFor();
-    const initialEdges = await edges(page);
-    assert.ok(initialEdges > 0);
-    const id = await hub.getAttribute('data-id');
-    const original = await positions(page);
-    await drag(page, hub, async () => {
-      const live = await positions(page);
-      assert.ok(Object.keys(original).some(key => key.startsWith('class:') && live[key] !== original[key]),
-        'member classes should move while the hub is being dragged');
-    });
-    const moved = await positions(page);
-    assert.equal(await edges(page), initialEdges);
-    assert.notEqual(moved[id], original[id]);
-    const movedClasses = Object.keys(original).filter(key => key.startsWith('class:') && moved[key] !== original[key]);
-    assert.ok(movedClasses.length > 0, 'group drag should move its member classes');
-    const [x0, y0] = coordinates(original[id]), [x1, y1] = coordinates(moved[id]);
-    for (const key of movedClasses) {
-      const [beforeX, beforeY] = coordinates(original[key]), [afterX, afterY] = coordinates(moved[key]);
-      assert.ok(Math.abs((afterX - beforeX) - (x1 - x0)) < 0.01);
-      assert.ok(Math.abs((afterY - beforeY) - (y1 - y0)) < 0.01);
-    }
-    const saved = await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('kg-network-layout:v1:')));
-    assert.equal(saved.length, 1);
+    const geometry = page.locator('.kg-library-group').filter({ hasText: 'Geometry' });
+    await geometry.click();
+    await page.locator('.kg-library-category').first().waitFor();
+    await page.waitForTimeout(950);
+    const before = await positions(page);
+    const edges = await edgeCount(page);
+    assert.ok(edges > 0);
+    await drag(page, geometry);
+    const after = await positions(page);
+    const id = await geometry.getAttribute('data-id');
+    assert.notEqual(after[id], before[id]);
+    assert.ok(Object.keys(before).some(key => key.startsWith('category:') && after[key] !== before[key]),
+      'visible children should follow the group hub');
+    assert.equal(await edgeCount(page), edges);
+    assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('kg-network-layout:v1:')).length), 1);
 
     await page.reload();
     await page.getByRole('button', { name: 'Knowledge graph', exact: true }).click();
     await page.getByRole('button', { name: 'All', exact: true }).click();
-    await page.getByRole('button', { name: 'Network', exact: true }).click();
-    await page.locator(`.react-flow__node[data-id="${id}"]`).waitFor();
-    assert.equal(await edges(page), initialEdges);
+    await page.locator('.kg-library-group').filter({ hasText: 'Geometry' }).click();
+    await page.locator('.kg-library-category').first().waitFor();
+    await page.waitForTimeout(950);
     const restored = await positions(page);
-    for (const key of [id, ...movedClasses]) assert.equal(restored[key], moved[key]);
-    await page.getByRole('button', { name: 'Reset network layout' }).click();
+    assert.equal(restored[id], after[id]);
+    assert.equal(await edgeCount(page), edges);
+    await page.getByRole('button', { name: 'Reset node positions' }).click();
+    await page.waitForTimeout(950);
     const reset = await positions(page);
-    for (const key of [id, ...movedClasses]) assert.equal(reset[key], original[key]);
-    assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('kg-network-layout:v1:')).length), 0);
+    assert.notEqual(reset[id], after[id]);
+  } finally {
+    await browser.close();
+  }
+});
 
-    const typeHub = page.locator('.react-flow__node.kg-network-type').first();
-    await typeHub.waitFor();
-    const beforeTypeDrag = await positions(page);
-    await drag(page, typeHub);
-    assert.equal(await edges(page), initialEdges);
-    for (let i = 0; i < 3; i++) {
-      await drag(page, page.locator('.react-flow__node.kg-network-group').first());
-      assert.equal(await edges(page), initialEdges, `connectors vanished after drag ${i + 1}`);
-    }
-    const afterTypeDrag = await positions(page);
-    assert.ok(Object.keys(beforeTypeDrag).some(key => key.startsWith('class:') && beforeTypeDrag[key] !== afterTypeDrag[key]),
-      'type drag should move its producing methods');
-    await page.reload();
+test('separate groups stay expanded and revealed classes keep outside references', async () => {
+  const browser = await chromium.launch({ executablePath, headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(base);
     await page.getByRole('button', { name: 'Knowledge graph', exact: true }).click();
     await page.getByRole('button', { name: 'All', exact: true }).click();
-    await page.getByRole('button', { name: 'Network', exact: true }).click();
-    await page.locator('.react-flow__node.kg-network-group').first().waitFor();
-    assert.equal(await edges(page), initialEdges, 'saved positions should not remove connectors after reload');
+    await page.locator('.kg-library-group').filter({ hasText: 'Geometry' }).click();
+    const categoryPage = page.locator('.kg-library-category-page');
+    await categoryPage.waitFor();
+    assert.match(await categoryPage.textContent(), /Other types/);
+    assert.equal(await page.locator('.kg-library-group').count(), 8);
+    await page.locator('.kg-library-group[data-id="group:Standard Library/Engineering"]')
+      .click();
+    await page.locator('.kg-library-category[data-id^="category:Standard Library/Engineering:"]')
+      .first().waitFor({ state: 'attached' });
+    await page.waitForTimeout(1050);
+    await page.locator('.kg-library-category[data-id="category:Standard Library/Geometry:Point"]')
+      .click();
+    await page.locator('.kg-library-class[data-id="class:Standard Library/Geometry/02Points/PointXYZ.mt"]')
+      .waitFor({ state: 'attached' });
+    assert.ok(await page.locator('.kg-library-category').count() > 6,
+      'opening another group must retain Geometry categories');
+    assert.ok(await page.locator('.kg-library-use').count() > 0);
+    const crossLinks = await page.locator('.kg-library-use').evaluateAll(edges => edges
+      .map(edge => edge.getAttribute('data-id')).filter(id => id?.includes('PointXYZ.mt')));
+    assert.ok(crossLinks.some(id => id.includes('group:User Library/ConceptAircraft')),
+      'revealed classes should connect directly to outside clusters');
+    await page.getByRole('checkbox', { name: 'References' }).uncheck();
+    assert.equal(await page.locator('.kg-library-use').count(), 0);
+    await page.getByRole('checkbox', { name: 'References' }).check();
+    assert.ok(await page.locator('.kg-library-use').count() > 0);
   } finally {
     await browser.close();
   }
