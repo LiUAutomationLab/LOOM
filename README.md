@@ -1,7 +1,25 @@
 # MT Studio
 
+B1 now has a constrained executable geometry slice in
+`User Library/GrasshopperBenchmarks/B1VariableThicknessPipe.mt`: explicit class
+exports, typed scalar/ordered-list connections, station pairing/sorting, circular
+sections, and an Open CASCADE **open ruled shell** with mesh preview. Install
+`requirements-geometry.txt` into the Studio environment and run
+`.venv/Scripts/python.exe verify_b1.py` for a native BRep and measurement report.
+Smooth lofts, solids and numerical Rhino/GH equivalence remain unverified.
+Collection stages still include Python-backed wrappers rather than general
+MT-authored mapping. The unresolved CircularSections output-marker/composition
+issue and immediate correction are recorded in the
+[implementation handoff](GRASSHOPPER_IMPLEMENTATION_HANDOFF.md).
+
+Named geometry-output components are available in
+`User Library/PortBenchmarks/NamedOutputExample.mt`. The example reuses three
+low-level methods, connects public ports independently, and supports source
+projection/save/reload. See [build progress](GRASSHOPPER_BUILD_PROGRESS.md) for
+the eight-benchmark scope, verification, remaining limitations, and next step.
+
 MT Studio is a file-backed editor for MT models. The Node modeller, MT source
-editor, and 3D point/line preview all operate on files in `model_library`.
+editor, and 3D geometry preview all operate on files in `model_library`.
 MT files remain the authoritative model source. Rebuildable SQLite knowledge
 indexes support scoped inspection and read-only construction matching. No AI
 service is required for these tools.

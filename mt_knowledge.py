@@ -15,10 +15,11 @@ from mt_source_document import content_hash, read_source, mask
 from studio_database import database_path
 from studio_library import library_projects, source_path
 
-INDEX_VERSION = 'mt-knowledge-v4'
+INDEX_VERSION = 'mt-knowledge-v6-typed-ports'
 SEED_PROJECTS = {'DescriptorReview', 'Examples'}
 EXECUTABLE = {'pointXYZ', 'pointOffset', 'lineEndpoint', 'lineBetweenPoints',
-              'angleNormalLine', 'planeThroughPointNormal', 'groupGeometry'}
+              'angleNormalLine', 'planeThroughPointNormal', 'groupGeometry',
+              'scaleLength', 'linearStations', 'stationPairs', 'sortStations', 'circularSections'}
 
 
 def identity(*parts):
@@ -219,7 +220,7 @@ class KnowledgeIndex:
                 else:
                     diagnostics.append('Unavailable scoped class: ' + construction)
             operation = row.get('operation_name')
-            support = 'Wireframe' if operation == 'compositePointLine' else 'Supported' if operation in EXECUTABLE else 'DefinitionOnly' if operation else None
+            support = 'BackendRequired' if operation == 'loftSurface' else 'Composite' if operation == 'compositePointLine' else 'Supported' if operation in EXECUTABLE else 'DefinitionOnly' if operation else None
             columns = ['symbol_path', 'kind', 'display_name', 'section', 'mt_type', 'value_number', 'value_text', 'unit', 'minimum', 'maximum',
                        'direction', 'cardinality_min', 'cardinality_max', 'unbounded', 'optional', 'construction_name', 'definition_scope', 'definition_hash',
                        'operation_name', 'expression_text', 'geometry_origin', 'resolution_state', 'source_text', 'origin']

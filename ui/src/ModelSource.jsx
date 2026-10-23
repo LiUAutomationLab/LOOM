@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Code2, Copy, Download, Redo2, Save, Undo2 } from 'lucide-react';
+import { sourceSelectionRange } from './sourceSelection.js';
 export function ModelHistoryButtons({
   editor
 }) {
@@ -27,7 +28,7 @@ export default function ModelSource({
     if (!location || !textarea.current || jump.current === selectedObjectId) return;
     jump.current = selectedObjectId;
     textarea.current.focus();
-    textarea.current.setSelectionRange(location.start, location.end);
+    textarea.current.setSelectionRange(...sourceSelectionRange(text, location));
     textarea.current.scrollTop = Math.max(0, (location.line - 5) * 21);
   }, [selectedObjectId, location, text]);
   return <main className="model-source">

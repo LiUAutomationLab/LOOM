@@ -13,6 +13,14 @@ MT RectangleProfile2 {
     value Ratio cy source configuration.cy;
     value Ratio cz source configuration.cz;
     output Profile profile;
+    expose Point baseLeft source geometry.baseLeft;
+    expose Point baseRight source geometry.baseRight;
+    expose Point topLeft source geometry.topLeft;
+    expose Point topRight source geometry.topRight;
+    expose Line bottomEdge source geometry.bottomEdge;
+    expose Line topEdge source geometry.topEdge;
+    expose Line leftEdge source geometry.leftEdge;
+    expose Line rightEdge source geometry.rightEdge;
   }
   configuration {
     parameter PlaneSelection plane default "XY";

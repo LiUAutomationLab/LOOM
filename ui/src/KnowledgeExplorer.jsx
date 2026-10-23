@@ -80,7 +80,7 @@ function methodDrawing(entry) {
     ...(signature.value_inputs || []).map(port => ({ ...port, category: 'Value input', detail: `${port.type}${port.optional ? ' · optional' : ''}${port.source ? ` · ${port.source}` : ''}` })),
   ];
   const outputs = [
-    ...(signature.output ? [{ ...signature.output, category: 'Result' }] : []),
+    ...(signature.outputs || (signature.output ? [signature.output] : [])).map(port => ({ ...port, category: 'Result' })),
     ...(signature.output_ports || []).map(port => ({ ...port, category: 'Exposed output', detail: `${port.type}${port.source ? ` · ${port.source}` : ''}` })),
   ];
   const spacing = 92;
@@ -206,7 +206,7 @@ function networkDrawing(network, positions, focusId, linkMode, showPorts, autoLa
       ...(signature.value_inputs || []).map(port => ({ ...port, detail: `${port.type}${port.optional ? ' · optional' : ''}`, category: 'value' })),
     ];
     const outputs = [
-      ...(signature.output ? [{ ...signature.output, category: 'result' }] : []),
+      ...(signature.outputs || (signature.output ? [signature.output] : [])).map(port => ({ ...port, category: 'result' })),
       ...(signature.output_ports || []).map(port => ({ ...port, category: 'exposed' })),
     ];
     const addPorts = (items, side) => items.forEach((port, index) => {

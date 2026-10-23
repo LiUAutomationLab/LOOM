@@ -17,7 +17,45 @@ def method_class(catalog, class_name):
     return matches[0]
 
 
+def validate_public_access(descriptor, catalog):
+    """A caller can only address declared exports of a reusable class."""
+    from mt_method_ports import public_outputs
+    contracts = {}
+    for module in descriptor['methods']:
+        definition = method_class(catalog, module['class'])
+        signature = definition.get('method_signature')
+        if not signature or not (definition.get('composite') or signature['output'].get('internal')):
+            continue
+        target = next(row['target'].removeprefix('geometryObjects.') for row in descriptor['realizations'] if row['method'] == module['id'])
+        contracts[target] = signature
+    def inspect(node, scope=None):
+        if isinstance(node, list):
+            for item in node: inspect(item, scope)
+        elif isinstance(node, dict):
+            if node.get('kind') == 'ref':
+                path = reference(node).removeprefix('geometryObjects.')
+                for target, signature in contracts.items():
+                    if scope and scope.startswith(target + '.'):
+                        continue
+                    if path == target and signature['output'].get('internal'):
+                        raise DescriptorError(f'{target}: connect an explicitly declared output port')
+                    if path.startswith(target + '.'):
+                        port = path[len(target) + 1:]
+                        if port not in {row['name'] for row in [*public_outputs(signature), *signature.get('value_inputs', [])]}:
+                            raise DescriptorError(f'{path}: not a declared public output port')
+            for value in node.values(): inspect(value, scope)
+    targets = {row['method']: row['target'].removeprefix('geometryObjects.') for row in descriptor['realizations']}
+    for binding in descriptor['method_bindings']:
+        alias = binding['target'].removeprefix('geometryMethods.').split('.')[0]
+        inspect(binding['expression'], targets.get(alias))
+    for binding in descriptor['bindings']:
+        inspect(binding['expression'], binding['target'].removeprefix('geometryObjects.').rsplit('.', 1)[0])
+    for row in descriptor['objects']:
+        inspect(row['properties'], row['id'])
+
+
 def expand_composites(descriptor, catalog):
+    validate_public_access(descriptor, catalog)
     result = copy.deepcopy(descriptor)
     expanded = set()
     groups = []
@@ -156,7 +194,16 @@ def expand_composites(descriptor, catalog):
                     if port:
                         group["checks"].append({"kind": "range", "expression": qualify({"kind": "ref", "path": ["configuration", parameter_name]}), "bounds": parameter["domain"]})
             group["checks"].extend(qualify(copy.deepcopy(body.get("constraints", []))))
-            group['exposed_ports'] = {port['name']: symbols.get(port['source'], target + '.' + port['source']) for port in signature.get('output_ports', [])}
+            from mt_method_ports import public_outputs
+            public = public_outputs(signature)
+            from mt_port_types import is_value_type
+            group['exposed_ports'] = {port['name']: symbols.get(port.get('source', port['name']), target + '.' + port.get('source', port['name']))
+                                      for port in public if not is_value_type(port['type']) and (port.get('source') or signature['output'].get('internal'))}
+            for public_name, source in group['exposed_ports'].items():
+                host['properties'].setdefault(public_name, {'kind': 'ref', 'path': ['geometryObjects', *source.split('.')]})
+            group['output_values'] = {port['name']: qualify({'kind': 'ref', 'path':
+                ['configuration' if port.get('source_namespace') == 'configuration' else 'geometryObjects', *port['source'].split('.')]})
+                for port in public if is_value_type(port['type'])}
             groups.append(group)
             if len(result["objects"]) > 2000 or len(result["methods"]) > 2000:
                 raise DescriptorError("Composite expansion exceeds the 2000-object/method limit")

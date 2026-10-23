@@ -33,7 +33,7 @@ OUTPUT_TYPE_COMPATIBILITY = {
     "Direction": ["Direction"],
 }
 
-COMPILER_VERSION = "kg2-method-catalog-v7"
+COMPILER_VERSION = "kg2-method-catalog-v9-typed-ports"
 
 
 class MTParseError(ValueError):
@@ -172,7 +172,7 @@ def _method_signature(source: str) -> dict[str, Any] | None:
         })
     value_inputs: list[dict[str, Any]] = []
     for match in re.finditer(
-        r"\bvalue\s+(?P<type>[A-Za-z_]\w*)\s+(?P<name>[A-Za-z_]\w*)"
+        r"\bvalue\s+(?P<type>[A-Za-z_]\w*(?:<[A-Za-z_]\w*>)?)\s+(?P<name>[A-Za-z_]\w*)"
         r"(?:\s+source\s+(?P<source>[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*))?"
         r"(?P<optional>\s+optional)?\s*;",
         block,
@@ -183,24 +183,41 @@ def _method_signature(source: str) -> dict[str, Any] | None:
             "source": match.group("source"),
             "optional": bool(match.group("optional")),
         })
-    outputs = [
-        {"type": type_name, "name": name}
-        for type_name, name in re.findall(
-            r"\boutput\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*;", block
-        )
-    ]
-    if len(outputs) != 1:
-        raise MTParseError(
-            "methodSignature must declare exactly one output"
-        )
-    signature = {
-        "geometry_inputs": geometry_inputs,
-        "value_inputs": value_inputs,
-        "output": outputs[0],
-    }
+    from mt_port_types import port_type, is_value_type
+    outputs = []
+    for kind, name, namespace, source in re.findall(
+        r'\boutput\s+(\w+(?:<\w+>)?)\s+(\w+)(?:\s+source\s+(geometry|geometryObjects|configuration)\.([\w.]+))?\s*;', block
+    ):
+        try:
+            shape = port_type(kind)
+        except ValueError as exc:
+            raise MTParseError(str(exc)) from exc
+        outputs.append({"type": kind, "name": name, **shape,
+            **({"source": source, "source_namespace": namespace} if source else {})})
+    from mt_source_document import statements
+    output_declarations = [row for row in statements(block) if re.match(r'\s*output\b', row)]
+    if len(output_declarations) != len(outputs):
+        raise MTParseError('Unsupported output declaration: expected output Type name [source geometry.object];')
+    if not outputs:
+        raise MTParseError("methodSignature must declare at least one output")
+    if len({row['name'] for row in outputs}) != len(outputs):
+        raise MTParseError("methodSignature output names must be unique")
+    for port in value_inputs:
+        try:
+            port.update(port_type(port['type']))
+        except ValueError as exc:
+            raise MTParseError(str(exc)) from exc
+    # Only the old geometry evaluator needs a carrier. Typed results never become objects.
+    output = outputs[0] if len(outputs) == 1 and not is_value_type(outputs[0]['type']) and outputs[0].get('source', outputs[0]['name']) == outputs[0]['name'] else {
+        'type': 'GeometryCollection', 'name': 'mtOutputs', 'internal': True}
+    signature = {"geometry_inputs": geometry_inputs, "value_inputs": value_inputs,
+                 "output": output, "outputs": outputs}
     exposed = [{"type": kind, "name": name, "source": target} for kind, name, target in re.findall(
         r'\bexpose\s+(\w+)\s+(\w+)\s+source\s+(?:geometry|geometryObjects)\.([\w.]+)\s*;', block)]
     if exposed:
+        if (len({row['name'] for row in exposed}) != len(exposed)
+                or {row['name'] for row in exposed} & {row['name'] for row in outputs}):
+            raise MTParseError('Output and exposed port names must be unique')
         signature["output_ports"] = exposed
     mapping = _block(block, "objectMapping")
     if mapping is not None:
@@ -281,6 +298,14 @@ def parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> dic
         )
     ]
     operations = re.findall(r"\boperation\s+([A-Za-z_]\w*)\s*;", geometry)
+    from mt_port_types import NATIVE_CONTRACTS
+    for operation in operations:
+        if operation in NATIVE_CONTRACTS:
+            inputs, results = NATIVE_CONTRACTS[operation]
+            if (not method_signature or method_signature['geometry_inputs']
+                    or {row['name']: row['type'] for row in method_signature['value_inputs']} != inputs
+                    or any(results.get(row['name']) != row['type'] for row in method_signature['outputs'])):
+                raise MTParseError(f'{name}: methodSignature does not match the {operation} runtime contract')
     if outputs and not operations:
         operations = ["composite"]
     for operation in operations:
@@ -309,9 +334,18 @@ def parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> dic
             raise MTParseError(f"{relative}: {exc}") from exc
         if not method_signature or implementation["components"] or implementation["products"]:
             raise MTParseError("Composite point/line classes require a methodSignature and no physical architecture")
+        from mt_method_ports import adapt_composite_outputs
+        adapt_composite_outputs(implementation, method_signature)
         for method in record["methods"]:
             if method["operation"] == "compositePointLine":
                 method["composite"] = implementation
+    elif method_signature and method_signature['output'].get('internal') and not set(operations) <= {'linearStations', 'sortStations', 'stationPairs', 'circularSections', 'scaleLength'}:
+        raise MTParseError('Typed/multiple outputs require an authored composite or a supported typed runtime operation')
+    if method_signature and method_signature['output'].get('internal'):
+        for method in record['methods']:
+            method['kg1_types'] = ['GeometricAssembly']
+            method['outputs'] = [{**port, 'kg1_types': OUTPUT_TYPE_COMPATIBILITY.get(port['type'], [])} for port in method_signature['outputs']]
+            method['runtime_output'] = {**method_signature['output'], 'kg1_types': ['GeometricAssembly']}
     return record
 
 

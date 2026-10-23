@@ -96,12 +96,44 @@ def authored_workspace(root: Path, relative: str, source: str | None = None, cat
     result = _remap(result, identities)
     result['source_map'] = source_map(result['source'], result['geometry'], result['recipe'])
     clean = mask(result['source'])
+    facts = {row['id']: row for row in result['geometry'].get('geometry_objects', [])}
     for row in result['recipe']['objects']:
-        symbol = row.get('definition', {}).get('mt_symbol') or row['id'].removeprefix(result['geometry']['component_id'] + '_')
+        symbol = (row.get('definition', {}).get('mt_symbol') or facts.get(row['id'], {}).get('definition', {}).get('mt_symbol')
+                  or row['id'].removeprefix(result['geometry']['component_id'] + '_'))
         match = re.search(r'\b(?:output|module|object)\s+[\w.]+\s+' + re.escape(symbol) + r'\b', clean)
         if match and row['id'] not in result['source_map']:
             result['source_map'][row['id']] = {'start': match.start(), 'end': match.end(), 'line': result['source'].count('\n', 0, match.start()) + 1, 'symbol': symbol}
+    for group in result['recipe'].get('composites', []):
+        location = result['source_map'].get(group['output_object_id'])
+        if not location:
+            continue
+        for port, object_id in group.get('exposed_ports', {}).items():
+            result['source_map'].setdefault(object_id, {**location, 'symbol': group['mt_symbol'] + '.' + port,
+                                                       'output_port': port, 'method_instance_id': group['method_instance_id']})
+    methods = {row['id']: row for row in result['recipe'].get('methods', [])}
+    for generated in result.get('wireframe', {}).get('points', []):
+        provenance = generated.get('provenance', {})
+        method = methods.get(provenance.get('producer_method_instance_id'), {})
+        location = result['source_map'].get(method.get('output_object_id'))
+        while not location and method.get('composite_parent'):
+            method = methods.get(method['composite_parent'], {})
+            location = result['source_map'].get(method.get('output_object_id'))
+        if location:
+            result['source_map'][generated['id']] = {**location, 'output_port': provenance['output_port'],
+                'generated_index': provenance['generated_index'], 'method_instance_id': provenance['producer_method_instance_id']}
     result['layout_positions'] = workspace_positions(result['source'], result)
+    from mt_method_ports import recipe_port_graph
+    result['port_graph'] = recipe_port_graph(result['recipe'], result['catalog'])
+    meshes = {row['id']: row for row in result.get('wireframe', {}).get('meshes', [])}
+    for instance in result['port_graph']['instances']:
+        values = result.get('wireframe', {}).get('port_results', {}).get(instance['id'], {})
+        for port in instance['outputs']:
+            if port.get('object_id') in meshes:
+                mesh = meshes[port['object_id']]
+                port.update(evaluation_status=mesh['status'], backend=mesh['backend'], representation=mesh['kind'])
+            if port['name'] in values:
+                value = values[port['name']]
+                port.update(evaluation_status='valid', count=len(value) if isinstance(value, list) else 1)
     result['node_positions'] = [{'node_id': key, **value} for key, value in result['layout_positions'].items()]
     result['node_edit_error'] = ''
     if not result['definition_only']:

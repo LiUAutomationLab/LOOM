@@ -10,7 +10,7 @@ from typing import Any, Callable
 
 LENGTH_UNITS = {"m": 1.0, "mm": 0.001, "cm": 0.01, "ft": 0.3048, "in": 0.0254}
 ANGLE_UNITS = {"rad": 1.0, "deg": math.pi / 180.0}
-FUNCTIONS = {"sin", "cos", "tan", "anchor", "coord", "input", "planeCoord", "planeComponent"}
+FUNCTIONS = {"sin", "cos", "tan", "anchor", "coord", "input", "planeCoord", "planeComponent", "result"}
 PLANE_AXES = {"XY": (0, 1, 2), "XZ": (0, 2, 1), "YZ": (1, 2, 0)}
 
 
@@ -79,6 +79,7 @@ def evaluate_expression(
     point_coordinate: Callable[[str, str, bool], float],
     *, expected_dimension: str | None = "length",
     method_input: Callable[[str, str], Quantity | str] | None = None,
+    method_result: Callable[[str, str], Quantity] | None = None,
 ) -> float:
     try:
         tree = ast.parse(str(expression), mode="eval")
@@ -138,6 +139,8 @@ def evaluate_expression(
             if len(node.args) != 1:
                 raise EvaluationError("Unsupported coordinate function arguments")
             argument = node.args[0]
+            if name == "result" and method_result and isinstance(argument, ast.Attribute) and isinstance(argument.value, ast.Name):
+                return method_result(argument.value.id, argument.attr)
             if name == "input" and method_input and isinstance(argument, ast.Attribute) and isinstance(argument.value, ast.Name):
                 value = method_input(argument.value.id, argument.attr)
                 if not isinstance(value, Quantity):
@@ -212,10 +215,12 @@ def evaluate_point_line_recipe(
             if expression not in PLANE_AXES:
                 raise EvaluationError("Plane input must be XY, XZ or YZ")
             return expression
+        if spec['type'].startswith('List<'):
+            return typed.input(identifier, port)
         input_stack.add(key)
         try:
             dimension = {"Length": "length", "Angle": "angle"}.get(spec["type"], "scalar")
-            value = evaluate_expression(expression, parameters, coordinate, expected_dimension=dimension, method_input=method_input)
+            value = typed.input(identifier, port)
             return Quantity(value, dimension)
         finally:
             input_stack.remove(key)
@@ -238,7 +243,12 @@ def evaluate_point_line_recipe(
         if expression is None:
             raise EvaluationError(f"{instance['id']}.{port}: value is unresolved")
         return evaluate_expression(expression, parameters, coordinate,
-                                   expected_dimension=dimension, method_input=method_input)
+                                   expected_dimension=dimension, method_input=method_input, method_result=typed.scalar)
+
+    from mt_value_evaluator import ValueEvaluator, OPERATIONS as VALUE_OPERATIONS
+    typed = ValueEvaluator(recipe, catalog,
+        lambda expression, dimension: evaluate_expression(expression, parameters, coordinate,
+            expected_dimension=dimension, method_input=method_input, method_result=typed.scalar), method_input)
 
     def one_input(instance: dict, port: str) -> str:
         identifiers = instance.get("inputs", {}).get(port, [])
@@ -421,7 +431,9 @@ def evaluate_point_line_recipe(
     for instance in recipe.get("methods", []):
         method = catalog_methods.get(instance.get("method_id"), {})
         operation = method_operation(method)
-        if operation in {"pointXYZ", "pointOffset", "lineEndpoint"}:
+        if operation in VALUE_OPERATIONS:
+            typed.evaluate(instance['id'])
+        elif operation in {"pointXYZ", "pointOffset", "lineEndpoint"}:
             point(instance["output_object_id"])
         elif operation in {"lineBetweenPoints", "angleNormalLine"}:
             line(instance["output_object_id"])
@@ -448,6 +460,9 @@ def evaluate_point_line_recipe(
                 raise EvaluationError(f"{instance['id']}: composite has not been expanded")
         else:
             warnings.append(f"{instance['id']}: {operation or method.get('mt_name')} is outside the point/line preview")
+    for group in recipe.get('composites', []):
+        if group.get('output_values'):
+            typed.evaluate(group['method_instance_id'])
     edges = [{"id": instance["output_object_id"], "source": resolved_lines[instance["output_object_id"]][0],
               "target": resolved_lines[instance["output_object_id"]][1]}
              for instance in recipe.get("methods", []) if instance["output_object_id"] in resolved_lines]
@@ -455,11 +470,13 @@ def evaluate_point_line_recipe(
         "component_id": geometry["component_id"],
         "frame_id": geometry.get("wireframe", {}).get("frame_id", "product_global"),
         "unit": "m",
-        "points": [{"id": identifier, "coordinates": values,
+        "meshes": typed.meshes,
+        "port_results": typed.results,
+        "points": typed.points + [{"id": identifier, "coordinates": values,
                     "label": objects[identifier].get("label", identifier), "value_state": "Derived"}
                    for identifier, values in resolved.items()],
         "edges": edges,
-        "curves": resolved_curves,
+        "curves": resolved_curves + typed.curves,
     }
     measurements = [{"id": item["id"], "label": item["label"], "unit": item.get("unit", "m"),
                      "value": evaluate_expression(item["expression"], parameters, coordinate)}

@@ -6,6 +6,13 @@ starts with the whole system, then follows an `.mt` file through parsing,
 editing, validation, evaluation, and saving. The last section accounts for every
 Python file, including the tests.
 
+The current B1 extension adds explicit public exports, typed scalar/ordered-list
+ports, and `mt_value_evaluator.py` alongside the legacy geometry evaluator.
+`geometry_backend.py` constructs and tessellates an Open CASCADE open ruled
+shell for ordered coaxial circular profiles. General lofts, solids, grids and
+Rhino/GH equivalence remain unsupported or unverified; the detailed boundaries,
+MT inventory and test evidence are in [build progress](GRASSHOPPER_BUILD_PROGRESS.md).
+
 ## 1. The system in one picture
 
 ```text
@@ -77,8 +84,9 @@ The intended authoring sequence is:
    domains, and defaults. The current native compiler's numeric subset is
    `Length`, `Angle`, `Ratio`, `Real`, and `Integer`.
 3. For a reusable construction method, declare a `methodSignature` with typed
-   geometry inputs and cardinalities, typed value inputs, and exactly one
-   output. `objectMapping` can say which output-object property supplies a
+   geometry inputs and cardinalities, typed value inputs, and one or more
+   output (multiple geometry outputs currently require an authored composite).
+   Public outputs may use `source geometry.object` aliases. `objectMapping` can say which output-object property supplies a
    method port. This explicit signature is what the node editor uses for
    compatibility; legacy interface bundles alone are not sufficient.
 4. Declare exactly one local frame in the single `geometry` block. Imported

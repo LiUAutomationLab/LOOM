@@ -167,7 +167,7 @@ selectable method or an example ([kg2_methods.py](kg2_methods.py#L220)).
 
 The method signature is deliberately explicit. The parser reads geometry
 inputs with cardinalities, scalar/value inputs with types and optional source
-references, exactly one primary output, optional exposed outputs, and object
+references, explicitly declared geometry/scalar/ordered-list outputs, optional exposed outputs, and object
 mapping ([kg2_methods.py](kg2_methods.py#L149)). For `RectangleProfile2`, the
 contract tells the agent which values may be copied or edited; the instance
 bindings tell it what this project actually supplies. These are different

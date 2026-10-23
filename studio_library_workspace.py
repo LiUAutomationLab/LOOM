@@ -134,7 +134,7 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
     clean_source = _without_comments(source)
     geometry_body = _block(clean_source, 'geometry') or _block(clean_source, 'geometryObjects') or ''
     native = bool(re.search('\\bobject\\s+\\w+\\s+[\\w.]+\\s*\\{', geometry_body)
-                  or (method is None and re.search('\\bmodule\\s+[\\w.]+\\s+\\w+\\s*\\{', geometry_body)))
+                  or ((method is None or method.get('composite')) and re.search('\\bmodule\\s+[\\w.]+\\s+\\w+\\s*\\{', geometry_body)))
     if native:
         try:
             descriptor = load_descriptor(root / relative, root, source_override=source, allowed_paths=allowed_paths)

@@ -78,7 +78,7 @@ def model_source(architecture: dict, geometry: dict | None, recipe: dict | None,
             current = instances.get(identifier)
             if current is None:
                 raise ValueError("Cannot export a composite with a removed internal method")
-            if identifier not in group.get("explicit_method_ids", []) and all(current.get(key) == initial.get(key) for key in ("method_id", "output_object_id", "values", "inputs")):
+            if identifier not in group.get("explicit_method_ids", []) and all(current.get(key) == initial.get(key) for key in ("method_id", "output_object_id", "values", "inputs", "input_port_bindings", "value_port_bindings")):
                 unchanged.add(identifier)
         hidden_methods.update(unchanged)
         hidden_objects.update(instances[identifier]["output_object_id"] for identifier in unchanged)
@@ -147,16 +147,42 @@ def model_source(architecture: dict, geometry: dict | None, recipe: dict | None,
         lines += [f"      translation {expr(transform.get('translation_expressions', transform.get('translation', [0, 0, 0])))};",
                   f"      rotation {vector(transform.get('rotation_quaternion_xyzw', [0, 0, 0, 1]))};",
                   f"      scale {expr(transform.get('scaling_expressions', transform.get('scaling', [1, 1, 1])))};", "    }"]
+    def geometry_reference(value, instance=None, endpoint=None):
+        # Extraction can move a previously public primitive into a class. Its
+        # old endpoint must now go through that class's declared export.
+        if endpoint and endpoint.get('instance_id') in hidden_methods:
+            endpoint = None
+        if not endpoint:
+            ancestors = set()
+            parent = (instance or {}).get('composite_parent')
+            while parent and parent not in ancestors:
+                ancestors.add(parent)
+                parent = instances.get(parent, {}).get('composite_parent')
+            candidate = next(((group, name) for group in groups if group['method_instance_id'] not in ancestors
+                for name, object_id in group.get('exposed_ports', {}).items() if object_id == value), None)
+            if candidate:
+                group, name = candidate
+                endpoint = {'instance_id': group['method_instance_id'], 'port_id': name, 'object_id': value}
+        producer = instances.get((endpoint or {}).get('instance_id'))
+        if endpoint and producer and endpoint.get('object_id') == value:
+            primary = methods[producer['method_id']]['method_signature']['output']
+            suffix = '' if not primary.get('internal') and endpoint['port_id'] == primary['name'] else '.' + endpoint['port_id']
+            return 'geometry.' + objects[producer['output_object_id']] + suffix
+        return 'geometry.' + objects[value]
+
     def method_lines(instance, indent="      ", *, direct=False):
         method = methods.get(instance["method_id"])
         if not method or instance.get("output_object_id") not in objects:
             return []
         class_name = qualified_name(library_root, library_root / method["source_path"])
         output_id = instance["output_object_id"]
-        result = [f"{indent}{'module' if direct else 'method'} {class_name}{' ' + objects[output_id] if direct else ''} {{"]
+        internal_override = direct and '.' in objects[output_id]
+        declaration = (f"geometry.{objects[output_id]} = module {class_name} {instance['id']}" if internal_override else
+                       f"{'module' if direct else 'method'} {class_name}{' ' + objects[output_id] if direct else ''}")
+        result = [f"{indent}{declaration} {{"]
         target = facts.get(instance["output_object_id"], {})
         label = recipe_objects.get(output_id, target).get("label")
-        if direct and label:
+        if direct and label and not internal_override:
             result.append(f"{indent}  label {quoted(label)};")
         provided = target.get("definition", {}).get("origin") == "Provided"
         mappings = (method.get("method_signature") or {}).get("object_mapping", {})
@@ -169,13 +195,24 @@ def model_source(architecture: dict, geometry: dict | None, recipe: dict | None,
                 source_value = target.get("coordinate_expressions", {}).get("xyz"[index], target["coordinates"][index])
                 if str(value) == str(source_value):
                     continue
+            endpoint = instance.get('value_port_bindings', {}).get(port)
+            if endpoint and endpoint['instance_id'] in instances:
+                producer = instances[endpoint['instance_id']]
+                result.append(f"{indent}  {port} = geometry.{objects[producer['output_object_id']]}.{endpoint['port_id']};")
+                continue
             value_text = quoted(value) if next((slot['type'] for slot in (method.get('method_signature') or {}).get('value_inputs', []) if slot['name'] == port), None) == 'PlaneSelection' else expr(value)
             result.append(f"{indent}  {port} = {value_text};")
         for port, values in instance.get("inputs", {}).items():
             source_key = {"startPoint": "start_point_id", "endPoint": "end_point_id", "profile": "profile_id"}.get(mappings.get(port))
             if provided and source_key and values == [target.get("definition", {}).get(source_key)]:
                 continue
-            references = ["geometry." + objects[value] for value in values if value in objects]
+            references = []
+            bindings = instance.get('input_port_bindings', {}).get(port, [])
+            for index, value in enumerate(values):
+                if value not in objects:
+                    continue
+                endpoint = bindings[index] if index < len(bindings) else None
+                references.append(geometry_reference(value, instance, endpoint))
             if references:
                 result.append(f"{indent}  {port} = " + (references[0] if len(references) == 1 else "[" + ", ".join(references) + "]") + ";")
         return [*result, f"{indent}}};"]
@@ -216,7 +253,7 @@ def model_source(architecture: dict, geometry: dict | None, recipe: dict | None,
         for key, target in (("profile", "profile_id"), ("anchorPoint", "anchor_point_id"),
                             ("startPoint", "start_point_id"), ("endPoint", "end_point_id")):
             if definition.get(target) in objects and (not produced or origin == "Provided" or key == "profile"):
-                fact_line(key, "geometry." + objects[definition[target]])
+                fact_line(key, geometry_reference(definition[target], instance))
         profile_id = definition.get("profile_frame_id")
         if profile_id in frames:
             profile_frame = frames[profile_id]
@@ -227,7 +264,7 @@ def model_source(architecture: dict, geometry: dict | None, recipe: dict | None,
             lines.append(f"      sourceId {quoted(fact['external_ref']['source_id'])};")
         members = sorted((row for row in geometry.get("geometry_relations", []) if row["subject_id"] == item["id"] and row["predicate"] == "OrderedMember"), key=lambda row: row.get("sequence_index") or 0)
         if members and item["id"] not in group_by_object:
-            lines.append("      members [" + ", ".join(objects[row["object_id"]] for row in members) + "];" )
+            lines.append("      members [" + ", ".join(geometry_reference(row["object_id"], instance) for row in members) + "];" )
         if instance and instance["id"] not in hidden_methods:
             embedded = method_lines(instance)
             if embedded:

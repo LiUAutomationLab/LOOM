@@ -57,7 +57,7 @@ class ReusePlanTests(unittest.TestCase):
         inserted = inserted.split('module Geometry.Curves.TwoPointLine rail1_baseLeft', 1)[0]
         self.assertNotRegex(inserted.rstrip(' \t'), re.compile(r'(?m)^[ \t]+$'))
         self.assertNotIn('module Geometry.Curves.TwoPointLine rail0_baseLeft', plan['proposed_source'])
-        self.assertIn('geometry.ds_reuse_1.rail5_baseLeft', plan['proposed_source'])
+        self.assertIn('geometry.ds_reuse_1.rail5_base_left', plan['proposed_source'])
         self.assertIn('module Geometry.Profiles.RectangleProfile2 rib0', plan['proposed_source'])
 
     def test_apply_requires_approval_and_exact_snapshot(self):

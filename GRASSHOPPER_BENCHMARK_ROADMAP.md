@@ -3,6 +3,13 @@
 Status: design and handoff, not an implementation. Prepared on 2026-10-23 for
 branch `codex/grasshopper-benchmarks`, based on local commit `ec4605b`.
 
+Implementation update: the confirmed suite contains eight cases: the three
+existing RibFrameRectangles, StraightWall, and ThreeSectionWing models plus
+B1–B5 below. Explicit public exports, typed scalar/list connections, and a
+constrained executable B1 open ruled loft are now implemented. The current acceptance
+matrix are recorded in [GRASSHOPPER_BUILD_PROGRESS.md](GRASSHOPPER_BUILD_PROGRESS.md).
+This update does not mark any GH benchmark complete.
+
 ## 1. Purpose and governing decisions
 
 MT Studio should acquire the useful geometry-automation behavior of Rhino and

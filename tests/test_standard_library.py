@@ -54,7 +54,11 @@ class StandardLibraryTests(unittest.TestCase):
                 signature = method['method_signature']
                 self.assertIsNotNone(signature)
                 output = signature['output']
-                declared = next(row for row in method['outputs'] if row['name'] == output['name'])
+                if output.get('internal'):
+                    self.assertEqual([p['name'] for p in method['outputs']], [p['name'] for p in signature['outputs']])
+                    declared = method['runtime_output']
+                else:
+                    declared = next(row for row in method['outputs'] if row['name'] == output['name'])
                 accepted = set(OUTPUT_TYPE_COMPATIBILITY.get(output['type'], [output['type']]))
                 self.assertTrue(accepted & set(declared['kg1_types']))
                 for port in signature['geometry_inputs']:

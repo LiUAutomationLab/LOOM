@@ -130,7 +130,7 @@ def suggest_group_between(graph, method, first_symbol, second_symbol):
         alias = f'{stem}_reuse_{ordinal}'
         return {'source_symbol': seed['symbol'], 'providers': [first_symbol, second_symbol],
                 'alias': alias, 'label': alias, 'bindings': input_map,
-                'outputs': [output['source'] for output in outputs], 'existing_instance': existing}
+                'outputs': [output['name'] for output in outputs], 'existing_instance': existing}
     raise ValueError('No existing instance establishes a complete two-rib Point input pattern for this class')
 
 

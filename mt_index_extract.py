@@ -227,12 +227,15 @@ class Extractor:
             self.walk(block['body'], '@class', block['name'])
         signature = self.record.get('method_signature')
         if signature:
-            for direction, ports in [('Input', signature['geometry_inputs']), ('ValueInput', signature['value_inputs']), ('Output', [signature['output']])]:
+            for direction, ports in [('Input', signature['geometry_inputs']), ('ValueInput', signature['value_inputs']), ('Output', signature.get('outputs', [signature['output']]))]:
                 for port in ports:
-                    path = self.add('methodSignature.' + port['name'], 'Port', mt_type=port['type'], direction=direction,
+                    duplicate = direction == 'Output' and any(row['name'] == port['name'] for row in [*signature['geometry_inputs'], *signature['value_inputs']])
+                    path = self.add('methodSignature.' + ('output.' if duplicate else '') + port['name'], 'Port', mt_type=port['type'], direction=direction,
                                     optional=int(port.get('optional', False)), cardinality_min=port.get('minimum'),
                                     cardinality_max=port.get('maximum'), unbounded=int('maximum' in port and port['maximum'] is None))
-                    if port.get('source'): self.bind(path, 'source', port['source'], 'ParameterSource')
+                    if port.get('source'):
+                        self.bind(path, 'source', ((port.get('source_namespace', 'geometry') + '.') if direction == 'Output' else '') + port['source'],
+                                  'OutputSource' if direction == 'Output' else 'ParameterSource')
             for port in signature.get('output_ports', []):
                 path = self.add('methodSignature.expose.' + port['name'], 'Port', mt_type=port['type'], direction='Output')
                 self.bind(path, 'member', 'geometry.' + port['source'], 'ExposedOutput')

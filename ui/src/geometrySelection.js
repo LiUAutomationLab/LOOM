@@ -1,3 +1,8 @@
+export function retainGeneratedSelection(identifiers, rendered) {
+  const available = new Set(rendered);
+  return identifiers.filter(id => !id.includes('.profiles[') || available.has(id));
+}
+
 export function geometrySelection(geometry, recipe, catalog) {
   const objects = new Map((recipe?.objects || geometry?.geometry_objects || []).map((row) => [row.id, row]));
   const methods = new Map((recipe?.methods || []).map((row) => [row.id, row]));
@@ -44,13 +49,23 @@ export function geometrySelection(geometry, recipe, catalog) {
     Object.values(method.inputs || {}).flat().forEach((id) => result.push(...dependencies(id, seen)));
     return [...new Set(result)].filter((id) => parameters.has(id));
   };
+  const generated = geometry?.wireframe?.points || [];
+  generated.filter(row => row.provenance?.generated_index !== undefined).forEach(row => {
+    objects.set(row.id, { id: row.id, type: 'Profile', label: row.label, ...row.provenance,
+      producer_method_instance_id: row.provenance.producer_method_instance_id });
+  });
   return Object.fromEntries([...objects.values()].map((object) => {
     const instance = methods.get(object.producer_method_instance_id), method = definitions.get(instance?.method_id);
     const group = composites.get(object.id) || compositeMethods.get(instance?.composite_parent) || memberOwners.get(object.id);
-    const hoverInstanceId = group?.output_object_id || object.id;
+    const parentInstance = methods.get(group?.method_instance_id);
+    const multiOutput = definitions.get(parentInstance?.method_id)?.method_signature?.output?.internal;
+    const publicPort = multiOutput ? Object.entries(group.exposed_ports || {}).find(([, id]) => id === object.id)?.[0] : null;
+    const generated = object.generated_index !== undefined;
+    const hoverInstanceId = generated || publicPort ? object.id : group?.output_object_id || object.id;
     const className = method?.source_path?.replace(/\.mt$/, '').split('/').map((part) => part.replace(/^\d+/, '')).join('.') || instance?.method_id || '';
     return [object.id, { ...object, symbol: facts.get(object.id)?.definition?.mt_symbol || object.id,
-      method: className, methodInstanceId: instance?.id, parameterIds: dependencies(object.id),
-      hoverInstanceId, hoverObjectIds: members(hoverInstanceId) }];
+      method: className, methodInstanceId: publicPort ? parentInstance.id : instance?.id, outputPort: generated ? object.output_port : publicPort || null, generatedIndex: object.generated_index, station: object.station,
+      parameterIds: generated ? (geometry.parameters || []).map(row => row.id) : dependencies(object.id),
+      hoverInstanceId, hoverObjectIds: generated ? [object.id] : [...members(hoverInstanceId), ...[...objects.values()].filter(row => row.generated_index !== undefined && row.id.startsWith(hoverInstanceId + '.')).map(row => row.id)] }];
   }));
 }

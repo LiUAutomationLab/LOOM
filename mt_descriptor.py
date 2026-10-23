@@ -14,7 +14,7 @@ from kg2_methods import _without_comments
 TOKEN = re.compile(
     r'(?P<space>\s+)|(?P<string>"(?:\\.|[^"\\])*")|'
     r'(?P<number>(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)|'
-    r'(?P<name>[A-Za-z_]\w*)|(?P<symbol>[{}\[\]().,;=+*/-])'
+    r'(?P<name>[A-Za-z_]\w*)|(?P<symbol>[{}\[\]().,;=+*/<>-])'
 )
 UNITS = {"m", "mm", "cm", "ft", "in", "deg", "rad"}
 UNIT_ALIASES = {'meter': 'm', 'meters': 'm', 'metre': 'm', 'metres': 'm', 'millimeters': 'mm', 'millimetres': 'mm',

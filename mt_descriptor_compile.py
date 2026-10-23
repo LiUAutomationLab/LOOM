@@ -219,7 +219,27 @@ class Compiler:
                 raise DescriptorError(f"A {dimension} property cannot use {actual} units")
         check(self.expression_dimensions(expression))
 
+    def output_reference(self, expression):
+        if expression.get('kind') != 'ref':
+            return None
+        path = reference(expression).removeprefix('geometryObjects.')
+        from mt_composites import method_class
+        from mt_method_ports import public_outputs
+        for module in self.descriptor['methods']:
+            target = module.get('target', '').removeprefix('geometryObjects.') or next(
+                row['target'].removeprefix('geometryObjects.') for row in self.descriptor['realizations'] if row['method'] == module['id'])
+            if path.startswith(target + '.') and '.' not in path[len(target) + 1:]:
+                port = next((row for row in public_outputs(method_class(self.catalog, module['class'])['method_signature'])
+                             if row['name'] == path[len(target) + 1:]), None)
+                if port:
+                    return {'instance_id': identifier(module['id']), 'port_id': port['name'], 'type': port['type']}
+        return None
+
     def expression_dimensions(self, expression: dict, visited: frozenset = frozenset()):
+        from mt_port_types import is_value_type, dimension
+        endpoint = self.output_reference(expression)
+        if endpoint and is_value_type(endpoint['type']):
+            return dimension(endpoint['type']) if not endpoint['type'].startswith('List<') else ['typed-list']
         kind = expression["kind"]
         if kind == "method_value":
             return {"Length": "length", "Angle": "angle", "PlaneSelection": "plane"}.get(expression["type"], "scalar")
@@ -317,6 +337,10 @@ class Compiler:
         raise DescriptorError(f"Unsupported geometry operator {operator}")
 
     def expression(self, expression: dict):
+        from mt_port_types import is_value_type
+        endpoint = self.output_reference(expression)
+        if endpoint and is_value_type(endpoint['type']):
+            return f"result({endpoint['instance_id']}.{endpoint['port_id']})"
         kind = expression["kind"]
         if kind == "method_value":
             return f"input({identifier(expression['method'])}.{expression['port']})"
@@ -698,6 +722,18 @@ class Compiler:
                 raise DescriptorError(f"Unknown method input {key}")
             bindings[key] = item["expression"]
         parameter_ids = set(self.parameter_ids.values())
+        from mt_method_ports import public_outputs
+        classes = {catalog_class(self.catalog, row): row for row in self.catalog['methods'] if row.get('selectable')}
+        output_addresses = {}
+        for producer_id, producer_target in realizations.items():
+            contract = classes.get(modules[producer_id]['class'], {}).get('method_signature')
+            if not contract:
+                continue
+            for port in public_outputs(contract):
+                address = {'instance_id': identifier(producer_id), 'port_id': port['name']}
+                output_addresses[producer_target + '.' + port['name']] = address
+                if not contract['output'].get('internal') and port['name'] == contract['output']['name']:
+                    output_addresses[producer_target] = address
         for method_id, module in modules.items():
             methods = [item for item in self.catalog.get("methods", []) if item.get("selectable")
                 and catalog_class(self.catalog, item) == module["class"]]
@@ -731,6 +767,14 @@ class Compiler:
                 if port in inputs:
                     references = expression["items"] if expression["kind"] == "list" else [expression]
                     instance["inputs"][port] = [self.ids[self.object_reference(value)] for value in references]
+                    endpoints = []
+                    for value, object_id in zip(references, instance['inputs'][port]):
+                        path = reference(value).removeprefix('geometryObjects.')
+                        address = output_addresses.get(path)
+                        endpoint = {**address, 'object_id': object_id} if address else None
+                        endpoints.append(endpoint)
+                    if any(endpoints):
+                        instance.setdefault('input_port_bindings', {})[port] = endpoints
                 elif port in values:
                     value_type = next(item["type"] for item in signature["value_inputs"] if item["name"] == port)
                     if value_type == "PlaneSelection":
@@ -740,9 +784,24 @@ class Compiler:
                             raise DescriptorError("Plane input must be XY, XZ or YZ")
                         instance["values"][port] = value
                         continue
-                    self.check_units(expression, {"Length": "length", "Angle": "angle"}.get(value_type, "scalar"))
+                    from mt_port_types import compatible
+                    endpoint = self.output_reference(expression)
+                    if endpoint:
+                        if not compatible(endpoint['type'], value_type):
+                            raise DescriptorError(f"{key}: {endpoint['type']} cannot bind to {value_type} (strict matching)")
+                        instance.setdefault('value_port_bindings', {})[port] = {k: endpoint[k] for k in ('instance_id', 'port_id')}
+                    elif value_type.startswith('List<'):
+                        if expression.get('kind') != 'list':
+                            raise DescriptorError(f"{key}: requires an ordered list or a compatible output port")
+                        element = value_type[5:-1]
+                        if element not in {'Length', 'Angle', 'Integer', 'Real', 'Ratio'}:
+                            raise DescriptorError(f"{key}: structured lists require a typed output port")
+                        for item in expression['items']:
+                            self.check_units(item, {'Length': 'length', 'Angle': 'angle'}.get(element, 'scalar'))
+                    else:
+                        self.check_units(expression, {"Length": "length", "Angle": "angle"}.get(value_type, "scalar"))
                     value = self.expression(expression)
-                    if isinstance(value, list):
+                    if isinstance(value, list) and not value_type.startswith('List<'):
                         raise DescriptorError(f"{key}: a method value port requires a scalar")
                     instance["values"][port] = value
                 else:
@@ -769,6 +828,7 @@ class Compiler:
             if module.get("composite_parent"):
                 instance["composite_parent"] = identifier(module["composite_parent"])
             for port, expression in instance["values"].items():
+                expression = "[" + ", ".join(expression) + "]" if isinstance(expression, list) else expression
                 dependencies = expression_parameter_ids(expression, parameter_ids)
                 if dependencies:
                     recipe["value_bindings"].append({"id": instance["id"] + "_" + port + "_binding",
@@ -778,6 +838,17 @@ class Compiler:
             row.update(producer_method_instance_id=instance["id"], required=True, origin="Goal")
             recipe["methods"].append(instance)
         recipe["composites"] = []
+        def export_expression(group, key, value):
+            from mt_port_types import compatible
+            from mt_method_ports import public_outputs
+            from mt_composites import method_class
+            module = modules[group['method']]
+            spec = next(row for row in public_outputs(method_class(self.catalog, module['class'])['method_signature']) if row['name'] == key)
+            endpoint = self.output_reference(value)
+            actual = endpoint['type'] if endpoint else value.get('type') if value.get('kind') == 'method_value' else None
+            if actual is None or not compatible(actual, spec['type']):
+                raise DescriptorError(f"{group['method']}.{key}: incompatible declared output source ({actual} -> {spec['type']})")
+            return self.expression(value)
         for group in self.descriptor.get("composites", []):
             checks = []
             for check in group["checks"]:
@@ -794,6 +865,7 @@ class Compiler:
                 "frame_id": self.coordinate_frame_id(literal(parent["properties"].get("frame"))),
                 "mt_symbol": group["target"],
                 "exposed_ports": {key: self.ids[value] for key, value in group.get('exposed_ports', {}).items()},
+                "output_values": {key: export_expression(group, key, value) for key, value in group.get('output_values', {}).items()},
                 "initial_methods": {identifier(item): copy.deepcopy(next(row for row in recipe["methods"] if row["id"] == identifier(item))) for item in group["methods"]}})
         for row in recipe["objects"]:
             if not row.get("producer_method_instance_id"):
@@ -818,6 +890,8 @@ class Compiler:
         producers = {item["output_object_id"]: item for item in recipe["methods"]}
         catalog_methods = {item["id"]: item for item in self.catalog["methods"]}
         for point in wireframe["points"]:
+            if point["id"] not in rows:
+                continue
             row = rows[point["id"]]
             producer = producers.get(row["id"])
             if not producer or ("coordinates" in row and row["definition"]["origin"] == "Provided"):
@@ -918,10 +992,12 @@ def compile_descriptor(descriptor: dict, catalog: dict, *, design_id: str | None
                         if method_operation(catalog_methods[item["method_id"]]) == "planeThroughPointNormal"}
     evaluated_groups = {item["output_object_id"] for item in recipe["methods"]
                         if method_operation(catalog_methods[item["method_id"]]) == "groupGeometry"}
+    evaluated_surfaces = {item['id'] for item in wireframe.get('meshes', [])}
     evaluated_curves = {item['id'] for item in wireframe.get('curves', [])}
     represented_profiles = set(evaluation.get('represented_profiles', []))
+    value_carriers = {item['output_object_id'] for item in recipe['methods'] if catalog_methods[item['method_id']].get('method_signature', {}).get('output', {}).get('internal')}
     described_types = sorted({item["type"] for item in geometry["geometry_objects"] if item["type"] not in {"Point", "Line"}
-                              and item["id"] not in composite_outputs | evaluated_planes | evaluated_groups | evaluated_curves | represented_profiles})
+                              and item["id"] not in composite_outputs | evaluated_planes | evaluated_groups | evaluated_curves | represented_profiles | evaluated_surfaces | value_carriers})
     warnings = evaluation_warnings + (["Descriptive only: " + ", ".join(described_types)] if described_types else [])
     if geometry.get("symmetry"):
         warnings.append("Symmetry is retained as a geometric fact; the preview shows the authored side only.")

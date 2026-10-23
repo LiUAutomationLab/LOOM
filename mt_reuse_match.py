@@ -134,7 +134,7 @@ def match_line_group(index: KnowledgeIndex, project, source_path, template_path,
                        for r in model['bindings'] if r['source_element_id']==line['element_id']]
             output_map.append({'template_output':exports[expected['line']['element_id']],
                                'old_element_id':line['element_id'],'old_symbol':line['symbol_path'],
-                               'replacement_reference':'geometry.'+alias+'.'+expected['line']['symbol_path'].removeprefix('geometry.'),
+                               'replacement_reference':'geometry.'+alias+'.'+exports[expected['line']['element_id']],
                                'consumers':consumers})
         candidates.append({'candidate_id':alias,'providers':[nodes[k]['symbol_path'] for k in providers],
                            'input_map':input_map,'output_map':output_map,'status':'ExactConstructionMatch',

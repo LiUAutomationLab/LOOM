@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "reference_status": "Grasshopper measurements have not been captured; acceptance invariants are not a numerical GH comparison.",
+  "benchmarks": [
+    {
+      "id": "MT1",
+      "name": "RibFrameRectangles",
+      "source_path": "User Library/DescriptorReview/RibFrameRectangles.mt",
+      "status": "partial",
+      "baseline": {
+        "points": 28,
+        "lines": 52
+      },
+      "inputs": {
+        "length_mm": 8000,
+        "width_mm": 4000,
+        "height_mm": 3000
+      },
+      "requires": [
+        "variable rib count",
+        "mapped reusable ribs",
+        "named ribs and rails",
+        "member provenance"
+      ]
+    },
+    {
+      "id": "MT2",
+      "name": "StraightWall",
+      "source_path": "User Library/DescriptorReview/StraightWall.mt",
+      "status": "partial",
+      "baseline": {
+        "points": 14,
+        "lines": 13
+      },
+      "inputs": {
+        "length_m": 5,
+        "thickness_m": 0.27,
+        "height_m": 2
+      },
+      "requires": [
+        "executable extrusion",
+        "closed solid",
+        "volume 2.7 cubic metres",
+        "independent axis and skeleton"
+      ]
+    },
+    {
+      "id": "MT3",
+      "name": "ThreeSectionWing",
+      "source_path": "User Library/DescriptorReview/ThreeSectionWing.mt",
+      "status": "partial",
+      "baseline": {
+        "points": 7,
+        "lines": 8
+      },
+      "inputs": {
+        "innerDistance_m": 0.5,
+        "outerDistance_m": 3,
+        "tipScale": 0.5
+      },
+      "requires": [
+        "executable shared profile",
+        "three transformed section curves",
+        "two skin patches",
+        "explicit mirror operation"
+      ]
+    },
+    {
+      "id": "B1",
+      "name": "Variable-thickness pipe",
+      "status": "partial",
+      "inputs": {
+        "stationCount": 12,
+        "length_m": 10,
+        "baseRadius_m": 0.5,
+        "radiusAmplitude_m": 0.15
+      },
+      "requires": [
+        "paired station records",
+        "stable sort",
+        "circle profiles",
+        "real loft",
+        "surface preview",
+        "station selection",
+        "source roundtrip"
+      ],
+      "source_path": "User Library/GrasshopperBenchmarks/B1VariableThicknessPipe.mt",
+      "implemented": "MT/kernel invariants and mesh preview; Rhino/GH numerical comparison pending"
+    },
+    {
+      "id": "B2",
+      "name": "Simple truss",
+      "status": "unsupported",
+      "inputs": {
+        "spanCount": 8,
+        "length_m": 8,
+        "height_m": 2,
+        "jointRadius_m": 0.08
+      },
+      "requires": [
+        "curve division",
+        "alternating pattern",
+        "correct beam connectivity",
+        "named beams and joints",
+        "joint 6 provenance"
+      ]
+    },
+    {
+      "id": "B3",
+      "name": "Sloped roof",
+      "status": "unsupported",
+      "inputs": {
+        "trussCount": 5,
+        "spanCount": 8,
+        "spacing_m": 2
+      },
+      "requires": [
+        "map B2 Truss component",
+        "vary height by position",
+        "structured per-instance outputs",
+        "transpose",
+        "correct neighbor connections"
+      ]
+    },
+    {
+      "id": "B4",
+      "name": "Diagonal triangular panels",
+      "status": "unsupported",
+      "inputs": {
+        "rows": 4,
+        "columns": 5,
+        "offset_m": 0.25
+      },
+      "requires": [
+        "grid addresses",
+        "valid cell neighborhoods",
+        "three-point boundaries",
+        "planarity and closure",
+        "actual panel surfaces",
+        "no boundary dangling references"
+      ]
+    },
+    {
+      "id": "B5",
+      "name": "Woven curves",
+      "status": "unsupported",
+      "inputs": {
+        "rows": 7,
+        "columns": 9,
+        "offset_m": 0.1
+      },
+      "requires": [
+        "arbitrary-point interpolation",
+        "both grid directions",
+        "consistent alternation",
+        "local surface normals",
+        "point-normal matching",
+        "ordered point provenance"
+      ]
+    }
+  ]
+}

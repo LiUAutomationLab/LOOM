@@ -189,15 +189,15 @@ MT RibFrameRectangles {
     };
     module Geometry.Assembly.GeometryGroup frameAssembly {
       label "Frame Assembly";
-      members = [geometry.rib0, geometry.rib1, geometry.rib2, geometry.rib3, geometry.rib4, geometry.rib5, geometry.rib6, geometry.ds_reuse_1.rail5_baseLeft, geometry.ds_reuse_1.rail5_baseRight, geometry.ds_reuse_1.rail5_topRight, geometry.ds_reuse_1.rail5_topLeft, geometry.rail1_baseLeft, geometry.rail1_baseRight, geometry.rail1_topRight, geometry.rail1_topLeft, geometry.ds_reuse_3.rail5_baseLeft, geometry.ds_reuse_3.rail5_baseRight, geometry.ds_reuse_3.rail5_topRight, geometry.ds_reuse_3.rail5_topLeft, geometry.rail3_baseLeft, geometry.rail3_baseRight, geometry.rail3_topRight, geometry.rail3_topLeft, geometry.ds_reuse_5.rail5_baseLeft, geometry.ds_reuse_5.rail5_baseRight, geometry.ds_reuse_5.rail5_topRight, geometry.ds_reuse_5.rail5_topLeft, geometry.ds.rail5_baseLeft, geometry.ds.rail5_baseRight, geometry.ds.rail5_topRight, geometry.ds.rail5_topLeft];
+      members = [geometry.rib0, geometry.rib1, geometry.rib2, geometry.rib3, geometry.rib4, geometry.rib5, geometry.rib6, geometry.ds_reuse_1.rail5_base_left, geometry.ds_reuse_1.rail5_base_right, geometry.ds_reuse_1.rail5_top_right, geometry.ds_reuse_1.rail5_top_left, geometry.rail1_baseLeft, geometry.rail1_baseRight, geometry.rail1_topRight, geometry.rail1_topLeft, geometry.ds_reuse_3.rail5_base_left, geometry.ds_reuse_3.rail5_base_right, geometry.ds_reuse_3.rail5_top_right, geometry.ds_reuse_3.rail5_top_left, geometry.rail3_baseLeft, geometry.rail3_baseRight, geometry.rail3_topRight, geometry.rail3_topLeft, geometry.ds_reuse_5.rail5_base_left, geometry.ds_reuse_5.rail5_base_right, geometry.ds_reuse_5.rail5_top_right, geometry.ds_reuse_5.rail5_top_left, geometry.ds.rail5_base_left, geometry.ds.rail5_base_right, geometry.ds.rail5_top_right, geometry.ds.rail5_top_left];
     };
     module Geometry.Assembly.GeometryGroup ribgroup {
       label "Ribgroup";
-      members = [geometry.ds.rail5_topLeft, geometry.ds.rail5_topRight, geometry.ds.rail5_baseRight, geometry.ds.rail5_baseLeft];
+      members = [geometry.ds.rail5_top_left, geometry.ds.rail5_top_right, geometry.ds.rail5_base_right, geometry.ds.rail5_base_left];
     };
     module Geometry.Assembly.GeometryGroup rgr {
       label "Rgr";
-      members = [geometry.ds.rail5_topLeft, geometry.ds.rail5_topRight, geometry.ds.rail5_baseRight, geometry.ds.rail5_baseLeft];
+      members = [geometry.ds.rail5_top_left, geometry.ds.rail5_top_right, geometry.ds.rail5_base_right, geometry.ds.rail5_base_left];
     };
     module DescriptorReview.library.ds ds {
       label "ds";

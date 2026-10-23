@@ -85,7 +85,7 @@ function ClarificationEvidence({ result, selectedSymbols, geometryItems, onRemov
   const candidates = new Map(geometryItems.map(item => [item.symbol, item]));
   const selected = selectedSymbols.filter(symbol => candidates.has(symbol));
   return <div className="chat-methods chat-clarification">
-    {method && <p><strong>{method.qualified_name}</strong> · {method.signature.output?.type || 'Method output'}</p>}
+    {method && <p><strong>{method.qualified_name}</strong> · {(method.signature.outputs || [method.signature.output]).filter(Boolean).map(port => `${port.name}: ${port.type}`).join(', ') || 'Method output'}</p>}
     <p>{result.candidate_count} existing geometry elements in this MT file.</p>
     <div className="chat-selected-heading"><strong>Selected geometry</strong>
       {selected.length > 0 && <button className="icon-button" title="Clear geometry selection" onClick={onClearSymbols}><X size={14} /></button>}</div>

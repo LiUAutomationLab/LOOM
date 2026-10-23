@@ -56,6 +56,12 @@ def extract_class(root: Path, payload: dict, catalog: dict) -> dict:
                 selected_objects.update(group['member_object_ids']); selected_methods.update(group['member_method_ids'])
     if any(methods[key].get('composite_parent') and methods[key]['composite_parent'] not in selected_methods for key in selected_methods):
         raise ValueError('Select the containing reusable instance when extracting its internals')
+    from mt_port_types import is_value_type
+    from mt_method_ports import public_outputs
+    definitions = {row['id']: row for row in catalog['methods']}
+    if any(methods[key].get('value_port_bindings') or any(is_value_type(port['type'])
+            for port in public_outputs(definitions[methods[key]['method_id']]['method_signature'])) for key in selected_methods):
+        raise ValueError('Class extraction of typed value/list graphs is not supported yet. Author an MT class with explicit value inputs and output mappings.')
     incoming = {value for key in selected_methods for ids in methods[key].get('inputs', {}).values() for value in ids} - selected_objects
     facts = {row['id']: row for row in geometry.get('geometry_objects', [])}
     available_frames = {row['id']: row for row in geometry.get('coordinate_frames', [])}

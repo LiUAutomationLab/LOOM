@@ -1,0 +1,2 @@
+# Optional server-side B1 geometry kernel. Install into the same venv as Studio.
+cadquery-ocp==7.9.3.1.1

@@ -6,6 +6,7 @@ import { api, slug } from './model.js';
 import { MT_METHOD_DRAG } from './LibraryPanel.jsx';
 import { DockTabs, StructureList } from './WorkspaceDock.jsx';
 import { extractedClassPosition, nodeBounds } from './extractedClassLayout.js';
+import { instanceOutputPorts, inputPortOptions, projectedEdgeKey, projectedOutputPort, recordPortConnection, withInputIds, valuePortOptions, bindValuePort, disconnectValuePort, remapValuePorts, withoutValueSources } from './componentPorts.js';
 const INPUT_OBJECT_TYPES = {
   GeometryMember: 'GeometricAssembly',
   Geometry: 'GeometricAssembly',
@@ -55,10 +56,10 @@ const INPUT_COMPATIBILITY = {
 const VALUE_COMPATIBILITY = {
   Length: ['Length'],
   Angle: ['Angle'],
-  Ratio: ['Ratio', 'Real'],
-  Integer: ['Integer', 'Real'],
+  Ratio: ['Ratio'],
+  Integer: ['Integer'],
   Boolean: ['Boolean'],
-  Real: ['Real']
+  Real: ['Real', 'Integer', 'Ratio']
 };
 const SEMANTIC_ROLE_OPTIONS = ['StartSection', 'EndSection', 'LowerSection', 'UpperSection', 'RootSection', 'TipSection', 'ForwardSection', 'AftSection', 'BoundaryGuideA', 'BoundaryGuideB', 'LeadingGuide', 'TrailingGuide', 'PortBoundary', 'StarboardBoundary', 'AnchoredStartPoint', 'DrivenEndPoint'];
 function refreshParameterStatuses(recipe) {
@@ -79,12 +80,15 @@ function RecipeNode({
   const method = data.kind === 'method';
   const constructed = method || data.constructed;
   const parameter = data.kind === 'parameter';
-  return <div className={'recipe-node ' + data.kind + (constructed && !method ? ' constructed' : '') + (selected ? ' selected' : '')}>
+  return <div data-instance-id={data.instanceId || ''} className={'recipe-node ' + data.kind + (constructed && !method ? ' constructed' : '') + (selected ? ' selected' : '')}>
       {!constructed && !parameter && <Handle id="object-input" type="target" position={Position.Left} />}
       <div className="node-type">
-        {method ? 'MT method' : parameter ? 'Design parameter' : constructed ? 'MT method · ' + data.type : data.type}
+        {data.hidePrimaryOutput ? 'MT component' : method ? 'MT method' : parameter ? 'Design parameter' : constructed ? 'MT method · ' + data.type : data.type}
       </div>
       <div className="node-label">{constructed && !method ? data.methodName : data.label}</div>
+      {data.hidePrimaryOutput && <div className="node-meta">{data.label}</div>}
+      {data.runtimeStatus && <div className="node-runtime-status">{data.runtimeStatus}</div>}
+      {data.onToggleExpand && <button className="component-expand nodrag" title={data.expanded ? 'Collapse ' + data.label : 'Expand ' + data.label} aria-pressed={data.expanded} onClick={event => { event.stopPropagation(); data.onToggleExpand(); }}>{data.expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}Internals</button>}
       {(!constructed || method || data.meta && data.meta !== data.methodName) && <div className="node-meta">{data.meta}</div>}
       {constructed && data.slots.map(slot => <div className="node-port-row" key={slot.name}>
           <Handle id={'input:' + slot.name} type="target" position={Position.Left} className="typed-handle input-handle" />
@@ -96,12 +100,12 @@ function RecipeNode({
           <span>{slot.name}</span>
           <small>{slot.type}{slot.bound ? ' · bound' : ''}</small>
         </div>)}
-      {constructed && !method && <div className="node-port-row output-port-row main-output-row">
-        <span>{data.label}</span><small>{data.type}</small>
+      {constructed && !method && !data.hidePrimaryOutput && <div className="node-port-row output-port-row main-output-row">
+        <span>{data.primaryOutput?.name || data.label}</span><small>{data.primaryOutput?.type || data.type}</small>
         <Handle id="object-output" type="source" position={Position.Right} className="typed-handle output-handle" />
       </div>}
-      {(data.outputPorts || []).map(port => <div className="node-port-row output-port-row" key={port.name}>
-        <span>{port.name}</span><small>{port.type}</small>
+      {(data.outputPorts || []).map(port => <div className="node-port-row output-port-row" data-port-id={port.name} key={port.name} title={`${port.name}: ${port.type} · ${port.objectId || port.typed ? 'bound' : 'unresolved'}`}>
+        <span>{port.name}</span><small>{port.type}{port.unit ? ` ${port.unit}` : ''}{Array.isArray(port.result) ? ` · ${port.result.length} ordered` : typeof port.result === 'number' ? ` · ${port.result}` : ''}</small>
         <Handle id={'export:' + port.name} type="source" position={Position.Right} className="typed-handle output-handle" />
       </div>)}
       {(method || parameter || !constructed) && <Handle id={method ? 'method-output' : parameter ? 'parameter-output' : 'object-output'} type="source" position={Position.Right} className={method || parameter ? 'typed-handle output-handle' : ''} />}
@@ -245,7 +249,7 @@ function detachMethod(recipe, methodId) {
       ...item,
       producer_method_instance_id: null
     } : item),
-    methods: recipe.methods.filter(item => item.id !== methodId),
+    methods: recipe.methods.filter(item => item.id !== methodId).map(item => withoutValueSources(item, new Set([methodId]))),
     value_bindings: (recipe.value_bindings || []).filter(item => item.method_instance_id !== methodId)
   });
 }
@@ -280,7 +284,7 @@ function removeMethodTree(recipe, rootMethodId) {
       producer_method_instance_id: null
     } : item),
     methods: recipe.methods.filter(item => !removeMethods.has(item.id)).map(item => ({
-      ...item,
+      ...withoutValueSources(item, removeMethods),
       inputs: Object.fromEntries(Object.entries(item.inputs || {}).map(([port, ids]) => [port, ids.filter(id => !removeObjects.has(id))]))
     })),
     composites: (recipe.composites || []).filter(item => !removeMethods.has(item.method_instance_id)),
@@ -289,7 +293,11 @@ function removeMethodTree(recipe, rootMethodId) {
 }
 function hasMethodCycle(recipe) {
   const producerByObject = new Map(recipe.objects.filter(item => item.producer_method_instance_id).map(item => [item.id, item.producer_method_instance_id]));
-  const graph = new Map(recipe.methods.map(method => [method.id, new Set(Object.values(method.inputs || {}).flat().map(objectId => producerByObject.get(objectId)).filter(Boolean))]));
+  const graph = new Map(recipe.methods.map(method => [method.id, new Set([
+    ...Object.values(method.inputs || {}).flat().map(objectId => producerByObject.get(objectId)),
+    ...Object.values(method.value_port_bindings || {}).map(endpoint => endpoint.instance_id),
+    ...Object.values(method.input_port_bindings || {}).flat().map(endpoint => endpoint?.instance_id)
+  ].filter(Boolean))]));
   const visiting = new Set();
   const visited = new Set();
   const visit = methodId => {
@@ -317,12 +325,19 @@ function connectionResult(connection, recipe, catalog) {
     ...connection,
     target: targetProducer
   };
+  if (String(connection.sourceHandle || '').startsWith('export:') && String(connection.targetHandle || '').startsWith('value:')) {
+    const sourceId = objects.get(connection.source)?.producer_method_instance_id || connection.source;
+    return bindValuePort(recipe, catalog, connection.target, connection.targetHandle.slice(6),
+      { instance_id: sourceId, port_id: connection.sourceHandle.slice(7) });
+  }
+  let sourceEndpoint = null;
   if (String(connection.sourceHandle || '').startsWith('export:')) {
     const group = recipe.composites?.find(row => row.output_object_id === connection.source);
     const child = group?.exposed_ports?.[connection.sourceHandle.slice(7)];
     if (!child) return {
       problem: 'The class output port is unavailable.'
     };
+    sourceEndpoint = { instance_id: group.method_instance_id, port_id: connection.sourceHandle.slice(7), object_id: child };
     connection = {
       ...connection,
       source: child,
@@ -411,11 +426,12 @@ function connectionResult(connection, recipe, catalog) {
         }
       } : item)
     };
-    if (hasMethodCycle(next)) return {
+    const connected = recordPortConnection(next, connection, sourceEndpoint);
+    if (hasMethodCycle(connected)) return {
       problem: 'That connector would create a cyclic method dependency.'
     };
     return {
-      recipe: next
+      recipe: connected
     };
   }
   const sourceMethod = instances.get(connection.source);
@@ -466,7 +482,7 @@ function graphEdges(recipe) {
   const result = [];
   recipe.methods.forEach(instance => {
     Object.entries(instance.inputs || {}).forEach(([slot, objectIds]) => {
-      objectIds.forEach(objectId => result.push({
+      objectIds.forEach((objectId, index) => result.push({
         id: 'input:' + instance.id + ':' + slot + ':' + objectId,
         source: objectId,
         sourceHandle: 'object-output',
@@ -481,7 +497,8 @@ function graphEdges(recipe) {
           kind: 'input',
           methodId: instance.id,
           slot,
-          objectId
+          objectId,
+          sourceEndpoint: instance.input_port_bindings?.[slot]?.[index] || null
         }
       }));
     });
@@ -505,6 +522,12 @@ function graphEdges(recipe) {
       });
     }
   });
+  recipe.methods.forEach(instance => Object.entries(instance.value_port_bindings || {}).forEach(([slot, endpoint]) => result.push({
+    id: `value-port:${instance.id}:${slot}`, source: endpoint.instance_id, sourceHandle: 'export:' + endpoint.port_id,
+    target: instance.id, targetHandle: 'value:' + slot, label: slot + ' · strict',
+    markerEnd: { type: MarkerType.ArrowClosed }, className: 'recipe-value-edge',
+    data: { kind: 'value-port', methodId: instance.id, slot, sourceEndpoint: endpoint }
+  })));
   (recipe.value_bindings || []).forEach(binding => {
     (binding.parameter_ids || [binding.parameter_id]).forEach(parameterId => result.push({
       id: 'value:' + binding.id + ':' + parameterId,
@@ -582,14 +605,28 @@ function NodeModeller({
   onExtractionSaved,
 }) {
   const definitionOnly = Boolean(workspacePreview?.definition_only);
+  const classOutputs = workspacePreview?.entry?.method_signature?.outputs || [];
   const [recipe, setRecipe] = useState(null);
   const [catalog, setCatalog] = useState(null);
   const [selectedId, setSelectedId] = useState(selectedObjectId);
+  const [inspectedOutput, setInspectedOutput] = useState(null);
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [overviewOpen, setOverviewOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
   const [view, setView] = useState('nodes');
   const [focusId, setFocusId] = useState('');
-  const [showInternals, setShowInternals] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState(() => new Set());
+  const showInternals = expandedGroups.size > 0;
+  const setShowInternals = value => setExpandedGroups(current => {
+    const id = focusId || selectedObjectId;
+    if (!value) return new Set();
+    return id ? new Set([...current, id]) : current;
+  });
+  const toggleGroup = useCallback(id => setExpandedGroups(current => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  }), []);
   const flowRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [layoutState, setLayoutState] = useState({
@@ -652,18 +689,29 @@ function NodeModeller({
       setSelectedId(null);
       return;
     }
-    if (![...(recipe?.objects || []), ...(recipe?.parameters || [])].some(row => row.id === selectedObjectId)) return;
+    if (![...(recipe?.objects || []), ...(recipe?.parameters || [])].some(row => row.id === selectedObjectId)) {
+      const generated = geometry?.wireframe?.points?.find(row => row.id === selectedObjectId);
+      const producer = recipe?.methods.find(row => row.id === generated?.provenance?.producer_method_instance_id);
+      if (!producer) return;
+      const group = recipe.composites?.find(row => row.member_method_ids.includes(producer.id));
+      const nodeId = group?.output_object_id || producer.output_object_id;
+      setSelectedId(producer.output_object_id);
+      setInspectedOutput({ instanceId: producer.id, port: generated.provenance.output_port });
+      if (group) setExpandedGroups(current => new Set([...current, group.output_object_id]));
+      setFocusId(nodeId);
+      return;
+    }
     setSelectedId(selectedObjectId);
     const group = recipe.composites?.find(row => row.member_object_ids.includes(selectedObjectId));
     if (group) {
       setFocusId(group.output_object_id);
-      setShowInternals(true);
+      setExpandedGroups(current => new Set([...current, group.output_object_id]));
     }
     setNodes(current => current.map(row => ({
       ...row,
       selected: row.id === selectedObjectId
     })));
-  }, [selectedObjectId, recipe?.objects, onObjectSelect]);
+  }, [selectedObjectId, recipe?.objects, onObjectSelect, geometry]);
   useEffect(() => {
     if (focusRequest?.id && recipe?.objects.some(row => row.id === focusRequest.id)) setFocusId(focusRequest.id);
   }, [focusRequest?.id, focusRequest?.key, recipe?.objects]);
@@ -728,6 +776,7 @@ function NodeModeller({
     nodeScopeRef.current = '';
     setRecipe(null);
     setSelectedId(null);
+    setExpandedGroups(new Set());
     setNodes([]);
     setEdges([]);
     selectionRef.current = {
@@ -866,7 +915,9 @@ function NodeModeller({
   const selectedRoles = selectedObject ? (recipe?.semantic_roles || []).filter(item => item.object_id === selectedObject.id) : [];
   const selectedInstance = selectedObject?.producer_method_instance_id ? recipe.methods.find(item => item.id === selectedObject.producer_method_instance_id) : null;
   const selectedMethod = selectedInstance ? catalog?.methods.find(item => item.id === selectedInstance.method_id) : null;
-  const compatibleMethods = selectedObject ? (catalog?.methods || []).filter(item => item.selectable && methodSignature(item) && item.kg1_types.includes(selectedObject.type)) : [];
+  const selectedMultiOutput = Boolean(methodSignature(selectedMethod)?.output?.internal);
+  const compatibleMethods = selectedObject ? (catalog?.methods || []).filter(item => item.selectable && methodSignature(item) && item.kg1_types.includes(selectedObject.type)
+    && (!selectedMultiOutput || item.id === selectedMethod.id)) : [];
   const chooseMethod = (method, target = selectedObject, position = null, current = recipe) => {
     if (editingLocked) return;
     if (!target || !current) return;
@@ -985,7 +1036,7 @@ function NodeModeller({
   const updateValue = (methodId, port, expression) => setRecipe(current => refreshParameterStatuses({
     ...current,
     methods: current.methods.map(item => item.id === methodId ? {
-      ...item,
+      ...disconnectValuePort(item, port),
       values: {
         ...item.values,
         [port]: expression
@@ -1075,7 +1126,7 @@ function NodeModeller({
       if (!instance) return;
       visible.add(instance.id);
       const group = recipe.composites?.find(item => item.output_object_id === id);
-      if (group && showInternals && expand) group.member_object_ids.forEach(member => visit(member));
+      if (group && expandedGroups.has(group.output_object_id) && expand) group.member_object_ids.forEach(member => visit(member));
       if (group) recipe.value_bindings.filter(item => group.member_method_ids.includes(item.method_instance_id)).forEach(item => (item.parameter_ids || [item.parameter_id]).forEach(parameter => visible.add(parameter)));
       if (instance.composite_parent) {
         const parent = recipe.methods.find(item => item.id === instance.composite_parent);
@@ -1086,16 +1137,17 @@ function NodeModeller({
     };
     visit(focusId);
     return visible;
-  }, [focusId, recipe, showInternals]);
+  }, [focusId, recipe, expandedGroups]);
   const viewGraph = useMemo(() => {
     if (!recipe) return {
       nodes,
       edges
     };
     const composites = recipe.composites || [];
-    const hidden = new Set(showInternals ? [] : composites.flatMap(group => [...group.member_object_ids, ...group.member_method_ids]));
+    const closedGroups = composites.filter(group => !expandedGroups.has(group.output_object_id));
+    const hidden = new Set(closedGroups.flatMap(group => [...group.member_object_ids, ...group.member_method_ids]));
     const aliases = new Map();
-    if (!showInternals) composites.forEach(group => [...group.member_object_ids, ...group.member_method_ids].forEach(id => aliases.set(id, group.output_object_id)));
+    closedGroups.forEach(group => [...group.member_object_ids, ...group.member_method_ids].forEach(id => aliases.set(id, group.output_object_id)));
     recipe.methods.filter(item => !hidden.has(item.id)).forEach(item => {
       hidden.add(item.id);
       aliases.set(item.id, item.output_object_id);
@@ -1108,18 +1160,18 @@ function NodeModeller({
         target = aliases.get(edge.target) || edge.target;
       if (source === target) return;
       const sourceGroup = composites.find(group => group.output_object_id === source);
-      const exposedPort = Object.entries(sourceGroup?.exposed_ports || {}).find(([, id]) => id === edge.source)?.[0];
+      const exposedPort = projectedOutputPort(edge, sourceGroup);
       const mapped = {
         ...edge,
         source,
         target,
-        sourceHandle: source !== edge.source ? exposedPort ? 'export:' + exposedPort : 'object-output' : edge.sourceHandle,
+        sourceHandle: edge.data?.kind === 'value-port' ? edge.sourceHandle : source !== edge.source ? exposedPort ? 'export:' + exposedPort : 'object-output' : edge.sourceHandle,
         targetHandle: edge.targetHandle
       };
-      if (!showInternals && edge.data?.kind === 'value' && composites.some(group => group.member_method_ids.includes(edge.target))) {
+      if (edge.data?.kind === 'value' && closedGroups.some(group => group.member_method_ids.includes(edge.target))) {
         return;
       }
-      edgeMap.set([source, target, mapped.targetHandle].join(':'), mapped);
+      edgeMap.set(projectedEdgeKey(mapped), mapped);
     });
     return {
       nodes: nodes.map(node => {
@@ -1135,10 +1187,15 @@ function NodeModeller({
           data: {
             ...node.data,
             constructed: true,
+            runtimeStatus: geometry?.wireframe?.port_results?.[instance.id] ? 'valid' : method?.operation === 'loftSurface' ? 'unsupported / failed' : '',
+            instanceId: instance.id,
+            primaryOutput: methodSignature(method)?.output,
+            hidePrimaryOutput: Boolean(methodSignature(method)?.output?.internal),
+            expanded: expandedGroups.has(node.id),
+            onToggleExpand: method?.composite ? () => toggleGroup(node.id) : null,
             methodName: method?.mt_name || instance.method_id,
-            outputPorts: (methodSignature(method)?.output_ports || []).map(port => ({
-              ...port
-            })),
+            outputPorts: instanceOutputPorts(recipe, catalog, instance).filter(port =>
+              methodSignature(method)?.output?.internal || port.name !== methodSignature(method)?.output?.name).map(port => ({ ...port, result: geometry?.wireframe?.port_results?.[instance.id]?.[port.name] })),
             meta: method?.composite && instance.values.plane ? `${method.mt_name} · ${instance.values.plane}` : method?.mt_name,
             slots: (methodSignature(method)?.geometry_inputs || []).map(slot => ({
               ...slot,
@@ -1146,16 +1203,16 @@ function NodeModeller({
             })),
             valueSlots: (methodSignature(method)?.value_inputs || []).filter(slot => slot.type !== 'PlaneSelection').map(slot => ({
               ...slot,
-              bound: recipe.value_bindings.some(item => item.method_instance_id === instance.id && item.value_port === slot.name)
+              bound: Boolean(instance.value_port_bindings?.[slot.name]) || recipe.value_bindings.some(item => item.method_instance_id === instance.id && item.value_port === slot.name)
             }))
           }
         };
       }),
       edges: [...edgeMap.values()]
     };
-  }, [recipe, nodes, edges, catalog, showInternals]);
+  }, [recipe, nodes, edges, catalog, expandedGroups, toggleGroup, geometry]);
   const compactView = Boolean(recipe);
-  const presentationId = useCallback(id => '@view/' + encodeURIComponent(JSON.stringify([focusId, Boolean(recipe?.composites?.length && showInternals), id])), [focusId, recipe?.composites?.length, showInternals]);
+  const presentationId = useCallback(id => '@view/' + encodeURIComponent(JSON.stringify([focusId, false, id])), [focusId]);
   const compactNodes = useMemo(() => {
     if (!compactView) return nodes;
     const focusedEdges = viewGraph.edges.filter(item => !visibleIds || visibleIds.has(item.source) && visibleIds.has(item.target));
@@ -1322,18 +1379,16 @@ function NodeModeller({
         required: false,
         producer_method_instance_id: null
       }],
-      methods: current.methods.map(item => item.id === selectedInstance.id ? {
-        ...item,
-        inputs: {
-          ...item.inputs,
-          [slot.name]: [...(item.inputs[slot.name] || []), objectId]
-        }
-      } : item)
+      methods: current.methods.map(item => item.id === selectedInstance.id ?
+        withInputIds(item, slot.name, [...(item.inputs[slot.name] || []), objectId]) : item)
     }));
     setSelectedId(objectId);
   };
-  const bindInput = (slotName, index, objectId) => {
+  const bindInput = (slotName, index, address) => {
     if (editingLocked) return;
+    const slot = methodSignature(selectedMethod).geometry_inputs.find(row => row.name === slotName);
+    const option = inputPortOptions(recipe, catalog, INPUT_COMPATIBILITY[slot.type] || [slot.type], selectedInstance.id).find(row => row.value === address);
+    const objectId = option?.objectId || address;
     const bound = selectedInstance.inputs[slotName] || [];
     if (bound.some((value, itemIndex) => value === objectId && itemIndex !== index)) {
       setProblems([objectId + ' is already connected to ' + slotName + '.']);
@@ -1341,26 +1396,21 @@ function NodeModeller({
     }
     setRecipe(current => ({
       ...current,
-      methods: current.methods.map(item => item.id === selectedInstance.id ? {
-        ...item,
-        inputs: {
-          ...item.inputs,
-          [slotName]: item.inputs[slotName].map((value, itemIndex) => itemIndex === index ? objectId : value)
-        }
-      } : item)
+      methods: current.methods.map(item => {
+        if (item.id !== selectedInstance.id) return item;
+        const updated = withInputIds(item, slotName, item.inputs[slotName].map((value, itemIndex) => itemIndex === index ? objectId : value));
+        const endpoints = [...(updated.input_port_bindings?.[slotName] || item.inputs[slotName].map(() => null))];
+        endpoints[index] = option?.endpoint || null;
+        return { ...updated, input_port_bindings: { ...updated.input_port_bindings, [slotName]: endpoints } };
+      })
     }));
   };
   const removeInput = (slotName, objectId) => {
     if (editingLocked) return;
     setRecipe(current => ({
       ...current,
-      methods: current.methods.map(item => item.id === selectedInstance.id ? {
-        ...item,
-        inputs: {
-          ...item.inputs,
-          [slotName]: item.inputs[slotName].filter(value => value !== objectId)
-        }
-      } : item)
+      methods: current.methods.map(item => item.id === selectedInstance.id ?
+        withInputIds(item, slotName, item.inputs[slotName].filter(value => value !== objectId)) : item)
     }));
   };
   const isValidConnection = useCallback(connection => !connectionResult(connection, recipe, catalog).problem, [recipe, catalog]);
@@ -1495,7 +1545,9 @@ function NodeModeller({
     if (!selectedEdges.length && !selectedNodes.length) return;
     let next = recipe;
     selectedEdges.forEach(edge => {
-      if (edge.data?.kind === 'value') {
+      if (edge.data?.kind === 'value-port') {
+        next = { ...next, methods: next.methods.map(row => row.id === edge.data.methodId ? disconnectValuePort(row, edge.data.slot) : row) };
+      } else if (edge.data?.kind === 'value') {
         const binding = (next.value_bindings || []).find(item => item.id === edge.data.bindingId);
         if (!binding) return;
         const instance = next.methods.find(item => item.id === binding.method_instance_id);
@@ -1515,13 +1567,8 @@ function NodeModeller({
       } else if (edge.data?.kind === 'input') {
         next = {
           ...next,
-          methods: next.methods.map(method => method.id === edge.data.methodId ? {
-            ...method,
-            inputs: {
-              ...method.inputs,
-              [edge.data.slot]: (method.inputs[edge.data.slot] || []).filter(objectId => objectId !== edge.data.objectId)
-            }
-          } : method)
+          methods: next.methods.map(method => method.id === edge.data.methodId ?
+            withInputIds(method, edge.data.slot, (method.inputs[edge.data.slot] || []).filter(objectId => objectId !== edge.data.objectId)) : method)
         };
       } else if (edge.data?.kind === 'output') {
         next = detachMethod(next, edge.data.methodId);
@@ -1578,10 +1625,11 @@ function NodeModeller({
     });
     const selectedNodes = nodesRef.current.filter(item => selectedIds.has(item.id));
     const objectIds = new Set(objects.map(item => item.id));
-    const methods = recipe.methods.filter(item => selectedIds.has(item.id) && objectIds.has(item.output_object_id)).map(item => ({
-      ...item,
-      inputs: Object.fromEntries(Object.entries(item.inputs || {}).map(([slot, ids]) => [slot, ids.filter(id => objectIds.has(id))]))
-    }));
+    const methods = recipe.methods.filter(item => selectedIds.has(item.id) && objectIds.has(item.output_object_id)).map(item => {
+      let result = item;
+      Object.entries(item.inputs || {}).forEach(([slot, ids]) => { result = withInputIds(result, slot, ids.filter(id => objectIds.has(id))); });
+      return result;
+    });
     if (!objects.length) {
       setNotice('Select one or more geometry object nodes before copying.');
       return;
@@ -1623,9 +1671,12 @@ function NodeModeller({
       producer_method_instance_id: methodIds.get(item.producer_method_instance_id) || null
     }));
     const methods = copied.methods.map(item => ({
-      ...item,
+      ...remapValuePorts(item, methodIds),
       id: methodIds.get(item.id),
       output_object_id: objectIds.get(item.output_object_id),
+      input_port_bindings: Object.fromEntries(Object.entries(item.input_port_bindings || {}).map(([slot, endpoints]) =>
+        [slot, endpoints.map(endpoint => endpoint && methodIds.has(endpoint.instance_id) && objectIds.has(endpoint.object_id)
+          ? { ...endpoint, instance_id: methodIds.get(endpoint.instance_id), object_id: objectIds.get(endpoint.object_id) } : null)])),
       inputs: Object.fromEntries(Object.entries(item.inputs || {}).map(([slot, ids]) => [slot, ids.map(id => objectIds.get(id)).filter(Boolean)]))
     }));
     const valueBindings = (copied.valueBindings || []).map(item => ({
@@ -1730,6 +1781,7 @@ function NodeModeller({
         <button className="icon-button" onClick={autoLayout} disabled={busy || !recipe} title="Arrange geometry and parameter nodes">
           <SlidersHorizontal size={15} />
         </button>
+        <button className="icon-button" title="Toggle graph overview" aria-pressed={overviewOpen} onClick={() => setOverviewOpen(value => !value)}><CircleDot size={15} /></button>
         {false}
         <div className="recipe-status">
           {definitionOnly ? 'MT definition' : 'Source model'}
@@ -1755,7 +1807,8 @@ function NodeModeller({
             event.dataTransfer.dropEffect = 'copy';
           }
         }} onDrop={dropMethod}>
-          <div className="graph-focus"><select aria-label="Graph focus" value={focusId} onChange={event => setFocusId(event.target.value)}><option value="">All geometry</option>{(recipe?.objects || []).filter(item => item.producer_method_instance_id).map(item => <option value={item.id} key={item.id}>{item.label}</option>)}</select>{!!recipe?.composites?.length && <button className="icon-button" title={showInternals ? 'Collapse composite internals' : 'Expand composite internals'} aria-pressed={showInternals} onClick={() => setShowInternals(!showInternals)}>{showInternals ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</button>}</div>
+          {!!classOutputs.length && <div className="class-public-ports" title="Only these explicitly declared ports are exported by this MT class. Child instance outputs remain internal.">Class outputs: {classOutputs.map(port => `${port.name}: ${port.type}`).join(' · ')}</div>}
+          <div className="graph-focus"><select aria-label="Graph focus" value={focusId} onChange={event => setFocusId(event.target.value)}><option value="">All geometry</option>{(recipe?.objects || []).filter(item => item.producer_method_instance_id).map(item => <option value={item.id} key={item.id}>{item.label}</option>)}</select>{!!recipe?.composites?.length && <button className="icon-button" title={showInternals ? 'Collapse composite internals' : 'Expand composite internals'} aria-pressed={showInternals} disabled={!showInternals && !focusId} onClick={() => showInternals ? setExpandedGroups(new Set()) : toggleGroup(focusId)}>{showInternals ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</button>}</div>
           {busy && !recipe ? <div className="recipe-empty">
               <RefreshCw className="spin" size={22} />Loading node modeller...
             </div> : !recipe ? <div className="recipe-empty">
@@ -1773,14 +1826,14 @@ function NodeModeller({
             }} onNodeClick={handleNodeClick} onNodeDoubleClick={(_, node) => {
               const id = recipe.methods.find(item => item.id === node.id)?.output_object_id || (recipe.objects.some(item => item.id === node.id) ? node.id : '');
               setFocusId(id);
-              if (recipe.composites?.some(item => item.output_object_id === id)) setShowInternals(true);
+              if (recipe.composites?.some(item => item.output_object_id === id)) setExpandedGroups(current => new Set([...current, id]));
             }} onEdgeClick={handleEdgeClick} onPaneClick={handlePaneClick} onSelectionChange={handleSelectionChange} onNodeDragStart={handleNodeDragStart} onNodeDragStop={handleNodeDragStop} onSelectionDragStart={(event, moved) => {
               if (moved.length) handleNodeDragStart(event, moved[0], moved);
             }} onSelectionDragStop={(event, moved) => {
               if (moved.length) handleNodeDragStop(event, moved[0], moved);
             }} selectionKeyCode="Control" multiSelectionKeyCode="Control" selectionOnDrag selectionMode="partial" panOnDrag={[1]} selectNodesOnDrag={false} nodeDragThreshold={0} fitView minZoom={0.25} maxZoom={1.8} deleteKeyCode={null}>
                 <Background color="#d7dde1" gap={20} size={1} />
-                {!visibleIds && <MiniMap position="top-right" pannable zoomable nodeColor={node => node.data.kind === 'method' ? '#8a5b20' : node.data.kind === 'parameter' ? '#b87920' : node.data.meta === 'Declared object' ? '#18765c' : '#47758f'} />}
+                {!visibleIds && overviewOpen && <MiniMap position="top-right" pannable zoomable nodeColor={node => node.data.kind === 'method' ? '#8a5b20' : node.data.kind === 'parameter' ? '#b87920' : node.data.meta === 'Declared object' ? '#18765c' : '#47758f'} />}
                 <Controls showInteractive={false} />
               </ReactFlow>
             </ReactFlowProvider>}
@@ -1844,10 +1897,16 @@ function NodeModeller({
               <p>Select a geometry object or design parameter.</p>
             </div> : <>
               <div className="recipe-object-heading">
-                <span>{selectedObject.type}</span>
+                <span>{selectedMultiOutput ? 'MT component · named outputs' : selectedObject.type}</span>
                 <strong>{selectedObject.label}</strong>
                 <small>{selectedObject.id}</small>
               </div>
+              {selectedMethod && <><h3>Declared output ports</h3>
+                <div className="component-output-list">{instanceOutputPorts(recipe, catalog, selectedInstance).map(port => <button type="button" key={port.name} disabled={!port.objectId && !port.typed} onClick={() => { setInspectedOutput({ instanceId: selectedInstance.id, port: port.name }); if (port.objectId) { setSelectedId(port.objectId); onObjectSelect?.(port.objectId); } }}><strong>{port.name}</strong><small>{port.type} · {port.objectId || port.typed ? 'bound' : 'unresolved'}</small></button>)}</div></>}
+              {inspectedOutput?.instanceId === selectedInstance?.id && inspectedOutput && (() => {
+                const value = geometry?.wireframe?.port_results?.[inspectedOutput.instanceId]?.[inspectedOutput.port];
+                return <div className="typed-output-inspector"><h3>{inspectedOutput.port} · strict matching</h3>{value === undefined ? <small>Result not evaluated</small> : Array.isArray(value) ? <><small>{value.length} ordered items</small><ol>{value.map((item, index) => <li key={item.id || item.index || index}><button disabled={!item.id} onClick={() => onObjectSelect?.(item.id)}>{index}: {item.id || (typeof item === 'object' ? `station ${item.index} · x ${item.position} · r ${item.radius}` : String(item))}</button></li>)}</ol></> : <pre>{JSON.stringify(value, null, 2)}</pre>}</div>;
+              })()}
               <h3>Semantic roles</h3>
               <div className="semantic-role-list">
                 {selectedRoles.map(item => <div key={item.role}>
@@ -1885,6 +1944,12 @@ function NodeModeller({
                   {!!methodSignature(selectedMethod).value_inputs.length && <h3>Method values</h3>}
                   {methodSignature(selectedMethod).value_inputs.map(slot => <label className="coordinate-value" key={slot.name}>
                       <span>{slot.name.toUpperCase()}{selectedMethod.composite && slot.type === 'Length' ? ' (mm)' : ''}</span>
+                      <select aria-label={`${selectedObject.label} ${slot.name} value source`} value={selectedInstance.value_port_bindings?.[slot.name] ? `port:${selectedInstance.value_port_bindings[slot.name].instance_id}:${selectedInstance.value_port_bindings[slot.name].port_id}` : ''} onChange={event => {
+                        if (!event.target.value) { setRecipe(current => ({ ...current, methods: current.methods.map(row => row.id === selectedInstance.id ? disconnectValuePort(row, slot.name) : row) })); return; }
+                        const option = valuePortOptions(recipe, catalog, slot.type, selectedInstance.id).find(row => row.value === event.target.value);
+                        const result = bindValuePort(recipe, catalog, selectedInstance.id, slot.name, option.endpoint);
+                        if (result.problem) setProblems([result.problem]); else setRecipe(refreshParameterStatuses(result.recipe));
+                      }}><option value="">Literal / expression</option>{valuePortOptions(recipe, catalog, slot.type, selectedInstance.id).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
                       {slot.type === 'PlaneSelection' ? <select aria-label={selectedObject.label + ' ' + slot.name} value={selectedInstance.values?.[slot.name]} onChange={event => updatePlane(selectedInstance.id, event.target.value)}>{['XY', 'XZ', 'YZ'].map(plane => <option key={plane}>{plane}</option>)}</select> : <input aria-label={selectedObject.label + ' ' + slot.name} value={inputDisplay(selectedMethod, slot, selectedInstance.values?.[slot.name])} onChange={event => {
                   const expression = inputValue(selectedMethod, slot, event.target.value);
                   updateValue(selectedInstance.id, slot.name, expression);
@@ -1895,6 +1960,7 @@ function NodeModeller({
                 const bound = selectedInstance.inputs[slot.name] || [];
                 const canAdd = slot.maximum === null || bound.length < slot.maximum;
                 const compatible = recipe.objects.filter(item => item.id !== selectedObject.id && (INPUT_COMPATIBILITY[slot.type] || [slot.type]).includes(item.type));
+                const portOptions = inputPortOptions(recipe, catalog, INPUT_COMPATIBILITY[slot.type] || [slot.type], selectedInstance.id);
                 return <div className="input-slot" key={slot.name}>
                         <div className="input-slot-heading">
                           <strong>{slot.name}</strong>
@@ -1905,11 +1971,16 @@ function NodeModeller({
                         </div>
                         {bound.map((objectId, index) => {
                     const available = compatible.filter(item => item.id === objectId || !bound.includes(item.id));
+                    const endpoint = selectedInstance.input_port_bindings?.[slot.name]?.[index];
+                    const address = endpoint ? `port:${endpoint.instance_id}:${endpoint.port_id}` : '';
                     return <div className="input-binding" key={slot.name + '-' + objectId}>
-                              <select value={objectId} onChange={event => bindInput(slot.name, index, event.target.value)}>
+                              <select aria-label={`${selectedObject.label} ${slot.name} source`} value={portOptions.some(row => row.value === address) ? address : objectId} onChange={event => bindInput(slot.name, index, event.target.value)}>
+                                <optgroup label="Component output ports">{portOptions.filter(row => row.objectId === objectId || !bound.includes(row.objectId)).map(row => <option key={row.value} value={row.value}>{row.label}</option>)}</optgroup>
+                                <optgroup label="Geometry objects">
                                 {available.map(item => <option key={item.id} value={item.id}>
                                     {item.label} · {item.type}
                                   </option>)}
+                                </optgroup>
                               </select>
                               <button className="icon-button danger" title="Remove connector" onClick={() => removeInput(slot.name, objectId)}>
                                 <Trash2 size={14} />

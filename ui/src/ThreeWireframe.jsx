@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Box, Code2, FolderPlus, RefreshCw, RotateCcw, X } from 'lucide-react';
 import { api } from './model.js';
-import { geometrySelection } from './geometrySelection.js';
+import { geometrySelection, retainGeneratedSelection } from './geometrySelection.js';
 import { highlightedGeometryIds, nextGeometrySelection } from './geometryMultiSelection.js';
 function coordinateValue(value) {
   if (Array.isArray(value) && value.length >= 3) {
@@ -78,7 +78,8 @@ function geometrySegments(geometry) {
   });
   if (segments.length) return {
     points,
-    segments
+    segments,
+    meshes: geometry?.wireframe?.meshes || []
   };
   const endpoints = lineRelations(geometry);
   (geometry?.geometry_objects || []).forEach(item => {
@@ -96,7 +97,8 @@ function geometrySegments(geometry) {
   });
   return {
     points,
-    segments
+    segments,
+    meshes: geometry?.wireframe?.meshes || []
   };
 }
 function toThreePoint([x, y, z]) {
@@ -171,6 +173,18 @@ function ThreeScene({
     const box = boundsForSegments(segments);
     if (!segments.length) box.makeEmpty();
     renderData.points.forEach(point => box.expandByPoint(toThreePoint(point.coordinates)));
+    (renderData.meshes || []).forEach(mesh => mesh.vertices.forEach(vertex => box.expandByPoint(toThreePoint(vertex))));
+    if (box.isEmpty()) box.expandByPoint(new THREE.Vector3());
+    const surfaceMeshes = (renderData.meshes || []).map(result => {
+      const meshGeometry = new THREE.BufferGeometry();
+      meshGeometry.setAttribute('position', new THREE.Float32BufferAttribute(result.vertices.flatMap(vertex => toThreePoint(vertex).toArray()), 3));
+      meshGeometry.setIndex(result.triangles.flat());
+      meshGeometry.computeVertexNormals();
+      const mesh = new THREE.Mesh(meshGeometry, new THREE.MeshStandardMaterial({ color: 0x60a99c, side: THREE.DoubleSide, roughness: 0.65, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+      mesh.userData.objectId = result.id;
+      scene.add(mesh);
+      return mesh;
+    });
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
     const radius = Math.max(size.x, size.y, size.z, 1);
@@ -257,6 +271,10 @@ function ThreeScene({
       overlays[3].material.color.setHex(color);
       const planLineIds = new Set(planSegments.map(segment => segment.id));
       planTubes.forEach((tube, index) => { tube.visible = planLineIds.has(segments[index].id); });
+      surfaceMeshes.forEach(mesh => {
+        const id = mesh.userData.objectId;
+        mesh.material.color.setHex(groups[1].ids.has(id) ? 0x2878aa : groups[0].ids.has(id) ? 0xb87920 : 0x60a99c);
+      });
       markers.forEach((marker, id) => {
         marker.material = groups[3].ids.has(id) ? planMaterial : groups[2].ids.has(id) ? reviewMaterial : groups[1].ids.has(id) ? selectedMaterial : groups[0].ids.has(id) ? hoverMaterial : pointMaterial;
       });
@@ -285,11 +303,12 @@ function ThreeScene({
       pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1);
       raycaster.params.Line.threshold = camera.position.distanceTo(controls.target) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 16 / rect.height;
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects([...markers.values(), lines], false);
-      const marker = hits.find(hit => hit.object.userData.objectId);
+      const hits = raycaster.intersectObjects([...markers.values(), lines, ...surfaceMeshes], false);
+      const marker = hits.find(hit => markers.has(hit.object.userData.objectId));
       if (marker) return marker.object.userData.objectId;
       const line = hits.find(hit => hit.object === lines);
-      return line ? segments[Math.floor(line.index / 2)]?.id : null;
+      if (line) return segments[Math.floor(line.index / 2)]?.id;
+      return hits.find(hit => hit.object.userData.objectId)?.object.userData.objectId || null;
     };
     const move = event => {
       hoveredId = event.buttons ? null : pick(event);
@@ -378,8 +397,8 @@ function ThreeScene({
       container.innerHTML = '';
     };
   }, [renderData]);
-  return <div className="three-scene-shell">
-      <div className="three-scene" ref={containerRef} data-selected-object-id={selectedObjectId || ''} data-selected-object-ids={selectedObjectIds.join(',')} data-review-object-ids={reviewSelectedObjectIds.join(',')} data-selected-instance-id={selectionInfo[selectedObjectId]?.hoverInstanceId || selectedObjectId || ''} data-plan-step={planFocus?.id || ''} data-plan-geometry-ids={planFocus?.geometry_ids?.join(',') || ''} data-plan-line-count={renderData.segments.filter(segment => planFocus?.geometry_ids?.includes(segment.id)).length} />
+  return <div className="three-scene-shell" data-selected-output-port={selectionInfo[selectedObjectId]?.outputPort || ''} data-producing-method-id={selectionInfo[selectedObjectId]?.methodInstanceId || ''}>
+      <div className="three-scene" ref={containerRef} data-mesh-count={(renderData.meshes || []).length} data-triangle-count={(renderData.meshes || []).reduce((count, mesh) => count + mesh.triangles.length, 0)} data-selected-object-id={selectedObjectId || ''} data-selected-object-ids={selectedObjectIds.join(',')} data-review-object-ids={reviewSelectedObjectIds.join(',')} data-selected-instance-id={selectionInfo[selectedObjectId]?.hoverInstanceId || selectedObjectId || ''} data-plan-step={planFocus?.id || ''} data-plan-geometry-ids={planFocus?.geometry_ids?.join(',') || ''} data-plan-line-count={renderData.segments.filter(segment => planFocus?.geometry_ids?.includes(segment.id)).length} />
       {hover && <div className="three-object-tooltip" data-object-id={hover.hit.id} data-instance-id={hover.id} data-highlighted-object-ids={hover.hit.hoverObjectIds.join(',')} style={{
       left: hover.x,
       top: hover.y
@@ -507,7 +526,7 @@ export default function ThreeWireframe({
     wireframe: evaluated?.wireframe
   }), [evaluated]);
   const basis = evaluated?.basis || (loadingRecipe ? 'Evaluating' : 'No line geometry');
-  const selectionInfo = useMemo(() => geometrySelection(geometry, preview, catalog), [geometry, preview, catalog]);
+  const selectionInfo = useMemo(() => geometrySelection({ ...geometry, wireframe: evaluated?.wireframe }, preview, catalog), [geometry, preview, catalog, evaluated]);
   const selectInScene = (hit, additive = false) => {
     const id = selectionInfo[hit]?.hoverInstanceId || hit;
     const next = nextGeometrySelection(selectedIdsRef.current, id, additive);
@@ -536,15 +555,24 @@ export default function ThreeWireframe({
     }
   };
   const selectedInfo = selectionInfo[selectedObjectId];
-  const renderedIds = [...renderData.points.keys(), ...renderData.segments.map(row => row.id),
-    ...(geometry?.geometry_objects || []).filter(row => row.type === 'GeometricAssembly').map(row => row.id)];
+  const renderedIds = [...new Set([...renderData.points.keys(), ...renderData.segments.map(row => row.id), ...(renderData.meshes || []).map(row => row.id),
+    ...(geometry?.geometry_objects || []).filter(row => row.type === 'GeometricAssembly').map(row => row.id)])];
+  useEffect(() => {
+    if (!evaluated) return;
+    const next = retainGeneratedSelection(selectedIdsRef.current, renderedIds);
+    if (next.length === selectedIdsRef.current.length) return;
+    selectedIdsRef.current = next;
+    setSelectedObjectIds(next);
+    emittedSelection.current = next.at(-1) || null;
+    onObjectSelect?.(emittedSelection.current);
+  }, [evaluated]);
   const visibleParameters = selectedObjectIds.length > 1 ? [] : selectedInfo ? (geometry?.parameters || []).filter(row => selectedInfo.parameterIds.includes(row.id)) : geometry?.parameters || [];
   const canGroup = Boolean(onCreateGroup && selectedObjectIds.length >= 2 && !editingLocked && !saving && !groupBusy);
   return <section className="three-workspace">
       <div className="three-toolbar">
         <div className="three-title">
           <Box size={16} />
-          <strong>3D wireframe</strong>
+          <strong>{renderData.meshes?.length ? '3D geometry' : '3D wireframe'}</strong>
           <span>{basis}</span>
         </div>
         <div className="three-stats">
@@ -552,17 +580,18 @@ export default function ThreeWireframe({
           <span>{renderData.points.size} points</span>
           <span>{renderData.segments.filter(segment => segment.basis !== 'Curve preview').length} lines</span>
           {!!evaluated?.wireframe?.curves?.length && <span>{evaluated.wireframe.curves.length} curves</span>}
+          {!!renderData.meshes?.length && <span>{renderData.meshes.length} kernel surface · {renderData.meshes[0].kind}</span>}
           {selectedObjectIds.length > 1 && <span>{selectedObjectIds.length} selected</span>}
         </div>
       </div>
       <div className="three-layout">
         <div className="three-viewport">
-          {renderData.points.size ? <ThreeScene renderData={renderData} selectionInfo={selectionInfo} selectedObjectId={selectedObjectId} selectedObjectIds={selectedObjectIds} reviewSelectedObjectIds={reviewSelectedObjectIds} planFocus={planFocus} onObjectSelect={selectInScene} onContextMenu={setContextMenu} /> : <div className="three-empty">
+          {renderData.points.size || renderData.meshes?.length ? <ThreeScene renderData={renderData} selectionInfo={selectionInfo} selectedObjectId={selectedObjectId} selectedObjectIds={selectedObjectIds} reviewSelectedObjectIds={reviewSelectedObjectIds} planFocus={planFocus} onObjectSelect={selectInScene} onContextMenu={setContextMenu} /> : <div className="three-empty">
               {loadingRecipe ? <RefreshCw className="spin" size={26} /> : <Box size={26} />}
               <strong>{loadingRecipe ? 'Evaluating geometry' : 'No point-line skeleton available'}</strong>
               <span>{message}</span>
             </div>}
-          {message && renderData.points.size > 0 && <div className="three-message">{message}</div>}
+          {message && (renderData.points.size > 0 || renderData.meshes?.length) && <div className="three-message">{message}</div>}
           {planFocus && <div className={`three-plan-status plan-${planFocus.effect}`} role="status">{planFocus.title}</div>}
           {editingLocked && <div className="three-edit-status" role="status">MT edit pending. Showing the last valid model.</div>}
           {contextMenu && <><div className="scene-context-shield" onPointerDown={() => setContextMenu(null)} onContextMenu={event => { event.preventDefault(); setContextMenu(null); }} /><div className="scene-context-menu" role="menu" style={{ left: Math.max(4, Math.min(contextMenu.x, window.innerWidth - 220)), top: Math.max(4, Math.min(contextMenu.y, window.innerHeight - 100)) }}>
@@ -579,6 +608,8 @@ export default function ThreeWireframe({
               <ul>{selectedObjectIds.map(id => <li key={id}>{selectionInfo[id]?.label || id}</li>)}</ul>
               <button className="tool-button" disabled={!canGroup} onClick={() => { setGroupError(''); setGroupOpen(true); }}><FolderPlus size={14} />Create MT group</button></div> : selectedInfo && <><div className="selected-geometry-heading"><strong>{selectedInfo.label}</strong><button className="icon-button" title="Clear geometry selection" onClick={clearSelection}><X size={14} /></button></div>
               <code>{selectedInfo.symbol}</code><small>{selectedInfo.method || selectedInfo.type}</small>
+              {selectedInfo.generatedIndex !== undefined && <small>Station {selectedInfo.generatedIndex} · position {selectedInfo.station?.position} m · radius {selectedInfo.station?.radius?.toFixed(4)} m</small>}
+              {selectedInfo.outputPort && <small>Output {selectedInfo.outputPort} · {selectedInfo.methodInstanceId}</small>}
               {onShowSource && <button className="tool-button" onClick={onShowSource}><Code2 size={14} />MT declaration</button>}</>}
           </div>}
           <div className="three-parameter-heading">
@@ -596,6 +627,7 @@ export default function ThreeWireframe({
                 <small>{parameter.unit}</small>
               </div>
             </label>)}
+          {(renderData.meshes || []).map(mesh => <div className="kernel-surface-info" key={mesh.id}><strong>{mesh.status} · {mesh.kind}</strong><small>{mesh.backend}</small><small>{mesh.face_count} faces · {mesh.triangles.length} triangles · area {mesh.area.toFixed(4)} m²</small><details><summary>Loft input order</summary><ol>{mesh.profile_order.map(id => <li key={id}><button onClick={() => selectInScene(id)}>{selectionInfo[id]?.label || id}</button></li>)}</ol></details></div>)}
           {(evaluated?.measurements || []).map(item => <div className="three-measurement" key={item.id}>
               <span>{item.label}</span><strong>{Number(item.value.toFixed(4))} {item.unit}</strong>
             </div>)}

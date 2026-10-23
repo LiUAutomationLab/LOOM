@@ -34,6 +34,12 @@ export default function App() {
   const dirtyRef = useRef(false);
   const libraryBeforeKnowledge = useRef(null);
   useEffect(() => {
+    const mobile = window.matchMedia('(max-width: 680px)');
+    const resize = event => { if (event.matches) setCollapsed(true); };
+    mobile.addEventListener('change', resize);
+    return () => mobile.removeEventListener('change', resize);
+  }, []);
+  useEffect(() => {
     const refresh = () => api('/api/library').then(({ projects: names }) => {
       setProjects(names || []);
     }).catch(error => setProblems([error.message]));

@@ -72,6 +72,17 @@ def validate_recipe(recipe: dict[str, Any], catalog: dict[str, Any], *, complete
         else:
             object_by_id[identifier] = item
     catalog_methods = {item['id']: item for item in catalog.get('methods', [])}
+    from mt_method_ports import recipe_port_graph
+    port_graph = recipe_port_graph(recipe, catalog)
+    public_ports = {}
+    public_types = {}
+    for row in port_graph['instances']:
+        for port in row['outputs']:
+            public_ports[row['id'], port['id']] = port['object_id']
+            public_types[row['id'], port['id']] = port['type']
+            actual = object_by_id.get(port['object_id'])
+            if actual and actual['type'] not in MT_INPUT_TYPES.get(port['type'], {port['type']}):
+                problems.append(f"{row['id']}.{port['id']}: public output type does not match {actual['type']}")
     method_by_id: dict[str, dict[str, Any]] = {}
     output_owner: dict[str, str] = {}
     dependency_graph: dict[str, set[str]] = {}
@@ -137,6 +148,75 @@ def validate_recipe(recipe: dict[str, Any], catalog: dict[str, Any], *, complete
                     if producer:
                         dependencies.add(producer)
         dependency_graph[instance_id] = dependencies
+        port_bindings = instance.get('input_port_bindings', {})
+        if not isinstance(port_bindings, dict):
+            problems.append(f'{instance_id}: named port bindings must be an object')
+            continue
+        for slot, endpoints in port_bindings.items():
+            if slot not in declared_inputs:
+                problems.append(f'{instance_id}: unknown named input port {slot}')
+                continue
+            identifiers = bound_inputs.get(slot, [])
+            if not isinstance(endpoints, list) or len(endpoints) != len(identifiers):
+                problems.append(f'{instance_id}.{slot}: named port bindings must match input count')
+                continue
+            for index, endpoint in enumerate(endpoints):
+                if endpoint is None:
+                    continue
+                if not isinstance(endpoint, dict):
+                    problems.append(f'{instance_id}.{slot}: invalid named port binding')
+                    continue
+                address = (endpoint.get('instance_id'), endpoint.get('port_id'))
+                if (address not in public_ports or public_ports[address] != identifiers[index]
+                        or endpoint.get('object_id') != identifiers[index]):
+                    problems.append(f'{instance_id}.{slot}: output port does not match connected object')
+                else:
+                    dependencies.add(address[0])
+    import re
+    from mt_port_types import compatible
+    for instance in methods:
+        instance_id = instance.get('id')
+        signature = catalog_methods.get(instance.get('method_id'), {}).get('method_signature') or {}
+        slots = {row['name']: row for row in signature.get('value_inputs', [])}
+        values = instance.get('values', {})
+        if not isinstance(values, dict):
+            problems.append(f'{instance_id}: values must be an object')
+            continue
+        endpoints = instance.get('value_port_bindings', {})
+        if not isinstance(endpoints, dict):
+            problems.append(f'{instance_id}: value port bindings must be an object')
+            continue
+        for port, endpoint in endpoints.items():
+            if port not in slots or not isinstance(endpoint, dict):
+                problems.append(f'{instance_id}.{port}: invalid value port binding')
+                continue
+            address = (endpoint.get('instance_id'), endpoint.get('port_id'))
+            if not all(isinstance(item, str) and item for item in address):
+                problems.append(f'{instance_id}.{port}: invalid typed output address')
+                continue
+            source_type = public_types.get(address)
+            if not source_type or not compatible(source_type, slots[port]['type']):
+                problems.append(f'{instance_id}.{port}: incompatible or unknown typed output (strict matching)')
+            expected = f"result({address[0]}.{address[1]})"
+            if instance.get('values', {}).get(port) != expected:
+                problems.append(f'{instance_id}.{port}: value expression does not match output port binding')
+            dependency_graph.setdefault(instance_id, set()).add(address[0])
+        for port, expression in values.items():
+            if port not in slots:
+                problems.append(f'{instance_id}: unknown value port {port}')
+            if isinstance(expression, str):
+                for producer, source_port in re.findall(r'result\((\w+)\.(\w+)\)', expression):
+                    source_type = public_types.get((producer, source_port))
+                    if not source_type:
+                        problems.append(f'{instance_id}.{port}: expression references an unknown output port')
+                    dependency_graph.setdefault(instance_id, set()).add(producer)
+            if isinstance(expression, str) and expression.startswith('result(') and port not in endpoints:
+                problems.append(f'{instance_id}.{port}: result reference requires an explicit value port binding')
+    for group in recipe.get('composites', []):
+        for expression in group.get('output_values', {}).values():
+            if isinstance(expression, str):
+                for dependency in re.findall(r'result\((\w+)\.\w+\)', expression):
+                    dependency_graph.setdefault(group['method_instance_id'], set()).add(dependency)
     for role in semantic_roles:
         if not isinstance(role, dict):
             problems.append('semantic role entries must be objects')
