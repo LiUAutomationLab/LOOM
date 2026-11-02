@@ -1,5 +1,12 @@
 # Prompt for the next MT Studio chat
 
+2026-11-02 student distribution: the user explicitly requested publishing the
+latest application to `main`. The local `main` now preserves the development
+history and GitLab's original main history through a merge. README and setup
+have been updated for students. See [release verification](STUDENT_RELEASE_VERIFICATION.md)
+for exact checks and limitations. Earlier branch/scope/publishing instructions
+below record history; inspect current Git state before further release work.
+
 Latest application delivery: [SaddleRoof space-frame and diagrid demonstrations](SADDLE_ROOF_IMPLEMENTATION.md).
 Two User MTs and 13 reusable Standard MTs generate native bilinear saddles,
 explicit MT space-frame/diagrid topology, flat-capped solid circular members and

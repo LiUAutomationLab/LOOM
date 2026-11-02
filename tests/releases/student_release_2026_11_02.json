@@ -1,0 +1,509 @@
+{
+  "date": "2026-11-02",
+  "status": "development_release_with_known_regressions",
+  "implementation_commit": "969f1ed",
+  "history_merge_commit": "50c3c7b",
+  "runtime": {
+    "python": "3.12.14 (64-bit)",
+    "node": "24.19.0",
+    "npm": "11.17.0",
+    "platform": "Windows"
+  },
+  "clean_install": {
+    "passed": true,
+    "command": "powershell -NoProfile -ExecutionPolicy Bypass -File .\\setup.ps1",
+    "test_python_override": "Codex bundled Python 3.12 executable; no system Python is installed on the verification host",
+    "copied_instructor_env": false,
+    "geometry_and_chat_dependencies_installed": true,
+    "frontend_build": "pass"
+  },
+  "dependency_audit": {
+    "known_vulnerabilities": 0,
+    "vite": "7.3.7",
+    "source-map-js": "1.2.2",
+    "cadquery-ocp": "7.9.3.1.1"
+  },
+  "smoke": {
+    "start_script": "pass",
+    "frontend": "pass",
+    "instructor_env_copied": false,
+    "models": {
+      "User Library/GrasshopperBenchmarks/B1VariableThicknessPipe.mt": {
+        "native_meshes": 1,
+        "graph_nodes": 3
+      },
+      "User Library/B2SimpleTruss/B2SimpleTruss.mt": {
+        "native_meshes": 17,
+        "graph_nodes": 4
+      },
+      "User Library/B3SlopedRoof/B3SlopedRoof.mt": {
+        "native_meshes": 85,
+        "graph_nodes": 5
+      },
+      "User Library/B4DiagonalPanels/B4DiagonalPanels.mt": {
+        "native_meshes": 12,
+        "graph_nodes": 5
+      },
+      "User Library/B5WovenCurves/B5WovenCurves.mt": {
+        "native_meshes": 1,
+        "graph_nodes": 7
+      },
+      "User Library/SaddleRoof/SaddleRoof.mt": {
+        "native_meshes": 133,
+        "graph_nodes": 9
+      },
+      "User Library/SaddleRoof/SaddleDiagrid.mt": {
+        "native_meshes": 30,
+        "graph_nodes": 7
+      }
+    }
+  },
+  "library_language_audit": {
+    "files": 154,
+    "errors": 0
+  },
+  "backend": {
+    "command": ".\\.venv\\Scripts\\python.exe -B -m unittest discover -s tests -v",
+    "tests_run": 485,
+    "failures": 10,
+    "errors": 63,
+    "duration_seconds": 544.032,
+    "selected_current_checks_passed": 138,
+    "selected_current_modules": {
+      "test_active_benchmark_migration": {
+        "ok": 10
+      },
+      "test_b1_geometry": {
+        "ok": 24
+      },
+      "test_b2_reference_acceptance": {
+        "ok": 18
+      },
+      "test_b2_simple_truss": {
+        "ok": 15
+      },
+      "test_b3_b5": {
+        "ok": 13
+      },
+      "test_saddle_roof": {
+        "ok": 18
+      },
+      "test_parameter_controls": {
+        "ok": 9
+      },
+      "test_library_language": {
+        "ok": 9
+      },
+      "test_standard_library_migration": {
+        "ok": 8
+      },
+      "test_unified_algorithm": {
+        "ok": 9
+      },
+      "test_selective_updates": {
+        "ok": 5
+      }
+    },
+    "unresolved": [
+      {
+        "status": "ERROR",
+        "test": "test_new_class_is_local_and_has_selected_node_annotations (test_mt_diagram_annotations.DiagramSourceTests.test_new_class_is_local_and_has_selected_node_annotations)",
+        "message": "ValueError: MT library source was not found"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_projection_layout_does_not_change_geometry (test_mt_diagram_annotations.DiagramSourceTests.test_projection_layout_does_not_change_geometry)",
+        "message": "ValueError: MT library source was not found"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_kg_instances_reveal_parameter_pattern_and_suggest_next_offset (test_mt_duplicate_plan.DuplicatePlanTests.test_kg_instances_reveal_parameter_pattern_and_suggest_next_offset)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_preview_compiles_editable_draft_without_saving_or_connecting_rails (test_mt_duplicate_plan.DuplicatePlanTests.test_preview_compiles_editable_draft_without_saving_or_connecting_rails)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_preview_ds_between_new_ribs_uses_the_unsaved_draft (test_mt_duplicate_plan.DuplicatePlanTests.test_preview_ds_between_new_ribs_uses_the_unsaved_draft)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_definition_changes_invalidate_dependent_project_snapshots (test_mt_knowledge.KnowledgeTests.test_definition_changes_invalidate_dependent_project_snapshots)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_draft_is_indexed_without_saving_or_changing_current_revision (test_mt_knowledge.KnowledgeTests.test_draft_is_indexed_without_saving_or_changing_current_revision)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_exact_match_finds_five_spans_and_preserves_consumer_evidence (test_mt_knowledge.KnowledgeTests.test_exact_match_finds_five_spans_and_preserves_consumer_evidence)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_http_endpoints_are_scoped_and_read_only (test_mt_knowledge.KnowledgeTests.test_http_endpoints_are_scoped_and_read_only)",
+        "message": "urllib.error.HTTPError: HTTP Error 400: Bad Request"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_library_map_links_consumers_to_scoped_methods_without_indexing (test_mt_knowledge.KnowledgeTests.test_library_map_links_consumers_to_scoped_methods_without_indexing)",
+        "message": "StopIteration"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_match_uses_structure_instead_of_rail_names (test_mt_knowledge.KnowledgeTests.test_match_uses_structure_instead_of_rail_names)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_mismatched_members_are_not_accepted (test_mt_knowledge.KnowledgeTests.test_mismatched_members_are_not_accepted)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_new_projects_are_registered_and_excluded_projects_stay_excluded (test_mt_knowledge.KnowledgeTests.test_new_projects_are_registered_and_excluded_projects_stay_excluded)",
+        "message": "StopIteration"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_numeric_domains_contracts_and_runtime_requirements_are_queryable (test_mt_knowledge.KnowledgeTests.test_numeric_domains_contracts_and_runtime_requirements_are_queryable)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_project_and_revision_isolation_are_enforced_by_foreign_keys (test_mt_knowledge.KnowledgeTests.test_project_and_revision_isolation_are_enforced_by_foreign_keys)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_source_revisions_are_immutable_incremental_and_deleted_classes_retire (test_mt_knowledge.KnowledgeTests.test_source_revisions_are_immutable_incremental_and_deleted_classes_retire)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_visualization_reads_excluded_project_without_enrolling_it (test_mt_knowledge.KnowledgeTests.test_visualization_reads_excluded_project_without_enrolling_it)",
+        "message": "ValueError: MT library source was not found"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_delete_empty_and_nonempty_user_folders (test_mt_only_server.MTOnlyServerTests.test_delete_empty_and_nonempty_user_folders)",
+        "message": "KeyError: 'source'"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_delete_user_file_keeps_project_and_rejects_stale_or_standard_files (test_mt_only_server.MTOnlyServerTests.test_delete_user_file_keeps_project_and_rejects_stale_or_standard_files)",
+        "message": "KeyError: 'source'"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_extracted_class_is_local_and_saved_caller_survives_reload (test_mt_only_server.MTOnlyServerTests.test_extracted_class_is_local_and_saved_caller_survives_reload)",
+        "message": "KeyError: 'source'"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_extraction_rolls_back_new_class_when_caller_cannot_be_projected (test_mt_only_server.MTOnlyServerTests.test_extraction_rolls_back_new_class_when_caller_cannot_be_projected)",
+        "message": "KeyError: 'source'"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_new_mt_file_creates_matching_project_and_library (test_mt_only_server.MTOnlyServerTests.test_new_mt_file_creates_matching_project_and_library)",
+        "message": "KeyError: 'source'"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_new_user_file_and_invalid_paths (test_mt_only_server.MTOnlyServerTests.test_new_user_file_and_invalid_paths)",
+        "message": "KeyError: 'source'"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_all_five_intervals_can_be_replaced_one_at_a_time (test_mt_reuse_plan.ReusePlanTests.test_all_five_intervals_can_be_replaced_one_at_a_time)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_apply_requires_approval_and_exact_snapshot (test_mt_reuse_plan.ReusePlanTests.test_apply_requires_approval_and_exact_snapshot)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_http_preview_and_approved_apply_use_same_plan (test_mt_reuse_plan.ReusePlanTests.test_http_preview_and_approved_apply_use_same_plan)",
+        "message": "urllib.error.HTTPError: HTTP Error 400: Bad Request"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_preview_rewrites_one_interval_without_saving (test_mt_reuse_plan.ReusePlanTests.test_preview_rewrites_one_interval_without_saving)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_template_change_invalidates_approved_plan (test_mt_reuse_plan.ReusePlanTests.test_template_change_invalidates_approved_plan)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_undo_restores_exact_source_and_rejects_intervening_edits (test_mt_reuse_plan.ReusePlanTests.test_undo_restores_exact_source_and_rejects_intervening_edits)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_existing_class_and_non_geometry_only_selections_are_rejected (test_mt_source_authoring.SourceAuthoringTests.test_existing_class_and_non_geometry_only_selections_are_rejected)",
+        "message": "ValueError: MT library source was not found"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_extracted_class_and_caller_source_roundtrip (test_mt_source_authoring.SourceAuthoringTests.test_extracted_class_and_caller_source_roundtrip)",
+        "message": "ValueError: MT library source was not found"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_graph_edit_does_not_discard_geometry_comments (test_mt_source_authoring.SourceAuthoringTests.test_graph_edit_does_not_discard_geometry_comments)",
+        "message": "ValueError: MT library source was not found"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_line_extraction_exposes_both_external_point_inputs (test_mt_source_authoring.SourceAuthoringTests.test_line_extraction_exposes_both_external_point_inputs)",
+        "message": "ValueError: MT library source was not found"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_sequential_groups_remain_independent_after_source_save (test_mt_source_authoring.SourceAuthoringTests.test_sequential_groups_remain_independent_after_source_save)",
+        "message": "ValueError: MT library source was not found"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_two_points_become_one_class_with_two_named_outputs (test_mt_source_authoring.SourceAuthoringTests.test_two_points_become_one_class_with_two_named_outputs)",
+        "message": "ValueError: MT library source was not found"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_bookshelf_spacing_respects_the_reused_leg_height_domain (test_standard_library.StandardLibraryTests.test_bookshelf_spacing_respects_the_reused_leg_height_domain)",
+        "message": "KeyError: 'Examples.Engineering.Furniture.Bookshelf'"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_backward_lookup_includes_contracts_and_runtime_requirements (test_studio_chat.ChatTests.test_backward_lookup_includes_contracts_and_runtime_requirements)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_between_request_resolves_two_distinct_ribs_in_the_draft (test_studio_chat.ChatTests.test_between_request_resolves_two_distinct_ribs_in_the_draft)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_construction_lookup_is_not_specific_to_rectangles (test_studio_chat.ChatTests.test_construction_lookup_is_not_specific_to_rectangles)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_draft_snapshot_and_persistent_scoped_history (test_studio_chat.ChatTests.test_draft_snapshot_and_persistent_scoped_history)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_failed_group_match_does_not_ask_model_to_invent_a_replacement (test_studio_chat.ChatTests.test_failed_group_match_does_not_ask_model_to_invent_a_replacement)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_first_rectangle_in_straight_wall_asks_for_placement_not_a_copy (test_studio_chat.ChatTests.test_first_rectangle_in_straight_wall_asks_for_placement_not_a_copy)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_graph_loop_is_bounded_and_unknown_intent_is_honest (test_studio_chat.ChatTests.test_graph_loop_is_bounded_and_unknown_intent_is_honest)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_http_routes_and_history_scope_checks (test_studio_chat.ChatTests.test_http_routes_and_history_scope_checks)",
+        "message": "urllib.error.HTTPError: HTTP Error 400: Bad Request"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_insertion_request_uses_library_contract_and_target_not_reuse_match (test_studio_chat.ChatTests.test_insertion_request_uses_library_contract_and_target_not_reuse_match)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_method_lookup_uses_the_active_definition_draft (test_studio_chat.ChatTests.test_method_lookup_uses_the_active_definition_draft)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_missing_template_invalid_draft_and_request_limits (test_studio_chat.ChatTests.test_missing_template_invalid_draft_and_request_limits)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_model_cannot_request_writes_or_override_scope (test_studio_chat.ChatTests.test_model_cannot_request_writes_or_override_scope)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_ollama_http_adapter_calls_skills_through_real_graph (test_studio_chat.ChatTests.test_ollama_http_adapter_calls_skills_through_real_graph)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_project_file_and_history_boundaries (test_studio_chat.ChatTests.test_project_file_and_history_boundaries)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_real_graph_finds_five_groups_without_model_or_source_writes (test_studio_chat.ChatTests.test_real_graph_finds_five_groups_without_model_or_source_writes)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_real_supervisor_path_sees_inspection_and_dispatches_match_skill (test_studio_chat.ChatTests.test_real_supervisor_path_sees_inspection_and_dispatches_match_skill)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_rectangle_completion_back_chains_existing_lines_and_points (test_studio_chat.ChatTests.test_rectangle_completion_back_chains_existing_lines_and_points)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_rectangle_replacement_preview_is_parametric_and_read_only (test_studio_chat.ChatTests.test_rectangle_replacement_preview_is_parametric_and_read_only)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_reuse_question_uses_verified_match_even_with_a_model (test_studio_chat.ChatTests.test_reuse_question_uses_verified_match_even_with_a_model)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_saved_standard_definition_uses_project_context_snapshot (test_studio_chat.ChatTests.test_saved_standard_definition_uses_project_context_snapshot)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_selection_identifies_template_and_filters_connections (test_studio_chat.ChatTests.test_selection_identifies_template_and_filters_connections)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_unclear_replacement_asks_for_straight_wall_geometry_without_model (test_studio_chat.ChatTests.test_unclear_replacement_asks_for_straight_wall_geometry_without_model)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_unknown_construction_method_does_not_fall_back_to_ds (test_studio_chat.ChatTests.test_unknown_construction_method_does_not_fall_back_to_ds)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_use_rectangle_instead_of_existing_geometry_routes_to_selection (test_studio_chat.ChatTests.test_use_rectangle_instead_of_existing_geometry_routes_to_selection)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_inventory_and_source_endpoints (test_studio_library.StudioLibraryHTTPTests.test_inventory_and_source_endpoints)",
+        "message": "StopIteration"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_inventory_includes_methods_examples_and_physical_definitions (test_studio_library.StudioLibraryTests.test_inventory_includes_methods_examples_and_physical_definitions)",
+        "message": "KeyError: 'PointLineExample'"
+      },
+      {
+        "status": "ERROR",
+        "test": "test_explicit_legacy_point_line_connections_are_preserved (test_studio_library_workspace.LibraryWorkspaceTests.test_explicit_legacy_point_line_connections_are_preserved)",
+        "message": "ValueError: MT library source was not found"
+      },
+      {
+        "status": "FAIL",
+        "test": "test_rejects_duplicate_name_and_invalid_expression (test_mt_duplicate_plan.DuplicatePlanTests.test_rejects_duplicate_name_and_invalid_expression)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "FAIL",
+        "test": "test_additional_template_geometry_is_rejected (test_mt_knowledge.KnowledgeTests.test_additional_template_geometry_is_rejected)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      },
+      {
+        "status": "FAIL",
+        "test": "test_examples_migrated_with_local_references_and_no_standard_examples (test_mt_knowledge.KnowledgeTests.test_examples_migrated_with_local_references_and_no_standard_examples)",
+        "message": "AssertionError: 0 != 13"
+      },
+      {
+        "status": "FAIL",
+        "test": "test_four_standard_tables_five_user_tables_and_initial_scope (test_mt_knowledge.KnowledgeTests.test_four_standard_tables_five_user_tables_and_initial_scope)",
+        "message": "AssertionError: {'standard': 171, 'B2SimpleTruss': 2, 'B3SlopedRoof': [85 chars]': 2} != {'standard': 59, 'DescriptorReview': 6, 'Examples': 13}"
+      },
+      {
+        "status": "FAIL",
+        "test": "test_rib_rail_group_creates_project_library_class (test_mt_only_server.MTOnlyServerTests.test_rib_rail_group_creates_project_library_class)",
+        "message": "AssertionError: 0 != 4"
+      },
+      {
+        "status": "FAIL",
+        "test": "test_workspace_evaluation_save_and_no_database (test_mt_only_server.MTOnlyServerTests.test_workspace_evaluation_save_and_no_database)",
+        "message": "AssertionError: 400 != 200"
+      },
+      {
+        "status": "FAIL",
+        "test": "test_rib_rails_can_be_extracted_as_reusable_class (test_mt_source_authoring.SourceAuthoringTests.test_rib_rails_can_be_extracted_as_reusable_class)",
+        "message": "AssertionError: 0 != 4"
+      },
+      {
+        "status": "FAIL",
+        "test": "test_default_knowledge_scope_contains_only_current_benchmarks_archives_stay_viewable (test_standard_sanity_archive.StandardSanityArchiveTests.test_default_knowledge_scope_contains_only_current_benchmarks_archives_stay_viewable)",
+        "message": "AssertionError: Items in the second set but not the first:"
+      },
+      {
+        "status": "FAIL",
+        "test": "test_five_benchmarks_and_explicit_demonstrations_archive_sources_remain_present (test_standard_sanity_archive.StandardSanityArchiveTests.test_five_benchmarks_and_explicit_demonstrations_archive_sources_remain_present)",
+        "message": "AssertionError: Lists differ: ['AftFuselageConfigurator', 'AircraftConfig[259 chars]tor'] != ['B2SimpleTruss', 'B3SlopedRoof', 'B4Diagon[61 chars]oof']"
+      },
+      {
+        "status": "FAIL",
+        "test": "test_library_change_during_model_call_rejects_stale_result (test_studio_chat.ChatTests.test_library_change_during_model_call_rejects_stale_result)",
+        "message": "ValueError: Project is not enabled for knowledge queries"
+      }
+    ]
+  },
+  "frontend_unit": {
+    "passed": 88,
+    "failed": 0,
+    "command": "node --test ui/test-aggregation.mjs ui/test-b1-ports.mjs ui/test-collection-components.mjs ui/test-collection-shape.mjs ui/test-component-ports.mjs ui/test-current-mt-graph.mjs ui/test-geometry-multi-selection.mjs ui/test-geometry-selection.mjs ui/test-knowledge-graph.mjs ui/test-mt-exploration.mjs ui/test-mt-instance-graph.mjs ui/test-preview-outputs.mjs ui/test-scene-geometry.mjs ui/test-workspace-transport.mjs",
+    "files": [
+      "ui/test-aggregation.mjs",
+      "ui/test-b1-ports.mjs",
+      "ui/test-collection-components.mjs",
+      "ui/test-collection-shape.mjs",
+      "ui/test-component-ports.mjs",
+      "ui/test-current-mt-graph.mjs",
+      "ui/test-geometry-multi-selection.mjs",
+      "ui/test-geometry-selection.mjs",
+      "ui/test-knowledge-graph.mjs",
+      "ui/test-mt-exploration.mjs",
+      "ui/test-mt-instance-graph.mjs",
+      "ui/test-preview-outputs.mjs",
+      "ui/test-scene-geometry.mjs",
+      "ui/test-workspace-transport.mjs"
+    ]
+  },
+  "broader_browser_attempt": {
+    "tests": 100,
+    "passed": 88,
+    "failed": 12,
+    "context": "Includes the same 88 pure checks. Browser integration checks failed in the restricted environment and/or expect retired fixture paths; not accepted browser coverage."
+  },
+  "grasshopper_reference_acceptance": "pending_actual_Rhino_Grasshopper_captures",
+  "coursework_smoke": {
+    "project_create": "pass",
+    "new_mt_file": "pass",
+    "configure_unsaved_draft": "pass",
+    "save_and_reopen": "pass"
+  }
+}

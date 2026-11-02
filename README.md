@@ -193,6 +193,10 @@ if possible, and remove credentials or private data from attachments.
 
 ## Current scope and further reading
 
+This is a development release. The complete historical regression suite is not
+green; see the [student release verification record](STUDENT_RELEASE_VERIFICATION.md)
+for the verified setup/examples and unresolved checks.
+
 Native geometry support is operation-specific. A class being listed in a
 library does not establish that its geometry executes. Numerical Rhino/GH
 equivalence is still pending actual reference captures; local checks do not
