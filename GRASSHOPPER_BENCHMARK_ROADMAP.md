@@ -401,3 +401,5 @@ Baseline checks completed before the branch: `npm.cmd run build` in `ui`,
 `.venv/Scripts/python.exe tutorials/check_course.py` and
 `.venv/Scripts/python.exe tutorials/check_kg_series.py` from the root. All
 passed; the Vite build reported only its existing bundle-size warning.
+These are historical results. The standalone `tutorials` package and Word
+tutorial were removed on 2026-11-02; its check commands are no longer available.

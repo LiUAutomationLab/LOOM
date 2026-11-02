@@ -8,6 +8,10 @@ Save writes that source to disk. Geometry and SQLite indexes are derived data.
 This is a teaching and development tool. You do not need Rhino, Grasshopper,
 an AI subscription or an API key to use the modelling application.
 
+Student learning material now uses the bundled MT projects and the
+[first modelling exercise](#your-first-modelling-exercise) below. The former
+standalone tutorial notebooks and Word tutorial are no longer included.
+
 ## Student quick start (Windows)
 
 ### 1. Install prerequisites
