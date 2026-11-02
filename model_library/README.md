@@ -1,17 +1,19 @@
 # Model Library
 
 `Standard Library` contains shared MT definitions grouped by domain:
-Geometry, Engineering, Analysis, Optimization, and Production. `User Library`
+Collections, Geometry, Engineering, Analysis, Optimization, and Production. `User Library`
 contains one folder per user project. The GUI mirrors these Windows folders.
 
-Example folders have moved out of Standard Library into `User Library/Examples`.
-For example, `Examples.Geometry.PointAndLine.PointLineExample` references the
-shared `Geometry.Points.PointXYZ` and `Geometry.Curves.TwoPointLine` definitions.
-Examples are scoped to their own user project; they do not become shared classes.
+Start with `User Library/B2SimpleTruss/B2SimpleTruss.mt`. B1–B5 are the active
+benchmark projects; SaddleRoof contains additional space-frame/diagrid demos.
+Earlier examples are archived under `User Library/old`. User definitions retain
+their project namespaces; they do not become shared Standard Library classes.
 
-The derived SQL/KG index starts with `DescriptorReview` and `Examples`. Existing
-other user projects are excluded from knowledge queries; newly added projects
-are registered automatically. MT source files remain authoritative.
+The derived SQL/KG index enables the active benchmark and demonstration projects
+and follows their explicit dependencies. Newly created projects are registered
+automatically. Archived projects are not the default chat reference set.
+MT source files remain authoritative. See the root [student guide](../README.md)
+for installation, model editing, backups and updates.
 
 The root folder names are not part of MT class names. Numeric prefixes on
 subfolders are also omitted. Thus

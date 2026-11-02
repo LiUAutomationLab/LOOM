@@ -17,6 +17,13 @@ def adapt_composite_outputs(descriptor, signature):
     from kg2_methods import MTParseError, OUTPUT_TYPE_COMPATIBILITY
     objects = {row['id']: row for row in descriptor['objects']}
     outputs = signature.get('outputs', [signature['output']])
+    def source_object(port):
+        source = port.get('source', port['name'])
+        if source in objects: return source
+        alias, _, name = source.rpartition('.')
+        if objects.get(alias, {}).get('source_kind') == 'method_output':
+            return alias
+        return source
     from mt_port_types import is_value_type
     for port in outputs:
         if is_value_type(port['type']):
@@ -30,7 +37,7 @@ def adapt_composite_outputs(descriptor, signature):
             elif not any(port['source'].startswith(row['id'] + '.') for row in descriptor['objects']):
                 raise MTParseError(f"Output {port['name']} must name a declared component result")
             continue
-        source = port.get('source', port['name'])
+        source = source_object(port)
         obj = objects.get(source)
         accepted = OUTPUT_TYPE_COMPATIBILITY.get(port['type'], [port['type']])
         if obj is None or obj['type'] not in [*accepted, 'MethodOutput']:
@@ -46,11 +53,11 @@ def adapt_composite_outputs(descriptor, signature):
     properties = {'origin': {'kind': 'ref', 'path': ['Derived']},
                   'state': {'kind': 'ref', 'path': ['Resolved']},
                   'members': {'kind': 'list', 'items': [
-                      {'kind': 'ref', 'path': [row.get('source', row['name'])]} for row in outputs if not is_value_type(row['type'])]}}
+                      {'kind': 'ref', 'path': [source_object(row)]} for row in outputs if not is_value_type(row['type'])]}}
     for port in outputs:
         if is_value_type(port['type']):
             continue
-        source = port.get('source', port['name'])
+        source = source_object(port)
         # Alias properties allow geometry.instance.publicName references.
         if source != port['name']:
             properties[port['name']] = {'kind': 'ref', 'path': [source]}

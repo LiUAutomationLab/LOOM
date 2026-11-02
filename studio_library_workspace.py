@@ -14,6 +14,8 @@ from studio_library import library_source
 from mt_source_document import geometry_program, sections
 
 def _parameters(entry, source):
+    if any('<' in p['type'] or p.get('required') or p['type'] in {'Station','Profile','Point','Plane','Record'} for p in entry['parameters']):
+        return parse_descriptor(source)['parameters']
     result = []
     configuration = _block(_without_comments(source), 'configuration') or ''
     for row in entry['parameters']:
@@ -29,6 +31,7 @@ def _parameters(entry, source):
 def _numeric_parameters(parameters, owner='geometry', include_other=False):
     result = []
     for parameter in parameters:
+        if parameter.get('default') is None: continue
         try:
             value, unit = Compiler.parameter_default(parameter['default'], parameter['type'])
         except DescriptorError:
@@ -36,6 +39,7 @@ def _numeric_parameters(parameters, owner='geometry', include_other=False):
                 result.append({'id': owner + '_' + identifier(parameter['id']), 'label': parameter['id'], 'type': parameter['type'], 'default_value': parameter['default'].get('value', ''), 'unit': '', 'status': 'Unbound', 'editable': False})
             continue
         row = {'id': owner + '_' + identifier(parameter['id']), 'label': parameter['id'], 'type': parameter['type'], 'default_value': value, 'baseline_value': value, 'unit': unit, 'status': 'Unbound', 'parameter_role': 'Driving'}
+        row['measurement_kind']={'Length':'Distance','Angle':'Angle','Integer':'Count','Ratio':'Ratio'}.get(parameter['type'],'Scalar')
         domain = parameter.get('domain')
         if domain and domain.get('kind') == 'list' and (len(domain['items']) == 2):
             row['minimum'], _ = Compiler.parameter_default(domain['items'][0], parameter['type'])
@@ -126,15 +130,19 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
     for parameter in parameters:
         if parameter['type'] in {'Length', 'Angle', 'Real', 'Ratio', 'Integer'}:
             expression = parameter['default']
+            if expression is None:
+                continue
             if expression.get('kind') == 'ref' and '.'.join(expression['path']) in {'None', 'none', 'unresolved', 'Placeholder'}:
                 continue
             Compiler.parameter_default(expression, parameter['type'])
-    method = next((item for item in catalog['methods'] if item['source_path'] == relative and item.get('selectable') and item.get('method_signature')), None)
+    method = next((item for item in catalog['methods'] if item['source_path'] == relative and (item.get('selectable') or item.get('type_parameters')) and item.get('method_signature') and not item.get('type_definition_id')), None)
     model, problem = (None, '')
     clean_source = _without_comments(source)
-    geometry_body = _block(clean_source, 'geometry') or _block(clean_source, 'geometryObjects') or ''
+    geometry_body = _block(clean_source, 'geometry') or _block(clean_source, 'geometryObjects') or _block(clean_source,'declarations') or ''
     native = bool(re.search('\\bobject\\s+\\w+\\s+[\\w.]+\\s*\\{', geometry_body)
                   or ((method is None or method.get('composite')) and re.search('\\bmodule\\s+[\\w.]+\\s+\\w+\\s*\\{', geometry_body)))
+    if method and method.get('mt_body') is not None and not method.get('composite'):
+        native = False
     if native:
         try:
             descriptor = load_descriptor(root / relative, root, source_override=source, allowed_paths=allowed_paths)
@@ -168,20 +176,33 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
                 frame['source_symbol'] = next((row['id'] for row in descriptor['frames'] if model['geometry']['component_id'] + '_' + identifier(row['id']) == frame['id']), frame['id'].removeprefix(model['geometry']['component_id'] + '_'))
         except (DescriptorError, ValueError) as exc:
             problem = str(exc)
-    elif method:
+    elif method and not method.get('type_parameters'):
         from recipe_contract import MT_INPUT_TYPES
         signature = method['method_signature']
-        output_type = sorted(MT_INPUT_TYPES.get(signature['output']['type'], {method['kg1_types'][0]}))[0]
+        from kg1_contract import GEOMETRY_TYPES
+        output_kind=signature['output']['type']
+        output_type = output_kind if output_kind in GEOMETRY_TYPES else sorted(MT_INPUT_TYPES.get(output_kind, {method['kg1_types'][0]}))[0]
         output_id = 'geometry_' + identifier(signature['output']['name'])
         geometry = {'component_id': 'geometry', 'geometry_mode': 'FinalTargets', 'parameters': _numeric_parameters(parameters), 'geometry_objects': [{'id': output_id, 'type': output_type, 'label': signature['output']['name'], 'resolution_state': 'Placeholder'}], 'geometry_relations': [], 'parameter_bindings': []}
         for port in signature['geometry_inputs']:
             geometry['geometry_objects'].append({'id': 'geometry_' + identifier(port['name']), 'type': sorted(MT_INPUT_TYPES.get(port['type'], {port['type']}))[0], 'label': port['name'], 'resolution_state': 'Placeholder', 'value_state': 'Placeholder'})
+        for preview_object in geometry['geometry_objects']:
+            preview_object['roles'] = ['SourceGeometry']
         recipe = seed_recipe('Component', 'geometry', 0, catalog['catalog_revision_id'], geometry)
         recipe['methods'] = [{'id': 'make_output', 'method_id': method['id'], 'output_object_id': output_id, 'inputs': {port['name']: ['geometry_' + identifier(port['name'])] for port in signature['geometry_inputs']}, 'values': {}}]
         recipe['objects'][0]['producer_method_instance_id'] = 'make_output'
         _bind_defaults(recipe, geometry, method, parameters)
         recipe = normalize_recipe(recipe, geometry)
         model = {'geometry': geometry, 'recipe': recipe, 'metadata': {'usage': 'Template'}}
+        if method.get('mt_body') is not None:
+            # Evaluate the same authored body for the Node values inspector.
+            # No UI-specific implementation of the expression is used.
+            try:
+                evaluated = evaluate_point_line_recipe(geometry, recipe, catalog)
+                geometry['wireframe'] = copy.deepcopy(evaluated['wireframe'])
+                model.update(evaluated)
+            except ValueError as exc:
+                model.update(evaluation_error=str(exc), warnings=['Unresolved inputs: ' + str(exc)])
     else:
         try:
             model = _legacy_geometry(source, entry, catalog)
@@ -205,6 +226,20 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
     for parameter in model['geometry']['parameters']:
         parameter.setdefault('source_symbol', next((row['id'] for row in parameters if model['geometry']['component_id'] + '_' + identifier(row['id']) == parameter['id']), parameter['label']))
         parameter['label'] = parameter['source_symbol']
+    if method and method.get('mt_body') is not None and not method.get('composite'):
+        from mt_body_graph import body_graph
+        model['body_graph'] = body_graph(method, catalog)
+    elif method and method.get('component_body'):
+        from mt_body_graph import collection_instances_graph
+        model['body_graph']=collection_instances_graph({**method,'mt_body':method['component_body'],
+            'execution_sections':['declarations','components','expressions']},catalog)
+    from studio_configuration import configuration_parameters
+    model['configuration_parameters'] = configuration_parameters(source,method,catalog)
+    if method and model.get('body_graph'):
+        from studio_parameter_controls import input_controls
+        controls=input_controls(method,catalog,model['configuration_parameters'])
+        for node in model['body_graph']['nodes']:
+            if node['id'] in controls:node['parameter_control']=controls[node['id']]
     return {**model, **document, 'catalog': catalog, 'definition_only': definition_only, 'source_backed': True, 'compilation_error': problem if native else '', 'warnings': model.get('warnings', []) + ([problem] if problem else []), 'architecture': model.get('architecture') or {'product': {'id': identifier(entry['name']), 'label': entry['name'], 'role': entry['summary']}, 'functions': [{'id': 'describe_geometry', 'label': 'Unspecified preview function'}], 'components': [{'id': model['geometry']['component_id'], 'label': entry['name'], 'role': 'Library preview', 'quantity': 1, 'parent_id': None, 'function_ids': ['describe_geometry']}], 'physical_relationships': []}}
 
 def evaluate_library_workspace(root, payload):
@@ -227,7 +262,16 @@ def evaluate_library_workspace(root, payload):
     if problems:
         raise ValueError('; '.join(problems))
     try:
-        result = evaluate_point_line_recipe(geometry, recipe, workspace['catalog'], payload.get('parameter_values'))
+        defaults={row['id']:row.get('default_value') for row in geometry.get('parameters',[])}
+        unchanged=not payload.get('geometry') and not payload.get('recipe') and all(
+            key in defaults and defaults[key]==value for key,value in (payload.get('parameter_values') or {}).items())
+        if unchanged and workspace.get('wireframe') is not None:
+            result={'wireframe':workspace['wireframe'],'warnings':workspace.get('warnings',[]),
+                    **({'evaluation_stats':workspace['evaluation_stats']} if workspace.get('evaluation_stats') else {})}
+        else:
+            result = evaluate_point_line_recipe(geometry, recipe, workspace['catalog'], payload.get('parameter_values'))
     except ValueError as exc:
         result = {'wireframe': {'points': [], 'edges': []}, 'warnings': ['Unresolved inputs: ' + str(exc)]}
+    from studio_parameter_controls import generated_parameter_origins
+    generated_parameter_origins(workspace,result)
     return {**result, 'basis': 'MT source'}

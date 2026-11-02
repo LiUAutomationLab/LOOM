@@ -1,4 +1,5 @@
 MT SplineInputInterface {
+  descriptor { role Interface; }
   naturalLanguage {
     summary "Carries spline points plus optional first- and last-point tangency definitions.";
     concepts {
@@ -7,13 +8,12 @@ MT SplineInputInterface {
     }
   }
 
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
+  contract {
     interface SplineInput contract {
       field PointCollection points placeholder points(
-        point3D(0 m, 0 m, 0 m),
-        point3D(0.5 m, 0.2 m, 0 m),
-        point3D(1 m, 0 m, 0 m)
+      point3D(0 m, 0 m, 0 m),
+      point3D(0.5 m, 0.2 m, 0 m),
+      point3D(1 m, 0 m, 0 m)
       );
       field Plane startTangencyPlane optional placeholder standardPlane(XY);
       field Real startTangencyStrength optional placeholder 0;
@@ -26,9 +26,6 @@ MT SplineInputInterface {
       field Real endTangentY optional placeholder 0;
       field Real endTangentZ optional placeholder 0;
     }
-
-
-
   }
 
 }

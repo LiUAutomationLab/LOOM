@@ -9,7 +9,7 @@ export default function LibraryPanel({ selectedPath, onSelect, onSource, onDelet
   const [entries, setEntries] = useState([]);
   const [folders, setFolders] = useState([]);
   const [query, setQuery] = useState('');
-  const [expanded, setExpanded] = useState(new Set(['User Library', 'User Library.DescriptorReview',
+  const [expanded, setExpanded] = useState(new Set(['User Library', 'User Library.GrasshopperBenchmarks',
     'Standard Library', 'Standard Library.Geometry', 'Standard Library.Geometry.Points', 'Standard Library.Geometry.Curves']));
   const [error, setError] = useState('');
   const [revealPath, setRevealPath] = useState('');

@@ -24,8 +24,8 @@ from studio_server import StudioHandler
 
 ROOT = Path(__file__).resolve().parents[1]
 LIBRARY = ROOT / 'model_library'
-EXAMPLE = 'User Library/PortBenchmarks/NamedOutputExample.mt'
-TEMPLATE = 'User Library/PortBenchmarks/library/PointPair.mt'
+EXAMPLE = 'User Library/old/PortBenchmarks/NamedOutputExample.mt'
+TEMPLATE = 'User Library/old/PortBenchmarks/library/PointPair.mt'
 
 
 class NamedOutputTests(unittest.TestCase):
@@ -105,8 +105,10 @@ class NamedOutputTests(unittest.TestCase):
     def test_duplicate_missing_and_wrong_type_outputs_are_rejected(self):
         with self.assertRaises(MTParseError):
             _method_signature('methodSignature { output Point a; output Point a; }')
-        with self.assertRaisesRegex(MTParseError, 'Unsupported output declaration'):
-            _method_signature('methodSignature { output Point a; output List<List<Point>> points; }')
+        nested=_method_signature('methodSignature { output Point a; output List<List<Point>> points; }')
+        self.assertEqual(nested['outputs'][1]['rank'],2)
+        with self.assertRaises(MTParseError):
+            _method_signature('methodSignature { output Point a; output List<Set<Point>> points; }')
         source = (LIBRARY / TEMPLATE).read_text()
         for changed in (source.replace('source geometry.startPoint', 'source geometry.missing'),
                         source.replace('output Point near', 'output Line near')):

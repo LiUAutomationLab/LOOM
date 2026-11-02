@@ -8,26 +8,36 @@ class BackendUnavailable(ValueError):
     pass
 
 
-def loft_shape(profiles):
+def _sections(profiles):
+    if not 2 <= len(profiles) <= 64:
+        raise ValueError('LoftSurface requires 2..64 ordered circular profiles')
+    sections = []
+    previous = None
+    for profile in profiles:
+        center, normal, radius = profile['center'], profile['normal'], profile['radius']
+        if (len(center) != 3 or len(normal) != 3 or any(not math.isfinite(x) for x in [*center, *normal, radius])
+                or radius <= 1e-7 or sum(x*x for x in normal) < 1e-20):
+            raise ValueError('LoftSurface needs finite circles, positive radii and nonzero normals')
+        if previous is not None and sum((a-b)**2 for a, b in zip(center, previous)) <= 1e-14:
+            raise ValueError('LoftSurface needs distinct consecutive section centers')
+        previous = center
+        scale = math.sqrt(sum(x*x for x in normal))
+        sections.append((*center, *(x/scale for x in normal), radius))
+    return tuple(sections)
+
+
+def loft_shape(profiles, *, ruled=True, solid=False):
     try:
         from OCP.BRepOffsetAPI import BRepOffsetAPI_ThruSections
         from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeWire
         from OCP.gp import gp_Ax2, gp_Pnt, gp_Dir, gp_Circ
     except ImportError as exc:
         raise BackendUnavailable('LoftSurface unsupported: install requirements-geometry.txt (Open CASCADE)') from exc
-    if not 2 <= len(profiles) <= 64:
-        raise ValueError('LoftSurface requires 2..64 ordered circular profiles')
-    previous = -math.inf
-    builder = BRepOffsetAPI_ThruSections(False, True, 1e-7)  # open ruled shell, not a solid
+    sections = _sections(profiles)
+    builder = BRepOffsetAPI_ThruSections(solid, ruled, 1e-7)
     builder.CheckCompatibility(True)
-    for profile in profiles:
-        center, radius = profile['center'], profile['radius']
-        if (len(center) != 3 or any(not math.isfinite(x) for x in center)
-                or center[1:] != [0.0, 0.0] or not math.isfinite(radius) or radius <= 1e-7
-                or profile.get('normal') != [1.0, 0.0, 0.0] or center[0] <= previous + 1e-7):
-            raise ValueError('LoftSurface needs positive radii, common +X axes, and strictly increasing station positions')
-        previous = center[0]
-        circle = gp_Circ(gp_Ax2(gp_Pnt(*center), gp_Dir(1, 0, 0), gp_Dir(0, 1, 0)), radius)
+    for section in sections:
+        circle = gp_Circ(gp_Ax2(gp_Pnt(*section[:3]), gp_Dir(*section[3:6])), section[6])
         builder.AddWire(BRepBuilderAPI_MakeWire(BRepBuilderAPI_MakeEdge(circle).Edge()).Wire())
     builder.Build()
     if not builder.IsDone() or builder.Shape().IsNull():
@@ -40,7 +50,7 @@ def loft_shape(profiles):
 
 
 @lru_cache(maxsize=24)
-def _loft_cached(sections):
+def _loft_cached(sections, ruled=True, solid=False):
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.TopExp import TopExp_Explorer
     from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED
@@ -51,7 +61,7 @@ def _loft_cached(sections):
     from OCP.BRepBndLib import BRepBndLib
     from OCP.GProp import GProp_GProps
     from OCP.BRepGProp import BRepGProp
-    shape = loft_shape([{'center': [x, 0.0, 0.0], 'radius': r, 'normal': [1.0, 0.0, 0.0]} for x, r in sections])
+    shape = loft_shape([{'center': list(row[:3]), 'normal': list(row[3:6]), 'radius': row[6]} for row in sections], ruled=ruled, solid=solid)
     box = Bnd_Box()
     BRepBndLib.AddOptimal_s(shape, box, False, False)
     properties = GProp_GProps()
@@ -80,26 +90,16 @@ def _loft_cached(sections):
     if not vertices or not triangles or len(vertices) > 200000:
         raise ValueError('Open CASCADE tessellation is empty or exceeds the preview limit')
     return {'backend': 'Open CASCADE / cadquery-ocp ' + version('cadquery-ocp'),
-            'status': 'valid', 'kind': 'open ruled shell', 'valid': True,
+            'status': 'valid', 'kind': ('closed solid' if solid else 'open shell') if not ruled else ('ruled solid' if solid else 'open ruled shell'), 'valid': True,
             'bounds': list(box.Get()), 'area': properties.Mass(), 'face_count': face_count,
             'vertices': vertices, 'triangles': triangles}
 
 
-def loft_circles(profiles):
+def loft_circles(profiles, *, ruled=True, solid=False):
     # Validation precedes the cache: never normalize away unsupported orientations/positions.
     try:
         import OCP
     except ImportError as exc:
         raise BackendUnavailable('LoftSurface unsupported: install requirements-geometry.txt (Open CASCADE)') from exc
-    if not 2 <= len(profiles) <= 64:
-        raise ValueError('LoftSurface requires 2..64 ordered circular profiles')
-    previous = -math.inf
-    for profile in profiles:
-        center, radius = profile['center'], profile['radius']
-        if (len(center) != 3 or any(not math.isfinite(x) for x in center) or center[1:] != [0.0, 0.0]
-                or not math.isfinite(radius) or radius <= 1e-7 or profile.get('normal') != [1.0, 0.0, 0.0]
-                or center[0] <= previous + 1e-7):
-            raise ValueError('LoftSurface needs positive radii, common +X axes, and strictly increasing station positions')
-        previous = center[0]
     import copy
-    return copy.deepcopy(_loft_cached(tuple((p['center'][0], p['radius']) for p in profiles)))
+    return copy.deepcopy(_loft_cached(_sections(profiles), ruled, solid))

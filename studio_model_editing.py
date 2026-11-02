@@ -58,6 +58,10 @@ def _remap_expression(value, identities):
     return ast.unparse(ast.fix_missing_locations(Rename().visit(tree)))
 
 def _remap(value, identities, key=''):
+    # A source without explicit identity aliases needs no recursive traversal,
+    # and especially no AST parsing of strings in evaluated geometry/traces.
+    if not identities or all(old == new for old, new in identities.items()):
+        return value
     if isinstance(value, dict):
         return {identities.get(name, name) if key == 'initial_methods' else name: _remap(item, identities, name) for name, item in value.items()}
     if isinstance(value, list):

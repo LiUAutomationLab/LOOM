@@ -2,23 +2,58 @@
 import re
 
 SCALARS = {'Length': 'length', 'Angle': 'angle', 'Integer': 'scalar', 'Real': 'scalar', 'Ratio': 'scalar'}
-ELEMENTS = set(SCALARS) | {'Station', 'Profile', 'Point', 'Plane', 'Surface', 'Line', 'Curve', 'Geometry',
+ELEMENTS = set(SCALARS) | {'Boolean', 'String', 'Item', 'Result', 'Station', 'Profile', 'Point', 'Plane', 'Surface', 'Line', 'Curve', 'Geometry',
     'GeometryCollection', 'SolidCollection', 'Solid', 'ClosedProfile', 'SplineCurve', 'Line3D', 'Line2D',
     'Circle', 'Arc', 'Axis', 'Point3D', 'Direction3D', 'Direction', 'PlaneSelection'}
 
 # The trusted implementation's type contract is checked against each MT declaration.
 NATIVE_CONTRACTS = {
+    'planarSurface': ({'profile':'ClosedProfile'},{'surface':'Surface'}),
+    'bilinearSurface': ({p:'Point' for p in ['p00','p10','p01','p11']},{'surface':'Surface'}),
+    'surfacePointNormal': ({'surface':'Surface','u':'Real','v':'Real'},{'point':'Point','normal':'List<Real>'}),
+    'interpolatedCurve': ({'points':'List<Point>'},{'curve':'Curve'}),
+    'polyline': ({'points':'List<Point>'},{'curve':'Curve'}),
+    'sphere': ({'center':'Point','radius':'Length'},{'solid':'Solid'}),
+    'cylinder': ({'axis':'Line','radius':'Length'},{'solid':'Solid'}),
+    'closedPolygonProfile': ({'points':'List<Point>'},{'profile':'ClosedProfile'}),
+    'extrudeClosedProfile': ({'profile':'ClosedProfile','plane':'Plane','distance':'Length'},{'solid':'Solid'}),
+    'lineBetweenPoints': ({'startPoint':'Point','endPoint':'Point'},{'line':'Line'}),
+    'collectionMap': ({'items': 'List<Item>', 'itemType': 'Type', 'method': 'Method', 'bindings': 'Bindings'}, {'results': 'List<Result>'}),
+    'collectionCount': ({'items': 'List<Item>', 'itemType': 'Type'}, {'count': 'Integer'}),
+    'addReal': ({'left': 'Real', 'right': 'Real'}, {'sum': 'Real'}),
+    'multiplyReal': ({'left': 'Real', 'right': 'Real'}, {'product': 'Real'}),
+    'subtractInteger': ({'left': 'Integer', 'right': 'Integer'}, {'difference': 'Integer'}),
+    'divideInteger': ({'numerator': 'Integer', 'denominator': 'Integer'}, {'quotient': 'Real'}),
+    'scaleAngle': ({'angle': 'Angle', 'factor': 'Real'}, {'scaled': 'Angle'}),
+    'sine': ({'angle': 'Angle'}, {'value': 'Real'}),
+    'pointXYZ': ({'x': 'Length', 'y': 'Length', 'z': 'Length'}, {'point': 'Point'}),
+    'pointOffset': ({'referencePoint': 'Point', 'dx': 'Length', 'dy': 'Length', 'dz': 'Length'}, {'point': 'Point'}),
+    'planeThroughPointNormal': ({'point': 'Point', 'nx': 'Real', 'ny': 'Real', 'nz': 'Real'}, {'plane': 'Plane'}),
+    'circleProfile': ({'centerPoint': 'Point', 'plane': 'Plane', 'radius': 'Length'}, {'profile': 'Profile'}),
     'scaleLength': ({'length': 'Length', 'factor': 'Real'}, {'scaled': 'Length'}),
-    'linearStations': ({'count': 'Integer', 'length': 'Length', 'radius': 'Length', 'variation': 'Ratio'},
-        {'stations': 'List<Station>', 'positions': 'List<Length>', 'radii': 'List<Length>', 'count': 'Integer'}),
-    'stationPairs': ({'positions': 'List<Length>', 'radii': 'List<Length>'}, {'stations': 'List<Station>'}),
-    'sortStations': ({'stations': 'List<Station>'}, {'stations': 'List<Station>'}),
-    'circularSections': ({'stations': 'List<Station>'}, {'profiles': 'List<Profile>'}),
     'loftSurface': ({'profiles': 'List<Profile>'}, {'surface': 'Surface'}),
 }
 
 
-def port_type(kind):
+def port_type(kind, type_parameters=()):
+    from mt_types import split_type
+    name, args = split_type(kind)
+    if name == 'Method' and args:
+        if len(args) not in {2,3}: raise ValueError('Method requires item, optional context, and result types')
+        for arg in args: port_type(arg, type_parameters)
+        return {'shape': 'method', 'element_type': kind, 'arguments': args, 'matching': 'strict', 'unit': None}
+    if name == 'List':
+        if len(args) != 1: raise ValueError('List requires one element type')
+        element, nested = split_type(args[0])
+        if nested and element != 'List':raise ValueError('Only ordered List can nest inside a collection port')
+        if not nested and element not in ELEMENTS | set(type_parameters):
+            raise ValueError('Unsupported list element type ' + element)
+        child=port_type(args[0],type_parameters)
+        rank=1+(child.get('rank',1) if child['shape']=='list' else 0)
+        if rank>4:raise ValueError('Collection ports support at most four list levels')
+        return {'shape': 'list', 'element_type': args[0], 'ordered': True, 'matching': 'strict',
+                'unit': child['unit'], **({'rank':rank,'leaf_type':child.get('leaf_type',child['element_type'])} if nested else {})}
+    if args: raise ValueError('Unsupported MT type constructor ' + name)
     match = re.fullmatch(r'List<([A-Za-z_]\w*)>', kind)
     if match:
         if match[1] not in ELEMENTS:
@@ -32,7 +67,7 @@ def port_type(kind):
 
 
 def is_value_type(kind):
-    return kind.startswith('List<') or kind in SCALARS
+    return kind.startswith('List<') or kind in SCALARS or kind in {'Boolean','String'}
 
 
 def dimension(kind):

@@ -1,2 +1,2 @@
-# Optional server-side B1 geometry kernel. Install into the same venv as Studio.
+# Native surfaces and solids for the benchmark/demo models. Install in Studio's venv.
 cadquery-ocp==7.9.3.1.1

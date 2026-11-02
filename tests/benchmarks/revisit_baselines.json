@@ -1,0 +1,68 @@
+{
+  "captured_on": "2026-10-27",
+  "purpose": "Preserve original benchmark baselines for independent MT Studio project reimplementations. No new model is implemented by this snapshot.",
+  "counting_scope": "Authored counts describe each original root MT only; include project-owned helper MTs and shared-library dependencies in the later full comparison. Expanded recipe method counts describe runtime expansion, not visible canvas node counts.",
+  "comparisons": [
+    {
+      "benchmark_id": "MT1",
+      "original_name": "RibFrameRectangles",
+      "original_source_path": "User Library/old/DescriptorReview/RibFrameRectangles.mt",
+      "original_source_sha256": "062370b8d2271ed21dbd4c4a78587390d59459bac3c69c7f4626224c18e6900a",
+      "root_source_lines": 241,
+      "root_authored_method_instances": 22,
+      "root_descriptor_imports": 0,
+      "root_authored_geometry_objects": 0,
+      "expanded_recipe_method_instances": 94,
+      "baseline_geometry": {
+        "points": 28,
+        "lines": 52
+      },
+      "new_project": "RibFrameCollections",
+      "planned_root_source_path": "User Library/old/RibFrameCollections/RibFrameCollections.mt",
+      "implementation_status": "project_created_model_not_implemented",
+      "pre_archive_source_path": "User Library/DescriptorReview/RibFrameRectangles.mt",
+      "archived_source_sha256": "09a92c8c471c917f9aa84fd7eef262a41dd95c32984d809c149588234f769b4f"
+    },
+    {
+      "benchmark_id": "MT2",
+      "original_name": "StraightWall",
+      "original_source_path": "User Library/old/DescriptorReview/StraightWall.mt",
+      "original_source_sha256": "2f009953401318a98f13dd8559663269e38ef16a87bec5e184582954495375ca",
+      "root_source_lines": 239,
+      "root_authored_method_instances": 20,
+      "root_descriptor_imports": 0,
+      "root_authored_geometry_objects": 23,
+      "expanded_recipe_method_instances": 28,
+      "baseline_geometry": {
+        "points": 14,
+        "lines": 13
+      },
+      "new_project": "StraightWallSolid",
+      "planned_root_source_path": "User Library/old/StraightWallSolid/StraightWallSolid.mt",
+      "implementation_status": "project_created_model_not_implemented",
+      "pre_archive_source_path": "User Library/DescriptorReview/StraightWall.mt",
+      "archived_source_sha256": "2f009953401318a98f13dd8559663269e38ef16a87bec5e184582954495375ca"
+    },
+    {
+      "benchmark_id": "MT3",
+      "original_name": "ThreeSectionWing",
+      "original_source_path": "User Library/old/DescriptorReview/ThreeSectionWing.mt",
+      "original_source_sha256": "10f6e8e52147c91b032bb3a7c8b8e6aef87f1e264a06ebbecf9fa97cba968e36",
+      "root_source_lines": 183,
+      "root_authored_method_instances": 19,
+      "root_descriptor_imports": 1,
+      "root_authored_geometry_objects": 3,
+      "expanded_recipe_method_instances": 19,
+      "baseline_geometry": {
+        "points": 7,
+        "lines": 8
+      },
+      "new_project": "ThreeSectionWingLoft",
+      "planned_root_source_path": "User Library/old/ThreeSectionWingLoft/ThreeSectionWingLoft.mt",
+      "implementation_status": "project_created_model_not_implemented",
+      "pre_archive_source_path": "User Library/DescriptorReview/ThreeSectionWing.mt",
+      "archived_source_sha256": "e69a6d3af00c7c755ec079fa0571e8affb1b5fe0903f9aacfa308e1f2ca08cd8"
+    }
+  ],
+  "archive_note": "Original hashes remain historical. Archived hashes account only for explicit old-qualified MT class references; original bytes are preserved in output/user-projects-pre-archive.zip."
+}

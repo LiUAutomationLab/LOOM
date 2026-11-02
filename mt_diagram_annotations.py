@@ -81,7 +81,12 @@ def only_diagram_changed(before: str, after: str) -> bool:
         annotation = next((row for row in rows if row['name'] == 'annotation'), None)
         remaining = source
         if annotation:
-            remaining = source[:annotation['start']] + source[annotation['end']:]
+            start,end=annotation['start'],annotation['end']
+            line_start=source.rfind('\n',0,start)+1
+            line_end=source.find('\n',end)
+            if not source[line_start:start].strip():start=line_start
+            if line_end>=0 and not source[end:line_end].strip():end=line_end+1
+            remaining = source[:start] + source[end:]
         settings = [item.strip() for item in statements(annotation['body'])
                     if not mask(item).strip().startswith('diagram ')] if annotation else []
         return remaining.strip(), settings

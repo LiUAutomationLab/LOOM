@@ -13,7 +13,7 @@ from studio_library_workspace import library_workspace
 
 ROOT = Path(__file__).resolve().parents[1]
 LIBRARY = ROOT / 'model_library'
-SOURCE = LIBRARY / 'User Library' / 'ConceptAircraft' / 'ConceptAircraft.mt'
+SOURCE = LIBRARY / 'User Library' / 'old' / 'ConceptAircraft' / 'ConceptAircraft.mt'
 
 
 class ConceptAircraftTests(unittest.TestCase):
@@ -33,7 +33,7 @@ class ConceptAircraftTests(unittest.TestCase):
         self.assertEqual(len(self.compiled['wireframe']['curves']), 7)
         self.assertEqual(len(self.compiled['wireframe']['edges']), 18)
         self.assertEqual({item['class'] for item in self.compiled['methods'] if item['id'] in {'realize_fuselage', 'realize_wing'}},
-                         {'ConceptAircraft.library.Fuselage', 'ConceptAircraft.library.Wing'})
+                         {'old.ConceptAircraft.library.Fuselage', 'old.ConceptAircraft.library.Wing'})
         wing = next(item for item in self.compiled['recipe']['methods'] if item['id'] == 'realize_wing')
         self.assertEqual(wing['inputs']['rootLeading'], ['airframe_fuselage_wing_mount'])
         self.assertEqual(self.compiled['warnings'],
@@ -74,7 +74,7 @@ class ConceptAircraftTests(unittest.TestCase):
         self.assertEqual(tip_only['airframe_wing_root_lower']['points'], baseline['airframe_wing_root_lower']['points'])
 
     def test_wing_library_file_has_its_own_parameterized_preview(self):
-        workspace = library_workspace(LIBRARY, 'User Library/ConceptAircraft/library/Wing.mt')
+        workspace = library_workspace(LIBRARY, 'User Library/old/ConceptAircraft/library/Wing.mt')
         self.assertEqual(workspace['compilation_error'], '')
         wireframe = workspace['geometry']['wireframe']
         self.assertEqual((len(wireframe['points']), len(wireframe['edges']), len(wireframe['curves'])), (4, 2, 4))

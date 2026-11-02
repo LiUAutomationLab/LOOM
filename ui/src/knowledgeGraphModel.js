@@ -2,6 +2,8 @@ export const SEMANTIC_KINDS = new Set([
   'ClassRoot', 'Parameter', 'Port', 'Module', 'GeometryObject', 'Frame',
   'Operation', 'Relationship', 'Constraint', 'Product', 'Component',
   'Function', 'Interface', 'InterfaceField', 'ExecutionRequirement',
+  'Computation', 'ComputedValue', 'Loop', 'LoopVariable', 'Conditional',
+  'ConditionalBranch', 'Append', 'MappedModule', 'MapVariable',
 ]);
 
 export const KIND_GROUPS = {
@@ -11,6 +13,7 @@ export const KIND_GROUPS = {
   parameters: new Set(['Parameter']),
   ports: new Set(['Port', 'Interface', 'InterfaceField']),
   architecture: new Set(['Product', 'Component', 'Function', 'Relationship', 'Constraint']),
+  logic: new Set(['Computation', 'ComputedValue', 'Loop', 'LoopVariable', 'Conditional', 'ConditionalBranch', 'Append', 'MappedModule', 'MapVariable']),
 };
 
 export function groupFor(entry) {

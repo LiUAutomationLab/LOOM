@@ -6,7 +6,10 @@ import { api, slug } from './model.js';
 import { MT_METHOD_DRAG } from './LibraryPanel.jsx';
 import { DockTabs, StructureList } from './WorkspaceDock.jsx';
 import { extractedClassPosition, nodeBounds } from './extractedClassLayout.js';
-import { instanceOutputPorts, inputPortOptions, projectedEdgeKey, projectedOutputPort, recordPortConnection, withInputIds, valuePortOptions, bindValuePort, disconnectValuePort, remapValuePorts, withoutValueSources } from './componentPorts.js';
+import MTBodyGraph from './MTBodyGraph.jsx';
+import TypedConfiguration from './TypedConfiguration.jsx';
+import CollectionCallEditor from './CollectionCallEditor.jsx';
+import { instanceOutputPorts, evaluatedOutputPorts, inputPortOptions, projectedEdgeKey, projectedOutputPort, recordPortConnection, withInputIds, valuePortOptions, bindValuePort, disconnectValuePort, remapValuePorts, withoutValueSources, computeCallsForInstance } from './componentPorts.js';
 const INPUT_OBJECT_TYPES = {
   GeometryMember: 'GeometricAssembly',
   Geometry: 'GeometricAssembly',
@@ -100,12 +103,15 @@ function RecipeNode({
           <span>{slot.name}</span>
           <small>{slot.type}{slot.bound ? ' · bound' : ''}</small>
         </div>)}
+      {(data.perItemPorts || []).map(port => <div className="node-port-row" key={'item-' + port.name}>
+        <span>{port.name}</span><small>{port.type} · per item</small>
+      </div>)}
       {constructed && !method && !data.hidePrimaryOutput && <div className="node-port-row output-port-row main-output-row">
         <span>{data.primaryOutput?.name || data.label}</span><small>{data.primaryOutput?.type || data.type}</small>
         <Handle id="object-output" type="source" position={Position.Right} className="typed-handle output-handle" />
       </div>}
-      {(data.outputPorts || []).map(port => <div className="node-port-row output-port-row" data-port-id={port.name} key={port.name} title={`${port.name}: ${port.type} · ${port.objectId || port.typed ? 'bound' : 'unresolved'}`}>
-        <span>{port.name}</span><small>{port.type}{port.unit ? ` ${port.unit}` : ''}{Array.isArray(port.result) ? ` · ${port.result.length} ordered` : typeof port.result === 'number' ? ` · ${port.result}` : ''}</small>
+      {(data.outputPorts || []).map(port => <div className="node-port-row output-port-row" data-port-id={port.name} key={port.name} title={`${port.name}: ${port.type} · ${port.evaluated ? 'valid' : port.objectId || port.typed ? 'bound' : 'unresolved'}`}>
+        <span>{port.name}</span><small>{port.type}{port.unit ? ` ${port.unit}` : ''}{Array.isArray(port.result) ? ` · ${port.result.length} ordered` : typeof port.result === 'number' ? ` · ${port.result}` : port.evaluated ? ` · ${port.result?.kind || 'valid'}` : ''}</small>
         <Handle id={'export:' + port.name} type="source" position={Position.Right} className="typed-handle output-handle" />
       </div>)}
       {(method || parameter || !constructed) && <Handle id={method ? 'method-output' : parameter ? 'parameter-output' : 'object-output'} type="source" position={Position.Right} className={method || parameter ? 'typed-handle output-handle' : ''} />}
@@ -563,9 +569,13 @@ function graphEdges(recipe) {
   return result;
 }
 function inputDisplay(method, slot, value) {
+  if (Array.isArray(value)) return '[' + value.join(', ') + ']';
   return method?.composite && slot?.type === 'Length' && /^-?\d+(?:\.\d+)?$/.test(String(value)) ? String(Number(value) * 1000) : value ?? '';
 }
 function inputValue(method, slot, value) {
+  if (slot?.type.startsWith('List<')) {
+    try { const parsed = JSON.parse(value); if (Array.isArray(parsed)) return parsed; } catch { /* MT expressions are validated by the compiler. */ }
+  }
   return method?.composite && slot?.type === 'Length' && /^-?\d+(?:\.\d+)?$/.test(value) ? String(Number(value) / 1000) : value;
 }
 function editableTarget(target) {
@@ -589,6 +599,7 @@ function NodeModeller({
   geometryRevision,
   geometryParameters = [],
   onParameterChange,
+  onParameterEdit,
   geometry,
   workspacePreview = null,
   initialPreviewLayout = {},
@@ -603,10 +614,14 @@ function NodeModeller({
   extractionBlocked = false,
   workingSource = '',
   onExtractionSaved,
+  onSourceEdit,
+  bodyEditingLocked = false,
+  onOpenMTDefinition,
 }) {
   const definitionOnly = Boolean(workspacePreview?.definition_only);
   const classOutputs = workspacePreview?.entry?.method_signature?.outputs || [];
   const [recipe, setRecipe] = useState(null);
+  const [collectionEditor, setCollectionEditor] = useState(null);
   const [catalog, setCatalog] = useState(null);
   const [selectedId, setSelectedId] = useState(selectedObjectId);
   const [inspectedOutput, setInspectedOutput] = useState(null);
@@ -690,7 +705,7 @@ function NodeModeller({
       return;
     }
     if (![...(recipe?.objects || []), ...(recipe?.parameters || [])].some(row => row.id === selectedObjectId)) {
-      const generated = geometry?.wireframe?.points?.find(row => row.id === selectedObjectId);
+      const generated = ['points','edges','curves','meshes'].flatMap(kind=>geometry?.wireframe?.[kind] || []).find(row => row.id === selectedObjectId);
       const producer = recipe?.methods.find(row => row.id === generated?.provenance?.producer_method_instance_id);
       if (!producer) return;
       const group = recipe.composites?.find(row => row.member_method_ids.includes(producer.id));
@@ -916,7 +931,7 @@ function NodeModeller({
   const selectedInstance = selectedObject?.producer_method_instance_id ? recipe.methods.find(item => item.id === selectedObject.producer_method_instance_id) : null;
   const selectedMethod = selectedInstance ? catalog?.methods.find(item => item.id === selectedInstance.method_id) : null;
   const selectedMultiOutput = Boolean(methodSignature(selectedMethod)?.output?.internal);
-  const compatibleMethods = selectedObject ? (catalog?.methods || []).filter(item => item.selectable && methodSignature(item) && item.kg1_types.includes(selectedObject.type)
+  const compatibleMethods = selectedObject ? (catalog?.methods || []).filter(item => item.selectable && !item.generic && !item.compiler_generated && methodSignature(item) && item.kg1_types.includes(selectedObject.type)
     && (!selectedMultiOutput || item.id === selectedMethod.id)) : [];
   const chooseMethod = (method, target = selectedObject, position = null, current = recipe) => {
     if (editingLocked) return;
@@ -1094,6 +1109,10 @@ function NodeModeller({
       if (!method) {
         throw new Error('That file has no typed method in the current library.');
       }
+      if (method.generic) {
+        setCollectionEditor({ component: method.operation === 'collectionCount' ? 'Count' : 'Map' });
+        return;
+      }
       let target = current.objects.find(item => item.id === targetId);
       if (targetId && !target) throw new Error('Drop on a geometry object or empty canvas.');
       if (!target) {
@@ -1194,8 +1213,9 @@ function NodeModeller({
             expanded: expandedGroups.has(node.id),
             onToggleExpand: method?.composite ? () => toggleGroup(node.id) : null,
             methodName: method?.mt_name || instance.method_id,
-            outputPorts: instanceOutputPorts(recipe, catalog, instance).filter(port =>
-              methodSignature(method)?.output?.internal || port.name !== methodSignature(method)?.output?.name).map(port => ({ ...port, result: geometry?.wireframe?.port_results?.[instance.id]?.[port.name] })),
+            perItemPorts: method?.collection?.input_specs?.filter(p => p.name in method.collection.per_item) || [],
+            outputPorts: evaluatedOutputPorts(recipe, catalog, instance,geometry?.wireframe?.port_results).filter(port =>
+              methodSignature(method)?.output?.internal || port.name !== methodSignature(method)?.output?.name),
             meta: method?.composite && instance.values.plane ? `${method.mt_name} · ${instance.values.plane}` : method?.mt_name,
             slots: (methodSignature(method)?.geometry_inputs || []).map(slot => ({
               ...slot,
@@ -1769,6 +1789,7 @@ function NodeModeller({
   return <main className="recipe-workspace">
       <div className="recipe-toolbar">
         {<strong className="toolbar-label">{workspacePreview.entry.name}</strong>}
+        {onSourceEdit && <button className="icon-button" title="Add legacy collection Map" disabled={editingLocked || definitionOnly || Boolean(workspacePreview.body_graph)} onClick={() => setCollectionEditor({ component: 'LegacyMap' })}><Plus size={15} /></button>}
         <button className="icon-button" title="Copy selected nodes (Ctrl+C)" onClick={copySelection} disabled={definitionOnly || !selection.nodeIds.length}>
           <Copy size={15} />
         </button>
@@ -1778,38 +1799,39 @@ function NodeModeller({
         <button className="icon-button danger" title="Delete selected nodes or connectors" onClick={deleteSelection} disabled={definitionOnly || editingLocked || !selection.nodeIds.length && !selection.edgeIds.length}>
           <Trash2 size={15} />
         </button>
-        <button className="icon-button" onClick={autoLayout} disabled={busy || !recipe} title="Arrange geometry and parameter nodes">
+        <button className="icon-button" onClick={autoLayout} disabled={busy || !recipe || Boolean(workspacePreview.body_graph)} title="Arrange geometry and parameter nodes">
           <SlidersHorizontal size={15} />
         </button>
         <button className="icon-button" title="Toggle graph overview" aria-pressed={overviewOpen} onClick={() => setOverviewOpen(value => !value)}><CircleDot size={15} /></button>
         {false}
         <div className="recipe-status">
-          {definitionOnly ? 'MT definition' : 'Source model'}
+          {workspacePreview.body_graph ? 'MT definition graph' : definitionOnly ? 'MT definition' : 'Source model'}
         </div>
         {false}
       </div>
-      <div className="recipe-layout">
+      <div className={'recipe-layout'+(workspacePreview.body_graph && view==='nodes' && rightPanel==='inspector' && !dockTarget ? ' mt-body-wide':'')}>
         <section className="modeller-center">
           <div className="model-view-tabs" role="tablist" aria-label="Modeller views">{[['nodes', 'Node'], ['configure', 'Configure'], ['source', 'Source']].map(([id, label]) => <button key={id} role="tab" aria-selected={view === id} className={view === id ? 'active' : ''} onClick={() => setView(id)}>{label}</button>)}</div>
         {view === 'source' ? sourcePanel : view === 'configure' ? <div className="model-configuration">
           <div className="configuration-heading"><h2>Parameters</h2>{false}</div>
-          {geometryParameters.map(item => <label className="configuration-parameter" key={item.id}><span>{item.label}</span><input type={typeof item.default_value === 'number' ? 'number' : 'text'} step="any" aria-label={item.label} value={item.default_value ?? ''} disabled={item.editable === false || editingLocked} onChange={event => onParameterChange(item.id, event.target.value === '' ? '' : Number(event.target.value))} /><small>{item.unit}</small></label>)}
-          <h2>Method inputs</h2><table className="method-configuration"><thead><tr><th>Method</th><th>Input</th><th>Value / object</th></tr></thead><tbody>
+          {geometryParameters.filter(item=>!(workspacePreview.configuration_parameters || []).some(p=>p.name===item.source_symbol || p.name===item.label)).map(item => <label className="configuration-parameter" key={item.id}><span>{item.label}</span><input type={typeof item.default_value === 'number' ? 'number' : 'text'} step="any" aria-label={item.label} value={item.default_value ?? ''} disabled={item.editable === false || (workspacePreview.body_graph ? bodyEditingLocked : editingLocked)} onChange={event => onParameterChange(item.id, event.target.value === '' ? '' : Number(event.target.value))} /><small>{item.unit}</small></label>)}
+          {!!workspacePreview.configuration_parameters?.length && <TypedConfiguration parameters={workspacePreview.configuration_parameters} onEdit={onParameterEdit} locked={bodyEditingLocked} />}
+          {!workspacePreview.body_graph && <><h2>Method inputs</h2><table className="method-configuration"><thead><tr><th>Method</th><th>Input</th><th>Value / object</th></tr></thead><tbody>
             {(recipe?.methods || []).flatMap(instance => [...Object.entries(instance.values || {}).map(([port, expression]) => {
                 const method = catalog?.methods.find(item => item.id === instance.method_id);
                 const slot = methodSignature(method)?.value_inputs.find(item => item.name === port);
                 return <tr key={`${instance.id}.${port}`}><td>{recipe.objects.find(item => item.id === instance.output_object_id)?.label || instance.id}</td><td>{port}{method?.composite && slot?.type === 'Length' ? ' (mm)' : ''}</td><td>{slot?.type === 'PlaneSelection' ? <select aria-label={`${instance.id}.${port}`} value={expression} onChange={event => updatePlane(instance.id, event.target.value)}>{['XY', 'XZ', 'YZ'].map(plane => <option key={plane}>{plane}</option>)}</select> : <input aria-label={`${instance.id}.${port}`} value={inputDisplay(method, slot, expression)} onChange={event => updateValue(instance.id, port, inputValue(method, slot, event.target.value))} />}</td></tr>;
               }), ...Object.entries(instance.inputs || {}).map(([port, ids]) => <tr key={`${instance.id}.${port}`}><td>{instance.id}</td><td>{port}</td><td>{ids.join(', ')}</td></tr>)])}
-          </tbody></table>
+          </tbody></table></>}
         </div> : <section className="recipe-canvas" onContextMenuCapture={openContextMenu} onDragOver={event => {
           if (event.dataTransfer.types.includes(MT_METHOD_DRAG)) {
             event.preventDefault();
             event.dataTransfer.dropEffect = 'copy';
           }
-        }} onDrop={dropMethod}>
-          {!!classOutputs.length && <div className="class-public-ports" title="Only these explicitly declared ports are exported by this MT class. Child instance outputs remain internal.">Class outputs: {classOutputs.map(port => `${port.name}: ${port.type}`).join(' · ')}</div>}
-          <div className="graph-focus"><select aria-label="Graph focus" value={focusId} onChange={event => setFocusId(event.target.value)}><option value="">All geometry</option>{(recipe?.objects || []).filter(item => item.producer_method_instance_id).map(item => <option value={item.id} key={item.id}>{item.label}</option>)}</select>{!!recipe?.composites?.length && <button className="icon-button" title={showInternals ? 'Collapse composite internals' : 'Expand composite internals'} aria-pressed={showInternals} disabled={!showInternals && !focusId} onClick={() => showInternals ? setExpandedGroups(new Set()) : toggleGroup(focusId)}>{showInternals ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</button>}</div>
-          {busy && !recipe ? <div className="recipe-empty">
+        }} onDrop={workspacePreview.body_graph ? undefined : dropMethod}>
+          {!workspacePreview.body_graph && !!classOutputs.length && <div className="class-public-ports" title="Only these explicitly declared ports are exported by this MT class. Child instance outputs remain internal.">Class outputs: {classOutputs.map(port => `${port.name}: ${port.type}`).join(' · ')}</div>}
+          {!workspacePreview.body_graph && <div className="graph-focus"><select aria-label="Graph focus" value={focusId} onChange={event => setFocusId(event.target.value)}><option value="">All geometry</option>{(recipe?.objects || []).filter(item => item.producer_method_instance_id).map(item => <option value={item.id} key={item.id}>{item.label}</option>)}</select>{!!recipe?.composites?.length && <button className="icon-button" title={showInternals ? 'Collapse composite internals' : 'Expand composite internals'} aria-pressed={showInternals} disabled={!showInternals && !focusId} onClick={() => showInternals ? setExpandedGroups(new Set()) : toggleGroup(focusId)}>{showInternals ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</button>}</div>}
+          {workspacePreview.body_graph ? <MTBodyGraph selectedGeometry={['points','edges','curves','meshes'].flatMap(kind=>geometry?.wireframe?.[kind] || []).find(row=>row.id===selectedObjectId)} onParameterEdit={onParameterEdit} graph={workspacePreview.body_graph} source={workingSource} sourcePath={workspacePreview.entry.source_path} onSourceEdit={onSourceEdit} onDefinition={onOpenMTDefinition} signature={workspacePreview.entry.method_signature} parameters={geometryParameters} onParameterChange={onParameterChange} layoutPositions={initialPreviewLayout} onLayoutChange={onPreviewLayoutChange} locked={bodyEditingLocked} onSource={id => { onObjectSelect?.(id); setView('source'); }} /> : busy && !recipe ? <div className="recipe-empty">
               <RefreshCw className="spin" size={22} />Loading node modeller...
             </div> : !recipe ? <div className="recipe-empty">
               <CircleDot size={24} />No geometry in this component.
@@ -1902,10 +1924,27 @@ function NodeModeller({
                 <small>{selectedObject.id}</small>
               </div>
               {selectedMethod && <><h3>Declared output ports</h3>
-                <div className="component-output-list">{instanceOutputPorts(recipe, catalog, selectedInstance).map(port => <button type="button" key={port.name} disabled={!port.objectId && !port.typed} onClick={() => { setInspectedOutput({ instanceId: selectedInstance.id, port: port.name }); if (port.objectId) { setSelectedId(port.objectId); onObjectSelect?.(port.objectId); } }}><strong>{port.name}</strong><small>{port.type} · {port.objectId || port.typed ? 'bound' : 'unresolved'}</small></button>)}</div></>}
+                <div className="component-output-list">{evaluatedOutputPorts(recipe, catalog, selectedInstance,geometry?.wireframe?.port_results).map(port => <button type="button" key={port.name} disabled={!port.evaluated && !port.objectId && !port.typed} onClick={() => { setInspectedOutput({ instanceId: selectedInstance.id, port: port.name }); if (port.objectId) setSelectedId(port.objectId); if (port.runtimeObjectId || port.objectId) onObjectSelect?.(port.runtimeObjectId || port.objectId); }}><strong>{port.name}</strong><small>{port.type} · {port.evaluated ? 'valid' : port.objectId || port.typed ? 'bound' : 'unresolved'}</small></button>)}</div></>}
+              {selectedMethod?.collection && (() => {
+                const symbol = geometry?.geometry_objects?.find(o => o.id === selectedObject.id)?.definition?.mt_symbol;
+                const call = workspacePreview.collection_calls?.find(c => c.symbol === symbol);
+                return <section><h3>Collection application</h3><p>{selectedMethod.collection.item_type} items · ordered · strict matching</p>
+                  {call && onSourceEdit && <button type="button" className="button" onClick={() => setCollectionEditor({ existing: call })}>Edit collection bindings</button>}
+                  {!call && <small>Edit this call in its defining MT class.</small>}
+                </section>;
+              })()}
               {inspectedOutput?.instanceId === selectedInstance?.id && inspectedOutput && (() => {
                 const value = geometry?.wireframe?.port_results?.[inspectedOutput.instanceId]?.[inspectedOutput.port];
                 return <div className="typed-output-inspector"><h3>{inspectedOutput.port} · strict matching</h3>{value === undefined ? <small>Result not evaluated</small> : Array.isArray(value) ? <><small>{value.length} ordered items</small><ol>{value.map((item, index) => <li key={item.id || item.index || index}><button disabled={!item.id} onClick={() => onObjectSelect?.(item.id)}>{index}: {item.id || (typeof item === 'object' ? `station ${item.index} · x ${item.position} · r ${item.radius}` : String(item))}</button></li>)}</ol></> : <pre>{JSON.stringify(value, null, 2)}</pre>}</div>;
+              })()}
+              {selectedInstance && (() => {
+                const calls = computeCallsForInstance(recipe, geometry?.wireframe?.program_trace, selectedInstance.id);
+                return calls.length ? <details className="mt-compute-trace"><summary>MT evaluation · {calls.length} calls</summary>
+                  <p>These calls are derived from MT. Edit the definitions in MT Source to change expressions or mapped construction.</p>
+                  <ol>{calls.map(row => <li key={row.instance_path}><strong>{row.class}</strong><code>{row.instance_path}</code><small>{row.source_path}</small>
+                    {row.declared_at && <small>Called at {row.declared_at.source_path}:{row.declared_at.line}</small>}
+                    <details><summary>Resolved inputs</summary><pre>{JSON.stringify(row.inputs, null, 2)}</pre></details></li>)}</ol>
+                </details> : null;
               })()}
               <h3>Semantic roles</h3>
               <div className="semantic-role-list">
@@ -1925,6 +1964,7 @@ function NodeModeller({
               {selectedMethod ? <div className="chosen-method">
                   <strong>{selectedMethod.mt_name}</strong>
                   <span>{selectedMethod.summary}</span>
+                  {selectedMethod.runtime_support && <small>{selectedMethod.runtime_support.status.replaceAll('_', ' ')} · {selectedMethod.runtime_support.detail}</small>}
                   <button className="icon-button danger" title="Remove method and its generated inputs" onClick={() => setRecipe(removeMethodTree(recipe, selectedInstance.id))}>
                     <Trash2 size={15} />
                   </button>
@@ -1992,7 +2032,7 @@ function NodeModeller({
               })}
                 </>}
             </>}
-          {recipe?.coordinate_frame && <section className="frame-editor">
+          {recipe?.coordinate_frame && !(workspacePreview.body_graph?.sections?.length === 1 && workspacePreview.body_graph.sections[0] === 'collections') && <section className="frame-editor">
               <div className="frame-heading">
                 <strong>Coordinate frame</strong>
                 <span>{recipe.coordinate_frame.handedness}</span>
@@ -2042,6 +2082,7 @@ function NodeModeller({
           setExtractOpen(true);
         }}><PackagePlus size={16} />Create MT class</button>
         </div></>}
+      {collectionEditor && <CollectionCallEditor catalog={catalog} source={workingSource} sourcePath={workspacePreview.entry.source_path} {...collectionEditor} onClose={() => setCollectionEditor(null)} onSource={onSourceEdit} />}
       {extractOpen && <div className="modal-backdrop"><form className="modal mt-import-modal" role="dialog" aria-modal="true" aria-labelledby="create-class-title" onSubmit={createClass}>
         <div className="modal-heading"><h2 id="create-class-title">Create MT class</h2><button type="button" className="icon-button" title="Close class creation" disabled={busy} onClick={() => setExtractOpen(false)}><X size={16} /></button></div>
         <div className="modal-body"><label className="field"><span>Class name</span><input autoFocus aria-label="MT class name" value={className} required maxLength={80} pattern="[A-Za-z_][A-Za-z0-9_]*" disabled={busy} onChange={event => setClassName(event.target.value)} /></label>

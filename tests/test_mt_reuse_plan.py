@@ -18,8 +18,8 @@ from studio_server import StudioHandler
 
 
 LIBRARY = Path(__file__).resolve().parents[1] / 'model_library'
-MODEL = 'User Library/DescriptorReview/RibFrameRectangles.mt'
-TEMPLATE = 'User Library/DescriptorReview/library/ds.mt'
+MODEL = 'User Library/old/DescriptorReview/RibFrameRectangles.mt'
+TEMPLATE = 'User Library/old/DescriptorReview/library/ds.mt'
 
 
 class ReusePlanTests(unittest.TestCase):
@@ -52,8 +52,8 @@ class ReusePlanTests(unittest.TestCase):
                          set(plan['steps'][3]['geometry_ids']), (plan['steps'][3]['geometry_ids'], sorted(edge_ids)[:12]))
         self.assertTrue(plan['verification']['compiled'])
         self.assertTrue(plan['verification']['wireframe_equal'])
-        self.assertIn('module DescriptorReview.library.ds ds_reuse_1', plan['proposed_source'])
-        inserted = plan['proposed_source'].split('module DescriptorReview.library.ds ds_reuse_1', 1)[1]
+        self.assertIn('module old.DescriptorReview.library.ds ds_reuse_1', plan['proposed_source'])
+        inserted = plan['proposed_source'].split('module old.DescriptorReview.library.ds ds_reuse_1', 1)[1]
         inserted = inserted.split('module Geometry.Curves.TwoPointLine rail1_baseLeft', 1)[0]
         self.assertNotRegex(inserted.rstrip(' \t'), re.compile(r'(?m)^[ \t]+$'))
         self.assertNotIn('module Geometry.Curves.TwoPointLine rail0_baseLeft', plan['proposed_source'])
@@ -131,7 +131,7 @@ class ReusePlanTests(unittest.TestCase):
                                                 'plan_id': plan['plan_id'], 'approved': True})
         source = (self.root / MODEL).read_text()
         self.assertEqual(len(replaced), 20)
-        self.assertEqual(source.count('module DescriptorReview.library.ds '), 6)
+        self.assertEqual(source.count('module old.DescriptorReview.library.ds '), 6)
         self.assertNotIn('module Geometry.Curves.TwoPointLine rail', source)
         self.assertEqual(match_line_group(self.index, 'DescriptorReview', MODEL, TEMPLATE)['candidate_count'], 0)
 

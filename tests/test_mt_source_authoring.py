@@ -10,9 +10,9 @@ from mt_source_document import content_hash, read_source
 from studio_source_editing import authored_workspace, project_source, save_source
 ROOT = Path(__file__).resolve().parents[1] / 'model_library'
 POINT = 'Standard Library/Geometry/02Points/PointXYZ.mt'
-EXAMPLE = 'User Library/Examples/Geometry/01PointAndLine/PointLineExample.mt'
-WING = 'User Library/DescriptorReview/ThreeSectionWing.mt'
-RIBS = 'User Library/DescriptorReview/RibFrameRectangles.mt'
+EXAMPLE = 'User Library/old/Examples/Geometry/01PointAndLine/PointLineExample.mt'
+WING = 'User Library/old/DescriptorReview/ThreeSectionWing.mt'
+RIBS = 'User Library/old/DescriptorReview/RibFrameRectangles.mt'
 
 class SourceAuthoringTests(unittest.TestCase):
 
@@ -76,7 +76,7 @@ class SourceAuthoringTests(unittest.TestCase):
         self.assertFalse(result['compilation_error'])
         self.assertIn('module Geometry.Profiles.RectangleProfile2 rib0 {', result['source'])
         self.assertNotIn('placement ', result['source'])
-        self.assertIn('ox = 0.0;', result['source'])
+        self.assertIn('ox = 0.0 m;', result['source'])
         self.assertIn('label "First rib";', result['source'])
         self.assertIn('module Geometry.Assembly.GeometryGroup frameAssembly {', result['source'])
         self.assertNotIn('object Profile ', result['source'])
@@ -178,7 +178,7 @@ class SourceAuthoringTests(unittest.TestCase):
         self.assertEqual(len(selected), 4)
         result = extract_class(self.root, {'source_path': RIBS, 'class_name': 'Rail4Group',
             'geometry': workspace['geometry'], 'recipe': workspace['recipe'], 'node_ids': selected}, workspace['catalog'])
-        self.assertEqual(result['source_path'], 'User Library/DescriptorReview/library/Rail4Group.mt')
+        self.assertEqual(result['source_path'], 'User Library/old/DescriptorReview/library/Rail4Group.mt')
         self.assertEqual(len(result['output_ports']), 4)
         self.assertEqual(len(result['input_ports']), 8)
 

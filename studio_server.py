@@ -285,9 +285,20 @@ class StudioHandler(BaseHTTPRequestHandler):
     static_root = ROOT / 'ui' / 'dist'
 
     def json_response(self, value, status=HTTPStatus.OK):
+        shared=self.headers.get('X-MT-Transport')=='shared-workspace-v1'
+        if shared:
+            from studio_transport import shared_workspace
+            value=shared_workspace(value)
         body = json.dumps(value, allow_nan=False).encode('utf-8')
+        compressed=shared and len(body)>65536 and any(
+            part.strip().split(';')[0]=='gzip' and not re.search(r';\s*q=0(?:\.0*)?\s*$',part)
+            for part in self.headers.get('Accept-Encoding','').split(','))
+        if compressed:
+            import gzip
+            body=gzip.compress(body,compresslevel=1)
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
+        if compressed:self.send_header('Content-Encoding','gzip')
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
         self.end_headers()
@@ -303,6 +314,11 @@ class StudioHandler(BaseHTTPRequestHandler):
         return value
 
     def do_GET(self):
+        from mt_call_cache import reuse_calls
+        with reuse_calls(self.headers.get('X-MT-Evaluation')!='full'):
+            self._get()
+
+    def _get(self):
         route = urlparse(self.path)
         try:
             if route.path == '/api/chat/status':
@@ -338,8 +354,13 @@ class StudioHandler(BaseHTTPRequestHandler):
             self.json_response({'error': str(error)}, HTTPStatus.BAD_REQUEST)
 
     def do_POST(self):
+        from mt_call_cache import reuse_calls
+        with reuse_calls(self.headers.get('X-MT-Evaluation')!='full'):
+            self._post()
+
+    def _post(self):
         route = urlparse(self.path).path
-        allowed = {'/api/library/edit', '/api/library/project', '/api/library/save', '/api/library/evaluate', '/api/library/group', '/api/library/delete', '/api/library/folder/delete',
+        allowed = {'/api/library/edit', '/api/library/configuration', '/api/library/input', '/api/library/expression', '/api/library/module', '/api/library/collection', '/api/library/project', '/api/library/save', '/api/library/evaluate', '/api/library/group', '/api/library/delete', '/api/library/folder/delete',
                    '/api/library/create', '/api/library/projects', '/api/library/import/cpacs',
                    '/api/library/classes/extract', '/api/model/expand-composite',
                    '/api/knowledge/index','/api/knowledge/match','/api/knowledge/graph',
@@ -376,6 +397,21 @@ class StudioHandler(BaseHTTPRequestHandler):
             elif route == '/api/library/edit':
                 result = authored_workspace(self.library_root, payload['source_path'], payload['source'])
                 if result.get('compilation_error'): raise ValueError(result['compilation_error'])
+            elif route == '/api/library/collection':
+                from studio_collection_editing import edit_collection_call
+                result = edit_collection_call(self.library_root, payload)
+            elif route == '/api/library/expression':
+                from studio_body_editing import edit_expression
+                result = edit_expression(self.library_root, payload)
+            elif route == '/api/library/configuration':
+                from studio_configuration import edit_configuration
+                result = edit_configuration(self.library_root,payload)
+            elif route == '/api/library/input':
+                from studio_parameter_controls import edit_input_control
+                result = edit_input_control(self.library_root,payload)
+            elif route == '/api/library/module':
+                from studio_body_editing import edit_module
+                result = edit_module(self.library_root, payload)
             elif route == '/api/library/group':
                 result = create_reusable_group(self.library_root, payload)
             elif route == '/api/library/delete':

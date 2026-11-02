@@ -12,7 +12,7 @@ from studio_library_workspace import evaluate_library_workspace, library_workspa
 
 ROOT = Path(__file__).resolve().parents[1] / 'model_library'
 STANDARD = ROOT / 'Standard Library'
-EXAMPLES = ROOT / 'User Library' / 'Examples'
+EXAMPLES = ROOT / 'User Library' / 'old' / 'Examples'
 
 
 class StandardLibraryTests(unittest.TestCase):
@@ -34,7 +34,7 @@ class StandardLibraryTests(unittest.TestCase):
                 self.assertTrue(record['summary'])
                 require_local_frame(source)
                 configuration = _block(clean, 'configuration') or ''
-                parameters = set(re.findall(r'\b(?:parameter|derived)\s+\w+\s+(\w+)', configuration))
+                parameters = set(re.findall(r'\b(?:parameter|derived)\s+\w+(?:<[^;]+?>)?\s+(\w+)', configuration))
                 self.assertFalse(set(re.findall(r'\bconfiguration\.(\w+)', clean)) - parameters)
                 for section in sections(source):
                     if section['name'] not in {'geometry', 'engineering'}:

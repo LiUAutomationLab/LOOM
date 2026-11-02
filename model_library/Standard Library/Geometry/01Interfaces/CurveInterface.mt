@@ -1,4 +1,5 @@
 MT CurveInterface {
+  descriptor { role Interface; }
   naturalLanguage {
     summary "Carries one line or curve as a geometric connection contract.";
     concepts {
@@ -7,17 +8,13 @@ MT CurveInterface {
     }
   }
 
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
+  contract {
     interface Curve contract {
       field Curve curve placeholder line3D(
-        point3D(0 m, 0 m, 0 m),
-        point3D(1 m, 0 m, 0 m)
+      point3D(0 m, 0 m, 0 m),
+      point3D(1 m, 0 m, 0 m)
       );
     }
-
-
-
   }
 
 }

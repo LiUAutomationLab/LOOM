@@ -1,5 +1,7 @@
 MT RectangleProfile2 {
-  descriptor { version "0.4"; usage Template; }
+  descriptor {
+    version "0.4"; usage Template;
+  }
   naturalLanguage { summary "A reusable four-point, four-line rectangle on a local input plane."; concepts { Geometry.ClosedProfile; } }
   methodSignature {
     value PlaneSelection plane source configuration.plane;
@@ -12,15 +14,15 @@ MT RectangleProfile2 {
     value Ratio cx source configuration.cx;
     value Ratio cy source configuration.cy;
     value Ratio cz source configuration.cz;
-    output Profile profile;
-    expose Point baseLeft source geometry.baseLeft;
-    expose Point baseRight source geometry.baseRight;
-    expose Point topLeft source geometry.topLeft;
-    expose Point topRight source geometry.topRight;
-    expose Line bottomEdge source geometry.bottomEdge;
-    expose Line topEdge source geometry.topEdge;
-    expose Line leftEdge source geometry.leftEdge;
-    expose Line rightEdge source geometry.rightEdge;
+    output Profile profile source declarations.profile;
+    output Point baseLeft source algorithm.baseLeft.point;
+    output Point baseRight source algorithm.baseRight.point;
+    output Point topLeft source algorithm.topLeft.point;
+    output Point topRight source algorithm.topRight.point;
+    output Line bottomEdge source algorithm.bottomEdge.line;
+    output Line topEdge source algorithm.topEdge.line;
+    output Line leftEdge source algorithm.leftEdge.line;
+    output Line rightEdge source algorithm.rightEdge.line;
   }
   configuration {
     parameter PlaneSelection plane default "XY";
@@ -34,75 +36,55 @@ MT RectangleProfile2 {
     parameter Ratio cy domain [0, 1] default 0.5;
     parameter Ratio cz domain [0, 1] default 0.5;
   }
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
+  declarations {
     object Profile profile {
       origin Derived; state Resolved;
       members [bottomEdge, rightEdge, topEdge, leftEdge];
     }
-    object Point baseLeft { origin Derived; state Resolved; }
-    object Point baseRight { origin Derived; state Resolved; }
-    object Point topRight { origin Derived; state Resolved; }
-    object Point topLeft { origin Derived; state Resolved; }
-    object Line bottomEdge { origin Derived; state Resolved; }
-    object Line rightEdge { origin Derived; state Resolved; }
-    object Line topEdge { origin Derived; state Resolved; }
-    object Line leftEdge { origin Derived; state Resolved; }
+  }
 
-    output ClosedProfile profile { realization auto; }
+  algorithm {
+    module Geometry.Points.PointXYZ baseLeft;
+    module Geometry.Points.PointXYZ baseRight;
+    module Geometry.Points.PointXYZ topRight;
+    module Geometry.Points.PointXYZ topLeft;
+    module Geometry.Curves.TwoPointLine bottomEdge;
+    module Geometry.Curves.TwoPointLine rightEdge;
+    module Geometry.Curves.TwoPointLine topEdge;
+    module Geometry.Curves.TwoPointLine leftEdge;
 
-
-    geometry.profile.representation = "Rectangle";
-    geometry.profile.plane = configuration.plane;
-    geometry.profile.closure = "Closed";
-    geometry.profile.xSize = planeComponents(configuration.plane, [configuration.lx, configuration.ly, configuration.lz])[0];
-    geometry.profile.ySize = planeComponents(configuration.plane, [configuration.lx, configuration.ly, configuration.lz])[1];
-    geometry.profile.centreU = planeComponents(configuration.plane, [configuration.cx, configuration.cy, configuration.cz])[0] * geometry.profile.xSize;
-    geometry.profile.centreV = planeComponents(configuration.plane, [configuration.cx, configuration.cy, configuration.cz])[1] * geometry.profile.ySize;
-    geometry.baseLeft = module Geometry.Points.PointXYZ {
-      x = configuration.ox + planeCoordinates(configuration.plane, geometry.profile.centreU - geometry.profile.xSize / 2, geometry.profile.centreV - geometry.profile.ySize / 2)[0];
-      y = configuration.oy + planeCoordinates(configuration.plane, geometry.profile.centreU - geometry.profile.xSize / 2, geometry.profile.centreV - geometry.profile.ySize / 2)[1];
-      z = configuration.oz + planeCoordinates(configuration.plane, geometry.profile.centreU - geometry.profile.xSize / 2, geometry.profile.centreV - geometry.profile.ySize / 2)[2];
-    };
-    geometry.baseRight = module Geometry.Points.PointXYZ {
-      x = configuration.ox + planeCoordinates(configuration.plane, geometry.profile.centreU + geometry.profile.xSize / 2, geometry.profile.centreV - geometry.profile.ySize / 2)[0];
-      y = configuration.oy + planeCoordinates(configuration.plane, geometry.profile.centreU + geometry.profile.xSize / 2, geometry.profile.centreV - geometry.profile.ySize / 2)[1];
-      z = configuration.oz + planeCoordinates(configuration.plane, geometry.profile.centreU + geometry.profile.xSize / 2, geometry.profile.centreV - geometry.profile.ySize / 2)[2];
-    };
-    geometry.topRight = module Geometry.Points.PointXYZ {
-      x = configuration.ox + planeCoordinates(configuration.plane, geometry.profile.centreU + geometry.profile.xSize / 2, geometry.profile.centreV + geometry.profile.ySize / 2)[0];
-      y = configuration.oy + planeCoordinates(configuration.plane, geometry.profile.centreU + geometry.profile.xSize / 2, geometry.profile.centreV + geometry.profile.ySize / 2)[1];
-      z = configuration.oz + planeCoordinates(configuration.plane, geometry.profile.centreU + geometry.profile.xSize / 2, geometry.profile.centreV + geometry.profile.ySize / 2)[2];
-    };
-    geometry.topLeft = module Geometry.Points.PointXYZ {
-      x = configuration.ox + planeCoordinates(configuration.plane, geometry.profile.centreU - geometry.profile.xSize / 2, geometry.profile.centreV + geometry.profile.ySize / 2)[0];
-      y = configuration.oy + planeCoordinates(configuration.plane, geometry.profile.centreU - geometry.profile.xSize / 2, geometry.profile.centreV + geometry.profile.ySize / 2)[1];
-      z = configuration.oz + planeCoordinates(configuration.plane, geometry.profile.centreU - geometry.profile.xSize / 2, geometry.profile.centreV + geometry.profile.ySize / 2)[2];
-    };
-    geometry.bottomEdge = module Geometry.Curves.TwoPointLine {
-      startPoint = geometry.baseLeft;
-      endPoint = geometry.baseRight;
-    };
-    geometry.rightEdge = module Geometry.Curves.TwoPointLine {
-      startPoint = geometry.baseRight;
-      endPoint = geometry.topRight;
-    };
-    geometry.topEdge = module Geometry.Curves.TwoPointLine {
-      startPoint = geometry.topRight;
-      endPoint = geometry.topLeft;
-    };
-    geometry.leftEdge = module Geometry.Curves.TwoPointLine {
-      startPoint = geometry.topLeft;
-      endPoint = geometry.baseLeft;
-    };
-
-    operation compositePointLine;
-
+    declarations.profile.representation = "Rectangle";
+    declarations.profile.plane = configuration.plane;
+    declarations.profile.closure = "Closed";
+    declarations.profile.xSize = planeComponents(configuration.plane, [configuration.lx, configuration.ly, configuration.lz])[0];
+    declarations.profile.ySize = planeComponents(configuration.plane, [configuration.lx, configuration.ly, configuration.lz])[1];
+    declarations.profile.centreU = planeComponents(configuration.plane, [configuration.cx, configuration.cy, configuration.cz])[0] * declarations.profile.xSize;
+    declarations.profile.centreV = planeComponents(configuration.plane, [configuration.cx, configuration.cy, configuration.cz])[1] * declarations.profile.ySize;
+    baseLeft.x = configuration.ox + planeCoordinates(configuration.plane, declarations.profile.centreU - declarations.profile.xSize / 2, declarations.profile.centreV - declarations.profile.ySize / 2)[0];
+    baseLeft.y = configuration.oy + planeCoordinates(configuration.plane, declarations.profile.centreU - declarations.profile.xSize / 2, declarations.profile.centreV - declarations.profile.ySize / 2)[1];
+    baseLeft.z = configuration.oz + planeCoordinates(configuration.plane, declarations.profile.centreU - declarations.profile.xSize / 2, declarations.profile.centreV - declarations.profile.ySize / 2)[2];
+    baseRight.x = configuration.ox + planeCoordinates(configuration.plane, declarations.profile.centreU + declarations.profile.xSize / 2, declarations.profile.centreV - declarations.profile.ySize / 2)[0];
+    baseRight.y = configuration.oy + planeCoordinates(configuration.plane, declarations.profile.centreU + declarations.profile.xSize / 2, declarations.profile.centreV - declarations.profile.ySize / 2)[1];
+    baseRight.z = configuration.oz + planeCoordinates(configuration.plane, declarations.profile.centreU + declarations.profile.xSize / 2, declarations.profile.centreV - declarations.profile.ySize / 2)[2];
+    topRight.x = configuration.ox + planeCoordinates(configuration.plane, declarations.profile.centreU + declarations.profile.xSize / 2, declarations.profile.centreV + declarations.profile.ySize / 2)[0];
+    topRight.y = configuration.oy + planeCoordinates(configuration.plane, declarations.profile.centreU + declarations.profile.xSize / 2, declarations.profile.centreV + declarations.profile.ySize / 2)[1];
+    topRight.z = configuration.oz + planeCoordinates(configuration.plane, declarations.profile.centreU + declarations.profile.xSize / 2, declarations.profile.centreV + declarations.profile.ySize / 2)[2];
+    topLeft.x = configuration.ox + planeCoordinates(configuration.plane, declarations.profile.centreU - declarations.profile.xSize / 2, declarations.profile.centreV + declarations.profile.ySize / 2)[0];
+    topLeft.y = configuration.oy + planeCoordinates(configuration.plane, declarations.profile.centreU - declarations.profile.xSize / 2, declarations.profile.centreV + declarations.profile.ySize / 2)[1];
+    topLeft.z = configuration.oz + planeCoordinates(configuration.plane, declarations.profile.centreU - declarations.profile.xSize / 2, declarations.profile.centreV + declarations.profile.ySize / 2)[2];
+    bottomEdge.startPoint = algorithm.baseLeft.point;
+    bottomEdge.endPoint = algorithm.baseRight.point;
+    rightEdge.startPoint = algorithm.baseRight.point;
+    rightEdge.endPoint = algorithm.topRight.point;
+    topEdge.startPoint = algorithm.topRight.point;
+    topEdge.endPoint = algorithm.topLeft.point;
+    leftEdge.startPoint = algorithm.topLeft.point;
+    leftEdge.endPoint = algorithm.baseLeft.point;
   }
 
   constraints {
-    positive geometry.profile.xSize;
-    positive geometry.profile.ySize;
+    positive declarations.profile.xSize;
+    positive declarations.profile.ySize;
     zero planeComponents(configuration.plane, [configuration.lx, configuration.ly, configuration.lz])[2];
   }
 

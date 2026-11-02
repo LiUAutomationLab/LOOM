@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow } from '@xyflow/react';
 import { ArrowLeft, ArrowUpRight, Box, ChevronRight, CircleDot, EyeOff, FileCode2, Focus, Layers3, Minus, Plus, RotateCcw, Search, Wrench, X } from 'lucide-react';
 import { api } from './model.js';
-import { currentMtGraph } from './currentMtGraph.js';
+import { currentMtGraph, INSTANCE_KINDS } from './currentMtGraph.js';
 import { mtExploration, mtNeighbors } from './mtExploration.js';
 import { aggregateMtGraph } from './mtAggregation.js';
 import { layoutLibraryGraph } from './libraryForceLayout.js';
@@ -144,7 +144,7 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSel
     `${node.label} ${node.element.symbol_path} ${node.element.construction_name || ''}`.toLowerCase().includes(matchQuery)).slice(0, 16) : [],
   [model, matchQuery]);
   const kinds = useMemo(() => [...new Set((graph?.nodes || []).map(node => node.kind))]
-    .filter(value => ['Parameter', 'Module', 'GeometryObject', 'Frame', 'Port', 'Operation', 'Product', 'Component', 'Function', 'Interface', 'Relationship', 'Constraint'].includes(value)).sort(), [graph]);
+    .filter(value => INSTANCE_KINDS.has(value)).sort(), [graph]);
   const connections = selectedNode?.kind === 'instance' ? mtNeighbors(model, selectedNode.id, direction) : [];
   useEffect(() => {
     if (mode !== 'detail' || activePlan || focusOnly || selected?.startsWith('instance:') || !graph || !exploration.tree) return;
@@ -456,6 +456,7 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSel
           {selectedEdge.bindings?.map(binding => <p key={binding.binding_id}><code>{binding.target_slot}</code> ← {binding.expression_text}</p>)}</>
           : <><small>{selectedNode.kind === 'section' ? `MT section · ${selectedNode.count} instances` : selectedNode.element?.kind || selectedNode.kind}</small>
             {selectedNode.element && <><code>{selectedNode.element.symbol_path}</code>
+              {selectedNode.element.source_text && <details><summary>MT source</summary><pre style={{whiteSpace:'pre-wrap',maxHeight:240,overflow:'auto'}}>{selectedNode.element.source_text}</pre>{selectedNode.element.source_truncated && <small>Excerpt · open the MT file for the full body.</small>}</details>}
               {selectedNode.element.construction_name && <p>Method: {selectedNode.element.construction_name}</p>}
               <div className="kg-current-actions">
                 <button onClick={() => expandInstance(selectedNode.id)}><ChevronRight size={14} /> Expand {direction === 'both' ? 'neighbors' : direction}</button>

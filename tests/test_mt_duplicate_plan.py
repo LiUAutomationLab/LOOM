@@ -9,7 +9,7 @@ from mt_source_document import read_source
 
 
 LIBRARY = Path(__file__).resolve().parents[1] / 'model_library'
-MODEL = 'User Library/DescriptorReview/RibFrameRectangles.mt'
+MODEL = 'User Library/old/DescriptorReview/RibFrameRectangles.mt'
 
 
 class DuplicatePlanTests(unittest.TestCase):
@@ -64,7 +64,7 @@ class DuplicatePlanTests(unittest.TestCase):
         draft = preview_duplicate(self.root, self.index, self.payload)['proposed_source']
         plan = preview_group_between(self.root, self.index, {
             'project': 'DescriptorReview', 'source_path': MODEL, 'source': draft,
-            'template_path': 'User Library/DescriptorReview/library/ds.mt',
+            'template_path': 'User Library/old/DescriptorReview/library/ds.mt',
             'providers': ['geometry.rib6', 'geometry.rib7']})
         self.assertEqual(plan['input_map']['input_rib5_top_left'], 'geometry.rib6.topLeft')
         self.assertEqual(plan['input_map']['input_rib6_top_left'], 'geometry.rib7.topLeft')
@@ -75,12 +75,12 @@ class DuplicatePlanTests(unittest.TestCase):
         self.assertIn('geometry.rib7', plan['assembly_members_added'])
         self.assertEqual(len(plan['assembly_members_added']), 5)
         self.assertIn(plan['outputs'][0], plan['proposed_source'])
-        self.assertIn('module DescriptorReview.library.ds', plan['block'])
+        self.assertIn('module old.DescriptorReview.library.ds', plan['block'])
         self.assertEqual(read_source(self.root / MODEL), self.source)
         with self.assertRaisesRegex(ValueError, 'already connects'):
             preview_group_between(self.root, self.index, {
                 'project': 'DescriptorReview', 'source_path': MODEL, 'source': plan['proposed_source'],
-                'template_path': 'User Library/DescriptorReview/library/ds.mt',
+                'template_path': 'User Library/old/DescriptorReview/library/ds.mt',
                 'providers': ['geometry.rib6', 'geometry.rib7']})
 
 

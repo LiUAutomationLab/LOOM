@@ -62,7 +62,7 @@ def _check_geometry_rewrite(source: str) -> None:
                     continue
             if clean.startswith('relationships {') and not re.search(r'\brelation\s+(?!ReferenceFor\b|BoundaryOf\b|MirrorSymmetry\b)', clean):
                 continue
-            if re.fullmatch(r'module\s+[\w.]+\s+\w+\s*\{(?:\s*(?:label\s+[^;{}]+|\w+\s*=\s*[^;{}]+);)*\s*\}\s*;', clean):
+            if re.fullmatch(r'module\s+[\w.]+\s+\w+\s*\{[\s\S]*\}\s*;', clean):
                 continue
             if re.match(r'(?:geometry|geometryObjects)\.[\w.]+\s*=\s*module\b', clean):
                 continue
@@ -95,6 +95,12 @@ def authored_workspace(root: Path, relative: str, source: str | None = None, cat
         if (target, row['method_id']) in old_methods: identities[row['id']] = old_methods[(target, row['method_id'])]
     result = _remap(result, identities)
     result['source_map'] = source_map(result['source'], result['geometry'], result['recipe'])
+    source_lines = result['source'].splitlines(keepends=True)
+    for row in result.get('body_graph', {}).get('nodes', []):
+        if row.get('line'):
+            offset = sum(len(line) for line in source_lines[:row['line'] - 1])
+            result['source_map'][row['id']] = {'start': offset, 'end': offset + len(source_lines[row['line'] - 1]),
+                                              'line': row['line'], 'symbol': row['label']}
     clean = mask(result['source'])
     facts = {row['id']: row for row in result['geometry'].get('geometry_objects', [])}
     for row in result['recipe']['objects']:
@@ -111,7 +117,7 @@ def authored_workspace(root: Path, relative: str, source: str | None = None, cat
             result['source_map'].setdefault(object_id, {**location, 'symbol': group['mt_symbol'] + '.' + port,
                                                        'output_port': port, 'method_instance_id': group['method_instance_id']})
     methods = {row['id']: row for row in result['recipe'].get('methods', [])}
-    for generated in result.get('wireframe', {}).get('points', []):
+    for generated in [*result.get('wireframe', {}).get('points', []),*result.get('wireframe', {}).get('edges', []),*result.get('wireframe', {}).get('curves', []),*result.get('wireframe', {}).get('meshes', [])]:
         provenance = generated.get('provenance', {})
         method = methods.get(provenance.get('producer_method_instance_id'), {})
         location = result['source_map'].get(method.get('output_object_id'))
@@ -133,10 +139,118 @@ def authored_workspace(root: Path, relative: str, source: str | None = None, cat
                 port.update(evaluation_status=mesh['status'], backend=mesh['backend'], representation=mesh['kind'])
             if port['name'] in values:
                 value = values[port['name']]
-                port.update(evaluation_status='valid', count=len(value) if isinstance(value, list) else 1)
+                port.update(status='bound',evaluation_status='valid', count=len(value) if isinstance(value, list) else 1)
+                if isinstance(value,dict) and (value.get('id') or value.get('geometry_id')):
+                    port['object_id']=value.get('id',value.get('geometry_id'))
+                if isinstance(value,dict) and value.get('id') in meshes:
+                    mesh=meshes[value['id']]
+                    port.update(object_id=mesh['id'],backend=mesh['backend'],representation=mesh['kind'])
     result['node_positions'] = [{'node_id': key, **value} for key, value in result['layout_positions'].items()]
     result['node_edit_error'] = ''
-    if not result['definition_only']:
+    result['node_edit_mode'] = 'source' if result.get('body_graph') else 'recipe'
+    if result.get('body_graph'):
+        source=result['source']
+        result['body_graph']['script_sections']=[{'name':s['name'],'body':s['body'],
+            'line':source.count('\n',0,s['start'])+1} for s in sections(source)
+            if s['name'] in {'components','expressions','algorithm','primitive','geometry','collections','declarations'}]
+        from studio_body_editing import declarations
+        edits = {row['id']: row for row in declarations(result['source'])}
+        for key,row in edits.items():
+            result['source_map'][key]={'start':row['start'],'end':row['end'],'line':result['source'].count('\n',0,row['start'])+1,'symbol':row['symbol']}
+        outputs = result.get('entry', {}).get('method_signature', {}).get('outputs', [])
+        values = result.get('wireframe', {}).get('port_results', {}).get('make_output', {})
+        instance_graph = result['body_graph'].get('basis') == 'MT module instances'
+        if instance_graph:
+            result['body_graph']['implementations'] = list(edits.values())
+            result['body_graph']['contract']['evaluated_outputs'] = values
+        trace = {row['instance_path']: row for row in result.get('wireframe', {}).get('program_trace', [])}
+        for row in result['body_graph']['nodes']:
+            if row['id'] in edits:
+                row.update(expression=edits[row['id']]['expression'], editable=True)
+            for port in outputs:
+                if port.get('source') == row['id'].removeprefix('body:') and port['name'] in values:
+                    row['result'] = values[port['name']]
+            if instance_graph and row['kind'] in {'Module', 'RepeatedModule'}:
+                prefix = '.collections.' if row['scope'] == 'collections' else '.'
+                instance_path = 'make_output' + prefix + row['instance_symbol']
+                evaluated = trace.get(instance_path)
+                if evaluated:
+                    row['evaluated_inputs'] = evaluated['inputs']
+                    row['evaluated_outputs'] = evaluated.get('outputs', {})
+                row['runtime_calls'] = [call for key, call in trace.items() if key == instance_path or
+                                        key.startswith(instance_path + '.') or key.startswith(instance_path + '[')]
+        if result['body_graph'].get('basis')=='MT source control flow':
+            from mt_signature_source import signature_locations
+            signature_source=signature_locations(result['source'])
+            from mt_control_graph import statement_paths
+            from mt_descriptor import parse_descriptor
+            source_statements={key:r for key,_,r in statement_paths(parse_descriptor(source)['body'])}
+            def enrich(graph):
+                region=graph.get('region_info')
+                if region:
+                    statement=source_statements.get(region['owner'])
+                    span=statement and statement.get(region['branch']+'_span')
+                    if span:graph['script_sections']=[{'name':region['branch'],'body':source[slice(*span)],
+                        'statement':source[slice(*statement['span'])],'node_id':region['owner']}]
+                for node in graph['nodes']:
+                    if signature_source and node['id'] in {'body:@inputs','body:@outputs'}:
+                        output=node['id']=='body:@outputs';span=signature_source['section']
+                        node.update(source_span=[span['start'],span['end']],line=span['line'],source_section='methodSignature')
+                        if not output:
+                            node.update(boundary_kind='class_inputs',source_description='These ports are declared by input/value statements in methodSignature; this boundary is not an MT module instance.')
+                        for port in node['inputs'] if output else node['outputs']:
+                            location=signature_source['outputs' if output else 'inputs'].get(port['name'])
+                            if location:
+                                key=node['id']+'/port/'+port['name']
+                                result['source_map'][key]={k:v for k,v in location.items() if k!='declaration'}
+                                port.update(declaration=location['declaration'],declaration_line=location['line'],declaration_source_id=key)
+                                if output:
+                                    spec=next(p for p in graph['contract']['outputs'] if p['name']==port['name'])
+                                    port['source_ref']=spec.get('source_namespace','geometry')+'.'+spec['source']
+                    if node.get('source_span'):
+                        start,end=node['source_span']
+                        result['source_map'][node['id']]={'start':start,'end':end,'line':node['line'],'symbol':node['label']}
+                    if node['kind']=='Module' and node.get('scope') in {'components','algorithm'}:
+                        statement=source_statements[node['id']]
+                        for port in node['inputs']:
+                            span=statement.get('binding_statement_spans',{}).get(port['name'])
+                            if span:
+                                key=node['id']+'/port/'+port['name'];start,end=span
+                                line=source.count('\n',0,start)+1
+                                result['source_map'][key]={'start':start,'end':end,'line':line,'symbol':node['label']+'.'+port['name']}
+                                port.update(binding_source_id=key,binding_line=line)
+                        for name,span in statement['binding_spans'].items():node['bindings'][name]=source[slice(*span)]
+                    calls=[call for call in trace.values() if (call.get('declared_at') or {}).get('source_path')==relative
+                           and (call.get('declared_at') or {}).get('line')==node.get('line')]
+                    if node['kind']=='Module':
+                        node['runtime_calls']=calls
+                        if calls:node['evaluated_outputs']=calls[0].get('outputs',{})
+                    if node['kind'] in {'Loop','Conditional'}:
+                        events=[event for call in trace.values() if call['source_path']==relative for event in call.get('controls',[])
+                                if event['line']==node['line']]
+                        node['execution']={'observed':bool(events),'events':events,
+                            'iterations':sum(e.get('iterations',0) for e in events),
+                            'then':sum(e.get('branch')=='then' for e in events),'else':sum(e.get('branch')=='else' for e in events),
+                            'bounded_trace':True}
+                    for region in node.get('regions',{}).values():enrich(region)
+            enrich(result['body_graph'])
+            result['body_graph']['contract']['evaluated_outputs']=values
+        result['body_graph']['editing'] = 'expressions'
+        result['node_edit_mode'] = 'expressions'
+    from mt_descriptor import parse_descriptor
+    from mt_collection_components import expression_source
+    result['collection_calls'] = []
+    for statement in parse_descriptor(result['source'])['body']:
+        if statement['kind'] != 'module': continue
+        base = next((m for m in result['catalog']['methods'] if m.get('qualified_class') == statement['class'] and m.get('generic')), None)
+        if base is None: continue
+        fields = statement['bindings']
+        result['collection_calls'].append({'symbol': statement['id'],
+            'component': 'LegacyMap' if base['operation'] == 'collectionMap' else 'Count',
+            'item_type': expression_source(fields['itemType']), 'items': expression_source(fields['items']),
+            'method': expression_source(fields['method']) if 'method' in fields else '',
+            'bindings': {k: expression_source(v) for k, v in fields.get('bindings', {}).get('fields', {}).items()}})
+    if not result['definition_only'] and not result.get('body_graph'):
         try:
             _check_geometry_rewrite(result['source'])
         except ValueError as error:
@@ -149,13 +263,18 @@ def project_source(root: Path, payload: dict) -> dict:
     current = authored_workspace(root, relative, source, catalog_revision_id=(payload.get('recipe') or {}).get('catalog_revision_id', 0))
     if current.get('compilation_error'):
         raise ValueError(current['compilation_error'])
-    if payload['geometry'] == current['geometry'] and payload.get('recipe') == current['recipe']:
+    # The browser omits derived preview data from source/layout requests.
+    # A layout-only request must not rewrite parameter literals or identities.
+    authored_geometry={key:value for key,value in current['geometry'].items() if key!='wireframe'}
+    if (payload['geometry'] == current['geometry'] or payload['geometry'] == authored_geometry) and payload.get('recipe') == current['recipe']:
         if payload.get('node_positions') is not None:
             source = patch_diagram(source, payload['node_positions'])
         return authored_workspace(root, relative, source)
     source = patch_parameters(source, payload['geometry'].get('parameters', []))
     recipe = payload.get('recipe')
     if recipe and _recipe_structure(recipe) != _recipe_structure(current['recipe']):
+        if any(row['name'] in {'components','expressions','algorithm','primitive'} for row in sections(source)):
+            raise ValueError('Edit canonical MT component bindings or configuration in the source editor; a recipe rewrite cannot replace these sections')
         geometry_body = next((row['body'] for row in sections(source) if row['name'] in {'geometry', 'geometryObjects'}), '')
         has_objects = bool(re.search(r'\bobject\s+\w+\s+[\w.]+\s*\{', geometry_body))
         has_direct_modules = bool(re.search(r'\bmodule\s+[\w.]+\s+\w+\s*\{', geometry_body))

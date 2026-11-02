@@ -13,7 +13,7 @@ from point_line_evaluator import EvaluationError, evaluate_point_line_recipe
 from recipe_contract import validate_recipe
 ROOT = Path(__file__).resolve().parents[1]
 LIBRARY = ROOT / 'model_library'
-REVIEW = LIBRARY / 'User Library' / 'DescriptorReview'
+REVIEW = LIBRARY / 'User Library' / 'old' / 'DescriptorReview'
 
 class MTDescriptorTests(unittest.TestCase):
 
@@ -120,13 +120,14 @@ class MTDescriptorTests(unittest.TestCase):
     def test_wall_geometry_is_not_centered_at_world_origin(self):
         result = self.compile('StraightWall')
         points = result['wireframe']['points']
-        self.assertEqual(len(points), 10)
+        # The saved wall includes a reused four-point rectangular profile.
+        self.assertEqual(len(points), 14)
         self.assertEqual(len(result['wireframe']['edges']), 13)
         for axis, expected in enumerate(((0, 5), (0, 0.27), (0, 2))):
             self.assertEqual((min((p['coordinates'][axis] for p in points)), max((p['coordinates'][axis] for p in points))), expected)
         changed = evaluate_point_line_recipe(result['geometry'], result['recipe'], self.catalog, {'wall_height': 4})
         self.assertEqual(max((p['coordinates'][2] for p in changed['wireframe']['points'])), 4)
-        self.assertEqual(len(result['methods']), 23)
+        self.assertEqual(len(result['methods']), 28)
         self.assertEqual(len(result['geometry']['coordinate_frames']), 1)
         self.assertEqual(result['geometry']['placements'], [])
         self.assertEqual(result['placements'], [])
@@ -265,11 +266,15 @@ class MTDescriptorTests(unittest.TestCase):
         self.assertEqual(compile_descriptor(parse_descriptor(source), self.catalog)['wireframe'],
                          compile_descriptor(parse_descriptor(migrated), self.catalog)['wireframe'])
 
-    def test_every_library_file_declares_one_local_frame(self):
+    def test_spatial_descriptors_have_one_frame_and_data_definitions_need_none(self):
         for path in LIBRARY.rglob('*.mt'):
             with self.subTest(path=path):
                 source = path.read_text(encoding='utf-8')
-                self.assertTrue(require_local_frame(source))
+                frame = require_local_frame(source)
+                if any(row['name'] == 'geometry' for row in sections(source)):
+                    self.assertTrue(frame)
+                else:
+                    self.assertEqual(frame, '')
                 self.assertEqual(migrate_local_frame(source), source)
 
     def test_extra_frames_require_method_input_migration(self):
@@ -311,8 +316,8 @@ class MTDescriptorTests(unittest.TestCase):
         authored = (REVIEW / 'RibFrameRectangles.mt').read_text(encoding='utf-8')
         self.assertEqual(authored.count('module Geometry.Profiles.RectangleProfile2 rib'), 7)
         self.assertEqual(authored.count('module Geometry.Curves.TwoPointLine rail'), 8)
-        self.assertEqual(authored.count('module DescriptorReview.library.ds ds_reuse_'), 3)
-        self.assertIn('module DescriptorReview.library.ds ds {', authored)
+        self.assertEqual(authored.count('module old.DescriptorReview.library.ds ds_reuse_'), 3)
+        self.assertIn('module old.DescriptorReview.library.ds ds {', authored)
         self.assertIn('module Geometry.Assembly.GeometryGroup frameAssembly {', authored)
         self.assertNotIn('object Profile ', authored)
         self.assertNotIn('object Line ', authored)
@@ -365,14 +370,12 @@ class MTDescriptorTests(unittest.TestCase):
 
     def test_migrated_library_examples_compile_without_placements(self):
         paths = (
-            'User Library/DescriptorReview/StraightWall.mt',
-            'User Library/DescriptorReview/StraightWallRectangles.mt',
-            'User Library/DescriptorReview/RibFrameRectangles.mt',
-            'User Library/DescriptorReview/ThreeSectionWing.mt',
-            'User Library/house/Components/RibFrame.mt',
-            'User Library/straightwall/Components/Wall.mt',
-            'User Library/simple_aircraft/Components/Wing.mt',
-            'User Library/threesectionwing/Components/Wing.mt',
+            'User Library/old/DescriptorReview/StraightWall.mt',
+            'User Library/old/DescriptorReview/StraightWallRectangles.mt',
+            'User Library/old/DescriptorReview/RibFrameRectangles.mt',
+            'User Library/old/DescriptorReview/ThreeSectionWing.mt',
+            'User Library/old/ConceptAircraft/library/Fuselage.mt',
+            'User Library/old/ConceptAircraft/library/Wing.mt',
         )
         for relative in paths:
             with self.subTest(path=relative):
@@ -468,16 +471,37 @@ class MTDescriptorTests(unittest.TestCase):
         self.assertEqual(result['geometry']['geometry_objects'][-1]['value_state'], 'Placeholder')
 
     def test_point_offset_applies_local_frame_rotation_and_scale_without_translating_delta(self):
-        descriptor = self.descriptor('StraightWall')
+        # Isolate frame transformation from the wall's reused XZ rectangle;
+        # changing that wall to an X sweep makes the saved rectangle degenerate.
+        descriptor = parse_descriptor('''MT OffsetFrame {
+          geometry {
+            frame CoordinateFrame world { translation [3 m,5 m,7 m]; rotation [0,0,0,1]; scale [1,1,1]; }
+            object Point bottom { frame world; origin Derived; }
+            object Point top { frame world; origin Derived; }
+            module Geometry.Points.PointXYZ bottomM = geometry.bottom;
+            bottomM.x = 1 m; bottomM.y = 0 m; bottomM.z = 0 m;
+            module Geometry.Points.PointOffset topM = geometry.top;
+            topM.referencePoint = geometry.bottom;
+            topM.dx = 2 m; topM.dy = 0 m; topM.dz = 0 m;
+          }
+        }''')
         frame = next((item for item in descriptor['frames'] if item['id'] == 'world'))
         frame['properties']['rotation'] = {'kind': 'list', 'items': [{'kind': 'number', 'value': value} for value in (0, 0, math.sqrt(0.5), math.sqrt(0.5))]}
         frame['properties']['scale'] = {'kind': 'list', 'items': [{'kind': 'number', 'value': value} for value in (2, 1, 1)]}
-        body = next((item for item in descriptor['objects'] if item['id'] == 'body'))
-        body['properties']['direction'] = {'kind': 'list', 'items': [{'kind': 'number', 'value': value} for value in (1, 0, 0)]}
         result = compile_descriptor(descriptor, self.catalog)
         points = {item['id']: item['coordinates'] for item in result['wireframe']['points']}
-        delta = [top - bottom for top, bottom in zip(points['wall_t0'], points['wall_b0'])]
+        bottom, top = (next(v for k,v in points.items() if k.endswith('_'+name)) for name in ('bottom','top'))
+        delta = [a - b for a,b in zip(top,bottom)]
         for value, expected in zip(delta, (0, 4, 0)):
             self.assertAlmostEqual(value, expected)
+        for value, expected in zip(bottom, (3,7,7)):
+            self.assertAlmostEqual(value, expected)
+
+    def test_degenerate_reused_wall_rectangle_is_rejected(self):
+        descriptor = self.descriptor('StraightWall')
+        body = next(item for item in descriptor['objects'] if item['id'] == 'body')
+        body['properties']['direction'] = {'kind':'list','items':[{'kind':'number','value':x} for x in (1,0,0)]}
+        with self.assertRaisesRegex(EvaluationError, 'positive constraint failed'):
+            compile_descriptor(descriptor, self.catalog)
 if __name__ == '__main__':
     unittest.main()

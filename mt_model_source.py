@@ -68,6 +68,10 @@ def model_source(architecture: dict, geometry: dict | None, recipe: dict | None,
     group_by_object = {item["output_object_id"]: item for item in groups}
     instances = {item["id"]: item for item in recipe.get("methods", [])}
     hidden_objects, hidden_methods = set(), set()
+    for instance in instances.values():
+        if methods.get(instance['method_id'], {}).get('formal_input'):
+            hidden_methods.add(instance['id'])
+            hidden_objects.add(instance['output_object_id'])
     for group in groups:
         objects[group["output_object_id"]] = group["mt_symbol"]
         for identifier in group["member_object_ids"]:
@@ -165,16 +169,19 @@ def model_source(architecture: dict, geometry: dict | None, recipe: dict | None,
                 endpoint = {'instance_id': group['method_instance_id'], 'port_id': name, 'object_id': value}
         producer = instances.get((endpoint or {}).get('instance_id'))
         if endpoint and producer and endpoint.get('object_id') == value:
+            return 'geometry.' + objects[producer['output_object_id']] + '.' + endpoint['port_id']
+        producer = next((row for row in instances.values() if row['output_object_id'] == value), None)
+        if producer:
             primary = methods[producer['method_id']]['method_signature']['output']
-            suffix = '' if not primary.get('internal') and endpoint['port_id'] == primary['name'] else '.' + endpoint['port_id']
-            return 'geometry.' + objects[producer['output_object_id']] + suffix
+            if not primary.get('internal'):
+                return 'geometry.' + objects[value] + '.' + primary['name']
         return 'geometry.' + objects[value]
 
     def method_lines(instance, indent="      ", *, direct=False):
         method = methods.get(instance["method_id"])
         if not method or instance.get("output_object_id") not in objects:
             return []
-        class_name = qualified_name(library_root, library_root / method["source_path"])
+        class_name = method.get('authoring_class', qualified_name(library_root, library_root / method["source_path"]))
         output_id = instance["output_object_id"]
         internal_override = direct and '.' in objects[output_id]
         declaration = (f"geometry.{objects[output_id]} = module {class_name} {instance['id']}" if internal_override else
@@ -198,9 +205,15 @@ def model_source(architecture: dict, geometry: dict | None, recipe: dict | None,
             endpoint = instance.get('value_port_bindings', {}).get(port)
             if endpoint and endpoint['instance_id'] in instances:
                 producer = instances[endpoint['instance_id']]
-                result.append(f"{indent}  {port} = geometry.{objects[producer['output_object_id']]}.{endpoint['port_id']};")
+                formal = methods[producer['method_id']].get('formal_input')
+                address = ('inputs.' + objects[producer['output_object_id']].removeprefix('__input_') if formal else
+                           'geometry.' + objects[producer['output_object_id']] + '.' + endpoint['port_id'])
+                result.append(f"{indent}  {port} = {address};")
                 continue
             value_text = quoted(value) if next((slot['type'] for slot in (method.get('method_signature') or {}).get('value_inputs', []) if slot['name'] == port), None) == 'PlaneSelection' else expr(value)
+            value_type = next((slot['type'] for slot in (method.get('method_signature') or {}).get('value_inputs', []) if slot['name'] == port), None)
+            if value_type in {'Length', 'Angle'} and re.fullmatch(r'[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?', value_text, re.I):
+                value_text += ' m' if value_type == 'Length' else ' rad'
             result.append(f"{indent}  {port} = {value_text};")
         for port, values in instance.get("inputs", {}).items():
             source_key = {"startPoint": "start_point_id", "endPoint": "end_point_id", "profile": "profile_id"}.get(mappings.get(port))
@@ -215,6 +228,20 @@ def model_source(architecture: dict, geometry: dict | None, recipe: dict | None,
                 references.append(geometry_reference(value, instance, endpoint))
             if references:
                 result.append(f"{indent}  {port} = " + (references[0] if len(references) == 1 else "[" + ", ".join(references) + "]") + ";")
+        if method.get('collection'):
+            from mt_collection_components import expression_source
+            config = method['collection']
+            result.append(f"{indent}  itemType = {config['item_type']};")
+            if config['method']:
+                result.append(f"{indent}  method = {config['method']};")
+                captured, ordinary = {}, []
+                for line in result:
+                    match = re.match(r'\s*(\w+)\s*=\s*(.*);$', line)
+                    if match and match[1] in config['capture_names']: captured[match[1]] = match[2]
+                    else: ordinary.append(line)
+                fields = {k: expression_source(v) for k, v in config['per_item'].items()}
+                fields.update(captured)
+                result = [*ordinary, f"{indent}  bindings = {{" + ', '.join(k + ': ' + v for k, v in fields.items()) + '};']
         return [*result, f"{indent}}};"]
 
     fact_lines = []

@@ -1,0 +1,115 @@
+import { valueTypesMatch } from './componentPorts.js';
+
+export function bodyNodePositions(nodes,automatic={},saved={},dragging={}) {
+  const valid=p=>Number.isFinite(p?.x) && Number.isFinite(p?.y);
+  return Object.fromEntries(nodes.map(node=>[node.id,
+    [dragging[node.id],saved[node.id],automatic[node.id],node.position].find(valid) || {x:0,y:0}]));
+}
+
+export function movedBodyPositions(node,draggedNodes) {
+  return Object.fromEntries((draggedNodes?.length?draggedNodes:[node])
+    .filter(n=>n && Number.isFinite(n.position?.x) && Number.isFinite(n.position?.y))
+    .map(n=>[n.id,{x:n.position.x,y:n.position.y}]));
+}
+
+export function bodyProducerForGeometry(graph,geometry) {
+  const identity=geometry?.provenance?.geometry_id || geometry?.geometry_id;
+  if(!identity)return null;
+  return graph.nodes.filter(n=>n.kind==='Module').flatMap(node=>(node.runtime_calls || [])
+    .filter(call=>identity===call.instance_path || identity.startsWith(call.instance_path+'.'))
+    .map(call=>({node,length:call.instance_path.length})))
+    .sort((a,b)=>b.length-a.length)[0]?.node.id || null;
+}
+
+// Reserve the actual editor/node height. Layout is derived and never changes MT.
+export function layoutBodyInstances(nodes,measurements={},compact=false) {
+  const columns=new Map(),positions={};
+  nodes.forEach(node=>{const key=node.position.x;if(!columns.has(key))columns.set(key,[]);columns.get(key).push(node);});
+  let x=0;
+  [...columns.keys()].sort((a,b)=>a-b).forEach(key=>{
+    const column=columns.get(key).sort((a,b)=>a.position.y-b.position.y);let y=0,width=compact?195:230;
+    column.forEach(node=>{
+      const size=measurements[node.id] || {width:compact?215:230,height:compact?150:node.parameter_control?.editor==='number'?460:300};
+      positions[node.id]={x,y};y+=size.height+(compact?30:45);width=Math.max(width,size.width);
+    });
+    x+=width+(compact?45:90);
+  });
+  return positions;
+}
+
+// The graph is a source projection. A connection produces an MT binding edit.
+export function moduleConnectionEdit(graph, connection) {
+  const source = graph.nodes.find(n => n.id === connection.source);
+  const target = graph.nodes.find(n => n.id === connection.target);
+  const from = source?.outputs.find(p => 'out:' + p.name === connection.sourceHandle);
+  const to = target?.inputs.find(p => 'in:' + p.name === connection.targetHandle);
+  if (graph.basis==='MT source control flow') {
+    if (target?.kind!=='Module' || !from?.expression || !to || to.static || !valueTypesMatch(from.type,to.type)) return null;
+    if (['Dataflow','Unified'].includes(graph.execution_mode) || source.declarative_group!=null && source.declarative_group===target.declarative_group) {
+      const dependencies=(graph.edges || []).filter(e=>!(e.target===target.id && e.target_port===to.name));
+      const reaches=(node,seen=new Set())=>{
+        if(node===source.id)return true;if(seen.has(node))return false;seen.add(node);
+        return dependencies.some(e=>e.source===node && reaches(e.target,seen));
+      };
+      if(reaches(target.id))return null;
+    } else if (source.source_span && target.source_span && source.source_span[0]>=target.source_span[0]) return null;
+    return {scope:target.scope,symbol:target.instance_symbol,node_id:target.source_node_id,
+      bindings:{...target.bindings,[to.name]:from.expression}};
+  }
+  if (to?.static) return null;
+  const iteration = target?.kind === 'RepeatedModule' && connection.targetHandle === 'iteration:sequence';
+  if (source?.kind !== 'Module' || !['Module','RepeatedModule'].includes(target?.kind) || !from ||
+      !(iteration ? valueTypesMatch(from.type,target.iteration.sequence_type) : to && valueTypesMatch(from.type,to.type))) return null;
+  if (graph.nodes.indexOf(source) >= graph.nodes.indexOf(target)) return null;
+  const expression = source.kind === 'Module' ? `${source.scope}.${source.instance_symbol}.${from.name}` : null;
+  return expression ? {scope:target.scope, symbol:target.instance_symbol,
+    bindings:iteration ? {...target.bindings} : {...target.bindings, [to.name]:expression},
+    ...(iteration ? {sequence:expression} : {})} : null;
+}
+
+export function bodyRegionGraph(root,path=[]) {
+  return path.reduce((graph,step)=>graph.nodes.find(n=>n.id===step.node)?.regions?.[step.branch] || graph,root);
+}
+
+export function readableFormula(expression='') {
+  return expression.replace(/\b(?:inputs|geometry|geometryObjects|collections|components|expressions|algorithm)\./g,'').replace(/\s\*\s/g,' × ');
+}
+
+export function visibleBinding(expression='') {
+  if (['true','false'].includes(expression.trim())) return true;
+  return !/^(?:(?:inputs|configuration|geometry|geometryObjects|collections|components|expressions|algorithm)\.)?[A-Za-z_]\w*(?:\.\w+)?$/.test(expression);
+}
+
+// Expressions are source statements, not component instances. Keep their code
+// inspectable and distinguish dependency paths through code from direct wires.
+export function modellingProjection(graph) {
+  const nodes=graph.nodes.map(n=>({...n,inputs:n.inputs.map(p=>({...p}))}));
+  const scripts=new Map(nodes.filter(n=>['Expression','Constraint'].includes(n.kind)).map(n=>[n.id,n]));
+  const visible=nodes.filter(n=>!scripts.has(n.id));
+  const incoming=id=>graph.edges.filter(e=>e.target===id);
+  const trace=(edge,seen=new Set())=>{
+    const script=scripts.get(edge.source);
+    if(!script)return [{...edge}];
+    if(seen.has(script.id))return [];
+    const visited=new Set([...seen,script.id]);
+    return incoming(script.id).flatMap(upstream=>trace(upstream,visited).map(origin=>({...origin,
+      target:edge.target,target_port:edge.target_port,target_role:edge.target_role,
+      scripted:true,script_chain:[...(origin.script_chain || []),script.label || script.symbol || script.id]})));
+  };
+  const edges=[],seen=new Set();
+  for(const edge of graph.edges) {
+    if(scripts.has(edge.target))continue;
+    const script=scripts.get(edge.source);
+    if(script) {
+      const port=visible.find(n=>n.id===edge.target)?.inputs.find(p=>p.name===edge.target_port);
+      if(port)Object.assign(port,{inline_formula:script.expression,script_source_id:script.id});
+    }
+    for(const projected of trace(edge)) {
+      const key=JSON.stringify(projected);
+      if(!seen.has(key)){seen.add(key);edges.push(projected);}
+    }
+  }
+  const implementations=new Map((graph.implementations || []).map(row=>[row.id,row]));
+  for(const script of scripts.values())implementations.set(script.id,{...script,symbol:script.label || script.symbol || script.id});
+  return {...graph,nodes:visible,edges,implementations:[...implementations.values()]};
+}

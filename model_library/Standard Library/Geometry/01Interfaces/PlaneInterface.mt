@@ -1,4 +1,5 @@
 MT PlaneInterface {
+  descriptor { role Interface; }
   naturalLanguage {
     summary "Carries one reference plane as a geometric connection contract.";
     concepts {
@@ -7,14 +8,10 @@ MT PlaneInterface {
     }
   }
 
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
+  contract {
     interface PlaneContract contract {
       field Plane plane placeholder standardPlane(XY);
     }
-
-
-
   }
 
 }

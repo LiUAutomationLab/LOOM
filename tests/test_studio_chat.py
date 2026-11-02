@@ -21,8 +21,8 @@ from studio_chat import ChatService, ModelConfig
 from studio_server import StudioHandler
 
 LIBRARY = Path(__file__).resolve().parents[1] / 'model_library'
-MODEL = 'User Library/DescriptorReview/RibFrameRectangles.mt'
-TEMPLATE = 'User Library/DescriptorReview/library/ds.mt'
+MODEL = 'User Library/old/DescriptorReview/RibFrameRectangles.mt'
+TEMPLATE = 'User Library/old/DescriptorReview/library/ds.mt'
 
 
 class ScriptedSupervisor:
@@ -55,7 +55,7 @@ class ChatTests(unittest.TestCase):
         shutil.copytree(LIBRARY, self.root)
         shutil.copy2(Path(__file__).parent / 'fixtures' / 'RibFrameRectangles.unreused.mt', self.root / MODEL)
         shutil.copy2(Path(__file__).parent / 'fixtures' / 'StraightWall.unreplaced.mt',
-                     self.root / 'User Library/DescriptorReview/StraightWall.mt')
+                     self.root / 'User Library/old/DescriptorReview/StraightWall.mt')
         self.index = KnowledgeIndex(self.root)
         self.chat = ChatService(self.root, index=self.index, model_factory=lambda: None)
         self.assertEqual(self.chat.memory_path.name, 'chat.db')
@@ -139,8 +139,8 @@ class ChatTests(unittest.TestCase):
     def test_project_file_and_history_boundaries(self):
         for forged in [
             {'project': 'house'},
-            {'source_path': 'User Library/Examples/Engineering/01Aircraft/Aircraft.mt'},
-            {'template_path': 'User Library/Examples/Geometry/01PointAndLine/PointLineExample.mt'},
+            {'source_path': 'User Library/old/Examples/Engineering/01Aircraft/Aircraft.mt'},
+            {'template_path': 'User Library/old/Examples/Geometry/01PointAndLine/PointLineExample.mt'},
             {'source_path': '../../.env'},
         ]:
             with self.assertRaises(ValueError):
@@ -170,7 +170,7 @@ class ChatTests(unittest.TestCase):
         model = ScriptedSupervisor()
         chat = ChatService(self.root, index=self.index, model_factory=lambda: model)
         payload = {'project': 'DescriptorReview',
-                   'source_path': 'User Library/DescriptorReview/StraightWall.mt',
+                   'source_path': 'User Library/old/DescriptorReview/StraightWall.mt',
                    'message': 'Can we replace RectangleProfile2 with some of the geometries in this model?'}
         before = self.hashes()
         result = chat.send(payload)
@@ -195,7 +195,7 @@ class ChatTests(unittest.TestCase):
         model = ScriptedSupervisor()
         chat = ChatService(self.root, index=self.index, model_factory=lambda: model)
         payload = {'project': 'DescriptorReview',
-                   'source_path': 'User Library/DescriptorReview/StraightWall.mt',
+                   'source_path': 'User Library/old/DescriptorReview/StraightWall.mt',
                    'message': 'can we use RectangleProfile2 instead of some of other geometries in this model?'}
         before = self.hashes()
         result = chat.send(payload)
@@ -215,7 +215,7 @@ class ChatTests(unittest.TestCase):
 
     def test_rectangle_completion_back_chains_existing_lines_and_points(self):
         payload = {'project': 'DescriptorReview',
-                   'source_path': 'User Library/DescriptorReview/StraightWall.mt',
+                   'source_path': 'User Library/old/DescriptorReview/StraightWall.mt',
                    'message': 'use RectangleProfile2 instead of these lines',
                    'action': 'complete', 'selected_symbols': ['geometry.bottom01']}
         before = self.hashes()
@@ -275,7 +275,7 @@ class ChatTests(unittest.TestCase):
         self.assertEqual(before, self.hashes())
 
     def test_rectangle_replacement_preview_is_parametric_and_read_only(self):
-        path = 'User Library/DescriptorReview/StraightWall.mt'
+        path = 'User Library/old/DescriptorReview/StraightWall.mt'
         source = read_source(self.root / path)
         selected = ['geometry.' + name for name in
                     ('bottom01', 'top01', 'vertical0', 'vertical1', 'b0', 'b1', 't0', 't1')]
@@ -310,7 +310,7 @@ class ChatTests(unittest.TestCase):
         model = ScriptedSupervisor()
         chat = ChatService(self.root, index=self.index, model_factory=lambda: model)
         result = chat.send({'project': 'DescriptorReview',
-                            'source_path': 'User Library/DescriptorReview/StraightWall.mt',
+                            'source_path': 'User Library/old/DescriptorReview/StraightWall.mt',
                             'message': 'Find where this group can replace similar constructions.'})
         self.assertEqual(result['mode'], 'library_tools')
         self.assertEqual(result['trace'][-1]['status'], 'error')
@@ -321,7 +321,7 @@ class ChatTests(unittest.TestCase):
         model = ScriptedSupervisor()
         chat = ChatService(self.root, index=self.index, model_factory=lambda: model)
         result = chat.send({'project': 'DescriptorReview',
-                            'source_path': 'User Library/DescriptorReview/StraightWall.mt',
+                            'source_path': 'User Library/old/DescriptorReview/StraightWall.mt',
                             'message': 'Insert a RectangleProfile2 into StraightWall'})
         self.assertEqual(result['mode'], 'library_tools')
         self.assertEqual([item['skill'] for item in result['trace']],
@@ -420,7 +420,7 @@ class ChatTests(unittest.TestCase):
         self.assertEqual(result['trace'], [])
 
     def test_missing_template_invalid_draft_and_request_limits(self):
-        payload = {**self.payload, 'source_path': 'User Library/DescriptorReview/ThreeSectionWing.mt', 'action': 'match'}
+        payload = {**self.payload, 'source_path': 'User Library/old/DescriptorReview/ThreeSectionWing.mt', 'action': 'match'}
         result = self.chat.send(payload)
         self.assertIn('Select the reusable group', result['observations'][-1]['result']['error'])
         saved = (self.root / MODEL).read_text()

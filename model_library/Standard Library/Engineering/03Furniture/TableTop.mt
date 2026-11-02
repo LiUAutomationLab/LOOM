@@ -1,4 +1,5 @@
 MT TableTop {
+  descriptor { role Declaration; }
   naturalLanguage {
     summary "Represents the load-bearing horizontal top of a table and exposes four leg attachment locations.";
     concepts {
@@ -22,7 +23,5 @@ MT TableTop {
     expose interface rearLeftAttachment.contract as rearLeftLegPort cardinality [0, 1];
     expose interface rearRightAttachment.contract as rearRightLegPort cardinality [0, 1];
   }
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
-  }
+
 }

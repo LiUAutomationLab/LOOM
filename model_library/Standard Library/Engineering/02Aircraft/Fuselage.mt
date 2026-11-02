@@ -1,4 +1,5 @@
 MT Fuselage {
+  descriptor { role Declaration; }
   naturalLanguage {
     summary "Represents the primary aircraft body and exposes structural attachment locations for major first-level assemblies.";
     aliases {
@@ -37,7 +38,5 @@ MT Fuselage {
     expose interface verticalTailAttachment.contract as verticalTailPort cardinality [0, 1];
     expose interface landingGearAttachment.contract as landingGearPort cardinality [0, 1];
   }
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
-  }
+
 }

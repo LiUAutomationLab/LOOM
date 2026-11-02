@@ -1,13 +1,22 @@
 MT LoftSurface {
-  descriptor { version "0.4"; usage Template; }
-  naturalLanguage { summary "Open CASCADE open ruled shell through strictly ordered coaxial circular profiles; not a solid."; }
+  descriptor {
+    version "0.4"; usage Template;  implementation Primitive;
+  }
+  naturalLanguage { summary "Open CASCADE loft through circles in the supplied order; ruled/open choices are explicit MT arguments."; }
   methodSignature {
-    value List<Profile> profiles;
+    value List<Profile> profiles source configuration.profiles;
     output Surface surface;
   }
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
-    output Surface surface { realization auto; }
+  algorithm {
     operation loftSurface;
+    arguments {
+      profiles = inputs.profiles;
+      ruled = true;
+      solid = false;
+    }
+  }
+  configuration {
+
+    parameter List<Profile> profiles required;
   }
 }

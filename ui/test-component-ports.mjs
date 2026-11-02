@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { instanceOutputPorts, inputPortOptions, projectedEdgeKey, projectedOutputPort, recordPortConnection, withInputIds } from './src/componentPorts.js';
+import { instanceOutputPorts, evaluatedOutputPorts, valuePortOptions, bindValuePort, inputPortOptions, projectedEdgeKey, projectedOutputPort, recordPortConnection, withInputIds } from './src/componentPorts.js';
 import { geometrySelection } from './src/geometrySelection.js';
 
 const fixture = () => ({
@@ -16,6 +16,27 @@ const fixture = () => ({
 test('public outputs contain no synthetic primary port', () => {
   const { recipe, catalog } = fixture();
   assert.deepEqual(instanceOutputPorts(recipe, catalog, recipe.methods[0]).map(row => [row.name, row.objectId]), [['near', 'a'], ['far', 'b']]);
+});
+
+test('evaluated solid ports stay inspectable without inventing authoring objects',()=>{
+  const {recipe,catalog}=fixture();catalog.methods[0].method_signature.outputs=[{name:'solid',type:'Solid'}];
+  const snapshot=JSON.stringify(recipe);
+  const result={id:'carrier.solid',status:'valid',kind:'closed solid',volume:2.7};
+  const [port]=evaluatedOutputPorts(recipe,catalog,recipe.methods[0],{pair:{solid:result}});
+  assert.equal(port.evaluated,true);assert.equal(port.runtimeObjectId,'carrier.solid');
+  assert.equal(port.objectId,null);assert.equal(port.result.volume,2.7);
+  assert.equal(evaluatedOutputPorts(recipe,catalog,recipe.methods[0])[0].evaluated,false);
+  assert.equal(JSON.stringify(recipe),snapshot);
+});
+
+test('computed geometry connects to declared value inputs with exact types',()=>{
+  const {recipe,catalog}=fixture();catalog.methods[0].operation='mtCompute';
+  catalog.methods[0].method_signature.outputs=[{name:'profile',type:'ClosedProfile'},{name:'plane',type:'Plane'}];
+  recipe.methods[1].method_id='extrude';catalog.methods.push({id:'extrude',method_signature:{value_inputs:[{name:'profile',type:'ClosedProfile'}]}});
+  assert.equal(valuePortOptions(recipe,catalog,'ClosedProfile','consumer')[0].endpoint.port_id,'profile');
+  const connected=bindValuePort(recipe,catalog,'consumer','profile',{instance_id:'pair',port_id:'profile'});
+  assert.equal(connected.recipe.methods[1].values.profile,'result(pair.profile)');
+  assert(bindValuePort(recipe,catalog,'consumer','profile',{instance_id:'pair',port_id:'plane'}).problem);
 });
 
 test('input choices address compatible component outputs directly', () => {

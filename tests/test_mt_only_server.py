@@ -16,7 +16,7 @@ from studio_server import StudioHandler
 from mt_source_document import read_source
 
 ROOT = Path(__file__).resolve().parents[1]
-EXAMPLE = 'User Library/Examples/Geometry/01PointAndLine/PointLineExample.mt'
+EXAMPLE = 'User Library/old/Examples/Geometry/01PointAndLine/PointLineExample.mt'
 CPACS = '<cpacs><vehicles><aircraft><model><wings><wing uID="W"><sections><section uID="S"><elements><element uID="E"><airfoilUID>A</airfoilUID></element></elements></section></sections></wing></wings></model></aircraft></vehicles><profiles><wingAirfoils><wingAirfoil uID="A"><pointList><x>0;1</x></pointList></wingAirfoil></wingAirfoils></profiles></cpacs>'
 
 
@@ -159,7 +159,7 @@ class MTOnlyServerTests(unittest.TestCase):
         self.assertTrue((self.root / 'library' / EXAMPLE).is_file())
 
     def test_delete_referenced_library_class_is_blocked(self):
-        path = 'User Library/DescriptorReview/library/ds.mt'
+        path = 'User Library/old/DescriptorReview/library/ds.mt'
         _, file = self.request('/api/library/source?path=' + path)
         status, response = self.request('/api/library/delete', {
             'source_path': path, 'content_hash': file['content_hash'],
@@ -205,7 +205,7 @@ class MTOnlyServerTests(unittest.TestCase):
         self.assertNotIn('FolderDemo', self.request('/api/library')[1]['projects'])
 
     def test_delete_folder_blocks_external_references_and_standard_library(self):
-        folder = 'User Library/DescriptorReview/library'
+        folder = 'User Library/old/DescriptorReview/library'
         _, manifest = self.request('/api/library/folder?path=' + folder)
         status, response = self.request('/api/library/folder/delete', {
             'source_path': folder, 'content_hash': manifest['content_hash'], 'confirm_name': 'library',
@@ -222,7 +222,7 @@ class MTOnlyServerTests(unittest.TestCase):
             'source': original['source'], 'content_hash': original['content_hash'],
             'geometry': original['geometry'], 'recipe': original['recipe'], 'node_ids': ['geometry_start_point', 'geometry_end_point']})
         self.assertEqual(status, 200, group)
-        self.assertEqual(Path(group['source_path']).parent, Path('User Library/Examples/library'))
+        self.assertEqual(Path(group['source_path']).parent, Path('User Library/old/Examples/library'))
         self.assertNotEqual(group['workspace']['content_hash'], original['content_hash'])
         _, reloaded = self.request('/api/library/workspace?path=' + EXAMPLE)
         self.assertEqual(len(reloaded['recipe']['composites']), 1)
@@ -231,7 +231,7 @@ class MTOnlyServerTests(unittest.TestCase):
         self.assertEqual((len(evaluated['wireframe']['points']), len(evaluated['wireframe']['edges'])), (2, 1))
 
     def test_rib_rail_group_creates_project_library_class(self):
-        origin = 'User Library/DescriptorReview/RibFrameRectangles.mt'
+        origin = 'User Library/old/DescriptorReview/RibFrameRectangles.mt'
         shutil.copy2(ROOT / 'tests' / 'fixtures' / 'RibFrameRectangles.unreused.mt',
                      self.root / 'library' / origin)
         _, original = self.request('/api/library/workspace?path=' + origin)
@@ -245,7 +245,7 @@ class MTOnlyServerTests(unittest.TestCase):
         })
         self.assertEqual(status, 200, result)
         self.assertTrue((self.root / 'library' / result['source_path']).is_file())
-        self.assertEqual(result['source_path'], 'User Library/DescriptorReview/library/Rail4Reusable.mt')
+        self.assertEqual(result['source_path'], 'User Library/old/DescriptorReview/library/Rail4Reusable.mt')
         _, reloaded = self.request('/api/library/workspace?path=' + origin)
         self.assertIn('DescriptorReview.library.Rail4Reusable', reloaded['source'])
         self.assertIn('ribgroup', reloaded['source'])

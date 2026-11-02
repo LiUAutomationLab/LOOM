@@ -1,6 +1,8 @@
-const INSTANCE_KINDS = new Set([
+export const INSTANCE_KINDS = new Set([
   'Parameter', 'Module', 'GeometryObject', 'Frame', 'Port', 'Operation',
   'Product', 'Component', 'Function', 'Interface', 'Relationship', 'Constraint',
+  'Computation', 'ComputedValue', 'Loop', 'LoopVariable', 'Conditional',
+  'ConditionalBranch', 'Append', 'MappedModule', 'MapVariable',
 ]);
 
 function angleFor(index, total) {

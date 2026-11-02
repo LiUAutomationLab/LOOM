@@ -1,26 +1,51 @@
 // Public ports are addressed by instance + port, even while old recipes retain
 // a private output-object adapter. This module never owns model semantics.
 export function instanceOutputPorts(recipe, catalog, instance) {
-  const signature = catalog?.methods.find(row => row.id === instance?.method_id)?.method_signature;
+  const definition = catalog?.methods.find(row => row.id === instance?.method_id);
+  const signature = definition?.method_signature;
   if (!signature) return [];
   const group = recipe.composites?.find(row => row.method_instance_id === instance.id);
   const outputs = [...(signature.outputs || [signature.output]), ...(signature.output_ports || [])];
   return outputs.map(port => {
     const typed = isValueType(port.type);
-    return { ...port, typed, shape: port.type.startsWith('List<') ? 'list' : 'item',
+    return { ...port, typed, runtimeValue: typed || ['mtCompute','closedPolygonProfile','extrudeClosedProfile','polyline','sphere','planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve'].includes(definition.operation), shape: port.type.startsWith('List<') ? 'list' : 'item',
       objectId: typed ? null : group?.exposed_ports?.[port.name]
         || (!signature.output.internal && port.name === signature.output.name ? instance.output_object_id : null) };
   });
 }
 
-export const isValueType = type => type?.startsWith('List<') || ['Integer', 'Real', 'Ratio', 'Length', 'Angle'].includes(type);
+// Runtime geometry may have no legacy recipe object. Keep its identity separate
+// from authoring object IDs so inspection cannot invent persistent canvas state.
+export function evaluatedOutputPorts(recipe,catalog,instance,results={}) {
+  return instanceOutputPorts(recipe,catalog,instance).map(port=>{
+    const result=results?.[instance.id]?.[port.name];
+    return {...port,result,evaluated:result!==undefined,
+      runtimeObjectId:result && !Array.isArray(result) && typeof result==='object' ? result.id || result.geometry_id : null};
+  });
+}
+
+export const isValueType = type => type?.startsWith('List<') || ['Integer', 'Real', 'Ratio', 'Length', 'Angle','Boolean','String'].includes(type);
 export const valueTypesMatch = (source, target) => source === target || ['Integer', 'Ratio'].includes(source) && target === 'Real';
+
+export function computeCallsForInstance(recipe, trace, instanceId) {
+  const methods = new Map((recipe?.methods || []).map(row => [row.id, row]));
+  const belongs = id => {
+    const seen = new Set();
+    while (id && !seen.has(id)) {
+      if (id === instanceId) return true;
+      seen.add(id);
+      id = methods.get(id)?.composite_parent;
+    }
+    return false;
+  };
+  return (trace || []).filter(row => belongs(row.instance_path.split('.')[0].split('[')[0]));
+}
 
 export function valuePortOptions(recipe, catalog, type, targetId) {
   const target = recipe.methods.find(row => row.id === targetId);
   return recipe.methods.filter(row => row.id !== targetId && row.composite_parent === target?.composite_parent)
     .flatMap(instance => instanceOutputPorts(recipe, catalog, instance)
-      .filter(port => port.typed && valueTypesMatch(port.type, type)).map(port => ({
+      .filter(port => port.runtimeValue && valueTypesMatch(port.type, type)).map(port => ({
         value: `port:${instance.id}:${port.name}`, label: `${recipe.objects.find(row => row.id === instance.output_object_id)?.label || instance.id}.${port.name} · ${port.type}`,
         endpoint: { instance_id: instance.id, port_id: port.name }
       })));
@@ -31,7 +56,7 @@ export function bindValuePort(recipe, catalog, targetId, portName, endpoint) {
   const source = recipe.methods.find(row => row.id === endpoint.instance_id);
   const slot = catalog.methods.find(row => row.id === target?.method_id)?.method_signature?.value_inputs.find(row => row.name === portName);
   const port = source && instanceOutputPorts(recipe, catalog, source).find(row => row.name === endpoint.port_id);
-  if (!slot || !port?.typed || !valueTypesMatch(port.type, slot.type)) return { problem: 'Incompatible typed value ports (strict matching).' };
+  if (!slot || !port?.runtimeValue || !valueTypesMatch(port.type, slot.type)) return { problem: 'Incompatible typed value ports (strict matching).' };
   if (source.composite_parent !== target.composite_parent) return { problem: 'Connect a declared output of the containing class.' };
   const next = { ...recipe, methods: recipe.methods.map(row => row.id === targetId ? {
     ...row, value_port_bindings: { ...row.value_port_bindings, [portName]: endpoint },

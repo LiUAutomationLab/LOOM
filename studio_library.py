@@ -56,7 +56,7 @@ def library_inventory(root: Path) -> list[dict[str, Any]]:
 
 def library_projects(root: Path) -> list[str]:
     user = root.resolve() / 'User Library'
-    return sorted(path.name for path in user.iterdir() if path.is_dir()) if user.is_dir() else []
+    return sorted(path.name for path in user.iterdir() if path.is_dir() and path.name!='old') if user.is_dir() else []
 
 
 def library_folders(root: Path) -> list[str]:

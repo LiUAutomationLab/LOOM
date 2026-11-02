@@ -15,8 +15,8 @@ from mt_reuse_match import match_line_group
 from studio_server import StudioHandler, create_project
 
 LIBRARY=Path(__file__).resolve().parents[1]/'model_library'
-MODEL='User Library/DescriptorReview/RibFrameRectangles.mt'
-TEMPLATE='User Library/DescriptorReview/library/ds.mt'
+MODEL='User Library/old/DescriptorReview/RibFrameRectangles.mt'
+TEMPLATE='User Library/old/DescriptorReview/library/ds.mt'
 
 
 class KnowledgeTests(unittest.TestCase):
@@ -49,18 +49,18 @@ class KnowledgeTests(unittest.TestCase):
     def test_project_and_revision_isolation_are_enforced_by_foreign_keys(self):
         self.index.sync()
         a=self.index.graph('DescriptorReview',MODEL)
-        b=self.index.graph('Examples','User Library/Examples/Geometry/01PointAndLine/PointLineExample.mt')
+        b=self.index.graph('Examples','User Library/old/Examples/Geometry/01PointAndLine/PointLineExample.mt')
         with self.assertRaises(sqlite3.IntegrityError),self.index.db(True) as con:
             con.execute('''INSERT INTO mt_binding(project_id,revision_id,binding_id,source_element_id,target_element_id,
                 target_slot,kind,expression_text,resolution_status,display_text) VALUES(?,?,?,?,?,?,?,?,?,?)''',
                 ('Examples',b['revision']['revision_id'],'forged',a['nodes'][0]['element_id'],b['nodes'][0]['element_id'],
                  'x','GeometryInput','foreign','Resolved','cross-project'))
         with self.assertRaisesRegex(ValueError,'outside'):
-            self.index.graph('DescriptorReview','User Library/Examples/Geometry/01PointAndLine/PointLineExample.mt')
+            self.index.graph('DescriptorReview','User Library/old/Examples/Geometry/01PointAndLine/PointLineExample.mt')
         with self.assertRaisesRegex(ValueError,'not enabled'):
             self.index.graph('house','User Library/house/Components/RibFrame.mt')
         catalog=self.index.scoped_catalog('DescriptorReview')
-        self.assertTrue(all(r['source_path'].startswith(('Standard Library/','User Library/DescriptorReview/')) for r in catalog['templates']))
+        self.assertTrue(all(r['source_path'].startswith(('Standard Library/','User Library/old/DescriptorReview/')) for r in catalog['templates']))
 
     def test_visualization_reads_excluded_project_without_enrolling_it(self):
         before = self.hashes()
@@ -89,14 +89,14 @@ class KnowledgeTests(unittest.TestCase):
         result = self.index.library_map()
         links = {(link['source_path'], link['target_path']): link['count'] for link in result['links']}
         self.assertGreater(links[(
-            'User Library/DescriptorReview/ThreeSectionWing.mt',
+            'User Library/old/DescriptorReview/ThreeSectionWing.mt',
             'Standard Library/Geometry/02Points/PointXYZ.mt')], 0)
         self.assertGreater(links[(
-            'User Library/DescriptorReview/ThreeSectionWing.mt',
+            'User Library/old/DescriptorReview/ThreeSectionWing.mt',
             'Standard Library/Geometry/04Curves/AngleNormalLine.mt')], 0)
         self.assertGreater(links[(
-            'User Library/DescriptorReview/ThreeSectionWing.mt',
-            'User Library/DescriptorReview/Profiles/SourceAirfoil.mt')], 0)
+            'User Library/old/DescriptorReview/ThreeSectionWing.mt',
+            'User Library/old/DescriptorReview/Profiles/SourceAirfoil.mt')], 0)
         self.assertEqual(before, self.hashes())
         self.assertFalse(next(project for project in self.index.projects() if project['project_id'] == 'house')['enabled'])
 
@@ -215,7 +215,7 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_examples_migrated_with_local_references_and_no_standard_examples(self):
         self.assertFalse(any('Examples' in p.relative_to(self.root/'Standard Library').parts for p in (self.root/'Standard Library').rglob('*.mt')))
-        files=list((self.root/'User Library/Examples').rglob('*.mt'))
+        files=list((self.root/'User Library/old/Examples').rglob('*.mt'))
         self.assertEqual(len(files),13)
         for path in files:
             self.assertNotIn('Engineering.Examples.',path.read_text())

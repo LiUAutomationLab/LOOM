@@ -55,7 +55,7 @@ def sections(source: str) -> list[dict]:
     if len(source) > 2_000_000:
         raise ValueError('MT source exceeds 2 MB')
     clean = mask(source)
-    declaration = re.match(r'\s*MT\s+([A-Za-z_]\w*)\s*\{', clean.lstrip('\ufeff'))
+    declaration = re.match(r'\s*MT\s+([A-Za-z_]\w*)(?:\s*<\s*\w+(?:\s*,\s*\w+)*\s*>)?\s*\{', clean.lstrip('\ufeff'))
     if not declaration:
         raise ValueError('Expected one MT class declaration')
     root = clean.find('{', declaration.start())
@@ -94,6 +94,10 @@ def statements(body: str) -> list[str]:
                 tail = position
                 while tail < len(clean) and clean[tail].isspace():
                     tail += 1
+                # Keep an if/else together for lossless source edits and indexing.
+                if re.match(r'else\b',clean[tail:]) and re.match(r'\s*if\b',clean[start:]):
+                    position=tail+4
+                    continue
                 if tail < len(clean) and clean[tail] == ';':
                     position = tail + 1
                 rows.append(body[start:position]); start = position
@@ -109,13 +113,17 @@ def statements(body: str) -> list[str]:
 
 
 def geometry_program(source: str) -> str | None:
-    bodies = [row['body'] for row in sections(source) if row['name'] in {'geometry', 'geometryObjects', 'geometryMethods'}]
+    bodies = [row['body'] for row in sections(source) if row['name'] in {'geometry', 'geometryObjects', 'geometryMethods','primitive'}
+              or row['name']=='algorithm' and re.match(r'\s*operation\s+\w+\s*;',mask(row['body']))]
     return '\n'.join(bodies) if bodies else None
 
 
 def require_local_frame(source: str) -> str:
-    row = next((item for item in sections(source) if item['name'] == 'geometry'), None)
+    all_sections = sections(source)
+    row = next((item for item in all_sections if item['name'] == 'geometry'), None)
     if row is None:
+        if any(item['name'] in {'collections','components','expressions','algorithm','primitive','contract','engineering','implementation'} for item in all_sections):
+            return ''  # Data-only definitions have no spatial coordinate frame.
         raise ValueError('MT source needs a geometry block with one local frame')
     declarations = [match[1] for statement in statements(row['body'])
                     if (match := re.match(r'\s*frame\s+CoordinateFrame\s+([A-Za-z_]\w*)\s*\{', mask(statement)))]
@@ -166,6 +174,8 @@ def migrate_library(root: Path) -> list[Path]:
 def migrate_local_frame(source: str) -> str:
     row = next((item for item in sections(source) if item['name'] == 'geometry'), None)
     if row is None:
+        if any(item['name'] in {'collections','components','expressions','algorithm','primitive','contract','engineering','implementation'} for item in sections(source)):
+            return source
         return replace_section(source, 'geometry',
                                '    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }')
     body = row['body']

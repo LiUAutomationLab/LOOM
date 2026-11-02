@@ -1,4 +1,5 @@
 MT Conveyor {
+  descriptor { role Declaration; }
   naturalLanguage {
     summary "Represents a bounded material-handling conveyor assembly.";
     concepts {
@@ -17,7 +18,5 @@ MT Conveyor {
     module Engineering.Interfaces.StructuralAttachmentInterface supportAttachment;
     require interface supportAttachment.contract as supportPort cardinality [1, 16];
   }
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
-  }
+
 }

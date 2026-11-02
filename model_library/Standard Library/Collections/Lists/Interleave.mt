@@ -1,0 +1,32 @@
+MT Interleave<T> {
+  descriptor {
+    version "0.12"; usage Template;
+  }
+  naturalLanguage { summary "Alternate left then right, preserving the remaining tail without padding or repeating."; }
+  methodSignature {
+    value List<T> left source configuration.left;
+    value List<T> right source configuration.right;
+    output List<T> results source algorithm.results;
+  }
+  configuration {
+    parameter List<T> left required;
+    parameter List<T> right required;
+  }
+  algorithm {
+    let List<T> results = [];
+    let Integer steps =
+    if count(inputs.left) > count(inputs.right)
+    then count(inputs.left)
+    else count(inputs.right);
+    for each index in range(steps) {
+      if index < count(inputs.left) {
+        append inputs.left[index] to results;
+      }
+      if index < count(inputs.right) {
+        append inputs.right[index] to results;
+      }
+    }
+  }
+
+}
+

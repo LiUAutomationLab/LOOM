@@ -35,6 +35,8 @@ export default function LibraryWorkspace({
     [positions, setPositions] = useState({});
   const [error, setError] = useState(''),
     [refresh, setRefresh] = useState(0);
+  const [parameterBusy,setParameterBusy]=useState(false);
+  const parameterRequest=useRef(false), parameterSource=useRef({});
   const [selectedObjectId, setSelectedObjectId] = useState(null),
     [saving, setSaving] = useState(false);
   const [selectedMtSymbol, setSelectedMtSymbol] = useState(null);
@@ -119,6 +121,19 @@ export default function LibraryWorkspace({
       } : item)
     }));
   }, [editing.locked]);
+  parameterSource.current={sourcePath,source:editing.source};
+  const editParameter=async (control,change)=>{
+    if(parameterRequest.current || editing.locked || editing.pending || saving) throw new Error('Wait for the current MT edit to finish.');
+    parameterRequest.current=true;setParameterBusy(true);
+    const basis={sourcePath,source:editing.source};
+    try {
+      const result=await api(control.node_id?'/api/library/input':'/api/library/configuration',{method:'POST',body:JSON.stringify({
+        source_path:basis.sourcePath,source:basis.source,...control.target,...(control.node_id?{node_id:control.node_id}:{}),...change
+      })});
+      if(parameterSource.current.sourcePath!==basis.sourcePath || parameterSource.current.source!==basis.source) throw new Error('The MT source changed during this edit. Apply it again against the current source.');
+      editing.acceptDraft(result);
+    } finally {parameterRequest.current=false;setParameterBusy(false);}
+  };
   const selectObject = useCallback(id => {
     setSelectedObjectId(id);
     setSelectedMtSymbol(null);
@@ -199,7 +214,7 @@ export default function LibraryWorkspace({
   }, [popoutTargets['panel:chat'], popoutTargets.dock, dockBounds, rightPanel, document]);
   if (!document || !geometry) return <div className="library-message" role={error ? 'alert' : 'status'}>{error || 'Loading MT workspace...'}</div>;
   const saveFile = async () => {
-    if (editing.pending || editing.locked || editing.error || document.compilation_error || !editing.source) return;
+    if (parameterRequest.current || editing.pending || editing.locked || editing.error || document.compilation_error || !editing.source) return;
     setSaving(true);
     try {
       const result = await api('/api/library/save', {
@@ -227,7 +242,7 @@ export default function LibraryWorkspace({
       profileFocus.symbols.includes(fullGeometrySymbol(object.definition?.mt_symbol))).map(object => object.id)
   } : reusePlan?.steps.find(step => step.id === reuseStep) || null;
   const warnings = [...new Set([validationError, document.node_edit_error, ...(document.warnings || [])].filter(Boolean))];
-  const sourceFor = detached => <ModelSource architecture={document.architecture} editor={editing} validationError={validationError} setNotice={setNotice} selectedObjectId={selectedObjectId} title={document.entry.name} filename={sourcePath.split('/').pop()} onSave={saveFile} saving={saving} readOnly={detached} saveLabel="Save MT file" />;
+  const sourceFor = detached => <ModelSource architecture={document.architecture} editor={editing} validationError={validationError} setNotice={setNotice} selectedObjectId={selectedObjectId} title={document.entry.name} filename={sourcePath.split('/').pop()} onSave={saveFile} saving={saving || parameterBusy} readOnly={detached} saveLabel="Save MT file" />;
   const product = <div className="library-file-details"><h2>{document.entry.name}</h2><p className="library-path">{document.entry.source_path}</p>
     <p>{document.entry.summary}</p><span>{document.entry.kind}</span></div>;
   const structure = <StructureList groups={[{
@@ -250,15 +265,15 @@ export default function LibraryWorkspace({
     if (view === 'source') return <main className="workspace source-workspace">{sourceFor(detached)}{detached ? null : target ? createPortal(side, target) : side}</main>;
     if (view === 'three') return <ThreeWireframe designId={workspaceId} componentId={geometry.component_id} geometryScope="component" geometry={geometry} geometryRevision={0} recipePreview={preview || {
       designId: workspaceId, recipe: document.recipe
-    }} libraryPreviewPath={sourcePath} librarySource={editing.source} onParameterChange={detached ? () => {} : changeParameter} onReset={() => setGeometry(document.geometry)} saving={saving} catalog={document.catalog} selectedObjectId={selectedObjectId} reviewSelectedObjectIds={reviewSelectedObjectIds} onObjectSelect={selectObject} onCreateGroup={!detached && sourcePath.startsWith('User Library/') ? createGroup : null} previewGeometry={editing.hasSourceEdits} editingLocked={detached || editing.locked || editing.pending || saving} onShowSource={() => onShowSource?.()} dockHeader={detached ? null : dock} rightPanelContent={detached ? null : rightContent} dockTarget={target} planFocus={planFocus} />;
-    return <NodeModeller designId={workspaceId} componentId={geometry.component_id} setNotice={setNotice} setProblems={setProblems} onRecipeChange={detached ? () => {} : setPreview} initialRecipePreview={preview} workspacePreview={document} initialPreviewLayout={positions} onPreviewLayoutChange={detached ? () => {} : rememberLayout} sourcePanel={sourceFor(detached)} rightPanel={detached ? 'inspector' : rightPanel} onRightPanelChange={detached ? () => {} : onRightPanelChange} onDockPopout={detached ? null : onDockPopout} onPanelPopout={detached ? null : onPanelPopout} detachedPanels={popoutTargets} dockTarget={target} productPanel={product} geometryRevision={0} geometryParameters={geometry.parameters} onParameterChange={detached ? () => {} : changeParameter} geometry={geometry} selectedObjectId={selectedObjectId} reviewSelectedObjectIds={reviewSelectedObjectIds} focusRequest={nodeFocusRequest} onObjectSelect={selectObject} modelEpoch={editing.modelEpoch} editingLocked={detached || editing.locked || saving || Boolean(validationError || document.node_edit_error)} extractionBlocked={detached || editing.pending || Boolean(validationError || document.node_edit_error) || saving} workingSource={editing.source} onExtractionSaved={detached ? () => {} : editing.acceptSaved} />;
+    }} libraryPreviewPath={sourcePath} sourceWorkspace={document} librarySource={editing.source} configurationParameters={document.configuration_parameters || []} onParameterEdit={detached ? null : editParameter} onParameterChange={detached ? () => {} : changeParameter} onReset={() => setGeometry(document.geometry)} saving={saving} catalog={document.catalog} selectedObjectId={selectedObjectId} reviewSelectedObjectIds={reviewSelectedObjectIds} onObjectSelect={selectObject} onCreateGroup={!detached && sourcePath.startsWith('User Library/') ? createGroup : null} previewGeometry={editing.hasSourceEdits} editingLocked={detached || editing.locked || editing.pending || saving || parameterBusy} onShowSource={() => onShowSource?.()} onOpenMTDefinition={onOpenSource} dockHeader={detached ? null : dock} rightPanelContent={detached ? null : rightContent} dockTarget={target} planFocus={planFocus} />;
+    return <NodeModeller onOpenMTDefinition={onOpenSource} designId={workspaceId} componentId={geometry.component_id} setNotice={setNotice} setProblems={setProblems} onRecipeChange={detached ? () => {} : setPreview} initialRecipePreview={preview} workspacePreview={document} initialPreviewLayout={positions} onPreviewLayoutChange={detached ? () => {} : rememberLayout} sourcePanel={sourceFor(detached)} rightPanel={detached ? 'inspector' : rightPanel} onRightPanelChange={detached ? () => {} : onRightPanelChange} onDockPopout={detached ? null : onDockPopout} onPanelPopout={detached ? null : onPanelPopout} detachedPanels={popoutTargets} dockTarget={target} productPanel={product} geometryRevision={0} geometryParameters={geometry.parameters} onParameterChange={detached ? () => {} : changeParameter} geometry={geometry} selectedObjectId={selectedObjectId} reviewSelectedObjectIds={reviewSelectedObjectIds} focusRequest={nodeFocusRequest} onObjectSelect={selectObject} modelEpoch={editing.modelEpoch} editingLocked={detached || editing.locked || saving || Boolean(validationError || document.node_edit_error || document.body_graph)} extractionBlocked={detached || editing.pending || Boolean(validationError || document.node_edit_error || document.body_graph) || saving} bodyEditingLocked={detached || editing.locked || editing.pending || saving || parameterBusy || Boolean(validationError)} onSourceEdit={detached ? null : editing.editSource} onParameterEdit={detached ? null : editParameter} workingSource={editing.source} onExtractionSaved={detached ? () => {} : editing.acceptSaved} />;
   };
   return <section className={`library-model-workspace ${warnings.length ? 'with-warnings' : ''}`} aria-label="Library MT workspace" data-source-path={sourcePath}>
     <div className="library-model-toolbar"><Code2 size={16} /><span className="library-workspace-path" title={document.entry.source_absolute_path || sourcePath}>{sourcePath}</span>
       <button className="icon-button" title="Copy MT file path" onClick={() => navigator.clipboard.writeText(document.entry.source_absolute_path || sourcePath).then(() => setNotice('MT file path copied.')).catch(() => setProblems(['Could not copy the MT file path.']))}><Copy size={15} /></button>
       <span className="status">{dirty ? 'Modified' : 'MT source'}</span>
       <ModelHistoryButtons editor={editing} />
-      <button className="icon-button" title="Save library MT file" disabled={saving || editing.locked || editing.pending || Boolean(validationError)} onClick={saveFile}><Save size={15} /></button>
+      <button className="icon-button" title="Save library MT file" disabled={saving || parameterBusy || editing.locked || editing.pending || Boolean(validationError)} onClick={saveFile}><Save size={15} /></button>
       <button className="icon-button" title="Reload MT file" onClick={() => {
         if (dirty && !window.confirm('Discard unsaved MT changes?')) return;
         onDirtyChange?.(false);

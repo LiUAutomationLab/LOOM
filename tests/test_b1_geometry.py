@@ -23,7 +23,19 @@ B1 = 'User Library/GrasshopperBenchmarks/B1VariableThicknessPipe.mt'
 PIPE = 'User Library/GrasshopperBenchmarks/library/VariablePipe.mt'
 
 
-class B1Tests(unittest.TestCase):
+def setUpModule():
+    # Keep testing old recipe editing explicitly, alongside the current
+    # algorithm acceptance suite in test_active_benchmark_migration.py.
+    global LIBRARY, _legacy_library
+    from tests.legacy_benchmark_fixture import pre_complete_migration
+    _legacy_library, LIBRARY = pre_complete_migration(ROOT)
+
+
+def tearDownModule():
+    _legacy_library.cleanup()
+
+
+class LegacyB1CompatibilityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.workspace = authored_workspace(LIBRARY, B1)
@@ -42,12 +54,12 @@ class B1Tests(unittest.TestCase):
     def test_ordered_results_and_compact_recipe(self):
         w = self.workspace
         self.assertFalse(w['warnings'])
-        self.assertEqual(len(w['recipe']['methods']), 6)
+        self.assertLessEqual(len(w['recipe']['methods']), 20)  # Library components, never one recipe node per generated circle.
         self.assertEqual(sum(not row.get('composite_parent') for row in w['recipe']['methods']), 1)
         result = w['wireframe']['port_results']['realize_pipe']
         self.assertEqual(result['count'], 7)
         self.assertEqual([s['index'] for s in result['stations']], list(range(7)))
-        self.assertEqual([p['station']['index'] for p in result['sections']], list(range(7)))
+        self.assertEqual([p['source_item']['index'] for p in result['sections']], list(range(7)))
         self.assertEqual(w['wireframe']['meshes'][0]['profile_order'], [p['id'] for p in result['sections']])
 
     def test_kernel_valid_shell_bounds_and_frustum_area(self):
@@ -132,9 +144,9 @@ class B1Tests(unittest.TestCase):
         w = self.workspace
         recipe = copy.deepcopy(w['recipe'])
         evaluator = ValueEvaluator(recipe, w['catalog'], None, None)
-        values = copy.deepcopy(w['wireframe']['port_results']['realize_pipe_realize_paired'])
+        values = copy.deepcopy(w['wireframe']['port_results']['realize_pipe_realize_stations'])
         values['stations'].reverse()
-        evaluator.results['realize_pipe_realize_paired'] = values
+        evaluator.results['realize_pipe_realize_stations'] = values
         evaluator.evaluate('realize_pipe_realize_ordered')
         self.assertEqual(evaluator.results['realize_pipe_realize_ordered']['stations'], w['wireframe']['port_results']['realize_pipe']['stations'])
         evaluator.results.pop('realize_pipe_realize_ordered')
@@ -142,10 +154,10 @@ class B1Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'distinct'):
             evaluator.evaluate('realize_pipe_realize_ordered')
 
-    def test_loft_rejects_unsorted_degenerate_and_unsupported_frames(self):
+    def test_loft_rejects_degenerate_geometry_without_imposing_an_axis(self):
         profiles = self.workspace['wireframe']['port_results']['realize_pipe']['sections']
-        for changed in (list(reversed(profiles)), [profiles[0], profiles[0]], [{**profiles[0], 'radius': 0}, profiles[1]],
-                        [{**profiles[0], 'normal': [0, 0, 1]}, profiles[1]]):
+        for changed in ([profiles[0], profiles[0]], [{**profiles[0], 'radius': 0}, profiles[1]],
+                        [{**profiles[0], 'normal': [0, 0, 0]}, profiles[1]]):
             with self.assertRaises(ValueError):
                 loft_circles(changed)
 
@@ -173,7 +185,7 @@ class B1Tests(unittest.TestCase):
         inner = authored_workspace(LIBRARY, PIPE)
         self.assertFalse(inner['compilation_error'])
         source = model_source(inner['architecture'], inner['geometry'], inner['recipe'], inner['catalog'], LIBRARY, direct_modules=True)
-        self.assertIn('stations = geometry.paired.stations', source)
+        self.assertIn('stations = geometry.stations.stations', source)
         self.assertIn('profiles = geometry.sections.profiles', source)
         compiled = compile_descriptor(parse_descriptor(source), inner['catalog'])
         self.assertEqual(compiled['wireframe'], inner['wireframe'])
@@ -204,7 +216,7 @@ class B1Tests(unittest.TestCase):
           configuration { parameter Length length default 2 m; }
           geometry {
             frame CoordinateFrame localFrame { translation [0,0,0]; rotation [0,0,0,1]; scale [1,1,1]; }
-            module Collections.ScaleLength scale { length = configuration.length; factor = 3; };
+            module Collections.Math.ScaleLength scale { length = configuration.length; factor = 3; };
             module Geometry.Points.PointXYZ point { x = geometry.scale.scaled; y = 0 m; z = 0 m; };
           }
         }'''
@@ -243,7 +255,7 @@ class B1Tests(unittest.TestCase):
             compile_descriptor(parse_descriptor(self.workspace['source']), catalog)
 
     def test_runtime_declaration_cannot_relabel_a_length_as_an_angle(self):
-        path = LIBRARY / 'Standard Library/Collections/ScaleLength.mt'
+        path = LIBRARY / 'Standard Library/Collections/Math/ScaleLength.mt'
         source = path.read_text().replace('output Length scaled', 'output Angle scaled')
         with self.assertRaisesRegex(ValueError, 'runtime contract'):
             parse_mt(path, LIBRARY, source=source)
@@ -252,14 +264,14 @@ class B1Tests(unittest.TestCase):
         w = self.workspace
         recipe = copy.deepcopy(w['recipe'])
         target = next(row for row in recipe['methods'] if row['id'] == 'realize_pipe_realize_sections')
-        target['value_port_bindings']['stations'] = {'instance_id': 'realize_pipe_realize_paired', 'port_id': 'stations'}
-        target['values']['stations'] = 'result(realize_pipe_realize_paired.stations)'
+        target['value_port_bindings']['stations'] = {'instance_id': 'realize_pipe_realize_stations', 'port_id': 'stations'}
+        target['values']['stations'] = 'result(realize_pipe_realize_stations.stations)'
         for _ in range(2):
             w = project_source(LIBRARY, {'source_path': B1, 'source': w['source'], 'geometry': w['geometry'], 'recipe': recipe})
             self.assertFalse(w['compilation_error'])
             self.assertFalse(w['warnings'])
             self.assertIn('geometry.pipe.sections = module Geometry.Profiles.CircularSections', w['source'])
-            self.assertIn('stations = geometry.pipe.paired.stations', w['source'])
+            self.assertIn('stations = geometry.pipe.stations.stations', w['source'])
             reloaded = authored_workspace(LIBRARY, B1, w['source'])
             self.assertEqual(reloaded['wireframe'], w['wireframe'])
             self.assertEqual(reloaded['port_graph'], w['port_graph'])
@@ -270,7 +282,7 @@ class B1Tests(unittest.TestCase):
         elements, bindings, problems = extract((LIBRARY / PIPE).read_text(), record)
         ports = [p for p in elements if p.get('direction') == 'Output' and p['section'] == 'methodSignature']
         self.assertEqual({p['mt_type'] for p in ports}, {'Surface', 'List<Station>', 'List<Profile>', 'Integer'})
-        self.assertTrue(any(b['rhs'] == 'configuration.stationCount' for b in bindings if b['kind'] == 'OutputSource'))
+        self.assertTrue(any(b['rhs'] == 'geometry.size.count' for b in bindings if b['kind'] == 'OutputSource'))
 
     def test_public_list_export_connects_across_class_boundary(self):
         source = self.workspace['source'].replace('\r\n', '\n').replace('  }\n}',
@@ -328,6 +340,16 @@ class B1Tests(unittest.TestCase):
                 reloaded = request(route)
                 self.assertEqual(reloaded['wireframe'], projected['wireframe'])
                 self.assertEqual(reloaded['wireframe']['port_results']['realize_pipe']['count'], 12)
+                sections_path = 'Standard Library/Geometry/05Profiles/StationToProfile.mt'
+                definition = request('/api/library/workspace?path=' + quote(sections_path))
+                call = next(n for n in definition['body_graph']['nodes'] if (n.get('class_source_path') or '').endswith('/CircularSection.mt'))
+                changed = request('/api/library/module', {'source_path':sections_path,'source':definition['source'],
+                    'scope':'algorithm','symbol':'section','bindings':{**call['bindings'],'radius':'inputs.item.radius * 2'}})
+                self.assertIn('radius = inputs.item.radius * 2;', changed['source'])
+                request('/api/library/save', {'source_path': sections_path, 'source': changed['source'], 'content_hash': definition['content_hash']})
+                pipe = request(route)
+                self.assertEqual(pipe['wireframe']['port_results']['realize_pipe']['sections'][0]['radius'], 2)
+                self.assertTrue(pipe['wireframe']['meshes'][0]['valid'])
             finally:
                 server.shutdown()
                 server.server_close()

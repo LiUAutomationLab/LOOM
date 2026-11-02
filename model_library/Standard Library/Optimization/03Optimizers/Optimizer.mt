@@ -1,4 +1,5 @@
 MT Optimizer {
+  descriptor { role Declaration; }
   naturalLanguage {
     summary "Defines an optimization request without coupling the MT class to one solver implementation.";
     concepts {
@@ -18,7 +19,5 @@ MT Optimizer {
     maximumEvaluations = configuration.maximumEvaluations;
     tolerance = configuration.tolerance;
   }
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
-  }
+
 }

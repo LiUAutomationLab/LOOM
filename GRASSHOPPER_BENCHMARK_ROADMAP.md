@@ -1,7 +1,39 @@
 # MT Studio geometry-automation benchmarks and roadmap
 
-Status: design and handoff, not an implementation. Prepared on 2026-10-23 for
+2026-10-30 application demonstration: [SaddleRoof and SaddleDiagrid](SADDLE_ROOF_IMPLEMENTATION.md)
+reuse the B3–B5 foundations with explicit MT connectivity and native straight
+solid members. They are application demonstrations, not additions to B1–B5 or
+proof of Rhino/LunchBox/Pufferfish equivalence.
+
+2026-10-30: [B2 reference acceptance infrastructure](B2_REFERENCE_ACCEPTANCE.md)
+now fixes small/nominal/larger cases and saves real MT measurements, capture
+mapping and an explicit numerical acceptance record. The user confirmed no
+Rhino runtime is available; actual GH captures remain pending, so B2 is **not
+accepted**. Follow-on reference acceptance is B3 → B4 → B5; B1 smooth loft is a
+separate geometry capability task.
+
+2026-10-30: [active B1–B5 source migration completed](ACTIVE_BENCHMARK_MIGRATION.md)
+across all 11 root, example and library MT files. This unifies authoring and
+presentation; Rhino/Grasshopper numerical reference comparisons remain pending.
+
+Current delivery: B1–B5 are the active benchmark set. Previous User projects are
+under `model_library/User Library/old`. See [selective updates, archive and the
+latest Standard Library audit](SELECTIVE_UPDATES_AND_ARCHIVE.md). Older scope
+and implementation notes below are historical where they differ.
+
+
+2026-10-29 current implementation: [B3–B5 and KG Algorithm visibility](B3_B5_IMPLEMENTATION.md).
+The three new projects pass their stated local geometry/source invariants; this
+is bounded native capability, with Rhino/GH numerical comparison still pending.
+The older status/gap notes below describe their dated checkpoints.
+
+
+Original design/handoff checkpoint, prepared on 2026-10-23 for
 branch `codex/grasshopper-benchmarks`, based on local commit `ec4605b`.
+
+Current B2 update: [B2 Simple truss](B2_SIMPLE_TRUSS_IMPLEMENTATION.md) implements the
+straight-baseline/native-sphere slice with local geometry/source/UI checks. B3 is next;
+ThreeSectionWingLoft is deferred. Rhino/GH numerical comparison remains pending.
 
 Implementation update: the confirmed suite contains eight cases: the three
 existing RibFrameRectangles, StraightWall, and ThreeSectionWing models plus
@@ -10,7 +42,19 @@ constrained executable B1 open ruled loft are now implemented. The current accep
 matrix are recorded in [GRASSHOPPER_BUILD_PROGRESS.md](GRASSHOPPER_BUILD_PROGRESS.md).
 This update does not mark any GH benchmark complete.
 
+2026-10-26 correction: B1's station/radius laws and mapped low-level section
+construction now live in MT. See [the current implementation report](B1_MT_DRIVEN_MODELLING.md).
+
 ## 1. Purpose and governing decisions
+
+2026-10-27 project-separation instruction: the MT1–MT3 improvements must be newly
+authored in independent projects `RibFrameCollections`, `StraightWallSolid`, and
+`ThreeSectionWingLoft`. Preserve the DescriptorReview originals for comparison.
+See [the implementation/comparison plan](BENCHMARK_REIMPLEMENTATION_PLAN.md) and
+`tests/benchmarks/revisit_baselines.json`. These project roots are created; their
+frame and wall models are now implemented; the wing remains pending. See
+[the wall report](STRAIGHT_WALL_SOLID_IMPLEMENTATION.md). Compare both visible nodes and total
+project-owned authored instances, with shared helpers and runtime expansion reported.
 
 MT Studio should acquire the useful geometry-automation behavior of Rhino and
 Grasshopper without becoming a visual copy of Grasshopper. The goal is one
@@ -169,13 +213,13 @@ curves built from varying section points.
 
 Useful code and data anchors (paths are relative to the repository root):
 
-- `model_library/User Library/ConceptAircraft/ConceptAircraft.mt` already
-  composes `ConceptAircraft.library.Fuselage` and `.Wing` and binds many design
+- `model_library/User Library/old/ConceptAircraft/ConceptAircraft.mt` already
+  composes `old.ConceptAircraft.library.Fuselage` and `.Wing` and binds many design
   parameters. Do not flatten this high-level model into all internals.
-- `model_library/User Library/ConceptAircraft/library/Fuselage.mt` declares
+- `model_library/User Library/old/ConceptAircraft/library/Fuselage.mt` declares
   stations, points, and rails explicitly. It is a concrete migration target for
   B1 and B3-like repetition.
-- `model_library/User Library/ConceptAircraft/library/Wing.mt` defines root and
+- `model_library/User Library/old/ConceptAircraft/library/Wing.mt` defines root and
   tip airfoil splines with tangent controls. It is a concrete target for B5 and
   later surface lofting.
 - `model_library/Standard Library/Geometry/06Solids/GuidedLoft.mt` and

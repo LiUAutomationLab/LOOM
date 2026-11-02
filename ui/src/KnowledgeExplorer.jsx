@@ -10,7 +10,7 @@ import LibraryAggregationView from './LibraryAggregationView.jsx';
 const RELATIONS = [['data', 'All bindings'], ['Dependency', 'Dependencies'], ['Assignment', 'Assignments'],
   ['Property', 'Properties'], ['Membership', 'Membership'], ['structure', 'Containment'], ['all', 'Everything']];
 const KINDS = [['all', 'All nodes'], ['geometry', 'Geometry'], ['methods', 'Methods'],
-  ['parameters', 'Parameters'], ['ports', 'Ports'], ['architecture', 'Architecture']];
+  ['parameters', 'Parameters'], ['ports', 'Ports'], ['architecture', 'Architecture'], ['logic', 'Algorithm / logic']];
 
 function fixedHandles(width, height) {
   // Declared handle bounds keep edges resolvable when popup re-renders discard measurements.

@@ -6,12 +6,38 @@ starts with the whole system, then follows an `.mt` file through parsing,
 editing, validation, evaluation, and saving. The last section accounts for every
 Python file, including the tests.
 
+The Standard Library has since been migrated in full to the shared structure;
+see [the current single-body implementation](MT_UNIFIED_ALGORITHM.md) and
+[language contract](MT_LIBRARY_STRUCTURE_CONTRACT.md). Legacy geometry-body
+examples later in this guide remain compatibility syntax used by existing
+User Library projects. They are not the current Standard Library layout.
+
 The current B1 extension adds explicit public exports, typed scalar/ordered-list
 ports, and `mt_value_evaluator.py` alongside the legacy geometry evaluator.
 `geometry_backend.py` constructs and tessellates an Open CASCADE open ruled
-shell for ordered coaxial circular profiles. General lofts, solids, grids and
-Rhino/GH equivalence remain unsupported or unverified; the detailed boundaries,
-MT inventory and test evidence are in [build progress](GRASSHOPPER_BUILD_PROGRESS.md).
+shell for ordered circular profiles. `mt_compute.py` interprets MT-authored
+expressions and ordered calls to reusable MT definitions; B1's formulas and
+section construction now live in MT. `geometry_primitives.py` samples resolved
+circles for display. Native planar faces, bilinear-patch grids, local normals and multi-point
+interpolation are now implemented in [B3–B5](B3_B5_IMPLEMENTATION.md). Arbitrary
+surface sampling, general lofts and Rhino/GH equivalence remain unsupported or unverified; current boundaries, source locations and test
+evidence are in [collection components](MT_COLLECTION_COMPONENTS.md) and the
+[earlier common-language audit](MT_LIBRARY_LANGUAGE_AUDIT.md).
+Collections and Geometry share `components` for instance declarations and one
+`algorithm` body for dependency-resolved input bindings, expressions and ordered
+control flow. Backend invocation also uses `algorithm { operation ...; arguments {...} }`.
+Top-level/nested `expressions` and top-level `primitive` remain compatibility syntax
+for saved projects and fixtures, not the current Standard Library form. CircularSection exposes
+three editable source-backed component nodes; its calls run through mtCompute.
+Generic Collections.Map/Count calls specialize to typed ordinary recipe methods;
+LinearStations and CircularSections now use the normal editable Node graph.
+`studio_collection_editing.py` patches those calls into the MT draft, while
+`mt_model_source.py` preserves their public library references on graph edits.
+`mt_body_graph.py` projects remaining inline expression definitions from their
+executable AST; these bodies are edited in MT Source. Primitive arguments are parsed and checked
+against their operation contracts. `library_language_audit.py` checks every file
+in Collections, Geometry and Math, while `mt_runtime_support.py` separates catalogue declarations
+from actual execution support.
 
 ## 1. The system in one picture
 
@@ -40,7 +66,8 @@ studio_server.py <--- HTTP/JSON ---> React UI in ui/src
         +--> mt_class_extraction.py     turn selected nodes into a new MT class
 ```
 
-The model editor does not use a database as its authoritative model store or call a CAD kernel. `studio_server.py`
+MT files are the authoritative model store. SQLite indexes are derived; bounded
+native geometry operations call Open CASCADE through the evaluator. `studio_server.py`
 serves the built React UI and exposes a small JSON API. The `.mt` files are the
 saved model. Catalogs, architecture dictionaries, geometry dictionaries,
 recipes, layout maps, and wireframes are derived or temporary working data.

@@ -1,4 +1,5 @@
 MT Engine {
+  descriptor { role Declaration; }
   naturalLanguage {
     summary "Represents one aircraft propulsion assembly attached through a structural mount.";
     aliases {
@@ -20,7 +21,5 @@ MT Engine {
     module Engineering.Interfaces.StructuralAttachmentInterface mountAttachment;
     require interface mountAttachment.contract as mountPort cardinality [1, 1];
   }
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
-  }
+
 }

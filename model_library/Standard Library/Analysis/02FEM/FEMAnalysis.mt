@@ -1,4 +1,5 @@
 MT FEMAnalysis {
+  descriptor { role Declaration; }
   naturalLanguage {
     summary "Defines a finite-element analysis request against an approved product revision.";
     aliases {
@@ -21,7 +22,5 @@ MT FEMAnalysis {
     targetElementSize = configuration.targetElementSize;
     solver = configuration.solver;
   }
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
-  }
+
 }

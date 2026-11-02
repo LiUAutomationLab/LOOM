@@ -1,6 +1,34 @@
 export function retainGeneratedSelection(identifiers, rendered) {
   const available = new Set(rendered);
-  return identifiers.filter(id => !id.includes('.profiles[') || available.has(id));
+  return identifiers.filter(id => !/\[\d+\]/.test(id) || available.has(id));
+}
+
+function resultKey(row) {
+  const p=row?.provenance;
+  if(!p?.producer_method_instance_id || !p.output_port)return null;
+  const address=Array.isArray(p.collection_path)?['collection',p.collection_path]
+    :p.source_item_type==='List<Integer>' && Array.isArray(p.source_item) && p.source_item.length<=16
+      && p.source_item.every(Number.isInteger)?['item',p.source_item]
+    :p.source_item_type==='Station' && Number.isInteger(p.source_item?.index)?['station',p.source_item.index]:null;
+  return address?JSON.stringify([p.producer_method_instance_id,p.output_port,p.element_type,address]):null;
+}
+
+export function reconcileGeneratedSelection(identifiers,previous,next,rendered) {
+  const rows=wire=>new Map(['points','edges','curves','meshes'].flatMap(kind=>wire?.[kind] || []).map(row=>[row.id,row]));
+  const before=rows(previous),after=rows(next),available=new Set(rendered),byKey=new Map();
+  for(const row of after.values()){
+    const key=resultKey(row);if(!key)continue;
+    if(!byKey.has(key))byKey.set(key,[]);byKey.get(key).push(row.id);
+  }
+  return identifiers.flatMap(id=>{
+    const key=resultKey(before.get(id));
+    if(key){
+      const candidates=byKey.get(key) || [];
+      const found=candidates.length===1?candidates[0]:resultKey(after.get(id))===key?id:null;
+      return found && available.has(found)?[found]:[];
+    }
+    return before.has(id)?available.has(id)?[id]:[]:retainGeneratedSelection([id],rendered);
+  });
 }
 
 export function geometrySelection(geometry, recipe, catalog) {
@@ -47,11 +75,16 @@ export function geometrySelection(geometry, recipe, catalog) {
       return [...expressions.filter((id) => parameters.has(id)), ...bindings];
     })];
     Object.values(method.inputs || {}).flat().forEach((id) => result.push(...dependencies(id, seen)));
+    Object.values(method.value_port_bindings || {}).forEach(endpoint=>{
+      const source=methods.get(endpoint.instance_id);
+      if(source)result.push(...dependencies(source.output_object_id,seen));
+    });
+    if(method.composite_parent){const parent=methods.get(method.composite_parent);if(parent)result.push(...dependencies(parent.output_object_id,seen));}
     return [...new Set(result)].filter((id) => parameters.has(id));
   };
-  const generated = geometry?.wireframe?.points || [];
+  const generated = [...(geometry?.wireframe?.points || []),...(geometry?.wireframe?.edges || []),...(geometry?.wireframe?.curves || []),...(geometry?.wireframe?.meshes || [])];
   generated.filter(row => row.provenance?.generated_index !== undefined).forEach(row => {
-    objects.set(row.id, { id: row.id, type: 'Profile', label: row.label, ...row.provenance,
+    objects.set(row.id, { id: row.id, type: row.provenance.element_type || 'Profile', label: row.label || objects.get(row.id)?.label, ...row.provenance,
       producer_method_instance_id: row.provenance.producer_method_instance_id });
   });
   return Object.fromEntries([...objects.values()].map((object) => {
@@ -64,8 +97,10 @@ export function geometrySelection(geometry, recipe, catalog) {
     const hoverInstanceId = generated || publicPort ? object.id : group?.output_object_id || object.id;
     const className = method?.source_path?.replace(/\.mt$/, '').split('/').map((part) => part.replace(/^\d+/, '')).join('.') || instance?.method_id || '';
     return [object.id, { ...object, symbol: facts.get(object.id)?.definition?.mt_symbol || object.id,
-      method: className, methodInstanceId: publicPort ? parentInstance.id : instance?.id, outputPort: generated ? object.output_port : publicPort || null, generatedIndex: object.generated_index, station: object.station,
-      parameterIds: generated ? (geometry.parameters || []).map(row => row.id) : dependencies(object.id),
-      hoverInstanceId, hoverObjectIds: generated ? [object.id] : [...members(hoverInstanceId), ...[...objects.values()].filter(row => row.generated_index !== undefined && row.id.startsWith(hoverInstanceId + '.')).map(row => row.id)] }];
+      method: className, methodInstanceId: publicPort ? parentInstance.id : instance?.id, outputPort: generated ? object.output_port : publicPort || null, generatedIndex: object.generated_index, station: object.source_item || object.station,
+      parameterIds: dependencies(object.id), configurationDependencies:object.configuration_dependencies,
+      parameterOrigin:object.parameter_origin,
+      authoredAt:object.authored_at,sourcePoints:object.source_points,callChain:object.mt_call_chain,collectionPath:object.collection_path,
+      hoverInstanceId, hoverObjectIds: generated ? [object.id] : [...members(hoverInstanceId), ...[...objects.values()].filter(row => row.generated_index !== undefined && (row.id.startsWith(hoverInstanceId + '.') || row.producer_method_instance_id===instance?.id)).map(row => row.id)] }];
   }));
 }

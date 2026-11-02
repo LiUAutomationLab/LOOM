@@ -1,4 +1,5 @@
 MT PointXYZ {
+  descriptor { implementation Primitive; }
   naturalLanguage {
     summary "Creates a three-dimensional Cartesian point from configurable coordinates.";
     aliases {
@@ -28,25 +29,13 @@ MT PointXYZ {
     parameter Length z domain [-1000 m, 1000 m] default 0 m;
   }
 
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
-    module Geometry.Interfaces.PointInterface resultInterface;
-    expose interface resultInterface.contract as pointPort cardinality [0, 64];
-    output Point3D point {
-      realization auto;
-    }
-
-
+  algorithm {
     operation pointXYZ;
     arguments {
-      x = configuration.x;
-      y = configuration.y;
-      z = configuration.z;
+      x = inputs.x;
+      y = inputs.y;
+      z = inputs.z;
     }
-    bindings {
-      resultInterface.contract.point = point;
-    }
-
   }
 
 

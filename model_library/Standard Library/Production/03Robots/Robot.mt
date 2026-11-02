@@ -1,4 +1,5 @@
 MT Robot {
+  descriptor { role Declaration; }
   naturalLanguage {
     summary "Represents a configurable industrial robot as one production-system assembly.";
     concepts {
@@ -16,7 +17,5 @@ MT Robot {
     module Engineering.Interfaces.StructuralAttachmentInterface baseAttachment;
     require interface baseAttachment.contract as basePort cardinality [1, 1];
   }
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
-  }
+
 }

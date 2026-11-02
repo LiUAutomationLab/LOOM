@@ -1,5 +1,71 @@
 # Eight-benchmark implementation progress
 
+2026-10-29 latest delivery: [B3–B5 implementations and KG correction](B3_B5_IMPLEMENTATION.md).
+Three independent projects now provide native roof/truss reuse, diagonal faces,
+and interpolated woven curves on sampled native bilinear patches. Root graphs
+contain 3, 3 and 5 actual MT calls. Fifteen reusable MTs are in Standard Library.
+Algorithm is visible in KG. Numerical GH comparison and arbitrary surface support
+remain pending; ThreeSectionWingLoft stays paused. Earlier notes below are historical.
+
+
+Follow-up: the B2 `Truss.mt` helper now also uses `components` + `algorithm`.
+Its geometry, public outputs and eleven saved node positions are preserved.
+The remaining 29 User Library files are unchanged.
+
+
+2026-10-29: [Unified algorithm implementation](MT_UNIFIED_ALGORITHM.md) replaces
+separate executable body modes in all 103 executable-form Standard Library MTs.
+Component bindings, scripts and backend invocations now share one `algorithm`
+body form. The 32 interfaces/domain declarations and all 30 User Library files
+are unchanged. This is language/authoring consolidation; benchmark capability
+has not expanded. ThreeSectionWingLoft remains paused.
+
+Earlier deliveries below are historical.
+
+2026-10-28 latest delivery: [all 135 Standard Library MTs migrated](MT_STANDARD_LIBRARY_MIGRATION.md)
+to the common component/expression/algorithm/primitive and contract structure.
+The 30 User Library files are unchanged. B1 native loft, B2 and the independent
+frame/wall regressions still pass. The full suite retains older workflow/fixture
+failures documented in the report; repairing those is the immediate follow-up
+before B3 structured collections. ThreeSectionWingLoft remains paused.
+
+2026-10-28 current delivery: [High-level MT modelling](MT_HIGH_LEVEL_MODELLING_IMPLEMENTATION.md), guided by the [Grasshopper blueprint](GRASSHOPPER_MODELLING_BLUEPRINT.md). Twelve new reusable definitions are all in Standard Library. Truss now composes eight MT operations; Wall composes four. Explicit Dataflow execution resolves dependencies across sections, and compact Modelling view retains source-backed editing. Selected regression: 189 tests, 186 passed, three B3–B5 skips; 53 UI tests passed. B3 structured outputs/transpose remain next.
+
+2026-10-28: [Collection logic and control-flow graphs](MT_COLLECTION_LOGIC_IMPLEMENTATION.md) now add typed Booleans, conditions, twenty actual Collections MT definitions, expandable source-backed loops/branches, and connected list producers in Truss and Wall. CollectionLogicProof demonstrates conditional native geometry. Selected regression: 180 tests, 177 passed, three B3–B5 cases skipped; 51 UI helper tests passed. B3's explicit structured outputs/transpose remain next.
+
+Current implementation: [B2 Simple truss](B2_SIMPLE_TRUSS_IMPLEMENTATION.md).
+An independent project now produces MT-authored ordered beam polylines and native sphere joints.
+The nominal B2 acceptance is executable; only B3–B5 remain skipped. B3 is next and the wing is deferred.
+Earlier snapshots below are historical.
+
+Current implementation: [StraightWallSolid](STRAIGHT_WALL_SOLID_IMPLEMENTATION.md).
+The second independent project now produces a native closed solid with nominal volume 2.7 m³,
+an independent axis and a twelve-edge skeleton. Profile construction and modelling intent are MT-authored.
+ThreeSectionWingLoft is the next independent project. Earlier status snapshots below are historical.
+
+Current implementation: [readable MT loops and RibFrameCollections](RIBFRAME_COLLECTIONS_IMPLEMENTATION.md).
+The independent frame matches the original 28-point/52-line baseline and supports 2–64 ribs.
+Map now uses explicit `for each` / `append` source. The new wall and wing projects remain pending.
+The snapshots below are historical; their next-step recommendations have been superseded.
+
+Current follow-up: [shared MT parameters and Collections math](MT_SHARED_PARAMETERS_AND_COLLECTIONS_MATH.md).
+Input MT controls, Configure and 3D share source-backed editors. LinearStations now
+uses generic Map with explicitly bound context; math computations live in Collections/Math.
+MT-defined record schemas and generic canvas creation remain next work. The snapshots below are historical.
+
+Latest local revision: [executable generic Map and typed configuration](MT_GENERIC_MAP_CONFIGURATION.md),
+following the [explicit Collections/Range I/O proof](MT_EXPLICIT_COLLECTIONS_RANGE.md).
+CircularSections now reaches a real Map<Station,Profile> MT implementation, also
+tested as Map<Integer,Point>. Geometry construction belongs to MT geometry adapters.
+Configure edits typed defaults in MT source. LegacyMap/Count remain explicitly
+elsewhere; unary generic Map support is not eight-benchmark completion.
+Earlier snapshots below remain historical.
+
+This report describes the 2026-10-23 snapshot. See
+[B1 MT-driven modelling](B1_MT_DRIVEN_MODELLING.md) for the 2026-10-26 correction:
+MT-authored laws, ordered mapping of a reusable section MT, removal of authored
+compatibility markers, and current verification/limitations.
+
 2026-10-23 — local branch `codex/grasshopper-benchmarks`.
 
 ## Delivered: explicit exports, typed values, and a constrained executable B1

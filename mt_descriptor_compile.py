@@ -29,7 +29,7 @@ def identifier(value: str) -> str:
 
 def catalog_class(catalog: dict, method: dict) -> str:
     root = Path(catalog['source_root'])
-    return qualified_name(root, root / method['source_path'])
+    return method.get('specialized_class', qualified_name(root, root / method['source_path']))
 
 
 def number(value: float) -> str:
@@ -342,6 +342,7 @@ class Compiler:
         if endpoint and is_value_type(endpoint['type']):
             return f"result({endpoint['instance_id']}.{endpoint['port_id']})"
         kind = expression["kind"]
+        if kind=='boolean':return expression['value']
         if kind == "method_value":
             return f"input({identifier(expression['method'])}.{expression['port']})"
         if kind == "number":
@@ -489,6 +490,14 @@ class Compiler:
             raise DescriptorError(f"Cyclic geometry object reference at {name}")
         if name in self.objects:
             return name
+        endpoint = self.output_reference(expression)
+        if endpoint:
+            module = next(row for row in self.descriptor['methods'] if identifier(row['id']) == endpoint['instance_id'])
+            from mt_composites import method_class
+            definition = method_class(self.catalog, module['class'])
+            if (not definition['method_signature']['output'].get('internal')
+                    and endpoint['port_id'] == definition['method_signature']['output']['name']):
+                return module['target'].removeprefix('geometryObjects.')
         symbol, property_name = self.property_key(name)
         value = self.bindings.get((symbol, property_name), self.entities[symbol]["properties"].get(property_name))
         if value is None or value.get("kind") != "ref":
@@ -707,6 +716,7 @@ class Compiler:
             raise DescriptorError("Each geometry method module needs exactly one realization")
         produced = set(realizations.values())
         class_outputs = {item["id"] for item in self.descriptor.get("outputs", [])} if self.descriptor.get("operations") else set()
+        class_outputs.update(row.get('source', row['name']) for row in self.descriptor.get('method_signature', {}).get('outputs', []))
         for symbol, item in self.objects.items():
             origin = literal(item["properties"].get("origin"), "Provided")
             state = literal(item["properties"].get("state"), "Resolved")
@@ -790,17 +800,27 @@ class Compiler:
                         if not compatible(endpoint['type'], value_type):
                             raise DescriptorError(f"{key}: {endpoint['type']} cannot bind to {value_type} (strict matching)")
                         instance.setdefault('value_port_bindings', {})[port] = {k: endpoint[k] for k in ('instance_id', 'port_id')}
+                    elif expression.get('kind') == 'method_value':
+                        if not compatible(expression['type'], value_type):
+                            raise DescriptorError(f'{key}: incompatible composite input type')
+                    elif value_type=='Boolean':
+                        if expression.get('kind')!='boolean':raise DescriptorError(f'{key}: Boolean requires true or false or a typed output port')
                     elif value_type.startswith('List<'):
                         if expression.get('kind') != 'list':
                             raise DescriptorError(f"{key}: requires an ordered list or a compatible output port")
                         element = value_type[5:-1]
-                        if element not in {'Length', 'Angle', 'Integer', 'Real', 'Ratio'}:
+                        if element not in {'Length', 'Angle', 'Integer', 'Real', 'Ratio','Boolean'}:
                             raise DescriptorError(f"{key}: structured lists require a typed output port")
                         for item in expression['items']:
-                            self.check_units(item, {'Length': 'length', 'Angle': 'angle'}.get(element, 'scalar'))
+                            if element=='Boolean':
+                                if item['kind']!='boolean':raise DescriptorError(f'{key}: Boolean list requires Boolean literals')
+                            else:self.check_units(item, {'Length': 'length', 'Angle': 'angle'}.get(element, 'scalar'))
                     else:
                         self.check_units(expression, {"Length": "length", "Angle": "angle"}.get(value_type, "scalar"))
-                    value = self.expression(expression)
+                    # A declared value input can receive an opaque geometry
+                    # result too; do not reinterpret its public port as a
+                    # numeric property or manufacture a legacy object.
+                    value = f"result({endpoint['instance_id']}.{endpoint['port_id']})" if endpoint else self.expression(expression)
                     if isinstance(value, list) and not value_type.startswith('List<'):
                         raise DescriptorError(f"{key}: a method value port requires a scalar")
                     instance["values"][port] = value
@@ -919,6 +939,7 @@ class Compiler:
                         "parameter_id": dependency, "geometry_object_id": row["id"], "role": "MeasuredObject",
                         "dependency_kind": "DrivesCoordinate", "provenance": "Derived"})
         for edge in wireframe["edges"]:
+            if edge['id'] not in rows:continue  # Generated MT list members remain derived wireframe results.
             row = rows[edge["id"]]
             producer = producers[row["id"]]
             if "start_point_id" in row["definition"] and row["definition"]["origin"] == "Provided":
@@ -965,6 +986,30 @@ class Compiler:
 
 def compile_descriptor(descriptor: dict, catalog: dict, *, design_id: str | None = None,
                        goal_revision_id: int = 0, parameter_values: dict | None = None, allow_unresolved=False) -> dict:
+    descriptor = copy.deepcopy(descriptor)
+    if descriptor.get('declarative_objects') and not descriptor['frames']:
+        # The legacy geometry IR needs a frame identifier. Canonical record
+        # compositions use identity coordinates unless a caller supplies a frame;
+        # this derived carrier is not an authored component or modelling law.
+        names={item['id'] for item in descriptor['objects']};name='localFrame'
+        while name in names:name+='_'
+        descriptor['frames'].append({'id':name,'type':'CoordinateFrame','source_kind':'frame','properties':{}})
+    signature = descriptor.get('method_signature') or {}
+    formals = {row['name']: row.get('source') for row in signature.get('value_inputs', [])}
+    if allow_unresolved:
+        from mt_collection_components import declare_formal_inputs
+        formals.update(declare_formal_inputs(descriptor, catalog))
+    def bind_formals(node):
+        if isinstance(node, list): return [bind_formals(item) for item in node]
+        if not isinstance(node, dict): return node
+        if node.get('kind') == 'ref' and node['path'][:1] == ['inputs']:
+            name = '.'.join(node['path'][1:])
+            source = formals.get(name)
+            if not source:
+                raise DescriptorError(f'Input {name} needs a configuration source for standalone authoring')
+            return {'kind': 'ref', 'path': source.split('.')}
+        return {key: bind_formals(value) for key, value in node.items()}
+    descriptor['method_bindings'] = bind_formals(descriptor['method_bindings'])
     if any(frame.get("source_kind") == "placement" for frame in descriptor["frames"]):
         raise DescriptorError("Authored placements are no longer supported; use method inputs")
     descriptor = expand_composites(descriptor, catalog)

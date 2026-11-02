@@ -21,7 +21,7 @@ class MTCompositeTests(unittest.TestCase):
         cls.catalog = compile_catalog(LIBRARY)
 
     def compile(self, name):
-        return compile_descriptor(load_descriptor(LIBRARY / 'User Library/DescriptorReview' / (name + '.mt'), LIBRARY), self.catalog)
+        return compile_descriptor(load_descriptor(LIBRARY / 'User Library/old/DescriptorReview' / (name + '.mt'), LIBRARY), self.catalog)
 
     def rectangle(self, plane='XY', sizes=(2000, 1000, 0), centres=(0.5, 0.5, 0.5), placement=''):
         frame = 'frame CoordinateFrame local { ' + placement + ' }' if placement else ''
@@ -162,8 +162,9 @@ class MTCompositeTests(unittest.TestCase):
 
     def test_composite_execution_uses_authored_class_not_its_name(self):
         catalog = copy.deepcopy(self.catalog)
-        method = next((item for item in catalog['methods'] if item.get('composite')))
-        method.update(mt_name='AnotherProfile', source_path='Standard Library/Geometry/05Profiles/AnotherProfile.mt')
+        method = next((item for item in catalog['methods'] if item['mt_name'] == 'RectangleProfile2'))
+        method.update(mt_name='AnotherProfile', source_path='Standard Library/Geometry/05Profiles/AnotherProfile.mt',
+                      qualified_class='Geometry.Profiles.AnotherProfile')
         source = 'MT X {geometryObjects {object Profile p {}} geometryMethods {geometryObjects.p = module Geometry.Profiles.AnotherProfile {};}}'
         result = compile_descriptor(parse_descriptor(source), catalog)
         self.assertEqual(len(result['wireframe']['edges']), 4)
@@ -174,11 +175,12 @@ class MTCompositeTests(unittest.TestCase):
         target = {'id': 'wall_extra_rectangle', 'type': 'Profile', 'label': 'Extra rectangle', 'origin': 'Generated', 'required': False, 'producer_method_instance_id': 'extra_rectangle_method'}
         recipe = copy.deepcopy(original)
         recipe['objects'].append(target)
-        recipe['methods'].append({'id': 'extra_rectangle_method', 'method_id': next((item['id'] for item in self.catalog['methods'] if item.get('composite'))), 'output_object_id': target['id'], 'inputs': {}, 'values': {}})
+        recipe['methods'].append({'id': 'extra_rectangle_method', 'method_id': next((item['id'] for item in self.catalog['methods'] if item['mt_name'] == 'RectangleProfile2')), 'output_object_id': target['id'], 'inputs': {}, 'values': {}})
         expanded = instantiate_composite(result['geometry'], recipe, self.catalog, 'extra_rectangle_method', LIBRARY)
         self.assertEqual(expanded['methods'][:len(original['methods'])], original['methods'])
-        self.assertEqual(len(expanded['composites']), 1)
-        self.assertEqual(len(evaluate_point_line_recipe(result['geometry'], expanded, self.catalog)['wireframe']['edges']), 17)
+        self.assertEqual(len(expanded['composites']), len(original.get('composites', [])) + 1)
+        previous_edges = len(evaluate_point_line_recipe(result['geometry'], original, self.catalog)['wireframe']['edges'])
+        self.assertEqual(len(evaluate_point_line_recipe(result['geometry'], expanded, self.catalog)['wireframe']['edges']), previous_edges + 4)
 
     def test_safe_simplification_preserves_invalid_operations_and_unit_sensitive_products(self):
         self.assertEqual(simplify_expression('0 + 1 * (0 + 1 * offset_x)'), 'offset_x')

@@ -1,4 +1,5 @@
 MT CrossSectionGenerator {
+  descriptor { implementation Primitive; }
   naturalLanguage {
     summary "Transforms any supplied closed profile into a positioned and scaled cross-section.";
     concepts {
@@ -16,7 +17,7 @@ MT CrossSectionGenerator {
     value Length offsetZ source configuration.offsetZ;
     value Angle rotation source configuration.rotation;
     output Profile crossSection;
-    expose Plane transformedPlane source geometry.transformedPlane;
+    output Plane transformedPlane;
   }
 
   configuration {
@@ -28,45 +29,17 @@ MT CrossSectionGenerator {
     parameter Angle rotation domain [-360 deg, 360 deg] default 0 deg;
   }
 
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
-    module Geometry.Interfaces.ProfilePlaneInterface source;
-    module Geometry.Interfaces.ProfilePlaneInterface resultInterface;
-    require interface source.contract as sourcePort cardinality [1, 1];
-    expose interface resultInterface.contract as crossSectionPort cardinality [0, 64];
-    output ClosedProfile crossSection {
-      requires {
-        sourcePort;
-      }
-      realization auto;
-    }
-    output Plane transformedPlane {
-      requires {
-        sourcePort;
-      }
-      realization auto;
-    }
-
-
+  algorithm {
     operation transformProfile;
     arguments {
-      profile = source.contract.profile;
-      plane = source.contract.plane;
-      scaleX = configuration.scaleX;
-      scaleY = configuration.scaleY;
-      offset = vector3D(
-        configuration.offsetX,
-        configuration.offsetY,
-        configuration.offsetZ
-      );
-      rotation = configuration.rotation;
-      anchor = profileAnchor(source.contract.profile);
+      profile = inputs.profile;
+      plane = inputs.plane;
+      scaleX = inputs.scaleX;
+      scaleY = inputs.scaleY;
+      rotation = inputs.rotation;
+      offset = [inputs.offsetX, inputs.offsetY, inputs.offsetZ];
+      anchor = profileAnchor(inputs.profile);
     }
-    bindings {
-      resultInterface.contract.profile = crossSection;
-      resultInterface.contract.plane = transformedPlane;
-    }
-
   }
 
 }

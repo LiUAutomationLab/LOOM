@@ -1,4 +1,5 @@
 MT HorizontalStabilizer {
+  descriptor { role Declaration; }
   naturalLanguage {
     summary "Represents one horizontal tail surface providing pitch stability and trim authority.";
     concepts {
@@ -17,7 +18,5 @@ MT HorizontalStabilizer {
     module Engineering.Interfaces.StructuralAttachmentInterface rootAttachment;
     require interface rootAttachment.contract as rootPort cardinality [1, 1];
   }
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
-  }
+
 }

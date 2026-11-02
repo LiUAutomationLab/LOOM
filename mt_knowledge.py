@@ -15,11 +15,12 @@ from mt_source_document import content_hash, read_source, mask
 from studio_database import database_path
 from studio_library import library_projects, source_path
 
-INDEX_VERSION = 'mt-knowledge-v6-typed-ports'
-SEED_PROJECTS = {'DescriptorReview', 'Examples'}
+INDEX_VERSION = 'mt-knowledge-v21-declared-module-dependencies'
+SEED_PROJECTS = {'GrasshopperBenchmarks','B2SimpleTruss','B3SlopedRoof','B4DiagonalPanels','B5WovenCurves'}
+DEMONSTRATION_PROJECTS = {'SaddleRoof'}
 EXECUTABLE = {'pointXYZ', 'pointOffset', 'lineEndpoint', 'lineBetweenPoints',
               'angleNormalLine', 'planeThroughPointNormal', 'groupGeometry',
-              'scaleLength', 'linearStations', 'stationPairs', 'sortStations', 'circularSections'}
+              'scaleLength', 'mtCompute'}
 
 
 def identity(*parts):
@@ -108,18 +109,29 @@ class KnowledgeIndex:
     def initialize(self):
         """Persist the initial exclusion list, then opt in subsequently added folders."""
         with self.lock, self.db(True) as con:
+            for row in con.execute('SELECT project_id FROM project').fetchall():
+                name=row['project_id']
+                if name=='old' or not (self.root/'User Library'/name).is_dir():
+                    origin='archived' if name=='old' or (self.root/'User Library/old'/name).is_dir() else 'missing'
+                    con.execute('UPDATE project SET enabled=0,origin=? WHERE project_id=?',(origin,name))
+                    con.execute('UPDATE mt_class SET active=0 WHERE project_id=?',(name,))
             initial = con.execute('PRAGMA user_version').fetchone()[0] == 0
             for name in library_projects(self.root):
                 folder = self.root / 'User Library' / name
                 if folder.is_symlink() or not folder.resolve().is_relative_to(self.root / 'User Library'):
                     continue
-                enabled = int(name!='standard' and (name in SEED_PROJECTS or not initial))
+                benchmark=name in SEED_PROJECTS or bool(re.fullmatch(r'B[1-9]\d*(?:[A-Z_]\w*)?',name))
+                demonstration = name in DEMONSTRATION_PROJECTS
+                enabled = int(name!='standard' and (benchmark or demonstration or not initial))
                 con.execute('INSERT OR IGNORE INTO project(project_id,display_name,root_path,enabled,origin) VALUES(?,?,?,?,?)',
                             (name, name, f'User Library/{name}', enabled, 'seed' if enabled and initial else 'new' if enabled else 'excluded-at-initialization'))
+                if benchmark or demonstration:
+                    con.execute('UPDATE project SET enabled=1,origin=? WHERE project_id=?',
+                                ('demonstration' if demonstration else 'benchmark', name))
             con.execute('PRAGMA user_version=1')
 
     def register_project(self, name):
-        if name=='standard' or not re.fullmatch(r'[A-Za-z_]\w*', name or ''):
+        if name in {'standard','old'} or not re.fullmatch(r'[A-Za-z_]\w*', name or ''):
             raise ValueError('Invalid project identifier')
         self.initialize()
         with self.lock, self.db(True) as con:
@@ -132,7 +144,7 @@ class KnowledgeIndex:
     def projects(self):
         self.initialize()
         with self.db(True) as con:
-            return [dict(row) for row in con.execute('SELECT * FROM project ORDER BY project_id')]
+            return [dict(row) for row in con.execute("SELECT * FROM project WHERE origin NOT IN ('archived','missing') ORDER BY project_id")]
 
     def require_project(self, name):
         self.initialize()
@@ -153,7 +165,53 @@ class KnowledgeIndex:
                 and p.resolve().is_relative_to(folder.resolve()) and not p.is_symlink()}
 
     def scoped_catalog(self, project, overrides=None):
-        return compile_catalog(self.root, source_overrides=overrides, allowed_paths=self.allowed_paths(project))
+        allowed = self.allowed_paths(project)
+        definitions = {('standard' if p.startswith('Standard Library/') else project, qualified_name(self.root, self.root / p)):
+                       (self.root / p, content_hash((overrides or {}).get(p, read_source(self.root / p)))) for p in allowed}
+        definitions = self.definition_dependencies(definitions, overrides)
+        return compile_catalog(self.root, source_overrides=overrides,
+                               allowed_paths={p.relative_to(self.root).as_posix() for p, _ in definitions.values()})
+
+    def definition_dependencies(self, definitions, overrides=None):
+        """Resolve explicit MT calls without enrolling another project's sources.
+
+        Only the referenced definition and its transitive dependencies enter the
+        catalogue/metadata set. Query entry paths remain project-scoped. The
+        visualization path remains read-only and never initializes an index.
+        """
+        from mt_types import split_type
+        result = dict(definitions)
+        available = {}
+        for project in library_projects(self.root):
+            folder = self.root / 'User Library' / project
+            if folder.is_symlink() or not folder.resolve().is_relative_to(self.root / 'User Library'):
+                continue
+            for path in folder.rglob('*.mt'):
+                if path.is_symlink() or not path.resolve().is_relative_to(folder.resolve()):
+                    continue
+                available[qualified_name(self.root, path)] = (project, path)
+        pending = list(result.values())
+        while pending:
+            path, _ = pending.pop()
+            relative = path.relative_to(self.root).as_posix()
+            source = (overrides or {}).get(relative, read_source(path))
+            try:
+                elements, _, _ = extract(source, parse_mt(path, self.root, source=source))
+            except (ValueError, IndexError):
+                continue  # The ordinary indexer reports malformed definitions.
+            for element in elements:
+                name = element.get('construction_name')
+                if not name:
+                    continue
+                name = split_type(name)[0]
+                if any(n == name for _, n in result) or name not in available:
+                    continue
+                scope, dependency = available[name]
+                text = (overrides or {}).get(dependency.relative_to(self.root).as_posix(), read_source(dependency))
+                value = (dependency, content_hash(text))
+                result[scope, name] = value
+                pending.append(value)
+        return result
 
     def sync(self, project=None):
         self.initialize()
@@ -169,13 +227,15 @@ class KnowledgeIndex:
                     definitions[(scope, qualified_name(self.root, path))] = (path, content_hash(read_source(path)))
             counts = {}
             for scope, folder in groups:
+                scoped_definitions = self.definition_dependencies({key: value for key, value in definitions.items()
+                    if key[0] in {'standard', scope}})
                 with self.db(scope != 'standard') as con:
                     con.execute('UPDATE mt_class SET active=0 WHERE project_id=?', (scope,))
                     indexed = 0
                     for (definition_scope, name), (path, source_hash) in definitions.items():
                         if definition_scope != scope: continue
                         class_id = identity(scope, name)
-                        source_set_hash = identity(*sorted(s + ':' + n + ':' + value[1] for (s,n),value in definitions.items() if s in {'standard',scope}))
+                        source_set_hash = identity(*sorted(s + ':' + n + ':' + value[1] for (s,n),value in scoped_definitions.items()))
                         revision_id = identity(class_id, source_hash, source_set_hash, INDEX_VERSION)
                         rel = path.relative_to(self.root).as_posix()
                         con.execute('''INSERT INTO mt_class(project_id,class_id,qualified_name,display_name,domain,source_path,active)
@@ -184,7 +244,7 @@ class KnowledgeIndex:
                         if not con.execute('SELECT 1 FROM mt_revision WHERE project_id=? AND revision_id=?', (scope, revision_id)).fetchone():
                             source = read_source(path)
                             if content_hash(source) != source_hash: raise ValueError('Library changed during indexing; retry')
-                            self._index_revision(con, scope, class_id, revision_id, rel, source, definitions, source_set_hash)
+                            self._index_revision(con, scope, class_id, revision_id, rel, source, scoped_definitions, source_set_hash)
                         con.execute('UPDATE mt_class SET current_revision_id=? WHERE project_id=? AND class_id=?', (revision_id, scope, class_id))
                         indexed += 1
                     counts[scope] = indexed
@@ -211,7 +271,9 @@ class KnowledgeIndex:
         for row in elements:
             construction = row.get('construction_name')
             if construction:
-                candidates = [(s, value) for (s, n), value in definitions.items() if n == construction and s in {'standard', scope}]
+                from mt_types import split_type
+                construction = split_type(construction)[0]
+                candidates = [(s, value) for (s, n), value in definitions.items() if n == construction]
                 if len(candidates) == 1:
                     s, (definition_path, h) = candidates[0]; row.update(definition_scope=s, definition_hash=h)
                     definition=parse_mt(definition_path,self.root)
@@ -220,16 +282,32 @@ class KnowledgeIndex:
                 else:
                     diagnostics.append('Unavailable scoped class: ' + construction)
             operation = row.get('operation_name')
-            support = 'BackendRequired' if operation == 'loftSurface' else 'Composite' if operation == 'compositePointLine' else 'Supported' if operation in EXECUTABLE else 'DefinitionOnly' if operation else None
+            from mt_runtime_support import runtime_support
+            support = {'backend_required': 'BackendRequired', 'composition': 'Composite', 'supported': 'Supported',
+                       'partial': 'Partial', 'definition_only': 'DefinitionOnly'}[runtime_support(operation)['status']] if operation else None
             columns = ['symbol_path', 'kind', 'display_name', 'section', 'mt_type', 'value_number', 'value_text', 'unit', 'minimum', 'maximum',
                        'direction', 'cardinality_min', 'cardinality_max', 'unbounded', 'optional', 'construction_name', 'definition_scope', 'definition_hash',
                        'operation_name', 'expression_text', 'geometry_origin', 'resolution_state', 'source_text', 'origin']
             values = [row.get(k) for k in columns]
             con.execute('INSERT INTO mt_element(project_id,revision_id,element_id,parent_element_id,execution_support,' + ','.join(columns) + ') VALUES(' + ','.join('?' for _ in range(len(columns)+5)) + ')',
                         [scope, revision_id, paths[row['symbol_path']], paths.get(row.get('parent_path')), support, *values])
-        def resolve(ref):
+        def resolve(ref, owner=None):
             ref = ref.replace('geometryObjects.', 'geometry.', 1)
-            choices = [ref] if ref.startswith(('geometry.', 'configuration.', 'engineering.', '@')) else ['configuration.'+ref, 'geometry.'+ref, 'engineering.'+ref, 'geometry.output.'+ref, ref]
+            choices = [ref] if ref.startswith(('geometry.', 'collections.', 'components.', 'expressions.', 'algorithm.', 'declarations.', 'contract.', 'configuration.', 'engineering.', '@')) else ['configuration.'+ref, 'components.'+ref, 'expressions.'+ref, 'algorithm.'+ref, 'collections.'+ref, 'geometry.'+ref, 'engineering.'+ref, 'geometry.output.'+ref, ref]
+            if ref.startswith('inputs.'): choices.insert(0,'methodSignature.'+ref.removeprefix('inputs.'))
+            model_scope=owner and owner.startswith(('components.','expressions.'))
+            if model_scope and not ref.startswith(('inputs.','configuration.','components.','expressions.','declarations.','contract.')):
+                choices=['components.'+ref,'expressions.'+ref,*choices]
+            if owner and owner.startswith('algorithm.') and not ref.startswith(('inputs.','configuration.','algorithm.')):
+                prefix=owner.rsplit('.',1)[0];local=[]
+                while prefix.startswith('algorithm'):
+                    head=prefix+'.'+re.split(r'[.\[]',ref,1)[0]
+                    if head in paths:local.append(prefix+'.'+ref)
+                    if '.' not in prefix:break
+                    prefix=prefix.rsplit('.',1)[0]
+                choices=local+choices
+            elif owner and not model_scope and not ref.startswith(('geometry.', 'collections.', 'components.', 'expressions.', 'algorithm.', 'configuration.', 'engineering.', '@')):
+                choices.insert(0, owner + '.' + ref)
             for candidate in choices:
                 matches = [key for key in paths if candidate == key or candidate.startswith(key + '.') or candidate.startswith(key + '[')]
                 if matches:
@@ -245,13 +323,13 @@ class KnowledgeIndex:
             refs = reference_paths(rhs)
             # Simple local output/parameter references do not contain dots.
             if node and node['kind'] == 'ref': refs = ['.'.join(node['path'])]
-            refs += [name for name in re.findall(r'\b[A-Za-z_]\w*\b', mask(rhs)) if 'configuration.'+name in paths]
+            refs += [name for name in re.findall(r'\b[A-Za-z_]\w*\b', mask(rhs)) if any(scope+'.'+name in paths for scope in ['configuration','expressions','components','algorithm'])]
             refs = list(dict.fromkeys(refs))
             items = node['items'] if node and node['kind'] == 'list' and row['kind'] == 'Membership' else None
             expressions = [(j, item, '.'.join(item['path'])) for j,item in enumerate(items) if item['kind']=='ref'] if items is not None else [(row['position'], node, rhs)]
             for position, item, value in expressions:
                 direct = item and item['kind']=='ref'
-                source, field = resolve('.'.join(item['path'])) if direct else (None, None)
+                source, field = resolve('.'.join(item['path']), row['target_path']) if direct else (None, None)
                 number, text, unit = scalar(value)
                 key = identity(revision_id, 'binding', i, position)
                 status = 'Resolved' if source else 'Literal' if item and item['kind'] in {'number','string'} else 'Expression'
@@ -259,7 +337,7 @@ class KnowledgeIndex:
                 self._binding(con, scope, revision_id, key, None, source, target, field, slot, row['kind'], position, value, number, text, unit, status)
                 if not direct and items is None:
                     for j, ref in enumerate(refs):
-                        dependency, member = resolve(ref)
+                        dependency, member = resolve(ref, row['target_path'])
                         if dependency is not None:
                             self._binding(con, scope, revision_id, identity(key,j), key, dependency,target,member,slot,'Dependency',j,ref,None,None,None,'Resolved')
         con.execute('UPDATE mt_revision SET index_status=?,diagnostic_text=? WHERE project_id=? AND revision_id=?',
@@ -287,6 +365,7 @@ class KnowledgeIndex:
                 for path in sorted(allowed):
                     p=self.root/path;s='standard' if path.startswith('Standard Library/') else project
                     definitions[(s,qualified_name(self.root,p))]=(p,content_hash(source_override if path==relative else read_source(p)))
+                definitions = self.definition_dependencies(definitions, {relative: source_override})
                 source_set_hash=identity(*sorted(s+':'+n+':'+v[1] for (s,n),v in definitions.items()))
                 revision_id=identity(cls['class_id'],content_hash(source_override),source_set_hash,INDEX_VERSION,'draft')
                 if not con.execute('SELECT 1 FROM mt_revision WHERE project_id=? AND revision_id=?',(scope,revision_id)).fetchone():
@@ -320,6 +399,7 @@ class KnowledgeIndex:
         name = qualified_name(self.root, path)
         if (scope, name) not in definitions:
             raise ValueError('MT file is not available for visualization')
+        definitions = self.definition_dependencies(definitions)
         source = read_source(path)
         source_set_hash = identity(*sorted(s + ':' + n + ':' + value[1] for (s, n), value in definitions.items()))
         class_id = identity(scope, name)
@@ -337,7 +417,10 @@ class KnowledgeIndex:
             bindings = [dict(row) for row in con.execute('SELECT * FROM mt_binding WHERE project_id=? AND revision_id=? ORDER BY target_element_id,target_slot,position', (scope, revision_id))]
         revision.pop('source_text', None)
         for node in nodes:
-            node.pop('source_text', None)
+            if node['kind']=='Computation' and node.get('source_text'):
+                node['source_truncated']=len(node['source_text'])>24000
+                node['source_text']=node['source_text'][:24000]
+            else:node.pop('source_text', None)
         return {'project_id': scope, 'class': cls, 'revision': revision, 'nodes': nodes, 'bindings': bindings,
                 'visualization_only': True}
 

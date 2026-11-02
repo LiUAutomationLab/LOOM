@@ -1,0 +1,756 @@
+{
+  "B2": {
+    "source_path": "User Library/B2SimpleTruss/B2SimpleTruss.mt",
+    "curves": [
+      {
+        "points": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            2.0,
+            0.0,
+            0.0
+          ],
+          [
+            3.0,
+            0.0,
+            0.0
+          ],
+          [
+            4.0,
+            0.0,
+            0.0
+          ],
+          [
+            5.0,
+            0.0,
+            0.0
+          ],
+          [
+            6.0,
+            0.0,
+            0.0
+          ],
+          [
+            7.0,
+            0.0,
+            0.0
+          ],
+          [
+            8.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "length": 8.0
+      },
+      {
+        "points": [
+          [
+            0.5,
+            0.0,
+            2.0
+          ],
+          [
+            1.5,
+            0.0,
+            2.0
+          ],
+          [
+            2.5,
+            0.0,
+            2.0
+          ],
+          [
+            3.5,
+            0.0,
+            2.0
+          ],
+          [
+            4.5,
+            0.0,
+            2.0
+          ],
+          [
+            5.5,
+            0.0,
+            2.0
+          ],
+          [
+            6.5,
+            0.0,
+            2.0
+          ],
+          [
+            7.5,
+            0.0,
+            2.0
+          ]
+        ],
+        "length": 7.0
+      },
+      {
+        "points": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.5,
+            0.0,
+            2.0
+          ],
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.5,
+            0.0,
+            2.0
+          ],
+          [
+            2.0,
+            0.0,
+            0.0
+          ],
+          [
+            2.5,
+            0.0,
+            2.0
+          ],
+          [
+            3.0,
+            0.0,
+            0.0
+          ],
+          [
+            3.5,
+            0.0,
+            2.0
+          ],
+          [
+            4.0,
+            0.0,
+            0.0
+          ],
+          [
+            4.5,
+            0.0,
+            2.0
+          ],
+          [
+            5.0,
+            0.0,
+            0.0
+          ],
+          [
+            5.5,
+            0.0,
+            2.0
+          ],
+          [
+            6.0,
+            0.0,
+            0.0
+          ],
+          [
+            6.5,
+            0.0,
+            2.0
+          ],
+          [
+            7.0,
+            0.0,
+            0.0
+          ],
+          [
+            7.5,
+            0.0,
+            2.0
+          ],
+          [
+            8.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "length": 32.984845004941285
+      }
+    ],
+    "edges": [],
+    "meshes": [
+      {
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.08,
+        "volume": 0.002144660584850633,
+        "bounds": [
+          -0.08,
+          -0.08,
+          -0.08,
+          0.08,
+          0.08,
+          0.08
+        ],
+        "area": 0.0804247719318987,
+        "closed": true,
+        "face_count": 1
+      },
+      {
+        "center": [
+          0.5,
+          0.0,
+          2.0
+        ],
+        "radius": 0.08,
+        "volume": 0.0021446605848506315,
+        "bounds": [
+          0.42,
+          -0.08,
+          1.92,
+          0.58,
+          0.08,
+          2.08
+        ],
+        "area": 0.0804247719318987,
+        "closed": true,
+        "face_count": 1
+      },
+      {
+        "center": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.08,
+        "volume": 0.002144660584850633,
+        "bounds": [
+          0.92,
+          -0.08,
+          -0.08,
+          1.08,
+          0.08,
+          0.08
+        ],
+        "area": 0.0804247719318987,
+        "closed": true,
+        "face_count": 1
+      },
+      {
+        "center": [
+          1.5,
+          0.0,
+          2.0
+        ],
+        "radius": 0.08,
+        "volume": 0.002144660584850632,
+        "bounds": [
+          1.42,
+          -0.08,
+          1.92,
+          1.58,
+          0.08,
+          2.08
+        ],
+        "area": 0.0804247719318987,
+        "closed": true,
+        "face_count": 1
+      },
+      {
+        "center": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.08,
+        "volume": 0.002144660584850633,
+        "bounds": [
+          1.92,
+          -0.08,
+          -0.08,
+          2.08,
+          0.08,
+          0.08
+        ],
+        "area": 0.0804247719318987,
+        "closed": true,
+        "face_count": 1
+      },
+      {
+        "center": [
+          2.5,
+          0.0,
+          2.0
+        ],
+        "radius": 0.08,
+        "volume": 0.002144660584850632,
+        "bounds": [
+          2.42,
+          -0.08,
+          1.92,
+          2.58,
+          0.08,
+          2.08
+        ],
+        "area": 0.0804247719318987,
+        "closed": true,
+        "face_count": 1
+      },
+      {
+        "center": [
+          3.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.08,
+        "volume": 0.0021446605848506324,
+        "bounds": [
+          2.92,
+          -0.08,
+          -0.08,
+          3.08,
+          0.08,
+          0.08
+        ],
+        "area": 0.0804247719318987,
+        "closed": true,
+        "face_count": 1
+      },
+      {
+        "center": [
+          3.5,
+          0.0,
+          2.0
+        ],
+        "radius": 0.08,
+        "volume": 0.002144660584850632,
+        "bounds": [
+          3.42,
+          -0.08,
+          1.92,
+          3.58,
+          0.08,
+          2.08
+        ],
+        "area": 0.0804247719318987,
+        "closed": true,
+        "face_count": 1
+      },
+      {
+        "center": [
+          4.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.08,
+        "volume": 0.002144660584850633,
+        "bounds": [
+          3.92,
+          -0.08,
+          -0.08,
+          4.08,
+          0.08,
+          0.08
+        ],
+        "area": 0.0804247719318987,
+        "closed": true,
+        "face_count": 1
+      },
+      {
+        "center": [
+          4.5,
+          0.0,
+          2.0
+        ],
+        "radius": 0.08,
+        "volume": 0.002144660584850631,
+        "bounds": [
+          4.42,
+          -0.08,
+          1.92,
+          4.58,
+          0.08,
+          2.08
+        ],
+        "area": 0.0804247719318987,
+        "closed": true,
+        "face_count": 1
+      },
+      {
+        "center": [
+          5.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.08,
+        "volume": 0.0021446605848506324,
+        "bounds": [
+          4.92,
+          -0.08,
+          -0.08,
+          5.08,
+          0.08,
+          0.08
+        ],
+        "area": 0.0804247719318987,
+        "closed": true,
+        "face_count": 1
+      },
+      {
+        "center": [
+          5.5,
+          0.0,
+          2.0
+        ],
+        "radius": 0.08,
+        "volume": 0.002144660584850631,
+        "bounds": [
+          5.42,
+          -0.08,
+          1.92,
+          5.58,
+          0.08,
+          2.08
+        ],
+        "area": 0.0804247719318987,
+        "closed": true,
+        "face_count": 1
+      },
+      {
+        "center": [
+          6.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.08,
+        "volume": 0.0021446605848506324,
+        "bounds": [
+          5.92,
+          -0.08,
+          -0.08,
+          6.08,
+          0.08,
+          0.08
+        ],
+        "area": 0.0804247719318987,
+        "closed": true,
+        "face_count": 1
+      },
+      {
+        "center": [
+          6.5,
+          0.0,
+          2.0
+        ],
+        "radius": 0.08,
+        "volume": 0.002144660584850631,
+        "bounds": [
+          6.42,
+          -0.08,
+          1.92,
+          6.58,
+          0.08,
+          2.08
+        ],
+        "area": 0.0804247719318987,
+        "closed": true,
+        "face_count": 1
+      },
+      {
+        "center": [
+          7.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.08,
+        "volume": 0.0021446605848506324,
+        "bounds": [
+          6.92,
+          -0.08,
+          -0.08,
+          7.08,
+          0.08,
+          0.08
+        ],
+        "area": 0.0804247719318987,
+        "closed": true,
+        "face_count": 1
+      },
+      {
+        "center": [
+          7.5,
+          0.0,
+          2.0
+        ],
+        "radius": 0.08,
+        "volume": 0.002144660584850631,
+        "bounds": [
+          7.42,
+          -0.08,
+          1.92,
+          7.58,
+          0.08,
+          2.08
+        ],
+        "area": 0.0804247719318987,
+        "closed": true,
+        "face_count": 1
+      },
+      {
+        "center": [
+          8.0,
+          0.0,
+          0.0
+        ],
+        "radius": 0.08,
+        "volume": 0.0021446605848506307,
+        "bounds": [
+          7.92,
+          -0.08,
+          -0.08,
+          8.08,
+          0.08,
+          0.08
+        ],
+        "area": 0.0804247719318987,
+        "closed": true,
+        "face_count": 1
+      }
+    ],
+    "helper": "User Library/B2SimpleTruss/library/Truss.mt",
+    "helper_source": "MT Truss {\n  descriptor { version \"0.11\"; usage Template; }\n  naturalLanguage { summary \"Reusable MT truss. Divide a baseline by twice the run count; lift odd points; weave bottom/top points; construct three native polylines and native joint spheres.\"; }\n  methodSignature {\n    value Integer runCount source configuration.runCount;\n    value Length length source configuration.length;\n    value Length height source configuration.height;\n    value Length jointRadius source configuration.jointRadius;\n    value Length originX source configuration.originX;\n    value Length originY source configuration.originY;\n    value Length originZ source configuration.originZ;\n    output List<Curve> beams source geometry.beams;\n    output List<Solid> joints source geometry.joints;\n    output List<Point> jointCenters source geometry.webPoints;\n  }\n  configuration {\n    parameter Integer runCount domain [2,64] default 8;\n    parameter Length length domain [0.001 m,1000 m] default 8 m;\n    parameter Length height domain [0.001 m,1000 m] default 2 m;\n    parameter Length jointRadius domain [0.000001 m,10 m] default 0.08 m;\n    parameter Length originX default 0 m;\n    parameter Length originY default 0 m;\n    parameter Length originZ default 0 m;\n  }\n  collections {\n    let Integer divisions = inputs.runCount * 2;\n  }\n  geometry {\n    frame CoordinateFrame localFrame { translation [0 m,0 m,0 m]; rotation [0,0,0,1]; scale [1,1,1]; }\n    module Geometry.Points.PointXYZ start { x = inputs.originX; y = inputs.originY; z = inputs.originZ; };\n    module Geometry.Points.PointXYZ end { x = inputs.originX + inputs.length; y = inputs.originY; z = inputs.originZ; };\n    module Geometry.Curves.TwoPointLine baseline { startPoint = geometry.start.point; endPoint = geometry.end.point; };\n    module Geometry.Curves.DivideLine divided { baseline = geometry.baseline.line; divisions = collections.divisions; };\n\n    let List<Point> bottomPoints = [];\n    let List<Point> topPoints = [];\n    let List<Point> webPoints = [];\n    for each run in range(inputs.runCount) {\n      // Even stations stay on the baseline; odd stations move by the height.\n      let Point bottom = geometry.divided.points[run * 2];\n      module Geometry.Points.PointOffset top {\n        referencePoint = geometry.divided.points[run * 2 + 1]; dx = 0 m; dy = 0 m; dz = inputs.height;\n      };\n      append bottom to bottomPoints;\n      append top.point to topPoints;\n      // Interleave the corresponding lower and upper station for the web.\n      append bottom to webPoints;\n      append top.point to webPoints;\n    }\n    append geometry.divided.points[collections.divisions] to bottomPoints;\n    append geometry.divided.points[collections.divisions] to webPoints;\n\n    module Geometry.Curves.Polyline bottomBeam { points = geometry.bottomPoints; };\n    module Geometry.Curves.Polyline topBeam { points = geometry.topPoints; };\n    module Geometry.Curves.Polyline webBeam { points = geometry.webPoints; };\n    let List<Curve> beams = [geometry.bottomBeam.curve,geometry.topBeam.curve,geometry.webBeam.curve];\n\n    let List<Solid> joints = [];\n    for each center in geometry.webPoints {\n      module Geometry.Solids.Sphere joint { center = center; radius = inputs.jointRadius; };\n      append joint.solid to joints;\n    }\n  }\n}\n",
+    "helper_sha256": "dca230f64ab2686e250c0d4d6b43ca00bb62b09972f85ea1a86ac3ad015a2457",
+    "helper_visible_nodes": 23,
+    "helper_authored_calls": 9
+  },
+  "Wall": {
+    "source_path": "User Library/old/StraightWallSolid/StraightWallSolid.mt",
+    "curves": [
+      {
+        "points": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            5.0,
+            0.0,
+            0.0
+          ],
+          [
+            5.0,
+            0.27,
+            0.0
+          ],
+          [
+            0.0,
+            0.27,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "length": null
+      }
+    ],
+    "edges": [
+      [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          5.0,
+          0.0,
+          0.0
+        ]
+      ],
+      [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          5.0,
+          0.0,
+          0.0
+        ]
+      ],
+      [
+        [
+          0.0,
+          0.0,
+          2.0
+        ],
+        [
+          5.0,
+          0.0,
+          2.0
+        ]
+      ],
+      [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          2.0
+        ]
+      ],
+      [
+        [
+          5.0,
+          0.0,
+          0.0
+        ],
+        [
+          5.0,
+          0.27,
+          0.0
+        ]
+      ],
+      [
+        [
+          5.0,
+          0.0,
+          2.0
+        ],
+        [
+          5.0,
+          0.27,
+          2.0
+        ]
+      ],
+      [
+        [
+          5.0,
+          0.0,
+          0.0
+        ],
+        [
+          5.0,
+          0.0,
+          2.0
+        ]
+      ],
+      [
+        [
+          5.0,
+          0.27,
+          0.0
+        ],
+        [
+          0.0,
+          0.27,
+          0.0
+        ]
+      ],
+      [
+        [
+          5.0,
+          0.27,
+          2.0
+        ],
+        [
+          0.0,
+          0.27,
+          2.0
+        ]
+      ],
+      [
+        [
+          5.0,
+          0.27,
+          0.0
+        ],
+        [
+          5.0,
+          0.27,
+          2.0
+        ]
+      ],
+      [
+        [
+          0.0,
+          0.27,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      [
+        [
+          0.0,
+          0.27,
+          2.0
+        ],
+        [
+          0.0,
+          0.0,
+          2.0
+        ]
+      ],
+      [
+        [
+          0.0,
+          0.27,
+          0.0
+        ],
+        [
+          0.0,
+          0.27,
+          2.0
+        ]
+      ]
+    ],
+    "meshes": [
+      {
+        "center": null,
+        "radius": null,
+        "volume": 2.7,
+        "bounds": [
+          0.0,
+          0.0,
+          0.0,
+          5.0,
+          0.27,
+          2.0
+        ],
+        "area": 23.78,
+        "closed": true,
+        "face_count": 6
+      }
+    ],
+    "helper": "User Library/old/StraightWallSolid/library/Wall.mt",
+    "helper_source": "MT Wall {\n  descriptor { version \"0.10\"; usage Template; }\n  naturalLanguage { summary \"MT composition of footprint extrusion, independently controlled reference axis and explicit ordered skeleton connectivity.\"; }\n  methodSignature {\n    value Length length source configuration.length;\n    value Length thickness source configuration.thickness;\n    value Length height source configuration.height;\n    value Length profileCenterX source configuration.profileCenterX;\n    value Length profileCenterY source configuration.profileCenterY;\n    value Length axisLength source configuration.axisLength;\n    output Solid solid source geometry.body.solid;\n    output Line axis source geometry.axis.line;\n    output List<Line> skeleton source geometry.skeleton;\n    output ClosedProfile footprint source geometry.footprint.profile;\n  }\n  configuration {\n    parameter Length length domain [0.001 m,1000 m] default 5 m;\n    parameter Length thickness domain [0.001 m,1000 m] default 0.27 m;\n    parameter Length height domain [0.001 m,1000 m] default 2 m;\n    parameter Length profileCenterX default 2.5 m;\n    parameter Length profileCenterY default 0.135 m;\n    parameter Length axisLength domain [0.001 m,1000 m] default 5 m;\n  }\n  geometry {\n    frame CoordinateFrame localFrame { translation [0 m,0 m,0 m]; rotation [0,0,0,1]; scale [1,1,1]; }\n    module old.StraightWallSolid.library.Footprint footprint {\n      length = inputs.length; thickness = inputs.thickness;\n      profileCenterX = inputs.profileCenterX; profileCenterY = inputs.profileCenterY;\n    };\n    module Geometry.Solids.ExtrudeClosedProfile body {\n      profile = geometry.footprint.profile; plane = geometry.footprint.plane; distance = inputs.height;\n    };\n    let List<Point> bottomCorners = geometry.footprint.corners;\n    let List<Point> topCorners = [];\n    for each corner in geometry.footprint.corners {\n      module Geometry.Points.PointOffset top { referencePoint = corner; dx = 0 m; dy = 0 m; dz = inputs.height; };\n      append top.point to topCorners;\n    }\n    // Reuse the first corner to close each ordered four-edge loop explicitly.\n    append bottomCorners[0] to bottomCorners;\n    append topCorners[0] to topCorners;\n    let List<Line> skeleton = [];\n    for each index in range(4) {\n      module Geometry.Curves.TwoPointLine bottom { startPoint = geometry.bottomCorners[index]; endPoint = geometry.bottomCorners[index + 1]; };\n      module Geometry.Curves.TwoPointLine top { startPoint = geometry.topCorners[index]; endPoint = geometry.topCorners[index + 1]; };\n      module Geometry.Curves.TwoPointLine vertical { startPoint = geometry.bottomCorners[index]; endPoint = geometry.topCorners[index]; };\n      append bottom.line to skeleton;\n      append top.line to skeleton;\n      append vertical.line to skeleton;\n    }\n    module Geometry.Points.PointXYZ axisStart { x = 0 m; y = 0 m; z = 0 m; };\n    module Geometry.Points.PointXYZ axisEnd { x = inputs.axisLength; y = 0 m; z = 0 m; };\n    module Geometry.Curves.TwoPointLine axis { startPoint = geometry.axisStart.point; endPoint = geometry.axisEnd.point; };\n  }\n}\n",
+    "helper_sha256": "4739bf333b0890d3fcd49cd5a8e341302fae7bcf50487f4656e5d98da2f5e939",
+    "helper_visible_nodes": 17,
+    "helper_authored_calls": 9
+  }
+}

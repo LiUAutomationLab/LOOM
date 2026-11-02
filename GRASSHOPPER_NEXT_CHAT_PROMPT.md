@@ -1,5 +1,44 @@
 # Prompt for the next MT Studio chat
 
+Latest application delivery: [SaddleRoof space-frame and diagrid demonstrations](SADDLE_ROOF_IMPLEMENTATION.md).
+Two User MTs and 13 reusable Standard MTs generate native bilinear saddles,
+explicit MT space-frame/diagrid topology, flat-capped solid circular members and
+columns to ground. New Python geometry is a generic Cylinder primitive only.
+SaddleRoof is a demonstration project, not B6; the B1–B5 reference acceptance
+sequence remains unchanged. General ribs/offsets, rounded caps, fused joints and
+trimming remain unsupported. Temporary browser parameter/layout edits were undone.
+
+Immediate priority: [B2 numerical reference acceptance](B2_REFERENCE_ACCEPTANCE.md).
+Read `tests/benchmarks/reference/b2/acceptance.json` and `cases.json`.
+The three MT cases pass local native/arithmetic checks; no actual GH capture
+exists because the user confirmed Rhino is unavailable. A pinned official
+definition and portable host capture package are under `output/grasshopper-reference`.
+The Rhino adapter is prepared but unexecuted. Do not substitute MT or analytic
+data for a GH capture, or advance B3 reference acceptance until B2 actually passes.
+Then follow B3 → B4 → B5. Keep B1 smooth loft separate.
+
+2026-10-30: [active B1–B5 migration audit](ACTIVE_BENCHMARK_MIGRATION.md).
+All 11 active MTs, including examples and library helpers, now use explicit
+signatures/configuration and direct module calls in one algorithm. Six remaining
+legacy files were migrated. Typed nested loft calls use the existing native
+backend, and KG resolution follows B3's explicit B2 Truss dependency.
+
+Current delivery: B1–B5 are the active benchmark set. Previous User projects are
+under `model_library/User Library/old`. See [selective updates, archive and the
+latest Standard Library audit](SELECTIVE_UPDATES_AND_ARCHIVE.md). Older scope
+and implementation notes below are historical where they differ.
+
+
+Current handoff (2026-10-29): read `MT_DIRECT_MODULES_AND_PERFORMANCE.md` first, then `B3_B5_IMPLEMENTATION.md`. B3–B5 now have
+independent projects, 15 new Standard Library MTs, nested typed ports, native
+faces/interpolation/bilinear sampling, and a KG Algorithm visibility correction.
+The user authorized these later priorities; the original B1-only sequence below
+is historical. Preserve the single-algorithm architecture and original MT models.
+Review the new source/Node/3D workflows and remaining regression failures before
+expanding capability. ThreeSectionWingLoft remains paused. Do not publish or bypass
+the earlier publishing rejection.
+
+
 Work in `C:\Users\mehta77\Downloads\cadagent_mt_only` on the local branch
 `codex/grasshopper-benchmarks`. Read `GRASSHOPPER_BENCHMARK_ROADMAP.md`, then
 inspect the current code and representative MT files. The goal is
@@ -13,7 +52,7 @@ Do a genuine end-to-end pipeline audit. Do not rely on README claims, prior
 chat summaries, or the roadmap alone. Follow data through actual functions,
 API handlers, UI state, and tests. Start by checking `git status`, the current
 branch, and any uncommitted user changes. Read the relevant code, then trace
-at least two real examples: `User Library/ConceptAircraft/ConceptAircraft.mt`
+at least two real examples: `User Library/old/ConceptAircraft/ConceptAircraft.mt`
 with its Wing and Fuselage templates, and a smaller executable example such
 as `DescriptorReview/RibFrameRectangles.mt` or `StraightWall.mt`.
 

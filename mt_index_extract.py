@@ -71,7 +71,12 @@ class Extractor:
         elif key == 'state':
             row['resolution_state'] = value.strip()
         node = expression(value)
-        if node and node['kind'] == 'list':
+        if node and node['kind'] == 'record':
+            from mt_collection_components import expression_source
+            symbol = self.add(parent + '.' + key, 'BindingRecord', parent, expression_text=value)
+            for name, item in node['fields'].items():
+                self.field(symbol, name, expression_source(item))
+        elif node and node['kind'] == 'list':
             # Coordinates and sampled profiles are stored component by component.
             def flatten(item, suffix):
                 if item['kind'] == 'list':
@@ -87,14 +92,54 @@ class Extractor:
             self.add(parent + '.' + key, 'Field', parent, value_number=number, value_text=text,
                      unit=unit, expression_text=value)
         self.bind(parent, key, value, 'Membership' if key == 'members' else 'Property')
+        if node and node['kind']=='call' and node['name']=='bind' and len(node['arguments'])==2 and node['arguments'][0]['kind']=='ref':
+            from mt_collection_components import expression_source
+            symbol=self.add(parent+'.'+key+'.callable','BoundMethod',parent,
+                            construction_name='.'.join(node['arguments'][0]['path']),source_text=value)
+            self.bind(symbol,'context',expression_source(node['arguments'][1]),'BoundContext')
 
     def walk(self, body, parent, section):
-        for raw in statements(body):
+        parts=statements(body)
+        # Declarations can be below their bindings. Register only their symbols
+        # here; the normal walk retains source text and extracts bindings once.
+        for raw in parts:
+            code=_without_comments(raw).strip()
+            candidates=statements(code[code.find('{')+1:code.rfind('}')]) if re.match(r'components\s*\{',code) else [code]
+            for candidate in candidates:
+                match=re.match(r'\s*module\s+([\w.]+(?:\s*<[^;{}]+>)?)\s+(\w+)',candidate)
+                if match:
+                    prefix=parent if self.elements.get(parent,{}).get('kind') in {'Loop','ConditionalBranch'} else section
+                    self.add(prefix+'.'+match[2],'Module',parent,construction_name=re.sub(r'\s+','',match[1]))
+        for raw in parts:
             text = _without_comments(raw).strip().rstrip(';').strip()
             if not text: continue
-            parameter = re.match(r'(parameter|derived)\s+(\w+)\s+(\w+)(.*)', text, re.S)
+            if re.match(r'if\b',text):
+                parser=Parser(raw);parser.in_algorithm=section=='algorithm'
+                conditional=parser.body_statement()
+                symbol=self.add(parent+'.'+conditional['id']+'.'+str(len(self.elements)),'Conditional',parent,source_text=raw)
+                from mt_collection_components import expression_source
+                self.bind(symbol,'condition',expression_source(conditional['condition']),'ConditionalTest')
+                for branch in ['then','else']:
+                    target=self.add(symbol+'.'+branch,'ConditionalBranch',symbol)
+                    self.walk('\n'.join(raw[slice(*s['span'])] for s in conditional[branch]),target,section)
+                continue
+            loop=re.fullmatch(r'for\s+each\s+(\w+)\s+in\s+(.+?)\s*\{(.*)\}',text,re.S)
+            if loop:
+                prefix=parent if self.elements.get(parent,{}).get('kind') in {'Loop','ConditionalBranch'} else section
+                symbol=self.add(prefix+'.each_'+loop[1],'Loop',parent,expression_text=loop[2],source_text=raw)
+                self.add(symbol+'.'+loop[1],'LoopVariable',symbol)
+                self.bind(symbol,'sequence',loop[2],'OrderedIteration')
+                self.walk(loop[3],symbol,section)
+                continue
+            append=re.fullmatch(r'append\s+(.+?)\s+to\s+([\w.]+)',text,re.S)
+            if append:
+                symbol=self.add(parent+'.append.'+str(len(self.elements)),'Append',parent,expression_text=append[1],source_text=raw)
+                self.bind(symbol,'list',append[2],'AppendTarget');self.bind(symbol,'value',append[1],'OrderedAppend')
+                continue
+            parameter = re.match(r'(parameter|derived)\s+(\w+(?:\s*<[^;]+?>)?)\s+(\w+)(.*)', text, re.S)
             if parameter:
                 role, typ, name, tail = parameter.groups()
+                typ = re.sub(r'\s+','',typ)
                 symbol = 'configuration.' + name
                 row = self.elements[self.add(symbol, 'Parameter', mt_type=typ,
                                               optional=int(role == 'derived'), source_text=raw)]
@@ -110,11 +155,16 @@ class Extractor:
                 if default:
                     number, value, unit = scalar(default[1])
                     row.update(value_number=number, value_text=value, unit=unit or row['unit'], expression_text=default[1])
+                    if typ.startswith('Method<'):
+                        node=expression(default[1])
+                        if node and node['kind']=='ref': row['construction_name']='.'.join(node['path'])
                 continue
-            declaration = re.match(r'(object|frame|interface|module)\s+([\w.]+)\s+([\w.]+)\s*(.*)', text, re.S)
+            declaration = re.match(r'(object|frame|interface|module)\s+([\w.]+(?:\s*<[^;{}]+>)?)\s+([\w.]+)\s*(.*)', text, re.S)
             if declaration:
                 kind, typ, name, tail = declaration.groups()
-                symbol = section + '.' + name
+                typ = re.sub(r'\s+','',typ)
+                prefix=parent if self.elements.get(parent,{}).get('kind') in {'Loop','ConditionalBranch'} else section
+                symbol = prefix + '.' + name
                 mapping = {'object': 'GeometryObject', 'frame': 'Frame', 'interface': 'Interface', 'module': 'Module'}
                 self.add(symbol, mapping[kind], parent, mt_type=None if kind == 'module' else typ,
                          construction_name=typ if kind == 'module' else None, source_text=raw)
@@ -168,7 +218,13 @@ class Extractor:
             block = re.match(r'(\w+)\s*\{(.*)\}', text, re.S)
             if block:
                 name, inner = block.groups()
-                if name in {'constraints', 'relationships', 'connections', 'relations', 'bindings', 'arguments', 'conventions', 'requires'}:
+                if name in {'components','expressions'} and section=='algorithm':
+                    self.walk(inner,parent,section)
+                elif name == 'compute':
+                    self.elements['@class']['operation_name'] = 'mtCompute'
+                    symbol = self.add('geometry.compute', 'Computation', operation_name='mtCompute', source_text=raw)
+                    self.walk(inner, symbol, 'geometry')
+                elif name in {'constraints', 'relationships', 'connections', 'relations', 'bindings', 'arguments', 'conventions', 'requires'}:
                     self.walk(inner, parent, name)
                 elif name in {'aliases', 'concepts'}:
                     for i, statement in enumerate(statements(inner)):
@@ -178,19 +234,51 @@ class Extractor:
                 else:
                     self.add(f'{parent}.{name}', 'Metadata', parent, source_text=raw, expression_text=inner)
                 continue
+            let = re.fullmatch(r'let\s+([\w.]+(?:\s*<[^;=]+>)?)\s+(\w+)\s*=\s*(.+)', text, re.S)
+            if let:
+                typ, name, rhs = let.groups()
+                prefix=parent if self.elements.get(parent,{}).get('kind') in {'Loop','ConditionalBranch'} else section
+                symbol = self.add(prefix + '.' + name, 'ComputedValue', parent, mt_type=typ, expression_text=rhs, source_text=raw)
+                self.bind(symbol, 'expression', rhs, 'Computation')
+                node = expression(rhs)
+                if node and node['kind'] == 'comprehension':
+                    from mt_collection_components import expression_source
+                    self.add(symbol + '.' + node['variable'], 'MapVariable', symbol)
+                    self.bind(symbol, 'sequence', expression_source(node['sequence']), 'OrderedProjection')
+                continue
+            mapped = re.fullmatch(r'map\s+([\w.]+)\s+(\w+)\s+over\s+(.+?)\s+as\s+(\w+)\s*\{(.*)\}', text, re.S)
+            if mapped:
+                cls, name, sequence, variable, body = mapped.groups()
+                symbol = self.add(section + '.' + name, 'MappedModule', parent, construction_name=cls, source_text=raw)
+                self.bind(symbol, 'sequence', sequence, 'OrderedMap')
+                self.add(symbol + '.' + variable, 'MapVariable', symbol)
+                self.walk(body, symbol, section)
+                continue
+            check = re.fullmatch(r'check\s+(.+)', text, re.S)
+            if check:
+                symbol = self.add(f'{parent}.check.{len(self.elements)}', 'Constraint', parent, expression_text=check[1], source_text=raw)
+                self.bind(symbol, 'condition', check[1], 'Dependency')
+                continue
             assignment = re.match(r'([\w.\[\]]+)\s*=\s*(.+)', text, re.S)
             if assignment:
                 lhs, rhs = assignment.groups()
                 if '.' in lhs:
                     target, slot = lhs.rsplit('.', 1)
                     target = target.replace('geometryObjects.', 'geometry.', 1)
-                    if not target.startswith(('geometry.', 'configuration.', 'engineering.')):
-                        target = ('engineering.' if 'engineering.'+target in self.elements else 'geometry.') + target
+                    if not target.startswith(('geometry.', 'collections.', 'components.', 'expressions.', 'algorithm.', 'declarations.', 'contract.', 'configuration.', 'engineering.')):
+                        if section=='algorithm':
+                            candidates=[parent+'.'+target,'algorithm.'+target,'components.'+target]
+                            target=next((name for name in candidates if name in self.elements),'algorithm.'+target)
+                        else:target = ('components.' if section=='expressions' else 'engineering.' if 'engineering.'+target in self.elements else 'geometry.') + target
                 else:
                     target, slot = parent, lhs
                     if section=='relations' and 'configuration.'+lhs in self.elements:
                         target,slot='configuration.'+lhs,'expression'
-                self.bind(target, slot, rhs, 'Membership' if slot == 'members' else 'Assignment')
+                node = expression(rhs)
+                if node and (node['kind'] == 'record' or node['kind']=='call' and node['name']=='bind') and target in self.elements:
+                    self.field(target, slot, rhs)
+                else:
+                    self.bind(target, slot, rhs, 'Membership' if slot == 'members' else 'Assignment')
                 continue
             constraint = re.match(r'(positive|zero)\s+(.+)', text, re.S)
             if constraint or section == 'constraints':
@@ -222,6 +310,15 @@ class Extractor:
                 if section != 'requires': self.diagnostics.append('Unmodeled declaration: ' + text[:100])
 
     def extract(self):
+        method = next(iter(self.record.get('methods', [])), {})
+        if method.get('operation') in {'mtCompute', 'compositePointLine'}:
+            self.elements['@class']['operation_name'] = method['operation']
+        if method.get('mt_body') and not method.get('composite'):
+            for scope in method.get('execution_sections', ['geometry']):
+                if scope=='components':continue  # Declarations are not an executable body.
+                block=next((b for b in sections(self.source) if b['name']==scope),None)
+                self.add(scope + '.body', 'Computation', operation_name='mtCompute',
+                         source_text=block['body'] if block else None)
         for block in sections(self.source):
             if block['name'] == 'methodSignature': continue
             self.walk(block['body'], '@class', block['name'])
@@ -230,7 +327,7 @@ class Extractor:
             for direction, ports in [('Input', signature['geometry_inputs']), ('ValueInput', signature['value_inputs']), ('Output', signature.get('outputs', [signature['output']]))]:
                 for port in ports:
                     duplicate = direction == 'Output' and any(row['name'] == port['name'] for row in [*signature['geometry_inputs'], *signature['value_inputs']])
-                    path = self.add('methodSignature.' + ('output.' if duplicate else '') + port['name'], 'Port', mt_type=port['type'], direction=direction,
+                    path = self.add('methodSignature.' + ('output.' if duplicate else '') + port['name'], 'Port', mt_type=port['type'], direction='StaticInput' if port.get('static') else direction,
                                     optional=int(port.get('optional', False)), cardinality_min=port.get('minimum'),
                                     cardinality_max=port.get('maximum'), unbounded=int('maximum' in port and port['maximum'] is None))
                     if port.get('source'):

@@ -1,0 +1,583 @@
+{
+  "evidence_kind": "STATIC_GH_ARCHIVE_METADATA_ONLY",
+  "executed": false,
+  "definition_url": "https://developer.rhino3d.com/guides/grasshopper/gh-algorithms-and-data-structures/data-structures/Tutorial-2-5-3-Simple-truss.gh",
+  "definition_sha256": "8ae74f32a97bb1523476f6bf4581eaba8cb54b9b31617a6229b67a52b192b7e5",
+  "objects": [
+    {
+      "archive_index": 0,
+      "Name": "Group",
+      "NickName": "Number of runs",
+      "instance_ids": [
+        "b5b6e0bc-68e6-41b3-88d7-b3c84ce42f0c"
+      ],
+      "group_members": [
+        "471d8966-674a-452c-a11a-15a1c27b1d23"
+      ]
+    },
+    {
+      "archive_index": 1,
+      "Name": "Panel",
+      "NickName": "",
+      "UserText": "10",
+      "instance_ids": [
+        "471d8966-674a-452c-a11a-15a1c27b1d23"
+      ]
+    },
+    {
+      "archive_index": 2,
+      "Name": "Image Sampler",
+      "NickName": "Image",
+      "instance_ids": [
+        "8e6141cd-da69-45d0-8564-d1fd2a453c7d"
+      ]
+    },
+    {
+      "archive_index": 3,
+      "Name": "Group",
+      "NickName": "Input line",
+      "instance_ids": [
+        "d0b2b303-3953-44b4-bdd3-b6eac409d7e1"
+      ],
+      "group_members": [
+        "41709118-ab81-4a13-9738-7e763e825e6b"
+      ]
+    },
+    {
+      "archive_index": 4,
+      "Name": "Line",
+      "NickName": "Line",
+      "instance_ids": [
+        "41709118-ab81-4a13-9738-7e763e825e6b"
+      ]
+    },
+    {
+      "archive_index": 5,
+      "Name": "Group",
+      "NickName": "Joint radius",
+      "instance_ids": [
+        "d0a763f4-2062-4cd9-95e2-0f30aac06ccf"
+      ],
+      "group_members": [
+        "680b0c81-0c21-40e8-9005-19aee75f1ccf"
+      ]
+    },
+    {
+      "archive_index": 6,
+      "Name": "Panel",
+      "NickName": "",
+      "UserText": "0.5",
+      "instance_ids": [
+        "680b0c81-0c21-40e8-9005-19aee75f1ccf"
+      ]
+    },
+    {
+      "archive_index": 7,
+      "Name": "Group",
+      "NickName": "Height",
+      "instance_ids": [
+        "7788f856-6137-459b-98a6-ef8e76c44ed1"
+      ],
+      "group_members": [
+        "d0c67777-e0f4-40a4-b55c-03d8e91375af"
+      ]
+    },
+    {
+      "archive_index": 8,
+      "Name": "Panel",
+      "NickName": "",
+      "UserText": "7",
+      "instance_ids": [
+        "d0c67777-e0f4-40a4-b55c-03d8e91375af"
+      ]
+    },
+    {
+      "archive_index": 9,
+      "Name": "Group",
+      "NickName": "Divide line to double number of runs",
+      "instance_ids": [
+        "53664894-a9f4-47e2-bf64-7bb039deba4f"
+      ],
+      "group_members": [
+        "19158677-f79d-4bde-9a17-6fe5f9b71685",
+        "e658cb2a-399f-4746-8325-3e331dc426ea",
+        "8aa6433a-793a-4a63-a55d-8a7a38ecb3e2"
+      ]
+    },
+    {
+      "archive_index": 10,
+      "Name": "Group",
+      "NickName": "Top points",
+      "instance_ids": [
+        "1ae65280-4011-4a2c-8224-2d97cd50f6de"
+      ],
+      "group_members": [
+        "73bc6549-1300-4523-9ee4-2f624cda312a",
+        "418bac60-3ae1-4cb2-a220-49a18409ffd6",
+        "c1fec21e-45f9-4a8a-90e8-bfa72f877aa4",
+        "de7f40f2-ca53-4367-be3c-c146bc205441",
+        "08a30310-51f8-4fc6-b8f4-13c0d2d7f574",
+        "37d1c567-02f3-4d51-8068-92b00b9bd2d6"
+      ]
+    },
+    {
+      "archive_index": 11,
+      "Name": "Group",
+      "NickName": "Number of runs",
+      "instance_ids": [
+        "b148f505-49a1-48fd-8186-084ed3477b0a"
+      ],
+      "group_members": [
+        "f8046cbc-33b3-45a7-949a-e01204a56d19"
+      ]
+    },
+    {
+      "archive_index": 12,
+      "Name": "Group",
+      "NickName": "Input line",
+      "instance_ids": [
+        "2776e623-2b92-4b87-a050-d9a07a65ef94"
+      ],
+      "group_members": [
+        "c4a5c7d1-06c1-407f-b0f6-c07ad18b482c"
+      ]
+    },
+    {
+      "archive_index": 13,
+      "Name": "Line",
+      "NickName": "Line",
+      "instance_ids": [
+        "c4a5c7d1-06c1-407f-b0f6-c07ad18b482c"
+      ]
+    },
+    {
+      "archive_index": 14,
+      "Name": "Panel",
+      "NickName": "",
+      "UserText": "10",
+      "instance_ids": [
+        "f8046cbc-33b3-45a7-949a-e01204a56d19"
+      ]
+    },
+    {
+      "archive_index": 15,
+      "Name": "Divide Curve",
+      "NickName": "Divide",
+      "instance_ids": [
+        "19158677-f79d-4bde-9a17-6fe5f9b71685",
+        "84c198de-5ced-4c6e-9edd-a8100e91250c",
+        "f8b91c59-cf6c-428e-95c6-af3a843220ec",
+        "1110fed7-c50d-4afe-b760-aea829b096a8",
+        "4c47df02-5ea2-4429-a65d-8c89461ace70",
+        "1f083c90-3b7e-4fd5-9107-d0d51dc93e93",
+        "cca8f2fc-956c-48ed-8535-b3785026d72d"
+      ],
+      "source_parameter_ids": [
+        "c4a5c7d1-06c1-407f-b0f6-c07ad18b482c",
+        "4b0fc328-5820-4789-87c7-127eadf33895"
+      ]
+    },
+    {
+      "archive_index": 16,
+      "Name": "Multiplication",
+      "NickName": "A\u00d7B",
+      "instance_ids": [
+        "e658cb2a-399f-4746-8325-3e331dc426ea",
+        "4916a26b-6c1c-444d-933a-5d16c5d3af2a",
+        "c5c0eb08-2295-4d72-8032-96213d1f503a",
+        "4b0fc328-5820-4789-87c7-127eadf33895"
+      ],
+      "source_parameter_ids": [
+        "f8046cbc-33b3-45a7-949a-e01204a56d19",
+        "8aa6433a-793a-4a63-a55d-8a7a38ecb3e2"
+      ]
+    },
+    {
+      "archive_index": 17,
+      "Name": "Panel",
+      "NickName": "",
+      "UserText": "2",
+      "instance_ids": [
+        "8aa6433a-793a-4a63-a55d-8a7a38ecb3e2"
+      ]
+    },
+    {
+      "archive_index": 18,
+      "Name": "Cull Pattern",
+      "NickName": "Cull",
+      "instance_ids": [
+        "73bc6549-1300-4523-9ee4-2f624cda312a",
+        "9aed0789-8e36-4486-b37a-32d6f73771f2",
+        "154be91d-a33b-48e8-b732-a0d06672076e",
+        "d1cf0c38-1b65-43c6-8fa8-4c8ae5f0ef27"
+      ],
+      "source_parameter_ids": [
+        "37d1c567-02f3-4d51-8068-92b00b9bd2d6",
+        "de7f40f2-ca53-4367-be3c-c146bc205441"
+      ]
+    },
+    {
+      "archive_index": 19,
+      "Name": "Move",
+      "NickName": "Move",
+      "instance_ids": [
+        "418bac60-3ae1-4cb2-a220-49a18409ffd6",
+        "777a2071-7def-4476-931b-ada8abaeafca",
+        "851302bb-63ff-4f69-bbe7-fe571dc3eb07",
+        "20d4a76f-7798-4c6a-bdbc-ccecace80afd",
+        "64b6b68e-fb7b-4594-8c9a-41fd7c4cbba3"
+      ],
+      "source_parameter_ids": [
+        "d1cf0c38-1b65-43c6-8fa8-4c8ae5f0ef27",
+        "3ecbd3fe-85e7-4b00-84e6-f02263e0148f"
+      ]
+    },
+    {
+      "archive_index": 20,
+      "Name": "Group",
+      "NickName": "Height",
+      "instance_ids": [
+        "60a6606f-d706-4a41-aaeb-b523453fda03"
+      ],
+      "group_members": [
+        "a9196e94-44d3-45f2-b4b9-df743a919ffa"
+      ]
+    },
+    {
+      "archive_index": 21,
+      "Name": "Panel",
+      "NickName": "",
+      "UserText": "7",
+      "instance_ids": [
+        "a9196e94-44d3-45f2-b4b9-df743a919ffa"
+      ]
+    },
+    {
+      "archive_index": 22,
+      "Name": "Unit Z",
+      "NickName": "Z",
+      "instance_ids": [
+        "c1fec21e-45f9-4a8a-90e8-bfa72f877aa4",
+        "b438224b-9752-4720-becf-6f1d9ccf79e1",
+        "3ecbd3fe-85e7-4b00-84e6-f02263e0148f"
+      ],
+      "source_parameter_ids": [
+        "08a30310-51f8-4fc6-b8f4-13c0d2d7f574"
+      ]
+    },
+    {
+      "archive_index": 23,
+      "Name": "Panel",
+      "NickName": "",
+      "UserText": "False\r\nTrue",
+      "instance_ids": [
+        "de7f40f2-ca53-4367-be3c-c146bc205441"
+      ]
+    },
+    {
+      "archive_index": 24,
+      "Name": "Relay",
+      "NickName": "Height",
+      "instance_ids": [
+        "08a30310-51f8-4fc6-b8f4-13c0d2d7f574"
+      ],
+      "source_parameter_ids": [
+        "a9196e94-44d3-45f2-b4b9-df743a919ffa"
+      ]
+    },
+    {
+      "archive_index": 25,
+      "Name": "Relay",
+      "NickName": "Divide points",
+      "instance_ids": [
+        "37d1c567-02f3-4d51-8068-92b00b9bd2d6"
+      ],
+      "source_parameter_ids": [
+        "4c47df02-5ea2-4429-a65d-8c89461ace70"
+      ]
+    },
+    {
+      "archive_index": 26,
+      "Name": "Group",
+      "NickName": "Bottom points",
+      "instance_ids": [
+        "5751f40b-dfbe-4589-aa21-f12fc53ec4fa"
+      ],
+      "group_members": [
+        "0a362eb7-9069-495f-a22d-c2e3399c91c6",
+        "7b09deae-ebf4-4f01-b96d-d48a34a9f75f",
+        "7503d5ee-f11f-493b-be0a-d488bffc3090"
+      ]
+    },
+    {
+      "archive_index": 27,
+      "Name": "Cull Pattern",
+      "NickName": "Cull",
+      "instance_ids": [
+        "0a362eb7-9069-495f-a22d-c2e3399c91c6",
+        "607a47c4-6387-480e-985f-e61b83b37519",
+        "902b87d0-a6a4-419c-9597-31538861eaf5",
+        "ff18fb45-82ce-4bfe-ab88-ad528973699f"
+      ],
+      "source_parameter_ids": [
+        "7503d5ee-f11f-493b-be0a-d488bffc3090",
+        "7b09deae-ebf4-4f01-b96d-d48a34a9f75f"
+      ]
+    },
+    {
+      "archive_index": 28,
+      "Name": "Panel",
+      "NickName": "",
+      "UserText": "False\r\nTrue",
+      "instance_ids": [
+        "7b09deae-ebf4-4f01-b96d-d48a34a9f75f"
+      ]
+    },
+    {
+      "archive_index": 29,
+      "Name": "Relay",
+      "NickName": "Divide points",
+      "instance_ids": [
+        "7503d5ee-f11f-493b-be0a-d488bffc3090"
+      ],
+      "source_parameter_ids": [
+        "4c47df02-5ea2-4429-a65d-8c89461ace70"
+      ]
+    },
+    {
+      "archive_index": 30,
+      "Name": "Group",
+      "NickName": "Weave into one list",
+      "instance_ids": [
+        "8d809ecf-8717-45d1-9e0b-f4bc7146c8a4"
+      ],
+      "group_members": [
+        "ef3ffa07-57b3-41e5-b2f2-e038247d5742",
+        "a2fb76bd-1062-4099-95cb-a9193b16480d",
+        "464ad2e1-13eb-464c-83a7-62e76c852b6d"
+      ]
+    },
+    {
+      "archive_index": 31,
+      "Name": "Weave",
+      "NickName": "Weave",
+      "instance_ids": [
+        "ef3ffa07-57b3-41e5-b2f2-e038247d5742",
+        "2ba25643-7df1-4076-afa6-705c4053a217",
+        "d2d49025-014f-4b31-bd4b-42097939c25f",
+        "c2f5e963-55f9-486d-a5b6-1b813dcf203e",
+        "0714da47-d198-4168-ba4f-cb59b02e2c89"
+      ],
+      "source_parameter_ids": [
+        "a2fb76bd-1062-4099-95cb-a9193b16480d",
+        "464ad2e1-13eb-464c-83a7-62e76c852b6d"
+      ]
+    },
+    {
+      "archive_index": 32,
+      "Name": "Relay",
+      "NickName": "Top points",
+      "instance_ids": [
+        "a2fb76bd-1062-4099-95cb-a9193b16480d"
+      ],
+      "source_parameter_ids": [
+        "20d4a76f-7798-4c6a-bdbc-ccecace80afd"
+      ]
+    },
+    {
+      "archive_index": 33,
+      "Name": "Relay",
+      "NickName": "Bottom points",
+      "instance_ids": [
+        "464ad2e1-13eb-464c-83a7-62e76c852b6d"
+      ],
+      "source_parameter_ids": [
+        "ff18fb45-82ce-4bfe-ab88-ad528973699f"
+      ]
+    },
+    {
+      "archive_index": 34,
+      "Name": "Group",
+      "NickName": "Joints",
+      "instance_ids": [
+        "9495ae21-05f9-429d-aeb7-1d47eab8dea6"
+      ],
+      "group_members": [
+        "c804f195-4437-4124-9ae5-8c7b4337a689"
+      ]
+    },
+    {
+      "archive_index": 35,
+      "Name": "Group",
+      "NickName": "Join spheres",
+      "instance_ids": [
+        "8cc532af-64a7-4f93-b9f5-65d7666a8d5c"
+      ],
+      "group_members": [
+        "51f449d1-fd27-4ece-9d5f-9f0149afafd6"
+      ]
+    },
+    {
+      "archive_index": 36,
+      "Name": "Group",
+      "NickName": "Bottom",
+      "instance_ids": [
+        "12347dd7-f923-408c-8f1d-1e0b346415ba"
+      ],
+      "group_members": [
+        "9f676d55-5333-4bc9-9566-a4bc25c1b2e5"
+      ]
+    },
+    {
+      "archive_index": 37,
+      "Name": "Group",
+      "NickName": "Middle",
+      "instance_ids": [
+        "882e1b5f-c49c-4151-b436-c61736c21285"
+      ],
+      "group_members": [
+        "7ef44379-635d-4895-9f9e-326a920506e5"
+      ]
+    },
+    {
+      "archive_index": 38,
+      "Name": "Group",
+      "NickName": "Top",
+      "instance_ids": [
+        "b77de914-f444-4fa1-b6c3-b4877484db72"
+      ],
+      "group_members": [
+        "aabcb14e-7dd4-4ae0-b80b-6d2891a4cdcc"
+      ]
+    },
+    {
+      "archive_index": 39,
+      "Name": "PolyLine",
+      "NickName": "PLine",
+      "instance_ids": [
+        "7ef44379-635d-4895-9f9e-326a920506e5",
+        "eba5f5b9-ccc5-4a19-b644-42248e4ebc9e",
+        "9ddffd35-216f-42af-add6-23ec64bb2b94",
+        "e53749cc-0769-4c77-b4ab-3f41b34d0def"
+      ],
+      "source_parameter_ids": [
+        "0714da47-d198-4168-ba4f-cb59b02e2c89"
+      ]
+    },
+    {
+      "archive_index": 40,
+      "Name": "PolyLine",
+      "NickName": "PLine",
+      "instance_ids": [
+        "aabcb14e-7dd4-4ae0-b80b-6d2891a4cdcc",
+        "bdf6833b-61ee-47d9-8ace-277fb0c33bee",
+        "4d451470-bd5f-4088-b194-c7ebe640bf6b",
+        "27b9ddc5-335e-4211-88e4-043d50bdb892"
+      ],
+      "source_parameter_ids": [
+        "20d4a76f-7798-4c6a-bdbc-ccecace80afd"
+      ]
+    },
+    {
+      "archive_index": 41,
+      "Name": "PolyLine",
+      "NickName": "PLine",
+      "instance_ids": [
+        "9f676d55-5333-4bc9-9566-a4bc25c1b2e5",
+        "1c28bde4-bfc1-4279-b2a2-40c185fb5d40",
+        "a0b064fb-cdd3-4dc7-9888-8815d449c8f0",
+        "73dee357-08ae-470f-acf8-c6fb330db229"
+      ],
+      "source_parameter_ids": [
+        "ff18fb45-82ce-4bfe-ab88-ad528973699f"
+      ]
+    },
+    {
+      "archive_index": 42,
+      "Name": "Sphere",
+      "NickName": "Sph",
+      "instance_ids": [
+        "51f449d1-fd27-4ece-9d5f-9f0149afafd6",
+        "00725773-0ec1-4a3d-beb7-55c695305458",
+        "55546464-4066-4d33-bafa-c1e745fb7603",
+        "1c42b548-14fe-47d4-ad47-4725f14843cb"
+      ],
+      "source_parameter_ids": [
+        "0714da47-d198-4168-ba4f-cb59b02e2c89",
+        "42641886-a9b3-4f37-bffe-c15d5427f379"
+      ]
+    },
+    {
+      "archive_index": 43,
+      "Name": "Surface",
+      "NickName": "Srf",
+      "instance_ids": [
+        "c804f195-4437-4124-9ae5-8c7b4337a689"
+      ],
+      "source_parameter_ids": [
+        "1c42b548-14fe-47d4-ad47-4725f14843cb"
+      ]
+    },
+    {
+      "archive_index": 44,
+      "Name": "Group",
+      "NickName": "Beams",
+      "instance_ids": [
+        "d70542ff-4c59-42dd-b314-abc8b2cad89e"
+      ],
+      "group_members": [
+        "fdfd0f36-a8c4-435c-a738-55b3ffe8dc57"
+      ]
+    },
+    {
+      "archive_index": 45,
+      "Name": "Curve",
+      "NickName": "Crv",
+      "instance_ids": [
+        "fdfd0f36-a8c4-435c-a738-55b3ffe8dc57"
+      ],
+      "source_parameter_ids": [
+        "27b9ddc5-335e-4211-88e4-043d50bdb892",
+        "e53749cc-0769-4c77-b4ab-3f41b34d0def",
+        "73dee357-08ae-470f-acf8-c6fb330db229"
+      ]
+    },
+    {
+      "archive_index": 46,
+      "Name": "Group",
+      "NickName": "Joint radius",
+      "instance_ids": [
+        "38968838-7e5b-4c3b-b0a7-bbc7aaa28618"
+      ],
+      "group_members": [
+        "42641886-a9b3-4f37-bffe-c15d5427f379"
+      ]
+    },
+    {
+      "archive_index": 47,
+      "Name": "Panel",
+      "NickName": "",
+      "UserText": "0.5",
+      "instance_ids": [
+        "42641886-a9b3-4f37-bffe-c15d5427f379"
+      ]
+    },
+    {
+      "archive_index": 48,
+      "Name": "Panel",
+      "NickName": "",
+      "UserText": "Q3\r\nCreate simple truss as in the image. Use given baseline and other input",
+      "instance_ids": [
+        "bd427a4d-1c8f-43eb-8b19-096571073691"
+      ]
+    },
+    {
+      "archive_index": 49,
+      "Name": "Scribble",
+      "NickName": "Scribble",
+      "instance_ids": [
+        "6bd4f423-2907-46f5-ae7a-9e20d13b042c"
+      ]
+    }
+  ]
+}

@@ -1,5 +1,50 @@
 # MT ports and B1: implementation handoff and unresolved composition issue
 
+2026-10-28 latest: read [MT_HIGH_LEVEL_MODELLING_IMPLEMENTATION.md](MT_HIGH_LEVEL_MODELLING_IMPLEMENTATION.md) and [GRASSHOPPER_MODELLING_BLUEPRINT.md](GRASSHOPPER_MODELLING_BLUEPRINT.md). Reusable operations are Standard Library MTs. Truss now accepts a Line baseline; the B2 root constructs it through LineAlongX. Declarative compositions explicitly use execution Dataflow; root loops stay in called Ordered MTs. Default Modelling view is compact, with source/trace actions in the operation inspector. Current geometry and source regressions pass (189 selected tests, three pending skips; 53 UI tests). Next: user review, then B3 structured results/transpose. Wing deferred; no publication.
+
+2026-10-28 current handoff: read [MT_COLLECTION_LOGIC_IMPLEMENTATION.md](MT_COLLECTION_LOGIC_IMPLEMENTATION.md). Boolean/conditional semantics, twenty Collections MTs and expandable source control-flow graphs are implemented; Truss/Wall algorithms are unchanged. CollectionLogicProof is the manual test project. Selected regression: 180 tests with three pending B3–B5 skips; 51 UI tests passed. Next: inspect these graphs, then B3 structured results and transpose. The wing remains deferred; no push was performed.
+
+Current handoff: [B2 Simple truss](B2_SIMPLE_TRUSS_IMPLEMENTATION.md).
+Read the B2 report and B2_B5_TEST_GOALS.md before continuing. Next: B3 using the actual
+B2SimpleTruss.library.Truss MT with explicit structured per-instance results. The wing remains deferred.
+Earlier snapshots below are historical.
+
+Current handoff: [StraightWallSolid](STRAIGHT_WALL_SOLID_IMPLEMENTATION.md).
+Frame and wall now have independent executable reimplementations. The wall uses MT-authored corners,
+typed ClosedProfile/Plane connections and a native capped extrusion. Next: ThreeSectionWingLoft.
+Earlier status snapshots below are historical.
+
+Current handoff: [readable loops and the independent frame implementation](RIBFRAME_COLLECTIONS_IMPLEMENTATION.md).
+RibFrameCollections is implemented; StraightWallSolid and ThreeSectionWingLoft remain pending.
+Generic Map uses explicit MT loops. Next benchmark: StraightWallSolid, with a real closed solid and measured volume.
+The snapshots below are historical.
+
+Project-separation update: [independent benchmark reimplementations](BENCHMARK_REIMPLEMENTATION_PLAN.md).
+New project roots RibFrameCollections, StraightWallSolid and ThreeSectionWingLoft
+are registered for newly authored models. The DescriptorReview originals remain
+unchanged and have recorded comparison baselines. The frame is now implemented; the other two models are pending.
+
+Latest implementation: [MT_SHARED_PARAMETERS_AND_COLLECTIONS_MATH.md](MT_SHARED_PARAMETERS_AND_COLLECTIONS_MATH.md).
+Shared parameter controls now work across input instances, Configure and 3D; scalar math
+is authored in Collections/Math; typed bind captures context for the existing generic Map.
+LinearStations has no LegacyMap calls. Next: MT-declared record schemas, then generic
+canvas creation. Earlier context-next statements below belong to preceding snapshots.
+
+For the current local implementation, read [MT_GENERIC_MAP_CONFIGURATION.md](MT_GENERIC_MAP_CONFIGURATION.md)
+and [MT_EXPLICIT_COLLECTIONS_RANGE.md](MT_EXPLICIT_COLLECTIONS_RANGE.md).
+Map<T,R> now executes its MT comprehension with a typed single-call invoke;
+geometry adapters own geometry construction. Configure supports typed list/record
+defaults and static method selection. LegacyMap/Count remain explicitly elsewhere.
+The older snapshots below do not describe this implementation or prove the full
+language proposal complete. Immediate next work is typed callable context before
+migrating LinearStations off LegacyMap.
+
+Historical snapshot of commit `59673e2`. The 2026-10-26 correction replaces the
+Python collection wrappers and authored output markers with MT computation and
+mapped reusable MT calls. See [B1 MT-driven modelling](B1_MT_DRIVEN_MODELLING.md)
+for current behaviour, evidence and remaining limitations. The findings below
+describe the preceding implementation.
+
 Prepared 2026-10-23 for branch `codex/grasshopper-benchmarks`.
 Implementation started from local commit `6995ddc`. This document accompanies
 the implementation snapshot; it does not claim that the architectural issue

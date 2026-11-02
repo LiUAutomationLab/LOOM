@@ -1,0 +1,79 @@
+{
+  "captured_on": "2026-10-27",
+  "benchmark_id": "MT2",
+  "original_sources": [
+    {
+      "source_path": "User Library/old/DescriptorReview/StraightWall.mt",
+      "sha256": "2f009953401318a98f13dd8559663269e38ef16a87bec5e184582954495375ca",
+      "source_lines": 239,
+      "authored_method_calls": 20
+    }
+  ],
+  "new_sources": [
+    {
+      "source_path": "User Library/old/StraightWallSolid/library/Footprint.mt",
+      "sha256": "e3de062ca427d443d3b6633b2b481ed525a71d46bc903856d6899be3eb90d955",
+      "source_lines": 33,
+      "authored_method_calls": 6
+    },
+    {
+      "source_path": "User Library/old/StraightWallSolid/library/Wall.mt",
+      "sha256": "4739bf333b0890d3fcd49cd5a8e341302fae7bcf50487f4656e5d98da2f5e939",
+      "source_lines": 55,
+      "authored_method_calls": 9
+    },
+    {
+      "source_path": "User Library/old/StraightWallSolid/StraightWallSolid.mt",
+      "sha256": "41736b4d579ec4bfaf76e41db979cbaa5f41eae54b2e149459b7982c878ab2ba",
+      "source_lines": 20,
+      "authored_method_calls": 1
+    }
+  ],
+  "original_shared_standard_definitions": [
+    "Standard Library/Geometry/02Points/PointOffset.mt",
+    "Standard Library/Geometry/02Points/PointXYZ.mt",
+    "Standard Library/Geometry/04Curves/TwoPointLine.mt",
+    "Standard Library/Geometry/05Profiles/RectangleProfile2.mt"
+  ],
+  "new_shared_standard_definitions": [
+    "Standard Library/Geometry/02Points/PointOffset.mt",
+    "Standard Library/Geometry/02Points/PointXYZ.mt",
+    "Standard Library/Geometry/03Planes/PlaneThroughPointNormal.mt",
+    "Standard Library/Geometry/04Curves/TwoPointLine.mt",
+    "Standard Library/Geometry/05Profiles/ClosedPolygonProfile.mt",
+    "Standard Library/Geometry/06Solids/ExtrudeClosedProfile.mt"
+  ],
+  "new_shared_primitives": [
+    "Standard Library/Geometry/05Profiles/ClosedPolygonProfile.mt",
+    "Standard Library/Geometry/06Solids/ExtrudeClosedProfile.mt"
+  ],
+  "geometry": {
+    "original": {
+      "points": 14,
+      "lines": 13,
+      "meshes": 0,
+      "unique_coordinates": 8
+    },
+    "new": {
+      "points": 10,
+      "lines": 13,
+      "meshes": 1,
+      "volume_m3": 2.7,
+      "faces": 6,
+      "curves": 1,
+      "unique_coordinates": 8
+    },
+    "line_comparison": "Exact undirected endpoint-coordinate multiset equality; duplicate original point identities are not recreated."
+  },
+  "runtime": {
+    "original_recipe_methods": 28,
+    "new_recipe_methods": 1,
+    "new_interpreter_trace_entries": 28
+  },
+  "visible_root_canvas": {
+    "view": "All geometry; component internals collapsed",
+    "new": 7,
+    "original": 30
+  },
+  "performance": "No speedup claimed; source-call counts, collapsed canvas nodes and runtime representations are distinct."
+}

@@ -1,0 +1,79 @@
+{
+  "captured_on": "2026-10-27",
+  "benchmark_id": "MT1",
+  "original_sources": [
+    {
+      "source_path": "User Library/old/DescriptorReview/RibFrameRectangles.mt",
+      "sha256": "062370b8d2271ed21dbd4c4a78587390d59459bac3c69c7f4626224c18e6900a",
+      "source_lines": 241,
+      "authored_method_calls": 22
+    },
+    {
+      "source_path": "User Library/old/DescriptorReview/library/ds.mt",
+      "sha256": "2049d53b996f1f0058aade6b46f1796020c688ba66d362edd5c4c6dbe8ff1c75",
+      "source_lines": 75,
+      "authored_method_calls": 4
+    }
+  ],
+  "new_sources": [
+    {
+      "source_path": "User Library/old/RibFrameCollections/library/ConnectRibs.mt",
+      "sha256": "5b57f8add97f54390343f9c19718ecb380cf56ac855d1ff02dfa622744d5128c",
+      "source_lines": 33,
+      "authored_method_calls": 4
+    },
+    {
+      "source_path": "User Library/old/RibFrameCollections/library/Frame.mt",
+      "sha256": "e30cfe93ccc0fe055904b5e60b66b0c565c9a1c3335c50ed9f55aef29bc2ca10",
+      "source_lines": 65,
+      "authored_method_calls": 3
+    },
+    {
+      "source_path": "User Library/old/RibFrameCollections/library/RectangularRib.mt",
+      "sha256": "935b3e83f2b8f5e401c1c5a2ba1d8cf2830de6fae65def53ced8104de56b41e1",
+      "source_lines": 41,
+      "authored_method_calls": 8
+    },
+    {
+      "source_path": "User Library/old/RibFrameCollections/RibFrameCollections.mt",
+      "sha256": "91fad7072c4a2a999f32c2f0e1dd18358846947963dc9de6d86dd2ea0a634dc0",
+      "source_lines": 20,
+      "authored_method_calls": 1
+    }
+  ],
+  "project_owned_authored_calls": {
+    "original": 26,
+    "new": 16
+  },
+  "visible_root_canvas": {
+    "view": "All geometry; component internals collapsed; browser DOM .react-flow__node count",
+    "original": 27,
+    "new": 7
+  },
+  "geometry_at_matching_defaults": {
+    "points": 28,
+    "lines": 52,
+    "exact_coordinate_and_connectivity_equality_test": "tests.test_ribframe_collections.RibFrameCollectionsTests.test_independent_project_matches_original_geometry_exactly"
+  },
+  "new_runtime": {
+    "recipe_entries": 1,
+    "interpreter_trace_entries": 107
+  },
+  "shared_standard_definitions": [
+    "Standard Library/Collections/AffineIntegers.mt",
+    "Standard Library/Collections/IndexSequence.mt",
+    "Standard Library/Collections/Inputs/IntegerInput.mt",
+    "Standard Library/Collections/Inputs/IntegerListInput.mt",
+    "Standard Library/Collections/Outputs/IntegerListOutput.mt",
+    "Standard Library/Collections/Range.mt",
+    "Standard Library/Geometry/02Points/PointXYZ.mt",
+    "Standard Library/Geometry/04Curves/TwoPointLine.mt"
+  ],
+  "interpretation": "Authored counts include project helpers. Shared definitions are reported separately. Collapsed nodes, recipe rows and interpreter trace entries are distinct metrics; no execution speedup is claimed.",
+  "original_shared_standard_definitions": [
+    "Standard Library/Geometry/02Points/PointXYZ.mt",
+    "Standard Library/Geometry/04Curves/TwoPointLine.mt",
+    "Standard Library/Geometry/05Profiles/RectangleProfile2.mt",
+    "Standard Library/Geometry/09Assembly/GeometryGroup.mt"
+  ]
+}

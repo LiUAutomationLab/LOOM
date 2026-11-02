@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { instanceOutputPorts, valuePortOptions, bindValuePort, disconnectValuePort, remapValuePorts, withoutValueSources } from './src/componentPorts.js';
+import { instanceOutputPorts, valuePortOptions, bindValuePort, disconnectValuePort, remapValuePorts, withoutValueSources, computeCallsForInstance } from './src/componentPorts.js';
 import { geometrySelection, retainGeneratedSelection } from './src/geometrySelection.js';
 import { sourceSelectionRange } from './src/sourceSelection.js';
 
@@ -76,7 +76,7 @@ test('generated station selection retains exact index, producer, port and radius
 });
 
 test('source navigation maps original file spans through CRLF and Unicode normalization', () => {
-  for (const prefix of ['line\n', 'line\r\n', '😀\r\n']) {
+  for (const prefix of ['line\n', 'line\r\n', 'ðŸ˜€\r\n']) {
     const text = prefix + 'module Pipe pipe';
     const start = Array.from(prefix).length;
     const [a, b] = sourceSelectionRange(text, { start, end: start + 16 });
@@ -87,4 +87,22 @@ test('source navigation maps original file spans through CRLF and Unicode normal
 test('count changes keep surviving station identities and remove deleted station selections', () => {
   assert.deepEqual(retainGeneratedSelection(['sections.profiles[0]', 'sections.profiles[4]', 'surface'],
     ['sections.profiles[0]', 'sections.profiles[1]', 'surface']), ['sections.profiles[0]', 'surface']);
+});
+
+
+test('MT evaluation trace follows composite ancestry and mapped paths', () => {
+  const recipe = { methods: [{ id: 'pipe' }, { id: 'sections', composite_parent: 'pipe' }, { id: 'other' }] };
+  const trace = [{ instance_path: 'sections' }, { instance_path: 'sections.sections[2].circle' }, { instance_path: 'sections[2].circle' }, { instance_path: 'other' }];
+  assert.deepEqual(computeCallsForInstance(recipe, trace, 'pipe'), trace.slice(0, 3));
+  assert.deepEqual(computeCallsForInstance(recipe, trace, 'sections'), trace.slice(0, 3));
+});
+
+test('generated point lists preserve source-item metadata and prune removed elements', () => {
+  const geometry = { parameters: [], wireframe: { points: [{ id: 'chain.points[3]', provenance: {
+    element_type: 'Point', generated_index: 3, producer_method_instance_id: 'chain', output_port: 'points', source_item: 3
+  } }] } };
+  const info = geometrySelection(geometry, { methods: [{ id: 'chain' }], objects: [] }, { methods: [] })['chain.points[3]'];
+  assert.equal(info.type, 'Point');
+  assert.equal(info.generatedIndex, 3);
+  assert.deepEqual(retainGeneratedSelection(['chain.points[3]', 'mesh'], ['mesh']), ['mesh']);
 });

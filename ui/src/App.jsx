@@ -6,19 +6,21 @@ import { api } from './model.js';
 import usePopoutWindows from './usePopoutWindows.js';
 
 const INITIAL_SOURCE = `MT NewModel {
-  descriptor { version "0.4"; usage Instance; }
+  descriptor { usage Template; }
+  methodSignature {
+    value Length length source configuration.length;
+    output Line line source algorithm.baseline.line;
+  }
   configuration { parameter Length length default 1 m; }
-  geometry {
-    frame CoordinateFrame world { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
-    module Geometry.Points.PointXYZ start { x = 0 m; y = 0 m; z = 0 m; };
-    module Geometry.Points.PointXYZ end { x = configuration.length; y = 0 m; z = 0 m; };
-    module Geometry.Curves.TwoPointLine axis { startPoint = geometry.start; endPoint = geometry.end; };
+  algorithm {
+    module Geometry.Curves.LineAlongX baseline;
+    baseline.length = inputs.length;
   }
 }`;
 
 export default function App() {
   const popouts = usePopoutWindows();
-  const [sourcePath, setSourcePath] = useState('User Library/DescriptorReview/ThreeSectionWing.mt');
+  const [sourcePath, setSourcePath] = useState('User Library/GrasshopperBenchmarks/B1VariableThicknessPipe.mt');
   const [tab, setTab] = useState('recipe'), [rightPanel, setRightPanel] = useState('inspector');
   const [collapsed, setCollapsed] = useState(false), [notice, setNotice] = useState(''), [problems, setProblems] = useState([]);
   const [createOpen, setCreateOpen] = useState(false), [creating, setCreating] = useState(false);

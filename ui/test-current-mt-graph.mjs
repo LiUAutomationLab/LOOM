@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { currentMtGraph } from './src/currentMtGraph.js';
+import { mtSections } from './src/mtExploration.js';
+import { semanticGraph } from './src/knowledgeGraphModel.js';
 
 const files = [
   { source_path: 'User Library/demo/Model.mt', name: 'Model', kind: 'Model', project: 'demo', library_group: 'User Library' },
@@ -17,6 +19,17 @@ const graph = { class: { source_path: files[0].source_path }, nodes: [
   { binding_id: 'a', source_element_id: 'length', target_element_id: 'point2', kind: 'Dependency', target_slot: 'x' },
   { binding_id: 'b', source_element_id: 'point1', target_element_id: 'point2', kind: 'Assignment', target_slot: 'referencePoint' },
 ] };
+
+test('algorithm bodies and scripted statements survive both knowledge projections',()=>{
+  const nodes=[...graph.nodes,
+    {element_id:'body',kind:'Computation',section:'algorithm',parent_element_id:'root',symbol_path:'algorithm.body'},
+    {element_id:'loop',kind:'Loop',section:'algorithm',parent_element_id:'root',symbol_path:'algorithm.each_item'},
+    {element_id:'list',kind:'ComputedValue',section:'algorithm',parent_element_id:'root',symbol_path:'algorithm.results'}];
+  const model=currentMtGraph(files,files[0].source_path,files[0].source_path,{...graph,nodes});
+  assert.equal(mtSections(model).find(s=>s.name==='algorithm').label,'Algorithm');
+  assert.equal(mtSections(model).find(s=>s.name==='algorithm').nodes.length,3);
+  assert(semanticGraph({...graph,nodes}).nodes.some(n=>n.element_id==='body'));
+});
 
 test('Current MT centers project and retains individual authored instances and actual dependencies', () => {
   const model = currentMtGraph(files, files[0].source_path, files[0].source_path, graph);

@@ -1,4 +1,5 @@
 MT Wing {
+  descriptor { role Declaration; }
   naturalLanguage {
     summary "Represents one aircraft lifting surface with a fuselage root attachment and an engine attachment location.";
     concepts {
@@ -20,7 +21,5 @@ MT Wing {
     require interface rootAttachment.contract as rootPort cardinality [1, 1];
     expose interface engineAttachment.contract as enginePort cardinality [0, 1];
   }
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
-  }
+
 }

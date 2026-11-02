@@ -1,4 +1,5 @@
 MT Shelf {
+  descriptor { role Declaration; }
   naturalLanguage {
     summary "Represents one horizontal load-bearing shelf with four support attachment locations.";
     concepts {
@@ -22,7 +23,5 @@ MT Shelf {
     expose interface rearLeftAttachment.contract as rearLeftSupportPort cardinality [0, 1];
     expose interface rearRightAttachment.contract as rearRightSupportPort cardinality [0, 1];
   }
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
-  }
+
 }

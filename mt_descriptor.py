@@ -14,7 +14,7 @@ from kg2_methods import _without_comments
 TOKEN = re.compile(
     r'(?P<space>\s+)|(?P<string>"(?:\\.|[^"\\])*")|'
     r'(?P<number>(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)|'
-    r'(?P<name>[A-Za-z_]\w*)|(?P<symbol>[{}\[\]().,;=+*/<>-])'
+    r'(?P<name>[A-Za-z_]\w*)|(?P<symbol>==|!=|<=|>=|[{}\[\]().,:;=+*/%<>-])'
 )
 UNITS = {"m", "mm", "cm", "ft", "in", "deg", "rad"}
 UNIT_ALIASES = {'meter': 'm', 'meters': 'm', 'metre': 'm', 'metres': 'm', 'millimeters': 'mm', 'millimetres': 'mm',
@@ -38,7 +38,7 @@ def literal(expression: dict | None, default: Any = None) -> Any:
     if kind == "number":
         value = expression["value"]
         return int(value) if value.is_integer() else value
-    if kind == "string":
+    if kind in {"string", "boolean"}:
         return expression["value"]
     if kind == "ref":
         value = reference(expression)
@@ -52,7 +52,7 @@ class Parser:
     def __init__(self, source: str):
         if len(source) > 2_000_000:
             raise DescriptorError("MT source exceeds the 2 MB limit")
-        self.source = _without_comments(source)
+        self.source = _without_comments(source,preserve_width=True)
         self.tokens: list[tuple[str, str, int]] = []
         offset = 0
         while offset < len(self.source):
@@ -92,6 +92,23 @@ class Parser:
             self.fail("Expected an identifier", token[2])
         return token[1]
 
+    def type_name(self):
+        name = self.name()
+        if self.peek() == '<':
+            self.take('<'); args = [self.type_name()]
+            while self.peek() == ',': self.take(','); args.append(self.type_name())
+            self.take('>'); name += '<' + ','.join(args) + '>'
+        return name
+
+    def class_name(self):
+        name = self.name()
+        while self.peek()=='.':self.take('.');name+='.'+self.name()
+        if self.peek() == '<':
+            self.take('<'); args = [self.type_name()]
+            while self.peek() == ',': self.take(','); args.append(self.type_name())
+            self.take('>'); name += '<' + ','.join(args) + '>'
+        return name
+
     def expression(self, minimum: int = 0) -> dict:
         self.depth += 1
         if self.depth > 80:
@@ -107,6 +124,14 @@ class Parser:
                     if unit: result["unit"] = unit
             elif token[0] == "string":
                 result = {"kind": "string", "value": json.loads(value)}
+            elif value in {'true', 'false'}:
+                result = {'kind':'boolean', 'value':value == 'true'}
+            elif value == 'if':
+                condition = self.expression(); self.take('then')
+                when_true = self.expression(); self.take('else')
+                result = {'kind':'conditional', 'condition':condition, 'then':when_true, 'else':self.expression()}
+            elif value == 'not':
+                result = {'kind':'unary', 'operator':'not', 'operand':self.expression(3)}
             elif token[0] == "name":
                 path = [value]
                 while self.peek() == ".":
@@ -125,13 +150,34 @@ class Parser:
                     result = {"kind": "call", "name": ".".join(path), "arguments": arguments}
             elif value == "[":
                 items = []
+                comprehension = None
                 while self.peek() != "]":
                     items.append(self.expression())
+                    if self.peek() == 'for':
+                        if len(items) != 1: self.fail('A comprehension has exactly one body expression')
+                        self.take('for')
+                        variable = self.name()
+                        self.take('in')
+                        sequence = self.expression()
+                        comprehension = {'kind': 'comprehension', 'body': items[0], 'variable': variable, 'sequence': sequence}
+                        break
                     if self.peek() != ",":
                         break
                     self.take(",")
                 self.take("]")
-                result = {"kind": "list", "items": items}
+                result = comprehension or {"kind": "list", "items": items}
+            elif value == '{':
+                fields = {}
+                while self.peek() != '}':
+                    key = self.name()
+                    if key in fields:
+                        self.fail('Duplicate record field ' + key)
+                    self.take(':')
+                    fields[key] = self.expression()
+                    if self.peek() != ',': break
+                    self.take(',')
+                self.take('}')
+                result = {'kind': 'record', 'fields': fields}
             elif value == "(":
                 result = self.expression()
                 self.take(")")
@@ -139,12 +185,17 @@ class Parser:
                 result = {"kind": "unary", "operator": value, "operand": self.expression(30)}
             else:
                 self.fail(f"Expected a value, found '{value}'", token[2])
-            while self.peek() == "[":
-                self.take("[")
-                index = self.expression()
-                self.take("]")
-                result = {"kind": "index", "object": result, "index": index}
-            precedence = {"+": 10, "-": 10, "*": 20, "/": 20}
+            while self.peek() in {'[', '.'}:
+                if self.peek() == '.':
+                    self.take('.')
+                    result = {'kind': 'field', 'object': result, 'field': self.name()}
+                else:
+                    self.take("[")
+                    index = self.expression()
+                    self.take("]")
+                    result = {"kind": "index", "object": result, "index": index}
+            precedence = {'or':1, 'and':2, '==':5, '!=':5, '<':5, '<=':5, '>':5, '>=':5,
+                          "+":10, "-":10, "*":20, "/":20, '%':20}
             while self.peek() in precedence and precedence[self.peek()] >= minimum:
                 operator = self.take()[1]
                 right = self.expression(precedence[operator] + 1)
@@ -164,6 +215,157 @@ class Parser:
             self.take(";")
         self.take("}")
         return result
+
+    def component_declarations(self):
+        self.take('{');rows=[]
+        while self.peek()!='}':
+            start=self.tokens[self.index][2]
+            self.take('module');class_name=self.class_name();name=self.name();end=self.take(';')
+            rows.append({'kind':'module','class':class_name,'id':name,'scope':'components',
+                'bindings':{},'binding_spans':{},'line':self.source.count('\n',0,start)+1,
+                'span':[start,end[2]+1],'source_section':'components'})
+        self.take('}');return rows
+
+    def expression_statements(self):
+        opened=self.take('{');rows=[];bindings=[]
+        while self.peek()!='}':
+            if self.peek() in {'let','check'}:
+                rows.append({**self.body_statement(),'scope':'expressions','source_section':'expressions'})
+            else:
+                start=self.tokens[self.index][2];target=reference(self.expression()).split('.')
+                self.take('=');begin=self.tokens[self.index][2];value=self.expression()
+                token=self.tokens[self.index-1];finish=token[2]+len(token[1]);end=self.take(';')
+                bindings.append({'target':target,'expression':value,'expression_span':[begin,finish],'span':[start,end[2]+1]})
+        end=self.take('}');return rows,bindings,[opened[2]+1,end[2]]
+
+    def append_body_statement(self,rows):
+        row=self.body_statement()
+        rows.extend(row['body'] if row['kind']=='componentGroup' else [row])
+
+    def body_statement(self, kind=None):
+        """Shared grammar for ordinary module calls, expressions and ordered maps."""
+        if kind is not None:
+            self.index -= 1
+        start = self.tokens[self.index][2]
+        line = self.source.count('\n', 0, start) + 1
+        def expression_with_span(row, key):
+            begin = self.tokens[self.index][2]
+            row[key] = self.expression()
+            token = self.tokens[self.index-1]
+            row[key+'_span'] = [begin, token[2]+len(token[1])]
+        kind = self.name()
+        if kind == 'components':
+            if not getattr(self,'in_algorithm',False):self.fail('Local component groups belong inside algorithm')
+            declarations=self.component_declarations()
+            if self.peek()!='expressions':
+                for child in declarations:child.pop('scope',None)
+                token=self.tokens[self.index-1]
+                return {'kind':'componentGroup','body':declarations,'line':line,'span':[start,token[2]+1]}
+            self.take('expressions');values,bindings,span=self.expression_statements()
+            from mt_component_sections import finish_components
+            group={'body':declarations+values,'component_bindings':bindings}
+            finish_components(group,qualify_references=False)
+            for child in group['body']:
+                child.pop('scope',None)
+                child['declarative_group']=start
+                if child['kind']=='module':child['binding_section_span']=span
+            from mt_dataflow import ordered_body
+            planned=ordered_body({'execution_mode':'Dataflow','mt_body':[{**child,'scope':'algorithm'} for child in group['body']]})
+            for child in planned:child.pop('scope',None)
+            row={'kind':'componentGroup','body':planned}
+        elif kind == 'let':
+            type_name = self.type_name()
+            name = self.name()
+            self.take('=')
+            row = {'kind': 'let', 'type': type_name, 'id': name}
+            expression_with_span(row, 'expression')
+            self.take(';')
+        elif kind in {'module', 'map'}:
+            direct = getattr(self,'in_algorithm',False)
+            if direct and kind=='map':self.fail('Use a declared MT module or an explicit for each loop in algorithm')
+            class_name = self.class_name()
+            name = self.name()
+            row = {'kind': kind, 'class': class_name, 'id': name}
+            if kind == 'map':
+                self.take('over'); expression_with_span(row, 'sequence')
+                self.take('as'); row['variable'] = self.name()
+            if direct:
+                self.take(';')
+                row.update(bindings={},binding_spans={},source_section='algorithm')
+            else:
+                self.take('{')
+                row['bindings'] = self.argument_assignments()
+                row['binding_spans'] = self.last_argument_spans
+                self.take('}'); self.take(';')
+        elif kind == 'check':
+            row = {'kind': 'check'}
+            expression_with_span(row, 'expression')
+            self.take(';')
+        elif kind == 'for':
+            self.loop_depth=getattr(self,'loop_depth',0)+1
+            if self.loop_depth>16:self.fail('MT loops exceed the nesting limit of 16')
+            self.take('each'); variable=self.name(); self.take('in')
+            row={'kind':'forEach','variable':variable}
+            expression_with_span(row,'sequence'); self.take('{')
+            body_start=self.tokens[self.index-1][2]+1
+            counts=getattr(self,'loop_counts',{});counts[variable]=counts.get(variable,0)+1;self.loop_counts=counts
+            identifier='each_'+variable+('_'+str(counts[variable]) if counts[variable]>1 else '')
+            body=[]
+            while self.peek()!='}':self.append_body_statement(body)
+            row['body_span']=[body_start,self.tokens[self.index][2]]
+            self.take('}')
+            if self.peek()==';':self.take(';')
+            row.update(id=identifier,body=body)
+            self.loop_depth-=1
+        elif kind == 'if':
+            self.loop_depth=getattr(self,'loop_depth',0)+1
+            if self.loop_depth>16:self.fail('MT control nesting exceeds the nesting limit of 16')
+            self.if_count=getattr(self,'if_count',0)+1
+            row={'kind':'if','id':'if_'+str(self.if_count)}
+            expression_with_span(row,'condition'); self.take('{')
+            then_start=self.tokens[self.index-1][2]+1
+            row['then']=[]
+            while self.peek()!='}':self.append_body_statement(row['then'])
+            row['then_span']=[then_start,self.tokens[self.index][2]]
+            self.take('}');row['else']=[]
+            if self.peek()=='else':
+                self.take('else');self.take('{')
+                else_start=self.tokens[self.index-1][2]+1
+                while self.peek()!='}':self.append_body_statement(row['else'])
+                row['else_span']=[else_start,self.tokens[self.index][2]]
+                self.take('}')
+            if self.peek()==';':self.take(';')
+            self.loop_depth-=1
+        elif kind == 'append':
+            row={'kind':'append'}
+            expression_with_span(row,'expression');self.take('to');expression_with_span(row,'target');self.take(';')
+            if row['target']['kind']!='ref':self.fail('Append target must be a local list name')
+        elif getattr(self,'in_algorithm',False) and self.peek()=='.':
+            self.index-=1;target=reference(self.expression()).split('.')
+            self.take('=');row={'kind':'binding','target':target}
+            expression_with_span(row,'expression');self.take(';')
+        else:
+            self.fail('MT bodies support module, let, for each, append, map and check declarations')
+        token=self.tokens[self.index-1]
+        return {**row, 'line':line, 'span':[start,token[2]+len(token[1])]}
+
+    def argument_assignments(self):
+        values, spans = {}, {}
+        while self.peek() != '}':
+            port = self.name()
+            if port in values: self.fail('Duplicate argument ' + port)
+            self.take('='); start=self.tokens[self.index][2]; values[port]=self.expression()
+            token=self.tokens[self.index-1];spans[port]=[start,token[2]+len(token[1])];self.take(';')
+        self.last_argument_spans=spans
+        return values
+
+    def computation(self):
+        # Read compatibility for earlier drafts; current library source has no wrapper.
+        self.take('{')
+        rows = []
+        while self.peek() != '}': rows.append(self.body_statement())
+        self.take('}')
+        return rows
 
     def object_properties(self, identifier: str) -> tuple[dict, dict | None, list[dict]]:
         self.take("{")
@@ -220,7 +422,7 @@ class Parser:
         return self.tokens[start:self.index - 1]
 
     def module(self, allow_target: bool = False, allow_body: bool = False) -> tuple[dict, list[dict], bool]:
-        class_name = reference(self.expression())
+        class_name = self.class_name()
         identifier = self.name()
         result = {"id": identifier, "class": class_name}
         if allow_body and self.peek() == "{":
@@ -276,7 +478,13 @@ class Parser:
                   "frames": [], "objects": [], "modules": [], "bindings": [], "relationships": [],
                   "products": [], "components": [], "methods": [], "realizations": [],
                   "functions": [], "physical_relationships": [],
-                  "method_bindings": [], "positions": {}, "conventions": {}, "constraints": [], "outputs": []}
+                  "method_bindings": [], "positions": {}, "conventions": {}, "constraints": [], "outputs": [], 'body': [], 'interfaces': []}
+        result['type_parameters'] = []
+        if self.peek() == '<':
+            self.take('<'); result['type_parameters'].append(self.name())
+            while self.peek() == ',': self.take(','); result['type_parameters'].append(self.name())
+            self.take('>')
+            if len(set(result['type_parameters'])) != len(result['type_parameters']): self.fail('Duplicate type parameter')
         self.take("{")
         sections = set()
         while self.peek() != "}":
@@ -287,19 +495,27 @@ class Parser:
             if section == "descriptor":
                 result["metadata"] = {key: literal(value) for key, value in self.properties().items()}
             elif section == "configuration":
+                if result['metadata'].get('role')=='Declaration':
+                    self.skip_block();continue
                 self.take("{")
                 while self.peek() != "}":
                     self.take("parameter")
-                    item = {"type": self.name(), "id": self.name()}
+                    item = {"type": self.type_name(), "id": self.name()}
                     if self.peek() == "domain":
                         self.take("domain")
                         item["domain"] = self.expression()
-                    self.take("default")
-                    item["default"] = self.expression()
+                    if self.peek() in {'required','optional'}:
+                        mode=self.take()[1]; item.update(required=mode=='required', optional=mode=='optional', default=None)
+                    else:
+                        self.take("default"); item["default"] = self.expression()
                     self.take(";")
                     result["parameters"].append(item)
                 self.take("}")
             elif section == "engineering":
+                if result['metadata'].get('role') in {'Declaration','Interface'}:
+                    # Non-executable engineering contracts retain their exact source.
+                    # They are indexed, never promoted to executable CAD methods.
+                    self.skip_block();continue
                 self.take("{")
                 while self.peek() != "}":
                     kind = self.name()
@@ -311,6 +527,53 @@ class Parser:
                     else:
                         self.fail("Descriptor engineering supports product, component, function and relationship declarations")
                 self.take("}")
+            elif section == 'components':
+                result['body'].extend(self.component_declarations())
+            elif section == 'expressions':
+                rows,bindings,_=self.expression_statements();result['body'].extend(rows)
+                result.setdefault('component_bindings',[]).extend(bindings)
+            elif section == 'algorithm':
+                opened=self.take('{');self.in_algorithm=True;rows=[]
+                if self.peek()=='operation' and self.index+1<len(self.tokens) and self.tokens[self.index+1][0]=='name':
+                    self.take('operation');result['operations']=[self.name()];self.take(';')
+                    self.take('arguments');self.take('{');result['arguments']=self.argument_assignments();self.take('}')
+                    result['algorithm_operation']=True
+                else:
+                    while self.peek()!='}':self.append_body_statement(rows)
+                result['algorithm_span']=[opened[2]+1,self.tokens[self.index][2]]
+                self.take('}');self.in_algorithm=False
+                result['body'].extend({**row,'scope':'algorithm'} for row in rows)
+            elif section == 'primitive':
+                self.take('{');self.take('operation');result['operations']=[self.name()];self.take(';')
+                self.take('arguments');self.take('{');result['arguments']=self.argument_assignments();self.take('}');self.take('}')
+            elif section == 'declarations':
+                result['declarative_objects']=True
+                self.take('{')
+                while self.peek()!='}':
+                    self.take('object');type_name=self.name();identifier=self.name()
+                    result['objects'].append({'type':type_name,'id':identifier,'properties':self.properties()})
+                self.take('}')
+            elif section == 'contract':
+                self.take('{')
+                while self.peek()!='}':
+                    self.take('interface');type_name=self.name();identifier=self.name();self.take('{');fields=[]
+                    while self.peek()!='}':
+                        self.take('field');field={'type':self.name(),'id':self.name(),'optional':False}
+                        if self.peek()=='optional':self.take('optional');field['optional']=True
+                        if self.peek()=='placeholder':self.take('placeholder');field['placeholder']=self.expression()
+                        elif not field['optional']:self.fail('Required interface fields need a placeholder')
+                        self.take(';')
+                        if any(f['id']==field['id'] for f in fields):self.fail('Duplicate interface field')
+                        fields.append(field)
+                    self.take('}');result['interfaces'].append({'type':type_name,'id':identifier,'fields':fields})
+                self.take('}')
+            elif section == 'collections':
+                self.take('{')
+                while self.peek() != '}':
+                    if self.peek() not in {'module', 'map', 'let', 'check','for','append','if'}:
+                        self.fail('Collections supports module, let, for each, append, map and check statements')
+                    result['body'].append({**self.body_statement(), 'scope': 'collections'})
+                self.take('}')
             elif section in {"geometry", "geometryObjects", "geometryMethods"}:
                 unified = section == "geometry"
                 object_syntax = section != "geometryMethods"
@@ -335,8 +598,11 @@ class Parser:
                             result["realizations"].append({"target": method["target"], "method": method["id"]})
                             result["method_bindings"].extend(bindings)
                     elif kind == "module":
+                        declaration_line = self.source.count('\n', 0, self.tokens[self.index - 1][2]) + 1
                         module, bindings, produces_object = self.module(allow_target=method_syntax, allow_body=unified)
                         if produces_object:
+                            result['body'].append({'kind': 'module', 'id': module['target'], 'class': module['class'],
+                                'bindings': {row['target'].split('.', 1)[1]: row['expression'] for row in bindings}, 'line': declaration_line})
                             result["objects"].append({"type": "MethodOutput", "id": module["target"],
                                                       "properties": {}, "source_kind": "method_output"})
                             result["methods"].append(module)
@@ -348,6 +614,11 @@ class Parser:
                                 result["realizations"].append({"target": module["target"], "method": module["id"]})
                         else:
                             result["modules"].append(module)
+                    elif unified and kind == 'compute':
+                        result['legacy_compute'] = True
+                        result['body'].extend(self.computation())
+                    elif unified and kind in {'let', 'map', 'check', 'for', 'append','if'}:
+                        result['body'].append(self.body_statement(kind))
                     elif kind == "bindings":
                         result["method_bindings" if section == "geometryMethods" else "bindings"].extend(self.bindings())
                     elif object_syntax and kind == "conventions":
@@ -362,7 +633,22 @@ class Parser:
                                 self.fail("placement is no longer supported; use the local frame")
                             result["relationships"].append({"type": relation_type, "id": identifier, "properties": properties})
                         self.take("}")
-                    elif object_syntax and kind in {"output", "interface"}:
+                    elif object_syntax and kind == 'interface':
+                        type_name, identifier = self.name(), self.name()
+                        fields = []
+                        self.take('{')
+                        while self.peek() != '}':
+                            self.take('field')
+                            field = {'type': self.name(), 'id': self.name(), 'optional': False}
+                            if self.peek() == 'optional': self.take('optional'); field['optional'] = True
+                            self.take('placeholder')
+                            field['placeholder'] = self.expression()
+                            self.take(';')
+                            if any(row['id'] == field['id'] for row in fields): self.fail('Duplicate interface field')
+                            fields.append(field)
+                        self.take('}')
+                        result['interfaces'].append({'type': type_name, 'id': identifier, 'fields': fields})
+                    elif object_syntax and kind == "output":
                         type_name, identifier = self.name(), self.name()
                         self.skip_block()
                         if kind == "output":
@@ -379,7 +665,11 @@ class Parser:
                         self.take(";")
                     elif method_syntax and kind == "operation":
                         result.setdefault("operations", []).append(self.name()); self.take(";")
-                    elif method_syntax and kind in {"arguments", "connections"}:
+                    elif method_syntax and kind == 'arguments':
+                        self.take('{')
+                        result['arguments'] = self.argument_assignments()
+                        self.take('}')
+                    elif method_syntax and kind == 'connections':
                         self.skip_block()
                     elif method_syntax and self.peek() in {".", "="}:
                         self.index -= 1
@@ -414,12 +704,39 @@ class Parser:
                         if token[1] == "summary" and skipped[index + 1][0] == "string":
                             result["summary"] = json.loads(skipped[index + 1][1])
         self.take("}")
+        canonical={'components','expressions','algorithm','primitive'} & sections
+        if canonical:
+            if {'geometry','geometryObjects','geometryMethods','collections'} & sections:
+                raise DescriptorError('Use canonical body sections or legacy geometry/collections sections, not both')
+            if 'primitive' in sections and len(canonical)!=1:
+                raise DescriptorError('A primitive cannot also declare a scripted body')
+            if 'algorithm' in sections and canonical & {'expressions','primitive'}:
+                raise DescriptorError('Use one algorithm body; do not combine it with top-level expressions or primitive')
+            if 'algorithm' not in sections and canonical & {'components','expressions'} and result['metadata'].get('execution') != 'Dataflow':
+                raise DescriptorError('Component/expression compositions require execution Dataflow')
+            if 'algorithm' in sections:
+                if result['metadata'].get('execution') not in {None,'Ordered','Unified'}:
+                    raise DescriptorError('An algorithm uses unified binding/procedure rules, not execution Dataflow')
+                if result.get('algorithm_operation'):
+                    if result['body']:raise DescriptorError('A backend operation cannot also declare an MT component/script body')
+                else:
+                    from mt_algorithm import finish_algorithm
+                    finish_algorithm(result)
+            elif canonical & {'components','expressions'}:
+                from mt_component_sections import finish_components
+                finish_components(result)
+        names = [(row.get('scope', 'geometry'), row['id']) for row in result['body'] if 'id' in row]
+        if len(names) != len(set(names)):
+            raise DescriptorError('Duplicate geometry body symbol')
         if self.peek():
             self.fail("Unexpected content after MT declaration")
+        if 'methodSignature' in sections:
+            from kg2_methods import _method_signature
+            result['method_signature'] = _method_signature(self.source)
         if "geometry" in sections and ({"geometryObjects", "geometryMethods"} & sections):
             raise DescriptorError("Use one geometry block or the legacy split blocks, not both")
-        if not ({"geometry", "geometryObjects"} & sections):
-            raise DescriptorError("MT descriptor requires a geometry block")
+        if not ({"geometry", "geometryObjects", 'collections', 'components', 'expressions','algorithm','primitive','contract'} & sections) and result['metadata'].get('role')!='Declaration':
+            raise DescriptorError("MT descriptor requires an executable body section")
         if "geometry" in sections:
             realized = {item["method"] for item in result["realizations"]}
             for module in result["modules"][:]:
@@ -439,7 +756,7 @@ class Parser:
         for binding in [*result["bindings"], *result["method_bindings"]]:
             if binding["target"].split(".")[-1] in {"placement", "profilePlacement"}:
                 raise DescriptorError("placement is no longer supported; use method inputs")
-        for key in ("parameters", "frames", "objects", "modules", "components", "methods", "relationships", "functions", "physical_relationships"):
+        for key in ("parameters", "frames", "objects", "modules", "components", "methods", "relationships", "functions", "physical_relationships", 'interfaces'):
             ids = [item["id"] for item in result[key]]
             if len(ids) != len(set(ids)):
                 raise DescriptorError(f"Duplicate identifier in {key}")

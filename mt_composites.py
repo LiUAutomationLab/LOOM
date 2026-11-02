@@ -8,12 +8,30 @@ from kg2_methods import OUTPUT_TYPE_COMPATIBILITY
 from mt_descriptor import DescriptorError, literal, qualified_name, reference
 
 
-def method_class(catalog, class_name):
+def method_class(catalog, class_name, type_parameters=()):
+    from mt_types import split_type, instantiate
+    name, arguments = split_type(class_name)
+    if arguments:
+        from mt_port_types import ELEMENTS, port_type
+        for arg in arguments:
+            item,nested=split_type(arg)
+            if not nested and item not in (ELEMENTS-{'Item','Result'}) | set(type_parameters) | {'Record','Boolean','String'}:
+                raise DescriptorError('Unknown or unbound MT type argument '+item)
+            port_type(arg,type_parameters)
+    class_name = name + ('<' + ','.join(arguments) + '>' if arguments else '')
     root = Path(catalog['source_root'])
-    matches = [item for item in catalog.get("methods", []) if item.get("selectable")
-               and qualified_name(root, root / item["source_path"]) == class_name]
+    matches = [item for item in catalog.get("methods", []) if (item.get("selectable") or item.get('type_parameters') and (arguments or type_parameters))
+               and (item.get('specialized_class') or item.get('qualified_class') or qualified_name(root, root / item["source_path"])) == class_name]
+    if not matches and arguments:
+        bases = [m for m in catalog['methods'] if m.get('qualified_class') == name and m.get('type_parameters')]
+        if len(bases) == 1:
+            bound = instantiate(bases[0], arguments, symbolic=type_parameters)
+            catalog['methods'].append(bound)
+            return bound
     if len(matches) != 1:
         raise DescriptorError(f"Unavailable or ambiguous method class {class_name}")
+    if matches[0].get('type_parameters') and not arguments and not type_parameters:
+        raise DescriptorError(f'{class_name} requires explicit type arguments')
     return matches[0]
 
 
@@ -55,6 +73,8 @@ def validate_public_access(descriptor, catalog):
 
 
 def expand_composites(descriptor, catalog):
+    from mt_collection_components import specialize_calls
+    descriptor = specialize_calls(copy.deepcopy(descriptor), catalog)
     validate_public_access(descriptor, catalog)
     result = copy.deepcopy(descriptor)
     expanded = set()
@@ -69,6 +89,7 @@ def expand_composites(descriptor, catalog):
             body = method.get("composite")
             if not body:
                 continue
+            body = specialize_calls(copy.deepcopy(body), catalog)
             ancestors = module.get("composite_ancestors", [])
             if method["id"] in ancestors or len(ancestors) >= 8:
                 raise DescriptorError("Cyclic or excessively nested composite method")
@@ -129,6 +150,13 @@ def expand_composites(descriptor, catalog):
                 if not isinstance(value, dict): return value
                 if value.get("kind") == "ref":
                     path = reference(value)
+                    if path.startswith('inputs.'):
+                        port = path.removeprefix('inputs.')
+                        if port in borrowed:
+                            return {'kind': 'ref', 'path': ['geometryObjects', *borrowed[port].split('.')]}
+                        if port not in ports:
+                            raise DescriptorError(f'Unknown composite input {port}')
+                        return {'kind': 'method_value', 'method': module['id'], 'port': port, 'type': ports[port]['type']}
                     if path.startswith("configuration."):
                         parameter_name = path.removeprefix("configuration.")
                         port = next((key for key, spec in ports.items() if spec.get("source") == path), None)
@@ -157,7 +185,12 @@ def expand_composites(descriptor, catalog):
                     if key not in properties and key in host["properties"]:
                         properties[key] = copy.deepcopy(host["properties"][key])
                 if identifier in declared:
-                    if declared[identifier]["type"] != item["type"]:
+                    accepted = [item['type']]
+                    if item['type'] == 'MethodOutput':
+                        child = next(row for row in body['methods'] if row.get('target') == item['id'] or row.get('target') == 'geometryObjects.' + item['id'])
+                        output = method_class(catalog, child['class'])['method_signature']['output']['type']
+                        accepted = OUTPUT_TYPE_COMPATIBILITY.get(output, [output])
+                    if declared[identifier]["type"] not in accepted:
                         raise DescriptorError(f"Composite child type mismatch at {identifier}")
                     declared[identifier]["properties"] = {**properties, **declared[identifier]["properties"]}
                 else:
@@ -197,9 +230,22 @@ def expand_composites(descriptor, catalog):
             from mt_method_ports import public_outputs
             public = public_outputs(signature)
             from mt_port_types import is_value_type
-            group['exposed_ports'] = {port['name']: symbols.get(port.get('source', port['name']), target + '.' + port.get('source', port['name']))
+            def source_symbol(port):
+                source = port.get('source', port['name'])
+                if source in symbols: return symbols[source]
+                alias, _, output_name = source.rpartition('.')
+                child = next((item for item in body['methods'] if child_realizations[item['id']] == alias), None)
+                if child:
+                    contract = method_class(catalog, child['class'])['method_signature']
+                    output = next((item for item in public_outputs(contract) if item['name'] == output_name), None)
+                    if not output or output['type'] != port['type'] or contract['output'].get('internal'):
+                        raise DescriptorError(f'{source}: composite output must name a compatible public geometry output')
+                    return symbols[alias]
+                return target + '.' + source
+            group['exposed_ports'] = {port['name']: source_symbol(port)
                                       for port in public if not is_value_type(port['type']) and (port.get('source') or signature['output'].get('internal'))}
             for public_name, source in group['exposed_ports'].items():
+                if source==target:continue  # An explicit primary source is the host, not a profile-of-self relationship.
                 host['properties'].setdefault(public_name, {'kind': 'ref', 'path': ['geometryObjects', *source.split('.')]})
             group['output_values'] = {port['name']: qualify({'kind': 'ref', 'path':
                 ['configuration' if port.get('source_namespace') == 'configuration' else 'geometryObjects', *port['source'].split('.')]})

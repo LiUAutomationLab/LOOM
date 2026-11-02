@@ -1,3 +1,5 @@
+import { hydrateWorkspace } from './workspaceTransport.js';
+
 export const GEOMETRY_TYPES = [
   'GeometricAssembly', 'GeometricRegion', 'CrossSection', 'Profile',
   'Surface', 'Curve', 'Line', 'Circle', 'Arc', 'Spline',
@@ -32,9 +34,9 @@ export function uniqueId(base, collections) {
 export async function api(path, options = {}) {
   const response = await fetch(path, {
     ...options,
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    headers: { 'Content-Type': 'application/json', 'X-MT-Transport':'shared-workspace-v1', ...(options.headers || {}) },
   });
-  const value = await response.json();
+  const value = hydrateWorkspace(await response.json());
   if (!response.ok) {
     const message = value.problems?.join('\n') || value.error || `Request failed (${response.status})`;
     const error = new Error(message);

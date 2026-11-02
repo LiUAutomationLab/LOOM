@@ -1,0 +1,54 @@
+{
+  "benchmark": "B2",
+  "captured_on": "2026-10-27",
+  "runCount": 8,
+  "subdivisionIntervals": 16,
+  "jointCount": 17,
+  "curveCount": 3,
+  "beamSegmentCount": 31,
+  "beamLengths_m": [
+    8.0,
+    7.0,
+    32.984845004941285
+  ],
+  "jointRadius_m": 0.08,
+  "joint6_center_m": [
+    3.0,
+    0.0,
+    0.0
+  ],
+  "joint6_volume_m3": 0.0021446605848506324,
+  "root_canvas_nodes": 5,
+  "project_owned_authored_calls": 10,
+  "sources": [
+    {
+      "source_path": "User Library/B2SimpleTruss/B2SimpleTruss.mt",
+      "sha256": "9da87cc10ca4afa5939708a15effd7300ca3c82a124015ce88267a8fc2b4c4d4",
+      "source_lines": 17,
+      "authored_calls": 1
+    },
+    {
+      "source_path": "User Library/B2SimpleTruss/library/Truss.mt",
+      "sha256": "dca230f64ab2686e250c0d4d6b43ca00bb62b09972f85ea1a86ac3ad015a2457",
+      "source_lines": 64,
+      "authored_calls": 9
+    }
+  ],
+  "shared_mt_definitions": [
+    "Standard Library/Collections/AffineIntegers.mt",
+    "Standard Library/Collections/IndexSequence.mt",
+    "Standard Library/Collections/Inputs/IntegerInput.mt",
+    "Standard Library/Collections/Inputs/IntegerListInput.mt",
+    "Standard Library/Collections/Outputs/IntegerListOutput.mt",
+    "Standard Library/Collections/Range.mt",
+    "Standard Library/Geometry/02Points/PointOffset.mt",
+    "Standard Library/Geometry/02Points/PointXYZ.mt",
+    "Standard Library/Geometry/04Curves/DivideLine.mt",
+    "Standard Library/Geometry/04Curves/Polyline.mt",
+    "Standard Library/Geometry/04Curves/TwoPointLine.mt",
+    "Standard Library/Geometry/06Solids/Sphere.mt"
+  ],
+  "recipe_entries": 1,
+  "interpreter_calls": 63,
+  "scope": "Local geometry/source/UI invariants; no Rhino/GH numerical or speed comparison."
+}

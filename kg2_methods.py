@@ -33,7 +33,7 @@ OUTPUT_TYPE_COMPATIBILITY = {
     "Direction": ["Direction"],
 }
 
-COMPILER_VERSION = "kg2-method-catalog-v9-typed-ports"
+COMPILER_VERSION = "kg2-method-catalog-v27-direct-algorithm-modules"
 
 
 class MTParseError(ValueError):
@@ -45,7 +45,7 @@ def slug(value: str) -> str:
     return candidate or "item"
 
 
-def _without_comments(source: str) -> str:
+def _without_comments(source: str, preserve_width=False) -> str:
     """Remove MT comments without treating // inside a string as a comment."""
     result: list[str] = []
     index = 0
@@ -71,12 +71,16 @@ def _without_comments(source: str) -> str:
             continue
         if char == "/" and nxt == "/":
             while index < len(source) and source[index] not in "\r\n":
+                if preserve_width: result.append(' ')
                 index += 1
             continue
         if char == "/" and nxt == "*":
+            if preserve_width: result.extend('  ')
             index += 2
             while index + 1 < len(source) and source[index:index + 2] != "*/":
+                if preserve_width: result.append(source[index] if source[index] in '\r\n' else ' ')
                 index += 1
+            if preserve_width: result.extend('  ')
             index += 2
             continue
         result.append(char)
@@ -130,19 +134,35 @@ def _concept_values(block: str | None) -> list[str]:
 def _parameter_rows(configuration: str | None) -> list[dict[str, Any]]:
     if not configuration:
         return []
-    pattern = re.compile(
-        r"\bparameter\s+(?P<type>[A-Za-z_]\w*)\s+(?P<name>[A-Za-z_]\w*)"
-        r"(?P<body>[^;]*);"
-    )
-    rows: list[dict[str, Any]] = []
-    for match in pattern.finditer(configuration):
-        body = match.group("body")
-        default_match = re.search(r"\bdefault\s+(.+?)(?=\s+annotation\b|$)", body.strip())
-        rows.append({
-            "name": match.group("name"),
-            "type": match.group("type"),
-            "default": default_match.group(1).strip() if default_match else None,
-        })
+    from mt_descriptor import Parser
+    from mt_source_document import statements
+    rows = []
+    for statement in statements(configuration):
+        if not re.match(r'\s*parameter\b', statement): continue
+        try:
+            parser = Parser(statement)
+            parser.take('parameter'); kind, name = parser.type_name(), parser.name()
+            domain = None
+            if parser.peek() == 'domain': parser.take('domain'); domain = parser.expression()
+            required = parser.peek() == 'required'
+            optional = parser.peek() == 'optional'
+            if required or optional:
+                parser.take(); expression, default = None, None
+            else:
+                parser.take('default')
+                start = parser.tokens[parser.index][2]
+                expression = parser.expression()
+                finish = parser.tokens[parser.index][2]
+                default = statement[start:finish].strip()
+            parser.take(';')
+            rows.append({'name':name,'type':kind,'default':default,'expression':expression,'domain':domain,'required':required,'optional':optional})
+        except ValueError as exc:
+            if '<' in statement or re.search(r'\brequired\b',statement): raise MTParseError(str(exc)) from exc
+            legacy = re.match(r'\s*parameter\s+(\w+)\s+(\w+)\s+(.*)',statement,re.S)
+            if not legacy: raise MTParseError(str(exc)) from exc
+            default = re.search(r'\bdefault\s+(.+?)(?=\s+annotation\b|;|$)',legacy[3],re.S)
+            rows.append({'name':legacy[2],'type':legacy[1],'default':default[1].strip() if default else None,
+                         'expression':None,'domain':None,'required':False})
     return rows
 
 
@@ -170,45 +190,44 @@ def _method_signature(source: str) -> dict[str, Any] | None:
             "minimum": int(match.group("minimum")),
             "maximum": None if maximum == "*" else int(maximum),
         })
-    value_inputs: list[dict[str, Any]] = []
-    for match in re.finditer(
-        r"\bvalue\s+(?P<type>[A-Za-z_]\w*(?:<[A-Za-z_]\w*>)?)\s+(?P<name>[A-Za-z_]\w*)"
-        r"(?:\s+source\s+(?P<source>[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*))?"
-        r"(?P<optional>\s+optional)?\s*;",
-        block,
-    ):
-        value_inputs.append({
-            "name": match.group("name"),
-            "type": match.group("type"),
-            "source": match.group("source"),
-            "optional": bool(match.group("optional")),
-        })
-    from mt_port_types import port_type, is_value_type
-    outputs = []
-    for kind, name, namespace, source in re.findall(
-        r'\boutput\s+(\w+(?:<\w+>)?)\s+(\w+)(?:\s+source\s+(geometry|geometryObjects|configuration)\.([\w.]+))?\s*;', block
-    ):
-        try:
-            shape = port_type(kind)
-        except ValueError as exc:
-            raise MTParseError(str(exc)) from exc
-        outputs.append({"type": kind, "name": name, **shape,
-            **({"source": source, "source_namespace": namespace} if source else {})})
+    from mt_descriptor import Parser
     from mt_source_document import statements
-    output_declarations = [row for row in statements(block) if re.match(r'\s*output\b', row)]
-    if len(output_declarations) != len(outputs):
-        raise MTParseError('Unsupported output declaration: expected output Type name [source geometry.object];')
-    if not outputs:
-        raise MTParseError("methodSignature must declare at least one output")
-    if len({row['name'] for row in outputs}) != len(outputs):
-        raise MTParseError("methodSignature output names must be unique")
-    for port in value_inputs:
-        try:
-            port.update(port_type(port['type']))
+    from mt_port_types import port_type, is_value_type
+    header = re.search(r'\bMT\s+\w+\s*<([^>]+)>', source)
+    type_parameters = [p.strip() for p in header[1].split(',')] if header else []
+    value_inputs, outputs = [], []
+    for statement in statements(block):
+        if not re.match(r'\s*(?:value|static|output)\b', statement): continue
+        parser = Parser(statement)
+        direction = parser.name()
+        kind, name = parser.type_name(), parser.name()
+        source_name, namespace = None, None
+        if parser.peek() == 'source':
+            parser.take('source'); path = parser.expression()['path']
+            namespace, source_name = path[0], '.'.join(path[1:])
+            if namespace == 'geometryObjects': namespace = 'geometry'
+        optional = parser.peek() == 'optional'
+        if optional: parser.take('optional')
+        parser.take(';')
+        if parser.peek(): raise MTParseError('Unexpected method signature content')
+        try: shape = port_type(kind, type_parameters)
         except ValueError as exc:
-            raise MTParseError(str(exc)) from exc
+            raise MTParseError(('Unsupported output declaration: ' if direction=='output' else '')+str(exc)) from exc
+        if direction == 'output':
+            if namespace and namespace not in {'geometry','geometryObjects','configuration','collections','components','expressions','algorithm','declarations'}:
+                raise MTParseError('Unsupported output source namespace ' + namespace)
+            outputs.append({'type':kind,'name':name,**shape,
+                            **({'source':source_name,'source_namespace':namespace} if source_name else {})})
+        else:
+            if direction == 'static' and not kind.startswith('Method<'):
+                raise MTParseError('Static inputs require a typed Method contract')
+            value_inputs.append({'type':kind,'name':name,'source':(namespace+'.'+source_name) if namespace else None,
+                                 'optional':optional,**shape,**({'static':True} if direction=='static' else {})})
+    if not outputs: raise MTParseError('methodSignature must declare at least one output')
+    if len({p['name'] for p in outputs}) != len(outputs): raise MTParseError('methodSignature output names must be unique')
+    if len({p['name'] for p in value_inputs}) != len(value_inputs): raise MTParseError('methodSignature input names must be unique')
     # Only the old geometry evaluator needs a carrier. Typed results never become objects.
-    output = outputs[0] if len(outputs) == 1 and not is_value_type(outputs[0]['type']) and outputs[0].get('source', outputs[0]['name']) == outputs[0]['name'] else {
+    output = outputs[0] if not is_value_type(outputs[0]['type']) and outputs[0].get('source', outputs[0]['name']) == outputs[0]['name'] else {
         'type': 'GeometryCollection', 'name': 'mtOutputs', 'internal': True}
     signature = {"geometry_inputs": geometry_inputs, "value_inputs": value_inputs,
                  "output": output, "outputs": outputs}
@@ -235,14 +254,26 @@ def _method_signature(source: str) -> dict[str, Any] | None:
 
 
 def parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> dict[str, Any]:
-    source = _without_comments(path.read_text(encoding="utf-8") if source is None else source)
-    declaration = re.search(r"\bMT\s+([A-Za-z_]\w*)\s*\{", source)
+    from mt_source_document import read_source
+    raw_source = read_source(path) if source is None else source
+    source = _without_comments(raw_source, preserve_width=True)
+    declaration = re.search(r"\bMT\s+([A-Za-z_]\w*)(?:\s*<([^>]+)>)?\s*\{", source)
     if not declaration:
         raise MTParseError(f"{path}: missing MT declaration")
     name = declaration.group(1)
+    type_parameters = [p.strip() for p in (declaration.group(2) or '').split(',') if p.strip()]
     natural = _block(source, "naturalLanguage")
-    from mt_source_document import geometry_program
+    from mt_source_document import geometry_program, sections, mask
     geometry = geometry_program(source)
+    top_sections={row['name']:row['body'] for row in sections(source)}
+    collections = top_sections.get('collections')
+    components = top_sections.get('components')
+    expressions = top_sections.get('expressions')
+    algorithm = top_sections.get('algorithm')
+    primitive = top_sections.get('primitive')
+    backend_algorithm = bool(algorithm is not None and re.match(r'\s*operation\s+\w+\s*;', mask(algorithm)))
+    declared_composite = 'declarations' in top_sections
+    execution = '\n'.join(part for part in (geometry, collections, components, expressions, algorithm) if part is not None)
     summary_match = re.search(r'\bsummary\s+"((?:\\.|[^"\\])*)"\s*;', natural or "")
     summary = (
         bytes(summary_match.group(1), "utf-8").decode("unicode_escape")
@@ -260,13 +291,16 @@ def parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> dic
         "concepts": concepts,
         "parameters": _parameter_rows(_block(source, "configuration")),
         "methods": [],
-        "content_hash": hashlib.sha256(source.encode("utf-8")).hexdigest(),
+        "content_hash": hashlib.sha256(raw_source.encode("utf-8")).hexdigest(),
         "is_example": any(part.lower().endswith("examples") or "examples" in part.lower() for part in path.parts)
                       and not bool(re.search(r'\busage\s+Template\s*;', _block(source, 'descriptor') or '')),
         "method_signature": method_signature,
     }
-    if not geometry:
+    if not execution.strip():
+        if any(value is not None for value in (components,expressions,algorithm,primitive)) and method_signature:
+            raise MTParseError('A canonical executable body must define a result producer')
         return record
+    geometry = geometry or ''
 
     modules = {
         alias: class_name
@@ -297,19 +331,84 @@ def parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> dic
             r"\boutput\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*\{", geometry
         )
     ]
-    operations = re.findall(r"\boperation\s+([A-Za-z_]\w*)\s*;", geometry)
+    from mt_source_document import mask
+    geometry_syntax = mask(geometry)
+    operations = re.findall(r"\boperation\s+([A-Za-z_]\w*)\s*;", geometry_syntax)
+    program = None
+    configured_body = bool(method_signature and not operations and re.search(r'\bmodule\b', geometry_syntax) and
+        (type_parameters or any(p.get('required') for p in record['parameters']) or any(p['type'].startswith('Method<') for p in method_signature['value_inputs']) or
+         any(p['type'] not in {'Length','Angle','Real','Ratio','Integer','PlaneSelection'} for p in record['parameters'])))
+    authored_composition = bool(not configured_body and method_signature and not operations and re.search(r'\bmodule\s+[\w.]+\s+\w+\s*\{', geometry_syntax)
+                                and not re.search(r'\b(?:let|map|check|compute|for|append|if)\b', geometry_syntax))
+    dataflow=bool(re.search(r'\bexecution\s+Dataflow\s*;',_block(_without_comments(source),'descriptor') or ''))
+    if primitive is not None or backend_algorithm:
+        from mt_descriptor import parse_descriptor
+        parsed_primitive=parse_descriptor(source)
+        if not method_signature:raise MTParseError('A primitive requires explicit methodSignature inputs and outputs')
+        from mt_runtime_support import INTRINSIC_ARGUMENTS
+        if operations[0] in INTRINSIC_ARGUMENTS and not parsed_primitive.get('arguments'):
+            raise MTParseError('A canonical primitive must explicitly route its intrinsic arguments')
+    if not declared_composite and not backend_algorithm and (algorithm is not None or components is not None or expressions is not None or collections is not None or configured_body or dataflow or re.search(r'\bcompute\s*\{|\b(?:let|map|check|for|append|if)\b', geometry_syntax)):
+        authored_composition = False
+        from mt_descriptor import parse_descriptor, DescriptorError, literal
+        try:
+            implementation = parse_descriptor(source)
+        except DescriptorError as exc:
+            raise MTParseError(str(exc)) from exc
+        program = implementation['body']
+        unsupported = ('modules', 'bindings',
+                       'constraints', 'relationships', 'components', 'products', 'functions', 'physical_relationships', 'conventions')
+        if any(implementation.get(key) for key in unsupported):
+            raise MTParseError('Expression bodies support an identity local frame and direct module/let/map/check statements; additional declarations are unsupported')
+        if any(row.get('source_kind') != 'method_output' for row in implementation['objects']):
+            raise MTParseError('Expression bodies do not support additional declarations of geometry objects')
+        if len(implementation['frames']) > 1:
+            raise MTParseError('MT compute supports one identity local frame')
+        for frame in implementation['frames']:
+            properties = frame['properties']
+            try:
+                identity = (not set(properties) - {'parent', 'translation', 'rotation', 'scale'}
+                    and literal(properties.get('parent')) is None
+                    and literal(properties.get('translation'), [0, 0, 0]) == [0, 0, 0]
+                    and literal(properties.get('rotation'), [0, 0, 0, 1]) == [0, 0, 0, 1]
+                    and literal(properties.get('scale'), [1, 1, 1]) == [1, 1, 1])
+            except DescriptorError:
+                identity = False
+            if not identity:
+                raise MTParseError('MT compute requires an identity local frame; express geometry through method inputs')
+        if operations or outputs or not method_signature or method_signature['geometry_inputs']:
+            raise MTParseError('MT compute classes use explicit signature outputs and value inputs, without legacy operations/outputs')
+        if any(not port.get('source') or port.get('source_namespace') not in {'geometry', 'geometryObjects', 'collections', 'components', 'expressions','algorithm'}
+               for port in method_signature['outputs']):
+            raise MTParseError('MT compute outputs require an explicit body symbol source mapping')
+        types = {(row.get('scope', 'geometry'), row['id']): row['type'] for row in program if row['kind'] == 'let'}
+        from mt_port_types import compatible
+        for port in method_signature['outputs']:
+            key = ('geometry' if port.get('source_namespace') == 'geometryObjects' else port.get('source_namespace'), port['source'])
+            if key in types and not compatible(types[key], port['type']):
+                raise MTParseError(f"{name}.{port['name']}: declared output conflicts with expression runtime contract")
+        method_signature['output'] = {'type': 'GeometryCollection', 'name': 'mtOutputs', 'internal': True}
+        operations = ['mtCompute']
     from mt_port_types import NATIVE_CONTRACTS
     for operation in operations:
         if operation in NATIVE_CONTRACTS:
-            inputs, results = NATIVE_CONTRACTS[operation]
-            if (not method_signature or method_signature['geometry_inputs']
-                    or {row['name']: row['type'] for row in method_signature['value_inputs']} != inputs
-                    or any(results.get(row['name']) != row['type'] for row in method_signature['outputs'])):
+            contract_inputs, results = NATIVE_CONTRACTS[operation]
+            if (not method_signature
+                    or {row['name']: row['type'] for row in [*method_signature['value_inputs'], *method_signature['geometry_inputs']]} != contract_inputs
+                    or {row['name']: row['type'] for row in method_signature['outputs']} != results):
                 raise MTParseError(f'{name}: methodSignature does not match the {operation} runtime contract')
+    if authored_composition:
+        operations = ['compositePointLine']
+    if declared_composite:
+        operations = ['compositePointLine']
+    if not outputs and method_signature and operations:
+        outputs = [{**port, 'kg1_types': OUTPUT_TYPE_COMPATIBILITY.get(port['type'], [port['type']])}
+                   for port in method_signature['outputs']]
     if outputs and not operations:
         operations = ["composite"]
     for operation in operations:
-        compatible = sorted({value for output in outputs for value in output["kg1_types"]})
+        compatible = (OUTPUT_TYPE_COMPATIBILITY.get(method_signature['output']['type'], [method_signature['output']['type']])
+                      if method_signature else sorted({value for output in outputs for value in output["kg1_types"]}))
         record["methods"].append({
             "id": f"method_{slug(name)}_{slug(operation)}",
             "mt_name": name,
@@ -322,10 +421,52 @@ def parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> dic
             "outputs": outputs,
             "parameters": record["parameters"],
             "kg1_types": compatible,
-            "selectable": not record["is_example"] and bool(outputs),
+            "selectable": not record["is_example"] and bool(outputs or method_signature and operations),
             "content_hash": record["content_hash"],
             "method_signature": method_signature,
         })
+        from mt_runtime_support import runtime_support
+        record['methods'][-1]['parameter_input'] = bool(re.search(r'\brole\s+ParameterInput\s*;', _block(source, 'descriptor') or ''))
+        if record['methods'][-1]['parameter_input']:
+            if (not method_signature or method_signature['geometry_inputs']
+                or len(method_signature['value_inputs']) != 1 or method_signature['value_inputs'][0]['name'] != 'value'
+                or len(method_signature['outputs']) != 1 or method_signature['outputs'][0]['name'] != 'value'
+                or method_signature['outputs'][0]['type'] != method_signature['value_inputs'][0]['type']):
+                raise MTParseError('ParameterInput requires matching value input and value output')
+        record['methods'][-1]['runtime_support'] = runtime_support(operation)
+        record['methods'][-1]['definition_domain'] = 'primitive' if primitive is not None or backend_algorithm else 'composition' if components is not None or expressions is not None or algorithm is not None else 'geometry' if geometry and collections is None else 'collections'
+        record['methods'][-1]['configuration'] = [{'id':p['name'],'type':p['type'],'default':p['expression'],'domain':p['domain'],'required':p['required'],'optional':p.get('optional',False)} for p in record['parameters']]
+        if _block(geometry, 'arguments') is not None:
+            from mt_descriptor import parse_descriptor, DescriptorError, literal
+            from mt_runtime_support import validate_intrinsic_arguments
+            try:
+                parsed = parse_descriptor(source)
+                arguments = parsed.get('arguments', {})
+                validate_intrinsic_arguments(operation, arguments, method_signature)
+                if runtime_support(operation)['status'] != 'definition_only':
+                    for frame in parsed['frames']:
+                        properties = frame['properties']
+                        if (literal(properties.get('translation'), [0, 0, 0]) != [0, 0, 0]
+                                or literal(properties.get('rotation'), [0, 0, 0, 1]) != [0, 0, 0, 1]
+                                or literal(properties.get('scale'), [1, 1, 1]) != [1, 1, 1]
+                                or literal(properties.get('parent')) is not None):
+                            raise MTParseError('Primitive definitions require identity local frames; position instances through module inputs')
+            except (DescriptorError, ValueError) as exc:
+                raise MTParseError(f'{relative}: {exc}') from exc
+            record['methods'][-1]['arguments'] = arguments
+        if program is not None:
+            record['methods'][-1]['type_parameters'] = type_parameters
+            if type_parameters: record['methods'][-1]['selectable'] = False
+            record['methods'][-1]['configuration'] = [{'id':p['name'],'type':p['type'],'default':p['expression'],'domain':p['domain'],'required':p['required']} for p in record['parameters']]
+            record['methods'][-1]['source_component_graph'] = bool(algorithm is not None or components is not None or expressions is not None or collections is not None or configured_body)
+            record['methods'][-1]['mt_body'] = program
+            record['methods'][-1]['execution_mode']='Unified' if algorithm is not None else 'Dataflow' if dataflow else 'Ordered'
+            record['methods'][-1]['execution_sections'] = ([s for s,v in [('components',components),('expressions',expressions),('algorithm',algorithm),('collections',collections),('geometry',geometry)] if v is not None and (s != 'geometry' or v)])
+        if operation == 'loftSurface':
+            options = dict(re.findall(r'\b(ruled|solid)\s*=\s*(true|false)\s*;', _block(geometry, 'arguments') or ''))
+            if set(options) != {'ruled', 'solid'}:
+                raise MTParseError('LoftSurface must declare ruled and solid options in MT arguments')
+            record['methods'][-1]['geometry_options'] = {key: value == 'true' for key, value in options.items()}
     if "compositePointLine" in operations:
         from mt_descriptor import parse_descriptor, DescriptorError
         try:
@@ -334,18 +475,34 @@ def parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> dic
             raise MTParseError(f"{relative}: {exc}") from exc
         if not method_signature or implementation["components"] or implementation["products"]:
             raise MTParseError("Composite point/line classes require a methodSignature and no physical architecture")
+        if authored_composition:
+            from mt_descriptor import literal
+            for frame in implementation['frames']:
+                properties = frame['properties']
+                if (literal(properties.get('translation'), [0, 0, 0]) != [0, 0, 0]
+                        or literal(properties.get('rotation'), [0, 0, 0, 1]) != [0, 0, 0, 1]
+                        or literal(properties.get('scale'), [1, 1, 1]) != [1, 1, 1]
+                        or literal(properties.get('parent')) is not None):
+                    raise MTParseError('Composition requires an identity local frame; express geometry through method inputs')
         from mt_method_ports import adapt_composite_outputs
         adapt_composite_outputs(implementation, method_signature)
         for method in record["methods"]:
             if method["operation"] == "compositePointLine":
                 method["composite"] = implementation
-    elif method_signature and method_signature['output'].get('internal') and not set(operations) <= {'linearStations', 'sortStations', 'stationPairs', 'circularSections', 'scaleLength'}:
+                if declared_composite:
+                    method['component_body']=implementation['body']
+                if authored_composition:
+                    method['mt_body'] = implementation['body']
+    elif method_signature and method_signature['output'].get('internal') and not set(operations) <= {'mtCompute', 'scaleLength', 'collectionMap', 'collectionCount', 'addReal', 'multiplyReal', 'subtractInteger', 'divideInteger', 'scaleAngle', 'sine'}:
         raise MTParseError('Typed/multiple outputs require an authored composite or a supported typed runtime operation')
     if method_signature and method_signature['output'].get('internal'):
         for method in record['methods']:
             method['kg1_types'] = ['GeometricAssembly']
             method['outputs'] = [{**port, 'kg1_types': OUTPUT_TYPE_COMPATIBILITY.get(port['type'], [])} for port in method_signature['outputs']]
             method['runtime_output'] = {**method_signature['output'], 'kg1_types': ['GeometricAssembly']}
+    if set(operations) & {'collectionMap', 'collectionCount'}:
+        for method in record['methods']:
+            method['generic'] = True
     return record
 
 
@@ -378,6 +535,9 @@ def compile_catalog(source_root: Path, *, source_overrides: dict[str, str] | Non
                 for method in template['methods']:
                     method['id']=f'method_{slug(namespace)}_{slug(method["operation"])}'
             templates.append(template)
+            from mt_descriptor import qualified_name
+            for method in template['methods']:
+                method['qualified_class'] = qualified_name(source_root, path)
             methods.extend(template["methods"])
         except (OSError, UnicodeError, MTParseError) as exc:
             problems.append(str(exc))
@@ -387,10 +547,14 @@ def compile_catalog(source_root: Path, *, source_overrides: dict[str, str] | Non
             separators=(",", ":"),
         ).encode("utf-8")
     ).hexdigest()
-    return {
+    result = {
         "source_root": str(source_root.resolve()),
         "content_hash": digest,
         "templates": templates,
         "methods": methods,
         "problems": problems,
     }
+    from mt_collection_components import collection_callable
+    for method in methods:
+        method['collection_callable'] = collection_callable(method, result)
+    return result

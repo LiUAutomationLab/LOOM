@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './model.js';
+import { projectSourcePayload } from './previewOutputs.js';
 const clone = value => structuredClone(value);
 function snapshot(geometry, recipe, positions) {
   const values = new Map((geometry?.parameters || []).map(row => [row.id, row.default_value]));
@@ -97,11 +98,8 @@ export default function useModelEditing({
     setPending(true);
     const timer = window.setTimeout(() => api('/api/library/project', {
       method: 'POST',
-      body: JSON.stringify({
-        ...current.current,
-        source_path: librarySourcePath,
-        source: accepted.current
-      })
+      body: JSON.stringify(projectSourcePayload({sourcePath:librarySourcePath,source:accepted.current,
+        geometry:current.current.geometry,recipe:current.current.recipe,nodePositions:current.current.node_positions}))
     }).then(result => {
       if (request.current !== token) return;
       accepted.current = result.source;
@@ -153,6 +151,21 @@ export default function useModelEditing({
     current.current.onSourceWorkspace?.(result);
     setModelEpoch(value => value + 1);
   }, []);
+  const acceptDraft = useCallback(result => {
+    request.current++;
+    dirty.current = false;
+    accepted.current = result.source;
+    compiled.current = true;
+    const next = snapshot(result.geometry,result.recipe,result.layout_positions);
+    observed.current = JSON.stringify(next);
+    skipGeneration.current = observed.current;
+    record(next,result.source);
+    setSource(result.source);
+    setLocations(result.source_map || {});
+    setError('');setPending(false);setHasSourceEdits(true);
+    current.current.onSourceWorkspace?.(result);
+    setModelEpoch(value=>value+1);
+  }, [record]);
   useEffect(() => {
     if (!dirty.current || !enabled || !draftVersion) return;
     const text = source,
@@ -160,8 +173,6 @@ export default function useModelEditing({
     const timer = window.setTimeout(() => api('/api/library/edit', {
       method: 'POST',
       body: JSON.stringify({
-        ...current.current,
-        onModelChange: undefined,
         source_path: librarySourcePath,
         source: text
       })
@@ -203,7 +214,7 @@ export default function useModelEditing({
     const index = cursor.current + direction,
       entry = history.current[index];
     if (!entry) return;
-    request.current++;
+    const restoreToken=++request.current;
     cursor.current = index;
     const next = snapshot(clone(entry.geometry), clone(entry.recipe), entry.node_positions);
     observed.current = JSON.stringify(next);
@@ -212,7 +223,7 @@ export default function useModelEditing({
     accepted.current = entry.source;
     setSource(entry.source);
     setError('');
-    setPending(false);
+    setPending(Boolean(entry.source));
     setHasSourceEdits(entry.hasSourceEdits);
     current.current.onSourceWorkspace?.({
       ...current.current.libraryDocument,
@@ -226,18 +237,23 @@ export default function useModelEditing({
     if (entry.source) api('/api/library/edit', {
       method: 'POST',
       body: JSON.stringify({
-        ...current.current,
-        ...next,
         source_path: current.current.library_source_path,
-        source: entry.source,
-        map_source: entry.source
+        source: entry.source
       })
     }).then(result => {
-      if (observed.current === JSON.stringify(next)) {
+      if (request.current===restoreToken && observed.current === JSON.stringify(next)) {
+        // Re-evaluation can refresh derived geometry after a shared MT/backend
+        // change. Rebase this history entry instead of recording a new user edit
+        // that would discard the redo branch or loop on stale preview metadata.
+        const refreshed=snapshot(result.geometry,result.recipe,result.layout_positions);
+        observed.current=JSON.stringify(refreshed);
+        skipGeneration.current=observed.current;
+        Object.assign(entry,clone(refreshed));
         setLocations(result.source_map || {});
         current.current.onSourceWorkspace?.(result);
       }
-    }).catch(() => {});
+    }).catch(failure => {if(request.current===restoreToken)setError(failure.message);})
+      .finally(()=>{if(request.current===restoreToken)setPending(false);});
   }, []);
   const undo = useCallback(() => restore(-1), [restore]),
     redo = useCallback(() => restore(1), [restore]);
@@ -264,6 +280,7 @@ export default function useModelEditing({
     pending,
     editSource,
     acceptSaved,
+    acceptDraft,
     undo,
     redo,
     modelEpoch,

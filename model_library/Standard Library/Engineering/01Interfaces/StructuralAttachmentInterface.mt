@@ -1,4 +1,5 @@
 MT StructuralAttachmentInterface {
+  descriptor { role Interface; }
   naturalLanguage {
     summary "Carries a functional structural attachment contract without prescribing its geometric realization.";
     aliases {
@@ -10,14 +11,12 @@ MT StructuralAttachmentInterface {
     }
   }
 
-  engineering {
+  contract {
     interface StructuralAttachment contract {
       field ReferenceFrame frame placeholder referenceFrame(0 m, 0 m, 0 m);
       field AttachmentRegion region placeholder attachmentRegion("unspecified");
       field LoadPath loadPath optional;
     }
   }
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
-  }
+
 }

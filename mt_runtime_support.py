@@ -1,0 +1,79 @@
+"""Declared preview/kernel support, separate from catalogue availability."""
+SUPPORTED = {'pointXYZ', 'pointOffset', 'lineEndpoint', 'lineBetweenPoints',
+             'angleNormalLine', 'planeThroughPointNormal', 'groupGeometry', 'scaleLength',
+             'addReal', 'multiplyReal', 'subtractInteger', 'divideInteger', 'scaleAngle', 'sine'}
+PARTIAL = {'createSpline', 'createClosedProfile', 'circleProfile'}
+
+# Intrinsic argument routing is fixed by the selected primitive contract. Extra
+# modelling expressions belong on module inputs, not in an ignored backend block.
+INTRINSIC_ARGUMENTS = {
+    'planarSurface': {'profile':'inputs.profile'},
+    'bilinearSurface': {name:'inputs.'+name for name in ['p00','p10','p01','p11']},
+    'surfacePointNormal': {name:'inputs.'+name for name in ['surface','u','v']},
+    'interpolatedCurve': {'points':'inputs.points'},
+    'polyline': {'points':'inputs.points'},
+    'sphere': {'center':'inputs.center','radius':'inputs.radius'},
+    'cylinder': {'axis':'inputs.axis','radius':'inputs.radius'},
+    'closedPolygonProfile': {'points':'inputs.points'},
+    'extrudeClosedProfile': {'profile':'inputs.profile','plane':'inputs.plane','distance':'inputs.distance'},
+    'collectionMap': {name: 'inputs.' + name for name in ('items', 'itemType', 'method', 'bindings')},
+    'collectionCount': {'items': 'inputs.items', 'itemType': 'inputs.itemType'},
+    'addReal': {'left': 'inputs.left', 'right': 'inputs.right'},
+    'multiplyReal': {'left': 'inputs.left', 'right': 'inputs.right'},
+    'subtractInteger': {'left': 'inputs.left', 'right': 'inputs.right'},
+    'divideInteger': {'numerator': 'inputs.numerator', 'denominator': 'inputs.denominator'},
+    'scaleAngle': {'angle': 'inputs.angle', 'factor': 'inputs.factor'},
+    'sine': {'angle': 'inputs.angle'},
+    'pointXYZ': {'x': 'inputs.x', 'y': 'inputs.y', 'z': 'inputs.z'},
+    'pointOffset': {'referencePoint': 'inputs.referencePoint', 'dx': 'inputs.dx', 'dy': 'inputs.dy', 'dz': 'inputs.dz'},
+    'lineEndpoint': {'line': 'inputs.line'},
+    'lineBetweenPoints': {'start': 'inputs.startPoint', 'end': 'inputs.endPoint'},
+    'planeThroughPointNormal': {'point': 'inputs.point', 'normal': '[inputs.nx, inputs.ny, inputs.nz]'},
+    'angleNormalLine': {'start': 'inputs.startPoint', 'referenceLine': 'inputs.referenceLine', 'plane': 'inputs.referencePlane', 'angle': 'inputs.angle', 'length': 'inputs.length'},
+    'circleProfile': {'center': 'inputs.centerPoint', 'plane': 'inputs.plane', 'radius': 'inputs.radius'},
+    'createClosedProfile': {'curves': 'inputs.boundaryCurves'},
+    'groupGeometry': {'members': 'inputs.members'},
+    'loftSurface': {'profiles': 'inputs.profiles'},
+    'createSpline': {name: 'inputs.' + name for name in ('points', 'startTangencyPlane', 'endTangencyPlane',
+        'startTangencyStrength', 'endTangencyStrength', 'startTangentX', 'startTangentY', 'startTangentZ',
+        'endTangentX', 'endTangentY', 'endTangentZ', 'splineType', 'closed')},
+}
+
+
+def validate_intrinsic_arguments(operation, arguments, signature):
+    from mt_descriptor import Parser
+    expected = INTRINSIC_ARGUMENTS.get(operation)
+    if expected is None or not arguments: return
+    if operation == 'loftSurface': arguments = {key: value for key, value in arguments.items() if key not in {'ruled', 'solid'}}
+    sources = {row['source']: row['name'] for row in signature['value_inputs'] if row.get('source')}
+    def normalize(node):
+        if isinstance(node, list): return [normalize(item) for item in node]
+        if not isinstance(node, dict): return node
+        if node.get('kind') == 'ref' and '.'.join(node['path']) in sources:
+            return {'kind': 'ref', 'path': ['inputs', sources['.'.join(node['path'])]]}
+        return {key: normalize(value) for key, value in node.items()}
+    wanted = {key: Parser(value).expression() for key, value in expected.items()}
+    if normalize(arguments) != wanted:
+        raise ValueError('Primitive arguments must follow the intrinsic port contract; put modelling expressions on module inputs')
+
+
+def runtime_support(operation):
+    if operation in {'planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve'}:
+        return {'status':'backend_required','detail':'Open CASCADE native polygon face / bilinear patch / normalized UV derivative sampling / ordered interpolation'}
+    if operation in {'polyline','sphere','cylinder'}:
+        return {'status':'backend_required','detail':'Open CASCADE ordered polyline / closed sphere / flat-capped straight cylinder; placement and ordering supplied by MT'}
+    if operation in {'closedPolygonProfile','extrudeClosedProfile'}:
+        return {'status':'backend_required','detail':'Open CASCADE planar straight-edge polygon / closed normal extrusion; 3..128 vertices'}
+    if operation in {'collectionMap', 'collectionCount'}:
+        return {'status': 'composition', 'detail': 'Generic collection component; typed specialization from the caller MT bindings'}
+    if operation == 'loftSurface':
+        return {'status': 'backend_required', 'detail': 'Open CASCADE circular-profile loft; bounded 2..64 sections'}
+    if operation in {'compositePointLine', 'mtCompute'}:
+        return {'status': 'composition', 'detail': 'MT body; support depends on expressions and called methods'}
+    if operation in SUPPORTED:
+        return {'status': 'supported', 'detail': 'Existing point/line/plane/value evaluator'}
+    if operation in PARTIAL:
+        return {'status': 'partial', 'detail': {'createSpline': 'Two-endpoint Hermite preview only',
+            'createClosedProfile': 'Represented connected boundaries only; no planar face kernel',
+            'circleProfile': 'Resolved analytic circle/preview; native wire construction at loft boundary'}[operation]}
+    return {'status': 'definition_only', 'detail': 'No executable preview/kernel implementation'}

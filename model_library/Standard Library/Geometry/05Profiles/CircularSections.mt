@@ -1,13 +1,21 @@
 MT CircularSections {
-  descriptor { version "0.4"; usage Template; }
-  naturalLanguage { summary "Ordered circles on +X station frames, with generated station provenance."; }
-  methodSignature {
-    value List<Station> stations;
-    output List<Profile> profiles;
+  descriptor {
+    version "0.6"; usage Template;
   }
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
-    output GeometryCollection result { realization auto; }
-    operation circularSections;
+  naturalLanguage { summary "Ordered profiles from the explicit MT-authored MapStationsToProfiles definition."; }
+  methodSignature {
+    value List<Station> stations source configuration.stations;
+    output List<Profile> profiles source algorithm.profilesOutput.value;
+  }
+  configuration { parameter List<Station> stations default []; }
+
+  algorithm {
+    module Collections.Inputs.StationListInput stationsInput;
+    module Collections.Maps.MapStationsToProfiles sections;
+    module Collections.Outputs.ProfileListOutput profilesOutput;
+
+    stationsInput.value = inputs.stations;
+    sections.items = algorithm.stationsInput.value;
+    profilesOutput.value = algorithm.sections.results;
   }
 }

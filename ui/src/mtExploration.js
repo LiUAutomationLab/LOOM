@@ -3,6 +3,8 @@ const PAGE_SIZE = 6;
 const SECTION_LABELS = {
   configuration: 'Configuration', geometry: 'Geometry', engineering: 'Engineering',
   relations: 'Relations', relationships: 'Relationships', constraints: 'Constraints', methodSignature: 'Method signature',
+  components: 'Components', algorithm: 'Algorithm', expressions: 'Expressions (legacy)',
+  collections: 'Collections (legacy)', declarations: 'Declarations', contract: 'Contract',
 };
 
 export function sectionId(name) { return `section:${name}`; }

@@ -1,13 +1,18 @@
 MT SortStations {
-  descriptor { version "0.4"; usage Template; }
-  naturalLanguage { summary "Stable ascending position sort, preserving each station radius and identity."; }
-  methodSignature {
-    value List<Station> stations;
-    output List<Station> stations;
+  descriptor {
+    version "0.5"; usage Template;
   }
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
-    output GeometryCollection result { realization auto; }
-    operation sortStations;
+  naturalLanguage { summary "MT-authored ascending position sort retaining complete records and rejecting duplicate positions."; }
+  methodSignature {
+    value List<Station> stations source configuration.stations;
+    output List<Station> stations source algorithm.ordered;
+  }
+  algorithm {
+    check distinct([s.position for s in inputs.stations]);
+    let List<Station> ordered = sortBy(inputs.stations, "position");
+  }
+  configuration {
+
+    parameter List<Station> stations required;
   }
 }

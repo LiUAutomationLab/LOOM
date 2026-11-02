@@ -392,21 +392,12 @@ def evaluate_point_line_recipe(
     def preview_circle(instance: dict) -> None:
         center_id = one_input(instance, 'centerPoint')
         center = point(center_id)
-        _, normal = plane(one_input(instance, 'plane'))
+        plane_origin, normal = plane(one_input(instance, 'plane'))
         radius = port_value(instance, 'radius', 'length')
         if radius <= 1e-10:
             raise EvaluationError(f"{instance['id']}: circle radius must be positive")
-        reference = [0, 0, 1] if abs(normal[2]) < 0.9 else [1, 0, 0]
-        u = [reference[1]*normal[2] - reference[2]*normal[1],
-             reference[2]*normal[0] - reference[0]*normal[2],
-             reference[0]*normal[1] - reference[1]*normal[0]]
-        length = math.sqrt(sum(value*value for value in u))
-        u = [value / length for value in u]
-        v = [normal[1]*u[2] - normal[2]*u[1], normal[2]*u[0] - normal[0]*u[2],
-             normal[0]*u[1] - normal[1]*u[0]]
-        samples = [[center[axis] + radius*(math.cos(index*math.tau/48)*u[axis]
-                    + math.sin(index*math.tau/48)*v[axis]) for axis in range(3)]
-                   for index in range(49)]
+        from geometry_primitives import circle_samples, resolved_circle
+        samples = circle_samples(resolved_circle(center, plane_origin, normal, radius), segments=48)
         resolved_curves.append({'id': instance['output_object_id'], 'points': samples,
                                 'source': center_id, 'target': center_id})
 
@@ -472,16 +463,17 @@ def evaluate_point_line_recipe(
         "unit": "m",
         "meshes": typed.meshes,
         "port_results": typed.results,
+        "program_trace": typed.program_trace,
         "points": typed.points + [{"id": identifier, "coordinates": values,
                     "label": objects[identifier].get("label", identifier), "value_state": "Derived"}
                    for identifier, values in resolved.items()],
-        "edges": edges,
+        "edges": edges + typed.edges,
         "curves": resolved_curves + typed.curves,
     }
     measurements = [{"id": item["id"], "label": item["label"], "unit": item.get("unit", "m"),
                      "value": evaluate_expression(item["expression"], parameters, coordinate)}
                     for item in geometry.get("measurements", [])]
-    return {"wireframe": wireframe, "planes": [{"id": identifier, "origin": origin, "normal": normal}
+    return {"wireframe": wireframe, **({'evaluation_stats':typed.evaluation_stats} if typed.evaluation_stats else {}), "planes": [{"id": identifier, "origin": origin, "normal": normal}
             for identifier, (origin, normal) in resolved_planes.items()],
             "warnings": warnings, "represented_profiles": sorted(represented_profiles), "measurements": measurements,
             "parameter_values": {item["id"]: (overrides or {}).get(item["id"], item["default_value"])

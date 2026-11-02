@@ -1,4 +1,5 @@
 MT DOEGenerator {
+  descriptor { role Declaration; }
   naturalLanguage {
     summary "Defines a reusable design-of-experiments request over selected configurable parameters.";
     aliases {
@@ -22,7 +23,5 @@ MT DOEGenerator {
     method = configuration.method;
     seed = configuration.randomSeed;
   }
-  geometry {
-    frame CoordinateFrame localFrame { translation [0 m, 0 m, 0 m]; rotation [0, 0, 0, 1]; scale [1, 1, 1]; }
-  }
+
 }
