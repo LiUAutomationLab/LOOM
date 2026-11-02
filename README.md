@@ -5,7 +5,7 @@ modeller, interactive 3D preview and knowledge-graph viewer. **The `.mt` files
 are the durable model**: node edits and parameter changes update the MT draft;
 Save writes that source to disk. Geometry and SQLite indexes are derived data.
 
-This is a teaching and development tool. You do not need Rhino, Grasshopper,
+This is a teaching and development tool. You do not need CAD,
 an AI subscription or an API key to use the modelling application.
 
 Student learning material now uses the bundled MT projects and the
