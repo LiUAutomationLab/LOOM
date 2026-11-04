@@ -6,8 +6,7 @@ the folder appears here immediately, even before it contains an MT file.
 
 B1–B5 are the active benchmark projects. Start with B2SimpleTruss, then explore
 B3SlopedRoof, B4DiagonalPanels, B5WovenCurves and the B1 model in
-GrasshopperBenchmarks. SaddleRoof provides additional demonstrations; aircraft
-configurators are development examples. Older projects are archived in `old`.
+GrasshopperBenchmarks. These five projects are the included User Library examples.
 
 For coursework, create a uniquely named project rather than editing the supplied
 examples. Back up your MT files and project library before updating the app.
