@@ -5,8 +5,7 @@ Collections, Geometry, Engineering, Analysis, Optimization, and Production. `Use
 contains one folder per user project. The GUI mirrors these Windows folders.
 
 Start with `User Library/B2SimpleTruss/B2SimpleTruss.mt`. B1–B5 are the active
-benchmark projects; SaddleRoof contains additional space-frame/diagrid demos.
-Earlier examples are archived under `User Library/old`. User definitions retain
+benchmark projects included in the User Library. User definitions retain
 their project namespaces; they do not become shared Standard Library classes.
 
 The derived SQL/KG index enables the active benchmark and demonstration projects

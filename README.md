@@ -91,12 +91,8 @@ project library and any explicitly referenced user projects in a backup.
 | [B4DiagonalPanels](<model_library/User Library/B4DiagonalPanels/B4DiagonalPanels.mt>) | Grid topology and native planar faces. |
 | [B5WovenCurves](<model_library/User Library/B5WovenCurves/B5WovenCurves.mt>) | Surface sampling, normals and interpolated woven curves. |
 | [B1VariableThicknessPipe](<model_library/User Library/GrasshopperBenchmarks/B1VariableThicknessPipe.mt>) | Ordered circular stations and a native open ruled loft. |
-| [SaddleRoof](<model_library/User Library/SaddleRoof/SaddleRoof.mt>) / [SaddleDiagrid](<model_library/User Library/SaddleRoof/SaddleDiagrid.mt>) | MT-authored space-frame/diagrid connectivity, native surfaces and solid members. |
 
-B1–B5 are the five active reference benchmarks. SaddleRoof is an additional
-demonstration. Aircraft configurators are also included as more advanced
-development examples; start with the smaller examples above. Archived projects
-are under `User Library/old` and are not the current teaching reference set.
+B1–B5 are the five active reference benchmarks included in the User Library.
 
 ## Updating an existing installation
 
