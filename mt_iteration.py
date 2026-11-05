@@ -38,6 +38,7 @@ def accepts(actual, expected):
 
 
 def infer(node, env):
+    from mt_component_sections import BODY_SCOPES
     kind = node['kind']
     if kind == 'ref':
         path = node['path']
@@ -46,10 +47,16 @@ def infer(node, env):
                 from mt_composites import method_class
                 from mt_types import callable_type
                 try: return callable_type(method_class(env['@catalog'],'.'.join(path)))
-                except ValueError as exc: raise DescriptorError(str(exc)) from exc
+                except ValueError as exc:
+                    # A dotted value can refer to a module that has just been
+                    # deleted from an editable draft, rather than a class name.
+                    raise DescriptorError('Unknown MT symbol ' + '.'.join(path)) from exc
             raise DescriptorError('Unknown MT symbol ' + '.'.join(path))
         result = env[path[0]]
-        for field in path[1:]: result = field_of(result, field)
+        for index, field in enumerate(path[1:]):
+            if index == 0 and path[0] in {*BODY_SCOPES, 'geometryObjects'} and isinstance(result, dict) and field not in result:
+                raise DescriptorError('Unknown MT symbol ' + '.'.join(path))
+            result = field_of(result, field)
         return result
     if kind == 'number':
         from mt_descriptor import UNITS
@@ -144,7 +151,7 @@ def infer(node, env):
     raise DescriptorError('Unsupported expression in typed ordered-map contract: ' + kind)
 
 
-def validate_iterations(definition, catalog):
+def validate_iterations(definition, catalog, *, allow_incomplete=False, diagnostics=None):
     """Validate the body containing a repetition, even when its input is empty/unbound."""
     from mt_composites import method_class
     from mt_collection_components import collection_callable
@@ -190,7 +197,11 @@ def validate_iterations(definition, catalog):
                     if infer(statement['expression'], env) != 'Boolean': raise DescriptorError('Check requires Boolean')
                 else:
                     if statement['id'] in RESERVED:raise DescriptorError('Reserved MT namespace')
-                    called = method_class(catalog, statement['class'],definition.get('type_parameters',[]))
+                    called = method_class(catalog, statement['class'],definition.get('type_parameters',[]), allow_unbound=allow_incomplete)
+                    if allow_incomplete and called.get('type_parameters') and '<' not in statement['class']:
+                        if diagnostics is not None: diagnostics.append(statement['id'] + ': choose explicit type arguments')
+                        bindings[statement['id']]={p['name']:p['type'] for p in called['method_signature']['outputs']}
+                        continue
                     if called.get('generic') or not collection_callable(called, catalog):
                         raise DescriptorError('Unavailable typed MT callable: ' + statement['class'])
                     contract = called['method_signature']
@@ -201,9 +212,12 @@ def validate_iterations(definition, catalog):
                     configured = {p['source'].split('.',1)[1] for p in contract['value_inputs'] if (p.get('source') or '').startswith('configuration.')
                                   and any(c['id']==p['source'].split('.',1)[1] and not c.get('required') for c in called.get('configuration',[]))}
                     required = {p['name'] for p in [*contract['value_inputs'],*contract['geometry_inputs']]
-                                if not (p.get('source') or '').startswith('configuration.') or p['source'].split('.',1)[1] not in configured}
-                    if set(statement['bindings'])-set(specs) or required-set(statement['bindings']):
+                                if not p.get('optional') and p.get('minimum') != 0
+                                and (not (p.get('source') or '').startswith('configuration.') or p['source'].split('.',1)[1] not in configured)}
+                    if set(statement['bindings'])-set(specs) or (required-set(statement['bindings']) and not allow_incomplete):
                         raise DescriptorError('Bindings must match every required method input')
+                    if allow_incomplete and diagnostics is not None:
+                        diagnostics.extend(statement['id'] + '.' + name + ': connect required input' for name in sorted(required-set(statement['bindings'])))
                     if statement['kind'] == 'map':
                         sequence_type = infer(statement['sequence'], env)
                         item_type = element_of(sequence_type)
@@ -214,11 +228,30 @@ def validate_iterations(definition, catalog):
                         if not accepts(actual, specs[port]): raise DescriptorError(f"{actual} cannot bind to {specs[port]} input {port}")
                     outputs = {p['name']: p['type'] for p in contract['outputs']}
                     bindings[statement['id']] = list_of(outputs) if statement['kind'] == 'map' else outputs
+                if statement.get('visibility'):
+                    from mt_visibility import validate_settings
+                    validate_settings(bindings[statement['id']],statement['visibility'],env)
             except (ValueError, TypeError) as exc:
+                if allow_incomplete and str(exc).startswith('Unknown MT symbol '):
+                    if diagnostics is not None: diagnostics.append(str(exc))
+                    if statement['kind']=='let':bindings[statement['id']]=statement['type']
+                    elif statement['kind'] in {'module','map'}:
+                        bindings[statement['id']]={p['name']:p['type'] for p in called['method_signature']['outputs']}
+                    continue
                 raise DescriptorError(f"{definition['source_path']}:{statement['line']}: {exc}") from exc
     from mt_dataflow import ordered_body
     walk(ordered_body(definition))
+    from mt_visibility import validate_settings
+    output_types={p['name']:p['type'] for p in signature['outputs']}
+    for row in definition.get('output_visibility',[]):
+        if row['port'] not in output_types:raise DescriptorError('Unknown geometry output '+row['port'])
+        validate_settings(output_types[row['port']],[row],base)
     for port in signature['outputs']:
-        result = infer({'kind': 'ref', 'path': [port.get('source_namespace', 'geometry'), *port['source'].split('.')]}, base)
+        try:
+            result = infer({'kind': 'ref', 'path': [port.get('source_namespace', 'geometry'), *port['source'].split('.')]}, base)
+        except DescriptorError as exc:
+            if not allow_incomplete or not str(exc).startswith('Unknown MT symbol '):raise
+            if diagnostics is not None:diagnostics.append(port['name'] + ': connect class output')
+            continue
         if not accepts(result, port['type']): raise DescriptorError(f"{definition['source_path']}: output {port['name']} has incompatible type")
     return iterations

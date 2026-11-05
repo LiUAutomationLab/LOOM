@@ -6,9 +6,9 @@ MT PlaneThroughPointNormal {
   }
   methodSignature {
     input Point point cardinality [1, 1];
-    value Real nx source configuration.nx;
-    value Real ny source configuration.ny;
-    value Real nz source configuration.nz;
+    input Real nx source configuration.nx;
+    input Real ny source configuration.ny;
+    input Real nz source configuration.nz;
     output Plane plane;
   }
   configuration {

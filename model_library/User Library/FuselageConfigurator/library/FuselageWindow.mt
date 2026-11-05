@@ -2,14 +2,14 @@ MT FuselageWindow {
   descriptor { version "0.1"; usage Template; }
   naturalLanguage { summary "One window pane: a rounded rectangle in the plane tangent to a circular fuselage at a belt angle above the horizontal, on the right (side 1) or left (side -1), extruded radially and centred on the skin."; }
   methodSignature {
-    value Length station source configuration.station;
-    value Real side source configuration.side;
-    value Length radius source configuration.radius;
-    value Angle beltAngle source configuration.beltAngle;
-    value Length width source configuration.width;
-    value Length height source configuration.height;
-    value Length cornerRadius source configuration.cornerRadius;
-    value Length paneThickness source configuration.paneThickness;
+    input Length station source configuration.station;
+    input Real side source configuration.side;
+    input Length radius source configuration.radius;
+    input Angle beltAngle source configuration.beltAngle;
+    input Length width source configuration.width;
+    input Length height source configuration.height;
+    input Length cornerRadius source configuration.cornerRadius;
+    input Length paneThickness source configuration.paneThickness;
     output Solid pane source algorithm.pane.solid;
     output List<Point> outlinePoints source algorithm.outline.points;
   }

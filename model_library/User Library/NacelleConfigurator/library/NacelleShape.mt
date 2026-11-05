@@ -2,16 +2,16 @@ MT NacelleShape {
   descriptor { version "0.1"; usage Template; }
   naturalLanguage { summary "Outer (cowl) and inner (duct) radius of a nacelle at a distance x behind the inlet lip. The cowl rises from the highlight radius to maxRadius over lipLength with the NoseShape blend of an ellipse and a parabola, then closes in a parabolic boattail to the exit; the duct blends from the highlight radius to the engine-face radius at faceStation, then to the exit radius, with cosine blends."; }
   methodSignature {
-    value Length x source configuration.x;
-    value Length length source configuration.length;
-    value Length maxRadius source configuration.maxRadius;
-    value Length highlightRadius source configuration.highlightRadius;
-    value Length faceRadius source configuration.faceRadius;
-    value Length exitRadius source configuration.exitRadius;
-    value Length lipLength source configuration.lipLength;
-    value Length faceStation source configuration.faceStation;
-    value Real bluntness source configuration.bluntness;
-    value Length exitThickness source configuration.exitThickness;
+    input Length x source configuration.x;
+    input Length length source configuration.length;
+    input Length maxRadius source configuration.maxRadius;
+    input Length highlightRadius source configuration.highlightRadius;
+    input Length faceRadius source configuration.faceRadius;
+    input Length exitRadius source configuration.exitRadius;
+    input Length lipLength source configuration.lipLength;
+    input Length faceStation source configuration.faceStation;
+    input Real bluntness source configuration.bluntness;
+    input Length exitThickness source configuration.exitThickness;
     output Length outerRadius source algorithm.outerRadius;
     output Length innerRadius source algorithm.innerRadius;
   }

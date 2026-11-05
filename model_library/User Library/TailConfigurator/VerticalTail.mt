@@ -2,21 +2,21 @@ MT VerticalTail {
   descriptor { version "0.3"; usage Instance; }
   naturalLanguage { summary "Vertical tail on its own axes (x downstream, y to the right, z up; origin at the root leading edge, placed at (originX, originY, originZ)): the WingConfigurator wing rolled 90 degrees so that its span runs up z, with a symmetric NACA 00xx section and a rudder aft of a hinge line. details is passed to the wing: false keeps only the root and tip ribs."; }
   methodSignature {
-    value Length height source configuration.height;
-    value Length rootOffset source configuration.rootOffset;
-    value Length rootChord source configuration.rootChord;
-    value Length tipChord source configuration.tipChord;
-    value Length sweep source configuration.sweep;
-    value Real thickness source configuration.thickness;
-    value Real rudderHinge source configuration.rudderHinge;
-    value Angle rudderDeflection source configuration.rudderDeflection;
-    value Length maxRibSpacing source configuration.maxRibSpacing;
-    value Length ribThickness source configuration.ribThickness;
-    value Length sparRadius source configuration.sparRadius;
-    value Length originX source configuration.originX;
-    value Length originY source configuration.originY;
-    value Length originZ source configuration.originZ;
-    value Boolean details source configuration.details;
+    input Length height source configuration.height;
+    input Length rootOffset source configuration.rootOffset;
+    input Length rootChord source configuration.rootChord;
+    input Length tipChord source configuration.tipChord;
+    input Length sweep source configuration.sweep;
+    input Real thickness source configuration.thickness;
+    input Real rudderHinge source configuration.rudderHinge;
+    input Angle rudderDeflection source configuration.rudderDeflection;
+    input Length maxRibSpacing source configuration.maxRibSpacing;
+    input Length ribThickness source configuration.ribThickness;
+    input Length sparRadius source configuration.sparRadius;
+    input Length originX source configuration.originX;
+    input Length originY source configuration.originY;
+    input Length originZ source configuration.originZ;
+    input Boolean details source configuration.details;
     output List<Solid> ribs source algorithm.fin.ribs;
     output List<Solid> spars source algorithm.fin.spars;
     output List<Curve> stringers source algorithm.fin.stringers;

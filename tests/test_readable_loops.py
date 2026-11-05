@@ -10,12 +10,12 @@ from mt_index_extract import extract
 from studio_source_editing import authored_workspace
 
 ROOT=Path(__file__).resolve().parents[1];LIBRARY=ROOT/'model_library'
-MAP='Standard Library/Collections/Map.mt'
+MAP='Standard Library/Collections/Loop.mt'
 
 def proof(body,output='collections.results'):
     return '''MT LoopProof {
       descriptor { usage Template; }
-      methodSignature { value List<Integer> items source configuration.items; output List<Integer> results source '''+output+'''; }
+      methodSignature { input List<Integer> items source configuration.items; output List<Integer> results source '''+output+'''; }
       configuration { parameter List<Integer> items default []; }
       collections { '''+body+''' }
     }'''
@@ -70,12 +70,12 @@ class ReadableLoopTests(unittest.TestCase):
         self.assertIn('for each item in algorithm.itemsInput.value',source)
         self.assertIn('append result to results;',source);self.assertNotIn('[invoke(',source)
         c=compile_catalog(LIBRARY);r=ComputeRuntime(c)
-        result=plain(r.call(method_class(c,'Collections.Map<Integer,Point>'),{
+        result=plain(r.call(method_class(c,'Collections.Loop<Integer,Point>'),{
             'items':wrap([3,1,4],'List<Integer>'),'method':wrap('Geometry.Points.IndexToPoint','Method<Integer,Point>')},'map'))
         self.assertEqual([p['coordinates'][0] for p in result['results']],[3,1,4])
         from studio_body_editing import parse_expression
         bound=r.expression(parse_expression('bind(Collections.Math.FractionAtIndex, 4)'),{})
-        value=plain(r.call(method_class(c,'Collections.Map<Integer,Real>'),{'items':wrap([0,1,4],'List<Integer>'),'method':bound},'bound'))
+        value=plain(r.call(method_class(c,'Collections.Loop<Integer,Real>'),{'items':wrap([0,1,4],'List<Integer>'),'method':bound},'bound'))
         self.assertEqual(value['results'],[0,.25,1])
 
     def test_readable_loop_and_comprehension_are_equivalent(self):

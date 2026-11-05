@@ -55,7 +55,20 @@ class StandardLibraryMigrationTests(unittest.TestCase):
                     for direction in ['geometry_inputs','value_inputs','outputs']}
         for relative,source in self.before.items():
             with self.subTest(path=relative):
-                self.assertEqual(ports(old[relative].get('method_signature')),ports(new[relative].get('method_signature')))
+                old_ports,new_ports=ports(old[relative].get('method_signature')),ports(new[relative].get('method_signature'))
+                spline_upgrade=relative=='Standard Library/Geometry/04Curves/SplineCurve.mt'
+                if spline_upgrade:
+                    # Deliberate native-spline upgrade from a many-Point
+                    # connector to an explicit ordered value list.
+                    old_points=next(p for p in old_ports['geometry_inputs'] if p['name']=='points')
+                    new_points=next(p for p in new_ports['value_inputs'] if p['name']=='points')
+                    self.assertEqual(old_points,{'name':'points','type':'Point','minimum':2,'maximum':None})
+                    self.assertEqual(new_points['type'],'List<Point>')
+                    self.assertEqual(new_points['shape'],'list')
+                    self.assertFalse(new_points['optional'])
+                    old_ports['geometry_inputs'].remove(old_points)
+                    new_ports['value_inputs'].remove(new_points)
+                self.assertEqual(old_ports,new_ports)
                 for parameter in old[relative]['parameters']:
                     self.assertEqual(parameter,next(p for p in new[relative]['parameters'] if p['name']==parameter['name']))
                 self.assertEqual([m['runtime_support'] for m in old[relative]['methods']],[m['runtime_support'] for m in new[relative]['methods']])
@@ -63,6 +76,7 @@ class StandardLibraryMigrationTests(unittest.TestCase):
                 old_sections={s['header']:s['body'] for s in sections(source.replace('\r\n','\n'))}
                 new_sections={s['header']:s['body'] for s in sections((LIBRARY/relative).read_text(encoding='utf8'))}
                 for name in ['naturalLanguage','implementation mock','engineering']:
+                    if (spline_upgrade or relative=='Standard Library/Collections/Map.mt') and name=='naturalLanguage':continue  # Documents native support / the deprecated compatibility name.
                     if name in old_sections and name in new_sections:self.assertEqual(old_sections[name],new_sections[name])
                 if not old[relative]['methods'] and 'configuration' in old_sections:
                     self.assertEqual(old_sections['configuration'],new_sections['configuration'])
@@ -91,7 +105,7 @@ class StandardLibraryMigrationTests(unittest.TestCase):
           ('Collections.Range',{'start':7,'step':-2,'count':4}),
           ('Collections.Range',{'count':0}),
           ('Collections.DomainRange',{'start':-1,'end':2,'steps':3}),
-          ('Collections.Map<Integer,Point>',{'items':[0,2,4],'method':'Geometry.Points.IndexToPoint'}),
+          ('Collections.Loop<Integer,Point>',{'items':[0,2,4],'method':'Geometry.Points.IndexToPoint'}),
           ('Collections.Lists.DispatchPattern<Point>',{'items':points,'pattern':[True,False]}),
           ('Collections.Lists.Interleave<Integer>',{'left':[1,3],'right':[2,4,6]}),
           ('Collections.StationPairs',{'positions':[0,2,5],'radii':[1,2,1]}),

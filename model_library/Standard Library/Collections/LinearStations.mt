@@ -4,10 +4,10 @@ MT LinearStations {
   }
   naturalLanguage { summary "Equal station spacing and sinusoidal radius variation composed from reusable collection and math MT components."; }
   methodSignature {
-    value Integer count source configuration.count;
-    value Length length source configuration.length;
-    value Length radius source configuration.radius;
-    value Ratio variation source configuration.variation;
+    input Integer count source configuration.count;
+    input Length length source configuration.length;
+    input Length radius source configuration.radius;
+    input Ratio variation source configuration.variation;
     output List<Station> stations source algorithm.pairs.stations;
     output List<Length> positions source algorithm.positions.results;
     output List<Length> radii source algorithm.radii.results;
@@ -27,10 +27,10 @@ MT LinearStations {
     module Collections.Inputs.RatioInput variationInput;
     module Collections.Range indices;
     module Collections.Math.SubtractInteger steps;
-    module Collections.Map<Integer, Real> fractions;
-    module Collections.Map<Real, Length> positions;
-    module Collections.Map<Real, Real> factors;
-    module Collections.Map<Real, Length> radii;
+    module Collections.Loop<Integer, Real> fractions;
+    module Collections.Loop<Real, Length> positions;
+    module Collections.Loop<Real, Real> factors;
+    module Collections.Loop<Real, Length> radii;
     module Collections.StationPairs pairs;
     module Collections.CountItems<Integer> size;
 

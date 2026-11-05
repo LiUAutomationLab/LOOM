@@ -2,14 +2,14 @@ MT PylonNacelle {
   descriptor { version "0.2"; usage Template; }
   naturalLanguage { summary "A NacelleConfigurator nacelle sized by two numbers, and the radius at which a pylon sits on it. Every radius scales with the maximum radius and every length with the nacelle length, in the proportions of the default nacelle (4 m long, 1.2 m maximum radius). The seat radius is the smaller cowl radius at the two ends of the pylon chord, seatStart to seatStart + seatLength behind the inlet lip: the cowl has no dip between two stations, so a flat pylon root at that radius touches the cowl at one end and lies inside it elsewhere. details is passed to the nacelle."; }
   methodSignature {
-    value Length originX source configuration.originX;
-    value Length centerY source configuration.centerY;
-    value Length centerZ source configuration.centerZ;
-    value Length length source configuration.length;
-    value Length radius source configuration.radius;
-    value Length seatStart source configuration.seatStart;
-    value Length seatLength source configuration.seatLength;
-    value Boolean details source configuration.details;
+    input Length originX source configuration.originX;
+    input Length centerY source configuration.centerY;
+    input Length centerZ source configuration.centerZ;
+    input Length length source configuration.length;
+    input Length radius source configuration.radius;
+    input Length seatStart source configuration.seatStart;
+    input Length seatLength source configuration.seatLength;
+    input Boolean details source configuration.details;
     output Surface cowl source algorithm.nacelle.cowl;
     output Surface duct source algorithm.nacelle.duct;
     output Surface coreCowl source algorithm.nacelle.coreCowl;

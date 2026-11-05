@@ -1,9 +1,15 @@
-# MT Studio
+# LOOM
 
-MT Studio is a local modelling application with an MT source editor, Node
+![LOOM — Language for Object-Oriented Modelling](ui/public/loom-logo.svg)
+
+LOOM (**Language for Object-Oriented Modelling**) is a local modelling application with an MT source editor, Node
 modeller, interactive 3D preview and knowledge-graph viewer. **The `.mt` files
 are the durable model**: node edits and parameter changes update the MT draft;
 Save writes that source to disk. Geometry and SQLite indexes are derived data.
+
+**MT still means Modelling Template, and the file extension remains `.mt`.**
+LOOM is the new application name; existing MT models and library references
+keep their names and format.
 
 This is a teaching and development tool. You do not need Rhino, Grasshopper,
 an AI subscription or an API key to use the modelling application.
@@ -50,7 +56,7 @@ and Open CASCADE geometry dependencies, runs `npm ci` in `ui`, and builds the
 frontend. It stops and reports an error if a step fails. The execution-policy
 setting above applies only to that PowerShell process.
 
-### 3. Start MT Studio
+### 3. Start LOOM
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\start-studio.ps1
@@ -91,6 +97,9 @@ project library and any explicitly referenced user projects in a backup.
 | [B4DiagonalPanels](<model_library/User Library/B4DiagonalPanels/B4DiagonalPanels.mt>) | Grid topology and native planar faces. |
 | [B5WovenCurves](<model_library/User Library/B5WovenCurves/B5WovenCurves.mt>) | Surface sampling, normals and interpolated woven curves. |
 | [B1VariableThicknessPipe](<model_library/User Library/GrasshopperBenchmarks/B1VariableThicknessPipe.mt>) | Ordered circular stations and a native open ruled loft. |
+| [SplineWing](<model_library/User Library/SplineWing/SplineWing.mt>) | Left swept half-wing with root/tip chord and spline tangency controls, explicit caps, and a native ClosedSurfaceSolid volume. [Controls and limits](<model_library/User Library/SplineWing/README.md>). |
+| [WingWithRib](<model_library/User Library/SplineWing/WingWithRib.mt>) | Solid rib cut from the saved wing between two MT-authored planes; station/thickness controls and source-persisted 3D visibility. |
+| [WingWithRibs](<model_library/User Library/SplineWing/WingWithRibs.mt>) | One shared wing, ordered interior stations and `Collections.Loop` instantiating solid ribs. Configure rib count, thickness and the wing controls. |
 | [SaddleRoof](<model_library/User Library/SaddleRoof/SaddleRoof.mt>) / [SaddleDiagrid](<model_library/User Library/SaddleRoof/SaddleDiagrid.mt>) | MT-authored space-frame/diagrid connectivity, native surfaces and solid members. |
 
 B1–B5 are the five active reference benchmarks. SaddleRoof is an additional
@@ -122,7 +131,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\start-studio.ps1
 If you need to temporarily set aside uncommitted work, including new files:
 
 ```powershell
-git stash push --include-untracked -m "Student work before MT Studio update"
+git stash push --include-untracked -m "Student work before LOOM update"
 git pull --ff-only origin main
 git stash pop
 ```

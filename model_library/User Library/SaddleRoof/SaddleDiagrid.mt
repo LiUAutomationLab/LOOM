@@ -2,16 +2,16 @@ MT SaddleDiagrid {
   descriptor { usage Template; }
   naturalLanguage { summary "Alternating MT diagrid on a native saddle, solid straight members and columns from retained nodes to ground. Phase changes topology. General rib thickening and offset surfaces are not implemented."; }
   methodSignature {
-    value Length width source configuration.width;
-    value Length depth source configuration.depth;
-    value Length elevation source configuration.elevation;
-    value Length rise source configuration.rise;
-    value Integer uDivisions source configuration.uDivisions;
-    value Integer vDivisions source configuration.vDivisions;
-    value Integer phase source configuration.phase;
-    value Length memberRadius source configuration.memberRadius;
-    value Length columnRadius source configuration.columnRadius;
-    value Length groundZ source configuration.groundZ;
+    input Length width source configuration.width;
+    input Length depth source configuration.depth;
+    input Length elevation source configuration.elevation;
+    input Length rise source configuration.rise;
+    input Integer uDivisions source configuration.uDivisions;
+    input Integer vDivisions source configuration.vDivisions;
+    input Integer phase source configuration.phase;
+    input Length memberRadius source configuration.memberRadius;
+    input Length columnRadius source configuration.columnRadius;
+    input Length groundZ source configuration.groundZ;
     output Surface roof source algorithm.roof.surface;
     output List<Solid> members source algorithm.members.solids;
     output List<Solid> columns source algorithm.supports.solids;

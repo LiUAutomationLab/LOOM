@@ -538,6 +538,7 @@ class Parser:
                     self.take('operation');result['operations']=[self.name()];self.take(';')
                     self.take('arguments');self.take('{');result['arguments']=self.argument_assignments();self.take('}')
                     result['algorithm_operation']=True
+                    while self.peek()!='}':self.append_body_statement(rows)
                 else:
                     while self.peek()!='}':self.append_body_statement(rows)
                 result['algorithm_span']=[opened[2]+1,self.tokens[self.index][2]]
@@ -704,6 +705,8 @@ class Parser:
                         if token[1] == "summary" and skipped[index + 1][0] == "string":
                             result["summary"] = json.loads(skipped[index + 1][1])
         self.take("}")
+        from mt_visibility import extract_output_visibility
+        result['body']=extract_output_visibility(result,result['body'])
         canonical={'components','expressions','algorithm','primitive'} & sections
         if canonical:
             if {'geometry','geometryObjects','geometryMethods','collections'} & sections:

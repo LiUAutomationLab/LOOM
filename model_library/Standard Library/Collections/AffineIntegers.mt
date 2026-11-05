@@ -4,9 +4,9 @@ MT AffineIntegers {
   }
   naturalLanguage { summary "Transform each ordered integer index with start + step * index. Zero step repeats start."; }
   methodSignature {
-    value List<Integer> indices source configuration.indices;
-    value Integer start source configuration.start;
-    value Integer step source configuration.step;
+    input List<Integer> indices source configuration.indices;
+    input Integer start source configuration.start;
+    input Integer step source configuration.step;
     output List<Integer> values source algorithm.valuesOutput.value;
   }
   configuration {

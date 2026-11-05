@@ -2,10 +2,10 @@ MT DiagridOnSurface {
   descriptor { usage Template; }
   naturalLanguage { summary "One alternating straight diagonal per sampled UV cell. Phase selects the retained checkerboard node parity; this explicitly declared pattern is not a LunchBox equivalence claim."; }
   methodSignature {
-    value Surface surface source configuration.surface;
-    value Integer uDivisions source configuration.uDivisions;
-    value Integer vDivisions source configuration.vDivisions;
-    value Integer phase source configuration.phase;
+    input Surface surface source configuration.surface;
+    input Integer uDivisions source configuration.uDivisions;
+    input Integer vDivisions source configuration.vDivisions;
+    input Integer phase source configuration.phase;
     output List<Line> lines source algorithm.lines;
     output List<Point> nodes source algorithm.nodes;
     output List<List<Integer>> cellAddresses source algorithm.cells.addresses;

@@ -4,7 +4,7 @@ MT IntegerListInput {
   }
   naturalLanguage { summary "Expose an explicitly bound ordered Integer list as an input component. Order and values pass through unchanged."; }
   methodSignature {
-    value List<Integer> value source configuration.value;
+    input List<Integer> value source configuration.value;
     output List<Integer> value source algorithm.bound;
   }
   configuration { parameter List<Integer> value default []; }

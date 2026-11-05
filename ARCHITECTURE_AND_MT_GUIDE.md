@@ -29,7 +29,7 @@ control flow. Backend invocation also uses `algorithm { operation ...; arguments
 Top-level/nested `expressions` and top-level `primitive` remain compatibility syntax
 for saved projects and fixtures, not the current Standard Library form. CircularSection exposes
 three editable source-backed component nodes; its calls run through mtCompute.
-Generic Collections.Map/Count calls specialize to typed ordinary recipe methods;
+Generic Collections.Loop/Count calls specialize to typed ordinary recipe methods;
 LinearStations and CircularSections now use the normal editable Node graph.
 `studio_collection_editing.py` patches those calls into the MT draft, while
 `mt_model_source.py` preserves their public library references on graph edits.

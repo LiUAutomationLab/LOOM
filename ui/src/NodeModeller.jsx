@@ -7,7 +7,6 @@ import { MT_METHOD_DRAG } from './LibraryPanel.jsx';
 import { DockTabs, StructureList } from './WorkspaceDock.jsx';
 import { extractedClassPosition, nodeBounds } from './extractedClassLayout.js';
 import MTBodyGraph from './MTBodyGraph.jsx';
-import TypedConfiguration from './TypedConfiguration.jsx';
 import CollectionCallEditor from './CollectionCallEditor.jsx';
 import { instanceOutputPorts, evaluatedOutputPorts, inputPortOptions, projectedEdgeKey, projectedOutputPort, recordPortConnection, withInputIds, valuePortOptions, bindValuePort, disconnectValuePort, remapValuePorts, withoutValueSources, computeCallsForInstance } from './componentPorts.js';
 const INPUT_OBJECT_TYPES = {
@@ -615,8 +614,10 @@ function NodeModeller({
   workingSource = '',
   onExtractionSaved,
   onSourceEdit,
+  onSourceDraft,
   bodyEditingLocked = false,
   onOpenMTDefinition,
+  onShowSource,
 }) {
   const definitionOnly = Boolean(workspacePreview?.definition_only);
   const classOutputs = workspacePreview?.entry?.method_signature?.outputs || [];
@@ -628,7 +629,9 @@ function NodeModeller({
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
-  const [view, setView] = useState('nodes');
+  const view = 'nodes';
+  const setView = next => { if (next === 'source') onShowSource?.(); };
+  const bodyDeleteRef = useRef(null);
   const [focusId, setFocusId] = useState('');
   const [expandedGroups, setExpandedGroups] = useState(() => new Set());
   const showInternals = expandedGroups.size > 0;
@@ -1557,6 +1560,7 @@ function NodeModeller({
     }
   };
   const deleteSelection = useCallback(() => {
+    if (workspacePreview?.body_graph) { bodyDeleteRef.current?.(); return; }
     if (!recipe) return;
     const selectedEdgeIds = new Set(activeEdgeRef.current ? [activeEdgeRef.current] : selectionRef.current.edgeIds);
     const selectedNodeIds = new Set(selectionRef.current.nodeIds);
@@ -1635,7 +1639,7 @@ function NodeModeller({
     activeEdgeRef.current = null;
     setSelection(selectionRef.current);
     if (blocked.length) setProblems(blocked);
-  }, [recipe, selectedId, setProblems, catalog]);
+  }, [recipe, selectedId, setProblems, catalog, workspacePreview?.body_graph]);
   const copySelection = useCallback(() => {
     if (!recipe) return;
     const selectedIds = new Set(selectionRef.current.nodeIds);
@@ -1789,14 +1793,13 @@ function NodeModeller({
   return <main className="recipe-workspace">
       <div className="recipe-toolbar">
         {<strong className="toolbar-label">{workspacePreview.entry.name}</strong>}
-        {onSourceEdit && <button className="icon-button" title="Add legacy collection Map" disabled={editingLocked || definitionOnly || Boolean(workspacePreview.body_graph)} onClick={() => setCollectionEditor({ component: 'LegacyMap' })}><Plus size={15} /></button>}
         <button className="icon-button" title="Copy selected nodes (Ctrl+C)" onClick={copySelection} disabled={definitionOnly || !selection.nodeIds.length}>
           <Copy size={15} />
         </button>
         <button className="icon-button" title="Paste copied nodes (Ctrl+V)" onClick={pasteSelection} disabled={definitionOnly || editingLocked || !clipboardRef.current}>
           <ClipboardPaste size={15} />
         </button>
-        <button className="icon-button danger" title="Delete selected nodes or connectors" onClick={deleteSelection} disabled={definitionOnly || editingLocked || !selection.nodeIds.length && !selection.edgeIds.length}>
+        <button className="icon-button danger" title="Delete selected nodes or connectors" onClick={deleteSelection} disabled={(workspacePreview.body_graph ? bodyEditingLocked : definitionOnly || editingLocked) || !selection.nodeIds.length && !selection.edgeIds.length}>
           <Trash2 size={15} />
         </button>
         <button className="icon-button" onClick={autoLayout} disabled={busy || !recipe || Boolean(workspacePreview.body_graph)} title="Arrange geometry and parameter nodes">
@@ -1811,19 +1814,7 @@ function NodeModeller({
       </div>
       <div className={'recipe-layout'+(workspacePreview.body_graph && view==='nodes' && rightPanel==='inspector' && !dockTarget ? ' mt-body-wide':'')}>
         <section className="modeller-center">
-          <div className="model-view-tabs" role="tablist" aria-label="Modeller views">{[['nodes', 'Node'], ['configure', 'Configure'], ['source', 'Source']].map(([id, label]) => <button key={id} role="tab" aria-selected={view === id} className={view === id ? 'active' : ''} onClick={() => setView(id)}>{label}</button>)}</div>
-        {view === 'source' ? sourcePanel : view === 'configure' ? <div className="model-configuration">
-          <div className="configuration-heading"><h2>Parameters</h2>{false}</div>
-          {geometryParameters.filter(item=>!(workspacePreview.configuration_parameters || []).some(p=>p.name===item.source_symbol || p.name===item.label)).map(item => <label className="configuration-parameter" key={item.id}><span>{item.label}</span><input type={typeof item.default_value === 'number' ? 'number' : 'text'} step="any" aria-label={item.label} value={item.default_value ?? ''} disabled={item.editable === false || (workspacePreview.body_graph ? bodyEditingLocked : editingLocked)} onChange={event => onParameterChange(item.id, event.target.value === '' ? '' : Number(event.target.value))} /><small>{item.unit}</small></label>)}
-          {!!workspacePreview.configuration_parameters?.length && <TypedConfiguration parameters={workspacePreview.configuration_parameters} onEdit={onParameterEdit} locked={bodyEditingLocked} />}
-          {!workspacePreview.body_graph && <><h2>Method inputs</h2><table className="method-configuration"><thead><tr><th>Method</th><th>Input</th><th>Value / object</th></tr></thead><tbody>
-            {(recipe?.methods || []).flatMap(instance => [...Object.entries(instance.values || {}).map(([port, expression]) => {
-                const method = catalog?.methods.find(item => item.id === instance.method_id);
-                const slot = methodSignature(method)?.value_inputs.find(item => item.name === port);
-                return <tr key={`${instance.id}.${port}`}><td>{recipe.objects.find(item => item.id === instance.output_object_id)?.label || instance.id}</td><td>{port}{method?.composite && slot?.type === 'Length' ? ' (mm)' : ''}</td><td>{slot?.type === 'PlaneSelection' ? <select aria-label={`${instance.id}.${port}`} value={expression} onChange={event => updatePlane(instance.id, event.target.value)}>{['XY', 'XZ', 'YZ'].map(plane => <option key={plane}>{plane}</option>)}</select> : <input aria-label={`${instance.id}.${port}`} value={inputDisplay(method, slot, expression)} onChange={event => updateValue(instance.id, port, inputValue(method, slot, event.target.value))} />}</td></tr>;
-              }), ...Object.entries(instance.inputs || {}).map(([port, ids]) => <tr key={`${instance.id}.${port}`}><td>{instance.id}</td><td>{port}</td><td>{ids.join(', ')}</td></tr>)])}
-          </tbody></table></>}
-        </div> : <section className="recipe-canvas" onContextMenuCapture={openContextMenu} onDragOver={event => {
+        {<section className="recipe-canvas" onContextMenuCapture={openContextMenu} onDragOver={event => {
           if (event.dataTransfer.types.includes(MT_METHOD_DRAG)) {
             event.preventDefault();
             event.dataTransfer.dropEffect = 'copy';
@@ -1831,7 +1822,7 @@ function NodeModeller({
         }} onDrop={workspacePreview.body_graph ? undefined : dropMethod}>
           {!workspacePreview.body_graph && !!classOutputs.length && <div className="class-public-ports" title="Only these explicitly declared ports are exported by this MT class. Child instance outputs remain internal.">Class outputs: {classOutputs.map(port => `${port.name}: ${port.type}`).join(' · ')}</div>}
           {!workspacePreview.body_graph && <div className="graph-focus"><select aria-label="Graph focus" value={focusId} onChange={event => setFocusId(event.target.value)}><option value="">All geometry</option>{(recipe?.objects || []).filter(item => item.producer_method_instance_id).map(item => <option value={item.id} key={item.id}>{item.label}</option>)}</select>{!!recipe?.composites?.length && <button className="icon-button" title={showInternals ? 'Collapse composite internals' : 'Expand composite internals'} aria-pressed={showInternals} disabled={!showInternals && !focusId} onClick={() => showInternals ? setExpandedGroups(new Set()) : toggleGroup(focusId)}>{showInternals ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</button>}</div>}
-          {workspacePreview.body_graph ? <MTBodyGraph selectedGeometry={['points','edges','curves','meshes'].flatMap(kind=>geometry?.wireframe?.[kind] || []).find(row=>row.id===selectedObjectId)} onParameterEdit={onParameterEdit} graph={workspacePreview.body_graph} source={workingSource} sourcePath={workspacePreview.entry.source_path} onSourceEdit={onSourceEdit} onDefinition={onOpenMTDefinition} signature={workspacePreview.entry.method_signature} parameters={geometryParameters} onParameterChange={onParameterChange} layoutPositions={initialPreviewLayout} onLayoutChange={onPreviewLayoutChange} locked={bodyEditingLocked} onSource={id => { onObjectSelect?.(id); setView('source'); }} /> : busy && !recipe ? <div className="recipe-empty">
+          {workspacePreview.body_graph ? <MTBodyGraph onDraft={onSourceDraft} onDeleteReady={handler => { bodyDeleteRef.current = handler; }} onSelectionChange={value => setSelection({nodeIds:value.nodes.map(n=>n.id),edgeIds:value.edges.map(e=>e.id)})} selectedGeometry={['points','edges','curves','meshes'].flatMap(kind=>geometry?.wireframe?.[kind] || []).find(row=>row.id===selectedObjectId)} onParameterEdit={onParameterEdit} graph={workspacePreview.body_graph} source={workingSource} sourcePath={workspacePreview.entry.source_path} onSourceEdit={onSourceEdit} onDefinition={onOpenMTDefinition} signature={workspacePreview.entry.method_signature} parameters={geometryParameters} onParameterChange={onParameterChange} layoutPositions={initialPreviewLayout} onLayoutChange={onPreviewLayoutChange} locked={bodyEditingLocked} onSource={id => { onObjectSelect?.(id); setView('source'); }} /> : busy && !recipe ? <div className="recipe-empty">
               <RefreshCw className="spin" size={22} />Loading node modeller...
             </div> : !recipe ? <div className="recipe-empty">
               <CircleDot size={24} />No geometry in this component.

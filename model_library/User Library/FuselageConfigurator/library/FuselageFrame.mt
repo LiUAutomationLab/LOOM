@@ -2,16 +2,16 @@ MT FuselageFrame {
   descriptor { version "0.3"; usage Template; }
   naturalLanguage { summary "One fuselage frame at a station: a flat ring plate (the FuselageRing template), a cabin floor beam at height floorZ, and stanchions from the beam down to the lower frame, evenly spaced across the beam. The ring is centred at (station, 0, centerZ), so a tapering, drooping nose can reuse it; floorZ is an absolute height."; }
   methodSignature {
-    value Length station source configuration.station;
-    value Length radius source configuration.radius;
-    value Length centerZ source configuration.centerZ;
-    value Length frameDepth source configuration.frameDepth;
-    value Length frameThickness source configuration.frameThickness;
-    value Integer segments source configuration.segments;
-    value Length floorZ source configuration.floorZ;
-    value Length beamRadius source configuration.beamRadius;
-    value Integer stanchionCount source configuration.stanchionCount;
-    value Length stanchionRadius source configuration.stanchionRadius;
+    input Length station source configuration.station;
+    input Length radius source configuration.radius;
+    input Length centerZ source configuration.centerZ;
+    input Length frameDepth source configuration.frameDepth;
+    input Length frameThickness source configuration.frameThickness;
+    input Integer segments source configuration.segments;
+    input Length floorZ source configuration.floorZ;
+    input Length beamRadius source configuration.beamRadius;
+    input Integer stanchionCount source configuration.stanchionCount;
+    input Length stanchionRadius source configuration.stanchionRadius;
     output Solid upperPlate source algorithm.ring.upperPlate;
     output Solid lowerPlate source algorithm.ring.lowerPlate;
     output Solid floorBeam source algorithm.beam.solid;

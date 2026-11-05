@@ -3,7 +3,7 @@ MT RatioInput {
     version "0.8"; usage Template; role ParameterInput;
   }
   methodSignature {
-    value Ratio value source configuration.value;
+    input Ratio value source configuration.value;
     output Ratio value source algorithm.bound;
   }
   configuration { parameter Ratio value default 0; }

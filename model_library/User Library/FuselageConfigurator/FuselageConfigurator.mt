@@ -2,22 +2,22 @@ MT FuselageConfigurator {
   descriptor { version "0.2"; usage Instance; }
   naturalLanguage { summary "Parametric fuselage barrel: frames at the fewest equal stations under a maximum pitch, each with a floor beam and stanchions; stringers around the skin that stop at the window belt; one window per bay on both sides, except in the end bays; a lofted skin. It starts at startX and runs along +x (direction 1) or -x (direction -1); with details false only the skin is made."; }
   methodSignature {
-    value Length length source configuration.length;
-    value Length radius source configuration.radius;
-    value Length maxFramePitch source configuration.maxFramePitch;
-    value Length frameDepth source configuration.frameDepth;
-    value Length frameThickness source configuration.frameThickness;
-    value Length floorZ source configuration.floorZ;
-    value Integer stanchionCount source configuration.stanchionCount;
-    value Integer stringerCount source configuration.stringerCount;
-    value Length stringerRadius source configuration.stringerRadius;
-    value Angle beltAngle source configuration.beltAngle;
-    value Length windowWidth source configuration.windowWidth;
-    value Length windowHeight source configuration.windowHeight;
-    value Integer windowEndBays source configuration.windowEndBays;
-    value Length startX source configuration.startX;
-    value Real direction source configuration.direction;
-    value Boolean details source configuration.details;
+    input Length length source configuration.length;
+    input Length radius source configuration.radius;
+    input Length maxFramePitch source configuration.maxFramePitch;
+    input Length frameDepth source configuration.frameDepth;
+    input Length frameThickness source configuration.frameThickness;
+    input Length floorZ source configuration.floorZ;
+    input Integer stanchionCount source configuration.stanchionCount;
+    input Integer stringerCount source configuration.stringerCount;
+    input Length stringerRadius source configuration.stringerRadius;
+    input Angle beltAngle source configuration.beltAngle;
+    input Length windowWidth source configuration.windowWidth;
+    input Length windowHeight source configuration.windowHeight;
+    input Integer windowEndBays source configuration.windowEndBays;
+    input Length startX source configuration.startX;
+    input Real direction source configuration.direction;
+    input Boolean details source configuration.details;
     output Surface skin source algorithm.skin.surface;
     output List<Solid> frames source algorithm.framePlates;
     output List<Solid> floorBeams source algorithm.floorBeams;

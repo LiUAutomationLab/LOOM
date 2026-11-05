@@ -20,6 +20,7 @@ SCHEMAS = {
     'Line': {'startPoint':'Point','endPoint':'Point'},
     'ClosedProfile': {'points':'List<Point>'},
     'Curve': {'points':'List<Point>'},
+    'SplineCurve': {'points':'List<Point>'},
 }
 
 
@@ -39,7 +40,7 @@ def plain(value):
 def trace_plain(value):
     """Trace contracts and provenance, without repeating native mesh payloads."""
     if isinstance(value,Datum) and value.type in {'Solid','Surface'}:
-        result={key:plain(item) for key,item in value.value.items() if key not in {'vertices','triangles'}}
+        result={key:plain(item) for key,item in value.value.items() if key not in {'vertices','triangles','native_brep'}}
         result['preview_vertex_count']=len(value.value.get('vertices',[]))
         result['preview_triangle_count']=len(value.value.get('triangles',[]))
         return result
@@ -317,6 +318,8 @@ class ComputeRuntime:
         return Datum(actual,bound or class_name)
 
     def argument(self, expression, kind, env):
+        if kind == 'SplineType' and expression.get('kind') == 'ref' and expression['path'] == ['Interpolating']:
+            return Datum(kind, 'Interpolating')
         if kind.startswith('Method<') and expression.get('kind') == 'ref' and expression['path'][0] not in env:
             return self.method_value('.'.join(expression['path']),kind)
         value = cast(self.expression(expression,env),kind)
@@ -368,7 +371,7 @@ class ComputeRuntime:
             if key not in bound:
                 name = (spec.get('source') or '').removeprefix('configuration.')
                 if name not in configured:
-                    if spec.get('optional'):continue
+                    if spec.get('optional') or spec.get('minimum') == 0:continue
                     raise EvaluationError(f'{path}.{key}: unresolved value input (required binding)')
                 bound[key] = cast(configured[name],spec['type'])
         for name,parameter in parameters.items():
@@ -401,6 +404,8 @@ class ComputeRuntime:
                 namespace = output.get('source_namespace', 'geometry')
                 node = {'kind': 'ref', 'path': [namespace, *source.split('.')]}
                 results[output['name']] = cast(self.expression(node, env), output['type'])
+            from mt_visibility import apply_outputs
+            apply_outputs(self,definition,results,env)
             self.provenance(results, definition, path,declared_at)
             trace_entry['outputs'] = trace_plain(results)
             return results
@@ -433,6 +438,8 @@ class ComputeRuntime:
         else:
             results = self.primitive(operation, bound, path)
         results = {port['name']: cast(results[port['name']], port['type']) for port in signature['outputs']}
+        from mt_visibility import apply_outputs
+        apply_outputs(self,definition,results,{'inputs':Datum('Record',bound),'configuration':Datum('Record',configured)})
         self.provenance(results, definition, path,declared_at)
         trace_entry['outputs']=trace_plain(results)
         return results
@@ -500,6 +507,10 @@ class ComputeRuntime:
                             self.annotate_item(result,item,child_path);values.append(result)
                         bindings[statement['id']]=Datum('List<Record>',values)
                     else:raise EvaluationError('Unsupported MT statement '+kind)
+                if statement.get('visibility'):
+                    from mt_visibility import apply_settings
+                    name=statement['id']
+                    bindings[name]=apply_settings(self,bindings[name],statement['visibility'],context)
             except (ValueError,KeyError,TypeError) as exc:
                 raise EvaluationError(f"{definition['source_path']}:{statement['line']}: {exc}") from exc
 
@@ -530,9 +541,9 @@ class ComputeRuntime:
                 else:yield item,indices
             items=leaves(value)
             for item,indices in items:
-                if item.type in {'Profile', 'Point', 'Plane','Line','ClosedProfile','Solid','Surface','Curve'}:
+                if item.type in {'Profile', 'Point', 'Plane','Line','ClosedProfile','Solid','Surface','Curve','SplineCurve'}:
                     if declared_at:item.value.setdefault('authored_at',declared_at)
-                    if item.type in {'Point','Line','ClosedProfile','Solid','Surface','Curve'}:
+                    if item.type in {'Point','Line','ClosedProfile','Solid','Surface','Curve','SplineCurve'}:
                         item.value.setdefault('geometry_id',path+'.'+port+''.join(f'[{i}]' for i in indices))
                     item.value.setdefault('mt_call_chain', []).append({'source_path': definition['source_path'],
                         'instance_path': path, 'output_port': port})
@@ -540,6 +551,21 @@ class ComputeRuntime:
     def primitive(self, operation, inputs, path):
         """Implement the same reusable point/plane/circle primitives as the legacy recipe path."""
         raw = plain(inputs)
+        if operation == 'clipSolidByPlane':
+            from geometry_plane_clip import clip_solid_by_plane
+            return {'result':Datum('Solid',clip_solid_by_plane(**raw))}
+        if operation == 'closedSurfaceSolid':
+            from geometry_closed_surfaces import closed_surface_solid
+            return {'solid':Datum('Solid',closed_surface_solid(**raw))}
+        if operation == 'planarSplineFace':
+            from geometry_splines import planar_spline_face
+            return {'surface':Datum('Surface',planar_spline_face(**raw))}
+        if operation == 'createSpline':
+            from geometry_splines import native_spline
+            return {'spline':wrap(native_spline(**raw),'SplineCurve')}
+        if operation == 'ruledSplineSurface':
+            from geometry_splines import native_ruled_surface
+            return {'surface':Datum('Surface',native_ruled_surface(raw['first'],raw['second']))}
         if operation in {'planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve'}:
             from geometry_surfaces_curves import planar_surface,bilinear_surface,sample_patch,interpolated_curve
             if operation=='planarSurface':return {'surface':Datum('Surface',planar_surface(raw['profile']))}

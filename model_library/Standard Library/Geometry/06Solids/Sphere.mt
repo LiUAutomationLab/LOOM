@@ -4,8 +4,8 @@ MT Sphere {
   }
   naturalLanguage { summary "Native closed sphere at an MT-supplied center with an explicit physical radius."; }
   methodSignature {
-    value Point center source configuration.center;
-    value Length radius source configuration.radius;
+    input Point center source configuration.center;
+    input Length radius source configuration.radius;
     output Solid solid;
   }
   configuration {

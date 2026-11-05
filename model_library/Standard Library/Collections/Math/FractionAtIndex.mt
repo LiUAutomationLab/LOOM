@@ -3,8 +3,8 @@ MT FractionAtIndex {
     version "0.8"; usage Template;
   }
   methodSignature {
-    value Integer item source configuration.item;
-    value Integer context source configuration.context;
+    input Integer item source configuration.item;
+    input Integer context source configuration.context;
     output Real result source algorithm.operation.quotient;
   }
   configuration {

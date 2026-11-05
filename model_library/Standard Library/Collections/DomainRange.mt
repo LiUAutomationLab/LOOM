@@ -4,9 +4,9 @@ MT DomainRange {
   }
   naturalLanguage { summary "Divide a numeric domain into steps intervals; include both endpoints, producing steps plus one values."; }
   methodSignature {
-    value Real start source configuration.start;
-    value Real end source configuration.end;
-    value Integer steps source configuration.steps;
+    input Real start source configuration.start;
+    input Real end source configuration.end;
+    input Integer steps source configuration.steps;
     output List<Real> values source algorithm.values;
   }
   configuration {

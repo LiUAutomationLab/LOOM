@@ -4,8 +4,8 @@ MT ZipStrict<A,B> {
   }
   naturalLanguage { summary "Two typed aligned lists and pair count, with strict equal-length matching. No tuple or flattening."; }
   methodSignature {
-    value List<A> left source configuration.left;
-    value List<B> right source configuration.right;
+    input List<A> left source configuration.left;
+    input List<B> right source configuration.right;
     output List<A> first source algorithm.first;
     output List<B> second source algorithm.second;
     output Integer count source algorithm.size;

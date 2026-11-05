@@ -2,17 +2,17 @@ MT NacaCamberPoint {
   descriptor { version "0.2"; usage Template; }
   naturalLanguage { summary "Point on the mean camber line of a NACA four-digit section at a chord fraction, placed, twisted, rolled and mirrored like NacaFourDigitProfile, with the local half thickness. The square root in the thickness law is computed with six Newton steps."; }
   methodSignature {
-    value Length chord source configuration.chord;
-    value Real maxCamber source configuration.maxCamber;
-    value Real camberPosition source configuration.camberPosition;
-    value Real thickness source configuration.thickness;
-    value Real fraction source configuration.fraction;
-    value Length leadingEdgeX source configuration.leadingEdgeX;
-    value Length leadingEdgeY source configuration.leadingEdgeY;
-    value Length leadingEdgeZ source configuration.leadingEdgeZ;
-    value Angle twist source configuration.twist;
-    value Angle roll source configuration.roll;
-    value Real side source configuration.side;
+    input Length chord source configuration.chord;
+    input Real maxCamber source configuration.maxCamber;
+    input Real camberPosition source configuration.camberPosition;
+    input Real thickness source configuration.thickness;
+    input Real fraction source configuration.fraction;
+    input Length leadingEdgeX source configuration.leadingEdgeX;
+    input Length leadingEdgeY source configuration.leadingEdgeY;
+    input Length leadingEdgeZ source configuration.leadingEdgeZ;
+    input Angle twist source configuration.twist;
+    input Angle roll source configuration.roll;
+    input Real side source configuration.side;
     output Point point source algorithm.camber.point;
     output Length halfThickness source algorithm.halfThickness;
   }

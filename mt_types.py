@@ -50,7 +50,7 @@ def instantiate(base, arguments, *, symbolic=()):
             port.update(port_type(port['type'],type_parameters=symbolic))
     name = base['qualified_class'] + '<' + ','.join(arguments) + '>'
     result.update(id=base['id'] + '_types_' + hashlib.sha256(name.encode()).hexdigest()[:16],
-                  qualified_class=name, specialized_class=name, selectable=True,
+                  qualified_class=name, specialized_class=name, selectable=not base.get('deprecated',False),
                   type_arguments=arguments, type_bindings=bindings, type_definition_id=base['id'],
                   type_parameters=[p for p in symbolic if any(re.search(r'\b'+re.escape(p)+r'\b', a) for a in arguments)])
     return result

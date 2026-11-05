@@ -3,8 +3,8 @@ MT AddReal {
     version "0.8"; usage Template;
   }
   methodSignature {
-    value Real left source configuration.left;
-    value Real right source configuration.right;
+    input Real left source configuration.left;
+    input Real right source configuration.right;
     output Real sum source algorithm.sum;
   }
   configuration {

@@ -2,22 +2,22 @@ MT AftPylonPair {
   descriptor { version "0.2"; usage Instance; }
   naturalLanguage { summary "Two engine pods mounted on the sides of an aft fuselage, on the nacelle and tail axes (x downstream, y right, z up). The pylons are the TailConfigurator horizontal tail without an elevator: its root ribs sit on a fuselage of radius fuselageRadius whose axis is at height fuselageCenterZ, its carry-through spars run through the fuselage as an engine beam, and its tips meet the cowls of two PylonNacelles whose axes are podDistance from the fuselage axis, in the direction of the dihedral. The pylon root leading edge is at x = mountX; the pylon tip leading edge is pylonStart behind each inlet lip. details is passed to the nacelles and the pylons."; }
   methodSignature {
-    value Length mountX source configuration.mountX;
-    value Length fuselageRadius source configuration.fuselageRadius;
-    value Length fuselageCenterZ source configuration.fuselageCenterZ;
-    value Length podDistance source configuration.podDistance;
-    value Angle dihedral source configuration.dihedral;
-    value Length nacelleLength source configuration.nacelleLength;
-    value Length nacelleRadius source configuration.nacelleRadius;
-    value Length pylonStart source configuration.pylonStart;
-    value Length rootChord source configuration.rootChord;
-    value Length tipChord source configuration.tipChord;
-    value Length sweep source configuration.sweep;
-    value Real thickness source configuration.thickness;
-    value Length maxRibSpacing source configuration.maxRibSpacing;
-    value Length ribThickness source configuration.ribThickness;
-    value Length sparRadius source configuration.sparRadius;
-    value Boolean details source configuration.details;
+    input Length mountX source configuration.mountX;
+    input Length fuselageRadius source configuration.fuselageRadius;
+    input Length fuselageCenterZ source configuration.fuselageCenterZ;
+    input Length podDistance source configuration.podDistance;
+    input Angle dihedral source configuration.dihedral;
+    input Length nacelleLength source configuration.nacelleLength;
+    input Length nacelleRadius source configuration.nacelleRadius;
+    input Length pylonStart source configuration.pylonStart;
+    input Length rootChord source configuration.rootChord;
+    input Length tipChord source configuration.tipChord;
+    input Length sweep source configuration.sweep;
+    input Real thickness source configuration.thickness;
+    input Length maxRibSpacing source configuration.maxRibSpacing;
+    input Length ribThickness source configuration.ribThickness;
+    input Length sparRadius source configuration.sparRadius;
+    input Boolean details source configuration.details;
     output List<Surface> cowls source algorithm.cowls;
     output List<Surface> ducts source algorithm.ducts;
     output List<Surface> coreCowls source algorithm.coreCowls;

@@ -2,7 +2,7 @@ MT SquareRootReal {
   descriptor { version "0.1"; usage Template; }
   naturalLanguage { summary "Square root of a non-negative Real by fourteen Newton steps, r <- (r + x / r) / 2, from r = (1 + x) / 2. Relative error below 1e-12 for x between 1e-6 and 1e4; exactly 0 for x = 0."; }
   methodSignature {
-    value Real value source configuration.value;
+    input Real value source configuration.value;
     output Real root source algorithm.root;
   }
   configuration {

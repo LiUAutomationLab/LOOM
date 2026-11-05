@@ -197,10 +197,13 @@ def _method_signature(source: str) -> dict[str, Any] | None:
     type_parameters = [p.strip() for p in header[1].split(',')] if header else []
     value_inputs, outputs = [], []
     for statement in statements(block):
-        if not re.match(r'\s*(?:value|static|output)\b', statement): continue
+        if not re.match(r'\s*(?:input|value|static|output)\b', statement): continue
         parser = Parser(statement)
         direction = parser.name()
         kind, name = parser.type_name(), parser.name()
+        # Cardinality inputs retain the legacy geometry-object connection
+        # contract. Plain typed inputs replace the former `value` spelling.
+        if direction=='input' and parser.peek()=='cardinality':continue
         source_name, namespace = None, None
         if parser.peek() == 'source':
             parser.take('source'); path = parser.expression()['path']
@@ -225,7 +228,7 @@ def _method_signature(source: str) -> dict[str, Any] | None:
                                  'optional':optional,**shape,**({'static':True} if direction=='static' else {})})
     if not outputs: raise MTParseError('methodSignature must declare at least one output')
     if len({p['name'] for p in outputs}) != len(outputs): raise MTParseError('methodSignature output names must be unique')
-    if len({p['name'] for p in value_inputs}) != len(value_inputs): raise MTParseError('methodSignature input names must be unique')
+    if len({p['name'] for p in [*geometry_inputs,*value_inputs]}) != len(geometry_inputs)+len(value_inputs): raise MTParseError('methodSignature input names must be unique')
     # Only the old geometry evaluator needs a carrier. Typed results never become objects.
     output = outputs[0] if not is_value_type(outputs[0]['type']) and outputs[0].get('source', outputs[0]['name']) == outputs[0]['name'] else {
         'type': 'GeometryCollection', 'name': 'mtOutputs', 'internal': True}
@@ -296,7 +299,7 @@ def parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> dic
                       and not bool(re.search(r'\busage\s+Template\s*;', _block(source, 'descriptor') or '')),
         "method_signature": method_signature,
     }
-    if not execution.strip():
+    if not execution.strip() and algorithm is None:
         if any(value is not None for value in (components,expressions,algorithm,primitive)) and method_signature:
             raise MTParseError('A canonical executable body must define a result producer')
         return record
@@ -377,7 +380,7 @@ def parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> dic
             if not identity:
                 raise MTParseError('MT compute requires an identity local frame; express geometry through method inputs')
         if operations or outputs or not method_signature or method_signature['geometry_inputs']:
-            raise MTParseError('MT compute classes use explicit signature outputs and value inputs, without legacy operations/outputs')
+            raise MTParseError('MT compute classes use explicit signature outputs and typed inputs, without legacy operations/outputs')
         if any(not port.get('source') or port.get('source_namespace') not in {'geometry', 'geometryObjects', 'collections', 'components', 'expressions','algorithm'}
                for port in method_signature['outputs']):
             raise MTParseError('MT compute outputs require an explicit body symbol source mapping')
@@ -434,6 +437,21 @@ def parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> dic
                 or method_signature['outputs'][0]['type'] != method_signature['value_inputs'][0]['type']):
                 raise MTParseError('ParameterInput requires matching value input and value output')
         record['methods'][-1]['runtime_support'] = runtime_support(operation)
+        deprecated=bool(re.search(r'\bdeprecated\s+true\s*;',_block(source,'descriptor') or ''))
+        record['deprecated']=deprecated
+        record['methods'][-1]['deprecated']=deprecated
+        if deprecated:record['methods'][-1]['selectable']=False
+        if algorithm is not None:
+            from mt_descriptor import parse_descriptor
+            record['methods'][-1]['output_visibility']=parse_descriptor(source).get('output_visibility',[])
+            if backend_algorithm and record['methods'][-1]['output_visibility']:
+                from mt_visibility import validate_settings
+                output_types={p['name']:p['type'] for p in method_signature['outputs']}
+                env={'inputs':{p['name']:p['type'] for p in [*method_signature['value_inputs'],*method_signature['geometry_inputs']]},
+                     'configuration':{p['name']:p['type'] for p in record['parameters']}}
+                for setting in record['methods'][-1]['output_visibility']:
+                    if setting['port'] not in output_types:raise MTParseError('Unknown geometry output '+setting['port'])
+                    validate_settings(output_types[setting['port']],[setting],env)
         record['methods'][-1]['definition_domain'] = 'primitive' if primitive is not None or backend_algorithm else 'composition' if components is not None or expressions is not None or algorithm is not None else 'geometry' if geometry and collections is None else 'collections'
         record['methods'][-1]['configuration'] = [{'id':p['name'],'type':p['type'],'default':p['expression'],'domain':p['domain'],'required':p['required'],'optional':p.get('optional',False)} for p in record['parameters']]
         if _block(geometry, 'arguments') is not None:

@@ -1,4 +1,4 @@
-"""The two-stage LangGraph loop used by MT Studio chat.
+"""The two-stage LangGraph loop used by LOOM chat.
 
 The supervisor chooses what to do next. The tools stage gathers facts from the
 current MT snapshot and the indexed library. Neither stage edits an MT file.
@@ -18,7 +18,7 @@ from studio_chat_replies import format_observations
 from studio_chat_skills import SKILLS
 
 
-SUPERVISOR_PROMPT = """You are the MT Studio supervisor. Help the user understand and
+SUPERVISOR_PROMPT = """You are the LOOM supervisor. Help the user understand and
 plan MT modeling operations. Delegate evidence gathering to the available skills.
 The active project, file, draft hash, selected object and template are server-bound;
 tools cannot change scope. Shared Standard Library definitions can be reused;

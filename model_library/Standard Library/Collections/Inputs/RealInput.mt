@@ -3,7 +3,7 @@ MT RealInput {
     version "0.8"; usage Template; role ParameterInput;
   }
   methodSignature {
-    value Real value source configuration.value;
+    input Real value source configuration.value;
     output Real value source algorithm.bound;
   }
   configuration { parameter Real value default 0; }

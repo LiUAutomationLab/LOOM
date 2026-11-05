@@ -4,7 +4,7 @@ MT StationToProfile {
   }
   naturalLanguage { summary "Typed geometric adapter: construct a CircularSection from one Station and export its profile."; }
   methodSignature {
-    value Station item source configuration.item;
+    input Station item source configuration.item;
     output Profile result source algorithm.section.profile;
   }
   configuration { parameter Station item required; }

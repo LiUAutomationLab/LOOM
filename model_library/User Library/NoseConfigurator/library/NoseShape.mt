@@ -2,11 +2,11 @@ MT NoseShape {
   descriptor { version "0.1"; usage Template; }
   naturalLanguage { summary "Circular nose section at a distance s behind the nose tip. With xi = s / noseLength, the radius blends an ellipse (bluntness 1) and a parabola (bluntness 0), both tangent to the cabin at xi = 1, and the section centre drops by droop at the tip. Behind the nose (s >= noseLength) the section is the cabin circle."; }
   methodSignature {
-    value Length s source configuration.s;
-    value Length noseLength source configuration.noseLength;
-    value Length radius source configuration.radius;
-    value Real bluntness source configuration.bluntness;
-    value Length droop source configuration.droop;
+    input Length s source configuration.s;
+    input Length noseLength source configuration.noseLength;
+    input Length radius source configuration.radius;
+    input Real bluntness source configuration.bluntness;
+    input Length droop source configuration.droop;
     output Length sectionRadius source algorithm.sectionRadius;
     output Length centerZ source algorithm.centerZ;
     output Real xi source algorithm.xi;

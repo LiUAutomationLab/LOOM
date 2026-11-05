@@ -2,14 +2,14 @@ MT NacelleTipCone {
   descriptor { version "0.1"; usage Template; }
   naturalLanguage { summary "A closed cone of revolution about an axis parallel to x: a smooth loft through sections from the NoseShape law and a sphere that closes the tip. The base circle is at baseX; the tip lies length further along x in the given direction (+1 downstream, -1 upstream)."; }
   methodSignature {
-    value Length baseX source configuration.baseX;
-    value Real direction source configuration.direction;
-    value Length baseRadius source configuration.baseRadius;
-    value Length length source configuration.length;
-    value Real bluntness source configuration.bluntness;
-    value Integer sections source configuration.sections;
-    value Length centerY source configuration.centerY;
-    value Length centerZ source configuration.centerZ;
+    input Length baseX source configuration.baseX;
+    input Real direction source configuration.direction;
+    input Length baseRadius source configuration.baseRadius;
+    input Length length source configuration.length;
+    input Real bluntness source configuration.bluntness;
+    input Integer sections source configuration.sections;
+    input Length centerY source configuration.centerY;
+    input Length centerZ source configuration.centerZ;
     output Surface surface source algorithm.cone.surface;
     output Solid tip source algorithm.tipSphere.solid;
   }

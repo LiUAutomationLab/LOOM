@@ -1,35 +1,35 @@
 MT WingConfigurator {
-  descriptor { version "0.5"; usage Instance; }
-  naturalLanguage { summary "Parametric wing: tapered, swept, raised and twisted NACA ribs at the fewest equal stations that respect a maximum rib spacing, two tube spars and stringer curves through the sections. Version 0.2 adds side (mirror), roll (rotation about the chord axis: dihedral for a tailplane, 90 deg for a fin), rootOffset (gap from the plane of symmetry) and a control surface aft of hingeFraction with its hinge tube; version 0.3 adds originX, originY, originZ, where the root leading edge on the plane of symmetry is placed. The defaults give the version 0.1 wing. Version 0.4: With details false, only the root and tip ribs are made, with 8 instead of 16 points per side. Version 0.5: thicknessChange is passed to every rib."; }
+  descriptor { version "0.6"; usage Instance; }
+  naturalLanguage { summary "Build tapered, swept and twisted ribs at ordered spanwise stations, connect spar and hinge tubes, and interpolate stringers through matching section points. The same wing can be mirrored, rolled and translated. Turning details off keeps only the root and tip ribs and uses fewer profile samples."; }
   methodSignature {
-    value Length span source configuration.span;
-    value Length rootChord source configuration.rootChord;
-    value Length tipChord source configuration.tipChord;
-    value Length sweep source configuration.sweep;
-    value Length tipRise source configuration.tipRise;
-    value Angle tipTwist source configuration.tipTwist;
-    value Real maxCamber source configuration.maxCamber;
-    value Real camberPosition source configuration.camberPosition;
-    value Real thickness source configuration.thickness;
-    value Length maxRibSpacing source configuration.maxRibSpacing;
-    value Length ribThickness source configuration.ribThickness;
-    value Length sparRadius source configuration.sparRadius;
-    value Real side source configuration.side;
-    value Angle roll source configuration.roll;
-    value Length rootOffset source configuration.rootOffset;
-    value Real hingeFraction source configuration.hingeFraction;
-    value Angle deflection source configuration.deflection;
-    value Length originX source configuration.originX;
-    value Length originY source configuration.originY;
-    value Length originZ source configuration.originZ;
-    value Boolean details source configuration.details;
-    value Real thicknessChange source configuration.thicknessChange;
+    input Length span source configuration.span;
+    input Length rootChord source configuration.rootChord;
+    input Length tipChord source configuration.tipChord;
+    input Length sweep source configuration.sweep;
+    input Length tipRise source configuration.tipRise;
+    input Angle tipTwist source configuration.tipTwist;
+    input Real maxCamber source configuration.maxCamber;
+    input Real camberPosition source configuration.camberPosition;
+    input Real thickness source configuration.thickness;
+    input Length maxRibSpacing source configuration.maxRibSpacing;
+    input Length ribThickness source configuration.ribThickness;
+    input Length sparRadius source configuration.sparRadius;
+    input Real side source configuration.side;
+    input Angle roll source configuration.roll;
+    input Length rootOffset source configuration.rootOffset;
+    input Real hingeFraction source configuration.hingeFraction;
+    input Angle deflection source configuration.deflection;
+    input Length originX source configuration.originX;
+    input Length originY source configuration.originY;
+    input Length originZ source configuration.originZ;
+    input Boolean details source configuration.details;
+    input Real thicknessChange source configuration.thicknessChange;
     output List<Solid> ribs source algorithm.ribs;
-    output List<Solid> spars source algorithm.spars.solids;
+    output List<Solid> spars source algorithm.members.spars;
     output List<Curve> stringers source algorithm.stringers.curves;
     output Integer ribCount source algorithm.ribCount;
     output List<Solid> controlRibs source algorithm.flatControl.items;
-    output List<Solid> hinge source algorithm.hinge;
+    output List<Solid> hinge source algorithm.members.hinge;
     output List<Point> frontSparPoints source algorithm.frontPoints;
     output List<Point> rearSparPoints source algorithm.rearPoints;
   }
@@ -62,15 +62,16 @@ MT WingConfigurator {
     module Collections.Math.DivisionsForMaxSpacing bays;
     bays.length = inputs.span; bays.maxSpacing = if inputs.details then inputs.maxRibSpacing else inputs.span; bays.maxDivisions = 40;
     let Integer ribCount = algorithm.bays.divisions + 1;
+    let List<Length> stations = [i * bays.spacing for i in range(ribCount)];
     let List<Solid> ribs = [];
     let List<List<Point>> sections = [];
     let List<Point> frontPoints = [];
     let List<Point> rearPoints = [];
     let List<List<Solid>> controlRows = [];
     let List<List<Point>> hingeRows = [];
-    for each i in range(algorithm.ribCount) {
+    for each station in algorithm.stations {
       module WingConfigurator.library.WingRib rib;
-      rib.station = i * algorithm.bays.spacing;
+      rib.station = station;
       rib.span = inputs.span; rib.rootChord = inputs.rootChord; rib.tipChord = inputs.tipChord;
       rib.sweep = inputs.sweep; rib.tipRise = inputs.tipRise; rib.tipTwist = inputs.tipTwist;
       rib.maxCamber = inputs.maxCamber; rib.camberPosition = inputs.camberPosition; rib.thickness = inputs.thickness; rib.thicknessChange = inputs.thicknessChange;
@@ -86,34 +87,17 @@ MT WingConfigurator {
       append rib.controlPlates to controlRows;
       append rib.hingePoints to hingeRows;
     }
-    // Control surface plates, and a hinge tube of half the spar radius from root to tip.
     module Collections.Lists.Flatten<Solid> flatControl;
     flatControl.rows = algorithm.controlRows;
-    module Collections.Lists.Flatten<Point> flatHinge;
-    flatHinge.rows = algorithm.hingeRows;
-    let List<Solid> hinge = [];
-    if inputs.hingeFraction < 1 {
-      module Geometry.Curves.TwoPointLine hingeAxis;
-      module Geometry.Solids.Cylinder hingeTube;
-      hingeAxis.startPoint = flatHinge.items[0]; hingeAxis.endPoint = flatHinge.items[algorithm.ribCount - 1];
-      hingeTube.axis = hingeAxis.line; hingeTube.radius = inputs.sparRadius / 2;
-      append hingeTube.solid to hinge;
-    }
-    // Spars run from the root rib to the tip rib.
-    module Geometry.Curves.TwoPointLine frontAxis;
-    module Geometry.Curves.TwoPointLine rearAxis;
-    module Geometry.Solids.CylindersAlongLines spars;
-    frontAxis.startPoint = algorithm.frontPoints[0]; frontAxis.endPoint = algorithm.frontPoints[algorithm.ribCount - 1];
-    rearAxis.startPoint = algorithm.rearPoints[0]; rearAxis.endPoint = algorithm.rearPoints[algorithm.ribCount - 1];
-    spars.axes = [frontAxis.line, rearAxis.line]; spars.radius = inputs.sparRadius;
-    // Stringers: one curve per section point index, through every rib.
-    let List<List<Point>> stringerRows = [];
-    for each k in range(count(algorithm.sections[0])) {
-      let List<Point> row = [];
-      for each section in algorithm.sections { append section[k] to row; }
-      append row to stringerRows;
-    }
+    module WingConfigurator.library.WingSpanMembers members;
+    members.sparRows = [algorithm.frontPoints, algorithm.rearPoints];
+    members.hingeRows = algorithm.hingeRows;
+    members.sparRadius = inputs.sparRadius;
+
+    // Each column follows one section point index through the ordered ribs.
+    module Collections.Lists.Transpose<Point> stringerRows;
+    stringerRows.rows = algorithm.sections;
     module Geometry.Curves.InterpolateRows stringers;
-    stringers.rows = algorithm.stringerRows;
+    stringers.rows = stringerRows.columns;
   }
 }

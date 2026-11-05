@@ -2,13 +2,13 @@ MT FuselageRing {
   descriptor { version "0.1"; usage Template; }
   naturalLanguage { summary "A flat ring plate across the x axis at a station, made of two half-ring solids (a ring with a hole is not one simple polygon). The ring is centred at (station, centerY, centerZ), reaches out to radius and is frameDepth deep; with frameDepth close to radius it is a disk. The plate is frameThickness thick and centred on the station."; }
   methodSignature {
-    value Length station source configuration.station;
-    value Length centerY source configuration.centerY;
-    value Length centerZ source configuration.centerZ;
-    value Length radius source configuration.radius;
-    value Length frameDepth source configuration.frameDepth;
-    value Length frameThickness source configuration.frameThickness;
-    value Integer segments source configuration.segments;
+    input Length station source configuration.station;
+    input Length centerY source configuration.centerY;
+    input Length centerZ source configuration.centerZ;
+    input Length radius source configuration.radius;
+    input Length frameDepth source configuration.frameDepth;
+    input Length frameThickness source configuration.frameThickness;
+    input Integer segments source configuration.segments;
     output Solid upperPlate source algorithm.upperPlate.solid;
     output Solid lowerPlate source algorithm.lowerPlate.solid;
   }

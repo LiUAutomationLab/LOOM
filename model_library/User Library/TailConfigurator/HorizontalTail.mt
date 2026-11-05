@@ -2,22 +2,22 @@ MT HorizontalTail {
   descriptor { version "0.3"; usage Instance; }
   naturalLanguage { summary "Horizontal tail on its own axes (x downstream, y to the right, z up; origin on the plane of symmetry at the root leading edge, placed at (originX, originY, originZ)): two mirrored halves of the WingConfigurator wing with a symmetric NACA 00xx section, dihedral as a roll of the section plane, an elevator aft of a hinge line on both halves, and spars carried through the gap between the two root ribs. details is passed to the wing: false keeps only the root and tip ribs."; }
   methodSignature {
-    value Length semiSpan source configuration.semiSpan;
-    value Length rootOffset source configuration.rootOffset;
-    value Length rootChord source configuration.rootChord;
-    value Length tipChord source configuration.tipChord;
-    value Length sweep source configuration.sweep;
-    value Angle dihedral source configuration.dihedral;
-    value Real thickness source configuration.thickness;
-    value Real elevatorHinge source configuration.elevatorHinge;
-    value Angle elevatorDeflection source configuration.elevatorDeflection;
-    value Length maxRibSpacing source configuration.maxRibSpacing;
-    value Length ribThickness source configuration.ribThickness;
-    value Length sparRadius source configuration.sparRadius;
-    value Length originX source configuration.originX;
-    value Length originY source configuration.originY;
-    value Length originZ source configuration.originZ;
-    value Boolean details source configuration.details;
+    input Length semiSpan source configuration.semiSpan;
+    input Length rootOffset source configuration.rootOffset;
+    input Length rootChord source configuration.rootChord;
+    input Length tipChord source configuration.tipChord;
+    input Length sweep source configuration.sweep;
+    input Angle dihedral source configuration.dihedral;
+    input Real thickness source configuration.thickness;
+    input Real elevatorHinge source configuration.elevatorHinge;
+    input Angle elevatorDeflection source configuration.elevatorDeflection;
+    input Length maxRibSpacing source configuration.maxRibSpacing;
+    input Length ribThickness source configuration.ribThickness;
+    input Length sparRadius source configuration.sparRadius;
+    input Length originX source configuration.originX;
+    input Length originY source configuration.originY;
+    input Length originZ source configuration.originZ;
+    input Boolean details source configuration.details;
     output List<Solid> ribs source algorithm.allRibs.items;
     output List<Solid> spars source algorithm.allSpars.items;
     output List<Solid> carryThrough source algorithm.carryThrough.solids;

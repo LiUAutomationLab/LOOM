@@ -11,8 +11,8 @@ MT GuideCurve {
     input Point points cardinality [2, *];
     input Plane startTangencyPlane cardinality [0, 1];
     input Plane endTangencyPlane cardinality [0, 1];
-    value Real startTangencyStrength source configuration.startTangencyStrength optional;
-    value Real endTangencyStrength source configuration.endTangencyStrength optional;
+    input Real startTangencyStrength source configuration.startTangencyStrength optional;
+    input Real endTangencyStrength source configuration.endTangencyStrength optional;
     output SplineCurve guide;
   }
 

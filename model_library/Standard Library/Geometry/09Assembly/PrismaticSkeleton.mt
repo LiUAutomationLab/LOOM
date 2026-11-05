@@ -4,8 +4,8 @@ MT PrismaticSkeleton {
   }
   naturalLanguage { summary "Reusable ring-and-uprights skeleton. Closed lower/upper rings and corresponding vertical edges are interleaved per corner."; }
   methodSignature {
-    value List<Point> baseCorners source configuration.baseCorners;
-    value Length height source configuration.height;
+    input List<Point> baseCorners source configuration.baseCorners;
+    input Length height source configuration.height;
     output List<Line> lines source algorithm.ordered.results;
     output List<Point> topCorners source algorithm.upper.points;
   }

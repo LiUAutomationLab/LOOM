@@ -187,7 +187,7 @@ class RangeMTTests(unittest.TestCase):
 
     def test_distinct_collection_and_geometry_namespaces(self):
         source = '''MT ScopeProof { descriptor { usage Template; }
-          methodSignature { value Integer count; output List<Integer> values source geometry.indices.values; }
+          methodSignature { input Integer count; output List<Integer> values source geometry.indices.values; }
           collections { module Collections.IndexSequence indices { count = inputs.count; }; }
           geometry {
             frame CoordinateFrame localFrame { translation [0 m,0 m,0 m]; rotation [0,0,0,1]; scale [1,1,1]; }

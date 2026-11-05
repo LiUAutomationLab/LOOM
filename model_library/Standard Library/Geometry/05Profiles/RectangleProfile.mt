@@ -10,8 +10,8 @@ MT RectangleProfile {
   methodSignature {
     input Point anchorPoint cardinality [1, 1];
     input Plane plane cardinality [1, 1];
-    value Length width source configuration.width;
-    value Length height source configuration.height;
+    input Length width source configuration.width;
+    input Length height source configuration.height;
     output Profile profile;
   }
 

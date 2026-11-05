@@ -2,7 +2,7 @@ MT Flatten<T> {
   descriptor { usage Template; }
   naturalLanguage { summary "Explicitly concatenate one level of ordered rows. No automatic flattening occurs on a connection."; }
   methodSignature {
-    value List<List<T>> rows source configuration.rows;
+    input List<List<T>> rows source configuration.rows;
     output List<T> items source algorithm.items;
   }
   configuration {

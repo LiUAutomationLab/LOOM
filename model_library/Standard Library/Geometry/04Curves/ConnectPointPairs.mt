@@ -4,8 +4,8 @@ MT ConnectPointPairs {
   }
   naturalLanguage { summary "One actual TwoPointLine per corresponding pair, with strict list matching."; }
   methodSignature {
-    value List<Point> startPoints source configuration.startPoints;
-    value List<Point> endPoints source configuration.endPoints;
+    input List<Point> startPoints source configuration.startPoints;
+    input List<Point> endPoints source configuration.endPoints;
     output List<Line> lines source algorithm.lines;
   }
   configuration {

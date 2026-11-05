@@ -1,10 +1,10 @@
 MT MapStationsToProfiles {
   descriptor {
-    version "0.7"; usage Template;
+    version "0.7"; usage Template; deprecated true;
   }
   naturalLanguage { summary "Configure a typed MT Map with a Station-to-Profile geometry adapter. Empty input produces empty results."; }
   methodSignature {
-    value List<Station> items source configuration.items;
+    input List<Station> items source configuration.items;
     static Method<Station, Profile> method source configuration.method;
     output List<Profile> results source algorithm.resultsOutput.value;
   }
@@ -15,7 +15,7 @@ MT MapStationsToProfiles {
 
   algorithm {
     module Collections.Inputs.StationListInput itemsInput;
-    module Collections.Map<Station, Profile> mapped;
+    module Collections.Loop<Station, Profile> mapped;
     module Collections.Outputs.ProfileListOutput resultsOutput;
 
     itemsInput.value = inputs.items;

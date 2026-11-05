@@ -4,9 +4,9 @@ MT Choose<T> {
   }
   naturalLanguage { summary "Select between supplied values. Upstream arguments are already evaluated; use an if block to conditionally construct geometry."; }
   methodSignature {
-    value Boolean condition source configuration.condition;
-    value T whenTrue source configuration.whenTrue;
-    value T whenFalse source configuration.whenFalse;
+    input Boolean condition source configuration.condition;
+    input T whenTrue source configuration.whenTrue;
+    input T whenFalse source configuration.whenFalse;
     output T result source algorithm.result;
   }
   configuration {

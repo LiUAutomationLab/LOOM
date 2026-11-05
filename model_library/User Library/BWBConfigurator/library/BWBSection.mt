@@ -2,18 +2,18 @@ MT BWBSection {
   descriptor { version "0.1"; usage Template; }
   naturalLanguage { summary "The section of a blended wing body at a spanwise station y and a chord fraction: the leading edge x, the chord, the thickness ratio, the x of the point at that fraction and the half thickness of the symmetric NACA section there. The body has two linear panels on each side: the centre body from the centreline (chord centreChord, leading edge at x = 0) to blendY, and the transition from blendY to wingRootY, where the outer wing starts."; }
   methodSignature {
-    value Length y source configuration.y;
-    value Real fraction source configuration.fraction;
-    value Length centreChord source configuration.centreChord;
-    value Real centreThickness source configuration.centreThickness;
-    value Length blendY source configuration.blendY;
-    value Length blendX source configuration.blendX;
-    value Length blendChord source configuration.blendChord;
-    value Real blendThickness source configuration.blendThickness;
-    value Length wingRootY source configuration.wingRootY;
-    value Length wingRootX source configuration.wingRootX;
-    value Length wingRootChord source configuration.wingRootChord;
-    value Real wingRootThickness source configuration.wingRootThickness;
+    input Length y source configuration.y;
+    input Real fraction source configuration.fraction;
+    input Length centreChord source configuration.centreChord;
+    input Real centreThickness source configuration.centreThickness;
+    input Length blendY source configuration.blendY;
+    input Length blendX source configuration.blendX;
+    input Length blendChord source configuration.blendChord;
+    input Real blendThickness source configuration.blendThickness;
+    input Length wingRootY source configuration.wingRootY;
+    input Length wingRootX source configuration.wingRootX;
+    input Length wingRootChord source configuration.wingRootChord;
+    input Real wingRootThickness source configuration.wingRootThickness;
     output Length leadingEdgeX source algorithm.leadingEdgeX;
     output Length chord source algorithm.chord;
     output Real thickness source algorithm.thickness;

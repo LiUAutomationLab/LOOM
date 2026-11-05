@@ -4,9 +4,9 @@ MT Range {
   }
   naturalLanguage { summary "An MT-authored integer series: start + step * i for each index. Zero step repeats the start value."; }
   methodSignature {
-    value Integer start source configuration.start;
-    value Integer step source configuration.step;
-    value Integer count source configuration.count;
+    input Integer start source configuration.start;
+    input Integer step source configuration.step;
+    input Integer count source configuration.count;
     output List<Integer> values source algorithm.valuesOutput.value;
   }
   configuration {

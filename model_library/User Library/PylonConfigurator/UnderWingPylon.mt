@@ -2,21 +2,21 @@ MT UnderWingPylon {
   descriptor { version "0.2"; usage Instance; }
   naturalLanguage { summary "An engine pod for under a wing, on the nacelle and tail axes (x downstream, y right, z up): a PylonNacelle with its inlet lip at (originX, centerY, centerZ), and a pylon that is the TailConfigurator vertical tail without a rudder, standing on the cowl. The pylon root is the seat radius above the nacelle axis, its leading edge pylonStart behind the inlet lip; its tip reaches up to wingZ, the underside of the wing. wingAttachX and wingAttachZ give the tip leading edge for the assembly with a wing. details is passed to the nacelle and the pylon."; }
   methodSignature {
-    value Length originX source configuration.originX;
-    value Length centerY source configuration.centerY;
-    value Length centerZ source configuration.centerZ;
-    value Length nacelleLength source configuration.nacelleLength;
-    value Length nacelleRadius source configuration.nacelleRadius;
-    value Length wingZ source configuration.wingZ;
-    value Length pylonStart source configuration.pylonStart;
-    value Length rootChord source configuration.rootChord;
-    value Length tipChord source configuration.tipChord;
-    value Length sweep source configuration.sweep;
-    value Real thickness source configuration.thickness;
-    value Length maxRibSpacing source configuration.maxRibSpacing;
-    value Length ribThickness source configuration.ribThickness;
-    value Length sparRadius source configuration.sparRadius;
-    value Boolean details source configuration.details;
+    input Length originX source configuration.originX;
+    input Length centerY source configuration.centerY;
+    input Length centerZ source configuration.centerZ;
+    input Length nacelleLength source configuration.nacelleLength;
+    input Length nacelleRadius source configuration.nacelleRadius;
+    input Length wingZ source configuration.wingZ;
+    input Length pylonStart source configuration.pylonStart;
+    input Length rootChord source configuration.rootChord;
+    input Length tipChord source configuration.tipChord;
+    input Length sweep source configuration.sweep;
+    input Real thickness source configuration.thickness;
+    input Length maxRibSpacing source configuration.maxRibSpacing;
+    input Length ribThickness source configuration.ribThickness;
+    input Length sparRadius source configuration.sparRadius;
+    input Boolean details source configuration.details;
     output Surface cowl source algorithm.pod.cowl;
     output Surface duct source algorithm.pod.duct;
     output Surface coreCowl source algorithm.pod.coreCowl;

@@ -4,10 +4,10 @@ MT VariablePipe {
   }
   naturalLanguage { summary "B1 variable-radius open loft from ordered stations; only declared class outputs are public."; }
   methodSignature {
-    value Integer stationCount source configuration.stationCount;
-    value Length length source configuration.length;
-    value Length radius source configuration.radius;
-    value Ratio variation source configuration.variation;
+    input Integer stationCount source configuration.stationCount;
+    input Length length source configuration.length;
+    input Length radius source configuration.radius;
+    input Ratio variation source configuration.variation;
     output Surface skin source algorithm.loft.surface;
     output List<Station> stations source algorithm.ordered.stations;
     output List<Profile> sections source algorithm.sections.profiles;

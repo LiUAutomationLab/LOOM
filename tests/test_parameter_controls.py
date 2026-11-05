@@ -107,13 +107,13 @@ class ParameterControlTests(unittest.TestCase):
         # Work against saved copied dependencies, as the UI does for other files.
         with tempfile.TemporaryDirectory(dir=ROOT/'.test-tmp') as folder:
             library=Path(folder)/'model_library';shutil.copytree(LIBRARY,library)
-            p=library/'Standard Library/Collections/Map.mt';source=p.read_text(encoding='utf-8')
+            p=library/'Standard Library/Collections/Loop.mt';source=p.read_text(encoding='utf-8')
             p.write_text(source.replace('invoke(inputs.method, item)','invoke(inputs.method, inputs.items[count(inputs.items) - 1 - item])').replace('for each item in algorithm.itemsInput.value','for each item in range(count(algorithm.itemsInput.value))'),encoding='utf-8')
             result=evaluate_library_workspace(library,dict(source_path=EXAMPLE))
             self.assertEqual([p['provenance']['parameter_origin']['row'] for p in result['wireframe']['points']],[2,1,0])
 
     def test_typed_context_uses_same_map_and_rejects_wrong_or_unbound_context(self):
-        c=compile_catalog(LIBRARY);definition=method_class(c,'Collections.Map<Integer,Real>');r=ComputeRuntime(c)
+        c=compile_catalog(LIBRARY);definition=method_class(c,'Collections.Loop<Integer,Real>');r=ComputeRuntime(c)
         bound=r.expression(__import__('studio_body_editing').parse_expression('bind(Collections.Math.FractionAtIndex, 4)'),{})
         value=plain(r.call(definition,{'items':wrap([0,1,4],'List<Integer>'),'method':bound},'context'))
         self.assertEqual(value['results'],[0,.25,1])

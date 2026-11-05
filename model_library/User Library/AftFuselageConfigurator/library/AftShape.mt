@@ -2,13 +2,13 @@ MT AftShape {
   descriptor { version "0.1"; usage Template; }
   naturalLanguage { summary "Circular section of an aft fuselage at a distance d behind the joint with the barrel: a straight cabin part of the full radius, then a tail cone that narrows to endRadius and whose centre rises by upsweep at the tail end. The cone uses the NoseShape law measured forward from the tail end, offset by the end radius."; }
   methodSignature {
-    value Length d source configuration.d;
-    value Length cabinLength source configuration.cabinLength;
-    value Length coneLength source configuration.coneLength;
-    value Length radius source configuration.radius;
-    value Length endRadius source configuration.endRadius;
-    value Real bluntness source configuration.bluntness;
-    value Length upsweep source configuration.upsweep;
+    input Length d source configuration.d;
+    input Length cabinLength source configuration.cabinLength;
+    input Length coneLength source configuration.coneLength;
+    input Length radius source configuration.radius;
+    input Length endRadius source configuration.endRadius;
+    input Real bluntness source configuration.bluntness;
+    input Length upsweep source configuration.upsweep;
     output Length sectionRadius source algorithm.sectionRadius;
     output Length centerZ source algorithm.law.centerZ;
   }

@@ -3,7 +3,7 @@ MT CountItems<T> {
     version "0.8"; usage Template;
   }
   methodSignature {
-    value List<T> items source configuration.items;
+    input List<T> items source configuration.items;
     output Integer count source algorithm.size;
   }
   configuration { parameter List<T> items default []; }

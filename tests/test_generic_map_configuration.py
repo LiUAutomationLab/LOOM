@@ -17,8 +17,8 @@ from studio_body_editing import edit_module
 
 ROOT=Path(__file__).resolve().parents[1]
 LIBRARY=ROOT/'model_library'
-MAP='Standard Library/Collections/Map.mt'
-WRAPPER='Standard Library/Collections/Maps/MapStationsToProfiles.mt'
+MAP='Standard Library/Collections/Loop.mt'
+WRAPPER='Standard Library/Collections/Loops/LoopStationsToProfiles.mt'
 ADAPTER='Standard Library/Geometry/05Profiles/StationToProfile.mt'
 SECTION='Standard Library/Geometry/05Profiles/CircularSection.mt'
 EXAMPLE='User Library/GrasshopperBenchmarks/StationProfileMapExample.mt'
@@ -33,7 +33,7 @@ class GenericMapTests(unittest.TestCase):
     def run_map(self,items=STATIONS,types='Station,Profile',method=NORMAL,overrides=None):
         catalog=compile_catalog(LIBRARY,source_overrides=overrides)
         self.assertFalse(catalog['problems'])
-        definition=method_class(catalog,'Collections.Map<'+types+'>')
+        definition=method_class(catalog,'Collections.Loop<'+types+'>')
         actual=definition['type_arguments']
         runtime=ComputeRuntime(catalog)
         result=plain(runtime.call(definition,{'items':wrap(copy.deepcopy(items),'List<'+actual[0]+'>'),
@@ -75,13 +75,13 @@ class GenericMapTests(unittest.TestCase):
         for method in [POINT,'Missing.Adapter']:
             with self.subTest(method=method),self.assertRaises(ValueError): self.run_map(items=[],method=method)
         c=compile_catalog(LIBRARY)
-        for name in ['Collections.Map','Collections.Map<Station>','Collections.Map<Station,Profile,Point>','Collections.Map<Unknown,Profile>']:
+        for name in ['Collections.Loop','Collections.Loop<Station>','Collections.Loop<Station,Profile,Point>','Collections.Loop<Unknown,Profile>']:
             with self.subTest(name=name),self.assertRaises(ValueError): method_class(c,name)
-        nested=method_class(c,'Collections.Map<List<Integer>,Point>')
+        nested=method_class(c,'Collections.Loop<List<Integer>,Point>')
         self.assertEqual(nested['method_signature']['value_inputs'][0]['type'],'List<List<Integer>>')
         with self.assertRaises(ValueError):self.run_map(types='List<Integer>,Point',items=[],method=POINT)
         with self.assertRaisesRegex(ValueError,'required binding'):
-            ComputeRuntime(c).call(method_class(c,'Collections.Map<Station,Profile>'),{},'missing')
+            ComputeRuntime(c).call(method_class(c,'Collections.Loop<Station,Profile>'),{},'missing')
 
     def test_map_algorithm_change_is_in_mt_for_both_independent_types(self):
         source=(LIBRARY/MAP).read_text(encoding='utf-8').replace(
@@ -148,7 +148,7 @@ class GenericMapTests(unittest.TestCase):
     def test_generic_instance_bindings_and_definition_projection_are_source_backed(self):
         w=authored_workspace(LIBRARY,WRAPPER)
         node=next(n for n in w['body_graph']['nodes'] if n['class_source_path']==MAP)
-        self.assertEqual(node['class_name'],'Collections.Map<Station,Profile>')
+        self.assertEqual(node['class_name'],'Collections.Loop<Station,Profile>')
         self.assertTrue(next(p for p in node['inputs'] if p['name']=='method')['static'])
         d=edit_module(LIBRARY,{'source_path':WRAPPER,'source':w['source'],'scope':'algorithm','symbol':'mapped',
             'bindings':{**node['bindings'],'items':'[]'}})

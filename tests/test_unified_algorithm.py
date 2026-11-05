@@ -80,7 +80,7 @@ class UnifiedAlgorithmTests(unittest.TestCase):
 
     def test_direct_local_component_bindings_create_actual_per_iteration_instances(self):
         source='''MT Repeat {
-          methodSignature { value List<Integer> items source configuration.items; output List<Integer> results source algorithm.results; }
+          methodSignature { input List<Integer> items source configuration.items; output List<Integer> results source algorithm.results; }
           configuration { parameter List<Integer> items required; }
           algorithm {
             let List<Integer> results=[];
@@ -156,7 +156,21 @@ class UnifiedAlgorithmTests(unittest.TestCase):
         for path,source in self.new.items():
             with self.subTest(path=path):
                 self.assertEqual(unified_source(source),source)
-                self.assertEqual(read_source(LIBRARY/path),source)
+                current=read_source(LIBRARY/path)
+                if path=='Standard Library/Geometry/04Curves/SplineCurve.mt':
+                    # This migrated primitive was subsequently upgraded to the
+                    # typed native endpoint-spline contract (covered separately).
+                    self.assertEqual(unified_source(current),current)
+                    self.assertIn('input List<Point> points',current)
+                elif path in {'Standard Library/Collections/Map.mt','Standard Library/Collections/Maps/MapStationsToProfiles.mt','Standard Library/Collections/LegacyMap.mt'}:
+                    # These historical names now deliberately remain hidden
+                    # compatibility entries, with unchanged public contracts.
+                    self.assertIn('deprecated true;',current)
+                    self.assertEqual(unified_source(current),current)
+                    if path.endswith('/Map.mt'):self.assertIn('module Collections.Loop<T, R>',current)
+                else:
+                    expected=source.replace('Collections.Maps.MapStationsToProfiles','Collections.Loops.LoopStationsToProfiles').replace('Collections.Map<','Collections.Loop<')
+                    self.assertEqual(current,expected)
         source='''MT Pin {
           methodSignature { output Integer value source expressions.value; }
           expressions { let Integer value=3; }

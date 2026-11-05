@@ -2,17 +2,17 @@ MT SaddleRoof {
   descriptor { usage Template; }
   naturalLanguage { summary "Saddle-roof demonstration: two MT-defined surfaces, square-pyramidal space frame, separate solid member groups and four columns to ground. Flat caps; no fused joints or Rhino/LunchBox equivalence claim."; }
   methodSignature {
-    value Length width source configuration.width;
-    value Length depth source configuration.depth;
-    value Length elevation source configuration.elevation;
-    value Length rise source configuration.rise;
-    value Length layerDepth source configuration.layerDepth;
-    value Length lowerRise source configuration.lowerRise;
-    value Integer uDivisions source configuration.uDivisions;
-    value Integer vDivisions source configuration.vDivisions;
-    value Length memberRadius source configuration.memberRadius;
-    value Length columnRadius source configuration.columnRadius;
-    value Length groundZ source configuration.groundZ;
+    input Length width source configuration.width;
+    input Length depth source configuration.depth;
+    input Length elevation source configuration.elevation;
+    input Length rise source configuration.rise;
+    input Length layerDepth source configuration.layerDepth;
+    input Length lowerRise source configuration.lowerRise;
+    input Integer uDivisions source configuration.uDivisions;
+    input Integer vDivisions source configuration.vDivisions;
+    input Length memberRadius source configuration.memberRadius;
+    input Length columnRadius source configuration.columnRadius;
+    input Length groundZ source configuration.groundZ;
     output Surface roof source algorithm.upper.surface;
     output List<Solid> upperMembers source algorithm.frame.upperMembers;
     output List<Solid> lowerMembers source algorithm.frame.lowerMembers;

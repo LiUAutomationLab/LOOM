@@ -39,7 +39,8 @@ class BodyLayoutTests(unittest.TestCase):
         workspace=authored_workspace(LIBRARY,MOVE)
         loop=next(n for n in workspace['body_graph']['nodes'] if n['kind']=='Loop')
         child=next(n for n in loop['regions']['body']['nodes'] if n['kind']=='Module')
-        positions={loop['id']:{'x':420,'y':-30},child['id']:{'x':110,'y':250}}
+        positions={loop['id']:{'x':420,'y':-30},child['id']:{'x':110,'y':250},
+                   'implementation:'+child['id']:{'x':510,'y':120}}
         geometry=copy.deepcopy(workspace['geometry']);geometry.pop('wireframe',None)
         draft=project_source(LIBRARY,{'source_path':MOVE,'source':workspace['source'],'geometry':geometry,
             'recipe':workspace['recipe'],'node_positions':positions})

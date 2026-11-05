@@ -4,10 +4,10 @@ MT LineAlongX {
   }
   naturalLanguage { summary "Reusable straight baseline constructor along world X, composed entirely from PointXYZ and TwoPointLine."; }
   methodSignature {
-    value Length originX source configuration.originX;
-    value Length originY source configuration.originY;
-    value Length originZ source configuration.originZ;
-    value Length length source configuration.length;
+    input Length originX source configuration.originX;
+    input Length originY source configuration.originY;
+    input Length originZ source configuration.originZ;
+    input Length length source configuration.length;
     output Line line source algorithm.baseline.line;
   }
   configuration {

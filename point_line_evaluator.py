@@ -470,6 +470,8 @@ def evaluate_point_line_recipe(
         "edges": edges + typed.edges,
         "curves": resolved_curves + typed.curves,
     }
+    from mt_visibility import legacy_preview_visibility
+    legacy_preview_visibility(wireframe,recipe,catalog_methods,port_value)
     measurements = [{"id": item["id"], "label": item["label"], "unit": item.get("unit", "m"),
                      "value": evaluate_expression(item["expression"], parameters, coordinate)}
                     for item in geometry.get("measurements", [])]

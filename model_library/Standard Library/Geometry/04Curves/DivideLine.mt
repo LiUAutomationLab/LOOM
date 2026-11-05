@@ -4,8 +4,8 @@ MT DivideLine {
   }
   naturalLanguage { summary "MT-authored equal parameter subdivision of a straight line, including both endpoints. This is not arbitrary-curve arc-length division."; }
   methodSignature {
-    value Line baseline source configuration.baseline;
-    value Integer divisions source configuration.divisions;
+    input Line baseline source configuration.baseline;
+    input Integer divisions source configuration.divisions;
     output List<Point> points source algorithm.points;
     output List<Real> parameters source algorithm.parameters;
   }

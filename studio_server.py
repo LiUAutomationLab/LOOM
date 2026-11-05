@@ -1,4 +1,4 @@
-"""File-backed MT Studio with project-scoped CPACS wireframe import."""
+"""File-backed LOOM application with project-scoped CPACS wireframe import."""
 from __future__ import annotations
 
 import argparse
@@ -360,7 +360,7 @@ class StudioHandler(BaseHTTPRequestHandler):
 
     def _post(self):
         route = urlparse(self.path).path
-        allowed = {'/api/library/edit', '/api/library/configuration', '/api/library/input', '/api/library/expression', '/api/library/module', '/api/library/collection', '/api/library/project', '/api/library/save', '/api/library/evaluate', '/api/library/group', '/api/library/delete', '/api/library/folder/delete',
+        allowed = {'/api/library/edit', '/api/library/visibility', '/api/library/configuration', '/api/library/input', '/api/library/expression', '/api/library/module', '/api/library/collection', '/api/library/project', '/api/library/save', '/api/library/evaluate', '/api/library/group', '/api/library/delete', '/api/library/folder/delete',
                    '/api/library/create', '/api/library/projects', '/api/library/import/cpacs',
                    '/api/library/classes/extract', '/api/model/expand-composite',
                    '/api/knowledge/index','/api/knowledge/match','/api/knowledge/graph',
@@ -368,6 +368,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                    '/api/reuse/preview', '/api/reuse/apply', '/api/reuse/undo',
                    '/api/construction/preview', '/api/construction/group-between/preview',
                    '/api/profile-replacement/preview'}
+        allowed.add('/api/library/graph-edit')
         if route not in allowed:
             self.json_response({'error': 'Unknown endpoint'}, HTTPStatus.NOT_FOUND)
             return
@@ -412,6 +413,12 @@ class StudioHandler(BaseHTTPRequestHandler):
             elif route == '/api/library/module':
                 from studio_body_editing import edit_module
                 result = edit_module(self.library_root, payload)
+            elif route == '/api/library/visibility':
+                from studio_visibility import edit_visibility
+                result = edit_visibility(self.library_root,payload)
+            elif route == '/api/library/graph-edit':
+                from studio_body_editing import edit_graph
+                result = edit_graph(self.library_root,payload)
             elif route == '/api/library/group':
                 result = create_reusable_group(self.library_root, payload)
             elif route == '/api/library/delete':
@@ -474,7 +481,7 @@ def main():
     StudioHandler.library_root = args.library_root.resolve()
     StudioHandler.static_root = args.static.resolve()
     knowledge_index(StudioHandler.library_root).sync()
-    print(f'MT-only Studio running at http://{args.host}:{args.port}', flush=True)
+    print(f'LOOM running at http://{args.host}:{args.port}', flush=True)
     ThreadingHTTPServer((args.host, args.port), StudioHandler).serve_forever()
 
 

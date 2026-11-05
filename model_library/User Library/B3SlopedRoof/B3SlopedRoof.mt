@@ -2,13 +2,13 @@ MT B3SlopedRoof {
   descriptor { usage Template; }
   naturalLanguage { summary "Five editable trusses, a structured transpose and corresponding-joint cross beams. Inspect the TrussArray MT to change the spacing or height laws."; }
   methodSignature {
-    value Integer trussCount source configuration.trussCount;
-    value Integer runCount source configuration.runCount;
-    value Length length source configuration.length;
-    value Length spacing source configuration.spacing;
-    value Length baseHeight source configuration.baseHeight;
-    value Length heightStep source configuration.heightStep;
-    value Length jointRadius source configuration.jointRadius;
+    input Integer trussCount source configuration.trussCount;
+    input Integer runCount source configuration.runCount;
+    input Length length source configuration.length;
+    input Length spacing source configuration.spacing;
+    input Length baseHeight source configuration.baseHeight;
+    input Length heightStep source configuration.heightStep;
+    input Length jointRadius source configuration.jointRadius;
     output List<Curve> beams source algorithm.trusses.beams;
     output List<Solid> joints source algorithm.trusses.joints;
     output List<Curve> crossBeams source algorithm.crossLinks.curves;

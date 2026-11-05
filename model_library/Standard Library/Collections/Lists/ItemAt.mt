@@ -4,8 +4,8 @@ MT ItemAt<T> {
   }
   naturalLanguage { summary "Strict zero-based indexing. No wrapping or repeat-last."; }
   methodSignature {
-    value List<T> items source configuration.items;
-    value Integer index source configuration.index;
+    input List<T> items source configuration.items;
+    input Integer index source configuration.index;
     output T item source algorithm.item;
   }
   configuration {

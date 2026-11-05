@@ -4,8 +4,8 @@ MT CompareReal {
   }
   naturalLanguage { summary "Exact comparisons after unit normalization. No implicit geometric tolerance."; }
   methodSignature {
-    value Real left source configuration.left;
-    value Real right source configuration.right;
+    input Real left source configuration.left;
+    input Real right source configuration.right;
     output Boolean less source algorithm.less;
     output Boolean equal source algorithm.equal;
     output Boolean greater source algorithm.greater;

@@ -4,8 +4,8 @@ MT Interleave<T> {
   }
   naturalLanguage { summary "Alternate left then right, preserving the remaining tail without padding or repeating."; }
   methodSignature {
-    value List<T> left source configuration.left;
-    value List<T> right source configuration.right;
+    input List<T> left source configuration.left;
+    input List<T> right source configuration.right;
     output List<T> results source algorithm.results;
   }
   configuration {

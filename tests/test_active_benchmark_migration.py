@@ -62,7 +62,10 @@ class ActiveBenchmarkMigrationTests(unittest.TestCase):
     def test_migration_is_idempotent_and_only_six_legacy_files_changed(self):
         self.assertEqual(migration_sources(LIBRARY), {})
         with zipfile.ZipFile(BASELINE) as archive:
-            changed = [p for p in archive.namelist() if archive.read(p) != (LIBRARY / p).read_bytes()]
+            from mt_signature_source import canonical_input_source
+            # The later value-to-input spelling migration changes all five
+            # roots too; count structural migrations separately from spelling.
+            changed = [p for p in archive.namelist() if canonical_input_source(archive.read(p).decode('utf8').replace('\r\n','\n')) != (LIBRARY / p).read_text(encoding='utf8')]
             self.assertEqual(len(changed), 6)
             for p in archive.namelist():
                 old = archive.read(p).decode('utf8')

@@ -4,8 +4,8 @@ MT SinusoidalFactor {
   }
   naturalLanguage { summary "A reusable scalar law composed from angle scaling, sine, multiplication and addition in MT."; }
   methodSignature {
-    value Real fraction source configuration.fraction;
-    value Ratio variation source configuration.variation;
+    input Real fraction source configuration.fraction;
+    input Ratio variation source configuration.variation;
     output Real factor source algorithm.result.sum;
   }
   configuration {

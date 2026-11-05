@@ -16,11 +16,11 @@ from studio_body_editing import edit_module
 
 ROOT = Path(__file__).resolve().parents[1]
 LIBRARY = ROOT/'model_library'
-MAPPER = 'Standard Library/Collections/Maps/MapStationsToProfiles.mt'
+MAPPER = 'Standard Library/Collections/Loops/LoopStationsToProfiles.mt'
 SECTIONS = 'Standard Library/Geometry/05Profiles/CircularSections.mt'
 SECTION = 'Standard Library/Geometry/05Profiles/CircularSection.mt'
 ADAPTER = 'Standard Library/Geometry/05Profiles/StationToProfile.mt'
-MAP = 'Standard Library/Collections/Map.mt'
+MAP = 'Standard Library/Collections/Loop.mt'
 EXAMPLE = 'User Library/GrasshopperBenchmarks/StationProfileMapExample.mt'
 B1 = 'User Library/GrasshopperBenchmarks/B1VariableThicknessPipe.mt'
 STATIONS = [dict(index=30,position=5,radius=.75,normal=[1,0,0]),
@@ -50,10 +50,10 @@ class AuthoredMapTests(unittest.TestCase):
     def test_iteration_and_fixed_result_are_authored_in_mt(self):
         source = (LIBRARY/MAPPER).read_text(encoding='utf-8')
         self.assertNotIn('operation ',source)
-        self.assertNotIn('Collections.Map ',source)
+        self.assertNotIn('Collections.Loop ',source)
         body = parse_descriptor(source)['body']
         self.assertFalse(any(s['kind']=='map' for s in body))
-        self.assertTrue(any(s.get('class')=='Collections.Map<Station,Profile>' for s in body))
+        self.assertTrue(any(s.get('class')=='Collections.Loop<Station,Profile>' for s in body))
         self.assertIn('for each item in algorithm.itemsInput.value',(LIBRARY/MAP).read_text(encoding='utf-8'))
         result, trace, catalog = self.run_map()
         method = next(m for m in catalog['methods'] if m['source_path']==MAPPER)
@@ -93,7 +93,7 @@ class AuthoredMapTests(unittest.TestCase):
         workspace=authored_workspace(LIBRARY,MAPPER)
         graph={**workspace['body_graph'],'nodes':[n for n in workspace['body_graph']['nodes'] if n['kind']=='Module']}
         self.assertEqual([(n['kind'],n['class_name']) for n in graph['nodes']], [
-            ('Module','Collections.Inputs.StationListInput'),('Module','Collections.Map<Station,Profile>'),
+            ('Module','Collections.Inputs.StationListInput'),('Module','Collections.Loop<Station,Profile>'),
             ('Module','Collections.Outputs.ProfileListOutput')])
         self.assertEqual(graph['nodes'][1]['class_source_path'],MAP)
         self.assertEqual([(p['name'],p['type']) for p in graph['nodes'][1]['outputs']],[('results','List<Profile>')])
@@ -113,10 +113,14 @@ class AuthoredMapTests(unittest.TestCase):
         self.assertEqual(draft['source'],workspace['source'].replace('radius = inputs.item.radius;','radius = inputs.item.radius * 2;'))
         self.assertEqual(self.run_map(overrides={ADAPTER:draft['source']})[0]['results'][0]['radius'],1.5)
         for expression,message in [('inputs.item.normal[0]','cannot bind'),('inputs.item.missing','no declared field'),
-                                   ('90 deg','cannot bind'),('missing * inputs.item.radius','Unknown MT symbol'),
+                                   ('90 deg','cannot bind'),
                                    ('inputs.item.radius; operation wrong;','one MT expression')]:
             with self.subTest(expression=expression),self.assertRaisesRegex(ValueError,message):
                 edit_module(LIBRARY,self.payload(workspace,radius=expression))
+        incomplete=edit_module(LIBRARY,self.payload(workspace,radius='missing * inputs.item.radius'))
+        self.assertTrue(any('Unknown MT symbol missing' in issue for issue in incomplete['incomplete_inputs']))
+        with self.assertRaisesRegex(ValueError,'Unknown MT symbol'):
+            self.run_map(overrides={ADAPTER:incomplete['source']})
 
     def test_bad_per_item_binding_is_rejected_even_for_empty_input(self):
         source = (LIBRARY/ADAPTER).read_text(encoding='utf-8').replace('radius = inputs.item.radius;','radius = inputs.item.normal[0];')
@@ -129,7 +133,7 @@ class AuthoredMapTests(unittest.TestCase):
     def test_same_collections_iteration_language_runs_unrelated_point_mt(self):
         from mt_composites import method_class
         catalog=compile_catalog(LIBRARY)
-        definition=method_class(catalog,'Collections.Map<Integer,Point>')
+        definition=method_class(catalog,'Collections.Loop<Integer,Point>')
         result=plain(ComputeRuntime(catalog).call(definition,{'items':wrap([0,1,2],'List<Integer>'),
             'method':wrap('Geometry.Points.IndexToPoint','Method<Integer,Point>')},'unrelated'))
         self.assertEqual([p['coordinates'] for p in result['results']],[[0,0,0],[1,0,0],[2,0,0]])
@@ -189,7 +193,7 @@ class AuthoredMapTests(unittest.TestCase):
         elements,bindings,diagnostics=extract(source,parse_mt(LIBRARY/MAPPER,LIBRARY,source=source))
         self.assertFalse(diagnostics)
         mapped=next(e for e in elements if e['symbol_path']=='algorithm.mapped')
-        self.assertEqual(mapped['construction_name'],'Collections.Map<Station,Profile>')
+        self.assertEqual(mapped['construction_name'],'Collections.Loop<Station,Profile>')
         self.assertTrue(any(e['symbol_path']=='configuration.method' and e['construction_name']=='Geometry.Profiles.StationToProfile' for e in elements))
         self.assertFalse(any(e['kind']=='MappedModule' for e in elements))
 
@@ -200,7 +204,7 @@ class AuthoredMapTests(unittest.TestCase):
             graph=KnowledgeIndex(library).graph('GrasshopperBenchmarks',MAPPER)
             self.assertEqual(graph['revision']['index_status'],'Complete',graph['revision']['diagnostic_text'])
             mapped=next(n for n in graph['nodes'] if n['symbol_path']=='algorithm.mapped')
-            self.assertEqual(mapped['construction_name'],'Collections.Map<Station,Profile>')
+            self.assertEqual(mapped['construction_name'],'Collections.Loop<Station,Profile>')
             self.assertEqual(mapped['definition_scope'],'standard')
             method=next(n for n in graph['nodes'] if n['symbol_path']=='configuration.method')
             self.assertEqual(method['mt_type'],'Method<Station,Profile>')

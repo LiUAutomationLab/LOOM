@@ -162,11 +162,93 @@ def iteration_sequence_span(source, scope, symbol):
     raise ValueError('No matching ordered MT instantiation')
 
 
-def validate_body_workspace(result):
+def validate_body_workspace(result, *, allow_incomplete=False):
     if result.get('body_graph', {}).get('basis') in {'MT module instances','MT source control flow'}:
         from mt_iteration import validate_iterations
         definition = next(m for m in result['catalog']['methods'] if m['source_path'] == result['entry']['source_path'])
-        if not definition.get('composite'):validate_iterations(definition, result['catalog'])
+        if not definition.get('composite'):validate_iterations(definition, result['catalog'],allow_incomplete=allow_incomplete)
+
+
+def edit_graph(root, payload):
+    """Edit actual MT declarations and bindings while a graph is being wired."""
+    from studio_source_editing import authored_workspace
+    from mt_control_graph import statement_paths
+    from mt_signature_source import signature_locations
+    source, relative = payload['source'], payload['source_path']
+    parsed = parse_descriptor(source)
+    if not parsed.get('unified_algorithm'):
+        raise ValueError('Graph editing requires an MT algorithm body')
+    rows = {key: row for key, _, row in statement_paths(parsed['body'])}
+    replacements = []
+    if payload['action'] == 'insert':
+        from kg2_methods import compile_catalog
+        from mt_descriptor import qualified_name
+        from studio_library import source_path
+        path = source_path(root, payload['method_path'])
+        if path == source_path(root, relative):raise ValueError('An MT cannot instantiate itself')
+        catalog = compile_catalog(root,source_overrides={relative:source})
+        method = next((m for m in catalog['methods'] if m['source_path']==payload['method_path'] and m.get('method_signature')),None)
+        if not method:raise ValueError('Choose an MT with an explicit method signature')
+        name = 'new' + method['mt_name']
+        used = set(re.findall(r'\b[A-Za-z_]\w*\b',mask(source)))
+        symbol = name
+        index = 2
+        while symbol in used:
+            symbol = name + str(index)
+            index += 1
+        owner = rows.get(payload.get('owner'))
+        if payload.get('owner'):
+            span = owner and owner.get(payload.get('branch','body')+'_span')
+            if not span:raise ValueError('Choose an existing loop or branch body')
+            end = span[1]
+        else:
+            end = next(s for s in sections(source) if s['name']=='algorithm')['end']-1
+        replacements.append((end,end,'\n    module '+qualified_name(root,path)+' '+symbol+';\n  '))
+    elif payload['action'] == 'delete':
+        removed = set(payload.get('node_ids',[]))
+        for key in removed:
+            row = rows.get(key)
+            if not row or not row.get('span'):raise ValueError('Select an MT module or statement to delete')
+            replacements.append((*row['span'],''))
+            replacements.extend((*span,'') for span in row.get('binding_statement_spans',{}).values())
+            replacements.extend((*setting['span'],'') for setting in row.get('visibility',[]))
+        outputs = signature_locations(source)['outputs']
+        for connection in payload.get('connections',[]):
+            target, port = connection['target'], connection['target_port']
+            if target in removed:continue
+            if target=='body:@outputs':
+                declaration=outputs.get(port)
+                if not declaration:raise ValueError('Unknown class output')
+                text=re.sub(r'\bsource\s+[\w.]+','source algorithm.unconnected_'+port,declaration['declaration'])
+                replacements.append((declaration['start'],declaration['end'],text))
+            else:
+                row=rows.get(target)
+                span=row and row.get('binding_statement_spans',{}).get(port)
+                if not span:raise ValueError('This connection comes from scripted control flow. Edit its MT source or open the loop to select a module input.')
+                replacements.append((*span,''))
+    elif payload['action']=='connect_output':
+        declaration=signature_locations(source)['outputs'].get(payload['port'])
+        if not declaration:raise ValueError('Unknown class output')
+        expression=payload['expression']
+        if not re.fullmatch(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+',expression):raise ValueError('Connect an explicit MT output reference')
+        text=re.sub(r'\bsource\s+[\w.]+','source '+expression,declaration['declaration'])
+        replacements.append((declaration['start'],declaration['end'],text))
+    else:
+        raise ValueError('Unknown graph edit')
+    # Deleting a control region includes the spans of its selected children.
+    unique=sorted(set(replacements),key=lambda item:(item[0],-item[1]))
+    patches=[]
+    for patch in unique:
+        if patches and patch[0]<patches[-1][1]:continue
+        patches.append(patch)
+    changed=source
+    for start,end,text in reversed(patches):changed=changed[:start]+text+changed[end:]
+    result=authored_workspace(root,relative,changed)
+    validate_body_workspace(result,allow_incomplete=True)
+    if result.get('compilation_error'):raise ValueError(result['compilation_error'])
+    if payload['action']=='insert':
+        result['inserted_node_id']=next(key for key,_,row in statement_paths(parse_descriptor(changed)['body']) if row.get('id')==symbol)
+    return result
 
 
 def edit_module(root, payload):
@@ -197,9 +279,9 @@ def edit_module(root, payload):
         changed=source
         for start,end,text in sorted(replacements,reverse=True):changed=changed[:start]+text+changed[end:]
         result=authored_workspace(root,relative,changed)
-        validate_body_workspace(result)
+        validate_body_workspace(result,allow_incomplete=True)
         if result.get('compilation_error'):raise ValueError(result['compilation_error'])
-        if result.get('evaluation_error') and 'unresolved value input' not in result['evaluation_error']:raise ValueError(result['evaluation_error'])
+        if result.get('evaluation_error') and not result.get('incomplete_inputs') and 'unresolved value input' not in result['evaluation_error']:raise ValueError(result['evaluation_error'])
         return result
     if payload.get('node_id'):
         from mt_control_graph import statement_paths

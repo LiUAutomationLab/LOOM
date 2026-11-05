@@ -4,10 +4,10 @@ MT MovePoints {
   }
   naturalLanguage { summary "Translate every ordered point by one explicitly shared displacement, through actual PointOffset MT instances."; }
   methodSignature {
-    value List<Point> points source configuration.points;
-    value Length dx source configuration.dx;
-    value Length dy source configuration.dy;
-    value Length dz source configuration.dz;
+    input List<Point> points source configuration.points;
+    input Length dx source configuration.dx;
+    input Length dy source configuration.dy;
+    input Length dz source configuration.dz;
     output List<Point> points source algorithm.moved;
   }
   configuration {

@@ -2,7 +2,7 @@ MT GridEdges {
   descriptor { usage Template; }
   naturalLanguage { summary "Straight axes along rectangular grid neighbors. Row-direction members precede column-direction members; each undirected edge occurs once."; }
   methodSignature {
-    value List<List<Point>> grid source configuration.grid;
+    input List<List<Point>> grid source configuration.grid;
     output List<Line> lines source algorithm.all.items;
   }
   configuration { parameter List<List<Point>> grid required; }

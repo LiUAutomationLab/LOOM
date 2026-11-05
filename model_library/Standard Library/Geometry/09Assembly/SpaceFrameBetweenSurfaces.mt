@@ -2,10 +2,10 @@ MT SpaceFrameBetweenSurfaces {
   descriptor { usage Template; }
   naturalLanguage { summary "Square-pyramidal space-frame axes. Upper nodes are UV grid vertices; lower nodes are lower-surface cell centres. Each lower node connects to its four upper cell corners. This is an explicit MT topology, not a LunchBox equivalence claim."; }
   methodSignature {
-    value Surface upperSurface source configuration.upperSurface;
-    value Surface lowerSurface source configuration.lowerSurface;
-    value Integer uDivisions source configuration.uDivisions;
-    value Integer vDivisions source configuration.vDivisions;
+    input Surface upperSurface source configuration.upperSurface;
+    input Surface lowerSurface source configuration.lowerSurface;
+    input Integer uDivisions source configuration.uDivisions;
+    input Integer vDivisions source configuration.vDivisions;
     output List<Line> upperLines source algorithm.upperEdges.lines;
     output List<Line> lowerLines source algorithm.lowerEdges.lines;
     output List<Line> webLines source algorithm.flatWeb.items;

@@ -2,14 +2,14 @@ MT AnnularSectorProfile {
   descriptor { version "0.1"; usage Template; }
   naturalLanguage { summary "Closed planar polygon of a ring sector in the plane x = centerX: the outer arc from startAngle to endAngle, then the inner arc back. Angles are measured from +y towards +z. The sweep must be below 360 degrees so the polygon stays simple."; }
   methodSignature {
-    value Length centerX source configuration.centerX;
-    value Length centerY source configuration.centerY;
-    value Length centerZ source configuration.centerZ;
-    value Length innerRadius source configuration.innerRadius;
-    value Length outerRadius source configuration.outerRadius;
-    value Angle startAngle source configuration.startAngle;
-    value Angle endAngle source configuration.endAngle;
-    value Integer segments source configuration.segments;
+    input Length centerX source configuration.centerX;
+    input Length centerY source configuration.centerY;
+    input Length centerZ source configuration.centerZ;
+    input Length innerRadius source configuration.innerRadius;
+    input Length outerRadius source configuration.outerRadius;
+    input Angle startAngle source configuration.startAngle;
+    input Angle endAngle source configuration.endAngle;
+    input Integer segments source configuration.segments;
     output List<Point> points source algorithm.points;
     output ClosedProfile profile source algorithm.outline.profile;
   }

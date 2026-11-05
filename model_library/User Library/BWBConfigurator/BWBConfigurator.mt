@@ -2,25 +2,25 @@ MT BWBConfigurator {
   descriptor { version "0.1"; usage Instance; }
   naturalLanguage { summary "Blended wing body: the fuselage of a tailless aircraft as a thick, highly swept centre body that blends into the root of the outer wing, on aircraft axes (x aft from the nose, y to the right, z up). Each side is two WingConfigurator panels with symmetric sections whose thickness ratio changes along the span: the centre body from the centreline to blendY, and the transition from blendY to wingRootY. A pressurised cabin floor lies between cabinFront and cabinRear of the local chord, out to cabinHalfWidth; BWBSection checks that the cabin has cabinHeight of headroom above the floor and that the floor is inside the body at all four corners."; }
   methodSignature {
-    value Length centreChord source configuration.centreChord;
-    value Real centreThickness source configuration.centreThickness;
-    value Length blendY source configuration.blendY;
-    value Length blendX source configuration.blendX;
-    value Length blendChord source configuration.blendChord;
-    value Real blendThickness source configuration.blendThickness;
-    value Length wingRootY source configuration.wingRootY;
-    value Length wingRootX source configuration.wingRootX;
-    value Length wingRootChord source configuration.wingRootChord;
-    value Real wingRootThickness source configuration.wingRootThickness;
-    value Length cabinHalfWidth source configuration.cabinHalfWidth;
-    value Real cabinFront source configuration.cabinFront;
-    value Real cabinRear source configuration.cabinRear;
-    value Length cabinHeight source configuration.cabinHeight;
-    value Length floorZ source configuration.floorZ;
-    value Length floorThickness source configuration.floorThickness;
-    value Length ribSpacing source configuration.ribSpacing;
-    value Length sparRadius source configuration.sparRadius;
-    value Boolean details source configuration.details;
+    input Length centreChord source configuration.centreChord;
+    input Real centreThickness source configuration.centreThickness;
+    input Length blendY source configuration.blendY;
+    input Length blendX source configuration.blendX;
+    input Length blendChord source configuration.blendChord;
+    input Real blendThickness source configuration.blendThickness;
+    input Length wingRootY source configuration.wingRootY;
+    input Length wingRootX source configuration.wingRootX;
+    input Length wingRootChord source configuration.wingRootChord;
+    input Real wingRootThickness source configuration.wingRootThickness;
+    input Length cabinHalfWidth source configuration.cabinHalfWidth;
+    input Real cabinFront source configuration.cabinFront;
+    input Real cabinRear source configuration.cabinRear;
+    input Length cabinHeight source configuration.cabinHeight;
+    input Length floorZ source configuration.floorZ;
+    input Length floorThickness source configuration.floorThickness;
+    input Length ribSpacing source configuration.ribSpacing;
+    input Length sparRadius source configuration.sparRadius;
+    input Boolean details source configuration.details;
     output List<Solid> ribs source algorithm.allRibs.items;
     output List<Solid> spars source algorithm.allSpars.items;
     output List<Curve> lines source algorithm.allLines.items;

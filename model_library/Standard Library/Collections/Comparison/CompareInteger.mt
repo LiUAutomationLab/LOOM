@@ -4,8 +4,8 @@ MT CompareInteger {
   }
   naturalLanguage { summary "Exact comparisons after unit normalization. No implicit geometric tolerance."; }
   methodSignature {
-    value Integer left source configuration.left;
-    value Integer right source configuration.right;
+    input Integer left source configuration.left;
+    input Integer right source configuration.right;
     output Boolean less source algorithm.less;
     output Boolean equal source algorithm.equal;
     output Boolean greater source algorithm.greater;

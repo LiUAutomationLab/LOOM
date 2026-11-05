@@ -23,7 +23,10 @@ def solid_mesh(shape, *, deflection=0.015, angular=0.15):
         shells.Next()
     box=Bnd_Box();BRepBndLib.AddOptimal_s(shape,box,False,False)
     area,volume=GProp_GProps(),GProp_GProps()
-    BRepGProp.SurfaceProperties_s(shape,area);BRepGProp.VolumeProperties_s(shape,volume)
+    BRepGProp.SurfaceProperties_s(shape,area)
+    # Thin trimmed spline solids need adaptive native integration; the default
+    # fixed-order rule loses precision through cancellation between cut faces.
+    BRepGProp.VolumeProperties_s(shape,volume,Eps=1e-10,OnlyClosed=True)
     if volume.Mass()<=0:raise ValueError('Native solid has nonpositive volume')
     BRepMesh_IncrementalMesh(shape,deflection,False,angular,False).Perform()
     explorer=TopExp_Explorer(shape,TopAbs_FACE);vertices,triangles,face_count=[],[],0
@@ -40,7 +43,8 @@ def solid_mesh(shape, *, deflection=0.015, angular=0.15):
             triangles.append([offset+a-1,offset+b-1,offset+c-1])
         face_count+=1;explorer.Next()
     if not triangles or len(vertices)>200000:raise ValueError('Native tessellation is empty or exceeds preview limit')
-    return {'backend':'Open CASCADE / cadquery-ocp '+version('cadquery-ocp'),
+    from geometry_closed_surfaces import face_brep
+    return {'native_brep':face_brep(shape),'backend':'Open CASCADE / cadquery-ocp '+version('cadquery-ocp'),
             'status':'valid','valid':True,'closed':True,'kind':'closed solid',
             'bounds':list(box.Get()),'area':area.Mass(),'volume':volume.Mass(),
             'face_count':face_count,'vertices':vertices,'triangles':triangles}

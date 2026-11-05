@@ -38,6 +38,15 @@ def finish_algorithm(result):
             if row['kind']!='binding':continue
             path=list(row['target']);namespace=None
             if path[0] in {'components','algorithm','declarations'}:namespace=path.pop(0)
+            if path[-1]=='visibility':
+                producer=names.get(path[0])
+                if not producer or namespace and namespace!=producer.get('scope',scope):
+                    raise DescriptorError('Visibility must target a declared local geometry value or MT instance')
+                settings=producer.setdefault('visibility',[])
+                target=path[1:-1]
+                if any(s['path']==target for s in settings):raise DescriptorError('Duplicate geometry visibility setting')
+                settings.append({**row,'path':target})
+                continue
             if len(path)!=2:raise DescriptorError('A binding must target one declared component input or data field')
             name,port=path
             if root and name in objects and namespace in {None,'declarations'}:
@@ -66,9 +75,11 @@ def finish_algorithm(result):
                     row[branch]=region(row[branch],row.get(branch+'_span',span),row.get('scope',scope),local_shadow)
             elif kind in {'let','check','append'}:qualify(row['expression'],local_shadow)
             else:raise DescriptorError('Unsupported statement in a unified algorithm: '+kind)
+            qualify(row.get('visibility',[]),local_shadow)
             clean.append(row)
         return clean
     result['body']=region(result['body'],root_span,root=True)
+    for row in result.get('output_visibility',[]):qualify(row['expression'])
     if objects:
         # Reuse the existing declared-geometry adapter for data records.
         from mt_component_sections import finish_components
@@ -137,6 +148,7 @@ Loops/branches are atomic to their parent; their own bodies are planned locally.
         if kind=='forEach':refs=references(row['sequence'],namespace)|free_reads(row['body'],namespace,{row['variable']})
         elif kind=='if':refs=references(row['condition'],namespace)|free_reads(row['then'],namespace)|free_reads(row['else'],namespace)
         else:refs=references(row.get('expression',list(row.get('bindings',{}).values())),namespace)
+        refs|=references([v['expression'] for v in row.get('visibility',[])],namespace)
         if kind=='append':refs|=references(row['target'],namespace)
         for key in refs:
             candidates=writers.get(key,[]) if kind=='module' else [v for v in writers.get(key,[]) if v<index]

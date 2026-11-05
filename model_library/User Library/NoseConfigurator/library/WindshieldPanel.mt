@@ -2,17 +2,17 @@ MT WindshieldPanel {
   descriptor { version "0.2"; usage Template; }
   naturalLanguage { summary "One flat windshield pane on a nose: the four corners lie on the nose skin at two stations (sFore, sAft behind the tip) and two angles around the section. Matching chords of two circles are parallel, so the four corners are coplanar and form a trapezoid. direction -1 measures sFore and sAft along +x from the tip."; }
   methodSignature {
-    value Length tipX source configuration.tipX;
-    value Length sFore source configuration.sFore;
-    value Length sAft source configuration.sAft;
-    value Angle startAngle source configuration.startAngle;
-    value Angle endAngle source configuration.endAngle;
-    value Length noseLength source configuration.noseLength;
-    value Length radius source configuration.radius;
-    value Real bluntness source configuration.bluntness;
-    value Length droop source configuration.droop;
-    value Length thickness source configuration.thickness;
-    value Real direction source configuration.direction;
+    input Length tipX source configuration.tipX;
+    input Length sFore source configuration.sFore;
+    input Length sAft source configuration.sAft;
+    input Angle startAngle source configuration.startAngle;
+    input Angle endAngle source configuration.endAngle;
+    input Length noseLength source configuration.noseLength;
+    input Length radius source configuration.radius;
+    input Real bluntness source configuration.bluntness;
+    input Length droop source configuration.droop;
+    input Length thickness source configuration.thickness;
+    input Real direction source configuration.direction;
     output Solid pane source algorithm.pane.solid;
     output List<Point> corners source algorithm.pane.corners;
   }

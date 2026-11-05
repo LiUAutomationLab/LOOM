@@ -31,5 +31,5 @@ try {
     Pop-Location
 }
 
-Write-Host 'MT Studio is ready. Start with: powershell -ExecutionPolicy Bypass -File .\start-studio.ps1'
+Write-Host 'LOOM is ready. Start with: powershell -ExecutionPolicy Bypass -File .\start-studio.ps1'
 Write-Host 'Then open http://127.0.0.1:3031/ . No AI account or API key is needed for modelling.'
