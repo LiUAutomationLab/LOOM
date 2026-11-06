@@ -1,0 +1,9 @@
+.chat-solid-composition, .chat-solid-composition .chat-construction-preview { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.chat-solid-composition > *, .chat-solid-composition details { min-width: 0; }
+.chat-solid-composition p, .chat-solid-composition code { overflow-wrap: anywhere; }
+.chat-solid-composition .button { white-space: normal; }
+.chat-solid-composition pre { max-width: 100%; box-sizing: border-box; }
+.chat-composition-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; margin: 10px 0; padding: 10px; border: 1px solid var(--border, #d6e1e5); border-radius: 6px; }
+.chat-composition-fields > label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; }
+.chat-composition-fields input:not([type="checkbox"]), .chat-composition-fields select { min-width: 0; max-width: 100%; flex: 1; }
+.chat-composition-fields legend { font-size: 12px; font-weight: 600; }

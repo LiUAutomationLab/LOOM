@@ -49,7 +49,7 @@ Historical results describe old snapshots; query again for current claims.
 
 MAX_ROUNDS = 4
 MAX_TOOL_CALLS = 8
-OUTPUT_TYPES = ('GeometryCollection', 'SplineCurve', 'Point', 'Line', 'Plane', 'Profile', 'Surface')
+OUTPUT_TYPES = ('GeometryCollection', 'SplineCurve', 'Point', 'Line', 'Plane', 'Profile', 'Surface', 'Solid')
 INTENT_TO_SKILL = {
     'inspect': 'inspect_model',
     'producers': 'find_producers',
@@ -182,7 +182,7 @@ class StudioAgent:
         if has_construction and not has_clarification:
             plan = next(item['result'] for item in reversed(observations)
                         if item['skill'] == 'plan_construction' and 'error' not in item['result'])
-            if (len(plan['methods']) == 1 and not plan.get('group_between') and
+            if (len(plan['methods']) == 1 and not plan.get('group_between') and not plan.get('composition') and
                     not plan['targets']):
                 return {'messages': [*state['messages'], self._tool_message(
                     [('clarify_geometry', {'request': self.question})])], 'rounds': state['rounds'] + 1}

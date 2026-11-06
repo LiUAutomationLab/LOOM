@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Check, Code2, Crosshair, GitBranch, MessageSquare, Network, Plus, RotateCcw, Settings2, X } from 'lucide-react';
 import { api } from './model.js';
+import SolidCompositionEvidence from './SolidCompositionEvidence.jsx';
 
 function GroupBetweenEvidence({ result, payload, stale, onInsertDraft }) {
   const group = result.group_between;
@@ -180,6 +181,8 @@ function Evidence({ observation, question, selectedSymbols, geometryItems, onRem
     </li>)}</ul>
     {method.runtime_requirements.map((requirement, index) => <p key={index}>{requirement.display_name}</p>)}
   </details>)}<p className="chat-hint">{result.limitation}{result.truncated ? ' Results are limited; narrow the requested type for further review.' : ''}</p></div>;
+  if (skill === 'plan_construction' && result.composition) return <SolidCompositionEvidence
+    composition={result.composition} payload={payload} stale={stale} onInsertDraft={onInsertDraft} />;
   if (skill === 'plan_construction') return result.group_between
     ? <GroupBetweenEvidence result={result} payload={payload} stale={stale} onInsertDraft={onInsertDraft} />
     : <ConstructionEvidence result={result} payload={payload} stale={stale} onInsertDraft={onInsertDraft} />;
@@ -419,7 +422,7 @@ export default function ChatPanel({ visible, compact = false, sourcePath, source
         {fileProject && !enabled && <option value={fileProject}>{fileProject} (excluded)</option>}{enabledProjects.map(row => <option key={row.project_id} value={row.project_id}>{row.project_id}</option>)}</select></label>
       <p className="library-path">{sourcePath}</p><p>{context?.unsaved ? 'Using the unsaved MT draft' : 'Using the current MT source'}</p>
       <label className="field"><span>Reusable group</span><select aria-label="Reusable group" value={template} disabled={!enabled || pending || blocked} onChange={event => setTemplate(event.target.value)}><option value="">{context?.template_path ? `Auto: ${context.template_path.split('/').pop()}` : 'Choose a group'}</option>{context?.templates.map(item => <option key={item.source_path} value={item.source_path}>{item.name}</option>)}</select></label>
-      <label className="field"><span>Required output</span><select aria-label="Required output type" value={outputType} disabled={pending} onChange={event => setOutputType(event.target.value)}>{['Point', 'Line', 'Plane', 'Profile', 'SplineCurve', 'GeometryCollection', 'Surface'].map(type => <option key={type}>{type}</option>)}</select></label>
+      <label className="field"><span>Required output</span><select aria-label="Required output type" value={outputType} disabled={pending} onChange={event => setOutputType(event.target.value)}>{['Point', 'Line', 'Plane', 'Profile', 'SplineCurve', 'GeometryCollection', 'Surface', 'Solid'].map(type => <option key={type}>{type}</option>)}</select></label>
       <p className="chat-hint">{selectedSymbol ? `Selected: ${selectedSymbol.replace('geometryObjects.', 'geometry.')}` : 'Select an object in the modeller or 3D view to focus inspection.'}</p>
       {!enabled && status && <p className="chat-error">This existing project is excluded from agent knowledge queries.</p>}
       {!status?.graph_available && status && <p className="chat-error">Install the chat dependencies to enable the assistant.</p>}

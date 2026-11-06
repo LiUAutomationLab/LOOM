@@ -5,6 +5,13 @@ from pathlib import Path
 
 def _construction_reply(plan):
     """Explain a proposed method instance without claiming it was created."""
+    if plan.get('composition'):
+        composition = plan['composition']
+        return (f'I can compose {composition["producer_class"]} with {composition["consumer_class"]} '
+                'using their declared Surface ports. Choose a new instance or reuse an existing one, '
+                'review the input bindings and selected faces, then preview the MT changes below. '
+                'The preview checks compilation and a closed positive-volume native solid with a 3D mesh. '
+                'Nothing has been built or saved yet. Add a successful preview to the draft, then save it.')
     methods = plan['methods']
     targets = plan['targets']
     if not methods:

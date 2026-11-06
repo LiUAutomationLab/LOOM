@@ -165,7 +165,7 @@ class ChatService:
         if not isinstance(selected, str):
             raise ValueError('Selected object must be an MT symbol')
         selected = selected.replace('geometryObjects.', 'geometry.', 1)
-        if selected and not selected.startswith(('geometry.', 'configuration.', 'engineering.', '@')):
+        if selected and not selected.startswith(('geometry.', 'algorithm.', 'components.', 'collections.', 'expressions.', 'methodSignature.', 'configuration.', 'engineering.', '@')):
             selected = 'geometry.' + selected
         node = next((item for item in graph['nodes'] if item['symbol_path'] == selected), None)
         if selected and node is None:
@@ -224,6 +224,12 @@ class ChatService:
         workspace = library_workspace(self.root, path, source_override=source, allowed_paths=allowed_paths)
         if workspace.get('compilation_error'):
             raise ValueError('The current MT source cannot be compiled: ' + workspace['compilation_error'])
+        # Required caller inputs may be unbound in a reusable definition, but
+        # invalid types/visibility must not be presented as a valid chat draft.
+        from mt_iteration import validate_iterations
+        for method in workspace['catalog']['methods']:
+            if method['source_path'] == path and method.get('mt_body') is not None:
+                validate_iterations(method, workspace['catalog'], allow_incomplete=True)
 
         templates = self._available_templates(project, allowed_paths)
         selected, selected_node = self._selected_object(payload, graph)
