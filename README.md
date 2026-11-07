@@ -12,6 +12,14 @@ Student learning material now uses the bundled MT projects and the
 [first modelling exercise](#your-first-modelling-exercise) below. The former
 standalone tutorial notebooks and Word tutorial are no longer included.
 
+## Versions and branches
+
+Main releases use plain versions such as `0.1.0`. Experimental work continues
+on `TMKU01-Experiment-Branch`, with versions such as `0.2.0-experiment.1`.
+Read [VERSION](VERSION) for this checkout's exact version; the header shows the
+running version. See [the versioning workflow](VERSIONING.md) and
+[changelog](CHANGELOG.md).
+
 ## Student quick start (Windows)
 
 ### 1. Install prerequisites

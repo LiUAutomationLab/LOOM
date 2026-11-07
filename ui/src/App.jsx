@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, Code2, ExternalLink, FileInput, FilePlus2, FolderPlus, GitBranch, Network, PanelTopClose, Trash2, Wrench, X } from 'lucide-react';
 import LibraryPanel from './LibraryPanel.jsx';
 import LibraryWorkspace from './LibraryWorkspace.jsx';
+import VersionBadge from './VersionBadge.jsx';
 import { api } from './model.js';
 import usePopoutWindows from './usePopoutWindows.js';
 
@@ -182,7 +183,7 @@ export default function App() {
   return <div className="app-shell">
     <header className="topbar">
       <div className="brand"><GitBranch size={20} /><span>MT Studio</span></div>
-      <div className="current-product"><strong title={sourcePath}>{sourcePath.split('/').pop()?.replace(/\.mt$/, '') || 'MT Studio'}</strong></div>
+      <div className="current-product versioned-product"><strong title={sourcePath}>{sourcePath.split('/').pop()?.replace(/\.mt$/, '') || 'MT Studio'}</strong><VersionBadge /></div>
       <div className="topbar-actions">
         {popouts.targets.dock && <button className="button secondary" onClick={() => popouts.close('dock')} title="Dock workspace panels"><PanelTopClose size={16} /><span>Dock panels</span></button>}
         <button className="button secondary" onClick={() => setProjectOpen(true)} title="New project"><FolderPlus size={16} /><span>New project</span></button>
