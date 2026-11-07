@@ -45,6 +45,6 @@ MT SpaceFrameBetweenSurfaces {
       web.corner11 = upper.points[address[0]+1][address[1]+1];
       append web.lines to webGroups;
     }
-    flatWeb.rows = algorithm.webGroups;
+    flatWeb.rows = webGroups;
   }
 }

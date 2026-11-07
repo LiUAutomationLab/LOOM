@@ -46,7 +46,7 @@ class GenericMapTests(unittest.TestCase):
         self.assertEqual(parsed['type_parameters'],['T','R'])
         self.assertFalse(any(s['kind']=='map' for s in parsed['body']))
         self.assertNotIn('operation ',source)
-        self.assertIn('for each item in algorithm.itemsInput.value',source)
+        self.assertIn('for each item in itemsInput.value',source)
         result,runtime,catalog,definition=self.run_map()
         self.assertEqual([p['center'][0] for p in result['results']],[5,0])
         self.assertEqual([p['source_item']['index'] for p in result['results']],[30,10])
@@ -85,7 +85,7 @@ class GenericMapTests(unittest.TestCase):
 
     def test_map_algorithm_change_is_in_mt_for_both_independent_types(self):
         source=(LIBRARY/MAP).read_text(encoding='utf-8').replace(
-            'for each item in algorithm.itemsInput.value','for each item in [algorithm.itemsInput.value[1], algorithm.itemsInput.value[0]]')
+            'for each item in itemsInput.value','for each item in [itemsInput.value[1], itemsInput.value[0]]')
         self.assertEqual([p['center'][0] for p in self.run_map(overrides={MAP:source})[0]['results']],[0,5])
         result=self.run_map(items=[3,1],types='Integer,Point',method=POINT,overrides={MAP:source})[0]
         self.assertEqual([p['coordinates'][0] for p in result['results']],[1,3])

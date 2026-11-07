@@ -72,14 +72,14 @@ MT RectangleProfile2 {
     topLeft.x = configuration.ox + planeCoordinates(configuration.plane, declarations.profile.centreU - declarations.profile.xSize / 2, declarations.profile.centreV + declarations.profile.ySize / 2)[0];
     topLeft.y = configuration.oy + planeCoordinates(configuration.plane, declarations.profile.centreU - declarations.profile.xSize / 2, declarations.profile.centreV + declarations.profile.ySize / 2)[1];
     topLeft.z = configuration.oz + planeCoordinates(configuration.plane, declarations.profile.centreU - declarations.profile.xSize / 2, declarations.profile.centreV + declarations.profile.ySize / 2)[2];
-    bottomEdge.startPoint = algorithm.baseLeft.point;
-    bottomEdge.endPoint = algorithm.baseRight.point;
-    rightEdge.startPoint = algorithm.baseRight.point;
-    rightEdge.endPoint = algorithm.topRight.point;
-    topEdge.startPoint = algorithm.topRight.point;
-    topEdge.endPoint = algorithm.topLeft.point;
-    leftEdge.startPoint = algorithm.topLeft.point;
-    leftEdge.endPoint = algorithm.baseLeft.point;
+    bottomEdge.startPoint = baseLeft.point;
+    bottomEdge.endPoint = baseRight.point;
+    rightEdge.startPoint = baseRight.point;
+    rightEdge.endPoint = topRight.point;
+    topEdge.startPoint = topRight.point;
+    topEdge.endPoint = topLeft.point;
+    leftEdge.startPoint = topLeft.point;
+    leftEdge.endPoint = baseLeft.point;
   }
 
   constraints {

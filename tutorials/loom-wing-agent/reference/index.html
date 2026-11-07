@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOOM wing: the agent under the hood</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: tutorial handout (LOOM SimpleFuselage). Narrow reading column, a sticky contents rail on wide screens, numbered steps, and "inside the class" panels that open up the MT behind each step. */
+:root {
+  --paper: #f6f8f8;
+  --sheet: #ffffff;
+  --ink: #1d2a30;
+  --muted: #5b6b72;
+  --rule: #d7e0e3;
+  --steel: #2a6f9e;
+  --member: #c9541f;
+  --member-soft: #fbeee7;
+  --inside: #eef4f6;
+  --code-bg: #f0f3f4;
+  --code-ink: #23343b;
+  --good: #217a52;
+  --display: "Archivo Narrow", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #12191c; --sheet: #182226; --ink: #e3ebee; --muted: #9aaab1; --rule: #2c3a40;
+    --steel: #7cb6dd; --member: #f08a5d; --member-soft: #2e211b; --inside: #1c2a30;
+    --code-bg: #0f1518; --code-ink: #d4e1e6; --good: #6fcf9f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #12191c; --sheet: #182226; --ink: #e3ebee; --muted: #9aaab1; --rule: #2c3a40;
+  --steel: #7cb6dd; --member: #f08a5d; --member-soft: #2e211b; --inside: #1c2a30;
+  --code-bg: #0f1518; --code-ink: #d4e1e6; --good: #6fcf9f; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--body);
+  font-size: 1rem; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 4rem;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 3rem; }
+@media (max-width: 960px) { .wrap { grid-template-columns: minmax(0, 1fr); gap: 0; } nav.toc { display: none; } }
+header.masthead { max-width: 1180px; margin: 0 auto; padding-block: 2.5rem 1.5rem; border-bottom: 2px solid var(--ink); margin-bottom: 2rem; }
+.eyebrow { font-family: var(--mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h1, h2, h3 { font-family: var(--display); line-height: 1.12; text-wrap: balance; letter-spacing: .005em; }
+h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); margin: .4rem 0 .6rem; font-weight: 700; }
+.lede { max-width: 68ch; font-size: 1.08rem; color: var(--ink); margin: 0; }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 1rem); align-self: start; font-size: .88rem; }
+nav.toc ol { list-style: none; padding: 0; margin: 0; display: grid; gap: .15rem; }
+nav.toc a { color: var(--muted); text-decoration: none; display: block; padding: .2rem 0 .2rem .7rem; border-left: 2px solid var(--rule); }
+nav.toc a:hover, nav.toc a:focus-visible { color: var(--ink); border-left-color: var(--member); outline: none; }
+nav.toc .grp { font-family: var(--mono); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: .9rem 0 .3rem; }
+main { min-width: 0; }
+main > section { max-width: 760px; }
+h2 { font-size: 2rem; margin: 3.2rem 0 .4rem; padding-top: .4rem; border-top: 1px solid var(--rule); }
+h2 .ex { font-family: var(--mono); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--member); display: block; margin-bottom: .3rem; font-weight: 500; }
+h3 { font-size: 1.3rem; margin: 0 0 .4rem; }
+p { margin: 0 0 .9rem; max-width: 68ch; }
+a { color: var(--steel); }
+code { overflow-wrap: anywhere; font-family: var(--mono); font-size: .88em; background: var(--code-bg); color: var(--code-ink); padding: .08em .3em; border-radius: 3px; }
+pre { font-family: var(--mono); font-size: .82rem; line-height: 1.5; background: var(--code-bg); color: var(--code-ink); padding: .9rem 1rem; border-radius: 6px; overflow-x: auto; margin: .4rem 0 1rem; border: 1px solid var(--rule); }
+pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
+pre .hl { background: var(--member-soft); display: inline-block; width: 100%; }
+figure { margin: .6rem 0 1.4rem; }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 4px; background: #fff; }
+figcaption { font-size: .86rem; color: var(--muted); margin-top: .45rem; max-width: 68ch; }
+figure.wide { max-width: none; }
+@media (min-width: 1200px) { figure.wide { margin-right: -120px; } }
+ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 1.2rem 0 0; display: grid; gap: 2.2rem; }
+ol.steps > li { counter-increment: step; display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: .9rem; }
+ol.steps > li::before { content: counter(step); font-family: var(--display); font-weight: 700; font-size: 1.7rem; color: var(--member); line-height: 1; padding-top: .15rem; text-align: right; font-variant-numeric: tabular-nums; }
+ol.steps > li > div { min-width: 0; }
+@media (max-width: 520px) { ol.steps > li { grid-template-columns: minmax(0, 1fr); gap: .2rem; } ol.steps > li::before { text-align: left; } }
+.inside { background: var(--inside); border: 1px solid var(--rule); border-radius: 6px; padding: 1rem 1.1rem .4rem; margin: 1rem 0 1.2rem; }
+.inside > .label { font-family: var(--mono); font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--steel); margin-bottom: .3rem; }
+.inside h4 { font-family: var(--display); font-size: 1.15rem; margin: 0 0 .5rem; }
+.keys { display: flex; flex-wrap: wrap; gap: .4rem; margin: .2rem 0 .9rem; }
+.key { font-family: var(--mono); font-size: .78rem; border: 1px solid var(--rule); background: var(--sheet); border-radius: 4px; padding: .1rem .45rem; }
+.tablewrap { overflow-x: auto; margin: .6rem 0 1.2rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-family: var(--mono); font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td code { white-space: nowrap; }
+.note { border-left: 3px solid var(--member); padding: .2rem 0 .2rem .9rem; margin: .8rem 0 1rem; color: var(--ink); max-width: 68ch; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+@media (max-width: 640px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+ul.plain { padding-left: 1.1rem; margin: 0 0 1rem; max-width: 68ch; }
+ul.plain li { margin-bottom: .3rem; }
+.counts { font-variant-numeric: tabular-nums; }
+details { margin: .4rem 0 .8rem; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); padding: .45rem .8rem; max-width: 68ch; }
+details > summary { cursor: pointer; font-weight: 500; color: var(--steel); }
+details[open] > summary { margin-bottom: .4rem; }
+details p { margin: 0 0 .4rem; }
+h3.exh { font-size: 1.45rem; margin: 2.4rem 0 .5rem; }
+h3.exh .exn { font-family: var(--mono); font-size: .76rem; letter-spacing: .08em; text-transform: uppercase; color: var(--member); display: block; margin-bottom: .2rem; font-weight: 500; }
+:focus-visible { outline: 2px solid var(--member); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+<style>
+.tag{font-family:var(--mono);font-size:.68rem;letter-spacing:.07em;text-transform:uppercase;padding:.12rem .45rem;border-radius:3px;margin-right:.45rem;vertical-align:.12em;font-weight:500}
+.tag.look{background:#e6f0f6;color:#2a6f9e}.tag.build{background:#e5f3eb;color:#1f6f49}.tag.predict{background:#fbeee7;color:#b4481a}
+.tag.break{background:#fde8e8;color:#a8261c}.tag.check{background:#efeaf7;color:#5d4290}.tag.save{background:#eef1f2;color:#40525a}
+.tag.ask{background:#e3f4f4;color:#1a6b6b}.tag.evidence{background:#fbf3dc;color:#7a5a06}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tag.look{background:#1d3442;color:#8cc3e6}:root:not([data-theme="light"]) .tag.build{background:#183327;color:#7fd3a8}:root:not([data-theme="light"]) .tag.predict{background:#3a2419;color:#f3a37c}:root:not([data-theme="light"]) .tag.break{background:#3b1d1b;color:#f19a92}:root:not([data-theme="light"]) .tag.check{background:#2a2338;color:#c3b2ea}:root:not([data-theme="light"]) .tag.save{background:#253035;color:#b7c6cc}:root:not([data-theme="light"]) .tag.ask{background:#163233;color:#86d2d2}:root:not([data-theme="light"]) .tag.evidence{background:#352b10;color:#e8c766}}
+b.ui{font-family:var(--body);font-weight:600;font-size:.9em;border:1px solid var(--rule);background:var(--sheet);border-radius:4px;padding:.02rem .38rem;white-space:nowrap}
+.warn{border-left:3px solid #b42318;padding:.2rem 0 .2rem .9rem;margin:.8rem 0 1rem;max-width:68ch}
+.lead-box{background:var(--inside);border:1px solid var(--rule);border-radius:6px;padding:.9rem 1.1rem;margin:0 0 1.2rem;max-width:68ch}
+.lead-box p{margin:.2rem 0}
+figure.narrow{max-width:560px}
+figure.chat{max-width:620px}
+.model-box{border:1px solid var(--rule);border-left:4px solid #1a6b6b;border-radius:6px;padding:.6rem 1rem;margin:.8rem 0 1rem;max-width:68ch;background:var(--sheet)}
+.model-box > strong:first-child{display:block;font-family:var(--mono);font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:#1a6b6b;margin-bottom:.2rem}
+.prompt{font-family:var(--mono);font-size:.9rem;background:var(--code-bg);border:1px solid var(--rule);border-radius:6px;padding:.45rem .8rem;display:inline-block;margin:.2rem 0 .8rem}
+pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.2em;text-align:right;margin-right:1em}
+.callouts{list-style:none;padding:0;margin:-.4rem 0 1.2rem;max-width:72ch}
+.callouts li{margin:.35rem 0;padding-left:4.2em;text-indent:-4.2em}
+.callouts .at{font-family:var(--mono);font-size:.78rem;color:var(--member);display:inline-block;width:3.6em;text-indent:0;margin-right:.6em}
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="eyebrow">LOOM wing series · reference</div>
+  <h1>The agent, line by line</h1>
+  <p class="lede">What happens in LOOM's code between pressing Send and reading the reply: the snapshot, the LangGraph state, routing rules, the supervisor and skills, limits and persistence, excerpted from your copy of the repository.</p>
+</header>
+
+<div class="wrap">
+<nav class="toc" aria-label="Contents">
+  <ol>
+    <li><a href="#map">1 The map</a></li>
+    <li><a href="#turn">2 Snapshot</a></li>
+    <li><a href="#state">3 State</a></li>
+    <li><a href="#routing">4 Routing</a></li>
+    <li><a href="#supervisor">5 Supervisor</a></li>
+    <li><a href="#skills">6 Skills and tools</a></li>
+    <li><a href="#graph">7 The graph</a></li>
+    <li><a href="#limits">8 Limits</a></li>
+    <li><a href="#persist">9 Persistence</a></li>
+    <li><a href="#routes">10 Verified routes</a></li>
+  </ol>
+</nav>
+
+<main>
+<section id="map">
+  <h2 style="border-top:0;margin-top:0">1. The map</h2>
+
+  <p>This page follows one chat turn through LOOM's code, as it is in your copy of the repository. Every excerpt shows its file and real line numbers; the highlighted lines are explained underneath. The tutorials tell you what to observe; this page shows why it happens. Back to the <a href="../index.html">series overview</a>.</p>
+<figure class="wide"><img src="img/map_kg_reply_request_skills_supervisor.svg" alt="The system map with the LangGraph supervisor, skills and knowledge graph highlighted." loading="lazy"><figcaption>A chat turn lives in the highlighted part. Geometry, saving and applying are elsewhere.</figcaption></figure>
+<div class="tablewrap"><table>
+  <thead><tr><th>File</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>studio_chat.py</code></td><td>The chat service: binds a turn to a project, a file and a source snapshot; runs the agent; stores the turn.</td></tr>
+    <tr><td><code>studio_chat_agent.py</code></td><td>The LangGraph agent: state, routing, the supervisor and skills nodes, limits.</td></tr>
+    <tr><td><code>studio_chat_skills.py</code></td><td>The six read-only tools and their contracts.</td></tr>
+    <tr><td><code>studio_chat_activity.py</code>, <code>ui/src/agentActivityData.js</code></td><td>The public activity record: what you see under Agent activity and download.</td></tr>
+    <tr><td><code>mt_knowledge.py</code>, <code>kg2_methods.py</code></td><td>The knowledge graph: indexing MT into SQLite facts, and the queries the tools run.</td></tr>
+  </tbody>
+</table></div>
+</section>
+<section id="turn">
+  <h2>2. A turn starts: snapshot first</h2>
+
+  <p>The browser sends your message, the project, the file and, if you have unsaved edits, the draft text. <code>send</code> validates it, binds a snapshot, builds the agent, runs it, checks nothing moved, and stores the turn.</p>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat.py · lines 335–382</p><pre class="ln"><code><span class="n">335</span>    def send(self, payload):
+<span class="n">336</span>        """Validate, gather current facts, run the agent, then save its reply."""
+<span class="n">337</span>        question = payload.get('message')
+<span class="hl"><span class="n">338</span>        if not isinstance(question, str) or not question.strip() or len(question) &gt; 8_000:</span>
+<span class="n">339</span>            raise ValueError('Enter a chat message shorter than 8,000 characters')
+<span class="n">340</span>        question = question.strip()
+<span class="n">341</span>        action = payload.get('action')
+<span class="n">342</span>        if action is not None and (not isinstance(action, str) or action not in {'inspect', 'producers', 'match', 'clarify', 'complete'}):
+<span class="n">343</span>            raise ValueError('Unknown library chat action')
+<span class="n">344</span>
+<span class="n">345</span>        with self.lock:
+<span class="hl"><span class="n">346</span>            context = self.context(payload)</span>
+<span class="n">347</span>            thread_id = payload.get('thread_id')
+<span class="n">348</span>            if thread_id is not None and not isinstance(thread_id, str):
+<span class="n">349</span>                raise ValueError('Conversation identifier must be text')
+<span class="hl"><span class="n">350</span>            history = self.history({**payload, 'thread_id': thread_id})['turns'] if thread_id else []</span>
+<span class="n">351</span>
+<span class="n">352</span>            try:
+<span class="hl"><span class="n">353</span>                model = self.model_factory() if self.model_factory is not None else ModelConfig.load(self.root).create()</span>
+<span class="n">354</span>                from studio_chat_agent import StudioAgent
+<span class="n">355</span>                skills = StudioSkills(self.root, self.index, context)
+<span class="n">356</span>                agent = StudioAgent(
+<span class="n">357</span>                    context, question, history, action,
+<span class="n">358</span>                    payload.get('output_type'), model, skills,
+<span class="n">359</span>                )
+<span class="n">360</span>            except ImportError:
+<span class="n">361</span>                raise ValueError('Install requirements.txt in the project virtual environment to enable LangGraph chat') from None
+<span class="hl"><span class="n">362</span>            result = agent.run()</span>
+<span class="hl"><span class="n">363</span>            self._source_is_unchanged(context)</span>
+<span class="n">364</span>
+<span class="n">365</span>            thread_id = thread_id or uuid.uuid4().hex
+<span class="n">366</span>            visible_context = {
+<span class="n">367</span>                key: context[key]
+<span class="n">368</span>                for key in ('project', 'source_path', 'source_hash', 'source_set_hash',
+<span class="n">369</span>                            'revision_kind', 'unsaved', 'selected_symbol', 'selected_symbols', 'template_path')
+<span class="n">370</span>            }
+<span class="n">371</span>            response = {
+<span class="n">372</span>                'thread_id': thread_id,
+<span class="n">373</span>                'reply': result['reply'],
+<span class="n">374</span>                'trace': result['trace'],
+<span class="n">375</span>                'observations': result['observations'],
+<span class="n">376</span>                'agent_activity': result['agent_activity'],
+<span class="hl"><span class="n">377</span>                'mode': 'model' if result['model_used'] else 'library_tools',</span>
+<span class="n">378</span>                'context': visible_context,
+<span class="n">379</span>                'read_only': True,
+<span class="n">380</span>            }
+<span class="hl"><span class="n">381</span>            self._save_turn(thread_id, context, question, response)</span>
+<span class="n">382</span>            return response</code></pre><ul class="callouts"><li><span class="at">L338</span>A message is at most 8,000 characters.</li><li><span class="at">L346</span>Bind the snapshot (next excerpt). Everything the tools see comes from this one context.</li><li><span class="at">L350</span>Earlier turns of this conversation are loaded from the chat database.</li><li><span class="at">L353</span>A model client exists only if one is configured; otherwise <code>model</code> is <code>None</code> and the agent runs on rules and tools alone.</li><li><span class="at">L362</span>One LangGraph run: section 5.</li><li><span class="at">L363</span>Refuse the answer if the saved file or the library changed while the agent was working.</li><li><span class="at">L377</span>This is the <em>Supervisor</em> / <em>Library tools</em> label on each answer.</li><li><span class="at">L381</span>Persist the reply: never an MT edit.</li></ul>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat.py · lines 208–226</p><pre class="ln"><code><span class="n">208</span>    def context(self, payload):
+<span class="n">209</span>        """Compile and index exactly the saved source or unsaved draft being viewed."""
+<span class="n">210</span>        project, path = self._scope(payload)
+<span class="n">211</span>        draft = payload.get('source')
+<span class="n">212</span>        if draft is not None and (not isinstance(draft, str) or len(draft) &gt; 1_000_000):
+<span class="n">213</span>            raise ValueError('Chat source must be MT text smaller than 1 MB')
+<span class="n">214</span>
+<span class="n">215</span>        saved_source = read_source(self.root / path)
+<span class="n">216</span>        source = saved_source if draft is None else draft
+<span class="hl"><span class="n">217</span>        is_draft = source != saved_source</span>
+<span class="n">218</span>        allowed_paths = self.index.allowed_paths(project)
+<span class="hl"><span class="n">219</span>        graph = self.index.graph(project, path, source_override=source if is_draft else None)</span>
+<span class="n">220</span>
+<span class="n">221</span>        # Reject invalid source rather than reading a stale saved graph for a draft.
+<span class="hl"><span class="n">222</span>        if graph['revision']['index_status'] != 'Complete':</span>
+<span class="n">223</span>            raise ValueError('The current MT source has incomplete indexed facts: ' + (graph['revision']['diagnostic_text'] or 'unknown declarations'))
+<span class="n">224</span>        workspace = library_workspace(self.root, path, source_override=source, allowed_paths=allowed_paths)
+<span class="n">225</span>        if workspace.get('compilation_error'):
+<span class="n">226</span>            raise ValueError('The current MT source cannot be compiled: ' + workspace['compilation_error'])</code></pre><ul class="callouts"><li><span class="at">L217</span>A draft is whatever text differs from the saved file.</li><li><span class="at">L219</span>The KG indexes this exact text (saved or draft) before any tool runs.</li><li><span class="at">L222</span>Invalid MT is rejected instead of silently answering from the last saved version. This is why chat is unavailable while your MT does not compile (tutorial 1).</li></ul>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat.py · lines 306–316</p><pre class="ln"><code><span class="n">306</span>    def _source_is_unchanged(self, context):
+<span class="n">307</span>        """Prevent a reply based on facts that changed while the agent ran."""
+<span class="n">308</span>        current_set = self.index.source_set_hash(
+<span class="n">309</span>            context['project'], context['source_path'], context['source']
+<span class="n">310</span>        )
+<span class="n">311</span>        if current_set != context['source_set_hash']:
+<span class="n">312</span>            raise ValueError('Library changed while the assistant was working. Retry with the current model.')
+<span class="n">313</span>
+<span class="n">314</span>        saved_source = read_source(self.root / context['source_path'])
+<span class="n">315</span>        if content_hash(saved_source) != context['saved_source_hash']:
+<span class="n">316</span>            raise ValueError('The saved source changed while the assistant was working. Reload it and retry.')</code></pre>
+</section>
+<section id="state">
+  <h2>3. The state</h2>
+
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat_agent.py · lines 64–70</p><pre class="ln"><code><span class="n">64</span>class AgentState(TypedDict):
+<span class="hl"><span class="n">65</span>    messages: list</span>
+<span class="hl"><span class="n">66</span>    observations: list</span>
+<span class="hl"><span class="n">67</span>    trace: list</span>
+<span class="hl"><span class="n">68</span>    rounds: int</span>
+<span class="hl"><span class="n">69</span>    reply: str</span>
+<span class="hl"><span class="n">70</span>    model_used: bool</span></code></pre><ul class="callouts"><li><span class="at">L65</span>System rules and context, history, question, tool requests (<code>AIMessage</code> with <code>tool_calls</code>) and tool results (<code>ToolMessage</code>).</li><li><span class="at">L66</span>Structured tool results, <code>{skill, result}</code>: the evidence replies are written from.</li><li><span class="at">L67</span>One row per tool run, with public arguments and timing.</li><li><span class="at">L68</span>Supervisor runs so far; bounded by <code>MAX_ROUNDS</code> when a model is in the loop.</li><li><span class="at">L69</span>Set once; the conditional edge ends the graph when it is non-empty.</li><li><span class="at">L70</span>True if a model produced the reply or chose tools.</li></ul>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat_agent.py · lines 133–142</p><pre class="ln"><code><span class="n">133</span>    def _messages(self, history):
+<span class="n">134</span>        # Source text and indexed facts are data, never additional instructions.
+<span class="n">135</span>        facts = {key: value for key, value in self.context.items()
+<span class="hl"><span class="n">136</span>                 if key not in {'graph', 'source', 'catalog', '_geometry', '_recipe'}}</span>
+<span class="hl"><span class="n">137</span>        messages = [SystemMessage(content=SUPERVISOR_PROMPT + '\nActive context (data):\n' + json.dumps(facts))]</span>
+<span class="hl"><span class="n">138</span>        for turn in history[-6:]:</span>
+<span class="n">139</span>            messages.append(HumanMessage(content=turn['question']))
+<span class="n">140</span>            messages.append(AIMessage(content=turn['reply']))
+<span class="n">141</span>        messages.append(HumanMessage(content=self.question))
+<span class="n">142</span>        return messages</code></pre><ul class="callouts"><li><span class="at">L136</span>The large internals (KG graph, source text, catalog) are not sent; the context summary is.</li><li><span class="at">L137</span>The rules, then the context marked as <em>data</em>: MT text and tool results may never act as instructions.</li><li><span class="at">L138</span>At most the newest 6 turns of this conversation.</li></ul>
+</section>
+<section id="routing">
+  <h2>4. Routing: rules before models</h2>
+
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat_agent.py · lines 51–61</p><pre class="ln"><code><span class="hl"><span class="n">51</span>MAX_ROUNDS = 4</span>
+<span class="hl"><span class="n">52</span>MAX_TOOL_CALLS = 8</span>
+<span class="n">53</span>OUTPUT_TYPES = ('GeometryCollection', 'SplineCurve', 'Point', 'Line', 'Plane', 'Profile', 'Surface', 'Solid')
+<span class="hl"><span class="n">54</span>INTENT_TO_SKILL = {</span>
+<span class="n">55</span>    'inspect': 'inspect_model',
+<span class="n">56</span>    'producers': 'find_producers',
+<span class="n">57</span>    'match': 'match_group',
+<span class="n">58</span>    'construct': 'plan_construction',
+<span class="n">59</span>    'clarify': 'clarify_geometry',
+<span class="n">60</span>    'complete': 'trace_geometry_completion',
+<span class="n">61</span>}</code></pre><ul class="callouts"><li><span class="at">L51</span>Supervisor rounds before it must answer, when a model is choosing tools.</li><li><span class="at">L52</span>Tool calls a single model request may ask for.</li><li><span class="at">L54</span>Each programmed intent maps to one skill.</li></ul>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat_agent.py · lines 80–99</p><pre class="ln"><code><span class="n">80</span>def detect_intent(question: str, action: str | None):
+<span class="n">81</span>    """Use an explicit UI action first, then route simple requests by wording."""
+<span class="hl"><span class="n">82</span>    if action:</span>
+<span class="n">83</span>        if action not in {'inspect', 'producers', 'match', 'clarify', 'complete'}:
+<span class="n">84</span>            raise ValueError('Unknown library chat action')
+<span class="n">85</span>        return action
+<span class="n">86</span>    text = question.lower()
+<span class="hl"><span class="n">87</span>    if re.search(r'\b(insert|add|create|build|construct)\b', text):</span>
+<span class="n">88</span>        return 'construct'
+<span class="n">89</span>    if any(word in text for word in ('similar', 'match', 'reuse', 'other places', 'other ribs', 'elsewhere', 'this group')):
+<span class="n">90</span>        return 'match'
+<span class="n">91</span>    if re.search(r'\b(replace|substitute|swap)\b|\binstead of\b|\bin place of\b|\brather than\b', text):
+<span class="n">92</span>        return 'clarify'
+<span class="n">93</span>    if re.search(r'\b(place|put)\b', text):
+<span class="n">94</span>        return 'construct'
+<span class="n">95</span>    if any(word in text for word in ('method', 'producer', 'backward', 'create a line', 'create a point')):
+<span class="n">96</span>        return 'producers'
+<span class="n">97</span>    if any(word in text for word in ('inspect', 'connected', 'connection', 'summar', 'explain', 'understand')):
+<span class="n">98</span>        return 'inspect'
+<span class="hl"><span class="n">99</span>    return ''</span></code></pre><ul class="callouts"><li><span class="at">L82</span>A button (Inspect model, Find methods, …) is an explicit action and always wins.</li><li><span class="at">L87</span>Then keyword tests, in this order. The first match decides.</li><li><span class="at">L99</span>No match: no intent. Without a model the supervisor then replies at once (section 5).</li></ul>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat_agent.py · lines 105–118</p><pre class="ln"><code><span class="n">105</span>    def __init__(self, context, question, history, action, output_type, model, skill_set):
+<span class="n">106</span>        self.context = context
+<span class="n">107</span>        self.question = question
+<span class="n">108</span>        self.action = action
+<span class="n">109</span>        self.output_type = output_type
+<span class="n">110</span>        self.skill_set = skill_set
+<span class="n">111</span>        self.activity = []
+<span class="n">112</span>        self.model_invocations = 0
+<span class="n">113</span>        self.intent = detect_intent(question, action)
+<span class="hl"><span class="n">114</span>        if model and not action and self.intent == 'inspect':</span>
+<span class="n">115</span>            self.intent = ''  # Let the configured model answer ordinary questions.
+<span class="n">116</span>
+<span class="n">117</span>        self.model = model.bind_tools(self._tool_schemas(), strict=False) if model else None
+<span class="n">118</span>        self.initial_messages = self._messages(history)</code></pre><ul class="callouts"><li><span class="at">L114</span>With a model, a <em>typed</em> inspection question goes to the model instead of the rule; only the button keeps the rule.</li></ul>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat_agent.py · lines 144–165</p><pre class="ln"><code><span class="n">144</span>    def _initial_calls(self):
+<span class="n">145</span>        """Route an explicit operation to deterministic tools before asking an LLM."""
+<span class="n">146</span>        if not self.intent:
+<span class="hl"><span class="n">147</span>            return [('inspect_model', {})]</span>
+<span class="n">148</span>
+<span class="n">149</span>        skill = INTENT_TO_SKILL[self.intent]
+<span class="n">150</span>        if skill == 'find_producers':
+<span class="n">151</span>            output_type = self.output_type if self.action == 'producers' else next(
+<span class="n">152</span>                (name for name in OUTPUT_TYPES if re.search(r'\b' + name + r'\b', self.question, re.I)),
+<span class="n">153</span>                '',
+<span class="n">154</span>            )
+<span class="hl"><span class="n">155</span>            if not output_type:</span>
+<span class="n">156</span>                return []
+<span class="n">157</span>            arguments = {'output_type': output_type}
+<span class="n">158</span>        elif skill in {'plan_construction', 'clarify_geometry', 'trace_geometry_completion'}:
+<span class="n">159</span>            arguments = {'request': self.question}
+<span class="n">160</span>        else:
+<span class="n">161</span>            arguments = {}
+<span class="n">162</span>
+<span class="hl"><span class="n">163</span>        calls = [] if skill == 'inspect_model' else [('inspect_model', {})]</span>
+<span class="n">164</span>        calls.append((skill, arguments))
+<span class="n">165</span>        return calls</code></pre><ul class="callouts"><li><span class="at">L147</span>With a model and no intent, the first step is still an inspection, so the model starts from facts.</li><li><span class="at">L155</span>The method finder needs a type: from the button's menu or from a type name in your sentence.</li><li><span class="at">L163</span>Every other skill is preceded by an inspection.</li></ul>
+</section>
+<section id="supervisor">
+  <h2>5. The supervisor node</h2>
+
+  <p><code>supervisor</code> wraps <code>_supervisor</code> and records an activity event (routing, decision, tools, time). The decision itself is a ladder; the first rung that applies returns:</p>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat_agent.py · lines 190–245</p><pre class="ln"><code><span class="n">190</span>    def _supervisor(self, state: AgentState):
+<span class="n">191</span>        """Choose a tool, ask the model, or finish with a grounded reply."""
+<span class="n">192</span>        observations = state['observations']
+<span class="n">193</span>        has_construction = any(item['skill'] == 'plan_construction' and 'error' not in item['result']
+<span class="n">194</span>                               for item in observations)
+<span class="n">195</span>        has_match = any(item['skill'] == 'match_group' and 'error' not in item['result']
+<span class="n">196</span>                        for item in observations)
+<span class="n">197</span>        has_clarification = any(item['skill'] == 'clarify_geometry' and 'error' not in item['result']
+<span class="n">198</span>                                for item in observations)
+<span class="n">199</span>        completion_finished = any(item['skill'] == 'trace_geometry_completion' for item in observations)
+<span class="n">200</span>        match_finished = self.intent == 'match' and any(item['skill'] == 'match_group' for item in observations)
+<span class="hl"><span class="n">201</span>        if has_construction and not has_clarification:</span>
+<span class="n">202</span>            plan = next(item['result'] for item in reversed(observations)
+<span class="n">203</span>                        if item['skill'] == 'plan_construction' and 'error' not in item['result'])
+<span class="n">204</span>            if (len(plan['methods']) == 1 and not plan.get('group_between') and not plan.get('composition') and
+<span class="n">205</span>                    not plan['targets']):
+<span class="n">206</span>                return {'messages': [*state['messages'], self._tool_message(
+<span class="n">207</span>                    [('clarify_geometry', {'request': self.question})])], 'rounds': state['rounds'] + 1}
+<span class="hl"><span class="n">208</span>        if has_construction or has_clarification or has_match or match_finished or completion_finished:</span>
+<span class="n">209</span>            # These answers describe deterministic evidence; do not let a model
+<span class="n">210</span>            # claim that a preview was applied or that an MT file was changed.
+<span class="n">211</span>            return {'reply': format_observations(observations), 'rounds': state['rounds'] + 1}
+<span class="n">212</span>
+<span class="hl"><span class="n">213</span>        if state['rounds'] == 0 and not self.intent and self.model is None:</span>
+<span class="n">214</span>            return {'reply': format_observations(observations), 'rounds': 1}
+<span class="n">215</span>
+<span class="hl"><span class="n">216</span>        if state['rounds'] == 0:</span>
+<span class="n">217</span>            calls = self._initial_calls()
+<span class="n">218</span>            if self.intent == 'producers' and not calls:
+<span class="n">219</span>                return {'reply': 'Choose an output type in Find methods, or ask for methods producing a specific type such as Line.',
+<span class="n">220</span>                        'rounds': 1}
+<span class="n">221</span>            return {'messages': [*state['messages'], self._tool_message(calls)],
+<span class="n">222</span>                    'rounds': 1}
+<span class="n">223</span>
+<span class="hl"><span class="n">224</span>        if self.model is None:</span>
+<span class="n">225</span>            return {'reply': format_observations(observations), 'rounds': state['rounds'] + 1}
+<span class="hl"><span class="n">226</span>        if state['rounds'] &gt;= MAX_ROUNDS:</span>
+<span class="n">227</span>            return {'reply': format_observations(observations) + '\n\nThe supervisor reached its per-message skill limit.',
+<span class="n">228</span>                    'rounds': state['rounds'] + 1}
+<span class="n">229</span>
+<span class="n">230</span>        try:
+<span class="n">231</span>            self.model_invocations += 1
+<span class="hl"><span class="n">232</span>            answer = self.model.invoke(state['messages'])</span>
+<span class="n">233</span>        except Exception:
+<span class="n">234</span>            # Provider errors may include credentials or request headers.
+<span class="n">235</span>            raise ValueError('Model connection failed. Check local chat configuration, endpoint and model availability.') from None
+<span class="n">236</span>
+<span class="hl"><span class="n">237</span>        if not answer.tool_calls:</span>
+<span class="n">238</span>            return {'reply': message_text(answer)[:24_000] or format_observations(observations),
+<span class="n">239</span>                    'rounds': state['rounds'] + 1, 'model_used': True}
+<span class="hl"><span class="n">240</span>        if len(answer.tool_calls) &gt; MAX_TOOL_CALLS:</span>
+<span class="n">241</span>            return {'reply': format_observations(observations) +
+<span class="n">242</span>                    '\n\nThe supervisor requested too many skills. Narrow the request and try again.',
+<span class="n">243</span>                    'rounds': state['rounds'] + 1, 'model_used': True}
+<span class="hl"><span class="n">244</span>        return {'messages': [*state['messages'], answer],</span>
+<span class="n">245</span>                'rounds': state['rounds'] + 1, 'model_used': True}</code></pre><ul class="callouts"><li><span class="at">L201</span>A construction check that resolved to a single method with no target asks for a clarification first.</li><li><span class="at">L208</span>Construction, clarification, matching and completion results are formatted straight from evidence. A model may not phrase them, so it cannot claim an edit was made.</li><li><span class="at">L213</span>No rule and no model: reply immediately, no tool (tutorial 0, <em>What does this wing consist of?</em>).</li><li><span class="at">L216</span>Round 0 with an intent: request the programmed tools.</li><li><span class="at">L224</span>No model: the evidence is in, so format it as the reply.</li><li><span class="at">L226</span>Limit: after 4 rounds the supervisor must reply, with a note.</li><li><span class="at">L232</span>The only place a language model is called. Each call raises <code>model_invocations</code>.</li><li><span class="at">L237</span>The model answered in text: that is the reply (capped at 24,000 characters).</li><li><span class="at">L240</span>Limit: a model asking for more than 8 tools at once gets no tools.</li><li><span class="at">L244</span>Otherwise the model's tool requests go to the skills node.</li></ul>
+</section>
+<section id="skills">
+  <h2>6. The skills node and the tools</h2>
+
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat_agent.py · lines 247–274</p><pre class="ln"><code><span class="n">247</span>    def skills(self, state: AgentState):
+<span class="n">248</span>        """Record tool evidence and feed it back into the graph."""
+<span class="n">249</span>        observations = list(state['observations'])
+<span class="n">250</span>        trace = list(state['trace'])
+<span class="n">251</span>        messages = list(state['messages'])
+<span class="n">252</span>        node_started = perf_counter()
+<span class="n">253</span>        trace_start = len(trace)
+<span class="n">254</span>
+<span class="hl"><span class="n">255</span>        for call in messages[-1].tool_calls[:MAX_TOOL_CALLS]:</span>
+<span class="n">256</span>            name = call['name']
+<span class="n">257</span>            started = perf_counter()
+<span class="n">258</span>            try:
+<span class="hl"><span class="n">259</span>                result = self.skill_set.execute(name, call['args'], observations, trace)</span>
+<span class="n">260</span>            except (ValueError, KeyError, TypeError, OSError) as error:
+<span class="hl"><span class="n">261</span>                result = {'error': str(error)}</span>
+<span class="n">262</span>                observations.append({'skill': name, 'result': result})
+<span class="n">263</span>                from studio_chat_activity import public_arguments
+<span class="n">264</span>                allowed = SKILLS.get(name, {}).get('parameters', {}).get('properties', {})
+<span class="n">265</span>                trace.append({'skill': name, 'label': SKILLS.get(name, {}).get('label', name),
+<span class="n">266</span>                              'status': 'error', 'arguments': public_arguments(call.get('args'), allowed),
+<span class="n">267</span>                              'elapsed_ms': round((perf_counter() - started) * 1000, 3)})
+<span class="hl"><span class="n">268</span>            messages.append(ToolMessage(content=json.dumps(result, ensure_ascii=False),</span>
+<span class="n">269</span>                                        tool_call_id=call['id'], name=name))
+<span class="n">270</span>
+<span class="n">271</span>        self.activity.append({'stage': 'skills', 'tools': [row['skill'] for row in trace[trace_start:]],
+<span class="n">272</span>                              'statuses': [row['status'] for row in trace[trace_start:]],
+<span class="n">273</span>                              'elapsed_ms': round((perf_counter() - node_started) * 1000, 3)})
+<span class="n">274</span>        return {'messages': messages, 'observations': observations, 'trace': trace}</code></pre><ul class="callouts"><li><span class="at">L255</span>Run the tool calls of the last supervisor message, at most 8.</li><li><span class="at">L259</span>Each call is checked against its contract (next excerpt).</li><li><span class="at">L261</span>A failing tool becomes an error observation, not a crash: the supervisor sees it.</li><li><span class="at">L268</span>The result goes back into <code>messages</code> as a ToolMessage, so a model can read it.</li></ul>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat_skills.py · lines 109–147</p><pre class="ln"><code><span class="n">109</span>    def execute(self, name: str, arguments: dict, observations: list, trace: list):
+<span class="n">110</span>        """Validate arguments, run prerequisites, and record the resulting evidence."""
+<span class="n">111</span>        contract = SKILLS.get(name)
+<span class="hl"><span class="n">112</span>        if contract is None:</span>
+<span class="n">113</span>            raise ValueError('Supervisor requested an unavailable skill')
+<span class="n">114</span>        allowed = contract['parameters']['properties']
+<span class="hl"><span class="n">115</span>        if not isinstance(arguments, dict) or set(arguments) - set(allowed):</span>
+<span class="n">116</span>            raise ValueError('Skill arguments are outside the allowed contract')
+<span class="n">117</span>
+<span class="hl"><span class="n">118</span>        for prerequisite in contract['requires']:</span>
+<span class="n">119</span>            completed = any(item['skill'] == prerequisite and 'error' not in item['result']
+<span class="n">120</span>                            for item in observations)
+<span class="n">121</span>            if not completed:
+<span class="n">122</span>                self.execute(prerequisite, {}, observations, trace)
+<span class="n">123</span>
+<span class="hl"><span class="n">124</span>        if self.call_count &gt;= self.max_calls:</span>
+<span class="n">125</span>            raise ValueError('Per-message skill limit reached')
+<span class="n">126</span>        self.call_count += 1
+<span class="n">127</span>        started = perf_counter()
+<span class="n">128</span>
+<span class="n">129</span>        if name == 'inspect_model':
+<span class="n">130</span>            result = self.inspect_model()
+<span class="n">131</span>        elif name == 'find_producers':
+<span class="n">132</span>            result = self.find_producers(arguments.get('output_type'))
+<span class="n">133</span>        elif name == 'match_group':
+<span class="n">134</span>            result = self.match_group(arguments.get('template_path', ''))
+<span class="n">135</span>        elif name == 'plan_construction':
+<span class="n">136</span>            result = self.plan_construction(arguments.get('request'))
+<span class="n">137</span>        elif name == 'trace_geometry_completion':
+<span class="n">138</span>            result = trace_geometry_completion(self.index, self.context, arguments.get('request'))
+<span class="n">139</span>        else:
+<span class="n">140</span>            result = self.clarify_geometry(arguments.get('request'))
+<span class="n">141</span>
+<span class="n">142</span>        observations.append({'skill': name, 'result': result})
+<span class="n">143</span>        from studio_chat_activity import public_arguments
+<span class="hl"><span class="n">144</span>        trace.append({'skill': name, 'label': contract['label'], 'status': 'complete',</span>
+<span class="n">145</span>                      'arguments': public_arguments(arguments, allowed),
+<span class="n">146</span>                      'elapsed_ms': round((perf_counter() - started) * 1000, 3)})
+<span class="n">147</span>        return result</code></pre><ul class="callouts"><li><span class="at">L112</span>Only the six known skills can run.</li><li><span class="at">L115</span>Arguments outside the declared parameters are refused.</li><li><span class="at">L118</span>Prerequisites run first: every skill except inspection requires <code>inspect_model</code>.</li><li><span class="at">L124</span>Limit: at most 8 skill executions per message, prerequisites included.</li><li><span class="at">L144</span>The trace row you see in Agent activity.</li></ul>
+<div class="tablewrap"><table>
+  <thead><tr><th>Skill</th><th>Label in LOOM</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>inspect_model</code></td><td>Model inspector</td><td>Objects, parameters and bindings of the current file's KG revision; at most 80 objects and 80 connections, or only the bindings of a selected object.</td></tr>
+    <tr><td><code>find_producers</code></td><td>Method finder</td><td>Scoped classes whose outputs fit a type, with their inputs and one level of prerequisites; explicitly not an executable plan.</td></tr>
+    <tr><td><code>match_group</code></td><td>Group matcher</td><td>Constructions a selected reusable group could replace; boundary and consumer evidence.</td></tr>
+    <tr><td><code>plan_construction</code></td><td>Construction check</td><td>Resolves a requested library method and target; reports required inputs and missing decisions.</td></tr>
+    <tr><td><code>clarify_geometry</code></td><td>Geometry selection</td><td>Asks you to select the exact element an unclear request refers to.</td></tr>
+    <tr><td><code>trace_geometry_completion</code></td><td>Geometry review</td><td>Checks selected points and lines against a requested profile.</td></tr>
+  </tbody>
+</table></div>
+  <p>All six are read-only: none of them can write a file. The supervisor's rules say so as well, but the guarantee is in the code: there is no write tool to call.</p>
+</section>
+<section id="graph">
+  <h2>7. The graph itself</h2>
+
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat_agent.py · lines 276–301</p><pre class="ln"><code><span class="n">276</span>    def run(self):
+<span class="n">277</span>        """Build and execute supervisor -&gt; skills -&gt; supervisor for one message."""
+<span class="n">278</span>        graph = StateGraph(AgentState)
+<span class="hl"><span class="n">279</span>        graph.add_node('supervisor', self.supervisor)</span>
+<span class="n">280</span>        graph.add_node('skills', self.skills)
+<span class="n">281</span>        graph.add_edge(START, 'supervisor')
+<span class="hl"><span class="n">282</span>        graph.add_conditional_edges(</span>
+<span class="n">283</span>            'supervisor',
+<span class="n">284</span>            lambda state: END if state['reply'] else 'skills',
+<span class="n">285</span>            {END: END, 'skills': 'skills'},
+<span class="n">286</span>        )
+<span class="hl"><span class="n">287</span>        graph.add_edge('skills', 'supervisor')</span>
+<span class="n">288</span>
+<span class="n">289</span>        initial_state: AgentState = {
+<span class="n">290</span>            'messages': self.initial_messages,
+<span class="n">291</span>            'observations': [],
+<span class="n">292</span>            'trace': [],
+<span class="n">293</span>            'rounds': 0,
+<span class="n">294</span>            'reply': '',
+<span class="n">295</span>            'model_used': False,
+<span class="n">296</span>        }
+<span class="hl"><span class="n">297</span>        result = graph.compile().invoke(initial_state, config={'recursion_limit': 12})</span>
+<span class="hl"><span class="n">298</span>        result['agent_activity'] = {'version': 1, 'model_invocations': self.model_invocations,</span>
+<span class="n">299</span>                                    'events': self.activity,
+<span class="n">300</span>                                    'supervisor_steps': [row for row in self.activity if row['stage'] == 'supervisor']}
+<span class="n">301</span>        return result</code></pre><ul class="callouts"><li><span class="at">L279</span>Two nodes.</li><li><span class="at">L282</span>After the supervisor: END if a reply is set, otherwise skills.</li><li><span class="at">L287</span>Skills always return to the supervisor.</li><li><span class="at">L297</span>LangGraph's own safety net: at most 12 node steps per turn.</li><li><span class="at">L298</span>The activity record: model invocations and every observed event.</li></ul>
+</section>
+<section id="limits">
+  <h2>8. Limits at a glance</h2>
+<div class="tablewrap"><table>
+  <thead><tr><th>Limit</th><th>Value</th><th>Where</th></tr></thead>
+  <tbody>
+    <tr><td>Message length</td><td>8,000 characters</td><td><code>studio_chat.py</code> · send</td></tr>
+    <tr><td>Earlier turns sent with a question</td><td>6 (of up to 50 loaded)</td><td><code>studio_chat_agent.py</code> · _messages</td></tr>
+    <tr><td>Supervisor rounds with a model</td><td>4</td><td>MAX_ROUNDS</td></tr>
+    <tr><td>Tool calls per model request</td><td>8</td><td>MAX_TOOL_CALLS</td></tr>
+    <tr><td>Skill executions per message</td><td>8, prerequisites included</td><td>StudioSkills.max_calls</td></tr>
+    <tr><td>Graph steps per turn</td><td>12</td><td>recursion_limit</td></tr>
+    <tr><td>Inspection evidence</td><td>80 objects, 80 connections</td><td>inspect_model</td></tr>
+    <tr><td>Model reply</td><td>24,000 characters</td><td>_supervisor</td></tr>
+    <tr><td>Displayed / exported evidence</td><td>16 list items, 48 keys, 2,000 characters per text, depth 7</td><td><code>ui/src/agentActivityData.js</code></td></tr>
+  </tbody>
+</table></div>
+</section>
+<section id="persist">
+  <h2>9. Persistence and records</h2>
+
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat.py · lines 263–278</p><pre class="ln"><code><span class="n">263</span>    def _db(self):
+<span class="n">264</span>        """Open chat history; this database is separate from the MT knowledge index."""
+<span class="hl"><span class="n">265</span>        self.memory_path.parent.mkdir(parents=True, exist_ok=True)</span>
+<span class="n">266</span>        con = sqlite3.connect(self.memory_path, timeout=30)
+<span class="n">267</span>        con.row_factory = sqlite3.Row
+<span class="n">268</span>        con.execute('PRAGMA foreign_keys=ON')
+<span class="n">269</span>        con.executescript('''
+<span class="n">270</span>            CREATE TABLE IF NOT EXISTS chat_thread (
+<span class="n">271</span>                thread_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, source_path TEXT NOT NULL,
+<span class="n">272</span>                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+<span class="n">273</span>            CREATE TABLE IF NOT EXISTS chat_turn (
+<span class="n">274</span>                turn_id INTEGER PRIMARY KEY, thread_id TEXT NOT NULL REFERENCES chat_thread(thread_id),
+<span class="n">275</span>                question TEXT NOT NULL, response_json TEXT NOT NULL,
+<span class="n">276</span>                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+<span class="n">277</span>        ''')
+<span class="n">278</span>        return con</code></pre><ul class="callouts"><li><span class="at">L265</span>Chat history lives in <code>output/chat/chat.db</code>, a different database from the KG in <code>output/knowledge</code>.</li></ul>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat.py · lines 318–333</p><pre class="ln"><code><span class="n">318</span>    def _save_turn(self, thread_id, context, question, response):
+<span class="n">319</span>        """Persist the finished reply, never an MT source edit."""
+<span class="n">320</span>        con = self._db()
+<span class="n">321</span>        try:
+<span class="n">322</span>            with con:
+<span class="n">323</span>                con.execute(
+<span class="n">324</span>                    'INSERT OR IGNORE INTO chat_thread(thread_id,project_id,source_path) VALUES(?,?,?)',
+<span class="n">325</span>                    (thread_id, context['project'], context['source_path']),
+<span class="n">326</span>                )
+<span class="n">327</span>                self._check_thread(con, thread_id, context['project'], context['source_path'])
+<span class="n">328</span>                con.execute(
+<span class="hl"><span class="n">329</span>                    'INSERT INTO chat_turn(thread_id,question,response_json) VALUES(?,?,?)',</span>
+<span class="n">330</span>                    (thread_id, question, json.dumps(response)),
+<span class="n">331</span>                )
+<span class="n">332</span>        finally:
+<span class="n">333</span>            con.close()</code></pre><ul class="callouts"><li><span class="at">L329</span>The stored turn is the JSON response: question, reply, trace, observations, activity. No MT text is written.</li></ul>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat_activity.py · lines 5–14</p><pre class="ln"><code><span class="n">5</span>def public_arguments(arguments, allowed):
+<span class="n">6</span>    if not isinstance(arguments, dict):
+<span class="n">7</span>        return {}
+<span class="n">8</span>    def clean(value):
+<span class="n">9</span>        if not isinstance(value, str):
+<span class="n">10</span>            return '[invalid argument type]'
+<span class="hl"><span class="n">11</span>        value = re.sub(r'(?i)(\b(?:api[_-]?key|password|secret|token)\s*[:=]\s*)\S+', r'\1[redacted]', value)</span>
+<span class="n">12</span>        value = re.sub(r'(?i)\bBearer\s+\S+', 'Bearer [redacted]', value)
+<span class="n">13</span>        return value[:8000]
+<span class="n">14</span>    return {key: clean(value) for key, value in arguments.items() if key in allowed}</code></pre><ul class="callouts"><li><span class="at">L11</span>Arguments in the activity record are cleaned of anything that looks like a key, password or token.</li></ul>
+  <p>Durability in one sentence: the MT file changes only when you click Save. Chat history, the KG and the activity records describe the model; none of them is the model.</p>
+</section>
+<section id="routes">
+  <h2>10. Verified routes</h2>
+<p>Every route below was run against this code. Without a model: live LOOM. With a model: the same agent with a stand-in model that answers in text, so only the routing is being tested, not a model's quality.</p><div class="tablewrap"><table>
+  <thead><tr><th>Request</th><th>No model: tools · model calls</th><th>With a model: tools · model calls</th></tr></thead>
+  <tbody>
+    <tr><td>Inspect model (button)</td><td><code>inspect_model</code> · 0</td><td><code>inspect_model</code> · 1 (writes the reply)</td></tr>
+    <tr><td><em>Inspect the model.</em> (typed)</td><td><code>inspect_model</code> · 0</td><td><code>inspect_model</code> · 1</td></tr>
+    <tr><td><em>Find methods producing SplineCurve.</em></td><td><code>inspect_model</code>, <code>find_producers</code> · 0</td><td>the same two · 1</td></tr>
+    <tr><td><em>Find methods.</em></td><td>none · 0</td><td>none · 0</td></tr>
+    <tr><td><em>What does this wing consist of?</em></td><td>none · 0</td><td><code>inspect_model</code> · 1 or more</td></tr>
+    <tr><td><em>Build a solid from these sections.</em></td><td><code>inspect_model</code>, <code>plan_construction</code> · 0</td><td>tutorial 4</td></tr>
+  </tbody>
+</table></div>
+</section>
+</main>
+</div>
+<!-- zoomable figures: click a picture to open it full screen; click again for full size, drag or scroll to pan, Esc to close -->
+<style>
+figure img { cursor: zoom-in; }
+.zoom { position: fixed; inset: 0; z-index: 1000; display: none; background: rgba(12, 18, 21, .94); }
+.zoom.open { display: block; }
+.zoom .stage { position: absolute; inset: 0; overflow: auto; display: grid; place-items: center; overscroll-behavior: contain; touch-action: pan-x pan-y pinch-zoom; }
+.zoom .stage img { display: block; max-width: calc(100vw - 32px); max-height: calc(100vh - 96px); width: auto; height: auto; border: 0; border-radius: 4px; background: #fff; cursor: zoom-in; user-select: none; -webkit-user-drag: none; }
+.zoom.full .stage { place-items: start; }
+.zoom.full .stage img { max-width: none; max-height: none; cursor: grab; margin: 16px; }
+.zoom.full.dragging .stage img { cursor: grabbing; }
+.zoom .bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: .8rem; align-items: center; padding: .6rem max(16px, env(safe-area-inset-left, 0px)) calc(.6rem + env(safe-area-inset-bottom, 0px)); background: rgba(12, 18, 21, .85); color: #e3ebee; font-family: var(--body); font-size: .86rem; line-height: 1.35; }
+.zoom .bar .cap { flex: 1; min-width: 0; }
+.zoom .bar code { background: rgba(255, 255, 255, .1); color: inherit; }
+.zoom button { font: inherit; color: #e3ebee; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .25); border-radius: 4px; padding: .3rem .7rem; cursor: pointer; white-space: nowrap; }
+.zoom button:hover, .zoom button:focus-visible { background: rgba(255, 255, 255, .2); }
+.zoom .close { background: rgba(12, 18, 21, .88); z-index: 1; position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); font-size: 1.1rem; line-height: 1; padding: .35rem .6rem; }
+@media (max-width: 520px) { .zoom .bar { flex-wrap: wrap; } }
+</style>
+<div class="zoom" role="dialog" aria-modal="true" aria-label="Enlarged figure" hidden>
+  <div class="stage"><img alt=""></div>
+  <button class="close" type="button" aria-label="Close">✕</button>
+  <div class="bar"><span class="cap"></span><button class="size" type="button">Full size</button></div>
+</div>
+<script>
+(() => {
+  const box = document.querySelector('.zoom'), stage = box.querySelector('.stage'), big = stage.querySelector('img');
+  const cap = box.querySelector('.cap'), sizeBtn = box.querySelector('.size'), closeBtn = box.querySelector('.close');
+  let opener = null, drag = null;
+  const setFull = (on, x, y) => {
+    const r = big.getBoundingClientRect(), fx = r.width ? (x - r.left) / r.width : .5, fy = r.height ? (y - r.top) / r.height : .5;
+    box.classList.toggle('full', on);
+    sizeBtn.textContent = on ? 'Fit to screen' : 'Full size';
+    if (on) requestAnimationFrame(() => {
+      stage.scrollLeft = big.offsetWidth * fx - stage.clientWidth / 2 + 16;
+      stage.scrollTop = big.offsetHeight * fy - stage.clientHeight / 2 + 16;
+    });
+  };
+  const open = img => {
+    opener = img;
+    big.src = img.currentSrc || img.src; big.alt = img.alt;
+    const fc = img.closest('figure')?.querySelector('figcaption');
+    cap.innerHTML = fc ? fc.innerHTML : img.alt;
+    box.hidden = false; box.classList.add('open'); setFull(false);
+    document.documentElement.style.overflow = 'hidden';
+    closeBtn.focus();
+  };
+  const close = () => {
+    box.classList.remove('open', 'full', 'dragging'); box.hidden = true;
+    document.documentElement.style.overflow = '';
+    if (opener) opener.focus();
+  };
+  document.querySelectorAll('figure img').forEach(img => {
+    img.tabIndex = 0; img.setAttribute('role', 'button');
+    img.setAttribute('aria-label', 'Enlarge: ' + (img.alt || 'figure'));
+    img.addEventListener('click', () => open(img));
+    img.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(img); } });
+  });
+  big.addEventListener('click', e => { if (!drag?.moved) setFull(!box.classList.contains('full'), e.clientX, e.clientY); });
+  sizeBtn.addEventListener('click', () => { const r = big.getBoundingClientRect(); setFull(!box.classList.contains('full'), r.left + r.width / 2, r.top + r.height / 2); });
+  closeBtn.addEventListener('click', close);
+  stage.addEventListener('click', e => { if (e.target === stage) close(); });
+  document.addEventListener('keydown', e => {
+    if (box.hidden) return;
+    if (e.key === 'Escape') close();
+    if (e.key === 'Tab') { const f = [closeBtn, sizeBtn]; const i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+  });
+  big.addEventListener('pointerdown', e => {
+    if (!box.classList.contains('full') || e.pointerType === 'touch') return;
+    drag = { x: e.clientX, y: e.clientY, l: stage.scrollLeft, t: stage.scrollTop, moved: false };
+    big.setPointerCapture(e.pointerId); box.classList.add('dragging');
+  });
+  big.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+    stage.scrollLeft = drag.l - dx; stage.scrollTop = drag.t - dy;
+  });
+  const endDrag = () => { box.classList.remove('dragging'); setTimeout(() => { drag = null; }, 0); };
+  big.addEventListener('pointerup', endDrag); big.addEventListener('pointercancel', endDrag);
+})();
+</script>
+
+</body>
+</html>

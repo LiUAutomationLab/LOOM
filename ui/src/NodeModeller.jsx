@@ -582,6 +582,9 @@ function editableTarget(target) {
   return target?.isContentEditable || ['input', 'textarea', 'select'].includes(tag);
 }
 function NodeModeller({
+  bodyDiagramState,
+  onBodyDiagramChange,
+  diagramSurface,
   designId,
   componentId,
   setNotice,
@@ -1822,7 +1825,7 @@ function NodeModeller({
         }} onDrop={workspacePreview.body_graph ? undefined : dropMethod}>
           {!workspacePreview.body_graph && !!classOutputs.length && <div className="class-public-ports" title="Only these explicitly declared ports are exported by this MT class. Child instance outputs remain internal.">Class outputs: {classOutputs.map(port => `${port.name}: ${port.type}`).join(' · ')}</div>}
           {!workspacePreview.body_graph && <div className="graph-focus"><select aria-label="Graph focus" value={focusId} onChange={event => setFocusId(event.target.value)}><option value="">All geometry</option>{(recipe?.objects || []).filter(item => item.producer_method_instance_id).map(item => <option value={item.id} key={item.id}>{item.label}</option>)}</select>{!!recipe?.composites?.length && <button className="icon-button" title={showInternals ? 'Collapse composite internals' : 'Expand composite internals'} aria-pressed={showInternals} disabled={!showInternals && !focusId} onClick={() => showInternals ? setExpandedGroups(new Set()) : toggleGroup(focusId)}>{showInternals ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</button>}</div>}
-          {workspacePreview.body_graph ? <MTBodyGraph onDraft={onSourceDraft} onDeleteReady={handler => { bodyDeleteRef.current = handler; }} onSelectionChange={value => setSelection({nodeIds:value.nodes.map(n=>n.id),edgeIds:value.edges.map(e=>e.id)})} selectedGeometry={['points','edges','curves','meshes'].flatMap(kind=>geometry?.wireframe?.[kind] || []).find(row=>row.id===selectedObjectId)} onParameterEdit={onParameterEdit} graph={workspacePreview.body_graph} source={workingSource} sourcePath={workspacePreview.entry.source_path} onSourceEdit={onSourceEdit} onDefinition={onOpenMTDefinition} signature={workspacePreview.entry.method_signature} parameters={geometryParameters} onParameterChange={onParameterChange} layoutPositions={initialPreviewLayout} onLayoutChange={onPreviewLayoutChange} locked={bodyEditingLocked} onSource={id => { onObjectSelect?.(id); setView('source'); }} /> : busy && !recipe ? <div className="recipe-empty">
+          {workspacePreview.body_graph ? <MTBodyGraph diagramState={bodyDiagramState} onDiagramChange={onBodyDiagramChange} surface={diagramSurface} onDraft={onSourceDraft} onDeleteReady={handler => { bodyDeleteRef.current = handler; }} onSelectionChange={value => setSelection({nodeIds:value.nodes.map(n=>n.id),edgeIds:value.edges.map(e=>e.id)})} selectedGeometry={['points','edges','curves','meshes'].flatMap(kind=>geometry?.wireframe?.[kind] || []).find(row=>row.id===selectedObjectId)} onParameterEdit={onParameterEdit} graph={workspacePreview.body_graph} source={workingSource} sourcePath={workspacePreview.entry.source_path} onSourceEdit={onSourceEdit} onDefinition={onOpenMTDefinition} signature={workspacePreview.entry.method_signature} parameters={geometryParameters} onParameterChange={onParameterChange} layoutPositions={initialPreviewLayout} onLayoutChange={onPreviewLayoutChange} locked={bodyEditingLocked} onSource={id => { onObjectSelect?.(id); setView('source'); }} /> : busy && !recipe ? <div className="recipe-empty">
               <RefreshCw className="spin" size={22} />Loading node modeller...
             </div> : !recipe ? <div className="recipe-empty">
               <CircleDot size={24} />No geometry in this component.

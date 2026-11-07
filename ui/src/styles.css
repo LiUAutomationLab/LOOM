@@ -1369,6 +1369,15 @@ input[readonly] { color: #6c787d; background: #f3f5f5; }
 .mt-modelling-binding, .mt-modelling-formula { display: block; width: 100%; font-size: 9px; color: #44575f; overflow-wrap: anywhere; }
 .mt-modelling-binding { padding-left: 4px; }
 .react-flow__edge.recipe-script-edge path { stroke: #806c9c; }
+.mt-body-graph .react-flow__edge.recipe-script-edge { opacity: .45; }
+.mt-body-graph .react-flow__edge.recipe-script-edge .react-flow__edge-path { stroke-width: 1.3; }
+.mt-body-graph .react-flow__edge.mt-connection-muted { opacity: .12; }
+.mt-body-graph .react-flow__edge.mt-connection-focused,
+.mt-body-graph .react-flow__edge:hover,
+.mt-body-graph .react-flow__edge.selected { opacity: 1; }
+.mt-body-graph .react-flow__edge.selected .react-flow__edge-path { stroke: #286f83; stroke-width: 3; }
+.mt-connection-inspector > section { padding: 9px 0; border-top: 1px solid #e1e8e8; }
+.mt-connection-inspector ul { padding-left: 16px; font-size: 10px; overflow-wrap: anywhere; }
 .mt-modelling-toolbar { display: flex; gap: 6px; margin-top: 5px; }
 .mt-modelling-toolbar button[aria-pressed="true"] { background: #e0eeeb; border-color: #789d96; }
 .mt-modelling-regions button { font-size: 10px; margin-top: 4px; }

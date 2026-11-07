@@ -16,8 +16,8 @@ MT IndexSequence {
     module Collections.Outputs.IntegerListOutput valuesOutput;
 
     countInput.value = inputs.count;
-    check greaterOrEqual(algorithm.countInput.value, 0);
-    let List<Integer> values = range(algorithm.countInput.value);
-    valuesOutput.value = algorithm.values;
+    check greaterOrEqual(countInput.value, 0);
+    let List<Integer> values = range(countInput.value);
+    valuesOutput.value = values;
   }
 }

@@ -16,12 +16,12 @@ MT Loop<T, R> {
 
     // Start with an empty list, then process each item in its original order.
     let List<R> results = [];
-    for each item in algorithm.itemsInput.value {
+    for each item in itemsInput.value {
       let R result = invoke(inputs.method, item);
       append result to results;
     }
 
     module Collections.Outputs.ListOutput<R> resultsOutput;
-    resultsOutput.value = algorithm.results;
+    resultsOutput.value = results;
   }
 }

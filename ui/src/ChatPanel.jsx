@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Check, Code2, Crosshair, GitBranch, MessageSquare, Network, Plus, RotateCcw, Settings2, X } from 'lucide-react';
 import { api } from './model.js';
 import SolidCompositionEvidence from './SolidCompositionEvidence.jsx';
+import AgentActivity from './AgentActivity.jsx';
 
 function GroupBetweenEvidence({ result, payload, stale, onInsertDraft }) {
   const group = result.group_between;
@@ -159,7 +160,7 @@ function CompletionEvidence({ result, selectedSymbols, onUseLoop, onInsertDraft,
   </div>;
 }
 
-function Evidence({ observation, question, selectedSymbols, geometryItems, onRemoveSymbol, onClearSymbols, onUseLoop, onClarify, canSend, onPreview, onLocateReuse, onInsertDraft, onProfileFocus, previewBusy, sourceHash, stale, payload }) {
+function Evidence({ observation, question, selectedSymbols, geometryItems, onRemoveSymbol, onClearSymbols, onUseLoop, onClarify, canSend, onPreview, onLocateReuse, onInsertDraft, onProfileFocus, previewBusy, sourceHash, stale, payload, saveReceipt }) {
   const { skill, result } = observation;
   if (result.error) return <p className="chat-error">{result.error}</p>;
   if (skill === 'match_group') return <div className="chat-matches">
@@ -182,7 +183,7 @@ function Evidence({ observation, question, selectedSymbols, geometryItems, onRem
     {method.runtime_requirements.map((requirement, index) => <p key={index}>{requirement.display_name}</p>)}
   </details>)}<p className="chat-hint">{result.limitation}{result.truncated ? ' Results are limited; narrow the requested type for further review.' : ''}</p></div>;
   if (skill === 'plan_construction' && result.composition) return <SolidCompositionEvidence
-    composition={result.composition} payload={payload} stale={stale} onInsertDraft={onInsertDraft} />;
+    composition={result.composition} payload={payload} stale={stale} onInsertDraft={onInsertDraft} saveReceipt={saveReceipt} />;
   if (skill === 'plan_construction') return result.group_between
     ? <GroupBetweenEvidence result={result} payload={payload} stale={stale} onInsertDraft={onInsertDraft} />
     : <ConstructionEvidence result={result} payload={payload} stale={stale} onInsertDraft={onInsertDraft} />;
@@ -197,7 +198,7 @@ function Evidence({ observation, question, selectedSymbols, geometryItems, onRem
 }
 
 export default function ChatPanel({ visible, compact = false, sourcePath, source, selectedSymbol, blocked, onShowObject,
-  onSelectSymbol, onGeometrySelectionChange, geometryItems = [], reusePlan, onReusePlan, onReuseStep, onReuseApplied, onReuseUndone, onLocateReuse, onInsertDraft, onProfileFocus }) {
+  onSelectSymbol, onGeometrySelectionChange, geometryItems = [], reusePlan, onReusePlan, onReuseStep, onReuseApplied, onReuseUndone, onLocateReuse, onInsertDraft, onProfileFocus, saveReceipt }) {
   const fileProject = sourcePath.startsWith('User Library/') ? sourcePath.split('/')[1] : '';
   const [status, setStatus] = useState(null), [project, setProject] = useState(fileProject);
   const [context, setContext] = useState(null), [template, setTemplate] = useState('');
@@ -362,6 +363,7 @@ export default function ChatPanel({ visible, compact = false, sourcePath, source
           return <div className="chat-turn" key={index}><div className="chat-question"><span>You</span><p>{turn.question}</p></div>
             <article className="chat-answer"><span>{turn.mode === 'model' ? 'Supervisor' : 'Library tools'}{stale ? ' · Earlier source snapshot' : turn.context?.unsaved ? ' · Unsaved draft' : ''}</span>
               <p>{turn.reply}</p>
+              <AgentActivity turn={turn} stale={stale} />
               {turn.trace?.length > 0 && <div className="chat-trace">{turn.trace.map((item, i) => <span className={item.status === 'error' ? 'failed' : ''} key={i}>{item.label}</span>)}</div>}
               {(turn.observations || []).filter(observation => observation.skill !== 'inspect_model' ||
                 !(turn.observations || []).some(item => ['match_group', 'trace_geometry_completion'].includes(item.skill) && !item.result.error))
@@ -378,7 +380,7 @@ export default function ChatPanel({ visible, compact = false, sourcePath, source
                   onClarify={(question, action) => send(question, action, true)} canSend={canSend}
                   stale={stale} payload={payload} sourceHash={context?.source_hash} onPreview={previewReuse} onLocateReuse={onLocateReuse}
                   onProfileFocus={onProfileFocus}
-                  onInsertDraft={insertDraft} previewBusy={planBusy} />)}
+                  onInsertDraft={insertDraft} previewBusy={planBusy} saveReceipt={saveReceipt} />)}
             </article></div>;
         })}
         {pending && <p className="chat-progress" role="status">Checking the project…</p>}

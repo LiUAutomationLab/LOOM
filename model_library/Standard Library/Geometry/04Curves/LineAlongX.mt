@@ -28,8 +28,8 @@ MT LineAlongX {
     end.x = inputs.originX + inputs.length;
     end.y = inputs.originY;
     end.z = inputs.originZ;
-    baseline.startPoint = algorithm.start.point;
-    baseline.endPoint = algorithm.end.point;
+    baseline.startPoint = start.point;
+    baseline.endPoint = end.point;
   }
 }
 

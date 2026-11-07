@@ -33,7 +33,7 @@ MT SplineWing {
 
     let List<Surface> skin = [left.upperSkin, left.lowerSkin, left.rootCap, left.tipCap];
     module Geometry.Solids.ClosedSurfaceSolid volume;
-    volume.surfaces = algorithm.skin;
+    volume.surfaces = skin;
     module Collections.Lists.Flatten<SplineCurve> sections;
     sections.rows = [left.sections];
     outputs.skin.visibility = true;

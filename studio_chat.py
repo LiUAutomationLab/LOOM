@@ -373,6 +373,7 @@ class ChatService:
                 'reply': result['reply'],
                 'trace': result['trace'],
                 'observations': result['observations'],
+                'agent_activity': result['agent_activity'],
                 'mode': 'model' if result['model_used'] else 'library_tools',
                 'context': visible_context,
                 'read_only': True,

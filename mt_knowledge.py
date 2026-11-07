@@ -17,7 +17,7 @@ from studio_library import library_projects, source_path
 
 INDEX_VERSION = 'mt-knowledge-v22-output-visibility'
 SEED_PROJECTS = {'GrasshopperBenchmarks','B2SimpleTruss','B3SlopedRoof','B4DiagonalPanels','B5WovenCurves'}
-DEMONSTRATION_PROJECTS = {'SaddleRoof', 'SplineWing'}
+DEMONSTRATION_PROJECTS = {'SaddleRoof', 'SplineWing', 'WingTutorial'}
 EXECUTABLE = {'pointXYZ', 'pointOffset', 'lineEndpoint', 'lineBetweenPoints',
               'angleNormalLine', 'planeThroughPointNormal', 'groupGeometry',
               'scaleLength', 'mtCompute'}

@@ -3,7 +3,7 @@ import io
 import math
 
 
-def clip_solid_by_plane(solid, plane, keepPositive):
+def clip_solid_by_plane(solid, plane, keepPositive, *, preview=True):
     from geometry_extrusion import backend
     backend()
     from OCP.TopoDS import TopoDS_Shape, TopoDS
@@ -45,5 +45,5 @@ def clip_solid_by_plane(solid, plane, keepPositive):
     while explorer.More():solids.append(TopoDS.Solid_s(explorer.Current()));explorer.Next()
     if len(solids)!=1:
         raise ValueError('ClipSolidByPlane must retain exactly one solid; cut is empty or disconnected')
-    return {**solid_mesh(solids[0]),'representation':'plane-trimmed solid',
+    return {**solid_mesh(solids[0],preview=preview),'representation':'plane-trimmed solid',
             'cut_plane':{'origin':origin,'normal':normal},'keep_positive':keepPositive}

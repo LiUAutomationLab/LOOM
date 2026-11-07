@@ -12,7 +12,7 @@ MT CountItems<T> {
     module Collections.Inputs.ListInput<T> itemsInput;
 
     itemsInput.value = inputs.items;
-    let Integer size = count(algorithm.itemsInput.value);
+    let Integer size = count(itemsInput.value);
   }
   naturalLanguage {
     summary "Count an ordered typed list without changing its items.";

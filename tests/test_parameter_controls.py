@@ -108,7 +108,7 @@ class ParameterControlTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=ROOT/'.test-tmp') as folder:
             library=Path(folder)/'model_library';shutil.copytree(LIBRARY,library)
             p=library/'Standard Library/Collections/Loop.mt';source=p.read_text(encoding='utf-8')
-            p.write_text(source.replace('invoke(inputs.method, item)','invoke(inputs.method, inputs.items[count(inputs.items) - 1 - item])').replace('for each item in algorithm.itemsInput.value','for each item in range(count(algorithm.itemsInput.value))'),encoding='utf-8')
+            p.write_text(source.replace('invoke(inputs.method, item)','invoke(inputs.method, inputs.items[count(inputs.items) - 1 - item])').replace('for each item in itemsInput.value','for each item in range(count(itemsInput.value))'),encoding='utf-8')
             result=evaluate_library_workspace(library,dict(source_path=EXAMPLE))
             self.assertEqual([p['provenance']['parameter_origin']['row'] for p in result['wireframe']['points']],[2,1,0])
 

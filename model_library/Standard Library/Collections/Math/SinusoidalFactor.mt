@@ -21,10 +21,10 @@ MT SinusoidalFactor {
 
     angle.angle = 360 deg;
     angle.factor = inputs.fraction;
-    wave.angle = algorithm.angle.scaled;
+    wave.angle = angle.scaled;
     amplitude.left = inputs.variation;
-    amplitude.right = algorithm.wave.value;
+    amplitude.right = wave.value;
     result.left = 1;
-    result.right = algorithm.amplitude.product;
+    result.right = amplitude.product;
   }
 }

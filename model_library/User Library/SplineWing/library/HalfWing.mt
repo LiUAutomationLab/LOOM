@@ -35,8 +35,8 @@ MT HalfWing {
     root.lowerStrength = inputs.lowerStrength;
     module Geometry.Profiles.TangentAirfoilProfile tip;
     tip.chord = inputs.tipChord;
-    tip.leadingEdgeX = algorithm.tipSetback;
-    tip.station = inputs.side * algorithm.halfSpan;
+    tip.leadingEdgeX = tipSetback;
+    tip.station = inputs.side * halfSpan;
     tip.upperStrength = inputs.upperStrength;
     tip.lowerStrength = inputs.lowerStrength;
 

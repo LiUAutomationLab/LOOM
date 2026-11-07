@@ -19,8 +19,8 @@ MT MapStationsToProfiles {
     module Collections.Outputs.ProfileListOutput resultsOutput;
 
     itemsInput.value = inputs.items;
-    mapped.items = algorithm.itemsInput.value;
+    mapped.items = itemsInput.value;
     mapped.method = inputs.method;
-    resultsOutput.value = algorithm.mapped.results;
+    resultsOutput.value = mapped.results;
   }
 }

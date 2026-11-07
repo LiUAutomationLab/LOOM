@@ -26,10 +26,10 @@ MT Range {
     startInput.value = inputs.start;
     stepInput.value = inputs.step;
     countInput.value = inputs.count;
-    indices.count = algorithm.countInput.value;
-    series.indices = algorithm.indices.values;
-    series.start = algorithm.startInput.value;
-    series.step = algorithm.stepInput.value;
-    valuesOutput.value = algorithm.series.values;
+    indices.count = countInput.value;
+    series.indices = indices.values;
+    series.start = startInput.value;
+    series.step = stepInput.value;
+    valuesOutput.value = series.values;
   }
 }

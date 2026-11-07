@@ -106,6 +106,36 @@ Existing `input ... cardinality [...]` geometry connections remain supported,
 and older `value` declarations remain readable. Port names such as `.value`
 have not changed. Archived projects were not rewritten.
 
+## Scripted version of the same ribbed wing
+
+Open **SplineWing → WingWithRibsScripted** to compare with `WingWithRibs`.
+The same eight controls and public outputs are retained, but station placement,
+rib instantiation and result collection are written directly in `algorithm`:
+
+```mt
+for each ribIndex in range(inputs.ribCount) {
+  let Length station = -(ribIndex + 1) * stationSpacing;
+  module SplineWing.library.Rib rib;
+  rib.wing = wing.solid;
+  rib.station = station;
+  rib.thickness = inputs.ribThickness;
+  append rib.solid to ribs;
+  append station to stations;
+}
+```
+
+This version calls `Rib` directly, with no `Collections.Loop`, LengthSeries
+instance or method adapter. The wing is still constructed once; each rib still
+uses two native plane cuts of that solid. Defaults produce six ribs, and the
+same spacing check prevents overlap. Scripted statements remain in source;
+the actual `Rib` module is declared within the loop's scope.
+
+Inside `algorithm`, use local names such as `wing.solid` and `stationSpacing`.
+Loops and branches can read names from enclosing scopes. Keep `inputs.*` and
+`outputs.*` explicit, and qualify public output mappings in `methodSignature`
+with `algorithm.*`. An explicit root path is still appropriate when a nested
+declaration shadows the root name. Diagram annotations retain their full IDs.
+
 ## Visibility in MT
 
 Any executable canonical MT can set display properties in its algorithm:

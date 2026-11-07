@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
+from time import perf_counter
 from typing import TypedDict
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
@@ -107,6 +108,8 @@ class StudioAgent:
         self.action = action
         self.output_type = output_type
         self.skill_set = skill_set
+        self.activity = []
+        self.model_invocations = 0
         self.intent = detect_intent(question, action)
         if model and not action and self.intent == 'inspect':
             self.intent = ''  # Let the configured model answer ordinary questions.
@@ -169,6 +172,22 @@ class StudioAgent:
         ])
 
     def supervisor(self, state: AgentState):
+        """Expose observed routing and timing, without storing hidden model prompts."""
+        started = perf_counter()
+        previous_calls = self.model_invocations
+        result = self._supervisor(state)
+        calls = (result.get('messages') or [])[-1:]
+        tools = [call['name'] for message in calls for call in getattr(message, 'tool_calls', [])]
+        self.activity.append({
+            'stage': 'supervisor', 'intent': self.intent or None,
+            'routing': 'model' if self.model_invocations > previous_calls else
+                       'tool_evidence' if state['observations'] and result.get('reply') else 'deterministic',
+            'decision': 'call_tools' if tools else 'reply', 'tools': tools,
+            'elapsed_ms': round((perf_counter() - started) * 1000, 3),
+        })
+        return result
+
+    def _supervisor(self, state: AgentState):
         """Choose a tool, ask the model, or finish with a grounded reply."""
         observations = state['observations']
         has_construction = any(item['skill'] == 'plan_construction' and 'error' not in item['result']
@@ -209,6 +228,7 @@ class StudioAgent:
                     'rounds': state['rounds'] + 1}
 
         try:
+            self.model_invocations += 1
             answer = self.model.invoke(state['messages'])
         except Exception:
             # Provider errors may include credentials or request headers.
@@ -229,19 +249,28 @@ class StudioAgent:
         observations = list(state['observations'])
         trace = list(state['trace'])
         messages = list(state['messages'])
+        node_started = perf_counter()
+        trace_start = len(trace)
 
         for call in messages[-1].tool_calls[:MAX_TOOL_CALLS]:
             name = call['name']
+            started = perf_counter()
             try:
                 result = self.skill_set.execute(name, call['args'], observations, trace)
             except (ValueError, KeyError, TypeError, OSError) as error:
                 result = {'error': str(error)}
                 observations.append({'skill': name, 'result': result})
+                from studio_chat_activity import public_arguments
+                allowed = SKILLS.get(name, {}).get('parameters', {}).get('properties', {})
                 trace.append({'skill': name, 'label': SKILLS.get(name, {}).get('label', name),
-                              'status': 'error'})
+                              'status': 'error', 'arguments': public_arguments(call.get('args'), allowed),
+                              'elapsed_ms': round((perf_counter() - started) * 1000, 3)})
             messages.append(ToolMessage(content=json.dumps(result, ensure_ascii=False),
                                         tool_call_id=call['id'], name=name))
 
+        self.activity.append({'stage': 'skills', 'tools': [row['skill'] for row in trace[trace_start:]],
+                              'statuses': [row['status'] for row in trace[trace_start:]],
+                              'elapsed_ms': round((perf_counter() - node_started) * 1000, 3)})
         return {'messages': messages, 'observations': observations, 'trace': trace}
 
     def run(self):
@@ -265,4 +294,8 @@ class StudioAgent:
             'reply': '',
             'model_used': False,
         }
-        return graph.compile().invoke(initial_state, config={'recursion_limit': 12})
+        result = graph.compile().invoke(initial_state, config={'recursion_limit': 12})
+        result['agent_activity'] = {'version': 1, 'model_invocations': self.model_invocations,
+                                    'events': self.activity,
+                                    'supervisor_steps': [row for row in self.activity if row['stage'] == 'supervisor']}
+        return result

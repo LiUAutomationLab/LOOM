@@ -15,6 +15,23 @@ MOVE='Standard Library/Geometry/02Points/MovePoints.mt'
 
 
 class BodyLayoutTests(unittest.TestCase):
+    def test_saving_default_positions_records_both_views_without_changing_geometry(self):
+        relative='User Library/SplineWing/WingWithRibs.mt'
+        with tempfile.TemporaryDirectory(dir=ROOT/'.test-tmp') as folder:
+            library=Path(folder)/'model_library'
+            shutil.copytree(LIBRARY/'Standard Library',library/'Standard Library')
+            shutil.copytree(LIBRARY/'User Library/SplineWing',library/'User Library/SplineWing')
+            before=authored_workspace(library,relative)
+            positions={'body:@inputs':{'x':0,'y':0},'body:algorithm.wing':{'x':200,'y':0},
+                       'body:algorithm.stations':{'x':400,'y':0},'body:algorithm.ribs':{'x':600,'y':0},
+                       'body:@outputs':{'x':800,'y':0},'implementation:body:algorithm.wing':{'x':350,'y':120}}
+            saved=save_source(library,relative,before['source'],before['content_hash'],node_positions=positions)
+            self.assertTrue(only_diagram_changed(before['source'],saved['source']))
+            reopened=authored_workspace(library,relative)
+            self.assertEqual(reopened['layout_positions'],positions)
+            self.assertEqual([m['vertices'] for m in reopened['wireframe']['meshes']],
+                             [m['vertices'] for m in before['wireframe']['meshes']])
+
     def test_component_positions_patch_only_annotations_and_survive_save_and_source_edits(self):
         with tempfile.TemporaryDirectory(dir=ROOT/'.test-tmp') as folder:
             library=Path(folder)/'model_library';shutil.copytree(LIBRARY,library)

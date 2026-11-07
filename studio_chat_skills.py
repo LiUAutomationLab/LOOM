@@ -8,6 +8,7 @@ may index a draft, but they never save or rewrite an MT file.
 from __future__ import annotations
 
 import re
+from time import perf_counter
 from collections import Counter
 from pathlib import Path
 
@@ -123,6 +124,7 @@ class StudioSkills:
         if self.call_count >= self.max_calls:
             raise ValueError('Per-message skill limit reached')
         self.call_count += 1
+        started = perf_counter()
 
         if name == 'inspect_model':
             result = self.inspect_model()
@@ -138,7 +140,10 @@ class StudioSkills:
             result = self.clarify_geometry(arguments.get('request'))
 
         observations.append({'skill': name, 'result': result})
-        trace.append({'skill': name, 'label': contract['label'], 'status': 'complete'})
+        from studio_chat_activity import public_arguments
+        trace.append({'skill': name, 'label': contract['label'], 'status': 'complete',
+                      'arguments': public_arguments(arguments, allowed),
+                      'elapsed_ms': round((perf_counter() - started) * 1000, 3)})
         return result
 
     def inspect_model(self):

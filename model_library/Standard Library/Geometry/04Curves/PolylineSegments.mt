@@ -19,8 +19,8 @@ MT PolylineSegments {
 
     neighbors.items = inputs.points;
     neighbors.closed = inputs.closed;
-    connected.startPoints = algorithm.neighbors.first;
-    connected.endPoints = algorithm.neighbors.second;
+    connected.startPoints = neighbors.first;
+    connected.endPoints = neighbors.second;
   }
 
 }

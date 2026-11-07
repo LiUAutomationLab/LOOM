@@ -22,10 +22,10 @@ MT DispatchPattern<T> {
     module Collections.Lists.Dispatch<T> partitioned;
 
     size.items = inputs.items;
-    expanded.count = algorithm.size.count;
+    expanded.count = size.count;
     expanded.pattern = inputs.pattern;
     partitioned.items = inputs.items;
-    partitioned.mask = algorithm.expanded.mask;
+    partitioned.mask = expanded.mask;
   }
 
 }

@@ -25,7 +25,7 @@ MT AffineIntegers {
     indicesInput.value = inputs.indices;
     startInput.value = inputs.start;
     stepInput.value = inputs.step;
-    let List<Integer> values = [algorithm.startInput.value + algorithm.stepInput.value * i for i in algorithm.indicesInput.value];
-    valuesOutput.value = algorithm.values;
+    let List<Integer> values = [startInput.value + stepInput.value * i for i in indicesInput.value];
+    valuesOutput.value = values;
   }
 }

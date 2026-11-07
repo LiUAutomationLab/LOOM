@@ -11,6 +11,8 @@ INTRINSIC_ARGUMENTS = {
     'closedSurfaceSolid': {name:'inputs.'+name for name in ['surfaces','sewingTolerance']},
     'planarSplineFace': {name:'inputs.'+name for name in ['boundaryCurves','reversed']},
     'ruledSplineSurface': {name:'inputs.'+name for name in ['first','second']},
+    'arcCurve': {name:'inputs.'+name for name in ['centerPoint','plane','radius','startAngle','endAngle']},
+    'thickenSurface': {name:'inputs.'+name for name in ['surfaces','thickness','towardPoint']},
     'planarSurface': {'profile':'inputs.profile'},
     'bilinearSurface': {name:'inputs.'+name for name in ['p00','p10','p01','p11']},
     'surfacePointNormal': {name:'inputs.'+name for name in ['surface','u','v']},
@@ -67,7 +69,11 @@ def runtime_support(operation):
     if operation in {'closedSurfaceSolid','planarSplineFace'}:
         return {'status':'backend_required','detail':'Open CASCADE ordered planar spline caps / one connected sewn closed shell with valid positive volume; native face topology required'}
     if operation == 'ruledSplineSurface':
-        return {'status':'backend_required','detail':'Open CASCADE ruled face between two native cubic endpoint splines; open surface only'}
+        return {'status':'backend_required','detail':'Open CASCADE ruled face between two native SplineCurves (cubic splines or circular arcs); open surface only'}
+    if operation == 'arcCurve':
+        return {'status':'backend_required','detail':'Open CASCADE exact circular arc about a centre in a plane, between two angles; same 0 deg rule as CircleProfile'}
+    if operation == 'thickenSurface':
+        return {'status':'backend_required','detail':'Open CASCADE offset with thickening of one connected sheet of native faces, towards a point; exactly one valid solid'}
     if operation in {'planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve'}:
         return {'status':'backend_required','detail':'Open CASCADE native polygon face / bilinear patch / normalized UV derivative sampling / ordered interpolation'}
     if operation in {'polyline','sphere','cylinder'}:

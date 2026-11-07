@@ -44,6 +44,6 @@ MT WeaveGrid {
       append firstRow to firstRows;
       append secondRow to secondRows;
     }
-    crossing.rows = algorithm.secondRows;
+    crossing.rows = secondRows;
   }
 }

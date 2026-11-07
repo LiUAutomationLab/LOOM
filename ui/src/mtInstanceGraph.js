@@ -156,3 +156,49 @@ export function modellingConnections(edges) {
   }
   return [...pairs.values()];
 }
+
+// Merge repeated script paths only when their actual port endpoints match.
+// Retain every path for inspection without inventing dependency ports.
+export function implementationConnections(edges) {
+  const result=[],scripted=new Map();
+  for(const edge of edges) {
+    if(edge.scripted) {
+      const key=JSON.stringify([edge.source,edge.source_port,edge.target,edge.target_port,edge.target_role || '']);
+      if(!scripted.has(key)) {
+        const group={id:'body-script:'+key,source:edge.source,target:edge.target,
+          source_port:edge.source_port,target_port:edge.target_port,target_role:edge.target_role,scripted:true,connections:[]};
+        scripted.set(key,group);result.push(group);
+      }
+      scripted.get(key).connections.push(edge);
+    } else {
+      result.push({id:'body-port:'+JSON.stringify([edge.source,edge.source_port,edge.target,edge.target_port,edge.target_role || '']),
+        source:edge.source,target:edge.target,source_port:edge.source_port,target_port:edge.target_port,
+        target_role:edge.target_role,scripted:false,connections:[edge]});
+    }
+  }
+  return result;
+}
+
+export function connectionBindings(connections,nodes) {
+  const bindings=new Map(),lookup=new Map(nodes.map(node=>[node.id,node]));
+  for(const edge of connections) {
+    const key=JSON.stringify([edge.target,edge.target_port]),target=lookup.get(edge.target),source=lookup.get(edge.source);
+    if(!bindings.has(key))bindings.set(key,{target:edge.target,port:edge.target_port,
+      label:(target?.label || edge.target)+'.'+edge.target_port,
+      expression:target?.bindings?.[edge.target_port] || target?.inputs?.find(port=>port.name===edge.target_port)?.source_ref || target?.inputs?.find(port=>port.name===edge.target_port)?.inline_formula || '',
+      sources:[],scripts:[]});
+    const binding=bindings.get(key),origin=(source?.label || edge.source)+'.'+edge.source_port;
+    if(!binding.sources.includes(origin))binding.sources.push(origin);
+    if(edge.script_chain?.length) {
+      const chain=edge.script_chain.join(' → ');
+      if(!binding.scripts.includes(chain))binding.scripts.push(chain);
+    }
+  }
+  return [...bindings.values()];
+}
+
+export function connectionIsMuted(edge,selection) {
+  if(selection.edges.length)return !selection.edges.some(selected=>selected.id===edge.id);
+  if(selection.nodes.length)return !selection.nodes.some(node=>node.id===edge.source || node.id===edge.target);
+  return false;
+}

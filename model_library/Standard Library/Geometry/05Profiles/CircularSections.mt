@@ -15,7 +15,7 @@ MT CircularSections {
     module Collections.Outputs.ProfileListOutput profilesOutput;
 
     stationsInput.value = inputs.stations;
-    sections.items = algorithm.stationsInput.value;
-    profilesOutput.value = algorithm.sections.results;
+    sections.items = stationsInput.value;
+    profilesOutput.value = sections.results;
   }
 }

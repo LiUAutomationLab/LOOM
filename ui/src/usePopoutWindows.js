@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {preparePopoutStyles} from './popoutStyles.js';
 
 export default function usePopoutWindows() {
   const windows = useRef(new Map());
@@ -35,20 +36,23 @@ export default function usePopoutWindows() {
     icon.type = 'image/svg+xml';
     icon.href = new URL('/loom-icon.svg', window.location.href).href;
     popup.document.head.appendChild(icon);
-    document.querySelectorAll('link[rel="stylesheet"], style').forEach(sheet => {
-      const copy = sheet.cloneNode(true);
-      if (sheet.tagName === 'LINK') copy.href = sheet.href;
-      popup.document.head.appendChild(copy);
-    });
     popup.document.body.className = 'mt-popout-body';
     const root = popup.document.createElement('div');
     root.className = 'mt-popout-root';
+    root.textContent = 'Preparing view…';
     popup.document.body.appendChild(root);
     windows.current.set(id, popup);
     popup.addEventListener('pagehide', () => {
       if (windows.current.get(id) === popup) close(id);
     }, { once: true });
-    setTargets(current => ({ ...current, [id]: root }));
+    preparePopoutStyles(document,popup.document,popup).then(()=>{
+      if(popup.closed || windows.current.get(id)!==popup)return;
+      root.textContent='';
+      setTargets(current => ({ ...current, [id]: root }));
+    }).catch(()=>{
+      if(!popup.closed && windows.current.get(id)===popup)
+        root.textContent='Could not load the view styles. Close this window and try again.';
+    });
     popup.focus();
     return true;
   }, [close, focus]);

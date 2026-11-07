@@ -35,10 +35,10 @@ MT WingWithRibs {
 
     // Interior stations: leave one equal gap at both root and tip.
     let Length stationSpacing = inputs.span / 2 / (inputs.ribCount + 1);
-    check inputs.ribThickness < algorithm.stationSpacing;
+    check inputs.ribThickness < stationSpacing;
     module Collections.LengthSeries stations;
-    stations.start = -algorithm.stationSpacing;
-    stations.step = -algorithm.stationSpacing;
+    stations.start = -stationSpacing;
+    stations.step = -stationSpacing;
     stations.count = inputs.ribCount;
 
     // Each pair names one rib's station and thickness. The wing is shared.
@@ -46,7 +46,7 @@ MT WingWithRibs {
       [station, inputs.ribThickness] for station in stations.values
     ];
     module Collections.Loop<List<Length>, Solid> ribs;
-    ribs.items = algorithm.ribParameters;
+    ribs.items = ribParameters;
     ribs.method = bind(SplineWing.library.RibFromStationThickness, wing.solid);
 
     outputs.wing.visibility = false;

@@ -529,13 +529,46 @@ def _cached_mt(path: Path, source_root: Path, modified_ns: int, size: int) -> di
     return parse_mt(path, source_root)
 
 
+_CATALOGS: dict[Any, bytes] = {}
+
+
 def compile_catalog(source_root: Path, *, source_overrides: dict[str, str] | None = None,
                     allowed_paths: set[str] | None = None) -> dict[str, Any]:
+    """Compile the MT catalog, reusing the last result while no .mt file changed.
+
+    The key holds every file's path, modification time and size plus the
+    overrides and scope, so any edit, addition or removal recompiles. Callers
+    receive a private copy and may annotate it.
+    """
+    import pickle
     source_root = source_root.resolve()
+    files = sorted(source_root.rglob("*.mt"))
+    stamps = []
+    for path in files:
+        try:
+            stat = path.stat()
+            stamps.append((path.as_posix(), stat.st_mtime_ns, stat.st_size))
+        except OSError:
+            stamps.append((path.as_posix(), None, None))
+    key = (COMPILER_VERSION, str(source_root), tuple(stamps),
+           tuple(sorted((source_overrides or {}).items())),
+           None if allowed_paths is None else tuple(sorted(allowed_paths)))
+    cached = _CATALOGS.get(key)
+    if cached is None:
+        cached = pickle.dumps(_compile_catalog(source_root, files, source_overrides, allowed_paths),
+                              protocol=pickle.HIGHEST_PROTOCOL)
+        if len(_CATALOGS) >= 8:
+            _CATALOGS.pop(next(iter(_CATALOGS)))
+        _CATALOGS[key] = cached
+    return pickle.loads(cached)
+
+
+def _compile_catalog(source_root: Path, files: list[Path], source_overrides: dict[str, str] | None,
+                     allowed_paths: set[str] | None) -> dict[str, Any]:
     templates: list[dict[str, Any]] = []
     methods: list[dict[str, Any]] = []
     problems: list[str] = []
-    for path in sorted(source_root.rglob("*.mt")):
+    for path in files:
         if allowed_paths is not None and path.relative_to(source_root).as_posix() not in allowed_paths:
             continue
         try:

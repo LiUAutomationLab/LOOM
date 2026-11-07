@@ -23,12 +23,12 @@ MT DivideLine {
     indices.count = inputs.divisions + 1;
 
     let List<Real> parameters = [];
-    for each index in algorithm.indices.values {
+    for each index in indices.values {
       let Real parameter = index / inputs.divisions;
       append parameter to parameters;
     }
     let List<Point> points = [];
-    for each parameter in algorithm.parameters {
+    for each parameter in parameters {
 
       module Geometry.Points.PointXYZ point;
 

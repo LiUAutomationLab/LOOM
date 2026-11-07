@@ -12,6 +12,8 @@ NATIVE_CONTRACTS = {
     'closedSurfaceSolid': ({'surfaces':'List<Surface>','sewingTolerance':'Length'},{'solid':'Solid'}),
     'planarSplineFace': ({'boundaryCurves':'List<SplineCurve>','reversed':'List<Boolean>'},{'surface':'Surface'}),
     'ruledSplineSurface': ({'first':'SplineCurve','second':'SplineCurve'},{'surface':'Surface'}),
+    'arcCurve': ({'centerPoint':'Point','plane':'Plane','radius':'Length','startAngle':'Angle','endAngle':'Angle'},{'arc':'SplineCurve'}),
+    'thickenSurface': ({'surfaces':'List<Surface>','thickness':'Length','towardPoint':'Point'},{'solid':'Solid'}),
     'planarSurface': ({'profile':'ClosedProfile'},{'surface':'Surface'}),
     'bilinearSurface': ({p:'Point' for p in ['p00','p10','p01','p11']},{'surface':'Surface'}),
     'surfacePointNormal': ({'surface':'Surface','u':'Real','v':'Real'},{'point':'Point','normal':'List<Real>'}),

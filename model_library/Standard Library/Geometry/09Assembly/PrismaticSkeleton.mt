@@ -21,17 +21,17 @@ MT PrismaticSkeleton {
     module Geometry.Curves.PolylineSegments top;
     module Geometry.Curves.ConnectPointPairs vertical;
 
-    ordered.first = algorithm.bottom.lines;
-    ordered.second = algorithm.top.lines;
-    ordered.third = algorithm.vertical.lines;
+    ordered.first = bottom.lines;
+    ordered.second = top.lines;
+    ordered.third = vertical.lines;
     upper.points = inputs.baseCorners;
     upper.dz = inputs.height;
     bottom.points = inputs.baseCorners;
     bottom.closed = true;
-    top.points = algorithm.upper.points;
+    top.points = upper.points;
     top.closed = true;
     vertical.startPoints = inputs.baseCorners;
-    vertical.endPoints = algorithm.upper.points;
+    vertical.endPoints = upper.points;
   }
 
 }

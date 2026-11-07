@@ -16,7 +16,7 @@ MT RibFromStationThickness {
     let Length thickness = inputs.item[1];
     module SplineWing.library.Rib rib;
     rib.wing = inputs.context;
-    rib.station = algorithm.station;
-    rib.thickness = algorithm.thickness;
+    rib.station = station;
+    rib.thickness = thickness;
   }
 }

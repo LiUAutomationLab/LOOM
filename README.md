@@ -72,6 +72,12 @@ An optional external AI provider requires its own connection and credentials.
 
 ## Your first modelling exercise
 
+The [wing tutorials](tutorials/loom-wing/index.html) teach MT composition, KG evidence and the
+LangGraph chat workflow through four lessons (0–3), with downloadable project checkpoints.
+With LOOM running, open [the local wing handouts](http://127.0.0.1:3031/tutorials/loom-wing/).
+Agent activity now reports actual model invocations, routing, tool arguments and evidence;
+the solid-construction workflow records preview, draft application and confirmed Save separately.
+
 1. Open **User Library → B2SimpleTruss → B2SimpleTruss.mt**.
 2. Inspect the MT source, Node modeller and 3D result. Open a module's MT
    definition to see the reusable implementation behind it.
@@ -100,6 +106,7 @@ project library and any explicitly referenced user projects in a backup.
 | [SplineWing](<model_library/User Library/SplineWing/SplineWing.mt>) | Left swept half-wing with root/tip chord and spline tangency controls, explicit caps, and a native ClosedSurfaceSolid volume. [Controls and limits](<model_library/User Library/SplineWing/README.md>). |
 | [WingWithRib](<model_library/User Library/SplineWing/WingWithRib.mt>) | Solid rib cut from the saved wing between two MT-authored planes; station/thickness controls and source-persisted 3D visibility. |
 | [WingWithRibs](<model_library/User Library/SplineWing/WingWithRibs.mt>) | One shared wing, ordered interior stations and `Collections.Loop` instantiating solid ribs. Configure rib count, thickness and the wing controls. |
+| [WingWithRibsScripted](<model_library/User Library/SplineWing/WingWithRibsScripted.mt>) | The same ribbed wing with station placement, direct Rib instances and result collection scripted in an MT `for each` algorithm. |
 | [SaddleRoof](<model_library/User Library/SaddleRoof/SaddleRoof.mt>) / [SaddleDiagrid](<model_library/User Library/SaddleRoof/SaddleDiagrid.mt>) | MT-authored space-frame/diagrid connectivity, native surfaces and solid members. |
 
 B1–B5 are the five active reference benchmarks. SaddleRoof is an additional

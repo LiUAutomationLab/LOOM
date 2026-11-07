@@ -20,7 +20,7 @@ LIBRARY = ROOT / 'model_library'
 RANGE = 'Standard Library/Collections/Range.mt'
 INDICES = 'Standard Library/Collections/IndexSequence.mt'
 AFFINE = 'Standard Library/Collections/AffineIntegers.mt'
-FORMULA = '[algorithm.startInput.value + algorithm.stepInput.value * i for i in algorithm.indicesInput.value]'
+FORMULA = '[startInput.value + stepInput.value * i for i in indicesInput.value]'
 IO_FILES = ['Standard Library/Collections/Inputs/IntegerInput.mt',
             'Standard Library/Collections/Inputs/IntegerListInput.mt',
             'Standard Library/Collections/Outputs/IntegerListOutput.mt']
@@ -88,7 +88,7 @@ class RangeMTTests(unittest.TestCase):
         self.assertTrue(all(n['kind']=='Module' and n.get('class_source_path') for n in modules))
         self.assertEqual(len(modules), 6)
         series = next(n for n in modules if n['instance_symbol']=='series')
-        self.assertEqual(series['bindings']['indices'], 'algorithm.indices.values')
+        self.assertEqual(series['bindings']['indices'], 'indices.values')
         self.assertEqual(series['evaluated_outputs']['values'], list(range(7)))
         self.assertEqual(graph['contract']['evaluated_outputs']['values'], list(range(7)))
         self.assertEqual(sum(e['source'] in {n['id'] for n in modules} and e['target'] in {n['id'] for n in modules} for e in graph['edges']), 5)
@@ -142,7 +142,7 @@ class RangeMTTests(unittest.TestCase):
     def test_expression_patch_preserves_source_and_rejects_invalid_algorithm(self):
         source = (LIBRARY / INDICES).read_text(encoding='utf-8').replace('    let List','    // preserve this comment\n    let List')
         span = next(d for d in declarations(source) if d['symbol']=='values')
-        replacement = '[i * i for i in range(algorithm.countInput.value)]'
+        replacement = '[i * i for i in range(countInput.value)]'
         edited = edit_expression(LIBRARY, {'source_path':INDICES,'source':source,'node_id':span['id'],'expression':replacement})
         self.assertEqual(edited['source'], source[:span['start']] + replacement + source[span['end']:])
         self.assertEqual(edited['wireframe']['port_results']['make_output']['values'], [0,1,4,9,16,25,36])
@@ -153,9 +153,9 @@ class RangeMTTests(unittest.TestCase):
     def test_node_binding_edits_patch_mt_and_reject_bad_ports_and_cycles(self):
         source = (LIBRARY / RANGE).read_text(encoding='utf-8').replace('    series.start =','    // preserve binding context\n    series.start =')
         payload = {'source_path':RANGE,'source':source,'scope':'algorithm','symbol':'series',
-                   'bindings':{'indices':'algorithm.indices.values','start':'10','step':'-2'}}
+                   'bindings':{'indices':'indices.values','start':'10','step':'-2'}}
         draft = edit_module(LIBRARY,payload)
-        self.assertEqual(draft['source'], source.replace('start = algorithm.startInput.value;','start = 10;').replace('step = algorithm.stepInput.value;','step = -2;'))
+        self.assertEqual(draft['source'], source.replace('start = startInput.value;','start = 10;').replace('step = stepInput.value;','step = -2;'))
         self.assertEqual(draft['wireframe']['port_results']['make_output']['values'], [10,8,6,4,2,0,-2])
         for port, expression in [('indices','inputs.count'),('indices','algorithm.series.values'),('start','90 deg')]:
             with self.subTest(port=port,expression=expression), self.assertRaises(ValueError):
@@ -174,7 +174,7 @@ class RangeMTTests(unittest.TestCase):
             self.assertEqual(draft['wireframe']['port_results']['make_output']['values'], [10,8,6])
             self.assertNotIn('default 10', (library/RANGE).read_text(encoding='utf-8'))
             draft = edit_module(library,{'source_path':RANGE,'source':draft['source'],'scope':'algorithm','symbol':'series',
-                'bindings':{'indices':'algorithm.indices.values','start':'inputs.start + 1','step':'inputs.step'}})
+                'bindings':{'indices':'indices.values','start':'inputs.start + 1','step':'inputs.step'}})
             save_source(library,RANGE,draft['source'],workspace['content_hash'])
             again = authored_workspace(library,RANGE)
             self.assertEqual(again['wireframe'],draft['wireframe'])
@@ -247,7 +247,7 @@ class RangeMTTests(unittest.TestCase):
                 route = '/api/library/workspace?path='+quote(RANGE)
                 workspace = request(route)
                 draft = request('/api/library/module',{'source_path':RANGE,'source':workspace['source'],'scope':'algorithm','symbol':'series',
-                    'bindings':{'indices':'algorithm.indices.values','start':'10','step':'-2'}})
+                    'bindings':{'indices':'indices.values','start':'10','step':'-2'}})
                 self.assertEqual(draft['wireframe']['port_results']['make_output']['values'][:3],[10,8,6])
                 self.assertEqual(request(route)['wireframe']['port_results']['make_output']['values'][:3],[0,1,2])
                 request('/api/library/save',{'source_path':RANGE,'source':draft['source'],'content_hash':workspace['content_hash']})

@@ -40,19 +40,19 @@ MT LinearStations {
     variationInput.value = inputs.variation;
     indices.start = 0;
     indices.step = 1;
-    indices.count = algorithm.countInput.value;
-    steps.left = algorithm.countInput.value;
+    indices.count = countInput.value;
+    steps.left = countInput.value;
     steps.right = 1;
-    fractions.items = algorithm.indices.values;
-    fractions.method = bind(Collections.Math.FractionAtIndex, algorithm.steps.difference);
-    positions.items = algorithm.fractions.results;
-    positions.method = bind(Collections.Math.ScaleLengthItem, algorithm.lengthInput.value);
-    factors.items = algorithm.fractions.results;
-    factors.method = bind(Collections.Math.SinusoidalFactorItem, algorithm.variationInput.value);
-    radii.items = algorithm.factors.results;
-    radii.method = bind(Collections.Math.ScaleLengthItem, algorithm.radiusInput.value);
-    pairs.positions = algorithm.positions.results;
-    pairs.radii = algorithm.radii.results;
-    size.items = algorithm.indices.values;
+    fractions.items = indices.values;
+    fractions.method = bind(Collections.Math.FractionAtIndex, steps.difference);
+    positions.items = fractions.results;
+    positions.method = bind(Collections.Math.ScaleLengthItem, lengthInput.value);
+    factors.items = fractions.results;
+    factors.method = bind(Collections.Math.SinusoidalFactorItem, variationInput.value);
+    radii.items = factors.results;
+    radii.method = bind(Collections.Math.ScaleLengthItem, radiusInput.value);
+    pairs.positions = positions.results;
+    pairs.radii = radii.results;
+    size.items = indices.values;
   }
 }

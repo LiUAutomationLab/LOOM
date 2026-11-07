@@ -7,6 +7,7 @@ import json
 import mimetypes
 import re
 import shutil
+import socket
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -30,6 +31,17 @@ from mt_solid_composition import preview_composition
 from mt_profile_replace_plan import preview_profile_replacement
 
 ROOT = Path(__file__).resolve().parent
+
+
+class StudioHTTPServer(ThreadingHTTPServer):
+    # Windows SO_REUSEADDR can let two live backends share one address. Requests
+    # can then reach an older interpreter with an obsolete primitive registry.
+    allow_reuse_address = not hasattr(socket, 'SO_EXCLUSIVEADDRUSE')
+
+    def server_bind(self):
+        if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 def project_folder(root: Path, name: str, *, existing: bool) -> Path:
@@ -340,6 +352,8 @@ class StudioHandler(BaseHTTPRequestHandler):
             elif route.path == '/api/library':
                 self.json_response({'entries': library_inventory(self.library_root), 'projects': library_projects(self.library_root),
                                     'folders': library_folders(self.library_root)})
+            elif route.path.startswith('/tutorials/'):
+                self.serve_tutorial(route.path)
             elif route.path == '/api/library/folder':
                 relative = parse_qs(route.query).get('path', [''])[0]
                 self.json_response(folder_manifest(self.library_root, relative))
@@ -456,6 +470,25 @@ class StudioHandler(BaseHTTPRequestHandler):
 
     do_DELETE = do_PUT
 
+    def serve_tutorial(self, route):
+        """Serve only bundled handouts/checkpoints, never arbitrary library files."""
+        root = (ROOT / 'tutorials').resolve()
+        path = (root / unquote(route.removeprefix('/tutorials/'))).resolve()
+        if path.is_dir():
+            path = path / 'index.html'
+        if not path.is_relative_to(root) or not path.is_file() or path.suffix.lower() not in {
+                '.html', '.css', '.js', '.svg', '.png', '.jpg', '.json', '.mt', '.zip', '.md'}:
+            self.json_response({'error': 'Tutorial file not found'}, HTTPStatus.NOT_FOUND)
+            return
+        data = path.read_bytes()
+        self.send_response(HTTPStatus.OK)
+        self.send_header('Content-Type', mimetypes.guess_type(path.name)[0] or 'application/octet-stream')
+        self.send_header('Content-Length', str(len(data)))
+        if path.suffix in {'.zip', '.mt'}:
+            self.send_header('Content-Disposition', f'attachment; filename="{path.name}"')
+        self.end_headers()
+        self.wfile.write(data)
+
     def serve_static(self, route):
         root = self.static_root.resolve()
         path = (root / (unquote(route).lstrip('/') or 'index.html')).resolve()
@@ -485,7 +518,7 @@ def main():
     StudioHandler.static_root = args.static.resolve()
     knowledge_index(StudioHandler.library_root).sync()
     print(f'LOOM running at http://{args.host}:{args.port}', flush=True)
-    ThreadingHTTPServer((args.host, args.port), StudioHandler).serve_forever()
+    StudioHTTPServer((args.host, args.port), StudioHandler).serve_forever()
 
 
 if __name__ == '__main__': main()

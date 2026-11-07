@@ -3,9 +3,9 @@
   "support_evidence": "Catalogue declarations only; successful execution must be proved separately.",
   "catalogue_problems": [],
   "counts": {
-    "all": 249,
+    "all": 250,
     "standard": 180,
-    "user": 69
+    "user": 70
   },
   "standard_roles": {
     "algorithm": 34,
@@ -1150,7 +1150,7 @@
     {
       "path": "Standard Library/Collections/AffineIntegers.mt",
       "class": "Collections.AffineIntegers",
-      "source_hash": "5d47b1222e2ff6b23f8d9b714908a2402dac979a174edea0adaafd6107601ecf",
+      "source_hash": "d9db235f1549f2f734136c476a290b05f6a798275785370fb36fc77239a15d5f",
       "library": "standard",
       "role": "composition",
       "form": "canonical",
@@ -1470,7 +1470,7 @@
     {
       "path": "Standard Library/Collections/CountItems.mt",
       "class": "Collections.CountItems",
-      "source_hash": "982630632c3f5e7759eb1eea8fe6164771d153600749a8e6aa3195d5e875502f",
+      "source_hash": "51ea093527f8902baf2447b696d8083e2d18335b22404b474a953fcfc7a47c63",
       "library": "standard",
       "role": "composition",
       "form": "canonical",
@@ -1804,7 +1804,7 @@
     {
       "path": "Standard Library/Collections/IndexSequence.mt",
       "class": "Collections.IndexSequence",
-      "source_hash": "c02bbb11fec1cf8c6c2d82eddf648bd2b297f59dd2ad4748cdbd89cdb106a1bf",
+      "source_hash": "b198afa019ddd7626371a27cd4069ddb700b7320ba7d30e09cf32d920e3827a8",
       "library": "standard",
       "role": "composition",
       "form": "canonical",
@@ -2454,7 +2454,7 @@
     {
       "path": "Standard Library/Collections/LinearStations.mt",
       "class": "Collections.LinearStations",
-      "source_hash": "ebdb3b9ec0459379878864bb66328d66c42356c71a70f0a4f4f1b579798ba5b2",
+      "source_hash": "3aa62b0056110cee1a2dbdf55142b0dd4f6c65442a978416d1abf83ef539dd6d",
       "library": "standard",
       "role": "composition",
       "form": "canonical",
@@ -2799,7 +2799,7 @@
     {
       "path": "Standard Library/Collections/Lists/DispatchPattern.mt",
       "class": "Collections.Lists.DispatchPattern",
-      "source_hash": "9730140846b03213301c0c5d5a07385b0ea15c16e7fff6413bc8fd124a8a9390",
+      "source_hash": "420f0530823ba3d3add20938f7ccb6e4a53738cd2c0a6c3dd789b62816f8465c",
       "library": "standard",
       "role": "composition",
       "form": "canonical",
@@ -3567,7 +3567,7 @@
     {
       "path": "Standard Library/Collections/Loop.mt",
       "class": "Collections.Loop",
-      "source_hash": "0d5364fa435d6aae7b9b3a2cc651451a506b234aeaf7b458ecf992f857258e05",
+      "source_hash": "de85dc2c141596ad975bdcf6f6c033b0fadf784d1bdf009455fded8489acc001",
       "library": "standard",
       "role": "algorithm",
       "form": "canonical",
@@ -3623,7 +3623,7 @@
     {
       "path": "Standard Library/Collections/Loops/LoopStationsToProfiles.mt",
       "class": "Collections.Loops.LoopStationsToProfiles",
-      "source_hash": "a15e543674e3d75a4423e5fc004f3e6616896345afd81a0db2c221b68858a297",
+      "source_hash": "2e1eb48031f8a75a69b5232c736420c138508275200240a160d2e3d49b0a72ca",
       "library": "standard",
       "role": "composition",
       "form": "canonical",
@@ -3732,7 +3732,7 @@
     {
       "path": "Standard Library/Collections/Maps/MapStationsToProfiles.mt",
       "class": "Collections.Maps.MapStationsToProfiles",
-      "source_hash": "c376e6978b9f50d17f3933bfdcd6050084a20164293afb90ea546b5d38d0528c",
+      "source_hash": "b6a749dacbcba8b4139a14a044130c08b70cd211bff238b3d8eef802d46b1f85",
       "library": "standard",
       "role": "composition",
       "form": "canonical",
@@ -4352,7 +4352,7 @@
     {
       "path": "Standard Library/Collections/Math/SinusoidalFactor.mt",
       "class": "Collections.Math.SinusoidalFactor",
-      "source_hash": "e4e82f7cbe7e92d8357aee640d09ac8dc03c26a5cc8c2d9a0247df195be7060a",
+      "source_hash": "4d5e38458373f89dd541f6514474b96cee4815cb388c82fed3a5da2c404980ed",
       "library": "standard",
       "role": "composition",
       "form": "canonical",
@@ -4793,7 +4793,7 @@
     {
       "path": "Standard Library/Collections/Range.mt",
       "class": "Collections.Range",
-      "source_hash": "b7e74d6d6e7f530b8f0cecf0d748f5a7f18098a15e0f902689a36f8194f69eac",
+      "source_hash": "cfb2ea1e20d6ceed62a85c4929cc7ea3c90f7c02e7b01abc20f0e18ca847d296",
       "library": "standard",
       "role": "composition",
       "form": "canonical",
@@ -5954,7 +5954,7 @@
     {
       "path": "Standard Library/Geometry/02Points/WeaveGrid.mt",
       "class": "Geometry.Points.WeaveGrid",
-      "source_hash": "004c8a4e54ea20cd08d0d7db16ed40f66c33f3916fc01815399a1406bf278e02",
+      "source_hash": "ca5bf7d2d19e0ffebcb4060dcab1fd537775be45c606fe53ebbee30bafb2932f",
       "library": "standard",
       "role": "algorithm",
       "form": "canonical",
@@ -6244,7 +6244,7 @@
     {
       "path": "Standard Library/Geometry/04Curves/ConnectPointPairs.mt",
       "class": "Geometry.Curves.ConnectPointPairs",
-      "source_hash": "8e58a732d623ecc7cbba61f68b9476091efc6e9ae739657ed0d1696daf836edd",
+      "source_hash": "26e943da8a44590f11d0f28e432861cde5273d9db3406dc3560560a5db102485",
       "library": "standard",
       "role": "algorithm",
       "form": "canonical",
@@ -6298,7 +6298,7 @@
     {
       "path": "Standard Library/Geometry/04Curves/DivideLine.mt",
       "class": "Geometry.Curves.DivideLine",
-      "source_hash": "c4d3f0a2faeac337c51ee97774e3f7c162fe2b836023138229d3a8082cfe61d9",
+      "source_hash": "86e784a936b12f64aa7a60ad270c96d16a6355dcd7e27a0931b978234fba8168",
       "library": "standard",
       "role": "algorithm",
       "form": "canonical",
@@ -6625,7 +6625,7 @@
     {
       "path": "Standard Library/Geometry/04Curves/LineAlongX.mt",
       "class": "Geometry.Curves.LineAlongX",
-      "source_hash": "b392693cd87350c3dcc28d79dbe90bcf3415a84887dd7f9c058aa69647f11a60",
+      "source_hash": "0800f4cec0a82931274463ad46558e5aab14b5ce222e9898dfb570f3ccb29478",
       "library": "standard",
       "role": "composition",
       "form": "canonical",
@@ -6779,7 +6779,7 @@
     {
       "path": "Standard Library/Geometry/04Curves/PolylineSegments.mt",
       "class": "Geometry.Curves.PolylineSegments",
-      "source_hash": "95a1abe0a7e9d0857e3793dfe4c770ccdc9d813e20a8e8bb625d56c8ad888ccd",
+      "source_hash": "5bae39dd53a5327d721ea65e4d2beb4d704103280241149651f1b94e348c6e72",
       "library": "standard",
       "role": "composition",
       "form": "canonical",
@@ -7184,7 +7184,7 @@
     {
       "path": "Standard Library/Geometry/05Profiles/CircularSection.mt",
       "class": "Geometry.Profiles.CircularSection",
-      "source_hash": "cf47b373a2e913834194c2b101ece329ab3165c304726fd29e69f22d2010f0c6",
+      "source_hash": "1d0cbc568ce115f5b27423d46563d5abb65b7c6dc8acdf978e7daf3dd97d6324",
       "library": "standard",
       "role": "composition",
       "form": "canonical",
@@ -7253,7 +7253,7 @@
     {
       "path": "Standard Library/Geometry/05Profiles/CircularSections.mt",
       "class": "Geometry.Profiles.CircularSections",
-      "source_hash": "d7194bd2ad5c28d61bad07655f8c4dbe1e928c57c3bdde84ca6efe5e69de9c78",
+      "source_hash": "e406483a32fbed7480023b1abe3f2e6f6a8aa302eb95911aa7557e0e07475fb0",
       "library": "standard",
       "role": "composition",
       "form": "canonical",
@@ -7764,7 +7764,7 @@
     {
       "path": "Standard Library/Geometry/05Profiles/RectangleProfile2.mt",
       "class": "Geometry.Profiles.RectangleProfile2",
-      "source_hash": "6a119a632b039908d482016d1210fae134aeb36044f71740bd241809c58ad63b",
+      "source_hash": "191919735ca69ba5e1c79556540f7471e37a4c4366d7d8a76dbd90aa63c707e6",
       "library": "standard",
       "role": "composition",
       "form": "canonical",
@@ -9476,7 +9476,7 @@
     {
       "path": "Standard Library/Geometry/09Assembly/PrismaticSkeleton.mt",
       "class": "Geometry.Assembly.PrismaticSkeleton",
-      "source_hash": "6a7128e3ac9fbd0e2b485ccfd45d4e64f6a6e2804a6de02e4da59e1fabc3e44c",
+      "source_hash": "da2f6fc046d0c24f82aa74e47ee6d1262de48bebac4562f44df9fc94aad437a2",
       "library": "standard",
       "role": "composition",
       "form": "canonical",
@@ -9713,7 +9713,7 @@
     {
       "path": "Standard Library/Geometry/09Assembly/SpaceFrameBetweenSurfaces.mt",
       "class": "Geometry.Assembly.SpaceFrameBetweenSurfaces",
-      "source_hash": "85e55cfce1b34ae59be27b1bcfa414a62559dbe1b2b82883c0b060894aadc11e",
+      "source_hash": "2776a250c7f0d283f10645d4065fa216b07cd6c052ecfa864e821c8e98fa9f6b",
       "library": "standard",
       "role": "algorithm",
       "form": "canonical",
@@ -10151,7 +10151,7 @@
     {
       "path": "Standard Library/Geometry/10Surfaces/RectangularPatch.mt",
       "class": "Geometry.Surfaces.RectangularPatch",
-      "source_hash": "cc1e3fa60d12288b47ff88431164121f03ef3dad56fb82fb96d8c0f16d029257",
+      "source_hash": "a2e54315882cd3cf10d8a1fa580aa727467668506e50b470b4c61a5d8c22bdf1",
       "library": "standard",
       "role": "composition",
       "form": "canonical",
@@ -17077,7 +17077,7 @@
     {
       "path": "User Library/SplineWing/library/HalfWing.mt",
       "class": "SplineWing.library.HalfWing",
-      "source_hash": "6672ab0745fe8cb0fb0d64e88e4b31f0c91b1b62b5b464b876d23620d216539c",
+      "source_hash": "5f0ad4267877ebb49addacd971fb568e55eccbf696a6205e292443f81fc1347a",
       "library": "user",
       "role": "composition",
       "form": "canonical",
@@ -17276,7 +17276,7 @@
     {
       "path": "User Library/SplineWing/library/RibFromStationThickness.mt",
       "class": "SplineWing.library.RibFromStationThickness",
-      "source_hash": "40d5bce366061ed5f4a3fd5e4dd6623a639029604b479b0c52f4bbeb0703a9d3",
+      "source_hash": "d2f706ff5b058168eab6d31b308e5241d66b877ebd87d83e644d022397a79f64",
       "library": "user",
       "role": "composition",
       "form": "canonical",
@@ -17328,7 +17328,7 @@
     {
       "path": "User Library/SplineWing/SplineWing.mt",
       "class": "SplineWing.SplineWing",
-      "source_hash": "d79d9f7a694b4f13815b3c17c3b3d1fbe7f7cd0b992a9e1d7e07a76827198aab",
+      "source_hash": "7afc2540ec82ec10cd530424a43e5894af9e2a534ee2609420e64a8d21c0598e",
       "library": "user",
       "role": "composition",
       "form": "canonical",
@@ -17488,7 +17488,7 @@
     {
       "path": "User Library/SplineWing/WingWithRibs.mt",
       "class": "SplineWing.WingWithRibs",
-      "source_hash": "9b821e7a3ea5d6e88896c6f4f1ed2cc9e69f663f2bc517c7c63627c7c30892ae",
+      "source_hash": "34ced8e0af30b03e32309754d37f4fac7f9836b0ffb5d25e0d9f27c979fe629b",
       "library": "user",
       "role": "composition",
       "form": "canonical",
@@ -17585,6 +17585,111 @@
           "matching": "strict",
           "unit": "m",
           "source": "stations.values",
+          "source_namespace": "algorithm"
+        }
+      ],
+      "issues": [],
+      "diagnostics": []
+    },
+    {
+      "path": "User Library/SplineWing/WingWithRibsScripted.mt",
+      "class": "SplineWing.WingWithRibsScripted",
+      "source_hash": "e0a3d552968c92cd8c8af9c53af55d681bdd454870f28507bfc445ee0876f04f",
+      "library": "user",
+      "role": "algorithm",
+      "form": "canonical",
+      "sections": [
+        "descriptor",
+        "naturalLanguage",
+        "methodSignature",
+        "configuration",
+        "algorithm"
+      ],
+      "target": "algorithm",
+      "operations": [
+        "mtCompute"
+      ],
+      "declared_support": [
+        "composition"
+      ],
+      "dependencies": [
+        "User Library/SplineWing/SplineWing.mt",
+        "User Library/SplineWing/library/Rib.mt"
+      ],
+      "unresolved_dependencies": [],
+      "inputs": [
+        {
+          "name": "span",
+          "type": "Length",
+          "source": "configuration.span"
+        },
+        {
+          "name": "sweep",
+          "type": "Angle",
+          "source": "configuration.sweep"
+        },
+        {
+          "name": "rootChord",
+          "type": "Length",
+          "source": "configuration.rootChord"
+        },
+        {
+          "name": "tipChord",
+          "type": "Length",
+          "source": "configuration.tipChord"
+        },
+        {
+          "name": "upperStrength",
+          "type": "Real",
+          "source": "configuration.upperStrength"
+        },
+        {
+          "name": "lowerStrength",
+          "type": "Real",
+          "source": "configuration.lowerStrength"
+        },
+        {
+          "name": "ribCount",
+          "type": "Integer",
+          "source": "configuration.ribCount"
+        },
+        {
+          "name": "ribThickness",
+          "type": "Length",
+          "source": "configuration.ribThickness"
+        }
+      ],
+      "outputs": [
+        {
+          "type": "Solid",
+          "name": "wing",
+          "shape": "item",
+          "element_type": "Solid",
+          "matching": "strict",
+          "unit": null,
+          "source": "wing.solid",
+          "source_namespace": "algorithm"
+        },
+        {
+          "type": "List<Solid>",
+          "name": "ribs",
+          "shape": "list",
+          "element_type": "Solid",
+          "ordered": true,
+          "matching": "strict",
+          "unit": null,
+          "source": "ribs",
+          "source_namespace": "algorithm"
+        },
+        {
+          "type": "List<Length>",
+          "name": "stations",
+          "shape": "list",
+          "element_type": "Length",
+          "ordered": true,
+          "matching": "strict",
+          "unit": "m",
+          "source": "stations",
           "source_namespace": "algorithm"
         }
       ],
