@@ -1,0 +1,14 @@
+stages:
+  - verify
+
+version-check:
+  image: python:3.12
+  stage: verify
+  script:
+    - python release_version.py check
+    - python -m unittest discover -s tests -p test_release_version.py
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH =~ /-Experiment-Branch$/'
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'

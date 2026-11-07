@@ -11,6 +11,14 @@ Save writes that source to disk. Geometry and SQLite indexes are derived data.
 LOOM is the new application name; existing MT models and library references
 keep their names and format.
 
+## Versions and branches
+
+Experimental development continues on `TMKU01-Experiment-Branch`.
+Main releases use plain versions such as `0.1.0`; experimental snapshots use
+versions such as `0.2.0-experiment.1`. Read [VERSION](VERSION) for this checkout's
+exact version; the header shows the running version.
+See [the versioning workflow](VERSIONING.md) and [changelog](CHANGELOG.md).
+
 This is a teaching and development tool. You do not need Rhino, Grasshopper,
 an AI subscription or an API key to use the modelling application.
 

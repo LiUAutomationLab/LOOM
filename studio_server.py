@@ -11,6 +11,7 @@ import socket
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from studio_version import application_version
 from urllib.parse import parse_qs, unquote, urlparse
 
 from kg2_methods import compile_catalog, parse_mt, _without_comments
@@ -334,7 +335,9 @@ class StudioHandler(BaseHTTPRequestHandler):
     def _get(self):
         route = urlparse(self.path)
         try:
-            if route.path == '/api/chat/status':
+            if route.path == '/api/version':
+                self.json_response(application_version(ROOT))
+            elif route.path == '/api/chat/status':
                 self.json_response(chat_service(self.library_root).status())
             elif route.path == '/api/knowledge/projects':
                 self.json_response({'projects': knowledge_index(self.library_root).projects()})

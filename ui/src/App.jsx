@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, Code2, ExternalLink, FileInput, FilePlus2, FolderPlus, Network, PanelTopClose, SlidersHorizontal, Trash2, Wrench, X } from 'lucide-react';
 import LibraryPanel from './LibraryPanel.jsx';
 import LibraryWorkspace from './LibraryWorkspace.jsx';
+import VersionBadge from './VersionBadge.jsx';
 import { api } from './model.js';
 import usePopoutWindows from './usePopoutWindows.js';
 
@@ -185,7 +186,7 @@ export default function App() {
         <source media="(max-width: 900px)" srcSet="/loom-icon.svg" />
         <img src="/loom-logo.svg" alt="LOOM — Language for Object-Oriented Modelling" />
       </picture></div>
-      <div className="current-product"><strong title={sourcePath}>{sourcePath.split('/').pop()?.replace(/\.mt$/, '') || 'LOOM'}</strong></div>
+      <div className="current-product versioned-product"><strong title={sourcePath}>{sourcePath.split('/').pop()?.replace(/\.mt$/, '') || 'LOOM'}</strong><VersionBadge /></div>
       <div className="topbar-actions">
         {popouts.targets.dock && <button className="button secondary" onClick={() => popouts.close('dock')} title="Dock workspace panels"><PanelTopClose size={16} /><span>Dock panels</span></button>}
         <button className="button secondary" onClick={() => setProjectOpen(true)} title="New project"><FolderPlus size={16} /><span>New project</span></button>
