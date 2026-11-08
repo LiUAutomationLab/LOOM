@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.0-experiment.2] — 2026-11-08
+
+- Choose an installed Ollama model in Chat, refresh the list, and remember the
+  browser's selection. Switching models preserves the conversation; each reply
+  records its model. Validate installed models and tool support before use.
+- Prepare local Ollama and Qwen during Windows setup, reusing installed weights,
+  restoring the chat alias, checking download checksums and testing inference.
+  Start the installed runtime automatically when launching LOOM on Windows.
+- Give actionable local connection errors and preserve existing provider settings.
+- Include the eight FuselageTutorial models and reusable frame methods added
+  after the previous experimental snapshot.
+- Verify model selection with nine backend tests, browser checks and real local
+  inference. Test the Windows setup helper through PowerShell fixtures; native
+  Windows installation has not yet been verified on Windows.
+
 ## [0.2.0-experiment.1] — 2026-11-07
 
 - Establish `TMKU01-Experiment-Branch` from experimental commit `54df62b`.

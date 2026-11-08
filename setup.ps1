@@ -1,8 +1,13 @@
-# One-command setup for MT Studio.
-#   pwsh -File .\setup2.ps1
+# One-command setup for LOOM, including local Ollama chat.
+#   powershell -ExecutionPolicy Bypass -File .\setup.ps1
 # Finds or installs Python 3.12 and Node.js 24 in user folders (no admin rights and
 # no permanent PATH change), then creates .venv, installs packages and builds the UI.
-param([string]$Python = '')
+param(
+    [string]$Python = '',
+    [string]$OllamaModel = '',
+    [switch]$SkipLocalAI,
+    [switch]$UseLocalAI
+)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -52,7 +57,7 @@ function Find-Python {
 
 function Install-Python {
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-        throw "Python $PythonVersion is missing and winget is not available. Install 64-bit Python $PythonVersion, then run: pwsh -File .\setup2.ps1 -Python <path to python.exe>"
+        throw "Python $PythonVersion is missing and winget is not available. Install 64-bit Python $PythonVersion, then run: pwsh -File .\setup.ps1 -Python <path to python.exe>"
     }
     Write-Host "Installing Python $PythonVersion for this user (no admin rights, no PATH change)..."
     & winget install --id Python.Python.3.12 --exact --scope user --silent --disable-interactivity `
@@ -114,7 +119,7 @@ if ($Python) {
         $pythonExe = Find-Python
     }
     if (-not $pythonExe) {
-        throw "Python $PythonVersion could not be installed, possibly because of IT restrictions. Install it another way, then run: pwsh -File .\setup2.ps1 -Python <path to python.exe>"
+        throw "Python $PythonVersion could not be installed, possibly because of IT restrictions. Install it another way, then run: pwsh -File .\setup.ps1 -Python <path to python.exe>"
     }
 }
 Write-Host "Python: $pythonExe"
@@ -157,5 +162,12 @@ try {
     Pop-Location
 }
 
-Write-Host 'MT Studio is ready. Start with: pwsh -File .\start-studio.ps1'
+# --- Local model runtime, model download/alias and verified chat settings ---
+if (-not $SkipLocalAI) {
+    & (Join-Path $PSScriptRoot 'setup-ollama.ps1') -ProjectRoot $PSScriptRoot -Model $OllamaModel -ForceLocal:$UseLocalAI
+} else {
+    Write-Host 'Local AI installation skipped; existing chat settings are unchanged.'
+}
+
+Write-Host 'LOOM is ready. Start with: powershell -ExecutionPolicy Bypass -File .\start-studio.ps1'
 Write-Host 'Then open http://127.0.0.1:3031/ . No AI account or API key is needed for modelling.'

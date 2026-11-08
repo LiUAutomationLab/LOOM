@@ -339,6 +339,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self.json_response(application_version(ROOT))
             elif route.path == '/api/chat/status':
                 self.json_response(chat_service(self.library_root).status())
+            elif route.path == '/api/chat/models':
+                self.json_response(chat_service(self.library_root).models())
             elif route.path == '/api/knowledge/projects':
                 self.json_response({'projects': knowledge_index(self.library_root).projects()})
             elif route.path == '/api/knowledge/visualization':

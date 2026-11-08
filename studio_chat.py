@@ -11,7 +11,7 @@ import os
 import sqlite3
 import threading
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from mt_descriptor import qualified_name
@@ -96,6 +96,97 @@ class ModelConfig:
             options['base_url'] = url
         return ChatOpenAI(**options)
 
+    def _ollama_request(self, route, body=None):
+        """Query only the Ollama server selected in local configuration."""
+        from urllib.error import URLError
+        from urllib.parse import urlsplit, urlunsplit
+        from urllib.request import Request, urlopen
+        if self.provider != 'ollama':
+            raise ValueError('Model selection is available for the Ollama connection only.')
+        try:
+            url = urlsplit(self.base_url or 'http://127.0.0.1:11434/v1')
+            if url.scheme not in {'http', 'https'} or not url.hostname or url.username:
+                raise ValueError
+            base = urlunsplit((url.scheme, url.netloc, url.path.rstrip('/').removesuffix('/v1'), '', ''))
+        except ValueError:
+            raise ValueError('Check MT_CHAT_BASE_URL in local chat configuration.') from None
+        request = Request(base + route, data=None if body is None else json.dumps(body).encode(),
+                          headers={'Content-Type': 'application/json'})
+        try:
+            with urlopen(request, timeout=5) as response:
+                value = json.load(response)
+            if not isinstance(value, dict) or value.get('error'):
+                raise ValueError
+            return value
+        except (URLError, OSError, ValueError):
+            raise ValueError('Could not read Ollama models. Start Ollama, check the configured endpoint, and refresh models.') from None
+
+    def ollama_models(self):
+        if self.provider != 'ollama':
+            return {'available': False, 'models': [], 'default_model': self.model}
+        rows = self._ollama_request('/api/tags').get('models')
+        if not isinstance(rows, list):
+            raise ValueError('Ollama returned an invalid model list. Refresh models or check the server.')
+        models = {}
+        for row in rows:
+            if not isinstance(row, dict) or not isinstance(row.get('name'), str) or not row['name']:
+                continue
+            capabilities = row.get('capabilities')
+            models[row['name']] = {
+                'name': row['name'],
+                # Older Ollama versions expose capabilities only through /api/show.
+                'tools': 'tools' in capabilities if isinstance(capabilities, list) else None,
+            }
+        return {'available': True, 'models': sorted(models.values(), key=lambda row: row['name']),
+                'default_model': self.model}
+
+    def with_ollama_model(self, name):
+        if not isinstance(name, str) or not name or len(name) > 256:
+            raise ValueError('Choose an installed Ollama model.')
+        installed = self.ollama_models()
+        if not installed['available']:
+            raise ValueError('Model selection is available for the Ollama connection only.')
+        if name not in {row['name'] for row in installed['models']}:
+            raise ValueError('The selected Ollama model is no longer installed. Refresh models and choose an installed model.')
+        details = self._ollama_request('/api/show', {'model': name})
+        if 'tools' not in (details.get('capabilities') or []):
+            raise ValueError('The selected Ollama model does not support tool calling. Choose a tool-capable chat model.')
+        return replace(self, model=name)
+
+    def connection_failure(self):
+        """Diagnose local Ollama failures without exposing provider exception data."""
+        generic = 'Model connection failed. Check local chat configuration, endpoint and model availability.'
+        if self.provider != 'ollama':
+            return generic
+        from urllib.error import HTTPError, URLError
+        from urllib.parse import urlsplit, urlunsplit
+        from urllib.request import Request, urlopen
+        try:
+            url = urlsplit(self.base_url or 'http://127.0.0.1:11434/v1')
+        except ValueError:
+            return generic
+        if url.hostname not in {'127.0.0.1', 'localhost', '::1'} or url.scheme != 'http' or url.username:
+            return generic
+        base = urlunsplit((url.scheme, url.netloc, url.path.rstrip('/').removesuffix('/v1'), '', ''))
+        repair = 'On Windows run setup-ollama.ps1 to repair local chat. On macOS start Ollama with .venv/bin/python studio_chat.py start-ollama.'
+        try:
+            with urlopen(base + '/api/version', timeout=3):
+                pass
+        except (URLError, OSError, ValueError):
+            return 'Ollama is not responding at the configured local endpoint. ' + repair
+        try:
+            request = Request(base + '/api/show', data=json.dumps({'model': self.model}).encode(),
+                              headers={'Content-Type': 'application/json'})
+            with urlopen(request, timeout=3):
+                pass
+        except HTTPError as error:
+            if error.code == 404:
+                return 'The configured Ollama model is missing. Run setup-ollama.ps1 on Windows, or pull/create the configured model in Ollama.'
+            return 'Ollama is running but could not inspect the configured model. ' + repair
+        except (URLError, OSError, ValueError):
+            return 'Ollama stopped responding while checking the configured model. ' + repair
+        return 'Ollama is running and the model is installed, but inference failed. Check available memory, model tool support and the Ollama server logs.'
+
 
 class ChatService:
     """Own the active library scope, read-only skills, and chat history."""
@@ -106,6 +197,9 @@ class ChatService:
         self.memory_path = database_path(self.index.storage.parent / 'chat', 'chat')
         self.model_factory = model_factory
         self.lock = threading.RLock()
+
+    def models(self):
+        return ModelConfig.load(self.root).ollama_models()
 
     def status(self):
         """Tell the UI whether a model is configured and which skills are ready."""
@@ -350,7 +444,10 @@ class ChatService:
             history = self.history({**payload, 'thread_id': thread_id})['turns'] if thread_id else []
 
             try:
-                model = self.model_factory() if self.model_factory is not None else ModelConfig.load(self.root).create()
+                config = ModelConfig.load(self.root) if self.model_factory is None else None
+                if config and 'model' in payload:
+                    config = config.with_ollama_model(payload['model'])
+                model = self.model_factory() if self.model_factory is not None else config.create()
                 from studio_chat_agent import StudioAgent
                 skills = StudioSkills(self.root, self.index, context)
                 agent = StudioAgent(
@@ -359,7 +456,12 @@ class ChatService:
                 )
             except ImportError:
                 raise ValueError('Install requirements.txt in the project virtual environment to enable LangGraph chat') from None
-            result = agent.run()
+            try:
+                result = agent.run()
+            except ValueError as error:
+                if config and str(error) == 'Model connection failed. Check local chat configuration, endpoint and model availability.':
+                    raise ValueError(config.connection_failure()) from None
+                raise
             self._source_is_unchanged(context)
 
             thread_id = thread_id or uuid.uuid4().hex
@@ -375,6 +477,7 @@ class ChatService:
                 'observations': result['observations'],
                 'agent_activity': result['agent_activity'],
                 'mode': 'model' if result['model_used'] else 'library_tools',
+                'model': config.model if config and result['model_used'] else None,
                 'context': visible_context,
                 'read_only': True,
             }

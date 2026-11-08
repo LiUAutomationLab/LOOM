@@ -64,6 +64,20 @@ and Open CASCADE geometry dependencies, runs `npm ci` in `ui`, and builds the
 frontend. It stops and reports an error if a step fails. The execution-policy
 setting above applies only to that PowerShell process.
 
+Setup also prepares local AI chat: it reuses an installed Ollama, or downloads
+the official Windows standalone runtime into your local application-data folder.
+It starts Ollama, downloads `qwen3:8b` if missing, creates the
+`cadagent-qwen3:8b` alias with a 32K context window, and tests an actual model
+response before saving the connection in `.env`. The runtime archive checksum
+is verified. Allow several GB of disk space and time for the first download;
+model speed and memory requirements depend on your hardware.
+
+For a smaller model, pass `-OllamaModel cadagent-qwen3:4b` (16K context).
+Use `-SkipLocalAI` to skip AI installation. Existing cloud/provider and remote
+Ollama settings are retained; pass `-UseLocalAI` to explicitly switch to local
+Ollama. The alternative script `".\setup2 2.ps1"` forwards to this same setup
+and accepts the same options.
+
 ### 3. Start LOOM
 
 ```powershell
@@ -73,6 +87,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\start-studio.ps1
 Keep this terminal open and visit **http://127.0.0.1:3031/** in your browser.
 Press **Ctrl+C** in the terminal to stop the server. For later sessions, only
 the start command is needed; setup is for installation and updates.
+On Windows, the start script also starts the installed Ollama runtime when
+local chat is configured. It does not download software or models at launch;
+if local AI cannot start, modelling still opens with a warning.
 
 The application runs on your computer and binds to localhost by default.
 After dependencies are installed, modelling works without an internet connection.
@@ -189,18 +206,32 @@ runtime data, so retain it separately if you want to keep it.
 
 ## Optional AI chat
 
-The setup installs the chat framework. Deterministic **Library tools** work
-without a paid model. Open-ended AI conversation is optional:
+Windows setup configures local Ollama chat automatically, without an API key.
+Weights are downloaded during setup, not included in the repository. To repair
+only the local model connection without reinstalling Python or rebuilding the UI:
 
 ```powershell
-Copy-Item .env.example .env
+powershell -NoProfile -ExecutionPolicy Bypass -File .\setup-ollama.ps1
 ```
 
-Edit your own `.env` using the documented provider/model settings, then refresh
-the page. Supported adapters include OpenAI, Ollama and compatible endpoints.
-No model, weights or instructor credentials are supplied. Never commit `.env`
-or API keys. A cloud provider receives the context sent by the chat workflow;
-only configure one when appropriate for your coursework.
+This reuses installed models, restores a missing model alias, and checks model
+inference before updating `.env`. It preserves unrelated settings and makes
+a local `.env.before-ollama` backup before the first configuration change.
+For installation details see the [official Ollama Windows documentation](https://docs.ollama.com/windows).
+
+With an Ollama connection, use **Ollama model** at the top of Chat to switch
+between installed models. **Refresh Ollama models** updates the list after you
+install or remove models in Ollama. The browser remembers your choice for later
+sessions; it takes effect on the next message and preserves the conversation.
+Each new AI reply records which model answered. LOOM checks that a selected
+model is still installed and supports tool calling before sending the request.
+Choosing a model does not change `.env` or other users' selections.
+
+Deterministic **Library tools** also work without a model. For other connections,
+use `.env.example` as a reference and edit your own `.env`, then refresh the
+page. Supported adapters include OpenAI, Ollama and compatible endpoints.
+Never commit `.env` or API keys. A cloud provider receives the context sent by
+the chat workflow; only configure one when appropriate for your coursework.
 
 ## Troubleshooting
 
@@ -212,6 +243,7 @@ only configure one when appropriate for your coursework.
 | Dependency download fails | Check internet/proxy access and the first failing setup step; rerun setup after resolving it. |
 | `No module named OCP` / native geometry unavailable | Rerun setup; start with the repository's `.venv`, not a different Python installation. |
 | UI build missing or stale interface | Rerun setup, restart Studio and refresh the browser. |
+| Ollama not responding / configured model missing | On Windows run `powershell -ExecutionPolicy Bypass -File .\setup-ollama.ps1`, then refresh the page. Check `output/ollama-server.stderr.log` for startup failures. |
 | Port 3031 already in use | Stop your earlier server or run `powershell -ExecutionPolicy Bypass -File .\start-studio.ps1 -Port 3033` and open `http://127.0.0.1:3033/`. |
 | A larger model takes time to update | Start with small division counts and increase them gradually; native geometry evaluation costs grow with the number of objects. |
 
