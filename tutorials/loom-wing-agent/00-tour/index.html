@@ -214,7 +214,7 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
 <li id="chat"><div>
   <h3><span class="tag ask">Ask chat</span>Your first request</h3>
 
-  <p>Open the <b class="ui">Chat</b> panel (in the side panel, next to Inspector) and pop it out with its arrow, so it gets its own window next to the 3D view. Its header says <strong>Library tools</strong> if no language model is configured, or the model's name if your teacher configured one. Click <b class="ui">Inspect model</b>, then open <strong>Agent activity</strong>.</p>
+  <p>Open the <b class="ui">Chat</b> panel (in the side panel, next to Inspector) and pop it out with its arrow, so it gets its own window next to the 3D view. If it shows an <b class="ui">Ollama model</b> list at the top, choose <b class="ui">Library tools (no model)</b>: tutorials 0&#8211;5 are written for that choice, and the boxes marked <em>model</em> tell you what changes with a model. Tutorial 6 compares the choices; the <a href="../ollama/index.html">Ollama page</a> explains how to install models. Click <b class="ui">Inspect model</b>, then open <strong>Agent activity</strong>.</p>
 <figure class="chat"><img src="img/t0w_inspect.png" alt="A chat answer: WingTour.TourWing contains 7 geometry objects and 60 indexed bindings, with Agent activity open showing three steps and 0 model calls." loading="lazy"><figcaption>One chat turn: supervisor → skills → supervisor, 0 model calls.</figcaption></figure>
   <p>This is LangGraph, the framework the assistant runs on, executing a graph with two nodes:</p>
 <ul class="plain">
@@ -282,7 +282,7 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
   <li><a href="../03-solid-by-hand/index.html">3 Skin, caps and a solid, by hand</a> · A configurable WingSkin component and a solid sewn by hand; what the KG knows and what only geometry can prove.</li>
   <li><a href="../04-assistant-builds/index.html">4 Let the assistant build it</a> · One sentence instead of hand-written MT: a construction plan from KG facts, a verified preview, your approval.</li>
   <li><a href="../05-ribs-automation/index.html">5 Ribs: reuse and automation</a> · The agent reads a pattern from the KG and writes the next ribs exactly as you would, and proves it.</li>
-  <li>6 With a language model (in preparation) · Open-ended requests: model-selected tools, model calls, rounds and the limits that stop a turn.</li>
+  <li><a href="../06-model-sizes/index.html">6 One request, three planners</a> · Library tools, qwen3:8b, qwen3.8 and an external model on the same requests: who plans, who repairs, and what LOOM checks.</li>
 </ul>
 </section>
 </main>

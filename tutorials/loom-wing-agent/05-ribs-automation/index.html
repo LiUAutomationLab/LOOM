@@ -318,6 +318,7 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
 
   <p><span class="tag predict">Predict</span>Write down: which intent, which tools, how many model calls. What do you expect the next two stations to be?</p>
 <p><span class="prompt">Add 2 more WingRib after rib1.</span></p>
+  <p>Keep <b class="ui">Library tools (no model)</b> selected in the <b class="ui">Ollama model</b> list for this step.</p>
 <figure class="chat"><img src="img/t5w_request.png" alt="The answer describing the pattern; Agent activity: programmed routing, inspect_model and plan_construction, 0 model calls; the pattern panel listing rib0 and rib1 with their stations, the copied inputs and the list ribs." loading="lazy"><figcaption>The agent explains the pattern it found: one input steps, seven are copied, one list collects the ribs.</figcaption></figure>
   <p>What happened, step by step:</p>
 <ul class="plain">
@@ -352,7 +353,7 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
     <tr><td>The agent writes what you would write</td><td>The saved <code>RibbedWing.mt</code> is <strong>byte-for-byte identical</strong> to the same four ribs written by hand (compared after saving through the LOOM interface).</td></tr>
     <tr><td>The ribs are valid geometry</td><td>The preview evaluated the draft with Open CASCADE: ribs[2] closed, 0.009221 m³, ribs[3] closed, 0.007748 m³; the hand-written file gives the same volumes to 12 decimals.</td></tr>
     <tr><td>Nothing else changed</td><td>3 existing results (wing, rib0, rib1) have the same volumes before and after.</td></tr>
-    <tr><td>No language model was involved</td><td>Agent activity: <em>0 model calls</em>; routing <code>deterministic</code> then <code>tool_evidence</code>. With a model configured the result is the same: a test uses a model that fails if it is ever called.</td></tr>
+    <tr><td>No language model was involved</td><td>With <em>Library tools (no model)</em> selected, Agent activity shows <em>0 model calls</em>; routing <code>deterministic</code> then <code>tool_evidence</code>. A test checks that this choice never calls a configured model, even one that fails if it is called.</td></tr>
     <tr><td>The plan came from the KG</td><td>The evidence lists the instances and bindings read from the indexed revision; the reply names the inferred step.</td></tr>
     <tr><td>You stay in control</td><td>Planning and previewing write no file (checked with file hashes); stale snapshots, taken names, bad expressions and stations outside the wing are refused.</td></tr>
   </tbody>
@@ -401,7 +402,7 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
 </section>
 <section id="where">
   <h2>Where this fits</h2>
-<p>This is tutorial 5 of the LOOM wing series. Before it: <a href="../04-assistant-builds/index.html">Let the assistant build it</a>. The annotated <a href="../reference/index.html">agent reference</a> explains the code behind every step. <a href="../index.html">Series overview</a>.</p>
+<p>This is tutorial 5 of the LOOM wing series. Before it: <a href="../04-assistant-builds/index.html">Let the assistant build it</a>. Next: <a href="../06-model-sizes/index.html">One request, three planners</a>. The annotated <a href="../reference/index.html">agent reference</a> explains the code behind every step. <a href="../index.html">Series overview</a>.</p>
 <ul class="plain">
   <li><a href="../00-tour/index.html">0 A wing, and the assistant that reads it</a> · The finished wing in 3D, its knowledge graph, and your first chat turns taken apart.</li>
   <li><a href="../01-airfoil/index.html">1 An airfoil, and what the knowledge graph learns</a> · Build a section from points and splines; find every line again as KG facts; discover a library method.</li>
@@ -409,7 +410,7 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
   <li><a href="../03-solid-by-hand/index.html">3 Skin, caps and a solid, by hand</a> · A configurable WingSkin component and a solid sewn by hand; what the KG knows and what only geometry can prove.</li>
   <li><a href="../04-assistant-builds/index.html">4 Let the assistant build it</a> · One sentence instead of hand-written MT: a construction plan from KG facts, a verified preview, your approval.</li>
   <li><strong>5 Ribs: reuse and automation</strong> · The agent reads a pattern from the KG and writes the next ribs exactly as you would, and proves it.</li>
-  <li>6 With a language model (in preparation) · Open-ended requests: model-selected tools, model calls, rounds and the limits that stop a turn.</li>
+  <li><a href="../06-model-sizes/index.html">6 One request, three planners</a> · Library tools, qwen3:8b, qwen3.8 and an external model on the same requests: who plans, who repairs, and what LOOM checks.</li>
 </ul>
 </section>
 </main>

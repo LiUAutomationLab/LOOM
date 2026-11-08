@@ -16,6 +16,7 @@ from mt_index_extract import reference_paths
 from mt_reuse_match import match_line_group
 from studio_chat_construction import plan_construction
 from studio_chat_completion import trace_geometry_completion
+from mt_edit_plan import EDIT_PARAMETERS, class_contracts, verify_edit
 
 
 SKILLS = {
@@ -93,13 +94,37 @@ SKILLS = {
             'additionalProperties': False,
         },
     },
+    'class_contract': {
+        'label': 'Class contract',
+        'requires': [],
+        'produces': ['ClassContract', 'Defaults', 'Checks'],
+        'model_only': True,
+        'description': 'Read class contracts from the knowledge graph: inputs with types and defaults, outputs, checks and whether LOOM can execute each class. Ask for several classes in one call with names.',
+        'parameters': {
+            'type': 'object',
+            'properties': {
+                'name': {'type': 'string', 'description': 'One qualified class name, e.g. WingTutorial.WingRib'},
+                'names': {'type': 'array', 'items': {'type': 'string'}, 'maxItems': 8,
+                          'description': 'Up to 8 qualified class names, e.g. ["Geometry.Solids.SolidBetweenPlanes", "Geometry.Planes.PlaneThroughPointNormal"]'},
+            },
+            'additionalProperties': False,
+        },
+    },
+    'propose_edit': {
+        'label': 'Edit check',
+        'requires': [],
+        'produces': ['ProposedEdit', 'CompiledDraft', 'ResultComparison'],
+        'model_only': True,
+        'description': 'Propose a structured edit of the current MT file. LOOM renders it, compiles it, evaluates the geometry and indexes the draft, and reports whether it is valid and which results change. Nothing is written; the user decides.',
+        'parameters': EDIT_PARAMETERS,
+    },
 }
 
 
 class StudioSkills:
     """Execute approved skill names against one fixed MT source snapshot."""
 
-    def __init__(self, root: Path, index, context: dict, *, max_calls: int = 8):
+    def __init__(self, root: Path, index, context: dict, *, max_calls: int = 20):
         self.root = root
         self.index = index
         self.context = context
@@ -136,6 +161,10 @@ class StudioSkills:
             result = self.plan_construction(arguments.get('request'))
         elif name == 'trace_geometry_completion':
             result = trace_geometry_completion(self.index, self.context, arguments.get('request'))
+        elif name == 'class_contract':
+            result = class_contracts(self.root, self.index, self.context, arguments.get('name'), arguments.get('names'))
+        elif name == 'propose_edit':
+            result = verify_edit(self.root, self.index, self.context, arguments)
         else:
             result = self.clarify_geometry(arguments.get('request'))
 

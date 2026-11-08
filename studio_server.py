@@ -388,6 +388,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                    '/api/reuse/preview', '/api/reuse/apply', '/api/reuse/undo',
                    '/api/construction/preview', '/api/construction/group-between/preview', '/api/construction/solid/preview',
                    '/api/construction/repeat/preview',
+                   '/api/construction/external/context', '/api/construction/external/check',
                    '/api/profile-replacement/preview'}
         allowed.add('/api/library/graph-edit')
         if route not in allowed:
@@ -413,6 +414,12 @@ class StudioHandler(BaseHTTPRequestHandler):
             elif route == '/api/construction/repeat/preview':
                 from mt_repeat_plan import preview_repeat
                 result = preview_repeat(self.library_root, knowledge_index(self.library_root), payload)
+            elif route == '/api/construction/external/context':
+                from mt_edit_plan import external_context_payload
+                result = external_context_payload(self.library_root, knowledge_index(self.library_root), payload)
+            elif route == '/api/construction/external/check':
+                from mt_edit_plan import preview_external_edit
+                result = preview_external_edit(self.library_root, knowledge_index(self.library_root), payload)
             elif route == '/api/profile-replacement/preview':
                 result = preview_profile_replacement(self.library_root, knowledge_index(self.library_root), payload)
             elif route == '/api/knowledge/index':

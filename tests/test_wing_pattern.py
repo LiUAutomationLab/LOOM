@@ -30,7 +30,7 @@ class NoModel:
         return self
 
     def invoke(self, messages):
-        raise AssertionError('The construction route must not call a language model')
+        raise AssertionError('Library tools must not call a language model')
 
 
 class WingPatternTests(unittest.TestCase):
@@ -79,9 +79,10 @@ class WingPatternTests(unittest.TestCase):
         self.assertIn('Nothing has been built or saved yet', answer['reply'])
         self.assertEqual(self.hashes(), before)
 
-    def test_a_configured_model_is_not_called_for_the_construction_reply(self):
+    def test_library_tools_choice_never_calls_a_configured_model(self):
+        # Choosing "Library tools" in the chat sends an empty model name.
         chat = ChatService(self.root, index=self.index, model_factory=NoModel)
-        self.plan(chat=chat)
+        self.plan(chat=chat, model='')
 
     def test_preview_equals_the_ribs_written_by_hand(self):
         before = self.hashes()

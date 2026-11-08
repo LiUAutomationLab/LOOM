@@ -218,7 +218,9 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
 
   <p><span class="tag predict">Predict</span>Which intent will the wording select, and which tools will run?</p>
 <p><span class="prompt">Build a left wing solid using WingSkin.</span></p>
+  <p>Keep <b class="ui">Library tools (no model)</b> selected in the <b class="ui">Ollama model</b> list for this step.</p>
 <figure class="chat"><img src="img/t4w_request.png" alt="Answer: I can compose WingTutorial.WingSkin with Geometry.Solids.ClosedSurfaceSolid using their declared Surface ports. Agent activity: 0 model calls, inspect_model and plan_construction." loading="lazy"><figcaption>A plan, not an edit: 0 model calls, two tools.</figcaption></figure>
+<div class="model-box"><strong>If you select a model</strong><p>With a model selected, the same rule still runs <code>inspect_model</code> and <code>plan_construction</code> first, but then the model reads their evidence and may propose a complete edit itself, which LOOM checks. Tutorial 6 compares the two ways.</p></div>
   <p>The word <em>build</em> routes to construction; the supervisor requests <code>inspect_model</code> and <code>plan_construction</code> (shown as <em>Construction check</em>). Everything in the plan comes from indexed facts:</p>
 <div class="tablewrap"><table>
   <thead><tr><th>The plan needs</th><th>Where the agent found it</th></tr></thead>
@@ -298,7 +300,7 @@ wingVolume.surfaces = [skin.upperSkin, skin.lowerSkin, skin.rootCap, skin.tipCap
   <li><a href="../03-solid-by-hand/index.html">3 Skin, caps and a solid, by hand</a> · A configurable WingSkin component and a solid sewn by hand; what the KG knows and what only geometry can prove.</li>
   <li><strong>4 Let the assistant build it</strong> · One sentence instead of hand-written MT: a construction plan from KG facts, a verified preview, your approval.</li>
   <li><a href="../05-ribs-automation/index.html">5 Ribs: reuse and automation</a> · The agent reads a pattern from the KG and writes the next ribs exactly as you would, and proves it.</li>
-  <li>6 With a language model (in preparation) · Open-ended requests: model-selected tools, model calls, rounds and the limits that stop a turn.</li>
+  <li><a href="../06-model-sizes/index.html">6 One request, three planners</a> · Library tools, qwen3:8b, qwen3.8 and an external model on the same requests: who plans, who repairs, and what LOOM checks.</li>
 </ul>
 </section>
 </main>

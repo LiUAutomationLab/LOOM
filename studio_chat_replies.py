@@ -214,6 +214,17 @@ def format_observations(observations):
                     f'{missing_text} Points at selected line endpoints are already accounted for. Review the '
                     'suggested members before choosing the loop.' + caution)
     for item in reversed(observations):
+        if item['skill'] == 'propose_edit':
+            result = item['result']
+            if not result.get('verified'):
+                return ('The last proposed edit did not pass LOOM\'s check: ' + str(result.get('error')) +
+                        ' No MT file was changed.')
+            check = result['verification']
+            return (f"{result.get('explanation') or 'A proposed edit'} LOOM compiled, evaluated and indexed it: "
+                    f"{len(check['added'])} new, {len(check['changed'])} changed, {len(check['removed'])} removed and "
+                    f"{len(check['unchanged'])} unchanged results. Review it below and add it to the MT draft "
+                    'if it is what you want. Nothing has been saved.')
+    for item in reversed(observations):
         if item['skill'] == 'clarify_geometry' and 'error' not in item['result']:
             return _clarification_reply(item['result'])
     for item in reversed(observations):

@@ -5,8 +5,8 @@
   "start": null,
   "end": null,
   "first_line": 429,
-  "last_line": 485,
-  "sha256": "02d2e284807dafe288b3ce037a06d76bc337a1d76efb1812824ffde2c301a49e"
+  "last_line": 490,
+  "sha256": "92ad12e0fba40bd1d4d6c559298f5b4e2fbf393aa32db5e4179ce868347d30af"
  },
  {
   "file": "studio_chat.py",
@@ -49,26 +49,26 @@
   "qual": "AgentState",
   "start": null,
   "end": null,
-  "first_line": 64,
-  "last_line": 70,
+  "first_line": 77,
+  "last_line": 83,
   "sha256": "99a1e8add680d196b74d084c8f0d0798bf8e890f2568c008a3899752a36f507b"
  },
  {
   "file": "studio_chat_agent.py",
   "qual": null,
-  "start": "MAX_ROUNDS = 4",
+  "start": "MAX_ROUNDS = 8",
   "end": "}",
-  "first_line": 51,
-  "last_line": 61,
-  "sha256": "5e0381d7698a0fa583106ade550deae0eebc62d4477895847a218c639567bd37"
+  "first_line": 64,
+  "last_line": 74,
+  "sha256": "39b040f484e18c89ff1708251b48057fbf634a2237a483cf1bc51910d1615031"
  },
  {
   "file": "studio_chat_agent.py",
   "qual": "detect_intent",
   "start": null,
   "end": null,
-  "first_line": 80,
-  "last_line": 99,
+  "first_line": 93,
+  "last_line": 112,
   "sha256": "273c0825b1f66a8cc393c82a04b45127fb026f74a20de60f37e61dc278a24fdb"
  },
  {
@@ -76,8 +76,8 @@
   "qual": null,
   "start": "    def __init__(self, context, question, history, action",
   "end": "self.initial_messages = self._messages(history)",
-  "first_line": 105,
-  "last_line": 118,
+  "first_line": 118,
+  "last_line": 131,
   "sha256": "ab817bcd930e55bda048bc6bd612f5e568a81857b78580765fab68698e0e9af1"
  },
  {
@@ -85,17 +85,17 @@
   "qual": "_messages",
   "start": null,
   "end": null,
-  "first_line": 133,
-  "last_line": 142,
-  "sha256": "44b5ec2fb2eb4f864b270802a77ed57e03b46371ee81e28a38fb05540f2a06ca"
+  "first_line": 146,
+  "last_line": 160,
+  "sha256": "452fc62c807c2ef6994aec000194f962edfed02ac75a8e72f6c67bdb0d25d56d"
  },
  {
   "file": "studio_chat_agent.py",
   "qual": "_initial_calls",
   "start": null,
   "end": null,
-  "first_line": 144,
-  "last_line": 165,
+  "first_line": 162,
+  "last_line": 183,
   "sha256": "4d181a5d397445e57c79184ccf47c279901e4a103264950bd45599f3198e2c9d"
  },
  {
@@ -103,36 +103,36 @@
   "qual": "_supervisor",
   "start": null,
   "end": null,
-  "first_line": 190,
-  "last_line": 245,
-  "sha256": "b8b2d7fe2759b382509b6ce821821df8e5cb069683f571401b50202c49838520"
+  "first_line": 208,
+  "last_line": 267,
+  "sha256": "aef8dcf7f8f374c32238cd59fd2ffb40e74a23e3f1f218eb56ddb2275909b6a8"
  },
  {
   "file": "studio_chat_agent.py",
   "qual": "skills",
   "start": null,
   "end": null,
-  "first_line": 247,
-  "last_line": 274,
-  "sha256": "bad4dda656db58252ff9c46e1dbeb5176b55634044c6c01e8c1d623fd85c4d16"
+  "first_line": 269,
+  "last_line": 297,
+  "sha256": "ad538da7472b44874e93d41899c93c325a8c1783b5a105ae8ac3e24d01d5b6a3"
  },
  {
   "file": "studio_chat_agent.py",
   "qual": "run",
   "start": null,
   "end": null,
-  "first_line": 276,
-  "last_line": 301,
-  "sha256": "d8a208231d52f067300b2dee22f05683aaca406a0e32135241355543f86079ab"
+  "first_line": 299,
+  "last_line": 324,
+  "sha256": "7f3fb8df0f7d0127afd2881567ebca881280f109f6078413758f7e948d4236b3"
  },
  {
   "file": "studio_chat_skills.py",
   "qual": "execute",
   "start": null,
   "end": null,
-  "first_line": 109,
-  "last_line": 147,
-  "sha256": "ad764db849a063804d4e163e8ea2e736a274c921580436c7b3c70856df000468"
+  "first_line": 134,
+  "last_line": 176,
+  "sha256": "aaa0feb8c153e8c68df4548481be92d13efc439e44adccef68a62ef78a035973"
  },
  {
   "file": "studio_chat_activity.py",
@@ -140,8 +140,8 @@
   "start": null,
   "end": null,
   "first_line": 5,
-  "last_line": 14,
-  "sha256": "190b7f6ae33e639aa28e10f95ee37a778c70f12dc0abb58dad07538f089db68f"
+  "last_line": 17,
+  "sha256": "60ed83f9dd5c7c355d0afb448a158bf4bc07e1e698faaafb3a95b30463775463"
  },
  {
   "file": "studio_chat_construction.py",
@@ -187,5 +187,32 @@
   "first_line": 165,
   "last_line": 241,
   "sha256": "cbbb5b296c67a3efd931d3eb157085e71f894226d6862b7b92e1290c2a478260"
+ },
+ {
+  "file": "mt_edit_plan.py",
+  "qual": "class_contract",
+  "start": null,
+  "end": null,
+  "first_line": 111,
+  "last_line": 148,
+  "sha256": "6a3def70edc8694f1d0f1cb7b21b6378f733b92d5585ef9232b924d79f525cea"
+ },
+ {
+  "file": "mt_edit_plan.py",
+  "qual": "verify_edit",
+  "start": null,
+  "end": null,
+  "first_line": 340,
+  "last_line": 394,
+  "sha256": "db0d19b5cd7ef69c37277c6ac31bdf32fa1603b38484243b612d0d154e7d59af"
+ },
+ {
+  "file": "mt_edit_plan.py",
+  "qual": "preview_external_edit",
+  "start": null,
+  "end": null,
+  "first_line": 485,
+  "last_line": 499,
+  "sha256": "70838eab431cd3305971b9f76ec34dd44e471cfe374352eecf6faaaab8c1b412"
  }
 ]

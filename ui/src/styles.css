@@ -1483,3 +1483,18 @@ input[readonly] { color: #6c787d; background: #f3f5f5; }
 .three-output-visibility input { flex: 0 0 auto; width: 14px; height: 14px; }
 
 .three-fit-view { position:absolute; top:10px; left:10px; display:flex; align-items:center; gap:5px; z-index:2; padding:5px 9px; background:#fff; border:1px solid #cbd5d1; border-radius:4px; color:#245e4e; }
+
+/* Model-proposed edits and the external-model copy-and-paste route. */
+.chat-edit.failed { border-color: #e2b4a8; background: #fdf6f3; }
+.chat-edit > p { margin: 0; }
+.chat-external { margin-top: 8px; padding: 8px 10px; border: 1px solid #d4dfdc; border-radius: 8px; background: #fbfdfc; font-size: 12px; }
+.chat-external > summary { cursor: pointer; font-weight: 600; color: #35484c; }
+.chat-external[open] { display: grid; gap: 8px; }
+.chat-external .field { display: grid; gap: 4px; }
+.chat-external textarea { width: 100%; min-height: 64px; resize: vertical; font: inherit; box-sizing: border-box; }
+.chat-external .chat-external-prompt { min-height: 160px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; }
+.chat-external > .button { justify-self: start; }
+.chat-edit { display: grid; gap: 6px; font-size: 12px; }
+.chat-edit p { margin: 0; }
+.chat-edit details pre { max-height: 230px; margin: 4px 0 0; padding: 9px; overflow: auto; background: #f4f8f7; font-size: 10px; }
+.chat-edit > .button { justify-self: start; }

@@ -182,6 +182,9 @@ class WingChatCompositionTests(unittest.TestCase):
 
             def invoke(self, messages):
                 self.calls += 1
+                if self.calls > 1:
+                    # The model now reads the deterministic evidence and writes the reply.
+                    return AIMessage(content='The composition plan is attached below.')
                 return AIMessage(content='', tool_calls=[{'name': 'plan_construction',
                     'args': {'request': REQUEST}, 'id': 'compose'}])
 
@@ -190,7 +193,7 @@ class WingChatCompositionTests(unittest.TestCase):
         before = self.hashes()
         answer = chat.send({**self.payload, 'message': 'Could you help with my wing?'})
         self.assertEqual(answer['mode'], 'model')
-        self.assertEqual(model.calls, 1)
+        self.assertEqual(model.calls, 2)
         self.assertIn('composition', answer['observations'][-1]['result'])
         self.assertEqual(self.hashes(), before)
 

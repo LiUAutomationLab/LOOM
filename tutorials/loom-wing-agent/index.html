@@ -162,7 +162,7 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
     <tr><td><a href="03-solid-by-hand/index.html">3 Skin, caps and a solid, by hand</a></td><td>A configurable WingSkin component and a solid sewn by hand; what the KG knows and what only geometry can prove.</td><td>60–75 min</td></tr>
     <tr><td><a href="04-assistant-builds/index.html">4 Let the assistant build it</a></td><td>One sentence instead of hand-written MT: a construction plan from KG facts, a verified preview, your approval.</td><td>60 min</td></tr>
     <tr><td><a href="05-ribs-automation/index.html">5 Ribs: reuse and automation</a></td><td>The agent reads a pattern from the KG and writes the next ribs exactly as you would, and proves it.</td><td>75 min</td></tr>
-    <tr><td>6 With a language model <em>(in preparation)</em></td><td>Open-ended requests: model-selected tools, model calls, rounds and the limits that stop a turn.</td><td></td></tr>
+    <tr><td><a href="06-model-sizes/index.html">6 One request, three planners</a></td><td>Library tools, qwen3:8b, qwen3.8 and an external model on the same requests: who plans, who repairs, and what LOOM checks.</td><td>75–90 min</td></tr>
   </tbody>
 </table></div>
   <p>The <a href="reference/index.html">agent reference</a> walks through the real code, line by line, for students who want to see how each behaviour is implemented.</p>
@@ -180,7 +180,7 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
 </table></div>
 <ul class="plain">
   <li>The MT the assistant writes is <strong>byte-for-byte identical</strong> to the hand-written file; the solids have the same volumes.</li>
-  <li><strong>0 model calls</strong>: both are decided by rules and computed from KG facts. A test uses a model that fails if it is ever called.</li>
+  <li><strong>0 model calls</strong> with <em>Library tools</em> selected: both are decided by rules and computed from KG facts. A test checks that this choice never calls a model.</li>
   <li>The new ribs are <code>-0.6 * halfSpan</code>, not a fixed length: the assistant continues your configuration logic, so the ribs follow the span.</li>
   <li>Nothing is written before you approve; existing results are checked to be unchanged; stale or invalid proposals are refused.</li>
   <li>The checks run as automated tests in the repository: <code>tests/test_wing_pattern.py</code> and <code>tests/test_wing_chat_composition.py</code>.</li>
@@ -204,7 +204,7 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
 <section id="setup">
   <h2>With or without a language model</h2>
 
-  <p>Everything works without a language model: the supervisor then routes by rules and answers from tool evidence. The chat header shows <strong>Library tools</strong>. If your teacher configured a model, the header shows its name, and some turns call it. The tutorials mark where that changes what you see:</p>
+  <p>The <b class="ui">Ollama model</b> list at the top of Chat chooses who plans: <b class="ui">Library tools (no model)</b> (rules and knowledge-graph tools only) or a local model such as <code>qwen3:8b</code> or <code>qwen3.8</code>. Tutorials 0&#8211;5 are written for Library tools; tutorial 6 compares all three, plus an external model by copy and paste. The <a href="ollama/index.html">Ollama page</a> shows how to install models and why <code>qwen3.8</code> and <code>qwen3:8b</code> are very different despite their names. The tutorials mark where a model changes what you see:</p>
 <div class="model-box"><strong>If your chat shows a model name</strong><p>Boxes like this one describe the model case. The count in <strong>Agent activity · N model calls</strong> is the only reliable sign that a model was called.</p></div>
 </section>
 <section id="known">

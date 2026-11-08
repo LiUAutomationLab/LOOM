@@ -444,10 +444,15 @@ class ChatService:
             history = self.history({**payload, 'thread_id': thread_id})['turns'] if thread_id else []
 
             try:
-                config = ModelConfig.load(self.root) if self.model_factory is None else None
-                if config and 'model' in payload:
+                # An empty model choice means "Library tools": rule-based routing, no model.
+                library_tools = payload.get('model') == ''
+                config = ModelConfig.load(self.root) if self.model_factory is None and not library_tools else None
+                if config and payload.get('model'):
                     config = config.with_ollama_model(payload['model'])
-                model = self.model_factory() if self.model_factory is not None else config.create()
+                if library_tools:
+                    model = None
+                else:
+                    model = self.model_factory() if self.model_factory is not None else config.create()
                 from studio_chat_agent import StudioAgent
                 skills = StudioSkills(self.root, self.index, context)
                 agent = StudioAgent(
