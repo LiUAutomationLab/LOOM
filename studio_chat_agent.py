@@ -202,7 +202,7 @@ class StudioAgent:
             plan = next(item['result'] for item in reversed(observations)
                         if item['skill'] == 'plan_construction' and 'error' not in item['result'])
             if (len(plan['methods']) == 1 and not plan.get('group_between') and not plan.get('composition') and
-                    not plan['targets']):
+                    not plan.get('repeat') and not plan['targets']):
                 return {'messages': [*state['messages'], self._tool_message(
                     [('clarify_geometry', {'request': self.question})])], 'rounds': state['rounds'] + 1}
         if has_construction or has_clarification or has_match or match_finished or completion_finished:

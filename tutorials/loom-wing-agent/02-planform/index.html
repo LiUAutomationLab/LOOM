@@ -117,6 +117,8 @@ b.ui{font-family:var(--body);font-weight:600;font-size:.9em;border:1px solid var
 .lead-box p{margin:.2rem 0}
 figure.narrow{max-width:560px}
 figure.chat{max-width:620px}
+details.geom > summary{color:var(--muted)}
+details.geom > summary::after{content:' · optional';font-weight:400}
 .model-box{border:1px solid var(--rule);border-left:4px solid #1a6b6b;border-radius:6px;padding:.6rem 1rem;margin:.8rem 0 1rem;max-width:68ch;background:var(--sheet)}
 .model-box > strong:first-child{display:block;font-family:var(--mono);font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:#1a6b6b;margin-bottom:.2rem}
 .prompt{font-family:var(--mono);font-size:.9rem;background:var(--code-bg);border:1px solid var(--rule);border-radius:6px;padding:.45rem .8rem;display:inline-block;margin:.2rem 0 .8rem}
@@ -138,7 +140,7 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
   <ol>
     <li><a href="#intro">Before you start</a></li>
     <li class="grp">Steps</li>
-    <li><a href="#plan">1 Where does the tip go?</a></li>
+    <li><a href="#plan">1 Where the tip goes</a></li>
     <li><a href="#build">2 Two sections</a></li>
     <li><a href="#edges">3 The outline</a></li>
     <li><a href="#three">4 Three views</a></li>
@@ -163,7 +165,7 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
   </div>
   <p>In this tutorial you will:</p>
 <ul class="plain">
-  <li>work out where the tip goes with a sweep triangle, then build the planform from two instances of your class;</li>
+  <li>build the planform from two instances of your class, placed with two computed lengths;</li>
   <li>follow the root and tip through the node modeller, the KG and the agent's evidence;</li>
   <li>take one chat turn apart field by field: messages, observations, trace, rounds, reply;</li>
   <li>predict how the supervisor routes different wordings of a request;</li>
@@ -175,11 +177,10 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
   <h2><span class="ex">Build and take apart</span>Steps</h2>
 <ol class="steps">
 <li id="plan"><div>
-  <h3><span class="tag predict">Predict</span>Where does the tip go?</h3>
+  <h3><span class="tag look">Look</span>Where the tip goes</h3>
 
-  <p>The planform is the wing seen from above. Span is the full wingspan, so this left half reaches y = −span/2. Sweep is the angle between the leading edge and the Y axis. Before writing any MT, work out on paper where the tip's leading and trailing edges are for span 10 m, sweep 30°, root chord 3 m and tip chord 2 m.</p>
-<figure class="wide"><img src="img/sweep.svg" alt="Top view of the planform: root chord 3 m at y = 0, tip chord 2 m at y = −5 m, the tip leading edge set back by halfSpan · tan(sweep) = 2.887 m." loading="lazy"><figcaption>The sweep triangle: the leading edge runs halfSpan sideways and halfSpan · tan(sweep) backwards.</figcaption></figure>
-<details><summary>Show the answer</summary><p>halfSpan = 5 m. The tip leading edge is set back by 5 · tan 30° = 2.887 m, so it is at (2.887, −5); the tip trailing edge at (4.887, −5). MT has <code>sin</code> and <code>cos</code>, so the file writes tan as sin/cos.</p></details>
+  <p>The planform is the wing seen from above. Span is the full wingspan, so this left half reaches y = −span/2. Sweep is the angle between the leading edge and the Y axis, so the tip's leading edge is set back along X by halfSpan · tan(sweep). The file computes exactly these two lengths with <code>let</code> (MT has <code>sin</code> and <code>cos</code>, so tan is written as sin/cos):</p>
+<figure class="wide"><img src="img/sweep.svg" alt="Top view of the planform: root chord 3 m at y = 0, tip chord 2 m at y = −5 m, the tip leading edge set back by halfSpan · tan(sweep)." loading="lazy"><figcaption>What <code>halfSpan</code> and <code>tipSetback</code> stand for.</figcaption></figure>
 </div></li>
 
 <li id="build"><div>
@@ -219,10 +220,10 @@ trailingEdge.startPoint = root.trailingEdge;
 trailingEdge.endPoint = tip.trailingEdge;</code></pre>
   <p>Add <code>output Line leadingEdge source algorithm.leadingEdge.line;</code> and the same for <code>trailingEdge</code> to <code>methodSignature</code>, and save.</p>
 <figure class="wide"><img src="img/t2w_3d.png" alt="The planform: root and tip sections joined by a straight leading edge and a straight trailing edge." loading="lazy"><figcaption>WingPlanform: sweep 30°, taper 3 m → 2 m.</figcaption></figure>
-  <p><span class="tag check">Check</span>In <b class="ui">Configure</b> set sweep to 0°, then to 45°. At 0° the leading edge must run straight along Y. At 45° the setback equals halfSpan, 5 m: the whole tip lies behind the root trailing edge at 3 m. Undo.</p>
+  <p><span class="tag look">Look</span>In <b class="ui">Configure</b> set sweep to 0°, then to 45°. Watch the tip move: at 0° the leading edge runs straight along Y, at 45° the tip sits far behind the root. Both sections stay airfoils of their own chord; only <code>tipSetback</code> changed. Undo.</p>
 <div class="pair">
 <figure><img src="img/t2w_sweep0.png" alt="Planform with sweep 0: leading edge perpendicular to the root." loading="lazy"><figcaption>Sweep 0°.</figcaption></figure>
-<figure><img src="img/t2w_sweep45.png" alt="Planform with sweep 45: the tip far behind the root." loading="lazy"><figcaption>Sweep 45°: the tip starts 5 m back.</figcaption></figure>
+<figure><img src="img/t2w_sweep45.png" alt="Planform with sweep 45: the tip far behind the root." loading="lazy"><figcaption>Sweep 45°.</figcaption></figure>
 </div>
 </div></li>
 
@@ -361,7 +362,7 @@ trailingEdge.endPoint = tip.trailingEdge;</code></pre>
 <section id="check">
   <h2>Check yourself</h2>
 <ul class="plain">
-  <li>Where is the tip leading edge for span 12 m and sweep 30°?</li>
+  <li>Which two <code>let</code> values place the tip, and which inputs do they depend on?</li>
   <li>Why does <code>inspect_model</code> on WingPlanform not show the splines of the sections?</li>
   <li>Name the six state fields and say which ones a tool changes.</li>
   <li>Which wording of a request makes the supervisor run the method finder without a model?</li>
@@ -371,23 +372,27 @@ trailingEdge.endPoint = tip.trailingEdge;</code></pre>
 <section id="checkpoint">
   <h2>Checkpoint</h2>
 
-  <p>The folder <code>checkpoint/WingTutorial</code> next to this page holds the project exactly as it should be now: <code>AirfoilSection.mt</code> and <code>WingPlanform.mt</code>. Compare your files with it. To catch up or start the next tutorial fresh:</p>
+  <p>The project exactly as it should be at the end of this tutorial is in your LOOM folder, at</p>
+  <p><code>tutorials/loom-wing-agent/02-planform/checkpoint/WingTutorial</code></p>
+  <p>It holds <code>AirfoilSection.mt</code> and <code>WingPlanform.mt</code>. Read them here: <a href="checkpoint/WingTutorial/AirfoilSection.mt"><code>AirfoilSection.mt</code></a>, <a href="checkpoint/WingTutorial/WingPlanform.mt"><code>WingPlanform.mt</code></a>.</p>
+  <p>To catch up, or to start the next tutorial fresh:</p>
 <ul class="plain">
-  <li>Open any other model in LOOM, so the file is not open.</li>
-  <li>Copy <code>checkpoint/WingTutorial</code> into <code>model_library/User Library/</code> of your LOOM folder and replace the existing files.</li>
+  <li>In LOOM, open any other model, so none of your files is open.</li>
+  <li>In Windows Explorer, copy that folder into <code>model_library/User Library/</code> of your LOOM folder and replace the existing files.</li>
   <li>Refresh the browser page (F5).</li>
 </ul>
 </section>
 <section id="where">
   <h2>Where this fits</h2>
-<p>This is tutorial 2 of the LOOM wing series. Before it: <a href="../01-airfoil/index.html">An airfoil, and what the knowledge graph learns</a>. The annotated <a href="../reference/index.html">agent reference</a> explains the code behind every step. <a href="../index.html">Series overview</a>.</p>
+<p>This is tutorial 2 of the LOOM wing series. Before it: <a href="../01-airfoil/index.html">An airfoil, and what the knowledge graph learns</a>. Next: <a href="../03-solid-by-hand/index.html">Skin, caps and a solid, by hand</a>. The annotated <a href="../reference/index.html">agent reference</a> explains the code behind every step. <a href="../index.html">Series overview</a>.</p>
 <ul class="plain">
   <li><a href="../00-tour/index.html">0 A wing, and the assistant that reads it</a> · The finished wing in 3D, its knowledge graph, and your first chat turns taken apart.</li>
   <li><a href="../01-airfoil/index.html">1 An airfoil, and what the knowledge graph learns</a> · Build a section from points and splines; find every line again as KG facts; discover a library method.</li>
   <li><strong>2 A planform, and one chat turn taken apart</strong> · Root, tip, sweep and taper; the LangGraph state, routing by wording, snapshots and history.</li>
-  <li>3 Skin, caps and a solid, by hand (in preparation) · Ruled skins, caps and ClosedSurfaceSolid written by you; the volume checked by hand; what the KG can and cannot prove.</li>
-  <li>4 Let the assistant build it (in preparation) · A construction request, tool calls, preview, native checks, apply and save; chat history versus the durable MT file.</li>
-  <li>5 With a language model (in preparation) · Model-selected tools, model calls, rounds and the limits that stop a turn.</li>
+  <li><a href="../03-solid-by-hand/index.html">3 Skin, caps and a solid, by hand</a> · A configurable WingSkin component and a solid sewn by hand; what the KG knows and what only geometry can prove.</li>
+  <li><a href="../04-assistant-builds/index.html">4 Let the assistant build it</a> · One sentence instead of hand-written MT: a construction plan from KG facts, a verified preview, your approval.</li>
+  <li><a href="../05-ribs-automation/index.html">5 Ribs: reuse and automation</a> · The agent reads a pattern from the KG and writes the next ribs exactly as you would, and proves it.</li>
+  <li>6 With a language model (in preparation) · Open-ended requests: model-selected tools, model calls, rounds and the limits that stop a turn.</li>
 </ul>
 </section>
 </main>

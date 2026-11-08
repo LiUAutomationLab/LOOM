@@ -117,6 +117,8 @@ b.ui{font-family:var(--body);font-weight:600;font-size:.9em;border:1px solid var
 .lead-box p{margin:.2rem 0}
 figure.narrow{max-width:560px}
 figure.chat{max-width:620px}
+details.geom > summary{color:var(--muted)}
+details.geom > summary::after{content:' · optional';font-weight:400}
 .model-box{border:1px solid var(--rule);border-left:4px solid #1a6b6b;border-radius:6px;padding:.6rem 1rem;margin:.8rem 0 1rem;max-width:68ch;background:var(--sheet)}
 .model-box > strong:first-child{display:block;font-family:var(--mono);font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:#1a6b6b;margin-bottom:.2rem}
 .prompt{font-family:var(--mono);font-size:.9rem;background:var(--code-bg);border:1px solid var(--rule);border-radius:6px;padding:.45rem .8rem;display:inline-block;margin:.2rem 0 .8rem}
@@ -137,6 +139,7 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
 <nav class="toc" aria-label="Contents">
   <ol>
     <li><a href="#series">The series</a></li>
+    <li><a href="#proof">Automation proof</a></li>
     <li><a href="#map">Two paths</a></li>
     <li><a href="#how">How they work</a></li>
     <li><a href="#setup">Model or not</a></li>
@@ -148,6 +151,7 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
 <section id="series">
   <h2 style="border-top:0;margin-top:0">The series</h2>
 
+  <p>The course is about product parameterization, configuration and automation with MT; the <a href="https://claude.ai/artifact/7qhWEsuRkxWjWubh8wnob3" target="_top">fuselage series</a> teaches that. This series adds the tools that support that work: the knowledge graph, which knows every parameter, binding and class in your project, and the assistant, which finds methods and explains connections from those facts.</p>
   <p>You build a wing in LOOM, and at every step you also open up the assistant: what the knowledge graph knows about your MT, which rule or model decided what to do, which tool ran, what evidence came back, and what actually changes your model.</p>
 <div class="tablewrap"><table>
   <thead><tr><th>Tutorial</th><th>You build and investigate</th><th>Time</th></tr></thead>
@@ -155,12 +159,32 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
     <tr><td><a href="00-tour/index.html">0 A wing, and the assistant that reads it</a></td><td>The finished wing in 3D, its knowledge graph, and your first chat turns taken apart.</td><td>45–60 min</td></tr>
     <tr><td><a href="01-airfoil/index.html">1 An airfoil, and what the knowledge graph learns</a></td><td>Build a section from points and splines; find every line again as KG facts; discover a library method.</td><td>75 min</td></tr>
     <tr><td><a href="02-planform/index.html">2 A planform, and one chat turn taken apart</a></td><td>Root, tip, sweep and taper; the LangGraph state, routing by wording, snapshots and history.</td><td>75–90 min</td></tr>
-    <tr><td>3 Skin, caps and a solid, by hand <em>(in preparation)</em></td><td>Ruled skins, caps and ClosedSurfaceSolid written by you; the volume checked by hand; what the KG can and cannot prove.</td><td></td></tr>
-    <tr><td>4 Let the assistant build it <em>(in preparation)</em></td><td>A construction request, tool calls, preview, native checks, apply and save; chat history versus the durable MT file.</td><td></td></tr>
-    <tr><td>5 With a language model <em>(in preparation)</em></td><td>Model-selected tools, model calls, rounds and the limits that stop a turn.</td><td></td></tr>
+    <tr><td><a href="03-solid-by-hand/index.html">3 Skin, caps and a solid, by hand</a></td><td>A configurable WingSkin component and a solid sewn by hand; what the KG knows and what only geometry can prove.</td><td>60–75 min</td></tr>
+    <tr><td><a href="04-assistant-builds/index.html">4 Let the assistant build it</a></td><td>One sentence instead of hand-written MT: a construction plan from KG facts, a verified preview, your approval.</td><td>60 min</td></tr>
+    <tr><td><a href="05-ribs-automation/index.html">5 Ribs: reuse and automation</a></td><td>The agent reads a pattern from the KG and writes the next ribs exactly as you would, and proves it.</td><td>75 min</td></tr>
+    <tr><td>6 With a language model <em>(in preparation)</em></td><td>Open-ended requests: model-selected tools, model calls, rounds and the limits that stop a turn.</td><td></td></tr>
   </tbody>
 </table></div>
   <p>The <a href="reference/index.html">agent reference</a> walks through the real code, line by line, for students who want to see how each behaviour is implemented.</p>
+</section>
+<section id="proof">
+  <h2>What the assistant automates, and the proof</h2>
+
+  <p>Tutorials 4 and 5 replace hand-written MT with one sentence. Both work the same way: LangGraph routes the request by rule to the <em>Construction check</em>; the check reads facts from the knowledge graph (class contracts, instances, the exact bindings you wrote); plain code turns those facts into an MT draft; a preview compiles, evaluates and indexes it; you approve and save.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Manual task</th><th>By hand</th><th>With the assistant</th><th>Shown in</th></tr></thead>
+  <tbody>
+    <tr><td>Sew skin and caps into a solid</td><td>look up the solid class, its inputs, the four outputs; write a module and a list</td><td>one sentence, one preview, one click</td><td><a href="04-assistant-builds/index.html">4</a></td></tr>
+    <tr><td>Place two more ribs</td><td>18 lines of copied bindings and a list edit</td><td>one sentence, one preview, one click</td><td><a href="05-ribs-automation/index.html">5</a></td></tr>
+  </tbody>
+</table></div>
+<ul class="plain">
+  <li>The MT the assistant writes is <strong>byte-for-byte identical</strong> to the hand-written file; the solids have the same volumes.</li>
+  <li><strong>0 model calls</strong>: both are decided by rules and computed from KG facts. A test uses a model that fails if it is ever called.</li>
+  <li>The new ribs are <code>-0.6 * halfSpan</code>, not a fixed length: the assistant continues your configuration logic, so the ribs follow the span.</li>
+  <li>Nothing is written before you approve; existing results are checked to be unchanged; stale or invalid proposals are refused.</li>
+  <li>The checks run as automated tests in the repository: <code>tests/test_wing_pattern.py</code> and <code>tests/test_wing_chat_composition.py</code>.</li>
+</ul>
 </section>
 <section id="map">
   <h2>One MT file, two paths</h2>

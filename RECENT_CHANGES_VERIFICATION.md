@@ -54,3 +54,34 @@ requires the real center/plane mismatch to be rejected.
 - The complete historical regression suite and live external LLM quality were
   not revalidated in this push. See `STUDENT_RELEASE_VERIFICATION.md` for the
   earlier complete-suite result and its known limitations.
+
+## Experimental branch update — 2026-11-08
+
+Branch: `TMKU01-Experiment-Branch`, following `a81d6c3`.
+
+This update adds the KG-backed repeated-instance plan/preview workflow and its
+chat evidence UI, WingTour, wing-agent lessons 3–5 and their checkpoints/images,
+and the revised fuselage/wing teaching material. Modelling intent remains MT
+source. Repeat planning is read-only, previews compile and evaluate a proposed
+MT draft, and applying a draft and saving it remain separate user actions.
+
+- Six `tests.test_wing_pattern` checks passed: deterministic routing with no
+  model invocation, indexed input bindings, the exact hand-written MT result,
+  native rib geometry, unchanged existing results, and rejection of stale or
+  invalid proposals.
+- All 22 checks in `tests.test_release_version`, `tests.test_ollama_models`,
+  and `tests.test_model_connection` passed on rerun outside the sandbox. Their
+  first run was blocked by temporary-folder and localhost restrictions. The
+  model tests use controlled mock services; this does not prove live LLM quality.
+- Seven frontend unit checks passed in `test-agent-activity.mjs` and
+  `test-body-popout-layout.mjs`. The separate browser clarification script was
+  blocked from its expected localhost server on port 3048 and is not counted
+  as passing browser coverage.
+- Production UI build and the annotated agent source-reference check passed.
+- Local links/assets resolved across all 17 HTML pages in `loom-fuselage` and
+  `loom-wing-agent`.
+- LOOM was restarted on `http://127.0.0.1:3031/`. Both the application and
+  `/api/version` returned HTTP 200; the served HTML references the rebuilt UI.
+
+This is an ordinary branch commit, not a new release tag. The declared version
+remains `0.2.0-experiment.2`; the application reports the current Git commit.

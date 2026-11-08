@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Check, Code2, Crosshair, GitBranch, MessageSquare, Network, Plus, RotateCcw, Settings2, X } from 'lucide-react';
 import { api } from './model.js';
 import SolidCompositionEvidence from './SolidCompositionEvidence.jsx';
+import RepeatEvidence from './RepeatEvidence.jsx';
 import AgentActivity from './AgentActivity.jsx';
 
 function GroupBetweenEvidence({ result, payload, stale, onInsertDraft }) {
@@ -182,6 +183,8 @@ function Evidence({ observation, question, selectedSymbols, geometryItems, onRem
     </li>)}</ul>
     {method.runtime_requirements.map((requirement, index) => <p key={index}>{requirement.display_name}</p>)}
   </details>)}<p className="chat-hint">{result.limitation}{result.truncated ? ' Results are limited; narrow the requested type for further review.' : ''}</p></div>;
+  if (skill === 'plan_construction' && result.repeat) return <RepeatEvidence
+    repeat={result.repeat} payload={payload} stale={stale} onInsertDraft={onInsertDraft} />;
   if (skill === 'plan_construction' && result.composition) return <SolidCompositionEvidence
     composition={result.composition} payload={payload} stale={stale} onInsertDraft={onInsertDraft} saveReceipt={saveReceipt} />;
   if (skill === 'plan_construction') return result.group_between

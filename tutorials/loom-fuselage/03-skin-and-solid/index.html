@@ -115,13 +115,17 @@ b.ui{font-family:var(--body);font-weight:600;font-size:.9em;border:1px solid var
 .lead-box{background:var(--inside);border:1px solid var(--rule);border-radius:6px;padding:.9rem 1.1rem;margin:0 0 1.2rem;max-width:68ch}
 .lead-box p{margin:.2rem 0}
 figure.narrow{max-width:520px}
+.focus{border:1px solid var(--rule);border-left:4px solid var(--steel);border-radius:6px;padding:.7rem 1.1rem .3rem;margin:0 0 1.2rem;max-width:68ch;background:var(--sheet)}
+.focus > strong:first-child{display:block;font-family:var(--mono);font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:var(--steel);margin-bottom:.3rem}
+details.geom > summary{color:var(--muted)}
+details.geom > summary::after{content:' · optional';font-weight:400}
 </style>
 </head>
 <body>
 <header class="masthead">
   <div class="eyebrow">LOOM fuselage tutorial 3 of 6</div>
   <h1>Skin, caps and a solid</h1>
-  <p class="lede">You join the four sections with ruled faces, close the ends and sew everything into one solid, then measure it, check it by hand and break it on purpose.</p>
+  <p class="lede">You join the four sections with ruled faces, close the ends and sew everything into one solid, then read the result in the Inspector and break it on purpose.</p>
 </header>
 
 <div class="wrap">
@@ -132,10 +136,9 @@ figure.narrow{max-width:520px}
     <li><a href="#skin">1 The skin</a></li>
     <li><a href="#caps">2 Two caps</a></li>
     <li><a href="#solid">3 Sew one solid</a></li>
-    <li><a href="#measure">4 Measure and check</a></li>
-    <li><a href="#predict">5 Predict, then check</a></li>
-    <li><a href="#break">6 Faces that do not close</a></li>
-    <li><a href="#panels">7 Structure and Product</a></li>
+    <li><a href="#measure">4 Read the result</a></li>
+    <li><a href="#break">5 Faces that do not close</a></li>
+    <li><a href="#panels">6 Structure and Product</a></li>
     <li class="grp">After the tutorial</li>
     <li><a href="#more">Going deeper</a></li>
     <li><a href="#checkpoint">Checkpoint</a></li>
@@ -147,7 +150,11 @@ figure.narrow{max-width:520px}
 <main>
 <section id="intro">
   <h2 style="border-top:0;margin-top:0">Before you start</h2>
-
+<div class="focus"><strong>Configuration focus</strong><ul class="plain">
+  <li><strong>Deliverables:</strong> the outputs in <code>methodSignature</code> decide what a configured product delivers to the 3D view and to other models.</li>
+  <li><strong>Design for reuse:</strong> you choose to output the section lists, because the frames configured later will need them.</li>
+  <li>Visibility choices are part of the MT text, so they travel with the model.</li>
+</ul></div>
   <div class="lead-box">
     <p><strong>Time:</strong> 75–90 minutes.</p>
     <p><strong>You start from:</strong> your <code>MyFuselage.mt</code> with four sections (tutorial 2), or <code>../02-sections-from-lists/checkpoint</code>.</p>
@@ -157,10 +164,10 @@ figure.narrow{max-width:520px}
   <li>join neighbouring sections with ruled faces: the skin;</li>
   <li>close the nose and the tail with flat caps;</li>
   <li>sew the eight faces into one solid and measure it;</li>
-  <li>check the volume by hand, and predict how it reacts to the parameters;</li>
+  <li>see why something you built does not appear in 3D, and how outputs decide what is shown;</li>
   <li>learn what LOOM refuses when faces do not close, and why that is useful.</li>
 </ul>
-  <p>Every tutorial uses the same markers: <span class="tag look">Look</span> explore something that exists, <span class="tag build">Build</span> add to your own files, <span class="tag predict">Predict</span> decide what will happen before LOOM shows you, <span class="tag break">Break it</span> make a mistake on purpose and read LOOM's answer, <span class="tag check">Check</span> compare with a number or picture.</p>
+  <p>Every tutorial uses the same markers: <span class="tag look">Look</span> explore something that exists, <span class="tag build">Build</span> add to your own files, <span class="tag break">Break it</span> make a mistake on purpose and read LOOM's answer, <span class="tag check">Check</span> confirm in LOOM that your result is right.</p>
 </section>
 <section id="build">
   <h2><span class="ex">Steps</span>From sections to a solid</h2>
@@ -181,15 +188,19 @@ for each i in range(3) {
   append top.surface to skin;
   append bottom.surface to skin;
 }</code></pre>
-  <p><code>Geometry.Surfaces.RuledSplineSurface</code> makes a face of straight lines: for every point along the first curve, a line to the matching point on the second. Both curves must run the same way (all your arcs run from left to right), or the lines cross:</p>
-<figure class="wide"><img src="img/ruled.svg" alt="Two ruled surfaces between the same two arcs: on the left the rulings run side by side, on the right they cross." loading="lazy"><figcaption>Matching direction (left) and reversed direction (right).</figcaption></figure>
-  <p><span class="tag predict">Predict</span>Three segments, two faces each: how many faces are in <code>skin</code> after the loop?</p>
+  <p>The loop runs 3 times because 4 sections have 3 gaps between them. Each pass creates two <code>Geometry.Surfaces.RuledSplineSurface</code> modules and appends them to the list <code>skin</code>: the same automation pattern as the section loop.</p>
+<details class="geom"><summary>How a ruled surface is made</summary><p><code>RuledSplineSurface</code> makes a face of straight lines: for every point along the first curve, a line to the matching point on the second. Both curves must run the same way (all your arcs run from left to right), or the lines cross:</p><figure class="wide"><img src="img/ruled.svg" alt="Two ruled surfaces between the same two arcs: on the left the rulings run side by side, on the right they cross." loading="lazy"><figcaption>Matching direction (left) and reversed direction (right).</figcaption></figure></details>
+  <p><span class="tag look">Look</span>Now look at <b class="ui">3D</b>. Nothing new is there: still four circles.</p>
+<figure class="wide"><img src="img/t3_skin_hidden.png" alt="Four circles and no surfaces in the 3D view." loading="lazy"><figcaption>The skin loop runs, but nothing shows it yet.</figcaption></figure>
+  <p>This is expected. The 3D view draws only what the class <em>outputs</em>: the lines in <code>methodSignature</code> that start with <code>output</code>. Right now those are <code>uppers</code> and <code>lowers</code>, the circles. <code>skin</code> is a local list made with <code>let</code>: it exists while the algorithm runs, but nothing outside the class can see it, not even the 3D view. To make it visible, promise it as an output. Add this line to <code>methodSignature</code>, below the two list outputs:</p>
+<pre><code>output List&lt;Surface&gt; skin source algorithm.skin;</code></pre>
+<figure class="wide"><img src="img/t3_skin_open.png" alt="Six skin faces between the four circles, open at both ends." loading="lazy"><figcaption>With the output declared: six faces, open at the nose and the tail.</figcaption></figure>
 </div></li>
 
 <li id="caps"><div>
   <h3><span class="tag build">Build</span>Close the ends: two caps</h3>
 
-  <p>The skin is open at the nose and the tail. A <code>PlanarSplineFace</code> fills a closed loop of curves. Your two arcs run left to right, so to go round the loop one of them must be read backwards; the flags in <code>reversed</code> say which:</p>
+  <p>The skin is open at the nose and the tail. A <code>PlanarSplineFace</code> fills a closed loop of curves: give it the first and the last section's two arcs.</p>
 <pre><code>// Caps: both arcs run left to right, so one is read backwards to close
 // the loop. Nose and tail face opposite ways.
 module Geometry.Surfaces.PlanarSplineFace noseCap;
@@ -200,11 +211,14 @@ tailCap.boundaryCurves = [uppers[3], lowers[3]];
 tailCap.reversed = [true, false];
 append noseCap.surface to skin;
 append tailCap.surface to skin;</code></pre>
-<figure class="wide"><img src="img/cap.svg" alt="Two circles made of an upper and a lower arc with arrows showing the direction of travel." loading="lazy"><figcaption>The nose cap reads the lower arc backwards, the tail cap the upper one: the two caps face opposite ways.</figcaption></figure>
+  <p>Notice <code>uppers[0]</code> and <code>uppers[3]</code>: the caps pick the first and last entry of the lists the loop filled. Change the number of sections and these indices must change with it.</p>
+<details class="geom"><summary>Why the reversed flags</summary><p>Your two arcs both run left to right, so to go round the loop one of them must be read backwards; the flags in <code>reversed</code> say which.</p><figure class="wide"><img src="img/cap.svg" alt="Two circles made of an upper and a lower arc with arrows showing the direction of travel." loading="lazy"><figcaption>The nose cap reads the lower arc backwards, the tail cap the upper one: the two caps face opposite ways.</figcaption></figure></details>
+  <p>The caps are appended to <code>skin</code>, so they appear in 3D at once: the skin output now holds eight faces.</p>
+<figure class="wide"><img src="img/t3_skin_caps.png" alt="The skin closed at both ends by flat caps." loading="lazy"><figcaption>Six skin faces and two caps.</figcaption></figure>
 </div></li>
 
 <li id="solid"><div>
-  <h3><span class="tag build">Build</span>Sew one solid</h3>
+  <h3><span class="tag build">Build</span>Sew one solid, and tidy the outputs</h3>
 
   <p>Sew all eight faces into one solid with <code>ClosedSurfaceSolid</code>, and hide the loose faces:</p>
 <pre><code>// Sew the eight faces into one solid.
@@ -212,47 +226,31 @@ module Geometry.Solids.ClosedSurfaceSolid volume;
 volume.surfaces = skin;
 
 outputs.skin.visibility = false;</code></pre>
-  <p>Replace the two list outputs in <code>methodSignature</code> with the solid, the skin, and the three lists (the frames in tutorial 4 will need them):</p>
+  <p>Now change the outputs of the class. In <code>methodSignature</code>, <strong>delete</strong> these two lines:</p>
+<pre><code>output List&lt;SplineCurve&gt; uppers source algorithm.uppers;
+output List&lt;SplineCurve&gt; lowers source algorithm.lowers;</code></pre>
+  <p>and make the output block read:</p>
 <pre><code>output Solid solid source algorithm.volume.solid;
 output List&lt;Surface&gt; skin source algorithm.skin;
 output List&lt;Length&gt; positions source algorithm.positions;
 output List&lt;Length&gt; radii source algorithm.radii;
 output List&lt;Length&gt; heights source algorithm.heights;</code></pre>
+  <p>Why remove the arcs? Outputs are the class's public result: what the 3D view draws, and what any other file that uses <code>MyFuselage</code> can connect to. <code>uppers</code> and <code>lowers</code> were outputs only so that you could see the sections while you built them. The finished class delivers a solid; the arcs are an inside detail, still used by the skin and caps but no longer offered to anyone. The new outputs are:</p>
+<ul class="plain">
+  <li><code>solid</code>: the result.</li>
+  <li><code>skin</code>: the eight faces, kept as an output but hidden by <code>outputs.skin.visibility = false;</code> (you can tick it in the Inspector to look at it).</li>
+  <li><code>positions</code>, <code>radii</code>, <code>heights</code>: where the sections are. They draw nothing, but the frames you build in tutorial 4 need them to know where the skin is.</li>
+</ul>
 <figure class="wide"><img src="img/t3_3d.png" alt="The fuselage solid: a short nose cone, a cylinder and a longer tail cone." loading="lazy"><figcaption>Your fuselage.</figcaption></figure>
   <p><code>ClosedSurfaceSolid</code> only accepts faces that close perfectly: every edge must be shared by exactly two faces. It does not fill gaps or guess; if something is missing, it says how many edges are open.</p>
 </div></li>
 
 <li id="measure"><div>
-  <h3><span class="tag check">Check</span>Measure and check by hand</h3>
+  <h3><span class="tag check">Check</span>Read the result in the Inspector</h3>
 
-  <p>In <b class="ui">3D</b>, choose <code>solid</code> under <strong>Object</strong> and scroll down the Inspector.</p>
-<figure class="narrow"><img src="img/t3_volume.png" alt="The Inspector with the parameters and the measurements 8 faces, area 60.5873 m², volume 25.908976 m³." loading="lazy"><figcaption>Your solid: 8 faces, 25.908976 m³. The same as SimpleFuselage in tutorial 0.</figcaption></figure>
-  <p>Every cut across X is a circle, and between two sections its radius changes linearly, so each segment is a cone frustum: V = π · L · (r₀² + r₀r₁ + r₁²) / 3. With your lists from tutorial 2:</p>
-<div class="tablewrap"><table>
-  <thead><tr><th>Segment</th><th class="num">L (m)</th><th>r₀, r₁ (m)</th><th>V (m³)</th></tr></thead>
-  <tbody>
-    <tr><td>nose</td><td class="num">2.5</td><td>0.25, 1</td><td>π · 2.5 · 1.3125 / 3 = 3.4361</td></tr>
-    <tr><td>cabin</td><td class="num">5.5</td><td>1, 1</td><td>π · 5.5 = 17.2788</td></tr>
-    <tr><td>tail</td><td class="num">4</td><td>1, 0.2</td><td>π · 4 · 1.24 / 3 = 5.1941</td></tr>
-    <tr><td>total</td><td class="num"></td><td></td><td><strong>25.9090</strong></td></tr>
-  </tbody>
-</table></div>
-  <p><span class="tag look">Look</span>Tick <code>skin</code> and untick <code>solid</code> in <strong>Visible outputs</strong>: the six faces and two caps are the same shape, but open. Set it back.</p>
-<figure class="wide"><img src="img/t3_skin.png" alt="The fuselage shown as its skin faces." loading="lazy"><figcaption>The <code>skin</code> output.</figcaption></figure>
-</div></li>
-
-<li id="predict"><div>
-  <h3><span class="tag predict">Predict</span>Predict, then check</h3>
-
-  <p>For each change, write your prediction for the volume first, then set it in <b class="ui">Configure</b> and read the Inspector. Undo after each.</p>
-<div class="tablewrap"><table>
-  <thead><tr><th>Change</th><th>Your prediction</th><th>LOOM</th></tr></thead>
-  <tbody>
-    <tr><td><code>tailUpsweep</code> = 1.5 m</td><td></td><td>25.908976 m³: unchanged; every cut is still the same circle</td></tr>
-    <tr><td><code>radius</code> = 1.5 m</td><td></td><td>57.457439 m³: not 1.5² × 25.909 = 58.295, because <code>tailRadius</code> stays 0.2 m</td></tr>
-    <tr><td><code>length</code> = 14 m</td><td></td><td>only the cabin grows by 2 m: + π · 2 = + 6.2832 m³</td></tr>
-  </tbody>
-</table></div>
+  <p>In <b class="ui">3D</b>, choose <code>solid</code> under <strong>Object</strong> and scroll down the Inspector. <em>valid · sewn closed surface solid</em> and <em>8 faces</em> confirm that the eight faces closed into one solid. The numbers are the same as SimpleFuselage's in tutorial 0, because it is the same model.</p>
+<figure class="narrow"><img src="img/t3_volume.png" alt="The Inspector with the parameters and the measurements 8 faces, area 60.5873 m², volume 25.908976 m³." loading="lazy"><figcaption>Your solid, as the geometry kernel measured it.</figcaption></figure>
+  <p><span class="tag look">Look</span>Tick <code>skin</code> and untick <code>solid</code> in <strong>Visible outputs</strong>: the eight faces, open, without the solid. Set it back.</p>
 </div></li>
 
 <li id="break"><div>
@@ -286,10 +284,13 @@ output List&lt;Length&gt; heights source algorithm.heights;</code></pre>
 <section id="checkpoint">
   <h2>Checkpoint</h2>
 
-  <p>The folder <code>checkpoint/FuselageTutorial</code> next to this page holds the project exactly as it should be now: the complete <code>MyFuselage.mt</code>: four sections, skin, caps and one solid. Compare your files with it. If you fell behind, or want to start the next tutorial fresh:</p>
+  <p>The project exactly as it should be at the end of this tutorial is in your LOOM folder, at</p>
+  <p><code>tutorials/loom-fuselage/03-skin-and-solid/checkpoint/FuselageTutorial</code></p>
+  <p>It holds the complete <code>MyFuselage.mt</code>: four sections, skin, caps and one solid. Open the files here to read them: <a href="checkpoint/FuselageTutorial/MyFuselage.mt"><code>MyFuselage.mt</code></a>.</p>
+  <p>To catch up, or to start the next tutorial fresh:</p>
 <ul class="plain">
-  <li>Close the file in LOOM (open any other model).</li>
-  <li>Copy <code>checkpoint/FuselageTutorial</code> into <code>model_library/User Library/</code> of your LOOM folder and replace the existing files.</li>
+  <li>In LOOM, open any other model, so none of your files is open.</li>
+  <li>In Windows Explorer, copy the folder <code>tutorials/loom-fuselage/03-skin-and-solid/checkpoint/FuselageTutorial</code> into <code>model_library/User Library/</code> of your LOOM folder and replace the existing files.</li>
   <li>Refresh the browser page (F5). The files appear under <strong>User Library → FuselageTutorial</strong>.</li>
 </ul>
 </section>
@@ -300,10 +301,10 @@ output List&lt;Length&gt; heights source algorithm.heights;</code></pre>
   <li><a href="../00-tour/index.html">0 A tour of LOOM</a> · Explore the finished SimpleFuselage: windows, views, parameters, the library.</li>
   <li><a href="../01-first-project/index.html">1 Your first project</a> · A project, an MT file and one round section; saving, errors, the node graph.</li>
   <li><a href="../02-sections-from-lists/index.html">2 Sections from lists</a> · Four sections from three lists in a loop, checked and configurable.</li>
-  <li><strong>3 Skin, caps and a solid</strong> · Ruled skins, two caps and one sewn solid; volumes checked by hand.</li>
-  <li><a href="../04-own-classes/index.html">4 Your own classes: a frame by hand</a> · Reusable MT classes and a hollow frame built face by face.</li>
+  <li><strong>3 Skin, caps and a solid</strong> · Ruled skins, two caps and one sewn solid; what the 3D view shows and why.</li>
+  <li><a href="../04-own-classes/index.html">4 Your own classes: a frame by hand</a> · Tidy the fuselage into reusable classes; a hollow frame built face by face.</li>
   <li><a href="../05-thickened-frames/index.html">5 The practical frame, and many of them</a> · Frames as thickened skin, compared, then placed along the fuselage in a loop.</li>
-  <li><a href="../06-stringers-structure/index.html">6 Stringers and the structure</a> · Stringers along the skin, the full structure and a design study.</li>
+  <li><a href="../06-stringers-structure/index.html">6 Stringers and the structure</a> · Stringers along the skin, the full structure, and exploring the counts.</li>
 </ul>
 </section>
 </main>

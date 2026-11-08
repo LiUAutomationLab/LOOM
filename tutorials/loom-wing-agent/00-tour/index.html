@@ -117,6 +117,8 @@ b.ui{font-family:var(--body);font-weight:600;font-size:.9em;border:1px solid var
 .lead-box p{margin:.2rem 0}
 figure.narrow{max-width:560px}
 figure.chat{max-width:620px}
+details.geom > summary{color:var(--muted)}
+details.geom > summary::after{content:' · optional';font-weight:400}
 .model-box{border:1px solid var(--rule);border-left:4px solid #1a6b6b;border-radius:6px;padding:.6rem 1rem;margin:.8rem 0 1rem;max-width:68ch;background:var(--sheet)}
 .model-box > strong:first-child{display:block;font-family:var(--mono);font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:#1a6b6b;margin-bottom:.2rem}
 .prompt{font-family:var(--mono);font-size:.9rem;background:var(--code-bg);border:1px solid var(--rule);border-radius:6px;padding:.45rem .8rem;display:inline-block;margin:.2rem 0 .8rem}
@@ -159,7 +161,7 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
 
   <div class="lead-box">
     <p><strong>Time:</strong> 45–60 minutes.</p>
-    <p><strong>You start from:</strong> a working LOOM. Copy the folder <code>checkpoint/WingTour</code> next to this page into <code>model_library/User Library/</code> of your LOOM folder, then refresh the browser. Nothing is built or saved in this tutorial.</p>
+    <p><strong>You start from:</strong> a working LOOM. In Windows Explorer, copy the folder <code>tutorials/loom-wing-agent/00-tour/checkpoint/WingTour</code> from your LOOM folder into <code>model_library/User Library/</code> of your LOOM folder, then refresh the browser. Nothing is built or saved in this tutorial.</p>
   </div>
   <p>In this tutorial you will:</p>
 <ul class="plain">
@@ -180,8 +182,8 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
   <p>Open <strong>User Library → WingTour → TourWing</strong> and click <b class="ui">3D</b>. This is the left half of a wing: an airfoil section at the root (y = 0) and a smaller one at the tip (y = −5 m), joined by a skin and closed at both ends. Choose <code>wing</code> under <strong>Object</strong> in the Inspector and scroll down to the measurements.</p>
 <figure class="wide"><img src="img/t0w_3d.png" alt="A swept, tapered half wing in the 3D view." loading="lazy"><figcaption>TourWing: span 10 m (so the half reaches 5 m), sweep 30°, root chord 3 m, tip chord 2 m.</figcaption></figure>
 <figure class="narrow"><img src="img/t0w_measure.png" alt="Valid sewn closed surface solid, 4 faces, 2420 triangles, area 26.8611 m², volume 2.534653 m³." loading="lazy"><figcaption>What the geometry kernel measured: 4 faces, 26.8611 m², 2.534653 m³.</figcaption></figure>
-  <p><span class="tag predict">Predict</span>In <b class="ui">Configure</b>, sweep goes from 30° to 45°. Does the volume grow, shrink or stay the same? Try it, read the Inspector, then undo (Ctrl+Z outside a text field).</p>
-<details><summary>Show the answer</summary><p>The volume stays 2.534653 m³; the area grows to 27.1486 m². Sweeping slides every cut parallel to the root sideways along X without changing its shape (Cavalieri's principle). You will check this volume by hand in tutorial 3.</p></details>
+  <p><span class="tag look">Look</span>In <b class="ui">Configure</b>, change sweep from 30° to 45° and watch the 3D view and the measurements update. Then undo (Ctrl+Z outside a text field).</p>
+
 </div></li>
 
 <li id="map"><div>
@@ -268,7 +270,7 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
 </section>
 <section id="checkpoint">
   <h2>Files</h2>
-<p>The folder <code>checkpoint/WingTour</code> next to this page holds <code>TourWing.mt</code>. Tutorials 1–2 build the same wing yourself, in the project <code>WingTutorial</code>.</p>
+<p>The tour model is in your LOOM folder at <code>tutorials/loom-wing-agent/00-tour/checkpoint/WingTour</code>; read it here: <a href="checkpoint/WingTour/TourWing.mt"><code>TourWing.mt</code></a>. Tutorials 1–2 build the same wing yourself, in the project <code>WingTutorial</code>.</p>
 </section>
 <section id="where">
   <h2>Where this fits</h2>
@@ -277,9 +279,10 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
   <li><strong>0 A wing, and the assistant that reads it</strong> · The finished wing in 3D, its knowledge graph, and your first chat turns taken apart.</li>
   <li><a href="../01-airfoil/index.html">1 An airfoil, and what the knowledge graph learns</a> · Build a section from points and splines; find every line again as KG facts; discover a library method.</li>
   <li><a href="../02-planform/index.html">2 A planform, and one chat turn taken apart</a> · Root, tip, sweep and taper; the LangGraph state, routing by wording, snapshots and history.</li>
-  <li>3 Skin, caps and a solid, by hand (in preparation) · Ruled skins, caps and ClosedSurfaceSolid written by you; the volume checked by hand; what the KG can and cannot prove.</li>
-  <li>4 Let the assistant build it (in preparation) · A construction request, tool calls, preview, native checks, apply and save; chat history versus the durable MT file.</li>
-  <li>5 With a language model (in preparation) · Model-selected tools, model calls, rounds and the limits that stop a turn.</li>
+  <li><a href="../03-solid-by-hand/index.html">3 Skin, caps and a solid, by hand</a> · A configurable WingSkin component and a solid sewn by hand; what the KG knows and what only geometry can prove.</li>
+  <li><a href="../04-assistant-builds/index.html">4 Let the assistant build it</a> · One sentence instead of hand-written MT: a construction plan from KG facts, a verified preview, your approval.</li>
+  <li><a href="../05-ribs-automation/index.html">5 Ribs: reuse and automation</a> · The agent reads a pattern from the KG and writes the next ribs exactly as you would, and proves it.</li>
+  <li>6 With a language model (in preparation) · Open-ended requests: model-selected tools, model calls, rounds and the limits that stop a turn.</li>
 </ul>
 </section>
 </main>

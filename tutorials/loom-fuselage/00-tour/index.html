@@ -115,6 +115,10 @@ b.ui{font-family:var(--body);font-weight:600;font-size:.9em;border:1px solid var
 .lead-box{background:var(--inside);border:1px solid var(--rule);border-radius:6px;padding:.9rem 1.1rem;margin:0 0 1.2rem;max-width:68ch}
 .lead-box p{margin:.2rem 0}
 figure.narrow{max-width:520px}
+.focus{border:1px solid var(--rule);border-left:4px solid var(--steel);border-radius:6px;padding:.7rem 1.1rem .3rem;margin:0 0 1.2rem;max-width:68ch;background:var(--sheet)}
+.focus > strong:first-child{display:block;font-family:var(--mono);font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:var(--steel);margin-bottom:.3rem}
+details.geom > summary{color:var(--muted)}
+details.geom > summary::after{content:' · optional';font-weight:400}
 </style>
 </head>
 <body>
@@ -132,8 +136,8 @@ figure.narrow{max-width:520px}
     <li><a href="#start">1 Start LOOM</a></li>
     <li><a href="#screen">2 The screen</a></li>
     <li><a href="#view3d">3 The 3D view</a></li>
-    <li><a href="#configure">4 Change a parameter</a></li>
-    <li><a href="#source">5 The MT source</a></li>
+    <li><a href="#configure">4 One change, every view</a></li>
+    <li><a href="#source">5 The change is in the text</a></li>
     <li><a href="#nodes">6 The node modeller</a></li>
     <li><a href="#library">7 The Standard Library</a></li>
     <li><a href="#more">8 Pop-outs</a></li>
@@ -147,7 +151,11 @@ figure.narrow{max-width:520px}
 <main>
 <section id="intro">
   <h2 style="border-top:0;margin-top:0">Before you start</h2>
-
+<div class="focus"><strong>Configuration focus</strong><ul class="plain">
+  <li>The fuselage you open is a <strong>parameterized product</strong>: six numbers in its <code>configuration</code> block describe a whole family of fuselages.</li>
+  <li><strong>Configuring</strong> it means choosing values for those parameters within their allowed ranges, in Configure or in the 3D Inspector. LOOM writes your choice into the MT text, and every view follows.</li>
+  <li>The geometry is the result of the configuration. This series teaches you to build such configurable models yourself.</li>
+</ul></div>
   <div class="lead-box">
     <p><strong>Time:</strong> 30–45 minutes.</p>
     <p><strong>You start from:</strong> a working LOOM installation (see the repository README). Nothing to build yet: you explore a finished model.</p>
@@ -156,11 +164,11 @@ figure.narrow{max-width:520px}
 <ul class="plain">
   <li>start LOOM and find your way around its windows;</li>
   <li>open a finished fuselage and look at it in all five views;</li>
-  <li>measure a solid, change a parameter and undo it;</li>
+  <li>measure a solid, change a parameter, follow the change through every view and undo it;</li>
   <li>see how the 3D picture, the node graph and the configuration all come from one MT text;</li>
   <li>find and read a class in the Standard Library.</li>
 </ul>
-  <p>Every tutorial uses the same markers: <span class="tag look">Look</span> explore something that exists, <span class="tag build">Build</span> add to your own files, <span class="tag predict">Predict</span> decide what will happen before LOOM shows you, <span class="tag break">Break it</span> make a mistake on purpose and read LOOM's answer, <span class="tag check">Check</span> compare with a number or picture.</p>
+  <p>Every tutorial uses the same markers: <span class="tag look">Look</span> explore something that exists, <span class="tag build">Build</span> add to your own files, <span class="tag break">Break it</span> make a mistake on purpose and read LOOM's answer, <span class="tag check">Check</span> confirm in LOOM that your result is right.</p>
 </section>
 <section id="tour">
   <h2><span class="ex">Steps</span>The tour</h2>
@@ -197,29 +205,28 @@ figure.narrow{max-width:520px}
   <p>Drag with the left mouse button to turn the model, scroll to zoom, and press <b class="ui">Fit view</b> when you lose it. The three short lines at the origin are the axes: <strong>orange-red is X</strong> (along the fuselage), <strong>green is Z</strong> (up) and <strong>blue is Y</strong> (sideways).</p>
   <p>Under <strong>Visible outputs</strong> in the Inspector, tick <code>sections</code> and untick <code>solid</code>. You now see what the solid is made from: four round sections.</p>
 <figure class="wide"><img src="img/t0_sections.png" alt="Four circles of different sizes along the X axis." loading="lazy"><figcaption>The <code>sections</code> output: nose, cabin front, cabin aft and tail.</figcaption></figure>
-  <p><span class="tag check">Check</span>Set them back (<code>solid</code> on, <code>sections</code> off). Then choose <code>solid</code> under <strong>Object</strong> and scroll down the Inspector: LOOM shows what the geometry kernel measured. Write down the number of faces, the area and the volume.</p>
+  <p><span class="tag check">Check</span>Set them back (<code>solid</code> on, <code>sections</code> off). Then choose <code>solid</code> under <strong>Object</strong> and scroll down the Inspector: LOOM shows what the geometry kernel measured. This is how you read the result of any solid in LOOM.</p>
 <figure class="wide"><img src="img/t0_volume.png" alt="The inspector showing parameters and, at the bottom, 8 faces, area 60.5873 m² and volume 25.908976 m³." loading="lazy"><figcaption>Measurements of the selected solid: 8 faces, 60.5873 m², 25.908976 m³.</figcaption></figure>
   <p class="note">Ticking and unticking outputs changes the badge to <code>MODIFIED</code>: visibility is stored in the MT text too. You will not save anything in this tutorial, so it does not matter.</p>
 </div></li>
 
 <li id="configure"><div>
-  <h3><span class="tag predict">Predict</span>Change a parameter</h3>
+  <h3><span class="tag look">Look</span>One change, every view</h3>
 
-  <p>Click <b class="ui">Configure</b>. Every parameter of the model is listed with its unit, its allowed range and its current value. Find <code>tailUpsweep</code> (how high the tail section sits).</p>
-  <p><strong>Predict first:</strong> if you raise the tail from 0.6 m to 1.5 m, does the volume of the fuselage grow, shrink or stay the same?</p>
-  <p>Now type <code>1.5</code> and press Enter. Go back to <b class="ui">3D</b>, select the solid again and read the measurements.</p>
+  <p>Click <b class="ui">Configure</b>. Every parameter of the model is listed with its unit, its allowed range and its current value. Find <code>tailUpsweep</code> (how high the tail section sits), type <code>1.5</code> and press Enter.</p>
 <figure class="wide"><img src="img/t0_configure.png" alt="The Configure view with tailUpsweep set to 1.5 m and the MODIFIED badge." loading="lazy"><figcaption>Changing <code>tailUpsweep</code>. The badge says <code>MODIFIED</code>: the MT text in the editor no longer matches the saved file.</figcaption></figure>
-<details><summary>Show the answer</summary><p>The volume stays 25.908976 m³; the area grows from 60.5873 to 60.9975 m². Raising the tail section slides every cut across the tail sideways but does not change its size, so the volume cannot change (Cavalieri's principle). The skin is stretched, so the area does.</p></details>
-  <p>Press <b class="ui">Undo</b> (the curved arrow in the file bar, or Ctrl+Z outside a text field) until the badge says <code>MT SOURCE</code> again.</p>
-  <p class="warn">Do not save changes to the supplied examples or the Standard Library. Your own work goes in your own project, from tutorial 1 on.</p>
+  <p>Now visit the other views without undoing anything yet. <b class="ui">3D</b>: the tail has moved up. The Inspector's measurements for the solid have changed too.</p>
 </div></li>
 
 <li id="source"><div>
-  <h3><span class="tag look">Look</span>The MT source</h3>
+  <h3><span class="tag look">Look</span>The change is in the text</h3>
 
-  <p>Click <b class="ui">MT source</b>. This is the model. Scroll to the <code>algorithm</code> block and find three lines that start with <code>let List&lt;Length&gt;</code>.</p>
+  <p>Click <b class="ui">MT source</b>. Find <code>tailUpsweep</code> in <code>configuration</code>: the line now reads <code>parameter Length tailUpsweep domain [-5 m, 5 m] default 1.5 m;</code>. Configure did not keep the value somewhere else: it rewrote this line of the MT text, and every view redraws from the text.</p>
+  <p>Scroll to the <code>algorithm</code> block and find three lines that start with <code>let List&lt;Length&gt;</code>.</p>
 <figure class="wide"><img src="img/t0_source.png" alt="The MT source editor showing the algorithm with three lists and a loop." loading="lazy"><figcaption>The heart of SimpleFuselage: three lists (positions, radii, heights) and a loop that turns each entry into a section.</figcaption></figure>
-  <p><span class="tag check">Check</span>Find <code>tailUpsweep</code> in those lists. That is how the parameter you just changed reaches the geometry: it is the last entry in <code>heights</code>.</p>
+  <p><span class="tag check">Check</span>Find <code>tailUpsweep</code> in those lists: it is the last entry in <code>heights</code>. That is the path of your change: Configure → the <code>default</code> in <code>configuration</code> → <code>inputs.tailUpsweep</code> in <code>heights</code> → the centre of the tail section → the geometry in 3D.</p>
+  <p>Now press <b class="ui">Undo</b> (the curved arrow in the file bar, or Ctrl+Z outside a text field) until the badge says <code>MT SOURCE</code> again. Watch the line in the editor change back.</p>
+  <p class="warn">Do not save changes to the supplied examples or the Standard Library. Your own work goes in your own project, from tutorial 1 on.</p>
 </div></li>
 
 <li id="nodes"><div>
@@ -258,7 +265,7 @@ figure.narrow{max-width:520px}
 <ul class="plain">
   <li>Which view would you use to see the volume of a solid? To change the cabin radius? To find the line where the tail cap is made? To see which expression a module input is bound to?</li>
   <li>What does the badge <code>MODIFIED</code> mean, and how do you get rid of it without saving?</li>
-  <li>Why did the volume not change when you raised the tail?</li>
+  <li>You changed a parameter in Configure. Where in the MT text did that change end up?</li>
   <li>Where do you find out which inputs <code>ArcCurve</code> needs?</li>
 </ul>
 </section>
@@ -269,10 +276,10 @@ figure.narrow{max-width:520px}
   <li><strong>0 A tour of LOOM</strong> · Explore the finished SimpleFuselage: windows, views, parameters, the library.</li>
   <li><a href="../01-first-project/index.html">1 Your first project</a> · A project, an MT file and one round section; saving, errors, the node graph.</li>
   <li><a href="../02-sections-from-lists/index.html">2 Sections from lists</a> · Four sections from three lists in a loop, checked and configurable.</li>
-  <li><a href="../03-skin-and-solid/index.html">3 Skin, caps and a solid</a> · Ruled skins, two caps and one sewn solid; volumes checked by hand.</li>
-  <li><a href="../04-own-classes/index.html">4 Your own classes: a frame by hand</a> · Reusable MT classes and a hollow frame built face by face.</li>
+  <li><a href="../03-skin-and-solid/index.html">3 Skin, caps and a solid</a> · Ruled skins, two caps and one sewn solid; what the 3D view shows and why.</li>
+  <li><a href="../04-own-classes/index.html">4 Your own classes: a frame by hand</a> · Tidy the fuselage into reusable classes; a hollow frame built face by face.</li>
   <li><a href="../05-thickened-frames/index.html">5 The practical frame, and many of them</a> · Frames as thickened skin, compared, then placed along the fuselage in a loop.</li>
-  <li><a href="../06-stringers-structure/index.html">6 Stringers and the structure</a> · Stringers along the skin, the full structure and a design study.</li>
+  <li><a href="../06-stringers-structure/index.html">6 Stringers and the structure</a> · Stringers along the skin, the full structure, and exploring the counts.</li>
 </ul>
 </section>
 </main>

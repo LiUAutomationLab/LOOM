@@ -115,6 +115,10 @@ b.ui{font-family:var(--body);font-weight:600;font-size:.9em;border:1px solid var
 .lead-box{background:var(--inside);border:1px solid var(--rule);border-radius:6px;padding:.9rem 1.1rem;margin:0 0 1.2rem;max-width:68ch}
 .lead-box p{margin:.2rem 0}
 figure.narrow{max-width:520px}
+.focus{border:1px solid var(--rule);border-left:4px solid var(--steel);border-radius:6px;padding:.7rem 1.1rem .3rem;margin:0 0 1.2rem;max-width:68ch;background:var(--sheet)}
+.focus > strong:first-child{display:block;font-family:var(--mono);font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:var(--steel);margin-bottom:.3rem}
+details.geom > summary{color:var(--muted)}
+details.geom > summary::after{content:' · optional';font-weight:400}
 </style>
 </head>
 <body>
@@ -148,7 +152,11 @@ figure.narrow{max-width:520px}
 <main>
 <section id="intro">
   <h2 style="border-top:0;margin-top:0">Before you start</h2>
-
+<div class="focus"><strong>Configuration focus</strong><ul class="plain">
+  <li><code>methodSignature</code> is the <strong>interface of your product</strong>: which inputs can be configured, and which results it delivers.</li>
+  <li><code>configuration</code> gives each parameter a <strong>domain</strong> (allowed range) and a <strong>default</strong>. That is what Configure shows and checks.</li>
+  <li>Your first parameter, <code>radius</code>, already drives the geometry: change it and the section follows.</li>
+</ul></div>
   <div class="lead-box">
     <p><strong>Time:</strong> 60 minutes.</p>
     <p><strong>You start from:</strong> nothing but LOOM (tutorial 0 showed you around).</p>
@@ -161,7 +169,7 @@ figure.narrow{max-width:520px}
   <li>read LOOM's error messages and find the line they point to;</li>
   <li>edit bindings and add a module from the node modeller.</li>
 </ul>
-  <p>Every tutorial uses the same markers: <span class="tag look">Look</span> explore something that exists, <span class="tag build">Build</span> add to your own files, <span class="tag predict">Predict</span> decide what will happen before LOOM shows you, <span class="tag break">Break it</span> make a mistake on purpose and read LOOM's answer, <span class="tag check">Check</span> compare with a number or picture.</p>
+  <p>Every tutorial uses the same markers: <span class="tag look">Look</span> explore something that exists, <span class="tag build">Build</span> add to your own files, <span class="tag break">Break it</span> make a mistake on purpose and read LOOM's answer, <span class="tag check">Check</span> confirm in LOOM that your result is right.</p>
   <p>The MT text for the first step is also in <code>start/MyFuselage_start.mt</code> next to this page, so you can copy it instead of typing.</p>
 </section>
 <section id="build">
@@ -232,12 +240,12 @@ lower.plane = plane.plane;
 lower.radius = inputs.radius;
 lower.startAngle = 180 deg;
 lower.endAngle = 360 deg;</code></pre>
-<figure class="wide"><img src="img/arc.svg" alt="A circle made of two arcs around a centre point, with 0, 90, 180 and 270 degrees marked." loading="lazy"><figcaption>How <code>ArcCurve</code> measures angles in a plane facing +X.</figcaption></figure>
-  <p>An angle in this plane is measured from +Y (0°) towards +Z (90°), so the left side is 180°. The upper arc turns from 180° down to 0° through 90° (the top); the lower one from 180° up to 360° through 270° (the bottom). Finally, promise the second arc to the outside as well, in <code>methodSignature</code>:</p>
+  <p>Notice that both arcs take their radius from <code>inputs.radius</code>: the one parameter of your class drives both. Finally, promise the second arc to the outside as well, in <code>methodSignature</code>:</p>
 <pre><code>output SplineCurve upperArc source algorithm.upper.arc;
 output SplineCurve lowerArc source algorithm.lower.arc;</code></pre>
+<details class="geom"><summary>How ArcCurve measures the angles</summary><figure class="wide"><img src="img/arc.svg" alt="A circle made of two arcs around a centre point, with 0, 90, 180 and 270 degrees marked." loading="lazy"><figcaption>How <code>ArcCurve</code> measures angles in a plane facing +X.</figcaption></figure><p>An angle in this plane is measured from +Y (0°) towards +Z (90°), so the left side is 180°. The upper arc turns from 180° down to 0° through 90° (the top); the lower one from 180° up to 360° through 270° (the bottom).</p></details>
 <figure class="wide"><img src="img/t1_source_end.png" alt="The MT source with the plane and two ArcCurve modules." loading="lazy"><figcaption>The finished file in the editor. The badge says <code>MODIFIED</code>: none of this is on disk yet.</figcaption></figure>
-  <p><span class="tag predict">Predict</span>Before you look: in which plane will the circle lie, and how big is it?</p>
+  <p>Click <b class="ui">3D</b>:</p>
 <figure class="wide"><img src="img/t1_3d.png" alt="A single circle standing upright at the origin." loading="lazy"><figcaption>Your section: a circle of radius 1 m in the plane across X. The red line has gone: both promised outputs are now made.</figcaption></figure>
 </div></li>
 
@@ -281,8 +289,7 @@ output SplineCurve lowerArc source algorithm.lower.arc;</code></pre>
 <figure class="wide"><img src="img/t1_node_popup.png" alt="The node graph of MyFuselage with a panel for upper listing centerPoint, plane, radius, startAngle, endAngle." loading="lazy"><figcaption>Your own graph. Every input shows the expression it is bound to and the line where that happens.</figcaption></figure>
   <p>Click <b class="ui">Edit instance bindings</b>. Each input of the module is a text field holding an MT expression:</p>
 <figure class="narrow"><img src="img/t1_bindings.png" alt="The Instance bindings dialog with fields centerPoint, plane, radius, startAngle and endAngle." loading="lazy"><figcaption>Editing bindings in a form instead of the text. Applying writes the same lines into the MT draft.</figcaption></figure>
-  <p><span class="tag predict">Predict</span>Change <code>endAngle</code> to <code>90 deg</code> and apply. What will the 3D view show? Check, then undo.</p>
-  <details><summary>Show the answer</summary><p>A quarter circle, from the left side to the top. The lower arc is unchanged.</p></details>
+  <p><span class="tag look">Look</span>Change <code>endAngle</code> to <code>90 deg</code> and apply. Look at three places: the 3D view (the upper arc is now a quarter circle), <b class="ui">MT source</b> (the line <code>upper.endAngle = 90 deg;</code> was rewritten by the form) and the badge (<code>MODIFIED</code>). The form and the text are two ways of editing the same statement. Undo.</p>
   <p><span class="tag look">Look</span>Click <b class="ui">Implementation view</b>. Every box is open: <code>upper.plane</code> is bound to <code>plane.plane</code>, <code>startAngle</code> to <code>180 deg</code>, and the wires run port to port. Compare it line by line with your MT source; they are the same statements. Switch back to <b class="ui">Holistic view</b> to edit.</p>
 <figure class="wide"><img src="img/t1_impl.png" alt="The node graph in Implementation view with centre, plane, upper and lower cards showing every input binding." loading="lazy"><figcaption>Your file in Implementation view: the bindings you wrote, port by port.</figcaption></figure>
 </div></li>
@@ -294,7 +301,8 @@ output SplineCurve lowerArc source algorithm.lower.arc;</code></pre>
 <figure class="wide"><img src="img/t1_drop.png" alt="The node graph with a new RuledSplineSurface box named newRuledSplineSurface and a red message about required inputs." loading="lazy"><figcaption>A module added by dragging. LOOM writes it into the MT source for you.</figcaption></figure>
   <p>Look at the end of the MT source: there is a new <code>module … newRuledSplineSurface;</code> line, and an <code>annotation</code> block with the positions of the boxes. The node graph is drawn from the text; positions are the only thing it stores of its own.</p>
 <figure class="wide"><img src="img/t1_drop_source.png" alt="The end of the MT source with the new module line and an annotation diagram block with place lines." loading="lazy"><figcaption>What the drag added: one module line and the box positions.</figcaption></figure>
-  <p>Undo until the red line has gone. You will add ruled surfaces properly in tutorial 3, between two sections.</p>
+  <p>Now remove it again. Undo usually works, but a drag can take more than one undo step, and sometimes undo does not take the module away at all. The reliable way: in the node modeller, click the <code>newRuledSplineSurface</code> box to select it and press <b class="ui">Delete</b>. The module line disappears from the MT source and the red line goes away. A <code>place "body:algorithm.newRuledSplineSurface" …</code> line can stay behind in the <code>annotation</code> block; it is only a box position and does no harm, but you can delete that line in <b class="ui">MT source</b> too. You will add ruled surfaces properly in tutorial 3, between two sections.</p>
+<figure class="wide"><img src="img/t1_drop_selected.png" alt="The node graph with the newRuledSplineSurface box selected." loading="lazy"><figcaption>Select the box, then press Delete.</figcaption></figure>
 </div></li>
 
 <li id="configure"><div>
@@ -309,10 +317,13 @@ output SplineCurve lowerArc source algorithm.lower.arc;</code></pre>
 <section id="checkpoint">
   <h2>Checkpoint</h2>
 
-  <p>The folder <code>checkpoint/FuselageTutorial</code> next to this page holds the project exactly as it should be now: <code>MyFuselage.mt</code> with one round section. Compare your files with it. If you fell behind, or want to start the next tutorial fresh:</p>
+  <p>The project exactly as it should be at the end of this tutorial is in your LOOM folder, at</p>
+  <p><code>tutorials/loom-fuselage/01-first-project/checkpoint/FuselageTutorial</code></p>
+  <p>It holds <code>MyFuselage.mt</code> with one round section. Open the files here to read them: <a href="checkpoint/FuselageTutorial/MyFuselage.mt"><code>MyFuselage.mt</code></a>.</p>
+  <p>To catch up, or to start the next tutorial fresh:</p>
 <ul class="plain">
-  <li>Close the file in LOOM (open any other model).</li>
-  <li>Copy <code>checkpoint/FuselageTutorial</code> into <code>model_library/User Library/</code> of your LOOM folder and replace the existing files.</li>
+  <li>In LOOM, open any other model, so none of your files is open.</li>
+  <li>In Windows Explorer, copy the folder <code>tutorials/loom-fuselage/01-first-project/checkpoint/FuselageTutorial</code> into <code>model_library/User Library/</code> of your LOOM folder and replace the existing files.</li>
   <li>Refresh the browser page (F5). The files appear under <strong>User Library → FuselageTutorial</strong>.</li>
 </ul>
 </section>
@@ -323,10 +334,10 @@ output SplineCurve lowerArc source algorithm.lower.arc;</code></pre>
   <li><a href="../00-tour/index.html">0 A tour of LOOM</a> · Explore the finished SimpleFuselage: windows, views, parameters, the library.</li>
   <li><strong>1 Your first project</strong> · A project, an MT file and one round section; saving, errors, the node graph.</li>
   <li><a href="../02-sections-from-lists/index.html">2 Sections from lists</a> · Four sections from three lists in a loop, checked and configurable.</li>
-  <li><a href="../03-skin-and-solid/index.html">3 Skin, caps and a solid</a> · Ruled skins, two caps and one sewn solid; volumes checked by hand.</li>
-  <li><a href="../04-own-classes/index.html">4 Your own classes: a frame by hand</a> · Reusable MT classes and a hollow frame built face by face.</li>
+  <li><a href="../03-skin-and-solid/index.html">3 Skin, caps and a solid</a> · Ruled skins, two caps and one sewn solid; what the 3D view shows and why.</li>
+  <li><a href="../04-own-classes/index.html">4 Your own classes: a frame by hand</a> · Tidy the fuselage into reusable classes; a hollow frame built face by face.</li>
   <li><a href="../05-thickened-frames/index.html">5 The practical frame, and many of them</a> · Frames as thickened skin, compared, then placed along the fuselage in a loop.</li>
-  <li><a href="../06-stringers-structure/index.html">6 Stringers and the structure</a> · Stringers along the skin, the full structure and a design study.</li>
+  <li><a href="../06-stringers-structure/index.html">6 Stringers and the structure</a> · Stringers along the skin, the full structure, and exploring the counts.</li>
 </ul>
 </section>
 </main>

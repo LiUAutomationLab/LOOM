@@ -138,6 +138,14 @@ def plan_construction(root: Path, context: dict, request: str):
                     'method_ambiguous': False, 'target_ambiguous': False,
                     'executable_plan': False, 'source_changed': False}
     graph = context['graph']
+    if len(methods) == 1:
+        from mt_repeat_plan import suggest_repeat, wants_repeat
+        if wants_repeat(request):
+            repeat = suggest_repeat(context, methods[0], request)
+            if repeat is not None:
+                return {'methods': methods, 'targets': [], 'repeat': repeat,
+                        'method_ambiguous': False, 'target_ambiguous': False,
+                        'executable_plan': False, 'source_changed': False}
     objects = _geometry_objects(graph)
 
     if len(methods) == 1:

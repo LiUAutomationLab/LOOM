@@ -115,6 +115,10 @@ b.ui{font-family:var(--body);font-weight:600;font-size:.9em;border:1px solid var
 .lead-box{background:var(--inside);border:1px solid var(--rule);border-radius:6px;padding:.9rem 1.1rem;margin:0 0 1.2rem;max-width:68ch}
 .lead-box p{margin:.2rem 0}
 figure.narrow{max-width:520px}
+.focus{border:1px solid var(--rule);border-left:4px solid var(--steel);border-radius:6px;padding:.7rem 1.1rem .3rem;margin:0 0 1.2rem;max-width:68ch;background:var(--sheet)}
+.focus > strong:first-child{display:block;font-family:var(--mono);font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:var(--steel);margin-bottom:.3rem}
+details.geom > summary{color:var(--muted)}
+details.geom > summary::after{content:' · optional';font-weight:400}
 </style>
 </head>
 <body>
@@ -133,7 +137,7 @@ figure.narrow{max-width:520px}
     <li><a href="#lists">2 Three lists</a></li>
     <li><a href="#loop">3 One section becomes four</a></li>
     <li><a href="#nodes">4 Loops in the node modeller</a></li>
-    <li><a href="#try">5 Play with parameters</a></li>
+    <li><a href="#try">5 Parameters in two places</a></li>
     <li><a href="#break">6 Three new errors</a></li>
     <li class="grp">After the tutorial</li>
     <li><a href="#checkpoint">Checkpoint</a></li>
@@ -145,7 +149,11 @@ figure.narrow{max-width:520px}
 <main>
 <section id="intro">
   <h2 style="border-top:0;margin-top:0">Before you start</h2>
-
+<div class="focus"><strong>Configuration focus</strong><ul class="plain">
+  <li><strong>Parameterize a product family:</strong> six parameters with units and domains describe every fuselage you can configure.</li>
+  <li><strong>Relations between parameters:</strong> a derived value (<code>noseRadius = 0.25 · radius</code>) and a design rule (<code>check</code> nose + tail &lt; length) that refuses invalid configurations.</li>
+  <li><strong>Automation:</strong> three lists and one loop generate all sections from the parameters, instead of four hand-written copies.</li>
+</ul></div>
   <div class="lead-box">
     <p><strong>Time:</strong> 60 minutes.</p>
     <p><strong>You start from:</strong> your <code>MyFuselage.mt</code> from tutorial 1 (one round section), or <code>../01-first-project/checkpoint</code>.</p>
@@ -158,7 +166,7 @@ figure.narrow{max-width:520px}
   <li>see how loops appear in the node modeller;</li>
   <li>meet three new errors: mixed types, a failed check and an index out of range.</li>
 </ul>
-  <p>Every tutorial uses the same markers: <span class="tag look">Look</span> explore something that exists, <span class="tag build">Build</span> add to your own files, <span class="tag predict">Predict</span> decide what will happen before LOOM shows you, <span class="tag break">Break it</span> make a mistake on purpose and read LOOM's answer, <span class="tag check">Check</span> compare with a number or picture.</p>
+  <p>Every tutorial uses the same markers: <span class="tag look">Look</span> explore something that exists, <span class="tag build">Build</span> add to your own files, <span class="tag break">Break it</span> make a mistake on purpose and read LOOM's answer, <span class="tag check">Check</span> confirm in LOOM that your result is right.</p>
 </section>
 <section id="build">
   <h2><span class="ex">Steps</span>Four sections from three lists</h2>
@@ -186,7 +194,8 @@ figure.narrow{max-width:520px}
   parameter Length tailUpsweep domain [-5 m, 5 m] default 0.6 m;
 }</code></pre>
   <p>The outputs change too: instead of one upper and one lower arc, the model will deliver a <em>list</em> of each, one per section. <code>List&lt;SplineCurve&gt;</code> is a list type; an ArcCurve's output is a SplineCurve.</p>
-  <p><span class="tag look">Look</span>LOOM now reports that <code>uppers</code> and <code>lowers</code> are not made. Open <b class="ui">Configure</b>: all six parameters are there with their ranges, before any geometry uses them.</p>
+  <p><span class="tag look">Look</span>Expect errors now; they are not a mistake. The red line under the file bar says <em>Incomplete MT draft. uppers: connect class output; lowers: connect class output</em>: the new signature promises two lists that the algorithm does not make yet. The 3D view shows <em>No geometry available</em> with <em>Unresolved inputs: Unknown geometry output upperArc</em> (or <em>Unknown MT symbol algorithm.uppers</em>): it is still looking for the outputs you just removed, or for the new ones that do not exist yet. Both messages disappear in step 3, when the loop makes <code>uppers</code> and <code>lowers</code>.</p>
+  <p>Meanwhile, open <b class="ui">Configure</b>: all six parameters are there with their ranges, before any geometry uses them. Configure reads the <code>configuration</code> block, which is complete.</p>
 <figure class="wide"><img src="img/t2_configure.png" alt="The Configure view listing length, radius, noseLength and more." loading="lazy"><figcaption>Parameters exist as soon as they are declared.</figcaption></figure>
 </div></li>
 
@@ -204,8 +213,7 @@ let List&lt;Length&gt; positions = [0 m, inputs.noseLength, inputs.length - inpu
 let List&lt;Length&gt; radii = [noseRadius, inputs.radius, inputs.radius, inputs.tailRadius];
 let List&lt;Length&gt; heights = [0 m, 0 m, 0 m, inputs.tailUpsweep];</code></pre>
   <p><code>check</code> stops the model with an error if its condition is false: here, a nose and tail longer than the whole fuselage. <code>let</code> names a value; <code>noseRadius</code> is not a parameter but a quarter of the cabin radius. The lists mix numbers typed in (<code>0 m</code>) and parameters (<code>inputs.noseLength</code>); all entries are Lengths.</p>
-  <p><span class="tag predict">Predict</span>With the defaults, what are the four entries of <code>positions</code>, <code>radii</code> and <code>heights</code>? Write them down; you will need them in tutorial 3.</p>
-  <details><summary>Show the answer</summary><p>positions [0, 2.5, 8, 12] m · radii [0.25, 1, 1, 0.2] m · heights [0, 0, 0, 0.6] m.</p></details>
+
 </div></li>
 
 <li id="loop"><div>
@@ -253,15 +261,9 @@ for each i in range(4) {
 </div></li>
 
 <li id="try"><div>
-  <h3><span class="tag predict">Predict</span>Play with the parameters</h3>
+  <h3><span class="tag look">Look</span>Parameters in Configure and in 3D</h3>
 
-  <p>In <b class="ui">Configure</b> (or in the Inspector of the 3D view), predict and then try:</p>
-<ul class="plain">
-  <li><code>tailUpsweep</code> = 0 m. Where does the last section go?</li>
-  <li><code>noseLength</code> = 5 m. Which sections move, and which do not?</li>
-  <li><code>radius</code> = 2 m. Which section does <em>not</em> grow, and why does the nose grow even though it has no parameter of its own?</li>
-</ul>
-<details><summary>Show the answers</summary><p>The tail section drops onto the X axis. Only section [1] (the cabin front) moves, to x = 5 m. The tail section keeps its 0.2 m: <code>tailRadius</code> is its own parameter; the nose grows because <code>noseRadius = 0.25 * inputs.radius</code>.</p></details>
+  <p>A parameter can be changed in two places: <b class="ui">Configure</b>, and the Inspector of the <b class="ui">3D</b> view (under <strong>Dimensions</strong>). Pop out the 3D view (the arrow next to its tab), keep <b class="ui">MT source</b> in the main window, and change <code>tailUpsweep</code>, <code>noseLength</code> and <code>radius</code> in the pop-out Inspector. Each time, watch the sections move in 3D and the <code>default</code> of that parameter change in the MT text.</p>
   <p>Undo back to the defaults.</p>
 </div></li>
 
@@ -284,10 +286,13 @@ for each i in range(4) {
 <section id="checkpoint">
   <h2>Checkpoint</h2>
 
-  <p>The folder <code>checkpoint/FuselageTutorial</code> next to this page holds the project exactly as it should be now: <code>MyFuselage.mt</code> with six parameters, three lists and four sections. Compare your files with it. If you fell behind, or want to start the next tutorial fresh:</p>
+  <p>The project exactly as it should be at the end of this tutorial is in your LOOM folder, at</p>
+  <p><code>tutorials/loom-fuselage/02-sections-from-lists/checkpoint/FuselageTutorial</code></p>
+  <p>It holds <code>MyFuselage.mt</code> with six parameters, three lists and four sections. Open the files here to read them: <a href="checkpoint/FuselageTutorial/MyFuselage.mt"><code>MyFuselage.mt</code></a>.</p>
+  <p>To catch up, or to start the next tutorial fresh:</p>
 <ul class="plain">
-  <li>Close the file in LOOM (open any other model).</li>
-  <li>Copy <code>checkpoint/FuselageTutorial</code> into <code>model_library/User Library/</code> of your LOOM folder and replace the existing files.</li>
+  <li>In LOOM, open any other model, so none of your files is open.</li>
+  <li>In Windows Explorer, copy the folder <code>tutorials/loom-fuselage/02-sections-from-lists/checkpoint/FuselageTutorial</code> into <code>model_library/User Library/</code> of your LOOM folder and replace the existing files.</li>
   <li>Refresh the browser page (F5). The files appear under <strong>User Library → FuselageTutorial</strong>.</li>
 </ul>
 </section>
@@ -298,10 +303,10 @@ for each i in range(4) {
   <li><a href="../00-tour/index.html">0 A tour of LOOM</a> · Explore the finished SimpleFuselage: windows, views, parameters, the library.</li>
   <li><a href="../01-first-project/index.html">1 Your first project</a> · A project, an MT file and one round section; saving, errors, the node graph.</li>
   <li><strong>2 Sections from lists</strong> · Four sections from three lists in a loop, checked and configurable.</li>
-  <li><a href="../03-skin-and-solid/index.html">3 Skin, caps and a solid</a> · Ruled skins, two caps and one sewn solid; volumes checked by hand.</li>
-  <li><a href="../04-own-classes/index.html">4 Your own classes: a frame by hand</a> · Reusable MT classes and a hollow frame built face by face.</li>
+  <li><a href="../03-skin-and-solid/index.html">3 Skin, caps and a solid</a> · Ruled skins, two caps and one sewn solid; what the 3D view shows and why.</li>
+  <li><a href="../04-own-classes/index.html">4 Your own classes: a frame by hand</a> · Tidy the fuselage into reusable classes; a hollow frame built face by face.</li>
   <li><a href="../05-thickened-frames/index.html">5 The practical frame, and many of them</a> · Frames as thickened skin, compared, then placed along the fuselage in a loop.</li>
-  <li><a href="../06-stringers-structure/index.html">6 Stringers and the structure</a> · Stringers along the skin, the full structure and a design study.</li>
+  <li><a href="../06-stringers-structure/index.html">6 Stringers and the structure</a> · Stringers along the skin, the full structure, and exploring the counts.</li>
 </ul>
 </section>
 </main>

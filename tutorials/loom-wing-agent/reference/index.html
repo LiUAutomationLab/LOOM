@@ -117,6 +117,8 @@ b.ui{font-family:var(--body);font-weight:600;font-size:.9em;border:1px solid var
 .lead-box p{margin:.2rem 0}
 figure.narrow{max-width:560px}
 figure.chat{max-width:620px}
+details.geom > summary{color:var(--muted)}
+details.geom > summary::after{content:' · optional';font-weight:400}
 .model-box{border:1px solid var(--rule);border-left:4px solid #1a6b6b;border-radius:6px;padding:.6rem 1rem;margin:.8rem 0 1rem;max-width:68ch;background:var(--sheet)}
 .model-box > strong:first-child{display:block;font-family:var(--mono);font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:#1a6b6b;margin-bottom:.2rem}
 .prompt{font-family:var(--mono);font-size:.9rem;background:var(--code-bg);border:1px solid var(--rule);border-radius:6px;padding:.45rem .8rem;display:inline-block;margin:.2rem 0 .8rem}
@@ -145,7 +147,8 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
     <li><a href="#graph">7 The graph</a></li>
     <li><a href="#limits">8 Limits</a></li>
     <li><a href="#persist">9 Persistence</a></li>
-    <li><a href="#routes">10 Verified routes</a></li>
+    <li><a href="#automation">10 Automation</a></li>
+    <li><a href="#routes">11 Verified routes</a></li>
   </ol>
 </nav>
 
@@ -170,84 +173,93 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
   <h2>2. A turn starts: snapshot first</h2>
 
   <p>The browser sends your message, the project, the file and, if you have unsaved edits, the draft text. <code>send</code> validates it, binds a snapshot, builds the agent, runs it, checks nothing moved, and stores the turn.</p>
-<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat.py · lines 335–382</p><pre class="ln"><code><span class="n">335</span>    def send(self, payload):
-<span class="n">336</span>        """Validate, gather current facts, run the agent, then save its reply."""
-<span class="n">337</span>        question = payload.get('message')
-<span class="hl"><span class="n">338</span>        if not isinstance(question, str) or not question.strip() or len(question) &gt; 8_000:</span>
-<span class="n">339</span>            raise ValueError('Enter a chat message shorter than 8,000 characters')
-<span class="n">340</span>        question = question.strip()
-<span class="n">341</span>        action = payload.get('action')
-<span class="n">342</span>        if action is not None and (not isinstance(action, str) or action not in {'inspect', 'producers', 'match', 'clarify', 'complete'}):
-<span class="n">343</span>            raise ValueError('Unknown library chat action')
-<span class="n">344</span>
-<span class="n">345</span>        with self.lock:
-<span class="hl"><span class="n">346</span>            context = self.context(payload)</span>
-<span class="n">347</span>            thread_id = payload.get('thread_id')
-<span class="n">348</span>            if thread_id is not None and not isinstance(thread_id, str):
-<span class="n">349</span>                raise ValueError('Conversation identifier must be text')
-<span class="hl"><span class="n">350</span>            history = self.history({**payload, 'thread_id': thread_id})['turns'] if thread_id else []</span>
-<span class="n">351</span>
-<span class="n">352</span>            try:
-<span class="hl"><span class="n">353</span>                model = self.model_factory() if self.model_factory is not None else ModelConfig.load(self.root).create()</span>
-<span class="n">354</span>                from studio_chat_agent import StudioAgent
-<span class="n">355</span>                skills = StudioSkills(self.root, self.index, context)
-<span class="n">356</span>                agent = StudioAgent(
-<span class="n">357</span>                    context, question, history, action,
-<span class="n">358</span>                    payload.get('output_type'), model, skills,
-<span class="n">359</span>                )
-<span class="n">360</span>            except ImportError:
-<span class="n">361</span>                raise ValueError('Install requirements.txt in the project virtual environment to enable LangGraph chat') from None
-<span class="hl"><span class="n">362</span>            result = agent.run()</span>
-<span class="hl"><span class="n">363</span>            self._source_is_unchanged(context)</span>
-<span class="n">364</span>
-<span class="n">365</span>            thread_id = thread_id or uuid.uuid4().hex
-<span class="n">366</span>            visible_context = {
-<span class="n">367</span>                key: context[key]
-<span class="n">368</span>                for key in ('project', 'source_path', 'source_hash', 'source_set_hash',
-<span class="n">369</span>                            'revision_kind', 'unsaved', 'selected_symbol', 'selected_symbols', 'template_path')
-<span class="n">370</span>            }
-<span class="n">371</span>            response = {
-<span class="n">372</span>                'thread_id': thread_id,
-<span class="n">373</span>                'reply': result['reply'],
-<span class="n">374</span>                'trace': result['trace'],
-<span class="n">375</span>                'observations': result['observations'],
-<span class="n">376</span>                'agent_activity': result['agent_activity'],
-<span class="hl"><span class="n">377</span>                'mode': 'model' if result['model_used'] else 'library_tools',</span>
-<span class="n">378</span>                'context': visible_context,
-<span class="n">379</span>                'read_only': True,
-<span class="n">380</span>            }
-<span class="hl"><span class="n">381</span>            self._save_turn(thread_id, context, question, response)</span>
-<span class="n">382</span>            return response</code></pre><ul class="callouts"><li><span class="at">L338</span>A message is at most 8,000 characters.</li><li><span class="at">L346</span>Bind the snapshot (next excerpt). Everything the tools see comes from this one context.</li><li><span class="at">L350</span>Earlier turns of this conversation are loaded from the chat database.</li><li><span class="at">L353</span>A model client exists only if one is configured; otherwise <code>model</code> is <code>None</code> and the agent runs on rules and tools alone.</li><li><span class="at">L362</span>One LangGraph run: section 5.</li><li><span class="at">L363</span>Refuse the answer if the saved file or the library changed while the agent was working.</li><li><span class="at">L377</span>This is the <em>Supervisor</em> / <em>Library tools</em> label on each answer.</li><li><span class="at">L381</span>Persist the reply: never an MT edit.</li></ul>
-<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat.py · lines 208–226</p><pre class="ln"><code><span class="n">208</span>    def context(self, payload):
-<span class="n">209</span>        """Compile and index exactly the saved source or unsaved draft being viewed."""
-<span class="n">210</span>        project, path = self._scope(payload)
-<span class="n">211</span>        draft = payload.get('source')
-<span class="n">212</span>        if draft is not None and (not isinstance(draft, str) or len(draft) &gt; 1_000_000):
-<span class="n">213</span>            raise ValueError('Chat source must be MT text smaller than 1 MB')
-<span class="n">214</span>
-<span class="n">215</span>        saved_source = read_source(self.root / path)
-<span class="n">216</span>        source = saved_source if draft is None else draft
-<span class="hl"><span class="n">217</span>        is_draft = source != saved_source</span>
-<span class="n">218</span>        allowed_paths = self.index.allowed_paths(project)
-<span class="hl"><span class="n">219</span>        graph = self.index.graph(project, path, source_override=source if is_draft else None)</span>
-<span class="n">220</span>
-<span class="n">221</span>        # Reject invalid source rather than reading a stale saved graph for a draft.
-<span class="hl"><span class="n">222</span>        if graph['revision']['index_status'] != 'Complete':</span>
-<span class="n">223</span>            raise ValueError('The current MT source has incomplete indexed facts: ' + (graph['revision']['diagnostic_text'] or 'unknown declarations'))
-<span class="n">224</span>        workspace = library_workspace(self.root, path, source_override=source, allowed_paths=allowed_paths)
-<span class="n">225</span>        if workspace.get('compilation_error'):
-<span class="n">226</span>            raise ValueError('The current MT source cannot be compiled: ' + workspace['compilation_error'])</code></pre><ul class="callouts"><li><span class="at">L217</span>A draft is whatever text differs from the saved file.</li><li><span class="at">L219</span>The KG indexes this exact text (saved or draft) before any tool runs.</li><li><span class="at">L222</span>Invalid MT is rejected instead of silently answering from the last saved version. This is why chat is unavailable while your MT does not compile (tutorial 1).</li></ul>
-<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat.py · lines 306–316</p><pre class="ln"><code><span class="n">306</span>    def _source_is_unchanged(self, context):
-<span class="n">307</span>        """Prevent a reply based on facts that changed while the agent ran."""
-<span class="n">308</span>        current_set = self.index.source_set_hash(
-<span class="n">309</span>            context['project'], context['source_path'], context['source']
-<span class="n">310</span>        )
-<span class="n">311</span>        if current_set != context['source_set_hash']:
-<span class="n">312</span>            raise ValueError('Library changed while the assistant was working. Retry with the current model.')
-<span class="n">313</span>
-<span class="n">314</span>        saved_source = read_source(self.root / context['source_path'])
-<span class="n">315</span>        if content_hash(saved_source) != context['saved_source_hash']:
-<span class="n">316</span>            raise ValueError('The saved source changed while the assistant was working. Reload it and retry.')</code></pre>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat.py · lines 429–485</p><pre class="ln"><code><span class="n">429</span>    def send(self, payload):
+<span class="n">430</span>        """Validate, gather current facts, run the agent, then save its reply."""
+<span class="n">431</span>        question = payload.get('message')
+<span class="hl"><span class="n">432</span>        if not isinstance(question, str) or not question.strip() or len(question) &gt; 8_000:</span>
+<span class="n">433</span>            raise ValueError('Enter a chat message shorter than 8,000 characters')
+<span class="n">434</span>        question = question.strip()
+<span class="n">435</span>        action = payload.get('action')
+<span class="n">436</span>        if action is not None and (not isinstance(action, str) or action not in {'inspect', 'producers', 'match', 'clarify', 'complete'}):
+<span class="n">437</span>            raise ValueError('Unknown library chat action')
+<span class="n">438</span>
+<span class="n">439</span>        with self.lock:
+<span class="hl"><span class="n">440</span>            context = self.context(payload)</span>
+<span class="n">441</span>            thread_id = payload.get('thread_id')
+<span class="n">442</span>            if thread_id is not None and not isinstance(thread_id, str):
+<span class="n">443</span>                raise ValueError('Conversation identifier must be text')
+<span class="hl"><span class="n">444</span>            history = self.history({**payload, 'thread_id': thread_id})['turns'] if thread_id else []</span>
+<span class="n">445</span>
+<span class="n">446</span>            try:
+<span class="n">447</span>                config = ModelConfig.load(self.root) if self.model_factory is None else None
+<span class="n">448</span>                if config and 'model' in payload:
+<span class="n">449</span>                    config = config.with_ollama_model(payload['model'])
+<span class="hl"><span class="n">450</span>                model = self.model_factory() if self.model_factory is not None else config.create()</span>
+<span class="n">451</span>                from studio_chat_agent import StudioAgent
+<span class="n">452</span>                skills = StudioSkills(self.root, self.index, context)
+<span class="n">453</span>                agent = StudioAgent(
+<span class="n">454</span>                    context, question, history, action,
+<span class="n">455</span>                    payload.get('output_type'), model, skills,
+<span class="n">456</span>                )
+<span class="n">457</span>            except ImportError:
+<span class="n">458</span>                raise ValueError('Install requirements.txt in the project virtual environment to enable LangGraph chat') from None
+<span class="n">459</span>            try:
+<span class="hl"><span class="n">460</span>                result = agent.run()</span>
+<span class="n">461</span>            except ValueError as error:
+<span class="n">462</span>                if config and str(error) == 'Model connection failed. Check local chat configuration, endpoint and model availability.':
+<span class="n">463</span>                    raise ValueError(config.connection_failure()) from None
+<span class="n">464</span>                raise
+<span class="hl"><span class="n">465</span>            self._source_is_unchanged(context)</span>
+<span class="n">466</span>
+<span class="n">467</span>            thread_id = thread_id or uuid.uuid4().hex
+<span class="n">468</span>            visible_context = {
+<span class="n">469</span>                key: context[key]
+<span class="n">470</span>                for key in ('project', 'source_path', 'source_hash', 'source_set_hash',
+<span class="n">471</span>                            'revision_kind', 'unsaved', 'selected_symbol', 'selected_symbols', 'template_path')
+<span class="n">472</span>            }
+<span class="n">473</span>            response = {
+<span class="n">474</span>                'thread_id': thread_id,
+<span class="n">475</span>                'reply': result['reply'],
+<span class="n">476</span>                'trace': result['trace'],
+<span class="n">477</span>                'observations': result['observations'],
+<span class="n">478</span>                'agent_activity': result['agent_activity'],
+<span class="hl"><span class="n">479</span>                'mode': 'model' if result['model_used'] else 'library_tools',</span>
+<span class="n">480</span>                'model': config.model if config and result['model_used'] else None,
+<span class="n">481</span>                'context': visible_context,
+<span class="n">482</span>                'read_only': True,
+<span class="n">483</span>            }
+<span class="hl"><span class="n">484</span>            self._save_turn(thread_id, context, question, response)</span>
+<span class="n">485</span>            return response</code></pre><ul class="callouts"><li><span class="at">L432</span>A message is at most 8,000 characters.</li><li><span class="at">L440</span>Bind the snapshot (next excerpt). Everything the tools see comes from this one context.</li><li><span class="at">L444</span>Earlier turns of this conversation are loaded from the chat database.</li><li><span class="at">L450</span>A model client exists only if one is configured; otherwise <code>model</code> is <code>None</code> and the agent runs on rules and tools alone.</li><li><span class="at">L460</span>One LangGraph run: section 5.</li><li><span class="at">L465</span>Refuse the answer if the saved file or the library changed while the agent was working.</li><li><span class="at">L479</span>This is the <em>Supervisor</em> / <em>Library tools</em> label on each answer.</li><li><span class="at">L484</span>Persist the reply: never an MT edit.</li></ul>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat.py · lines 302–320</p><pre class="ln"><code><span class="n">302</span>    def context(self, payload):
+<span class="n">303</span>        """Compile and index exactly the saved source or unsaved draft being viewed."""
+<span class="n">304</span>        project, path = self._scope(payload)
+<span class="n">305</span>        draft = payload.get('source')
+<span class="n">306</span>        if draft is not None and (not isinstance(draft, str) or len(draft) &gt; 1_000_000):
+<span class="n">307</span>            raise ValueError('Chat source must be MT text smaller than 1 MB')
+<span class="n">308</span>
+<span class="n">309</span>        saved_source = read_source(self.root / path)
+<span class="n">310</span>        source = saved_source if draft is None else draft
+<span class="hl"><span class="n">311</span>        is_draft = source != saved_source</span>
+<span class="n">312</span>        allowed_paths = self.index.allowed_paths(project)
+<span class="hl"><span class="n">313</span>        graph = self.index.graph(project, path, source_override=source if is_draft else None)</span>
+<span class="n">314</span>
+<span class="n">315</span>        # Reject invalid source rather than reading a stale saved graph for a draft.
+<span class="hl"><span class="n">316</span>        if graph['revision']['index_status'] != 'Complete':</span>
+<span class="n">317</span>            raise ValueError('The current MT source has incomplete indexed facts: ' + (graph['revision']['diagnostic_text'] or 'unknown declarations'))
+<span class="n">318</span>        workspace = library_workspace(self.root, path, source_override=source, allowed_paths=allowed_paths)
+<span class="n">319</span>        if workspace.get('compilation_error'):
+<span class="n">320</span>            raise ValueError('The current MT source cannot be compiled: ' + workspace['compilation_error'])</code></pre><ul class="callouts"><li><span class="at">L311</span>A draft is whatever text differs from the saved file.</li><li><span class="at">L313</span>The KG indexes this exact text (saved or draft) before any tool runs.</li><li><span class="at">L316</span>Invalid MT is rejected instead of silently answering from the last saved version. This is why chat is unavailable while your MT does not compile (tutorial 1).</li></ul>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat.py · lines 400–410</p><pre class="ln"><code><span class="n">400</span>    def _source_is_unchanged(self, context):
+<span class="n">401</span>        """Prevent a reply based on facts that changed while the agent ran."""
+<span class="n">402</span>        current_set = self.index.source_set_hash(
+<span class="n">403</span>            context['project'], context['source_path'], context['source']
+<span class="n">404</span>        )
+<span class="n">405</span>        if current_set != context['source_set_hash']:
+<span class="n">406</span>            raise ValueError('Library changed while the assistant was working. Retry with the current model.')
+<span class="n">407</span>
+<span class="n">408</span>        saved_source = read_source(self.root / context['source_path'])
+<span class="n">409</span>        if content_hash(saved_source) != context['saved_source_hash']:
+<span class="n">410</span>            raise ValueError('The saved source changed while the assistant was working. Reload it and retry.')</code></pre>
 </section>
 <section id="state">
   <h2>3. The state</h2>
@@ -360,7 +372,7 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
 <span class="n">202</span>            plan = next(item['result'] for item in reversed(observations)
 <span class="n">203</span>                        if item['skill'] == 'plan_construction' and 'error' not in item['result'])
 <span class="n">204</span>            if (len(plan['methods']) == 1 and not plan.get('group_between') and not plan.get('composition') and
-<span class="n">205</span>                    not plan['targets']):
+<span class="n">205</span>                    not plan.get('repeat') and not plan['targets']):
 <span class="n">206</span>                return {'messages': [*state['messages'], self._tool_message(
 <span class="n">207</span>                    [('clarify_geometry', {'request': self.question})])], 'rounds': state['rounds'] + 1}
 <span class="hl"><span class="n">208</span>        if has_construction or has_clarification or has_match or match_finished or completion_finished:</span>
@@ -535,38 +547,38 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
 <section id="persist">
   <h2>9. Persistence and records</h2>
 
-<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat.py · lines 263–278</p><pre class="ln"><code><span class="n">263</span>    def _db(self):
-<span class="n">264</span>        """Open chat history; this database is separate from the MT knowledge index."""
-<span class="hl"><span class="n">265</span>        self.memory_path.parent.mkdir(parents=True, exist_ok=True)</span>
-<span class="n">266</span>        con = sqlite3.connect(self.memory_path, timeout=30)
-<span class="n">267</span>        con.row_factory = sqlite3.Row
-<span class="n">268</span>        con.execute('PRAGMA foreign_keys=ON')
-<span class="n">269</span>        con.executescript('''
-<span class="n">270</span>            CREATE TABLE IF NOT EXISTS chat_thread (
-<span class="n">271</span>                thread_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, source_path TEXT NOT NULL,
-<span class="n">272</span>                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
-<span class="n">273</span>            CREATE TABLE IF NOT EXISTS chat_turn (
-<span class="n">274</span>                turn_id INTEGER PRIMARY KEY, thread_id TEXT NOT NULL REFERENCES chat_thread(thread_id),
-<span class="n">275</span>                question TEXT NOT NULL, response_json TEXT NOT NULL,
-<span class="n">276</span>                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
-<span class="n">277</span>        ''')
-<span class="n">278</span>        return con</code></pre><ul class="callouts"><li><span class="at">L265</span>Chat history lives in <code>output/chat/chat.db</code>, a different database from the KG in <code>output/knowledge</code>.</li></ul>
-<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat.py · lines 318–333</p><pre class="ln"><code><span class="n">318</span>    def _save_turn(self, thread_id, context, question, response):
-<span class="n">319</span>        """Persist the finished reply, never an MT source edit."""
-<span class="n">320</span>        con = self._db()
-<span class="n">321</span>        try:
-<span class="n">322</span>            with con:
-<span class="n">323</span>                con.execute(
-<span class="n">324</span>                    'INSERT OR IGNORE INTO chat_thread(thread_id,project_id,source_path) VALUES(?,?,?)',
-<span class="n">325</span>                    (thread_id, context['project'], context['source_path']),
-<span class="n">326</span>                )
-<span class="n">327</span>                self._check_thread(con, thread_id, context['project'], context['source_path'])
-<span class="n">328</span>                con.execute(
-<span class="hl"><span class="n">329</span>                    'INSERT INTO chat_turn(thread_id,question,response_json) VALUES(?,?,?)',</span>
-<span class="n">330</span>                    (thread_id, question, json.dumps(response)),
-<span class="n">331</span>                )
-<span class="n">332</span>        finally:
-<span class="n">333</span>            con.close()</code></pre><ul class="callouts"><li><span class="at">L329</span>The stored turn is the JSON response: question, reply, trace, observations, activity. No MT text is written.</li></ul>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat.py · lines 357–372</p><pre class="ln"><code><span class="n">357</span>    def _db(self):
+<span class="n">358</span>        """Open chat history; this database is separate from the MT knowledge index."""
+<span class="hl"><span class="n">359</span>        self.memory_path.parent.mkdir(parents=True, exist_ok=True)</span>
+<span class="n">360</span>        con = sqlite3.connect(self.memory_path, timeout=30)
+<span class="n">361</span>        con.row_factory = sqlite3.Row
+<span class="n">362</span>        con.execute('PRAGMA foreign_keys=ON')
+<span class="n">363</span>        con.executescript('''
+<span class="n">364</span>            CREATE TABLE IF NOT EXISTS chat_thread (
+<span class="n">365</span>                thread_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, source_path TEXT NOT NULL,
+<span class="n">366</span>                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+<span class="n">367</span>            CREATE TABLE IF NOT EXISTS chat_turn (
+<span class="n">368</span>                turn_id INTEGER PRIMARY KEY, thread_id TEXT NOT NULL REFERENCES chat_thread(thread_id),
+<span class="n">369</span>                question TEXT NOT NULL, response_json TEXT NOT NULL,
+<span class="n">370</span>                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+<span class="n">371</span>        ''')
+<span class="n">372</span>        return con</code></pre><ul class="callouts"><li><span class="at">L359</span>Chat history lives in <code>output/chat/chat.db</code>, a different database from the KG in <code>output/knowledge</code>.</li></ul>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat.py · lines 412–427</p><pre class="ln"><code><span class="n">412</span>    def _save_turn(self, thread_id, context, question, response):
+<span class="n">413</span>        """Persist the finished reply, never an MT source edit."""
+<span class="n">414</span>        con = self._db()
+<span class="n">415</span>        try:
+<span class="n">416</span>            with con:
+<span class="n">417</span>                con.execute(
+<span class="n">418</span>                    'INSERT OR IGNORE INTO chat_thread(thread_id,project_id,source_path) VALUES(?,?,?)',
+<span class="n">419</span>                    (thread_id, context['project'], context['source_path']),
+<span class="n">420</span>                )
+<span class="n">421</span>                self._check_thread(con, thread_id, context['project'], context['source_path'])
+<span class="n">422</span>                con.execute(
+<span class="hl"><span class="n">423</span>                    'INSERT INTO chat_turn(thread_id,question,response_json) VALUES(?,?,?)',</span>
+<span class="n">424</span>                    (thread_id, question, json.dumps(response)),
+<span class="n">425</span>                )
+<span class="n">426</span>        finally:
+<span class="n">427</span>            con.close()</code></pre><ul class="callouts"><li><span class="at">L423</span>The stored turn is the JSON response: question, reply, trace, observations, activity. No MT text is written.</li></ul>
 <p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat_activity.py · lines 5–14</p><pre class="ln"><code><span class="n">5</span>def public_arguments(arguments, allowed):
 <span class="n">6</span>    if not isinstance(arguments, dict):
 <span class="n">7</span>        return {}
@@ -579,8 +591,188 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
 <span class="n">14</span>    return {key: clean(value) for key, value in arguments.items() if key in allowed}</code></pre><ul class="callouts"><li><span class="at">L11</span>Arguments in the activity record are cleaned of anything that looks like a key, password or token.</li></ul>
   <p>Durability in one sentence: the MT file changes only when you click Save. Chat history, the KG and the activity records describe the model; none of them is the model.</p>
 </section>
+<section id="automation">
+  <h2>10. Construction automation: continuing a pattern</h2>
+
+  <p>Tutorial 5 asks <em>Add 2 more WingRib after rib1.</em> and gets two verified ribs. This is the code path. LangGraph decides <em>which</em> tool runs; the knowledge graph supplies <em>what</em> the tool knows; plain Python turns those facts into MT. No model is involved at any step.</p>
+  <h3>The branch inside the Construction check</h3>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">studio_chat_construction.py · lines 141–148</p><pre class="ln"><code><span class="n">141</span>    if len(methods) == 1:
+<span class="n">142</span>        from mt_repeat_plan import suggest_repeat, wants_repeat
+<span class="hl"><span class="n">143</span>        if wants_repeat(request):</span>
+<span class="n">144</span>            repeat = suggest_repeat(context, methods[0], request)
+<span class="n">145</span>            if repeat is not None:
+<span class="hl"><span class="n">146</span>                return {'methods': methods, 'targets': [], 'repeat': repeat,</span>
+<span class="n">147</span>                        'method_ambiguous': False, 'target_ambiguous': False,
+<span class="n">148</span>                        'executable_plan': False, 'source_changed': False}</code></pre><ul class="callouts"><li><span class="at">L143</span>A word such as <em>more</em>, <em>another</em>, <em>next</em> or <em>after</em>, and exactly one resolved class.</li><li><span class="at">L146</span>The plan carries the pattern as evidence. <code>executable_plan</code> stays False: the skill never edits.</li></ul>
+  <p>In the supervisor, a plan with <code>repeat</code> is complete, so it is not sent on to <em>Geometry selection</em>; the reply is formatted from the evidence (section 5, the line <code>not plan.get('repeat')</code>).</p>
+  <h3>KG facts: instances and their bindings</h3>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">mt_repeat_plan.py · lines 54–73</p><pre class="ln"><code><span class="n">54</span>def find_instances(graph, method, source):
+<span class="n">55</span>    """Top-level instances of the method in source order, with their input bindings from the KG."""
+<span class="n">56</span>    name = method['qualified_name']
+<span class="n">57</span>    ports = set(_ports(method))
+<span class="hl"><span class="n">58</span>    nodes = [n for n in graph['nodes'] if n['kind'] == 'Module' and n['construction_name'] == name</span>
+<span class="n">59</span>             and re.fullmatch(r'algorithm\.[A-Za-z_]\w*', n['symbol_path'])]
+<span class="n">60</span>    body = mask(source)
+<span class="n">61</span>    def position(node):
+<span class="n">62</span>        alias = node['symbol_path'].removeprefix('algorithm.')
+<span class="n">63</span>        found = re.search(r'\bmodule\s+' + re.escape(name) + r'\s+' + re.escape(alias) + r'\s*;', body)
+<span class="n">64</span>        return found.start() if found else 10 ** 9
+<span class="n">65</span>    nodes.sort(key=position)
+<span class="n">66</span>    instances = []
+<span class="n">67</span>    for node in nodes:
+<span class="hl"><span class="n">68</span>        bindings = {b['target_slot']: b['expression_text'] for b in graph['bindings']</span>
+<span class="n">69</span>                    if b['target_element_id'] == node['element_id'] and not b['parent_binding_id']
+<span class="n">70</span>                    and b['kind'] == 'Assignment' and b['target_slot'] in ports}
+<span class="n">71</span>        instances.append({'symbol': node['symbol_path'], 'alias': node['symbol_path'].removeprefix('algorithm.'),
+<span class="n">72</span>                          'bindings': bindings})
+<span class="n">73</span>    return instances</code></pre><ul class="callouts"><li><span class="at">L58</span>KG nodes: every top-level module of this class in the current file revision.</li><li><span class="at">L68</span>KG bindings: the exact expression bound to each input, as written. These are the facts the plan is built from.</li></ul>
+  <h3>The pattern and the proposal</h3>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">mt_repeat_plan.py · lines 88–131</p><pre class="ln"><code><span class="n">88</span>def suggest_repeat(context, method, request):
+<span class="n">89</span>    """Read-only: the pattern the existing instances follow, and the next instances it implies."""
+<span class="n">90</span>    instances = find_instances(context['graph'], method, context['source'])
+<span class="n">91</span>    if not instances:
+<span class="n">92</span>        return None
+<span class="n">93</span>    count = requested_count(request)
+<span class="n">94</span>    ports = [p for p in _ports(method) if p in instances[-1]['bindings']]
+<span class="n">95</span>    last = instances[-1]['bindings']
+<span class="n">96</span>    previous = instances[-2]['bindings'] if len(instances) &gt; 1 else None
+<span class="n">97</span>    varying, unresolved = {}, []
+<span class="n">98</span>    if previous:
+<span class="n">99</span>        for port in ports:
+<span class="n">100</span>            if previous.get(port) != last[port]:
+<span class="hl"><span class="n">101</span>                if _advance_expression(previous.get(port, ''), last[port]) is None:</span>
+<span class="n">102</span>                    unresolved.append(port)
+<span class="n">103</span>                else:
+<span class="n">104</span>                    varying[port] = [previous[port], last[port]]
+<span class="n">105</span>    used = {n['symbol_path'].split('.')[-1] for n in context['graph']['nodes']}
+<span class="n">106</span>    used.update(re.findall(r'\b(?:module\s+[\w.&lt;&gt; ,]+|let\s+[\w.&lt;&gt; ,]+)\s+(\w+)\s*[;=]', mask(_algorithm(context['source'])['body'])))
+<span class="n">107</span>    proposed, alias, chain = [], instances[-1]['alias'], {p: list(v) for p, v in varying.items()}
+<span class="n">108</span>    for _ in range(count):
+<span class="hl"><span class="n">109</span>        alias = _next_name(alias, used)</span>
+<span class="n">110</span>        used.add(alias)
+<span class="n">111</span>        bindings = {}
+<span class="n">112</span>        for port in ports:
+<span class="n">113</span>            if port in chain:
+<span class="n">114</span>                nxt = _advance_expression(*chain[port][-2:])
+<span class="n">115</span>                chain[port].append(nxt)
+<span class="n">116</span>                bindings[port] = nxt
+<span class="n">117</span>            else:
+<span class="hl"><span class="n">118</span>                bindings[port] = last[port]</span>
+<span class="n">119</span>        proposed.append({'alias': alias, 'bindings': bindings})
+<span class="n">120</span>    aliases = [item['alias'] for item in instances]
+<span class="n">121</span>    return {
+<span class="n">122</span>        'method': method['qualified_name'], 'method_path': method.get('source_path'),
+<span class="n">123</span>        'instances': instances, 'ports': ports, 'count': count,
+<span class="n">124</span>        'varying': {port: {'values': values, 'next': chain[port][2:]} for port, values in varying.items()},
+<span class="n">125</span>        'unresolved': unresolved, 'copied': [p for p in ports if p not in varying],
+<span class="hl"><span class="n">126</span>        'proposed': proposed, 'collections': _collections(context['source'], aliases),</span>
+<span class="n">127</span>        'source_hash': context['source_hash'], 'source_set_hash': context['source_set_hash'],
+<span class="n">128</span>        'limitation': ('Only a single numeric step between the last two instances is continued; any other '
+<span class="n">129</span>                       'difference is copied from the last instance and must be reviewed. Only the preview, '
+<span class="n">130</span>                       'which compiles and evaluates the draft, shows that the new instances are valid.'),
+<span class="n">131</span>    }</code></pre><ul class="callouts"><li><span class="at">L101</span>An input that differs but not by one number is not guessed: it is reported as unresolved.</li><li><span class="at">L109</span>The next free name after the last instance.</li><li><span class="at">L118</span>Every other input is copied from the last instance.</li><li><span class="at">L126</span>The <code>let List</code> statements that collect the instances, to be extended.</li></ul>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">mt_duplicate_plan.py · lines 25–43</p><pre class="ln"><code><span class="n">25</span>def _advance_expression(previous, current):
+<span class="n">26</span>    numbers = re.compile(r'(?&lt;![\w.])-?\d+(?:\.\d+)?')
+<span class="n">27</span>    left, right = list(numbers.finditer(previous)), list(numbers.finditer(current))
+<span class="n">28</span>    if len(left) != len(right) or not left:
+<span class="n">29</span>        return None
+<span class="n">30</span>    skeleton = lambda value: numbers.sub('#', value)
+<span class="hl"><span class="n">31</span>    if skeleton(previous) != skeleton(current):</span>
+<span class="n">32</span>        return None
+<span class="n">33</span>    changed = [(a, b) for a, b in zip(left, right) if a.group() != b.group()]
+<span class="hl"><span class="n">34</span>    if len(changed) != 1:</span>
+<span class="n">35</span>        return None
+<span class="n">36</span>    old, new = changed[0]
+<span class="n">37</span>    step = float(new.group()) - float(old.group())
+<span class="n">38</span>    if not step:
+<span class="n">39</span>        return None
+<span class="n">40</span>    next_value = float(new.group()) + step
+<span class="n">41</span>    precision = len(new.group().partition('.')[2]) if '.' in new.group() else 0
+<span class="n">42</span>    replacement = f'{next_value:.{precision}f}' if precision else str(int(next_value))
+<span class="hl"><span class="n">43</span>    return current[:new.start()] + replacement + current[new.end():]</span></code></pre><ul class="callouts"><li><span class="at">L31</span>Both expressions must be identical apart from their numbers …</li><li><span class="at">L34</span>… and exactly one number must differ.</li><li><span class="at">L43</span>The step is added to that number; the rest of the expression, such as <code>* halfSpan</code>, is kept. That is why the configuration logic survives.</li></ul>
+  <h3>The verified preview (outside the LangGraph turn)</h3>
+<p class="eyebrow" style="margin:.8rem 0 .2rem">mt_repeat_plan.py · lines 165–241</p><pre class="ln"><code><span class="n">165</span>def preview_repeat(root, index, payload):
+<span class="n">166</span>    """Validate the snapshot, build the draft, compile and evaluate it with the normal runtime."""
+<span class="n">167</span>    from studio_chat import ChatService
+<span class="n">168</span>    from studio_library_workspace import library_workspace
+<span class="n">169</span>    from mt_solid_composition import _expression, _identifier
+<span class="n">170</span>    root = Path(root).resolve()
+<span class="n">171</span>    chat = ChatService(root, index=index, model_factory=lambda: None)
+<span class="n">172</span>    context = chat.context(payload)
+<span class="n">173</span>    path, source = context['source_path'], context['source']
+<span class="n">174</span>    if not path.startswith(f'User Library/{context["project"]}/'):
+<span class="n">175</span>        raise ValueError('Only an MT in the active user project can receive new instances')
+<span class="n">176</span>    if (payload.get('source_hash') != context['source_hash'] or
+<span class="n">177</span>            payload.get('source_set_hash') != context['source_set_hash']):
+<span class="hl"><span class="n">178</span>        raise ValueError('The source or library changed; request a new plan')</span>
+<span class="n">179</span>    method_name = payload.get('method')
+<span class="n">180</span>    templates = {t['source_path']: t for t in context['catalog']['templates'] if t.get('method_signature')}
+<span class="n">181</span>    from mt_descriptor import qualified_name
+<span class="n">182</span>    method = next(({'qualified_name': method_name, 'source_path': p, 'signature': t['method_signature']}
+<span class="n">183</span>                   for p, t in templates.items() if qualified_name(root, root / p) == method_name), None)
+<span class="n">184</span>    if method is None:
+<span class="n">185</span>        raise ValueError('The method is not available in this project scope')
+<span class="n">186</span>    instances = find_instances(context['graph'], method, source)
+<span class="n">187</span>    if not instances:
+<span class="n">188</span>        raise ValueError('There is no existing instance to continue')
+<span class="n">189</span>    ports = [p for p in _ports(method) if p in instances[-1]['bindings']]
+<span class="n">190</span>    proposed = payload.get('proposed')
+<span class="n">191</span>    if not isinstance(proposed, list) or not 1 &lt;= len(proposed) &lt;= MAX_NEW:
+<span class="n">192</span>        raise ValueError(f'Propose between 1 and {MAX_NEW} new instances')
+<span class="n">193</span>    used = {n['symbol_path'].split('.')[-1] for n in context['graph']['nodes']}
+<span class="n">194</span>    used.update(re.findall(r'\b(?:module\s+[\w.&lt;&gt; ,]+|let\s+[\w.&lt;&gt; ,]+)\s+(\w+)\s*[;=]', mask(_algorithm(source)['body'])))
+<span class="n">195</span>    clean = []
+<span class="n">196</span>    for item in proposed:
+<span class="n">197</span>        alias = _identifier(item.get('alias') if isinstance(item, dict) else None)
+<span class="n">198</span>        if alias in used:
+<span class="hl"><span class="n">199</span>            raise ValueError(f'The name {alias} is already in use')</span>
+<span class="n">200</span>        used.add(alias)
+<span class="n">201</span>        bindings = item.get('bindings')
+<span class="n">202</span>        if not isinstance(bindings, dict) or set(bindings) != set(ports):
+<span class="n">203</span>            raise ValueError('Provide exactly the bindings the existing instances use')
+<span class="n">204</span>        clean.append({'alias': alias, 'bindings': {p: _expression(bindings[p]) for p in ports}})
+<span class="n">205</span>    collections = _collections(source, [i['alias'] for i in instances])
+<span class="n">206</span>    proposed_source, block = render_repeat(source, method_name, instances, clean, collections)
+<span class="n">207</span>    allowed = index.allowed_paths(context['project'])
+<span class="n">208</span>    before = library_workspace(root, path, source_override=source, allowed_paths=allowed)
+<span class="hl"><span class="n">209</span>    after = library_workspace(root, path, source_override=proposed_source, allowed_paths=allowed)</span>
+<span class="n">210</span>    problem = after.get('compilation_error') or after.get('evaluation_error') or '; '.join(after.get('warnings') or [])
+<span class="n">211</span>    if problem:
+<span class="n">212</span>        raise ValueError('The new instances do not evaluate: ' + problem)
+<span class="n">213</span>    old = {m['id']: m for m in (before.get('wireframe') or {}).get('meshes', [])}
+<span class="n">214</span>    new = {m['id']: m for m in (after.get('wireframe') or {}).get('meshes', [])}
+<span class="n">215</span>    for mesh_id, mesh in old.items():
+<span class="n">216</span>        moved = new.get(mesh_id)
+<span class="n">217</span>        if moved is None or abs((moved.get('volume') or 0) - (mesh.get('volume') or 0)) &gt; 1e-9 * max(1, abs(mesh.get('volume') or 0)):
+<span class="hl"><span class="n">218</span>            raise ValueError(f'The draft changes the existing result {mesh_id}')</span>
+<span class="n">219</span>    added = [{'id': str(m['id']).replace('geometry_mt_outputs.', ''), 'closed': bool(m.get('closed')),
+<span class="n">220</span>              'volume': m.get('volume'), 'face_count': m.get('face_count')}
+<span class="n">221</span>             for mesh_id, m in new.items() if mesh_id not in old]
+<span class="n">222</span>    if any(m['closed'] and not (m['volume'] or 0) &gt; 0 for m in added):
+<span class="n">223</span>        raise ValueError('A new solid has no positive volume')
+<span class="hl"><span class="n">224</span>    graph = index.graph(context['project'], path, source_override=proposed_source)</span>
+<span class="n">225</span>    if graph['revision']['index_status'] != 'Complete':
+<span class="n">226</span>        raise ValueError('The draft has incomplete indexed facts: ' + graph['revision']['diagnostic_text'])
+<span class="n">227</span>    symbols = {n['symbol_path'] for n in graph['nodes']}
+<span class="n">228</span>    if any('algorithm.' + item['alias'] not in symbols for item in clean):
+<span class="n">229</span>        raise ValueError('A new instance is missing from the indexed draft')
+<span class="hl"><span class="n">230</span>    chat._source_is_unchanged(context)</span>
+<span class="n">231</span>    return {
+<span class="n">232</span>        'method': method_name, 'label': ', '.join(item['alias'] for item in clean),
+<span class="n">233</span>        'source_path': path, 'source_hash': context['source_hash'],
+<span class="n">234</span>        'proposed_source': proposed_source, 'proposed_hash': content_hash(proposed_source), 'block': block,
+<span class="n">235</span>        'diff': ''.join(difflib.unified_diff(source.splitlines(True), proposed_source.splitlines(True),
+<span class="n">236</span>                                          fromfile=path, tofile=path + ' (draft)')),
+<span class="n">237</span>        'verification': {'compiled': True, 'indexed': True, 'existing_results_preserved': len(old),
+<span class="n">238</span>                         'new_results': added, 'collections_extended': [c['name'] for c in collections],
+<span class="n">239</span>                         'lines_added': proposed_source.count('\n') - source.count('\n')},
+<span class="n">240</span>        'source_changed': False,
+<span class="n">241</span>    }</code></pre><ul class="callouts"><li><span class="at">L178</span>A plan from an older snapshot is refused.</li><li><span class="at">L199</span>Edited names and expressions are validated again.</li><li><span class="at">L209</span>The draft is compiled and evaluated with the normal runtime, before and after.</li><li><span class="at">L218</span>Every existing result must keep its volume.</li><li><span class="at">L224</span>The draft is indexed: the new instances must appear in the KG.</li><li><span class="at">L230</span>Nothing was written; the file on disk is checked to be unchanged.</li></ul>
+  <p>The proof lives in <code>tests/test_wing_pattern.py</code>: routing without model calls, a model stub that fails if called, a preview byte-identical to the hand-written file, and refusals for stale, colliding, invalid and out-of-range proposals. Run it with <code>python -m unittest tests.test_wing_pattern</code>.</p>
+  <p><strong>Limits.</strong> Only top-level instances in algorithm-style MT; only a single numeric step between the last two instances; only <code>let</code> lists that collect one output of every instance in order. The older duplicate and group tools in <code>mt_duplicate_plan.py</code> handle legacy <code>geometry.</code> files.</p>
+</section>
 <section id="routes">
-  <h2>10. Verified routes</h2>
+  <h2>11. Verified routes</h2>
 <p>Every route below was run against this code. Without a model: live LOOM. With a model: the same agent with a stand-in model that answers in text, so only the routing is being tested, not a model's quality.</p><div class="tablewrap"><table>
   <thead><tr><th>Request</th><th>No model: tools · model calls</th><th>With a model: tools · model calls</th></tr></thead>
   <tbody>
@@ -589,7 +781,8 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
     <tr><td><em>Find methods producing SplineCurve.</em></td><td><code>inspect_model</code>, <code>find_producers</code> · 0</td><td>the same two · 1</td></tr>
     <tr><td><em>Find methods.</em></td><td>none · 0</td><td>none · 0</td></tr>
     <tr><td><em>What does this wing consist of?</em></td><td>none · 0</td><td><code>inspect_model</code> · 1 or more</td></tr>
-    <tr><td><em>Build a solid from these sections.</em></td><td><code>inspect_model</code>, <code>plan_construction</code> · 0</td><td>tutorial 4</td></tr>
+    <tr><td><em>Build a solid from these sections.</em></td><td><code>inspect_model</code>, <code>plan_construction</code> · 0</td><td>the same two · 0 (the reply is formatted from evidence)</td></tr>
+    <tr><td><em>Add 2 more WingRib after rib1.</em></td><td><code>inspect_model</code>, <code>plan_construction</code> · 0</td><td>the same two · 0 (tested with a model that fails if called)</td></tr>
   </tbody>
 </table></div>
 </section>

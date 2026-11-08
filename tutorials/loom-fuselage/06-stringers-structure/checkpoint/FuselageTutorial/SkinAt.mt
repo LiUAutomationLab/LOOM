@@ -8,6 +8,8 @@ MT SkinAt {
     input Length station source configuration.station;
     output Length radius source algorithm.radius;
     output Length height source algorithm.height;
+    output Point skinTop source algorithm.marker.point;
+    output Curve topLine source algorithm.topLine.curve;
   }
   configuration {
     parameter List<Length> positions default [0 m, 2.5 m, 8 m, 12 m];
@@ -33,5 +35,22 @@ MT SkinAt {
     let Real fraction = (inputs.station - inputs.positions[segment]) / (inputs.positions[segment + 1] - inputs.positions[segment]);
     let Length radius = inputs.radii[segment] + fraction * (inputs.radii[segment + 1] - inputs.radii[segment]);
     let Length height = inputs.heights[segment] + fraction * (inputs.heights[segment + 1] - inputs.heights[segment]);
+
+    // Only for the 3D view: the top line of the skin through the sections,
+    // and a marker on it where SkinAt looked.
+    let List<Point> tops = [];
+    for each i in range(last + 1) {
+      module Geometry.Points.PointXYZ top;
+      top.x = inputs.positions[i];
+      top.y = 0 m;
+      top.z = inputs.heights[i] + inputs.radii[i];
+      append top.point to tops;
+    }
+    module Geometry.Curves.Polyline topLine;
+    topLine.points = tops;
+    module Geometry.Points.PointXYZ marker;
+    marker.x = inputs.station;
+    marker.y = 0 m;
+    marker.z = height + radius;
   }
 }

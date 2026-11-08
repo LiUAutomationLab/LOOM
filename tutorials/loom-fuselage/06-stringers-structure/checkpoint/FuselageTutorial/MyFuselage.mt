@@ -33,35 +33,17 @@ MT MyFuselage {
     let List<Length> radii = [noseRadius, inputs.radius, inputs.radius, inputs.tailRadius];
     let List<Length> heights = [0 m, 0 m, 0 m, inputs.tailUpsweep];
 
-    // Each section: a centre, the plane across X through it, and two half
-    // circles from the left side (180 deg) to the right side.
+    // Each section is a CircleSection: two half circles from the left side
+    // to the right side, collected in two lists.
     let List<SplineCurve> uppers = [];
     let List<SplineCurve> lowers = [];
     for each i in range(4) {
-      module Geometry.Points.PointXYZ centre;
-      centre.x = positions[i];
-      centre.z = heights[i];
-      module Geometry.Planes.PlaneThroughPointNormal plane;
-      plane.point = centre.point;
-      plane.nx = 1;
-      plane.ny = 0;
-      plane.nz = 0;
-
-      module Geometry.Curves.ArcCurve upper;
-      upper.centerPoint = centre.point;
-      upper.plane = plane.plane;
-      upper.radius = radii[i];
-      upper.startAngle = 180 deg;
-      upper.endAngle = 0 deg;
-      module Geometry.Curves.ArcCurve lower;
-      lower.centerPoint = centre.point;
-      lower.plane = plane.plane;
-      lower.radius = radii[i];
-      lower.startAngle = 180 deg;
-      lower.endAngle = 360 deg;
-
-      append upper.arc to uppers;
-      append lower.arc to lowers;
+      module FuselageTutorial.CircleSection section;
+      section.x = positions[i];
+      section.radius = radii[i];
+      section.height = heights[i];
+      append section.upper to uppers;
+      append section.lower to lowers;
     }
 
     // Skin: an upper and a lower ruled face between neighbouring sections.

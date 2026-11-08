@@ -115,13 +115,17 @@ b.ui{font-family:var(--body);font-weight:600;font-size:.9em;border:1px solid var
 .lead-box{background:var(--inside);border:1px solid var(--rule);border-radius:6px;padding:.9rem 1.1rem;margin:0 0 1.2rem;max-width:68ch}
 .lead-box p{margin:.2rem 0}
 figure.narrow{max-width:520px}
+.focus{border:1px solid var(--rule);border-left:4px solid var(--steel);border-radius:6px;padding:.7rem 1.1rem .3rem;margin:0 0 1.2rem;max-width:68ch;background:var(--sheet)}
+.focus > strong:first-child{display:block;font-family:var(--mono);font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:var(--steel);margin-bottom:.3rem}
+details.geom > summary{color:var(--muted)}
+details.geom > summary::after{content:' · optional';font-weight:400}
 </style>
 </head>
 <body>
 <header class="masthead">
   <div class="eyebrow">LOOM fuselage tutorial 4 of 6</div>
   <h1>Your own classes: a frame by hand</h1>
-  <p class="lede">You write your first reusable MT classes and use them from another file, and build a hollow frame the same way as the body: sections, ruled faces, sewing. Then you check it by hand.</p>
+  <p class="lede">You tidy your fuselage into small classes of your own, use them from other files, and build a hollow frame the same way as the body: sections, ruled faces, sewing.</p>
 </header>
 
 <div class="wrap">
@@ -129,13 +133,12 @@ figure.narrow{max-width:520px}
   <ol>
     <li><a href="#intro">Before you start</a></li>
     <li class="grp">Steps</li>
-    <li><a href="#why">1 Classes and names</a></li>
-    <li><a href="#skinat">2 SkinAt</a></li>
-    <li><a href="#circle">3 CircleSection</a></li>
+    <li><a href="#tidy">1 What to tidy</a></li>
+    <li><a href="#circle">2 CircleSection</a></li>
+    <li><a href="#skinat">3 SkinAt</a></li>
     <li><a href="#hand">4 HandBuiltFrame</a></li>
     <li><a href="#use">5 MyFuselageWithFrame</a></li>
-    <li><a href="#check">6 Volume and counts</a></li>
-    <li><a href="#break">7 Valid, and wrong</a></li>
+    <li><a href="#break">6 Valid, and wrong</a></li>
     <li class="grp">After the tutorial</li>
     <li><a href="#checkpoint">Checkpoint</a></li>
     <li class="grp">Series</li>
@@ -146,93 +149,56 @@ figure.narrow{max-width:520px}
 <main>
 <section id="intro">
   <h2 style="border-top:0;margin-top:0">Before you start</h2>
-
+<div class="focus"><strong>Configuration focus</strong><ul class="plain">
+  <li><strong>Configurable components:</strong> each class has its own parameters, domains and defaults, and can be opened and configured on its own.</li>
+  <li><strong>Configuration flows between components:</strong> the fuselage's outputs are bound to the frame's inputs, so the frame always fits whatever fuselage is configured.</li>
+  <li><strong>Reuse:</strong> one component (CircleSection) used by several models instead of copied code.</li>
+</ul></div>
   <div class="lead-box">
     <p><strong>Time:</strong> 90 minutes.</p>
-    <p><strong>You start from:</strong> your complete <code>MyFuselage.mt</code> (tutorial 3), or <code>../03-skin-and-solid/checkpoint</code>.</p>
+    <p><strong>You start from:</strong> your complete <code>MyFuselage.mt</code> (tutorial 3), or the checkpoint of tutorial 3.</p>
   </div>
   <p>In this tutorial you will:</p>
 <ul class="plain">
-  <li>write your own reusable MT classes and use them from another file;</li>
-  <li>design a class's <code>methodSignature</code> as a contract, with defaults so it can be opened on its own;</li>
+  <li>tidy your model by moving repeated work into small classes of your own;</li>
+  <li>write classes with a clear contract and defaults, so each can be opened and checked on its own;</li>
+  <li>use your classes from other files, and follow them in the node modeller and the 3D view;</li>
   <li>build a hollow ring frame face by face, the same way as the body;</li>
-  <li>check a frame's volume and its vertices, edges and faces by hand;</li>
-  <li>meet a solid that is valid and still wrong.</li>
+  <li>meet a solid that is valid and still wrong, and see it in 3D.</li>
 </ul>
-  <p>Every tutorial uses the same markers: <span class="tag look">Look</span> explore something that exists, <span class="tag build">Build</span> add to your own files, <span class="tag predict">Predict</span> decide what will happen before LOOM shows you, <span class="tag break">Break it</span> make a mistake on purpose and read LOOM's answer, <span class="tag check">Check</span> compare with a number or picture.</p>
+  <p>Every tutorial uses the same markers: <span class="tag look">Look</span> explore something that exists, <span class="tag build">Build</span> add to your own files, <span class="tag break">Break it</span> make a mistake on purpose and read LOOM's answer, <span class="tag check">Check</span> confirm in LOOM that your result is right.</p>
 </section>
 <section id="build">
   <h2><span class="ex">Steps</span>Your own classes and a hand-built frame</h2>
 <ol class="steps">
-<li id="why"><div>
-  <h3>Why classes, and what to call them</h3>
+<li id="tidy"><div>
+  <h3>Where you are, and what to tidy</h3>
 
-  <p>A frame is a ring that fits the skin at its station. To build one you need the section at <em>any</em> station, not only at the four in your lists, and you need round sections in more than one file. Both jobs become small classes of your own, used like the Standard Library ones:</p>
+  <p>Everything you built so far lives in one file, <code>MyFuselage.mt</code>. It works, but look at what is inside it:</p>
+<ul class="plain">
+  <li>The loop body builds one round section from four modules: a centre point, a plane, an upper arc and a lower arc. That is one idea, <em>a round section</em>, spelled out in detail inside the fuselage.</li>
+  <li>The fuselage knows its sections only at four stations: the entries of <code>positions</code>. Nothing can tell you how big the skin is at, say, 6 m.</li>
+</ul>
+  <p>The next goal is a <em>frame</em>: a ring that fits inside the skin at any station. A frame needs both things above: round sections (an outer and an inner one), and the size of the skin at its own station. Copying the section code into a second file would give you two copies to keep in step. Instead, you split the work into small classes, each with one job:</p>
 <div class="tablewrap"><table>
-  <thead><tr><th>New file</th><th>Job</th></tr></thead>
+  <thead><tr><th>File</th><th>Job</th><th>Used by</th></tr></thead>
   <tbody>
-    <tr><td><code>SkinAt.mt</code></td><td>radius and centre height of the skin at any station</td></tr>
-    <tr><td><code>CircleSection.mt</code></td><td>one round section (your loop body from tutorial 2, as a class)</td></tr>
-    <tr><td><code>HandBuiltFrame.mt</code></td><td>a hollow frame, every face by hand</td></tr>
-    <tr><td><code>MyFuselageWithFrame.mt</code></td><td>your fuselage and one frame</td></tr>
+    <tr><td><code>CircleSection.mt</code></td><td>one round section: the loop body of MyFuselage, as a class</td><td>MyFuselage, HandBuiltFrame</td></tr>
+    <tr><td><code>SkinAt.mt</code></td><td>the radius and centre height of the skin at any station</td><td>HandBuiltFrame</td></tr>
+    <tr><td><code>HandBuiltFrame.mt</code></td><td>a hollow ring frame, every face by hand</td><td>MyFuselageWithFrame</td></tr>
+    <tr><td><code>MyFuselageWithFrame.mt</code></td><td>your fuselage and one frame, together</td><td>(you open it)</td></tr>
   </tbody>
 </table></div>
-  <p>Create each with <b class="ui">New MT file</b>, destination <code>FuselageTutorial</code>. A file <code>X.mt</code> in your project is used as <code>FuselageTutorial.X</code>.</p>
+  <p>Afterwards MyFuselage does exactly what it did before, but its loop body is one line of intent instead of a page of detail, and the frame reuses the same section code.</p>
+  <p>Create each file with <b class="ui">New MT file</b>, destination <code>FuselageTutorial</code>. A file <code>X.mt</code> in your project is used elsewhere as <code>FuselageTutorial.X</code>.</p>
   <p class="warn"><strong>Class names must be unique in the whole library.</strong> If two projects both have, for example, a <code>SectionAt.mt</code>, LOOM can mix them up and models in <em>other</em> projects stop working (<em>Unavailable typed MT callable</em>). That is why these classes are not called SectionAt, RoundSection or Frame, which already exist. Use the search box to check a name before you create a file.</p>
-  <p class="note">LOOM's <em>New MT file</em> puts files in the project folder itself. The <code>library</code> sub-folder of your project is where LOOM's own class-extraction features put generated classes; for this series, keep everything in the project folder.</p>
-</div></li>
-
-<li id="skinat"><div>
-  <h3><span class="tag build">Build</span><code>SkinAt</code>: where is the skin?</h3>
-
-<pre><code>MT SkinAt {
-  descriptor { usage Template; }
-  naturalLanguage { summary "The radius and centre height of the fuselage section at any station, read from MyFuselage's section lists. Between two neighbouring sections the ruled skin changes both linearly, so a straight-line interpolation is exact."; }
-  methodSignature {
-    input List&lt;Length&gt; positions source configuration.positions;
-    input List&lt;Length&gt; radii source configuration.radii;
-    input List&lt;Length&gt; heights source configuration.heights;
-    input Length station source configuration.station;
-    output Length radius source algorithm.radius;
-    output Length height source algorithm.height;
-  }
-  configuration {
-    parameter List&lt;Length&gt; positions default [0 m, 2.5 m, 8 m, 12 m];
-    parameter List&lt;Length&gt; radii default [0.25 m, 1 m, 1 m, 0.2 m];
-    parameter List&lt;Length&gt; heights default [0 m, 0 m, 0 m, 0.6 m];
-    parameter Length station default 6 m;
-  }
-  algorithm {
-    let Integer last = count(inputs.positions) - 1;
-    check inputs.station &gt;= inputs.positions[0];
-    check inputs.station &lt;= inputs.positions[last];
-
-    // Which segment holds the station: count the inner sections before it.
-    let List&lt;Integer&gt; passed = [];
-    for each i in range(last - 1) {
-      if inputs.positions[i + 1] &lt; inputs.station {
-        append i to passed;
-      }
-    }
-    let Integer segment = count(passed);
-
-    // How far along that segment, from 0 at its start to 1 at its end.
-    let Real fraction = (inputs.station - inputs.positions[segment]) / (inputs.positions[segment + 1] - inputs.positions[segment]);
-    let Length radius = inputs.radii[segment] + fraction * (inputs.radii[segment + 1] - inputs.radii[segment]);
-    let Length height = inputs.heights[segment] + fraction * (inputs.heights[segment + 1] - inputs.heights[segment]);
-  }
-}</code></pre>
-  <p>Read it in three parts. Two <code>check</code>s refuse a station outside the fuselage. The loop with an <code>if</code> inside counts how many inner sections lie before the station: that count is the segment (0 nose, 1 cabin, 2 tail). Then <code>fraction</code> goes from 0 to 1 along that segment, and the radius and height are interpolated. Between two sections your skin is a cone, so this straight-line interpolation is exact.</p>
-  <p>Note the defaults in <code>configuration</code>: the lists of your default fuselage. With them, the class can be opened and evaluated on its own. Without defaults (<code>required</code>), opening it alone gives <em>unresolved value input</em>, because only a caller can supply the lists.</p>
-<figure class="wide"><img src="img/t4_skinat_impl.png" alt="The implementation view of SkinAt with Declared class inputs positions, radii, heights, station and outputs radius, height." loading="lazy"><figcaption>SkinAt's contract in Implementation view. Value outputs such as <code>radius</code> are not drawn in 3D; you will check them through the frames that use them.</figcaption></figure>
-  <p><span class="tag predict">Predict</span>At station 1 m, which segment, which fraction, which radius?</p>
-  <details><summary>Show the answer</summary><p>Segment 0 (no inner section lies before 1 m), fraction 1 / 2.5 = 0.4, radius 0.25 + 0.4 · 0.75 = 0.55 m.</p></details>
+  <p class="note"><em>New MT file</em> puts files in the project folder itself. Keep everything in the project folder for this series.</p>
 </div></li>
 
 <li id="circle"><div>
-  <h3><span class="tag build">Build</span><code>CircleSection</code>: a section as a class</h3>
+  <h3><span class="tag build">Build</span><code>CircleSection</code>: tidy the loop</h3>
 
-  <p>This is the body of your section loop, moved into a class of its own. Its inputs are what changed per pass (x, radius, height); its outputs are the two arcs:</p>
+  <p>New file <code>CircleSection.mt</code>. Its inputs are what changed from pass to pass of your loop (x, radius, height); its outputs are the two arcs. The algorithm is your loop body, with <code>positions[i]</code>, <code>radii[i]</code> and <code>heights[i]</code> replaced by the inputs. The complete file:</p>
 <pre><code>MT CircleSection {
   descriptor { usage Template; }
   naturalLanguage { summary "One round section across the X axis, made exactly as in MyFuselage: two half circles around the centre (0 m, height) at x, both from the left side (180 deg) to the right side, one over the top and one under the bottom."; }
@@ -272,65 +238,184 @@ figure.narrow{max-width:520px}
     lower.endAngle = 360 deg;
   }
 }</code></pre>
-  <p><span class="tag build">Build</span>Optional: make <code>MyFuselage</code> use it. Replace the module lines inside the section loop with:</p>
-<pre><code>module FuselageTutorial.CircleSection section;
-section.x = positions[i];
-section.radius = radii[i];
-section.height = heights[i];
-append section.upper to uppers;
-append section.lower to lowers;</code></pre>
-  <p><span class="tag check">Check</span>The volume must still be 25.908976 m³.</p>
+  <p>The <code>configuration</code> gives every input a default, so you can open the class on its own: <b class="ui">3D</b> shows one circle of radius 1 m at x = 6 m.</p>
+<figure class="wide"><img src="img/t4_circle_3d.png" alt="One circle standing across the X axis." loading="lazy"><figcaption>CircleSection opened on its own, with its defaults.</figcaption></figure>
+  <p>Now use it in <code>MyFuselage.mt</code>. Replace the whole section loop (from <code>for each i in range(4) {</code> to its closing <code>}</code>, with the centre, plane and two arcs inside) by:</p>
+<pre><code>for each i in range(4) {
+  module FuselageTutorial.CircleSection section;
+  section.x = positions[i];
+  section.radius = radii[i];
+  section.height = heights[i];
+  append section.upper to uppers;
+  append section.lower to lowers;
+}</code></pre>
+  <p><span class="tag check">Check</span>Save, open <b class="ui">3D</b> and select <code>solid</code>: still <em>valid · sewn closed surface solid</em>, 8 faces, the same measurements as before. Nothing changed in the result; only the file is tidier. In <b class="ui">Node modeller</b>, the loop in <strong>Scripted logic</strong> now creates one <code>CircleSection</code> per pass.</p>
+</div></li>
+
+<li id="skinat"><div>
+  <h3><span class="tag build">Build</span><code>SkinAt</code>: how big is the skin here?</h3>
+
+  <p><code>SkinAt</code> is a new file; it does not replace anything in MyFuselage. It answers one question for the frame: <em>at station x, what is the radius of the skin, and how high is its centre?</em> It reads the three lists MyFuselage outputs (<code>positions</code>, <code>radii</code>, <code>heights</code>), finds the two sections the station lies between, and interpolates. The complete file:</p>
+<pre><code>MT SkinAt {
+  descriptor { usage Template; }
+  naturalLanguage { summary "The radius and centre height of the fuselage section at any station, read from MyFuselage's section lists. Between two neighbouring sections the ruled skin changes both linearly, so a straight-line interpolation is exact."; }
+  methodSignature {
+    input List&lt;Length&gt; positions source configuration.positions;
+    input List&lt;Length&gt; radii source configuration.radii;
+    input List&lt;Length&gt; heights source configuration.heights;
+    input Length station source configuration.station;
+    output Length radius source algorithm.radius;
+    output Length height source algorithm.height;
+    output Point skinTop source algorithm.marker.point;
+    output Curve topLine source algorithm.topLine.curve;
+  }
+  configuration {
+    parameter List&lt;Length&gt; positions default [0 m, 2.5 m, 8 m, 12 m];
+    parameter List&lt;Length&gt; radii default [0.25 m, 1 m, 1 m, 0.2 m];
+    parameter List&lt;Length&gt; heights default [0 m, 0 m, 0 m, 0.6 m];
+    parameter Length station default 6 m;
+  }
+  algorithm {
+    let Integer last = count(inputs.positions) - 1;
+    check inputs.station &gt;= inputs.positions[0];
+    check inputs.station &lt;= inputs.positions[last];
+
+    // Which segment holds the station: count the inner sections before it.
+    let List&lt;Integer&gt; passed = [];
+    for each i in range(last - 1) {
+      if inputs.positions[i + 1] &lt; inputs.station {
+        append i to passed;
+      }
+    }
+    let Integer segment = count(passed);
+
+    // How far along that segment, from 0 at its start to 1 at its end.
+    let Real fraction = (inputs.station - inputs.positions[segment]) / (inputs.positions[segment + 1] - inputs.positions[segment]);
+    let Length radius = inputs.radii[segment] + fraction * (inputs.radii[segment + 1] - inputs.radii[segment]);
+    let Length height = inputs.heights[segment] + fraction * (inputs.heights[segment + 1] - inputs.heights[segment]);
+
+    // Only for the 3D view: the top line of the skin through the sections,
+    // and a marker on it where SkinAt looked.
+    let List&lt;Point&gt; tops = [];
+    for each i in range(last + 1) {
+      module Geometry.Points.PointXYZ top;
+      top.x = inputs.positions[i];
+      top.y = 0 m;
+      top.z = inputs.heights[i] + inputs.radii[i];
+      append top.point to tops;
+    }
+    module Geometry.Curves.Polyline topLine;
+    topLine.points = tops;
+    module Geometry.Points.PointXYZ marker;
+    marker.x = inputs.station;
+    marker.y = 0 m;
+    marker.z = height + radius;
+  }
+}</code></pre>
+  <p>Read it as a component first:</p>
+<ul class="plain">
+  <li><strong>Interface:</strong> four inputs (the three lists and <code>station</code>) and the outputs <code>radius</code> and <code>height</code>, which the frame will use. The two last outputs are only for the 3D view (next paragraph).</li>
+  <li><strong>Rules:</strong> two <code>check</code>s refuse a station outside the fuselage: a configuration that makes no sense is stopped with a clear message instead of producing nonsense.</li>
+  <li><strong>Defaults:</strong> the lists of your default fuselage, so SkinAt can be opened and tried on its own.</li>
+</ul>
+<details class="geom"><summary>How SkinAt finds the radius</summary><p>The loop with an <code>if</code> inside counts how many inner sections lie before the station: that count is the <code>segment</code> (0 nose, 1 cabin, 2 tail). <code>fraction</code> goes from 0 at the start of that segment to 1 at its end, and <code>radius</code> and <code>height</code> are interpolated with it.</p></details>
+  <p><span class="tag look">Look</span>Why does 3D need that last block? <code>radius</code> and <code>height</code> are <em>numbers</em> (Length outputs), not geometry, and the 3D view draws only geometry. Without the last block, opening SkinAt shows <em>No geometry</em>, even though it works. So the class also outputs two helpers: <code>topLine</code>, the top line of the skin through the four sections, and <code>skinTop</code>, a point on top of the skin at the station. Open SkinAt in <b class="ui">3D</b>: the point sits on the line at 6 m. In <b class="ui">Configure</b>, set <code>station</code> to 11 m: the point slides down the tail.</p>
+<div class="pair">
+<figure><img src="img/t4_skinat_3d.png" alt="A bent line along the top of the fuselage with a point on it in the middle." loading="lazy"><figcaption><code>station</code> 6 m: the point on top of the cabin.</figcaption></figure>
+<figure><img src="img/t4_skinat_3d_11.png" alt="The same line with the point near the tail end." loading="lazy"><figcaption><code>station</code> 11 m: the point on the tail cone.</figcaption></figure>
+</div>
+  <p>Note the defaults in <code>configuration</code>: the lists of your default fuselage. They let you open SkinAt on its own like this. When MyFuselageWithFrame uses it, the caller supplies the real lists instead.</p>
+  <p><span class="tag break">Break it</span>Set <code>station</code> to 13 m: <em>SkinAt.mt:23: MT compute check failed: condition</em>. Your own check refuses a station behind the tail. Undo.</p>
 </div></li>
 
 <li id="hand"><div>
   <h3><span class="tag build">Build</span><code>HandBuiltFrame</code>: a ring, face by face</h3>
 
-  <p>A ring cannot be cut out of the body: LOOM has no Boolean operations, and cutting with planes only ever leaves convex pieces. So it is built like the body: sections, ruled faces, sewing.</p>
-<pre><code>algorithm {
-  let List&lt;Surface&gt; faces = [];
-  let List&lt;List&lt;SplineCurve&gt;&gt; rims = [];
+  <p>A ring cannot be cut out of the body: LOOM has no cutting operations for this. So it is built like the body: sections, ruled faces, sewing. Its front and back faces lie <code>thickness</code> apart around the station; each has an outer section (the skin, from SkinAt) and an inner section <code>depth</code> smaller (both CircleSections). New file <code>HandBuiltFrame.mt</code>, complete:</p>
+<pre><code>MT HandBuiltFrame {
+  descriptor { usage Template; }
+  naturalLanguage { summary "A hollow ring frame at station, built face by face (the principle behind BandFrame). At its front and back faces it takes the fuselage section (SkinAt) and an inner section depth smaller (CircleSection). Ruled faces from outer to inner make the flat faces of the ring, ruled faces from front to back make its rims, and ClosedSurfaceSolid sews the eight faces into one solid."; }
+  methodSignature {
+    input List&lt;Length&gt; positions source configuration.positions;
+    input List&lt;Length&gt; radii source configuration.radii;
+    input List&lt;Length&gt; heights source configuration.heights;
+    input Length station source configuration.station;
+    input Length thickness source configuration.thickness;
+    input Length depth source configuration.depth;
+    output Solid solid source algorithm.ring.solid;
+  }
+  configuration {
+    parameter List&lt;Length&gt; positions default [0 m, 2.5 m, 8 m, 12 m];
+    parameter List&lt;Length&gt; radii default [0.25 m, 1 m, 1 m, 0.2 m];
+    parameter List&lt;Length&gt; heights default [0 m, 0 m, 0 m, 0.6 m];
+    parameter Length station default 6 m;
+    parameter Length thickness domain [0.001 m, 1 m] default 0.04 m;
+    parameter Length depth domain [0.001 m, 1 m] default 0.08 m;
+  }
+  algorithm {
+    let List&lt;Surface&gt; faces = [];
+    let List&lt;List&lt;SplineCurve&gt;&gt; rims = [];
 
-  // Front face (k = 0) and back face (k = 1).
-  for each k in range(2) {
-    let Length x = inputs.station + (k - 0.5) * inputs.thickness;
-    module FuselageTutorial.SkinAt section;
-    section.positions = inputs.positions;
-    section.radii = inputs.radii;
-    section.heights = inputs.heights;
-    section.station = x;
-    check inputs.depth &lt; section.radius;
+    // Front face (k = 0) and back face (k = 1).
+    for each k in range(2) {
+      let Length x = inputs.station + (k - 0.5) * inputs.thickness;
+      module FuselageTutorial.SkinAt section;
+      section.positions = inputs.positions;
+      section.radii = inputs.radii;
+      section.heights = inputs.heights;
+      section.station = x;
+      check inputs.depth &lt; section.radius;
 
-    module FuselageTutorial.CircleSection outer;
-    outer.x = x;
-    outer.radius = section.radius;
-    outer.height = section.height;
-    module FuselageTutorial.CircleSection inner;
-    inner.x = x;
-    inner.radius = section.radius - inputs.depth;
-    inner.height = section.height;
+      module FuselageTutorial.CircleSection outer;
+      outer.x = x;
+      outer.radius = section.radius;
+      outer.height = section.height;
+      module FuselageTutorial.CircleSection inner;
+      inner.x = x;
+      inner.radius = section.radius - inputs.depth;
+      inner.height = section.height;
 
-    // The flat face: a ruled face from the outer to the inner section,
-    // one over the top and one under the bottom.
-    module Geometry.Surfaces.RuledSplineSurface upperFace;
-    upperFace.first = outer.upper;
-    upperFace.second = inner.upper;
-    module Geometry.Surfaces.RuledSplineSurface lowerFace;
-    lowerFace.first = outer.lower;
-    lowerFace.second = inner.lower;
-    append upperFace.surface to faces;
-    append lowerFace.surface to faces;
+      // The flat face: a ruled face from the outer to the inner section,
+      // one over the top and one under the bottom.
+      module Geometry.Surfaces.RuledSplineSurface upperFace;
+      upperFace.first = outer.upper;
+      upperFace.second = inner.upper;
+      module Geometry.Surfaces.RuledSplineSurface lowerFace;
+      lowerFace.first = outer.lower;
+      lowerFace.second = inner.lower;
+      append upperFace.surface to faces;
+      append lowerFace.surface to faces;
 
-    append [outer.upper, outer.lower, inner.upper, inner.lower] to rims;
-  }</code></pre>
-<figure class="wide"><img src="img/ringsteps.svg" alt="Four panels: the eight section curves of a ring; rulings across the flat faces; rulings along the rims; the eight vertices and the straight edges after sewing." loading="lazy"><figcaption>The four steps: outer and inner sections at the front and back faces; flat faces ruled from outer to inner; rims ruled from front to back; sewn.</figcaption></figure>
-  <p>The flat faces are ruled faces too: from <code>outer.upper</code> to <code>inner.upper</code>, both in the same plane and running the same way, the rulings point straight inwards. <code>rims</code> collects the four curves of each face as a list, so <code>rims[0][j]</code> and <code>rims[1][j]</code> are the same curve at the front and the back.</p>
-  <p><span class="tag look">Look</span>Open <code>HandBuiltFrame</code> on its own (its lists have defaults): a ring at 6 m.</p>
+      append [outer.upper, outer.lower, inner.upper, inner.lower] to rims;
+    }
+
+    // The rims: a ruled face from the front to the back for each of the four
+    // curves (outer and inner, upper and lower).
+    for each j in range(4) {
+      module Geometry.Surfaces.RuledSplineSurface rim;
+      rim.first = rims[0][j];
+      rim.second = rims[1][j];
+      append rim.surface to faces;
+    }
+
+    module Geometry.Solids.ClosedSurfaceSolid ring;
+    ring.surfaces = faces;
+  }
+}</code></pre>
+  <p>As a component: the three lists and <code>station</code> say <em>where</em> the frame goes; <code>thickness</code> and <code>depth</code> are its own parameters, with domains, saying <em>how big</em> it is. One output: the solid. Inside, it reuses your two other classes: <code>SkinAt</code> for the size of the skin, <code>CircleSection</code> for the outer and inner sections.</p>
+<details class="geom"><summary>How the ring is built, face by face</summary><figure class="wide"><img src="img/ringsteps.svg" alt="Four panels: the eight section curves of a ring; rulings across the flat faces; rulings along the rims; the eight vertices and the straight edges after sewing." loading="lazy"><figcaption>The four steps: outer and inner sections at the front and back faces; flat faces ruled from outer to inner; rims ruled from front to back; sewn.</figcaption></figure><ul class="plain">
+  <li>The first loop runs twice, <code>k = 0</code> (front face) and <code>k = 1</code> (back face). Each pass asks SkinAt for the skin at its x, makes an outer and an inner CircleSection, and joins them with two flat ruled faces.</li>
+  <li><code>rims</code> collects the four curves of each face, so <code>rims[0][j]</code> and <code>rims[1][j]</code> are the same curve at the front and at the back. The second loop joins them with four rim faces.</li>
+  <li>Eight faces in total, sewn by ClosedSurfaceSolid.</li>
+</ul></details>
+  <p><span class="tag look">Look</span>Open HandBuiltFrame on its own (its lists have defaults): a ring at 6 m.</p>
 <figure class="wide"><img src="img/t4_handbuilt_3d.png" alt="A single green ring in the 3D view." loading="lazy"><figcaption>HandBuiltFrame opened alone.</figcaption></figure>
 </div></li>
 
 <li id="use"><div>
   <h3><span class="tag build">Build</span>Use it: <code>MyFuselageWithFrame</code></h3>
 
+  <p>New file <code>MyFuselageWithFrame.mt</code>, complete:</p>
 <pre><code>MT MyFuselageWithFrame {
   descriptor { usage Template; }
   naturalLanguage { summary "One hollow frame, built face by face (HandBuiltFrame), in my fuselage."; }
@@ -358,22 +443,12 @@ append section.lower to lowers;</code></pre>
     outputs.fuselage.visibility = false;
   }
 }</code></pre>
-  <p>The fuselage is a module like any other: <code>module FuselageTutorial.MyFuselage fuselage;</code>. Its outputs <code>positions</code>, <code>radii</code> and <code>heights</code> feed the frame, so the frame always fits whatever fuselage the parameters make.</p>
+  <p>The fuselage is a module like any other: <code>module FuselageTutorial.MyFuselage fuselage;</code>. Its outputs <code>positions</code>, <code>radii</code> and <code>heights</code> feed the frame, so the frame always fits whatever fuselage the parameters make. This is why tutorial 3 kept those three lists as outputs.</p>
 <figure class="narrow"><img src="img/t4_tree.png" alt="The library tree with FuselageTutorial expanded: CircleSection, HandBuiltFrame, MyFuselage, MyFuselageWithFrame, SkinAt." loading="lazy"><figcaption>Your project now.</figcaption></figure>
   <p><span class="tag look">Look</span>In <b class="ui">Node modeller</b>, click <code>frame</code>: <b class="ui">Open MT definition</b> opens HandBuiltFrame. Classes are a click away from where they are used.</p>
 <figure class="wide"><img src="img/t4_nodes_popup.png" alt="The node graph with Inputs, fuselage and frame boxes and a panel for frame." loading="lazy"><figcaption>Your model uses your classes.</figcaption></figure>
-  <p><span class="tag check">Check</span>Switch to <b class="ui">Implementation view</b> and open <em>positions · 4 values</em> and <em>radii · 4 values</em> on the <code>fuselage</code> card: the lists the frame receives. Are they the ones you wrote in tutorial 2?</p>
-<figure class="wide"><img src="img/t4_impl.png" alt="Implementation view of MyFuselageWithFrame with the fuselage card showing its positions and radii values." loading="lazy"><figcaption>Value outputs are visible here: the fuselage's lists, as the frame receives them.</figcaption></figure>
-</div></li>
-
-<li id="check"><div>
-  <h3><span class="tag check">Check</span>The volume and the counts</h3>
-
-  <p>Select <code>frame</code> in the 3D Inspector.</p>
-<figure class="narrow"><img src="img/t4_frame_volume.png" alt="The Inspector showing 8 faces, area 1.4476 m² and volume 0.019302 m³ for the frame." loading="lazy"><figcaption>The frame at 6 m: 8 faces, 0.019302 m³.</figcaption></figure>
-  <p>The ring's area is π · (r² − (r − d)²) = π · (2rd − d²), so V = π · (2rd − d²) · t = π · (2 · 1 · 0.08 − 0.08²) · 0.04 = 0.0193019 m³. <span class="tag predict">Predict</span>Move <code>station</code> to 1 m and to 11 m: predict, then check.</p>
-<details><summary>Show the answer</summary><p>1 m: r = 0.55, 0.0102542 m³. 11 m: r = 0.4, 0.0072382 m³. At 2.5 m the frame straddles the nose–cabin kink and gets 0.0192416 m³: its outer rim is one straight face across the kink.</p></details>
-  <p>Count the ring like the body in tutorial 3: 8 vertices (outer and inner side points at both faces), 16 edges, 8 faces: V − E + F = 0. The body gave 2. Zero is the count for a solid with one hole through it.</p>
+  <p><span class="tag check">Check</span>In <b class="ui">3D</b>, select <code>frame</code>: <em>valid · sewn closed surface solid</em>, 8 faces. Change <code>station</code> in <b class="ui">Configure</b> and watch the ring move and resize to fit the skin.</p>
+<figure class="narrow"><img src="img/t4_frame_volume.png" alt="The Inspector showing a valid closed solid with 8 faces for the frame." loading="lazy"><figcaption>The frame, as the geometry kernel sees it.</figcaption></figure>
 </div></li>
 
 <li id="break"><div>
@@ -383,21 +458,29 @@ append section.lower to lowers;</code></pre>
   <thead><tr><th>Mistake (in HandBuiltFrame)</th><th>What happens</th></tr></thead>
   <tbody>
     <tr><td><code>upperFace.second = inner.lower;</code></td><td><em>HandBuiltFrame.mt:67: ClosedSurfaceSolid has 4 free edges</em>, reported through <code>MyFuselageWithFrame.mt:18</code> where the frame is placed</td></tr>
-    <tr><td><code>rim.second = rims[1][3 - j];</code></td><td>no error at all: a closed, valid 8-face solid of 0.012868 m³ instead of 0.0193019</td></tr>
+    <tr><td><code>rim.second = rims[1][3 - j];</code></td><td>no error at all</td></tr>
     <tr><td>in MyFuselageWithFrame: station 0.1 m, depth 0.3 m</td><td><em>HandBuiltFrame.mt:33: MT compute check failed</em>: deeper than the local radius</td></tr>
   </tbody>
 </table></div>
-  <p>The second row is the important one. Every edge is still used by two faces, so sewing is satisfied, but the rims now cut across the hole and the ring has become a disc. LOOM checks that faces close, not that they are the faces you meant. Your hand-checked volume catches it at once.</p>
+  <p>The second row is the important one. Make it in HandBuiltFrame and look at <b class="ui">3D</b>:</p>
+<div class="pair">
+<figure><img src="img/t4_handbuilt_3d.png" alt="The correct ring." loading="lazy"><figcaption>Correct: a ring.</figcaption></figure>
+<figure><img src="img/t4_wrong_rim.png" alt="A filled disc instead of a ring." loading="lazy"><figcaption>Wrong rims: a disc. The Inspector still says <em>valid</em>, 8 faces.</figcaption></figure>
+</div>
+  <p>Every edge is still used by two faces, so sewing is satisfied and LOOM reports a valid closed solid. But the rims now join the outer curve at the front to an inner curve at the back, and the ring has become a disc. LOOM checks that faces close, not that they are the faces you meant: look at your result in 3D, every time. Undo.</p>
 </div></li>
 </ol>
 </section>
 <section id="checkpoint">
   <h2>Checkpoint</h2>
 
-  <p>The folder <code>checkpoint/FuselageTutorial</code> next to this page holds the project exactly as it should be now: <code>SkinAt</code>, <code>CircleSection</code>, <code>HandBuiltFrame</code> and <code>MyFuselageWithFrame</code> next to <code>MyFuselage</code>. Compare your files with it. If you fell behind, or want to start the next tutorial fresh:</p>
+  <p>The project exactly as it should be at the end of this tutorial is in your LOOM folder, at</p>
+  <p><code>tutorials/loom-fuselage/04-own-classes/checkpoint/FuselageTutorial</code></p>
+  <p>It holds <code>CircleSection</code>, <code>SkinAt</code>, <code>HandBuiltFrame</code> and <code>MyFuselageWithFrame</code>, and <code>MyFuselage</code> using CircleSection. Open the files here to read them: <a href="checkpoint/FuselageTutorial/CircleSection.mt"><code>CircleSection.mt</code></a>, <a href="checkpoint/FuselageTutorial/HandBuiltFrame.mt"><code>HandBuiltFrame.mt</code></a>, <a href="checkpoint/FuselageTutorial/MyFuselage.mt"><code>MyFuselage.mt</code></a>, <a href="checkpoint/FuselageTutorial/MyFuselageWithFrame.mt"><code>MyFuselageWithFrame.mt</code></a>, <a href="checkpoint/FuselageTutorial/SkinAt.mt"><code>SkinAt.mt</code></a>.</p>
+  <p>To catch up, or to start the next tutorial fresh:</p>
 <ul class="plain">
-  <li>Close the file in LOOM (open any other model).</li>
-  <li>Copy <code>checkpoint/FuselageTutorial</code> into <code>model_library/User Library/</code> of your LOOM folder and replace the existing files.</li>
+  <li>In LOOM, open any other model, so none of your files is open.</li>
+  <li>In Windows Explorer, copy the folder <code>tutorials/loom-fuselage/04-own-classes/checkpoint/FuselageTutorial</code> into <code>model_library/User Library/</code> of your LOOM folder and replace the existing files.</li>
   <li>Refresh the browser page (F5). The files appear under <strong>User Library → FuselageTutorial</strong>.</li>
 </ul>
 </section>
@@ -408,10 +491,10 @@ append section.lower to lowers;</code></pre>
   <li><a href="../00-tour/index.html">0 A tour of LOOM</a> · Explore the finished SimpleFuselage: windows, views, parameters, the library.</li>
   <li><a href="../01-first-project/index.html">1 Your first project</a> · A project, an MT file and one round section; saving, errors, the node graph.</li>
   <li><a href="../02-sections-from-lists/index.html">2 Sections from lists</a> · Four sections from three lists in a loop, checked and configurable.</li>
-  <li><a href="../03-skin-and-solid/index.html">3 Skin, caps and a solid</a> · Ruled skins, two caps and one sewn solid; volumes checked by hand.</li>
-  <li><strong>4 Your own classes: a frame by hand</strong> · Reusable MT classes and a hollow frame built face by face.</li>
+  <li><a href="../03-skin-and-solid/index.html">3 Skin, caps and a solid</a> · Ruled skins, two caps and one sewn solid; what the 3D view shows and why.</li>
+  <li><strong>4 Your own classes: a frame by hand</strong> · Tidy the fuselage into reusable classes; a hollow frame built face by face.</li>
   <li><a href="../05-thickened-frames/index.html">5 The practical frame, and many of them</a> · Frames as thickened skin, compared, then placed along the fuselage in a loop.</li>
-  <li><a href="../06-stringers-structure/index.html">6 Stringers and the structure</a> · Stringers along the skin, the full structure and a design study.</li>
+  <li><a href="../06-stringers-structure/index.html">6 Stringers and the structure</a> · Stringers along the skin, the full structure, and exploring the counts.</li>
 </ul>
 </section>
 </main>

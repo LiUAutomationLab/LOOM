@@ -117,6 +117,8 @@ b.ui{font-family:var(--body);font-weight:600;font-size:.9em;border:1px solid var
 .lead-box p{margin:.2rem 0}
 figure.narrow{max-width:560px}
 figure.chat{max-width:620px}
+details.geom > summary{color:var(--muted)}
+details.geom > summary::after{content:' · optional';font-weight:400}
 .model-box{border:1px solid var(--rule);border-left:4px solid #1a6b6b;border-radius:6px;padding:.6rem 1rem;margin:.8rem 0 1rem;max-width:68ch;background:var(--sheet)}
 .model-box > strong:first-child{display:block;font-family:var(--mono);font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:#1a6b6b;margin-bottom:.2rem}
 .prompt{font-family:var(--mono);font-size:.9rem;background:var(--code-bg);border:1px solid var(--rule);border-radius:6px;padding:.45rem .8rem;display:inline-block;margin:.2rem 0 .8rem}
@@ -130,7 +132,7 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
 <header class="masthead">
   <div class="eyebrow">LOOM wing series · tutorial 1</div>
   <h1>An airfoil, and what the knowledge graph learns</h1>
-  <p class="lede">You build an airfoil section from two points and two splines, predict its height from four numbers, and then follow your own statements into the knowledge graph, into the evidence the agent receives, and into a search that finds the same construction in the Standard Library.</p>
+  <p class="lede">You build an airfoil section from two points and two splines, see how four numbers shape it, and then follow your own statements into the knowledge graph, into the evidence the agent receives, and into a search that finds the same construction in the Standard Library.</p>
 </header>
 
 <div class="wrap">
@@ -164,7 +166,7 @@ pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.
   <p>In this tutorial you will:</p>
 <ul class="plain">
   <li>create the project <code>WingTutorial</code> and a reusable class <code>AirfoilSection</code>;</li>
-  <li>build an airfoil from two points and two splines, and predict its shape from four numbers;</li>
+  <li>build an airfoil from two points and two splines, and see how four numbers shape it;</li>
   <li>find every statement you wrote again as facts in the knowledge graph, and in the evidence the agent receives;</li>
   <li>use the method finder to discover that the Standard Library already has the same construction;</li>
   <li>see which requests the supervisor routes by rule, and why chat stops when your MT is invalid.</li>
@@ -245,7 +247,7 @@ upper.endTangencyStrength = 0.35;</code></pre>
 </div></li>
 
 <li id="lower"><div>
-  <h3><span class="tag build">Build</span>The lower surface, and a prediction</h3>
+  <h3><span class="tag build">Build</span>The lower surface</h3>
 
 <pre><code>// Lower surface: the same, but leaves the leading edge straight down (-Z).
 module Geometry.Curves.SplineCurve lower;
@@ -260,9 +262,7 @@ lower.startTangencyStrength = inputs.lowerStrength;
 lower.endTangencyStrength = 0.35;</code></pre>
 <pre><code>output SplineCurve lower source algorithm.lower.spline;</code></pre>
 <figure class="wide"><img src="img/t1w_3d.png" alt="A closed airfoil outline in 3D, thicker on top than below." loading="lazy"><figcaption>Your airfoil: chord 2 m, upper strength 0.5, lower 0.35.</figcaption></figure>
-  <p><span class="tag predict">Predict</span>How high does the upper surface rise? Along the curve, with t running from 0 to 1, its height is z(t) = s · c · t(1 − t)², with s the upper strength and c the chord. Where is its maximum, and what happens if you double <code>upperStrength</code>?</p>
-<details><summary>Show the answer</summary><p>The derivative of t(1 − t)² is zero at t = 1/3, where t(1 − t)² = 4/27. So the top is 4/27 · 0.5 · 2 m ≈ 0.148 m high, about 0.47 m behind the leading edge. The lower surface goes 4/27 · 0.35 · 2 m ≈ 0.104 m down. Doubling the strength doubles the height; the chord scales both.</p></details>
-  <p><span class="tag check">Check</span>Set <code>upperStrength</code> to 1 in <b class="ui">Configure</b>: the top should rise twice as high, while the endpoints stay where they are. Then undo, and save (<b class="ui">Save</b>, the disk in the file bar).</p>
+  <p><span class="tag look">Look</span>Set <code>upperStrength</code> to 1 in <b class="ui">Configure</b>: the upper surface becomes fuller, while the endpoints stay where they are. Then undo, and save (<b class="ui">Save</b>, the disk in the file bar).</p>
 <figure class="wide"><img src="img/t1w_strength.png" alt="The airfoil with a much fuller upper surface." loading="lazy"><figcaption>upperStrength 1.0: twice the height, same endpoints.</figcaption></figure>
 </div></li>
 
@@ -303,7 +303,7 @@ lower.endTangencyStrength = 0.35;</code></pre>
 <section id="check">
   <h2>Check yourself</h2>
 <ul class="plain">
-  <li>Which numbers decide the height of your airfoil, and which decide where it starts and ends?</li>
+  <li>Which inputs of AirfoilSection change its shape, and which only move it?</li>
   <li>Give one fact about <code>upper</code> that the KG holds, and the MT line it came from.</li>
   <li>Why did a downward tangent produce no error, and what would have caught it?</li>
   <li>Which tools did <em>Find methods producing SplineCurve.</em> run, and what decided that?</li>
@@ -313,10 +313,13 @@ lower.endTangencyStrength = 0.35;</code></pre>
 <section id="checkpoint">
   <h2>Checkpoint</h2>
 
-  <p>The folder <code>checkpoint/WingTutorial</code> next to this page holds the project exactly as it should be now: <code>AirfoilSection.mt</code>. Compare your files with it. To catch up or start the next tutorial fresh:</p>
+  <p>The project exactly as it should be at the end of this tutorial is in your LOOM folder, at</p>
+  <p><code>tutorials/loom-wing-agent/01-airfoil/checkpoint/WingTutorial</code></p>
+  <p>It holds <code>AirfoilSection.mt</code>. Read them here: <a href="checkpoint/WingTutorial/AirfoilSection.mt"><code>AirfoilSection.mt</code></a>.</p>
+  <p>To catch up, or to start the next tutorial fresh:</p>
 <ul class="plain">
-  <li>Open any other model in LOOM, so the file is not open.</li>
-  <li>Copy <code>checkpoint/WingTutorial</code> into <code>model_library/User Library/</code> of your LOOM folder and replace the existing files.</li>
+  <li>In LOOM, open any other model, so none of your files is open.</li>
+  <li>In Windows Explorer, copy that folder into <code>model_library/User Library/</code> of your LOOM folder and replace the existing files.</li>
   <li>Refresh the browser page (F5).</li>
 </ul>
 </section>
@@ -327,9 +330,10 @@ lower.endTangencyStrength = 0.35;</code></pre>
   <li><a href="../00-tour/index.html">0 A wing, and the assistant that reads it</a> · The finished wing in 3D, its knowledge graph, and your first chat turns taken apart.</li>
   <li><strong>1 An airfoil, and what the knowledge graph learns</strong> · Build a section from points and splines; find every line again as KG facts; discover a library method.</li>
   <li><a href="../02-planform/index.html">2 A planform, and one chat turn taken apart</a> · Root, tip, sweep and taper; the LangGraph state, routing by wording, snapshots and history.</li>
-  <li>3 Skin, caps and a solid, by hand (in preparation) · Ruled skins, caps and ClosedSurfaceSolid written by you; the volume checked by hand; what the KG can and cannot prove.</li>
-  <li>4 Let the assistant build it (in preparation) · A construction request, tool calls, preview, native checks, apply and save; chat history versus the durable MT file.</li>
-  <li>5 With a language model (in preparation) · Model-selected tools, model calls, rounds and the limits that stop a turn.</li>
+  <li><a href="../03-solid-by-hand/index.html">3 Skin, caps and a solid, by hand</a> · A configurable WingSkin component and a solid sewn by hand; what the KG knows and what only geometry can prove.</li>
+  <li><a href="../04-assistant-builds/index.html">4 Let the assistant build it</a> · One sentence instead of hand-written MT: a construction plan from KG facts, a verified preview, your approval.</li>
+  <li><a href="../05-ribs-automation/index.html">5 Ribs: reuse and automation</a> · The agent reads a pattern from the KG and writes the next ribs exactly as you would, and proves it.</li>
+  <li>6 With a language model (in preparation) · Open-ended requests: model-selected tools, model calls, rounds and the limits that stop a turn.</li>
 </ul>
 </section>
 </main>

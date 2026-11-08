@@ -115,13 +115,17 @@ b.ui{font-family:var(--body);font-weight:600;font-size:.9em;border:1px solid var
 .lead-box{background:var(--inside);border:1px solid var(--rule);border-radius:6px;padding:.9rem 1.1rem;margin:0 0 1.2rem;max-width:68ch}
 .lead-box p{margin:.2rem 0}
 figure.narrow{max-width:520px}
+.focus{border:1px solid var(--rule);border-left:4px solid var(--steel);border-radius:6px;padding:.7rem 1.1rem .3rem;margin:0 0 1.2rem;max-width:68ch;background:var(--sheet)}
+.focus > strong:first-child{display:block;font-family:var(--mono);font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:var(--steel);margin-bottom:.3rem}
+details.geom > summary{color:var(--muted)}
+details.geom > summary::after{content:' · optional';font-weight:400}
 </style>
 </head>
 <body>
 <header class="masthead">
   <div class="eyebrow">LOOM fuselage tutorial 6 of 6</div>
   <h1>Stringers and the structure</h1>
-  <p class="lede">You add stringers that follow the skin from the nose to the tail, combine them with the frames into one structure, run a small design study and extend the model on your own.</p>
+  <p class="lede">You add stringers that follow the skin from the nose to the tail, combine them with the frames into one configurable structure, explore its counts and change what it lets a user configure.</p>
 </header>
 
 <div class="wrap">
@@ -131,8 +135,9 @@ figure.narrow{max-width:520px}
     <li class="grp">Steps</li>
     <li><a href="#stringer">1 SkinStringer</a></li>
     <li><a href="#structure">2 The structure</a></li>
-    <li><a href="#study">3 A design study</a></li>
-    <li><a href="#own">4 Your own extension</a></li>
+    <li><a href="#stringers">3 Add the stringers</a></li>
+    <li><a href="#study">4 Explore the counts</a></li>
+    <li><a href="#own">5 Your own changes</a></li>
     <li class="grp">After the tutorial</li>
     <li><a href="#checkpoint">Checkpoint</a></li>
     <li class="grp">Series</li>
@@ -143,92 +148,199 @@ figure.narrow{max-width:520px}
 <main>
 <section id="intro">
   <h2 style="border-top:0;margin-top:0">Before you start</h2>
-
+<div class="focus"><strong>Configuration focus</strong><ul class="plain">
+  <li><strong>Product configuration at system level:</strong> a structure of fuselage, frames and stringers controlled by eight parameters.</li>
+  <li><strong>Deciding what to expose:</strong> which values are parameters (configurable) and which are fixed inside the model.</li>
+  <li><strong>Configuration rules:</strong> an <code>if … then … else</code> expression that changes frames near the wing; exploring variants by changing counts.</li>
+</ul></div>
   <div class="lead-box">
     <p><strong>Time:</strong> 90 minutes.</p>
-    <p><strong>You start from:</strong> your project after tutorial 5, or <code>../05-thickened-frames/checkpoint</code>.</p>
+    <p><strong>You start from:</strong> your project after tutorial 5, or its checkpoint (<code>tutorials/loom-fuselage/05-thickened-frames/checkpoint/FuselageTutorial</code>).</p>
   </div>
   <p>In this tutorial you will:</p>
 <ul class="plain">
   <li>make a stringer: a strip of skin from the nose to the tail, thickened inward;</li>
   <li>put frames and stringers together in one structure, with heavier frames near the wing;</li>
-  <li>run a small design study: counts against structural volume and computing time;</li>
-  <li>extend the model on your own.</li>
+  <li>explore the counts in Configure and see what LOOM recomputes;</li>
+  <li>decide what a user may configure, and expose a fixed value as a parameter yourself.</li>
 </ul>
-  <p>Every tutorial uses the same markers: <span class="tag look">Look</span> explore something that exists, <span class="tag build">Build</span> add to your own files, <span class="tag predict">Predict</span> decide what will happen before LOOM shows you, <span class="tag break">Break it</span> make a mistake on purpose and read LOOM's answer, <span class="tag check">Check</span> compare with a number or picture.</p>
+  <p>Every tutorial uses the same markers: <span class="tag look">Look</span> explore something that exists, <span class="tag build">Build</span> add to your own files, <span class="tag break">Break it</span> make a mistake on purpose and read LOOM's answer, <span class="tag check">Check</span> confirm in LOOM that your result is right.</p>
 </section>
 <section id="build">
   <h2><span class="ex">Steps</span>Stringers and the full structure</h2>
 <ol class="steps">
 <li id="stringer"><div>
-  <h3><span class="tag build">Build</span><code>SkinStringer</code>: a strip of skin</h3>
+  <h3><span class="tag build">Build</span><code>SkinStringer</code>: a configurable stringer</h3>
 
-  <p>A stringer runs along the fuselage at an angle around the X axis. At every section, the strip of skin it sits under is a short arc, from <code>angle − half</code> to <code>angle + half</code>. Ruled faces join neighbouring arcs, and ThickenSurface gives the strip its depth. New file <code>SkinStringer.mt</code> (header in the checkpoint):</p>
-<pre><code>algorithm {
-  // Half the strip's angle: an arc of radius r and angle a is r * a long,
-  // so width / 2 at the cabin radius is (width / 2) / radius radians.
-  let Angle half = inputs.width / 2 / inputs.radii[1] * 1 rad;
+  <p>A stringer is a thin strip along the skin, from the nose to the tail. Before the code, look at its interface: what a caller can configure for each stringer.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Input</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><code>positions</code>, <code>radii</code>, <code>heights</code></td><td>where the skin is: the fuselage's section lists, as for the frames</td></tr>
+    <tr><td><code>angle</code></td><td>where around the body the stringer sits: 0° is the right side, 90° the top</td></tr>
+    <tr><td><code>width</code>, <code>depth</code></td><td>its size, with domains</td></tr>
+  </tbody>
+</table></div>
+  <p>New file <code>SkinStringer.mt</code>, complete:</p>
+<pre><code>MT SkinStringer {
+  descriptor { usage Template; }
+  naturalLanguage { summary "A stringer from the nose to the tail at angle around the X axis: a strip of skin of the same angular width at every section, thickened inward by depth with ThickenSurface. The strip is width wide at the cabin radius (radii[1]) and narrower where the body is smaller. Angles as for ArcCurve: 0 deg is the right side (+Y), 90 deg the top."; }
+  methodSignature {
+    input List&lt;Length&gt; positions source configuration.positions;
+    input List&lt;Length&gt; radii source configuration.radii;
+    input List&lt;Length&gt; heights source configuration.heights;
+    input Angle angle source configuration.angle;
+    input Length depth source configuration.depth;
+    input Length width source configuration.width;
+    output Solid solid source algorithm.stringer.solid;
+  }
+  configuration {
+    parameter List&lt;Length&gt; positions default [0 m, 2.5 m, 8 m, 12 m];
+    parameter List&lt;Length&gt; radii default [0.25 m, 1 m, 1 m, 0.2 m];
+    parameter List&lt;Length&gt; heights default [0 m, 0 m, 0 m, 0.6 m];
+    parameter Angle angle domain [0 deg, 360 deg] default 90 deg;
+    parameter Length depth domain [0.001 m, 1 m] default 0.05 m;
+    parameter Length width domain [0.001 m, 1 m] default 0.03 m;
+  }
+  algorithm {
+    // Half the strip's angle: an arc of radius r and angle a is r * a long,
+    // so width / 2 at the cabin radius is (width / 2) / radius radians.
+    let Angle half = inputs.width / 2 / inputs.radii[1] * 1 rad;
 
-  // One arc of skin per section, from angle - half to angle + half.
-  let List&lt;SplineCurve&gt; arcs = [];
-  for each i in range(count(inputs.positions)) {
-    check inputs.depth &lt; inputs.radii[i];
-    module Geometry.Points.PointXYZ centre;
-    centre.x = inputs.positions[i];
-    centre.z = inputs.heights[i];
-    module Geometry.Planes.PlaneThroughPointNormal plane;
-    plane.point = centre.point;
-    plane.nx = 1;
-    plane.ny = 0;
-    plane.nz = 0;
-    module Geometry.Curves.ArcCurve arc;
-    arc.centerPoint = centre.point;
-    arc.plane = plane.plane;
-    arc.radius = inputs.radii[i];
-    arc.startAngle = inputs.angle - half;
-    arc.endAngle = inputs.angle + half;
-    append arc.arc to arcs;
-  }</code></pre>
-<ul class="plain">
-  <li>An arc of radius r and angle a (in radians) is r · a long. For a strip <code>width</code> wide at the cabin radius, half its angle is (width / 2) / radius radians; multiplying by <code>1 rad</code> turns that number into an Angle.</li>
-  <li>The angle of the strip is the same at every section, so the strip lies exactly on the skin; it is 30 mm wide in the cabin and narrower in the nose and tail.</li>
-  <li>The angles follow ArcCurve: 0° is the right side (+Y), 90° the top.</li>
-  <li>The point the wall grows towards is on the cabin's axis. The body is convex, so that point is on the inner side of every face of the strip.</li>
-</ul>
-<figure class="wide"><img src="img/t6_stringer_3d.png" alt="A thin green line following the top of the fuselage from nose to tail." loading="lazy"><figcaption>SkinStringer opened alone (its lists have defaults): a stringer along the top, from x = 0 to 12 m.</figcaption></figure>
-  <p><span class="tag check">Check</span>Select it: 14 faces, 0.0138334 m³. <span class="tag predict">Predict</span>How many faces would a stringer have on a fuselage with five sections instead of four?</p>
-<details><summary>Show the answer</summary><p>18: four faces (outer, inner, two sides) per segment, and two ends. With four sections: 3 · 4 + 2 = 14.</p></details>
+    // One arc of skin per section, from angle - half to angle + half.
+    let List&lt;SplineCurve&gt; arcs = [];
+    for each i in range(count(inputs.positions)) {
+      check inputs.depth &lt; inputs.radii[i];
+      module Geometry.Points.PointXYZ centre;
+      centre.x = inputs.positions[i];
+      centre.z = inputs.heights[i];
+      module Geometry.Planes.PlaneThroughPointNormal plane;
+      plane.point = centre.point;
+      plane.nx = 1;
+      plane.ny = 0;
+      plane.nz = 0;
+      module Geometry.Curves.ArcCurve arc;
+      arc.centerPoint = centre.point;
+      arc.plane = plane.plane;
+      arc.radius = inputs.radii[i];
+      arc.startAngle = inputs.angle - half;
+      arc.endAngle = inputs.angle + half;
+      append arc.arc to arcs;
+    }
+
+    // The strip: one ruled face between each pair of neighbouring arcs.
+    let List&lt;Surface&gt; strip = [];
+    for each i in range(count(inputs.positions) - 1) {
+      module Geometry.Surfaces.RuledSplineSurface piece;
+      piece.first = arcs[i];
+      piece.second = arcs[i + 1];
+      append piece.surface to strip;
+    }
+
+    // Grow it inward, towards a point on the cabin's axis.
+    module Geometry.Points.PointXYZ inside;
+    inside.x = inputs.positions[1];
+    inside.z = inputs.heights[1];
+    module Geometry.Solids.ThickenSurface stringer;
+    stringer.surfaces = strip;
+    stringer.thickness = inputs.depth;
+    stringer.towardPoint = inside.point;
+  }
+}</code></pre>
+  <p>Note the <code>check</code> inside the loop: a stringer deeper than the skin radius at any section is refused. And note <code>range(count(inputs.positions))</code>: the loop takes its length from the list it is given, so SkinStringer works for any number of sections without changes.</p>
+<details class="geom"><summary>How the strip is shaped</summary><ul class="plain">
+  <li>At every section, the strip of skin is a short arc from <code>angle − half</code> to <code>angle + half</code>. Ruled faces join neighbouring arcs, and ThickenSurface gives the strip its depth.</li>
+  <li><code>half</code> is half the strip's angle: an arc of radius r and angle a is r · a long, so half the width at the cabin radius is (width / 2) / radius radians; <code>1 rad</code> turns that number into an Angle.</li>
+  <li>The point the wall grows towards is on the cabin's axis, inside every face of the strip.</li>
+</ul></details>
+<figure class="wide"><img src="img/t6_stringer_3d.png" alt="A thin green line following the top of the fuselage from nose to tail." loading="lazy"><figcaption>SkinStringer opened alone with its defaults: angle 90°, a stringer along the top.</figcaption></figure>
+  <p><span class="tag look">Look</span>In <b class="ui">Configure</b>, change <code>angle</code> to 0 and to 180: the stringer moves to the sides. Change <code>width</code>: it widens. Undo.</p>
 </div></li>
 
 <li id="structure"><div>
-  <h3><span class="tag build">Build</span>The structure</h3>
+  <h3><span class="tag build">Build</span>The structure: the product and its controls</h3>
 
-  <p>New file <code>MyFuselageStructure.mt</code> with the six fuselage parameters plus <code>frameCount</code> and <code>stringerCount</code>. The structural sizes are fixed inside the algorithm with <code>let</code>, to keep the configuration short:</p>
-<pre><code>// Structural sizes kept in the MT, so the configuration stays at eight controls.
-let Length frameThickness = 0.04 m;
-let Length frameDepth = 0.08 m;
-let Length stringerDepth = 0.05 m;
-let Length stringerWidth = 0.03 m;
-let Length wingStation = inputs.length * 0.45;</code></pre>
-  <p>Two loops follow. The frames:</p>
-<pre><code>// Frames: hollow rings with equal gaps from the nose to the tail; the
-// two frames closest to the wing station are twice as thick.
-let Length frameSpacing = inputs.length / (inputs.frameCount + 1);
-check 2 * frameThickness &lt; frameSpacing;
-let List&lt;Solid&gt; frames = [];
-for each frameIndex in range(inputs.frameCount) {
-  let Length station = (frameIndex + 1) * frameSpacing;
-  module FuselageTutorial.BandFrame frame;
-  frame.positions = fuselage.positions;
-  frame.radii = fuselage.radii;
-  frame.heights = fuselage.heights;
-  frame.station = station;
-  frame.depth = frameDepth;
-  let Length distance = station - wingStation;
-  frame.thickness = (if distance &gt; -frameSpacing then (if distance &lt; frameSpacing then 2 * frameThickness else frameThickness) else frameThickness);
-  append frame.solid to frames;
+  <p>Now combine everything into one configurable product: a fuselage with frames and stringers. The first decision is what the user of this model may configure. This model exposes eight parameters: the six of the fuselage, <code>frameCount</code> and <code>stringerCount</code>. The structural sizes (frame thickness and depth, stringer depth and width) and the wing station are fixed inside the model with <code>let</code>: they are design decisions you take as the model builder, not choices for the user. You will move one of them into the configuration at the end.</p>
+  <p>Build it in two stages. First the fuselage and the frames. New file <code>MyFuselageStructure.mt</code>:</p>
+<pre><code>MT MyFuselageStructure {
+  descriptor { usage Template; }
+  naturalLanguage { summary "MyFuselage with hollow ring frames from the nose to the tail and stringers around it, in two for-each loops. Both follow the fuselage's section lists from the nose to the tail. Frames near the wing are made heavier with an if-then-else expression."; }
+  methodSignature {
+    input Length length source configuration.length;
+    input Length radius source configuration.radius;
+    input Length noseLength source configuration.noseLength;
+    input Length tailLength source configuration.tailLength;
+    input Length tailRadius source configuration.tailRadius;
+    input Length tailUpsweep source configuration.tailUpsweep;
+    input Integer frameCount source configuration.frameCount;
+    input Integer stringerCount source configuration.stringerCount;
+    output Solid fuselage source algorithm.fuselage.solid;
+    output List&lt;Solid&gt; frames source algorithm.frames;
+  }
+  configuration {
+    parameter Length length domain [1 m, 100 m] default 12 m;
+    parameter Length radius domain [0.1 m, 10 m] default 1 m;
+    parameter Length noseLength domain [0.1 m, 50 m] default 2.5 m;
+    parameter Length tailLength domain [0.1 m, 50 m] default 4 m;
+    parameter Length tailRadius domain [0.01 m, 10 m] default 0.2 m;
+    parameter Length tailUpsweep domain [-5 m, 5 m] default 0.6 m;
+    parameter Integer frameCount domain [1, 60] default 15;
+    parameter Integer stringerCount domain [1, 64] default 12;
+  }
+  algorithm {
+    module FuselageTutorial.MyFuselage fuselage;
+    fuselage.length = inputs.length;
+    fuselage.radius = inputs.radius;
+    fuselage.noseLength = inputs.noseLength;
+    fuselage.tailLength = inputs.tailLength;
+    fuselage.tailRadius = inputs.tailRadius;
+    fuselage.tailUpsweep = inputs.tailUpsweep;
+
+    // Structural sizes kept in the MT, so the configuration stays at eight controls.
+    let Length frameThickness = 0.04 m;
+    let Length frameDepth = 0.08 m;
+    let Length stringerDepth = 0.05 m;
+    let Length stringerWidth = 0.03 m;
+    let Length wingStation = inputs.length * 0.45;
+
+    // Frames: hollow rings with equal gaps from the nose to the tail; the
+    // two frames closest to the wing station are twice as thick.
+    let Length frameSpacing = inputs.length / (inputs.frameCount + 1);
+    check 2 * frameThickness &lt; frameSpacing;
+    let List&lt;Solid&gt; frames = [];
+    for each frameIndex in range(inputs.frameCount) {
+      let Length station = (frameIndex + 1) * frameSpacing;
+      module FuselageTutorial.BandFrame frame;
+      frame.positions = fuselage.positions;
+      frame.radii = fuselage.radii;
+      frame.heights = fuselage.heights;
+      frame.station = station;
+      frame.depth = frameDepth;
+      let Length distance = station - wingStation;
+      frame.thickness = (if distance &gt; -frameSpacing then (if distance &lt; frameSpacing then 2 * frameThickness else frameThickness) else frameThickness);
+      append frame.solid to frames;
+    }
+
+    outputs.fuselage.visibility = false;
+    outputs.frames.visibility = true;
+  }
 }</code></pre>
-  <p>An <code>if … then … else</code> <em>expression</em> picks a value: frames closer than one spacing to the wing station (45 % of the length) get twice the thickness. The check uses that doubled thickness. Then the stringers, one every 360° / <code>stringerCount</code>:</p>
+<ul class="plain">
+  <li><code>fuselage</code> is your MyFuselage, configured with the six inputs passed straight through.</li>
+  <li>The frame loop uses BandFrame directly in a <code>for each</code>, as in tutorial 5's scripted version.</li>
+  <li>A <strong>configuration rule</strong>: the <code>if … then … else</code> expression gives the frames closer than one spacing to the wing station twice the thickness. The <code>check</code> uses that doubled thickness, so no configuration can make frames overlap.</li>
+  <li><code>outputs.fuselage.visibility = false;</code> hides the fuselage solid, so you see the structure. Visibility is stored in the MT text like everything else.</li>
+  <li><code>stringerCount</code>, <code>stringerDepth</code> and <code>stringerWidth</code> are already declared; they do nothing until the next step uses them.</li>
+</ul>
+  <p><span class="tag look">Look</span>In <b class="ui">3D</b>: fifteen frames. Find the two thicker ones near the wing station, then select frames in the Inspector's <strong>Object</strong> list to see which ones they are.</p>
+</div></li>
+
+<li id="stringers"><div>
+  <h3><span class="tag build">Build</span>Add the stringers</h3>
+
+  <p>Second stage. Add the output to <code>methodSignature</code>:</p>
+<pre><code>output List&lt;Solid&gt; stringers source algorithm.stringers;</code></pre>
+  <p>LOOM now reports <em>Unknown MT symbol algorithm.stringers</em>: the output is promised but not made yet. Add the loop after the frame loop, and the visibility line at the end:</p>
 <pre><code>// Stringers: equal angles around the body, starting at the side (+Y).
 let Angle stringerStep = 360 deg / inputs.stringerCount;
 let List&lt;Solid&gt; stringers = [];
@@ -242,52 +354,48 @@ for each stringerIndex in range(inputs.stringerCount) {
   stringer.width = stringerWidth;
   append stringer.solid to stringers;
 }</code></pre>
-<figure class="wide"><img src="img/t6_structure_3d.png" alt="A wireframe-like fuselage made of fifteen rings and twelve strips running from nose to tail." loading="lazy"><figcaption>MyFuselageStructure: 15 frames and 12 stringers, all following the skin.</figcaption></figure>
-  <p><span class="tag check">Check</span>Which two frames are doubled, and what is their volume?</p>
-<details><summary>Show the answer</summary><p>The wing station is at 5.4 m and the spacing 0.75 m: the frames at 5.25 m and 6 m. Each has 2 · 0.0193019 = 0.0386039 m³.</p></details>
+<pre><code>outputs.stringers.visibility = true;</code></pre>
+  <p>One stringer every 360° / <code>stringerCount</code>: the count parameter drives how many SkinStringers are made and where. The complete file is in the checkpoint.</p>
+<figure class="wide"><img src="img/t6_structure_3d.png" alt="A fuselage made of fifteen rings and twelve strips running from nose to tail." loading="lazy"><figcaption>MyFuselageStructure: 15 frames and 12 stringers, all following the skin.</figcaption></figure>
 <figure class="wide"><img src="img/t6_nodes.png" alt="The node modeller with the scripted logic of MyFuselageStructure open." loading="lazy"><figcaption>Two loops in the scripted logic.</figcaption></figure>
 </div></li>
 
 <li id="study"><div>
-  <h3><span class="tag predict">Predict</span>A small design study</h3>
+  <h3><span class="tag look">Look</span>Explore the counts</h3>
 
-  <p>With all geometry visible and nothing selected, the Inspector shows the total volume of the visible results. Fill in the table: first predict the volume from the values you know, then let LOOM compute it, and time how long the 3D view takes to update after you change the count.</p>
-<div class="tablewrap"><table>
-  <thead><tr><th class="num">frameCount</th><th class="num">stringerCount</th><th>Your prediction (m³)</th><th class="num">LOOM (m³)</th><th>Time (s)</th></tr></thead>
-  <tbody>
-    <tr><td class="num">15</td><td class="num">12</td><td></td><td class="num">0.445274</td><td></td></tr>
-    <tr><td class="num">15</td><td class="num">6</td><td></td><td class="num">0.361822</td><td></td></tr>
-    <tr><td class="num">8</td><td class="num">12</td><td></td><td class="num">0.338113</td><td></td></tr>
-    <tr><td class="num">30</td><td class="num">12</td><td></td><td class="num">0.674506</td><td></td></tr>
-    <tr><td class="num">15</td><td class="num">24</td><td></td><td class="num">0.612225</td><td></td></tr>
-  </tbody>
-</table></div>
-<details><summary>Hints</summary><p>The stringers are almost exactly 0.0139 m³ each, whatever their angle, so halving or doubling their count halves or doubles their share (0.167 m³ for 12). The frames change in two ways when you change their count: more frames, but also different stations, so different sizes and different frames next to the wing.</p></details>
+  <p>Change <code>frameCount</code> and <code>stringerCount</code> in <b class="ui">Configure</b>, for example 8, 15 and 30 frames, and 6, 12 and 24 stringers. Each time:</p>
+<ul class="plain">
+  <li>watch how long the 3D view takes to update, and notice that changing only <code>stringerCount</code> is usually faster than changing <code>frameCount</code> (LOOM reuses the frames whose inputs did not change);</li>
+  <li>with nothing selected, read the total of the visible results at the bottom of the Inspector;</li>
+  <li>look at the <code>default</code> lines in the MT source change as you type.</li>
+</ul>
 <figure class="wide"><img src="img/t6_structure6_3d.png" alt="The same structure with six stringers." loading="lazy"><figcaption>Six stringers.</figcaption></figure>
-  <p>For a mass, multiply by a density: aluminium is about 2700 kg/m³, so the default structure is about 0.445 · 2700 ≈ 1200 kg. Where would you save mass first, and what would it cost?</p>
+  <p>Set the counts back to 15 and 12.</p>
 </div></li>
 
 <li id="own"><div>
-  <h3><span class="tag build">Build</span>Your own extension</h3>
+  <h3><span class="tag build">Build</span>Your own configuration changes</h3>
 
-  <p>Pick one, plan it on paper first (which file, which classes, which lists), then build it:</p>
+  <p>Pick one or more. Each one is about changing what a user of your model can configure.</p>
 <ul class="plain">
-  <li><strong>A keel beam.</strong> Add one more SkinStringer at 270° (the bottom), 0.2 m wide and 0.1 m deep, as its own output.</li>
-  <li><strong>A fifth section.</strong> Give MyFuselage a raised cockpit: a section at 1.5 m with a larger radius. You need to change the lists, two <code>range</code>s and the tail cap's index. Do SkinAt, the frames and the stringers still work without changes? Why?</li>
-  <li><strong>Frames where you want them.</strong> Replace the even spacing in MyFuselageWithFrames by your own list of stations, for example closer together near the wing.</li>
-  <li><strong>A cabin floor.</strong> A flat, thin solid across the cabin. Which Standard Library classes could make it? (Look in Geometry → Solids and Surfaces.)</li>
+  <li><strong>Expose a fixed value.</strong> Make <code>frameThickness</code> a parameter of MyFuselageStructure. Hint: delete its <code>let</code> line, add <code>parameter Length frameThickness domain [0.01 m, 0.2 m] default 0.04 m;</code> to <code>configuration</code> and <code>input Length frameThickness source configuration.frameThickness;</code> to <code>methodSignature</code>, and write <code>inputs.frameThickness</code> where the old name was used. It appears in Configure at once.</li>
+  <li><strong>Move the wing.</strong> The wing station is fixed at 45 % of the length. Turn the 0.45 into a parameter <code>wingPosition</code> (a Real, domain [0.2, 0.8]) and watch the thick frames follow it in 3D.</li>
+  <li><strong>A keel beam.</strong> Add one more SkinStringer at 270° (the bottom), 0.2 m wide and 0.1 m deep, as its own output <code>keel</code>. Copy one pass of the stringer loop as a starting point.</li>
 </ul>
-  <p>Save often, check your volumes by hand where you can, and keep a copy of the project folder before large changes.</p>
+  <p>Save often, look at every result in 3D, and keep a copy of the project folder before large changes.</p>
 </div></li>
 </ol>
 </section>
 <section id="checkpoint">
   <h2>Checkpoint</h2>
 
-  <p>The folder <code>checkpoint/FuselageTutorial</code> next to this page holds the project exactly as it should be now: the whole project, including <code>SkinStringer</code> and <code>MyFuselageStructure</code>. Compare your files with it. If you fell behind, or want to start the next tutorial fresh:</p>
+  <p>The project exactly as it should be at the end of this tutorial is in your LOOM folder, at</p>
+  <p><code>tutorials/loom-fuselage/06-stringers-structure/checkpoint/FuselageTutorial</code></p>
+  <p>It holds the whole project, including <code>SkinStringer</code> and <code>MyFuselageStructure</code>. Open the files here to read them: <a href="checkpoint/FuselageTutorial/BandFrame.mt"><code>BandFrame.mt</code></a>, <a href="checkpoint/FuselageTutorial/BandFrameFromItem.mt"><code>BandFrameFromItem.mt</code></a>, <a href="checkpoint/FuselageTutorial/CircleSection.mt"><code>CircleSection.mt</code></a>, <a href="checkpoint/FuselageTutorial/HandBuiltFrame.mt"><code>HandBuiltFrame.mt</code></a>, <a href="checkpoint/FuselageTutorial/MyFuselage.mt"><code>MyFuselage.mt</code></a>, <a href="checkpoint/FuselageTutorial/MyFuselageStructure.mt"><code>MyFuselageStructure.mt</code></a>, <a href="checkpoint/FuselageTutorial/MyFuselageWithFrame.mt"><code>MyFuselageWithFrame.mt</code></a>, <a href="checkpoint/FuselageTutorial/MyFuselageWithFrames.mt"><code>MyFuselageWithFrames.mt</code></a>, <a href="checkpoint/FuselageTutorial/MyFuselageWithFramesScripted.mt"><code>MyFuselageWithFramesScripted.mt</code></a>, <a href="checkpoint/FuselageTutorial/SkinAt.mt"><code>SkinAt.mt</code></a>, <a href="checkpoint/FuselageTutorial/SkinStringer.mt"><code>SkinStringer.mt</code></a>.</p>
+  <p>To catch up, or to start the next tutorial fresh:</p>
 <ul class="plain">
-  <li>Close the file in LOOM (open any other model).</li>
-  <li>Copy <code>checkpoint/FuselageTutorial</code> into <code>model_library/User Library/</code> of your LOOM folder and replace the existing files.</li>
+  <li>In LOOM, open any other model, so none of your files is open.</li>
+  <li>In Windows Explorer, copy the folder <code>tutorials/loom-fuselage/06-stringers-structure/checkpoint/FuselageTutorial</code> into <code>model_library/User Library/</code> of your LOOM folder and replace the existing files.</li>
   <li>Refresh the browser page (F5). The files appear under <strong>User Library → FuselageTutorial</strong>.</li>
 </ul>
 </section>
@@ -298,10 +406,10 @@ for each stringerIndex in range(inputs.stringerCount) {
   <li><a href="../00-tour/index.html">0 A tour of LOOM</a> · Explore the finished SimpleFuselage: windows, views, parameters, the library.</li>
   <li><a href="../01-first-project/index.html">1 Your first project</a> · A project, an MT file and one round section; saving, errors, the node graph.</li>
   <li><a href="../02-sections-from-lists/index.html">2 Sections from lists</a> · Four sections from three lists in a loop, checked and configurable.</li>
-  <li><a href="../03-skin-and-solid/index.html">3 Skin, caps and a solid</a> · Ruled skins, two caps and one sewn solid; volumes checked by hand.</li>
-  <li><a href="../04-own-classes/index.html">4 Your own classes: a frame by hand</a> · Reusable MT classes and a hollow frame built face by face.</li>
+  <li><a href="../03-skin-and-solid/index.html">3 Skin, caps and a solid</a> · Ruled skins, two caps and one sewn solid; what the 3D view shows and why.</li>
+  <li><a href="../04-own-classes/index.html">4 Your own classes: a frame by hand</a> · Tidy the fuselage into reusable classes; a hollow frame built face by face.</li>
   <li><a href="../05-thickened-frames/index.html">5 The practical frame, and many of them</a> · Frames as thickened skin, compared, then placed along the fuselage in a loop.</li>
-  <li><strong>6 Stringers and the structure</strong> · Stringers along the skin, the full structure and a design study.</li>
+  <li><strong>6 Stringers and the structure</strong> · Stringers along the skin, the full structure, and exploring the counts.</li>
 </ul>
 </section>
 </main>

@@ -115,6 +115,10 @@ b.ui{font-family:var(--body);font-weight:600;font-size:.9em;border:1px solid var
 .lead-box{background:var(--inside);border:1px solid var(--rule);border-radius:6px;padding:.9rem 1.1rem;margin:0 0 1.2rem;max-width:68ch}
 .lead-box p{margin:.2rem 0}
 figure.narrow{max-width:520px}
+.focus{border:1px solid var(--rule);border-left:4px solid var(--steel);border-radius:6px;padding:.7rem 1.1rem .3rem;margin:0 0 1.2rem;max-width:68ch;background:var(--sheet)}
+.focus > strong:first-child{display:block;font-family:var(--mono);font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:var(--steel);margin-bottom:.3rem}
+details.geom > summary{color:var(--muted)}
+details.geom > summary::after{content:' · optional';font-weight:400}
 </style>
 </head>
 <body>
@@ -137,20 +141,27 @@ figure.narrow{max-width:520px}
 <section id="series">
   <h2 style="border-top:0;margin-top:0">The series</h2>
 
-  <p>Seven tutorials that teach LOOM by building one model: a simple aircraft fuselage, then its frames and stringers. Each one adds a piece of the model and the LOOM features that piece needs, so you learn the windows, files and language while you build.</p>
+  <p><strong>What you learn is how products are parameterized, configured and automated with MT.</strong> The fuselage is the example product. You will:</p>
+<ul class="plain">
+  <li><strong>Parameterize</strong>: describe a whole family of products with a few parameters, each with a unit, an allowed range and a default; derive other values from them; add rules that refuse invalid combinations.</li>
+  <li><strong>Configure</strong>: choose parameter values in Configure or the 3D Inspector, and see the choice written into the MT text and followed by every view; build components with clear interfaces and configure them from other models.</li>
+  <li><strong>Automate</strong>: let lists, loops and library collections generate many parts from a few parameters, such as the number of frames or stringers.</li>
+</ul>
+  <p>LOOM's windows (node modeller, MT source, Configure, 3D, knowledge graph) are the tools for this work. The geometry in MT (arcs, ruled faces, sewing, thickening) is the vehicle: it is explained where it helps, mostly in collapsed <em>optional</em> boxes, but it is not what you are assessed on.</p>
+  <p>Seven tutorials build one model step by step: a simple aircraft fuselage, then its frames and stringers. Each one opens with a <em>Configuration focus</em> box saying what it teaches about parameterization, configuration and automation.</p>
 <div class="tablewrap"><table>
   <thead><tr><th>Tutorial</th><th>You build and learn</th><th>Time</th></tr></thead>
   <tbody>
     <tr><td><a href="00-tour/index.html">0 A tour of LOOM</a></td><td>Explore the finished SimpleFuselage: windows, views, parameters, the library.</td><td>30–45 min</td></tr>
     <tr><td><a href="01-first-project/index.html">1 Your first project</a></td><td>A project, an MT file and one round section; saving, errors, the node graph.</td><td>60 min</td></tr>
     <tr><td><a href="02-sections-from-lists/index.html">2 Sections from lists</a></td><td>Four sections from three lists in a loop, checked and configurable.</td><td>60 min</td></tr>
-    <tr><td><a href="03-skin-and-solid/index.html">3 Skin, caps and a solid</a></td><td>Ruled skins, two caps and one sewn solid; volumes checked by hand.</td><td>75–90 min</td></tr>
-    <tr><td><a href="04-own-classes/index.html">4 Your own classes: a frame by hand</a></td><td>Reusable MT classes and a hollow frame built face by face.</td><td>90 min</td></tr>
+    <tr><td><a href="03-skin-and-solid/index.html">3 Skin, caps and a solid</a></td><td>Ruled skins, two caps and one sewn solid; what the 3D view shows and why.</td><td>75–90 min</td></tr>
+    <tr><td><a href="04-own-classes/index.html">4 Your own classes: a frame by hand</a></td><td>Tidy the fuselage into reusable classes; a hollow frame built face by face.</td><td>90 min</td></tr>
     <tr><td><a href="05-thickened-frames/index.html">5 The practical frame, and many of them</a></td><td>Frames as thickened skin, compared, then placed along the fuselage in a loop.</td><td>75 min</td></tr>
-    <tr><td><a href="06-stringers-structure/index.html">6 Stringers and the structure</a></td><td>Stringers along the skin, the full structure and a design study.</td><td>90 min</td></tr>
+    <tr><td><a href="06-stringers-structure/index.html">6 Stringers and the structure</a></td><td>Stringers along the skin, the full structure, and exploring the counts.</td><td>90 min</td></tr>
   </tbody>
 </table></div>
-  <p>Tutorials 0–3 are the core: after them you can build a body from scratch. Tutorials 4–6 are the structure layer: your own classes, practical modelling with thickness, loops over library collections, and a design study.</p>
+  <p>Tutorials 0–3 are the core: after them you can build a body from scratch. Tutorials 4–6 are the structure layer: your own classes, practical modelling with thickness, loops over library collections, and stringers.</p>
 </section>
 <section id="how">
   <h2>How the tutorials work</h2>
@@ -159,11 +170,10 @@ figure.narrow{max-width:520px}
 <ul class="plain">
   <li><span class="tag look">Look</span>explore something that already exists: a window, a class, a finished model.</li>
   <li><span class="tag build">Build</span>add to your own files, a few statements at a time.</li>
-  <li><span class="tag predict">Predict</span>decide what will happen before LOOM shows you: a volume, a shape, an error.</li>
   <li><span class="tag break">Break it</span>make a mistake on purpose and read LOOM's answer.</li>
-  <li><span class="tag check">Check</span>compare with a number worked out by hand or a picture.</li>
+  <li><span class="tag check">Check</span>confirm in LOOM that your result is right: the 3D view, the Inspector, the MT source.</li>
 </ul>
-  <p>All your work goes in one project, <code>FuselageTutorial</code>, which you create in tutorial 1. Every tutorial folder has a <code>checkpoint/FuselageTutorial</code> folder with the project exactly as it should be at the end of that tutorial. If you fall behind, copy it into <code>model_library/User Library/</code> of your LOOM folder (replacing your files) and refresh the browser.</p>
+  <p>All your work goes in one project, <code>FuselageTutorial</code>, which you create in tutorial 1. The project exactly as it should be at the end of each tutorial is in your LOOM folder under <code>tutorials/loom-fuselage/&lt;tutorial&gt;/checkpoint/FuselageTutorial</code>, for example <code>tutorials/loom-fuselage/02-sections-from-lists/checkpoint/FuselageTutorial</code>. Each tutorial's Checkpoint section links to its files. If you fall behind, copy that folder into <code>model_library/User Library/</code> of your LOOM folder (replacing your files) and refresh the browser.</p>
   <p>The reference handout <a href="reference/SimpleFuselage_tutorial.html">SimpleFuselage, inside out</a> explains every statement and Standard Library class of the finished model in depth. Use it when you want to know what happens underneath.</p>
 </section>
 <section id="known">
