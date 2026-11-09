@@ -1,13 +1,13 @@
 MT LegacyMap {
-  descriptor {
+  descriptor { deprecated true;
     version "0.5"; usage Template;  implementation Primitive;
   }
   naturalLanguage { summary "Legacy compiler-specialized mapping retained for explicit migration. Apply a selected MT method to each ordered item. Item/Result are compiler type parameters; outputs specialize to named lists from the selected method."; }
   methodSignature {
-    value List<Item> items source configuration.items;
-    value Type itemType source configuration.itemType;
-    value Method method source configuration.method;
-    value Bindings bindings source configuration.bindings;
+    input List<Item> items source configuration.items;
+    input Type itemType source configuration.itemType;
+    input Method method source configuration.method;
+    input Bindings bindings source configuration.bindings;
     output List<Result> results;
   }
   algorithm {

@@ -1,6 +1,6 @@
-import React, { useEffect, useRef } from 'react';
-import { Code2, Copy, Download, Redo2, Save, Undo2 } from 'lucide-react';
-import { sourceSelectionRange } from './sourceSelection.js';
+import React, { useRef,useState } from 'react';
+import { Code2, Copy, Download, Redo2, Save, Undo2, Sun, Moon, FoldVertical, UnfoldVertical } from 'lucide-react';
+import MTSourceEditor from './MTSourceEditor.jsx';
 export function ModelHistoryButtons({
   editor
 }) {
@@ -18,22 +18,19 @@ export default function ModelSource({
   readOnly = false,
   validationError = '',
   saveLabel = 'Save model draft',
-  filename
+  filename,
+  documentKey
 }) {
-  const textarea = useRef(null),
-    jump = useRef('');
+  const sourceEditor=useRef(null);
+  const [dark,setDark]=useState(()=>{try{return localStorage.getItem('loom-source-theme')!=='light';}catch{return true;}});
   const text = editor.source;
   const location = editor?.locations[selectedObjectId];
-  useEffect(() => {
-    if (!location || !textarea.current || jump.current === selectedObjectId) return;
-    jump.current = selectedObjectId;
-    textarea.current.focus();
-    textarea.current.setSelectionRange(...sourceSelectionRange(text, location));
-    textarea.current.scrollTop = Math.max(0, (location.line - 5) * 21);
-  }, [selectedObjectId, location, text]);
   return <main className="model-source">
     <div className="canvas-toolbar model-source-toolbar"><Code2 size={16} /><strong>{title}</strong><span className="toolbar-label">{architecture?.product?.label}</span>
       <div className="toolbar-spacer" />
+      <button className="icon-button" title="Collapse MT sections" onClick={()=>sourceEditor.current?.collapse()}><FoldVertical size={16}/></button>
+      <button className="icon-button" title="Expand MT sections" onClick={()=>sourceEditor.current?.expand()}><UnfoldVertical size={16}/></button>
+      <button className="icon-button" title={dark?'Switch MT source to light mode':'Switch MT source to dark mode'} onClick={()=>setDark(current=>{const next=!current;try{localStorage.setItem('loom-source-theme',next?'dark':'light');}catch{}return next;})}>{dark?<Sun size={16}/>:<Moon size={16}/>}</button>
       {<><span className={`source-state ${validationError ? 'invalid' : ''}`} role="status">{readOnly ? 'Live read-only view' : editor.pending ? 'Validating' : validationError ? 'Invalid MT' : editor.sourceBacked ? 'Working source' : 'Live preview'}</span>{!readOnly && <ModelHistoryButtons editor={editor} />}</>}
       {onSave && !readOnly && <button className="icon-button" title={saveLabel} disabled={saving || editor?.locked || editor?.pending || Boolean(validationError) || !text} onClick={onSave}><Save size={16} /></button>}
       <button className="icon-button" title="Copy current model MT" disabled={!text} onClick={() => navigator.clipboard.writeText(text).then(() => setNotice('Model MT copied.')).catch(() => setNotice('Clipboard access failed.'))}><Copy size={16} /></button>
@@ -49,10 +46,7 @@ export default function ModelSource({
       }}><Download size={16} /></button>
     </div>
     {<div className="source-editor">
-      <div className="source-editor-body"><pre className="source-gutter" aria-hidden="true">{text.split('\n').map((_, index) => <span className={location?.line === index + 1 ? 'selected' : ''} key={index}>{index + 1}</span>)}</pre>
-        <textarea ref={textarea} aria-label="Current model MT source" spellCheck={false} wrap="off" readOnly={saving || readOnly} value={text} onChange={event => editor.editSource(event.target.value)} onScroll={event => {
-          event.target.previousElementSibling.scrollTop = event.target.scrollTop;
-        }} /></div>
+      <MTSourceEditor ref={sourceEditor} text={text} onChange={editor.editSource} readOnly={saving || readOnly} dark={dark} documentKey={documentKey||filename||architecture?.product?.id||title} location={location} selectedObjectId={selectedObjectId}/>
       {validationError && <div className="source-diagnostics" role="alert">{validationError}</div>}
     </div>}
   </main>;

@@ -3,8 +3,8 @@ MT DivideInteger {
     version "0.8"; usage Template;
   }
   methodSignature {
-    value Integer numerator source configuration.numerator;
-    value Integer denominator source configuration.denominator;
+    input Integer numerator source configuration.numerator;
+    input Integer denominator source configuration.denominator;
     output Real quotient source algorithm.quotient;
   }
   configuration {

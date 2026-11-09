@@ -4,8 +4,8 @@ MT CompareLength {
   }
   naturalLanguage { summary "Exact comparisons after unit normalization. No implicit geometric tolerance."; }
   methodSignature {
-    value Length left source configuration.left;
-    value Length right source configuration.right;
+    input Length left source configuration.left;
+    input Length right source configuration.right;
     output Boolean less source algorithm.less;
     output Boolean equal source algorithm.equal;
     output Boolean greater source algorithm.greater;

@@ -5,7 +5,7 @@ from mt_port_types import dimension, compatible
 from point_line_evaluator import Quantity, EvaluationError, method_operation
 
 from mt_collection_components import SCALAR_OPERATIONS
-OPERATIONS = {'scaleLength', 'mtCompute', 'loftSurface', 'closedPolygonProfile','extrudeClosedProfile','polyline','sphere','cylinder', 'collectionMap', 'collectionCount', 'formalInput', 'planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve', *SCALAR_OPERATIONS}
+OPERATIONS = {'scaleLength', 'mtCompute', 'loftSurface', 'closedPolygonProfile','extrudeClosedProfile','polyline','sphere','cylinder', 'collectionMap', 'collectionCount', 'formalInput', 'planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve','createSpline','ruledSplineSurface','clipSolidByPlane','closedSurfaceSolid','planarSplineFace','arcCurve','thickenSurface', *SCALAR_OPERATIONS}
 
 
 def validate_value(value, kind):
@@ -38,10 +38,10 @@ def validate_value(value, kind):
             raise EvaluationError(kind+' needs a successful geometry-backend result')
         if kind=='Solid' and (not value.get('closed') or value.get('volume',0)<=0):
             raise EvaluationError('Solid needs a closed positive-volume native result')
-    elif kind in {'Point', 'Plane','Line','ClosedProfile','Curve'}:
+    elif kind in {'Point', 'Plane','Line','ClosedProfile','Curve','SplineCurve'}:
         from mt_compute import cast, wrap
         cast(wrap(value, kind), kind)
-        if kind=='Curve' and (value.get('status')!='valid' or not value.get('backend')):
+        if kind in {'Curve','SplineCurve'} and (value.get('status')!='valid' or not value.get('backend')):
             raise EvaluationError('Curve needs a successful native geometry result')
     else:
         raise EvaluationError(f'{kind}: typed result validation is unsupported')
@@ -142,7 +142,7 @@ class ValueEvaluator:
                                 'instance_path': identifier, 'output_port': port})
             elif operation == 'scaleLength':
                 values = {'scaled': get('length') * get('factor')}
-            elif operation in {'mtCompute','closedPolygonProfile','extrudeClosedProfile','polyline','sphere','cylinder', 'collectionMap', 'collectionCount','planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve', *SCALAR_OPERATIONS}:
+            elif operation in {'mtCompute','closedPolygonProfile','extrudeClosedProfile','polyline','sphere','cylinder', 'collectionMap', 'collectionCount','planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve','createSpline','ruledSplineSurface','clipSolidByPlane','closedSurfaceSolid','planarSplineFace','arcCurve','thickenSurface', *SCALAR_OPERATIONS}:
                 from mt_compute import ComputeRuntime, wrap, plain
                 runtime = ComputeRuntime({'methods': list(self.definitions.values()), 'source_root': self.catalog_root})
                 inputs = {port['name']: wrap(get(port['name']), port['type'])
@@ -184,7 +184,7 @@ class ValueEvaluator:
                         # native triangles are transmitted once in meshes.
                         solid.pop('vertices',None);solid.pop('triangles',None)
                 for port in definition['method_signature']['outputs']:
-                    if port['type'] not in {'Curve','List<Curve>'}:continue
+                    if port['type'] not in {'Curve','List<Curve>','SplineCurve','List<SplineCurve>'}:continue
                     is_list=port['type'].startswith('List<')
                     for index,curve in enumerate(values[port['name']] if is_list else [values[port['name']]]):
                         validate_value(curve,'Curve')
@@ -203,6 +203,7 @@ class ValueEvaluator:
                                             'points':vertices,'provenance':provenance,'representation':curve['kind'],
                                             'point_order':[p.get('geometry_id') for p in curve['points']],
                                             'backend':curve['backend'],'length':curve['length'],'segment_count':curve['segment_count'],
+                                            'visibility':curve.get('visibility',True),
                                             **{key:curve[key] for key in ['degree','interpolation_error'] if key in curve}})
                         curve['id']=curve_id
                 for port in definition['method_signature']['outputs']:
@@ -212,7 +213,7 @@ class ValueEvaluator:
                     provenance={key:profile[key] for key in ('authored_at','mt_call_chain','geometry_id') if key in profile}
                     provenance.update(producer_method_instance_id=identifier,output_port=port['name'],element_type='ClosedProfile',generated_index=0)
                     vertices=[p['coordinates'] for p in profile['points']]
-                    self.curves.append({'id':profile_id,'label':port['name'],'points':[*vertices,vertices[0]],'provenance':provenance})
+                    self.curves.append({'id':profile_id,'label':port['name'],'points':[*vertices,vertices[0]],'provenance':provenance,'visibility':profile.get('visibility',True)})
                     profile['id']=profile_id
                 # Straight edges retain their actual MT-created endpoints and IDs.
                 # There is no frame/rectangle algorithm in this display projection.
@@ -221,6 +222,7 @@ class ValueEvaluator:
                     identifier=value.get('geometry_id',fallback)
                     if identifier not in point_ids:
                         self.points.append({'id':identifier,'label':identifier.rsplit('.',2)[-2],
+                            'visibility':provenance.get('visibility',True) and value.get('visibility',True),
                             'coordinates':value['coordinates'],'provenance':{
                                 'producer_method_instance_id':provenance['producer_method_instance_id'],
                                 'output_port':provenance['output_port'],**value,'generated_index':len(point_ids),'element_type':'Point'}})
@@ -237,6 +239,7 @@ class ValueEvaluator:
                         end=point(line['endPoint'],line_id+'.end',provenance)
                         if line_id not in edge_ids:
                             self.edges.append({'id':line_id,'source':start,'target':end,
+                                'visibility':line.get('visibility',True),
                                 'points':[line['startPoint']['coordinates'],line['endPoint']['coordinates']],
                                 'provenance':provenance,'representation':'line'})
                             edge_ids.add(line_id)

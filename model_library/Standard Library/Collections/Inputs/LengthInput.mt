@@ -3,7 +3,7 @@ MT LengthInput {
     version "0.8"; usage Template; role ParameterInput;
   }
   methodSignature {
-    value Length value source configuration.value;
+    input Length value source configuration.value;
     output Length value source algorithm.bound;
   }
   configuration { parameter Length value default 0 m; }

@@ -4,7 +4,7 @@ MT CloseSequence<T> {
   }
   naturalLanguage { summary "Append the first item once. Empty input remains empty. This does not infer geometric closure."; }
   methodSignature {
-    value List<T> items source configuration.items;
+    input List<T> items source configuration.items;
     output List<T> results source algorithm.results;
   }
   configuration {

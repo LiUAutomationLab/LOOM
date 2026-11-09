@@ -129,7 +129,23 @@ def plan_construction(root: Path, context: dict, request: str):
         raise ValueError('Provide a construction request')
 
     methods, method_names = _mentioned_methods(root, context['catalog'], request)
+    if re.search(r'\bsolid\b', request, re.I):
+        producers = [m for m in methods if any(p['type'] == 'Surface' for p in m['signature'].get('outputs', []))]
+        if len(producers) == 1:
+            from mt_solid_composition import suggest_composition
+            composition = suggest_composition(root, context, producers[0]['source_path'], request)
+            return {'methods': producers, 'targets': [], 'composition': composition,
+                    'method_ambiguous': False, 'target_ambiguous': False,
+                    'executable_plan': False, 'source_changed': False}
     graph = context['graph']
+    if len(methods) == 1:
+        from mt_repeat_plan import suggest_repeat, wants_repeat
+        if wants_repeat(request):
+            repeat = suggest_repeat(context, methods[0], request)
+            if repeat is not None:
+                return {'methods': methods, 'targets': [], 'repeat': repeat,
+                        'method_ambiguous': False, 'target_ambiguous': False,
+                        'executable_plan': False, 'source_changed': False}
     objects = _geometry_objects(graph)
 
     if len(methods) == 1:

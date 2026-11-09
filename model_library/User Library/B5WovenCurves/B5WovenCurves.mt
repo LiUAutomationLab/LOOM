@@ -2,15 +2,15 @@ MT B5WovenCurves {
   descriptor { usage Template; }
   naturalLanguage { summary "Two families of native interpolated threads, offset along a sampled native patch normal. Change rise or twist to inspect tilted and curved variants."; }
   methodSignature {
-    value Integer rows source configuration.rows;
-    value Integer columns source configuration.columns;
-    value Length width source configuration.width;
-    value Length depth source configuration.depth;
-    value Length offset source configuration.offset;
-    value Length riseX source configuration.riseX;
-    value Length riseY source configuration.riseY;
-    value Length twist source configuration.twist;
-    value Integer phase source configuration.phase;
+    input Integer rows source configuration.rows;
+    input Integer columns source configuration.columns;
+    input Length width source configuration.width;
+    input Length depth source configuration.depth;
+    input Length offset source configuration.offset;
+    input Length riseX source configuration.riseX;
+    input Length riseY source configuration.riseY;
+    input Length twist source configuration.twist;
+    input Integer phase source configuration.phase;
     output List<Curve> rowCurves source algorithm.rows.curves;
     output List<Curve> columnCurves source algorithm.columns.curves;
     output Surface support source algorithm.patch.surface;

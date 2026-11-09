@@ -4,9 +4,9 @@ MT ExtrudeClosedProfile {
   }
   naturalLanguage { summary "Native capped extrusion of a planar straight-edge ClosedProfile along the supplied plane normal. Negative distance reverses extrusion."; }
   methodSignature {
-    value ClosedProfile profile source configuration.profile;
-    value Plane plane source configuration.plane;
-    value Length distance source configuration.distance;
+    input ClosedProfile profile source configuration.profile;
+    input Plane plane source configuration.plane;
+    input Length distance source configuration.distance;
     output Solid solid;
   }
   configuration {

@@ -2,9 +2,9 @@ MT SupportColumns {
   descriptor { usage Template; }
   naturalLanguage { summary "MT-authored vertical support axes and native flat-capped circular column solids ending at a common ground elevation. No structural capacity or fused connection is claimed."; }
   methodSignature {
-    value List<Point> nodes source configuration.nodes;
-    value Length groundZ source configuration.groundZ;
-    value Length radius source configuration.radius;
+    input List<Point> nodes source configuration.nodes;
+    input Length groundZ source configuration.groundZ;
+    input Length radius source configuration.radius;
     output List<Line> axes source algorithm.axes.lines;
     output List<Solid> solids source algorithm.members.solids;
   }

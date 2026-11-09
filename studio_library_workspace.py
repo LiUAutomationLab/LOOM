@@ -229,6 +229,15 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
     if method and method.get('mt_body') is not None and not method.get('composite'):
         from mt_body_graph import body_graph
         model['body_graph'] = body_graph(method, catalog)
+        from mt_iteration import validate_iterations
+        incomplete=[]
+        try:
+            validate_iterations(method,catalog,allow_incomplete=True,diagnostics=incomplete)
+        except ValueError as exc:
+            model['warnings']=model.get('warnings',[])+[str(exc)]
+        model['incomplete_inputs']=incomplete
+        if incomplete:
+            model['warnings']=['Incomplete MT draft. ' + '; '.join(incomplete)]
     elif method and method.get('component_body'):
         from mt_body_graph import collection_instances_graph
         model['body_graph']=collection_instances_graph({**method,'mt_body':method['component_body'],

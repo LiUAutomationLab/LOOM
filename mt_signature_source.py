@@ -3,6 +3,21 @@ from mt_descriptor import Parser
 from mt_source_document import sections,statements
 
 
+def canonical_input_source(source):
+    """Rename only typed signature declaration keywords, preserving all values."""
+    import re
+    from mt_source_document import mask
+    section=next((s for s in sections(source) if s['name']=='methodSignature'),None)
+    if not section:return source
+    edits=[];offset=section['open']+1
+    for statement in statements(section['body']):
+        match=re.match(r'\s*(value)\b',mask(statement))
+        if match:edits.append((offset+match.start(1),offset+match.end(1)))
+        offset+=len(statement)
+    for start,end in reversed(edits):source=source[:start]+'input'+source[end:]
+    return source
+
+
 def signature_locations(source):
     section=next((s for s in sections(source) if s['name']=='methodSignature'),None)
     if not section:return None
@@ -13,7 +28,7 @@ def signature_locations(source):
         parser=Parser(statement)
         if parser.tokens:
             role=parser.name()
-            if role=='static':role=parser.name()
+            if role=='static':role='input'
             if role in {'input','value','output'}:
                 parser.type_name();name=parser.name()
                 first,last=parser.tokens[0],parser.tokens[-1]

@@ -2,9 +2,9 @@ MT SampleGrid {
   descriptor { usage Template; }
   naturalLanguage { summary "Sample native points and corresponding unit normals on a normalized UV grid. Rows and columns count samples, including both boundaries."; }
   methodSignature {
-    value Surface surface source configuration.surface;
-    value Integer rows source configuration.rows;
-    value Integer columns source configuration.columns;
+    input Surface surface source configuration.surface;
+    input Integer rows source configuration.rows;
+    input Integer columns source configuration.columns;
     output List<List<Point>> points source algorithm.points;
     output List<List<List<Real>>> normals source algorithm.normals;
     output List<List<List<Real>>> uv source algorithm.uv;

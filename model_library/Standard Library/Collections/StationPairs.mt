@@ -4,8 +4,8 @@ MT StationPairs {
   }
   naturalLanguage { summary "MT-authored strict zip into indexed station records; +X normals are declared here."; }
   methodSignature {
-    value List<Length> positions source configuration.positions;
-    value List<Length> radii source configuration.radii;
+    input List<Length> positions source configuration.positions;
+    input List<Length> radii source configuration.radii;
     output List<Station> stations source algorithm.stations;
   }
   algorithm {

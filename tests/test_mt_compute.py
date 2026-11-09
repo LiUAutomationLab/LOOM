@@ -147,7 +147,7 @@ class ComputeTests(unittest.TestCase):
 
     def test_same_map_language_runs_unrelated_existing_point_offset_mt(self):
         source = '''MT OffsetPoints {
-          methodSignature { value Length spacing; output List<Point> points source geometry.points; }
+          methodSignature { input Length spacing; output List<Point> points source geometry.points; }
           geometry { compute {
             module Geometry.Points.PointXYZ origin { x = 1 m; y = 2 m; z = 3 m; };
             map Geometry.Points.PointOffset offsets over range(4) as i {
@@ -190,7 +190,7 @@ class ComputeTests(unittest.TestCase):
             source = (LIBRARY / relative).read_text(encoding='utf-8')
             elements, bindings, diagnostics = extract(source, parse_mt(LIBRARY / relative, LIBRARY, source=source))
             self.assertFalse(diagnostics)
-            self.assertTrue(any(e['kind'] == 'Module' and e['construction_name'] == 'Collections.Map<Integer,Real>' for e in elements))
+            self.assertTrue(any(e['kind'] == 'Module' and e['construction_name'] == 'Collections.Loop<Integer,Real>' for e in elements))
             self.assertTrue(any(b['target_slot'] == 'method' for b in bindings))
             self.assertTrue(any(e['kind']=='BoundMethod' and e['construction_name'].startswith('Collections.Math.') for e in elements))
             self.assertTrue(any(e['section'] == 'algorithm' for e in elements))
@@ -209,7 +209,7 @@ class ComputeTests(unittest.TestCase):
           geometry { compute { module ComputeProof.Loop child {}; } }
         }'''
         catalog = self.add_method(source, 'Loop')
-        definition = next(m for m in catalog['methods'] if m['mt_name'] == 'Loop')
+        definition = next(m for m in catalog['methods'] if m['source_path'] == 'User Library/ComputeProof/Loop.mt')
         with self.assertRaisesRegex(ValueError, 'Cyclic'):
             ComputeRuntime(catalog).call(definition, {}, 'loop')
 

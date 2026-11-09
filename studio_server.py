@@ -1,4 +1,4 @@
-"""File-backed MT Studio with project-scoped CPACS wireframe import."""
+"""File-backed LOOM application with project-scoped CPACS wireframe import."""
 from __future__ import annotations
 
 import argparse
@@ -7,9 +7,11 @@ import json
 import mimetypes
 import re
 import shutil
+import socket
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from studio_version import application_version
 from urllib.parse import parse_qs, unquote, urlparse
 
 from kg2_methods import compile_catalog, parse_mt, _without_comments
@@ -26,9 +28,21 @@ from studio_chat import chat_service
 from mt_reuse_match import match_line_group
 from mt_reuse_plan import apply_reuse, preview_reuse, undo_reuse
 from mt_duplicate_plan import preview_duplicate, preview_group_between
+from mt_solid_composition import preview_composition
 from mt_profile_replace_plan import preview_profile_replacement
 
 ROOT = Path(__file__).resolve().parent
+
+
+class StudioHTTPServer(ThreadingHTTPServer):
+    # Windows SO_REUSEADDR can let two live backends share one address. Requests
+    # can then reach an older interpreter with an obsolete primitive registry.
+    allow_reuse_address = not hasattr(socket, 'SO_EXCLUSIVEADDRUSE')
+
+    def server_bind(self):
+        if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 def project_folder(root: Path, name: str, *, existing: bool) -> Path:
@@ -321,8 +335,12 @@ class StudioHandler(BaseHTTPRequestHandler):
     def _get(self):
         route = urlparse(self.path)
         try:
-            if route.path == '/api/chat/status':
+            if route.path == '/api/version':
+                self.json_response(application_version(ROOT))
+            elif route.path == '/api/chat/status':
                 self.json_response(chat_service(self.library_root).status())
+            elif route.path == '/api/chat/models':
+                self.json_response(chat_service(self.library_root).models())
             elif route.path == '/api/knowledge/projects':
                 self.json_response({'projects': knowledge_index(self.library_root).projects()})
             elif route.path == '/api/knowledge/visualization':
@@ -339,6 +357,8 @@ class StudioHandler(BaseHTTPRequestHandler):
             elif route.path == '/api/library':
                 self.json_response({'entries': library_inventory(self.library_root), 'projects': library_projects(self.library_root),
                                     'folders': library_folders(self.library_root)})
+            elif route.path.startswith('/tutorials/'):
+                self.serve_tutorial(route.path)
             elif route.path == '/api/library/folder':
                 relative = parse_qs(route.query).get('path', [''])[0]
                 self.json_response(folder_manifest(self.library_root, relative))
@@ -360,14 +380,17 @@ class StudioHandler(BaseHTTPRequestHandler):
 
     def _post(self):
         route = urlparse(self.path).path
-        allowed = {'/api/library/edit', '/api/library/configuration', '/api/library/input', '/api/library/expression', '/api/library/module', '/api/library/collection', '/api/library/project', '/api/library/save', '/api/library/evaluate', '/api/library/group', '/api/library/delete', '/api/library/folder/delete',
+        allowed = {'/api/library/edit', '/api/library/visibility', '/api/library/configuration', '/api/library/input', '/api/library/expression', '/api/library/module', '/api/library/collection', '/api/library/project', '/api/library/save', '/api/library/evaluate', '/api/library/group', '/api/library/delete', '/api/library/folder/delete',
                    '/api/library/create', '/api/library/projects', '/api/library/import/cpacs',
                    '/api/library/classes/extract', '/api/model/expand-composite',
                    '/api/knowledge/index','/api/knowledge/match','/api/knowledge/graph',
                    '/api/chat/context', '/api/chat/history', '/api/chat/message',
                    '/api/reuse/preview', '/api/reuse/apply', '/api/reuse/undo',
-                   '/api/construction/preview', '/api/construction/group-between/preview',
+                   '/api/construction/preview', '/api/construction/group-between/preview', '/api/construction/solid/preview',
+                   '/api/construction/repeat/preview',
+                   '/api/construction/external/context', '/api/construction/external/check',
                    '/api/profile-replacement/preview'}
+        allowed.add('/api/library/graph-edit')
         if route not in allowed:
             self.json_response({'error': 'Unknown endpoint'}, HTTPStatus.NOT_FOUND)
             return
@@ -386,6 +409,17 @@ class StudioHandler(BaseHTTPRequestHandler):
                 result = preview_duplicate(self.library_root, knowledge_index(self.library_root), payload)
             elif route == '/api/construction/group-between/preview':
                 result = preview_group_between(self.library_root, knowledge_index(self.library_root), payload)
+            elif route == '/api/construction/solid/preview':
+                result = preview_composition(self.library_root, knowledge_index(self.library_root), payload)
+            elif route == '/api/construction/repeat/preview':
+                from mt_repeat_plan import preview_repeat
+                result = preview_repeat(self.library_root, knowledge_index(self.library_root), payload)
+            elif route == '/api/construction/external/context':
+                from mt_edit_plan import external_context_payload
+                result = external_context_payload(self.library_root, knowledge_index(self.library_root), payload)
+            elif route == '/api/construction/external/check':
+                from mt_edit_plan import preview_external_edit
+                result = preview_external_edit(self.library_root, knowledge_index(self.library_root), payload)
             elif route == '/api/profile-replacement/preview':
                 result = preview_profile_replacement(self.library_root, knowledge_index(self.library_root), payload)
             elif route == '/api/knowledge/index':
@@ -412,6 +446,12 @@ class StudioHandler(BaseHTTPRequestHandler):
             elif route == '/api/library/module':
                 from studio_body_editing import edit_module
                 result = edit_module(self.library_root, payload)
+            elif route == '/api/library/visibility':
+                from studio_visibility import edit_visibility
+                result = edit_visibility(self.library_root,payload)
+            elif route == '/api/library/graph-edit':
+                from studio_body_editing import edit_graph
+                result = edit_graph(self.library_root,payload)
             elif route == '/api/library/group':
                 result = create_reusable_group(self.library_root, payload)
             elif route == '/api/library/delete':
@@ -446,6 +486,25 @@ class StudioHandler(BaseHTTPRequestHandler):
 
     do_DELETE = do_PUT
 
+    def serve_tutorial(self, route):
+        """Serve only bundled handouts/checkpoints, never arbitrary library files."""
+        root = (ROOT / 'tutorials').resolve()
+        path = (root / unquote(route.removeprefix('/tutorials/'))).resolve()
+        if path.is_dir():
+            path = path / 'index.html'
+        if not path.is_relative_to(root) or not path.is_file() or path.suffix.lower() not in {
+                '.html', '.css', '.js', '.svg', '.png', '.jpg', '.json', '.mt', '.zip', '.md'}:
+            self.json_response({'error': 'Tutorial file not found'}, HTTPStatus.NOT_FOUND)
+            return
+        data = path.read_bytes()
+        self.send_response(HTTPStatus.OK)
+        self.send_header('Content-Type', mimetypes.guess_type(path.name)[0] or 'application/octet-stream')
+        self.send_header('Content-Length', str(len(data)))
+        if path.suffix in {'.zip', '.mt'}:
+            self.send_header('Content-Disposition', f'attachment; filename="{path.name}"')
+        self.end_headers()
+        self.wfile.write(data)
+
     def serve_static(self, route):
         root = self.static_root.resolve()
         path = (root / (unquote(route).lstrip('/') or 'index.html')).resolve()
@@ -474,8 +533,8 @@ def main():
     StudioHandler.library_root = args.library_root.resolve()
     StudioHandler.static_root = args.static.resolve()
     knowledge_index(StudioHandler.library_root).sync()
-    print(f'MT-only Studio running at http://{args.host}:{args.port}', flush=True)
-    ThreadingHTTPServer((args.host, args.port), StudioHandler).serve_forever()
+    print(f'LOOM running at http://{args.host}:{args.port}', flush=True)
+    StudioHTTPServer((args.host, args.port), StudioHandler).serve_forever()
 
 
 if __name__ == '__main__': main()

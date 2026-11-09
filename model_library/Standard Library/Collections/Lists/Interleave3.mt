@@ -4,9 +4,9 @@ MT Interleave3<T> {
   }
   naturalLanguage { summary "Strict equal-length three-stream interleave; first, second, third in each ordered row."; }
   methodSignature {
-    value List<T> first source configuration.first;
-    value List<T> second source configuration.second;
-    value List<T> third source configuration.third;
+    input List<T> first source configuration.first;
+    input List<T> second source configuration.second;
+    input List<T> third source configuration.third;
     output List<T> results source algorithm.results;
   }
   configuration {

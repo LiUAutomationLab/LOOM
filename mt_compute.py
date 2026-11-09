@@ -20,6 +20,7 @@ SCHEMAS = {
     'Line': {'startPoint':'Point','endPoint':'Point'},
     'ClosedProfile': {'points':'List<Point>'},
     'Curve': {'points':'List<Point>'},
+    'SplineCurve': {'points':'List<Point>'},
 }
 
 
@@ -27,6 +28,31 @@ SCHEMAS = {
 class Datum:
     type: str
     value: object
+
+
+_SHARED_PAYLOAD=frozenset({'vertices','triangles','native_brep'})
+
+
+def input_copy(value,memo=None):
+    """Copy call inputs for a callee, sharing native mesh/B-rep payloads.
+
+    Callees add provenance to the records they receive (setdefault and
+    mt_call_chain appends), so records, lists and Datum wrappers are copied as
+    deepcopy would. Mesh arrays and B-rep text are read-only and are shared."""
+    if memo is None:memo={}
+    if isinstance(value,(str,int,float,bool,type(None))):return value
+    found=memo.get(id(value))
+    if found is not None:return found
+    if isinstance(value,Datum):
+        result=Datum(value.type,None);memo[id(value)]=result;result.value=input_copy(value.value,memo);return result
+    if isinstance(value,dict):
+        result={};memo[id(value)]=result
+        for key,item in value.items():result[key]=item if key in _SHARED_PAYLOAD else input_copy(item,memo)
+        return result
+    if isinstance(value,list):
+        result=[];memo[id(value)]=result;result.extend(input_copy(item,memo) for item in value);return result
+    if isinstance(value,tuple):return tuple(input_copy(item,memo) for item in value)
+    return deepcopy(value,memo)
 
 
 def plain(value):
@@ -39,9 +65,10 @@ def plain(value):
 def trace_plain(value):
     """Trace contracts and provenance, without repeating native mesh payloads."""
     if isinstance(value,Datum) and value.type in {'Solid','Surface'}:
-        result={key:plain(item) for key,item in value.value.items() if key not in {'vertices','triangles'}}
+        result={key:plain(item) for key,item in value.value.items() if key not in {'vertices','triangles','native_brep','_preview_pending'}}
         result['preview_vertex_count']=len(value.value.get('vertices',[]))
         result['preview_triangle_count']=len(value.value.get('triangles',[]))
+        if value.value.get('_preview_pending'):result['preview_status']='deferred'
         return result
     if isinstance(value,Datum):return trace_plain(value.value)
     if isinstance(value,list):return [trace_plain(item) for item in value]
@@ -116,12 +143,14 @@ def cast(value, kind):
 
 
 class ComputeRuntime:
-    def __init__(self, catalog):
+    def __init__(self, catalog, *, defer_solid_previews=True):
         self.catalog = catalog
         self.trace = []
         self.steps = 0
         self.context = {}
         self.indices = []
+        self.call_depth = 0
+        self.defer_solid_previews = defer_solid_previews
         self.validated = set()
         from mt_call_cache import CallReuse
         self.reuse=CallReuse(catalog)
@@ -317,16 +346,38 @@ class ComputeRuntime:
         return Datum(actual,bound or class_name)
 
     def argument(self, expression, kind, env):
+        if kind == 'SplineType' and expression.get('kind') == 'ref' and expression['path'] == ['Interpolating']:
+            return Datum(kind, 'Interpolating')
         if kind.startswith('Method<') and expression.get('kind') == 'ref' and expression['path'][0] not in env:
             return self.method_value('.'.join(expression['path']),kind)
         value = cast(self.expression(expression,env),kind)
         return self.method_value(value.value,kind) if kind.startswith('Method<') else value
 
     def call(self, definition, inputs, path, stack=(), declared_at=None):
+        # Internal calls exchange exact validated solids. Only the outer call's
+        # exported solids need display triangles. Keep caches in that same mode
+        # so an eager reference run cannot contaminate a deferred comparison.
+        self.call_depth += 1
+        try:
+            return self._cached_call(definition,inputs,path,stack,declared_at)
+        finally:self.call_depth -= 1
+
+    def materialize_outputs(self, value):
+        from geometry_mesh import materialize_solid
+        if isinstance(value,Datum):
+            if value.type=='Solid':value.value=materialize_solid(value.value)
+            else:self.materialize_outputs(value.value)
+        elif isinstance(value,list):
+            for child in value:self.materialize_outputs(child)
+        elif isinstance(value,dict):
+            for child in value.values():self.materialize_outputs(child)
+
+    def _cached_call(self, definition, inputs, path, stack=(), declared_at=None):
         previous = self.context
         try:
             if definition['id'] in stack or len(stack)>=12:return self._call(definition,inputs,path,stack,declared_at)
             key=self.reuse.key(definition,inputs,path,declared_at)
+            if key is not None:key=bytes([self.defer_solid_previews,self.call_depth==1])+key
             hit=self.reuse.get(key)
             if hit is not None:
                 self.tick();results,trace=hit;self.trace.extend(trace)
@@ -336,8 +387,12 @@ class ComputeRuntime:
             self.reuse.stats['executed_calls']+=1
             self.reuse.stats['executed_operations'][method_operation(definition)]+=1
             # Inputs are read-only values. Provenance added by a callee must
-            # not mutate a caller's point/curve records through shared lists.
-            result=self._call(definition,deepcopy(inputs),path,stack,declared_at)
+            # not mutate a caller's point/curve records through shared lists;
+            # input_copy copies those records but shares mesh/B-rep payloads.
+            result=self._call(definition,input_copy(inputs),path,stack,declared_at)
+            if self.call_depth==1:
+                self.materialize_outputs(result)
+                self.trace[start]['outputs']=trace_plain(result)
             self.reuse.put(key,(result,self.trace[start:]))
             return result
         finally: self.context = previous
@@ -368,7 +423,7 @@ class ComputeRuntime:
             if key not in bound:
                 name = (spec.get('source') or '').removeprefix('configuration.')
                 if name not in configured:
-                    if spec.get('optional'):continue
+                    if spec.get('optional') or spec.get('minimum') == 0:continue
                     raise EvaluationError(f'{path}.{key}: unresolved value input (required binding)')
                 bound[key] = cast(configured[name],spec['type'])
         for name,parameter in parameters.items():
@@ -401,6 +456,8 @@ class ComputeRuntime:
                 namespace = output.get('source_namespace', 'geometry')
                 node = {'kind': 'ref', 'path': [namespace, *source.split('.')]}
                 results[output['name']] = cast(self.expression(node, env), output['type'])
+            from mt_visibility import apply_outputs
+            apply_outputs(self,definition,results,env)
             self.provenance(results, definition, path,declared_at)
             trace_entry['outputs'] = trace_plain(results)
             return results
@@ -433,6 +490,8 @@ class ComputeRuntime:
         else:
             results = self.primitive(operation, bound, path)
         results = {port['name']: cast(results[port['name']], port['type']) for port in signature['outputs']}
+        from mt_visibility import apply_outputs
+        apply_outputs(self,definition,results,{'inputs':Datum('Record',bound),'configuration':Datum('Record',configured)})
         self.provenance(results, definition, path,declared_at)
         trace_entry['outputs']=trace_plain(results)
         return results
@@ -500,6 +559,10 @@ class ComputeRuntime:
                             self.annotate_item(result,item,child_path);values.append(result)
                         bindings[statement['id']]=Datum('List<Record>',values)
                     else:raise EvaluationError('Unsupported MT statement '+kind)
+                if statement.get('visibility'):
+                    from mt_visibility import apply_settings
+                    name=statement['id']
+                    bindings[name]=apply_settings(self,bindings[name],statement['visibility'],context)
             except (ValueError,KeyError,TypeError) as exc:
                 raise EvaluationError(f"{definition['source_path']}:{statement['line']}: {exc}") from exc
 
@@ -530,9 +593,9 @@ class ComputeRuntime:
                 else:yield item,indices
             items=leaves(value)
             for item,indices in items:
-                if item.type in {'Profile', 'Point', 'Plane','Line','ClosedProfile','Solid','Surface','Curve'}:
+                if item.type in {'Profile', 'Point', 'Plane','Line','ClosedProfile','Solid','Surface','Curve','SplineCurve'}:
                     if declared_at:item.value.setdefault('authored_at',declared_at)
-                    if item.type in {'Point','Line','ClosedProfile','Solid','Surface','Curve'}:
+                    if item.type in {'Point','Line','ClosedProfile','Solid','Surface','Curve','SplineCurve'}:
                         item.value.setdefault('geometry_id',path+'.'+port+''.join(f'[{i}]' for i in indices))
                     item.value.setdefault('mt_call_chain', []).append({'source_path': definition['source_path'],
                         'instance_path': path, 'output_port': port})
@@ -540,6 +603,27 @@ class ComputeRuntime:
     def primitive(self, operation, inputs, path):
         """Implement the same reusable point/plane/circle primitives as the legacy recipe path."""
         raw = plain(inputs)
+        if operation == 'clipSolidByPlane':
+            from geometry_plane_clip import clip_solid_by_plane
+            return {'result':Datum('Solid',clip_solid_by_plane(**raw,preview=not self.defer_solid_previews))}
+        if operation == 'closedSurfaceSolid':
+            from geometry_closed_surfaces import closed_surface_solid
+            return {'solid':Datum('Solid',closed_surface_solid(**raw))}
+        if operation == 'arcCurve':
+            from geometry_splines import arc_curve
+            return {'arc':wrap(arc_curve(**raw),'SplineCurve')}
+        if operation == 'thickenSurface':
+            from geometry_closed_surfaces import thicken_surface
+            return {'solid':Datum('Solid',thicken_surface(**raw))}
+        if operation == 'planarSplineFace':
+            from geometry_splines import planar_spline_face
+            return {'surface':Datum('Surface',planar_spline_face(**raw))}
+        if operation == 'createSpline':
+            from geometry_splines import native_spline
+            return {'spline':wrap(native_spline(**raw),'SplineCurve')}
+        if operation == 'ruledSplineSurface':
+            from geometry_splines import native_ruled_surface
+            return {'surface':Datum('Surface',native_ruled_surface(raw['first'],raw['second']))}
         if operation in {'planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve'}:
             from geometry_surfaces_curves import planar_surface,bilinear_surface,sample_patch,interpolated_curve
             if operation=='planarSurface':return {'surface':Datum('Surface',planar_surface(raw['profile']))}

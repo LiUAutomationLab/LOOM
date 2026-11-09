@@ -4,8 +4,8 @@ MT Dispatch<T> {
   }
   naturalLanguage { summary "Strict equal-length Boolean mask. Stable order and original source indices are exported explicitly."; }
   methodSignature {
-    value List<T> items source configuration.items;
-    value List<Boolean> mask source configuration.mask;
+    input List<T> items source configuration.items;
+    input List<Boolean> mask source configuration.mask;
     output List<T> matched source algorithm.matched;
     output List<T> unmatched source algorithm.unmatched;
     output List<Integer> matchedIndices source algorithm.matchedIndices;

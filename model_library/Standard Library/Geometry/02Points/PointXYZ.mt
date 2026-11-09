@@ -12,9 +12,9 @@ MT PointXYZ {
   }
 
   methodSignature {
-    value Length x source configuration.x;
-    value Length y source configuration.y;
-    value Length z source configuration.z;
+    input Length x source configuration.x;
+    input Length y source configuration.y;
+    input Length z source configuration.z;
     output Point point;
     objectMapping {
       x = coordinates[0];

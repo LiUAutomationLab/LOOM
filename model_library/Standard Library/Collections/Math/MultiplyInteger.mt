@@ -4,8 +4,8 @@ MT MultiplyInteger {
   }
   naturalLanguage { summary "Typed integer multiplication, usable as a real MT component or an equivalent named expression."; }
   methodSignature {
-    value Integer left source configuration.left;
-    value Integer right source configuration.right;
+    input Integer left source configuration.left;
+    input Integer right source configuration.right;
     output Integer product source algorithm.product;
   }
   configuration {

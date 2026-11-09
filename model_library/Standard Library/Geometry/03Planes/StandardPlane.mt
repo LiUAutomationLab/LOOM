@@ -8,7 +8,7 @@ MT StandardPlane {
   }
 
   methodSignature {
-    value PlaneSelection orientation source configuration.orientation;
+    input PlaneSelection orientation source configuration.orientation;
     output Plane plane;
   }
 

@@ -1,4 +1,5 @@
-// Output visibility is a view projection; it never changes source or evaluation.
+// Geometry metadata is authored in MT. Filtering changes display, never modelling.
+const visible = row => (row?.visibility ?? row?.provenance?.visibility) !== false;
 export function previewOutputKey(row) {
   const p=row?.provenance;
   return p?.producer_method_instance_id && p.output_port ? `${p.producer_method_instance_id}:${p.output_port}` : null;
@@ -8,8 +9,9 @@ export function previewOutputGroups(wire={}) {
   const groups=new Map();
   for(const kind of ['points','edges','curves','meshes']) for(const row of wire[kind] || []) {
     const key=previewOutputKey(row);if(!key)continue;
-    if(!groups.has(key))groups.set(key,{key,instanceId:row.provenance.producer_method_instance_id,port:row.provenance.output_port,ids:new Set()});
+    if(!groups.has(key))groups.set(key,{key,instanceId:row.provenance.producer_method_instance_id,port:row.provenance.output_port,ids:new Set(),visible:false});
     groups.get(key).ids.add(row.id);
+    groups.get(key).visible ||= visible(row);
   }
   const instances=new Set([...groups.values()].map(g=>g.instanceId));
   return [...groups.values()].map(g=>({...g,count:g.ids.size,label:instances.size>1?`${g.instanceId}.${g.port}`:g.port}));
@@ -17,6 +19,7 @@ export function previewOutputGroups(wire={}) {
 
 export function filterPreviewOutputs(renderData,wire={},hidden=new Set()) {
   const hiddenIds=new Set(previewOutputGroups(wire).filter(g=>hidden.has(g.key)).flatMap(g=>[...g.ids]));
+  for(const kind of ['points','edges','curves','meshes']) for(const row of wire[kind] || [])if(!visible(row))hiddenIds.add(row.id);
   return {...renderData,points:new Map([...renderData.points].filter(([id])=>!hiddenIds.has(id))),
     // Segment coordinates have already been resolved. Hiding a point's output
     // must not remove another output's connected line (e.g. frame rails).

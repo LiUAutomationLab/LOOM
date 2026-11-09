@@ -1,6 +1,33 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { moduleConnectionEdit, layoutBodyInstances, bodyRegionGraph, modellingProjection, readableFormula, visibleBinding, bodyNodePositions, movedBodyPositions } from './src/mtInstanceGraph.js';
+import { moduleConnectionEdit, layoutBodyInstances, bodyRegionGraph, modellingProjection, modellingConnections, readableFormula, visibleBinding, bodyNodePositions, movedBodyPositions, bodyGraphDeletion, bodyViewPositions, bodyStoredPositions } from './src/mtInstanceGraph.js';
+
+test('modelling and implementation diagrams preserve independent positions for the same MT instances',()=>{
+  const modelling={'body:algorithm.pipe':{x:200,y:0}},implementation={'body:algorithm.pipe':{x:850,y:120}};
+  const saved={...bodyStoredPositions(modelling),...bodyStoredPositions(implementation,true)};
+  assert.deepEqual(bodyViewPositions(saved),modelling);
+  assert.deepEqual(bodyViewPositions(saved,true),implementation);
+});
+
+test('disconnecting a wire keeps existing boxes in place when dependency columns change',()=>{
+  const nodes=[{id:'first',position:{x:0,y:0}},{id:'consumer',position:{x:340,y:0}},{id:'last',position:{x:680,y:0}}];
+  const original=bodyNodePositions(nodes,layoutBodyInstances(nodes,{},true));
+  const disconnected=nodes.map(node=>({...node,position:{x:0,y:0}}));
+  const changedLayout=layoutBodyInstances(disconnected,{},true);
+  assert.notDeepEqual(changedLayout,original);
+  assert.deepEqual(bodyNodePositions(disconnected,changedLayout,{}, {},original),original);
+  assert.deepEqual(bodyNodePositions(disconnected,changedLayout,{consumer:{x:500,y:120}},{},original).consumer,{x:500,y:120});
+});
+
+test('both graph views delete source declarations and resolve formula boxes to their owning binding',()=>{
+  const module={id:'body:algorithm.line',kind:'Module',source_span:[10,60]};
+  const formula={id:module.id+'/binding/length',kind:'Expression',source_span:[10,60],edit_target:{node_id:module.id,field:'binding',port:'length'}};
+  const graph={nodes:[module,formula,{id:'body:@inputs',kind:'LanguageInputs'}]};
+  assert.deepEqual(bodyGraphDeletion(graph,{nodes:[module],edges:[]}),{node_ids:[module.id],connections:[]});
+  const edge={data:{connections:[{target:formula.id,target_port:'dependency1'}]}};
+  assert.deepEqual(bodyGraphDeletion(graph,{nodes:[formula],edges:[edge]}),{node_ids:[],connections:[{target:module.id,target_port:'length'}]});
+  assert.deepEqual(bodyGraphDeletion(graph,{nodes:[{id:'body:@inputs'}],edges:[]}),{node_ids:[],connections:[]});
+});
 
 test('dragged and saved MT body nodes override automatic layout without changing other regions',()=>{
   const nodes=[{id:'body:components.beams',position:{x:10,y:20}},{id:'other',position:{x:0,y:0}}];
@@ -152,6 +179,48 @@ test('scripted formulas remain code and retain explicit dependency paths and edi
   graph.nodes[1].inputs[0].type='List<Integer>';assert.equal(modellingProjection(graph).nodes.length,2);
   assert.equal(readableFormula('inputs.runCount * 2'),'runCount × 2');
   assert.equal(visibleBinding('geometry.divided.points'),false);assert.equal(visibleBinding('[true,false]'),true);
+});
+
+test('only instantiated MT classes and input/output boundaries become boxes, including within scripted scopes',()=>{
+  const body={nodes:[
+    {id:'iteration-input',kind:'LanguageInputs',inputs:[],outputs:[]},
+    {id:'point',kind:'Module',class_name:'Geometry.Points.PointXYZ',inputs:[],outputs:[]},
+    {id:'append',kind:'Append',expression:'point.point',inputs:[],outputs:[]},
+    {id:'iteration-output',kind:'LanguageOutputs',inputs:[],outputs:[]},
+  ],edges:[]};
+  const root={nodes:[
+    {id:'input',kind:'LanguageInputs',inputs:[],outputs:[{name:'count',type:'Integer'}]},
+    {id:'math',kind:'Module',class_name:'Collections.Math.MultiplyInteger',inputs:[],outputs:[]},
+    {id:'loop',kind:'Loop',label:'For each item',expression:'range(inputs.count)',inputs:[{name:'count',type:'Integer'}],outputs:[{name:'points',type:'List<Point>'}],regions:{body}},
+    {id:'if',kind:'Conditional',expression:'inputs.count > 0',inputs:[],outputs:[]},
+    {id:'output',kind:'LanguageOutputs',inputs:[{name:'points',type:'List<Point>'}],outputs:[]},
+  ],edges:[
+    {source:'input',source_port:'count',target:'loop',target_port:'count'},
+    {source:'loop',source_port:'points',target:'output',target_port:'points'},
+  ]};
+  const original=structuredClone(root),projected=modellingProjection(root);
+  assert.deepEqual(projected.nodes.map(n=>n.id),['input','math','output']);
+  assert.deepEqual(projected.edges.map(e=>[e.source,e.target,e.scripted]),[['input','output',true]]);
+  assert.equal(projected.implementations.find(n=>n.id==='loop').regions.body,body);
+  const child=bodyRegionGraph(root,[{node:'loop',branch:'body'}]);
+  assert.deepEqual(modellingProjection(child).nodes.map(n=>n.id),['iteration-input','point','iteration-output']);
+  assert.deepEqual(root,original);
+});
+
+test('overview wires group both direct and scripted dependencies without altering typed edges', () => {
+  const geometry = {source:'section', source_port:'plane', target:'plate', target_port:'plane'};
+  const formula = {source:'section', source_port:'chord', target:'plate', target_port:'width', scripted:true};
+  const anotherTarget = {source:'section', source_port:'chord', target:'spar', target_port:'width'};
+  const anotherSource = {source:'inputs', source_port:'radius', target:'spar', target_port:'radius'};
+  const edges = [geometry, formula, anotherTarget, anotherSource];
+  const original = structuredClone(edges);
+
+  assert.deepEqual(modellingConnections(edges), [
+    {source:'section', target:'plate', connections:[geometry, formula]},
+    {source:'section', target:'spar', connections:[anotherTarget]},
+    {source:'inputs', target:'spar', connections:[anotherSource]},
+  ]);
+  assert.deepEqual(edges, original);
 });
 
 test('named list expressions and constants do not become components or direct typed wires',()=>{

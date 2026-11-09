@@ -3,8 +3,8 @@ MT ScaleLengthItem {
     version "0.8"; usage Template;
   }
   methodSignature {
-    value Real item source configuration.item;
-    value Length context source configuration.context;
+    input Real item source configuration.item;
+    input Length context source configuration.context;
     output Length result source algorithm.operation.scaled;
   }
   configuration {

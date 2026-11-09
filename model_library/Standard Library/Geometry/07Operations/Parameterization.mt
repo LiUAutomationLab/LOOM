@@ -10,7 +10,7 @@ MT Parameterization {
 
   methodSignature {
     input Curve curve cardinality [1, 1];
-    value Ratio ratio source configuration.parameter;
+    input Ratio ratio source configuration.parameter;
     output Point point;
   }
 

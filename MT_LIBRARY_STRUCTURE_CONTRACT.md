@@ -1,10 +1,11 @@
 # MT library structure contract
 
 
-## Current contract — 2026-10-29
+## Current contract — 2026-11-06
 
 The production Standard Library uses **one executable `algorithm` body**, with
-explicit `methodSignature`, `configuration`, and actual MT instances in `components`.
+explicit `methodSignature`, `configuration`, and actual `module` instances
+declared directly inside `algorithm`, including within loops and branches.
 Component input assignments are dependency-resolved bindings; `let`, `for each`,
 `if`, `append`, and `check` remain ordered statements. A component consuming an
 accumulated list waits for its last writer in the current lexical region.
@@ -15,11 +16,25 @@ unsupported backend remains definition-only. Native calls cannot be mixed with
 procedural statements inside the same definition; compose a backend MT instead.
 `implementation Primitive` is optional descriptor metadata, not a second body.
 
-All 103 executable-form Standard Library files now use that contract. This does
-not establish full runtime support for those files. The 16 interfaces and 16
-domain declarations remain non-executable. Truss has also been migrated to
-`algorithm`; the other 29 User Library files retain their saved source.
-Legacy split forms remain readable for compatibility.
+Production executable-form Standard Library files use that contract. This does
+not establish full runtime support for every declaration: interfaces and domain
+declarations remain non-executable. SplineWing and the active benchmarks use
+direct module declarations too. Legacy split forms remain readable for
+compatibility; older counts and migration checkpoints are historical below.
+
+Within `algorithm`, references use local names and enclosing lexical scopes:
+`wing.solid`, `stationSpacing`, and `rib.solid`. Public source mappings in
+`methodSignature` remain qualified, for example `source algorithm.wing.solid`.
+Keep the explicit interfaces `inputs.*`, `outputs.*`, and `configuration.*`
+where appropriate. Use an explicit `algorithm.*` path inside the body only
+when it is necessary to distinguish a root declaration from a shadowing local
+name. This is an authoring convention, not removal of qualified-path support.
+Diagram annotations keep their full stable node IDs.
+
+The [local-reference audit](LOCAL_REFERENCE_STYLE_AUDIT.md) records the library
+cleanup and semantic-equivalence checks. `mt_reference_style.py` checks the
+entire Standard Library and SplineWing project without rewriting comments,
+strings, public mappings or diagram annotations.
 
 See [implementation, semantics, code and test evidence](MT_UNIFIED_ALGORITHM.md).
 The six earlier structure fixtures intentionally retain split forms to exercise

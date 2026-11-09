@@ -2,11 +2,11 @@ MT PyramidalCellWeb {
   descriptor { usage Template; }
   naturalLanguage { summary "Four explicit straight web members from one lower node to the upper cell corners, ordered 00,10,01,11."; }
   methodSignature {
-    value Point lower source configuration.lower;
-    value Point corner00 source configuration.corner00;
-    value Point corner10 source configuration.corner10;
-    value Point corner01 source configuration.corner01;
-    value Point corner11 source configuration.corner11;
+    input Point lower source configuration.lower;
+    input Point corner00 source configuration.corner00;
+    input Point corner10 source configuration.corner10;
+    input Point corner01 source configuration.corner01;
+    input Point corner11 source configuration.corner11;
     output List<Line> lines source algorithm.lines;
   }
   configuration {

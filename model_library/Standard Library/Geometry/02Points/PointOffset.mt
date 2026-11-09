@@ -6,9 +6,9 @@ MT PointOffset {
   }
   methodSignature {
     input Point referencePoint cardinality [1, 1];
-    value Length dx source configuration.dx;
-    value Length dy source configuration.dy;
-    value Length dz source configuration.dz;
+    input Length dx source configuration.dx;
+    input Length dy source configuration.dy;
+    input Length dz source configuration.dz;
     output Point point;
     objectMapping {
       referencePoint = referencePoint;

@@ -59,17 +59,17 @@ class SelectiveUpdatesTests(unittest.TestCase):
     def test_selected_method_source_changes_invalidate_cached_map_results(self):
         catalog=compile_catalog(LIBRARY)
         def adapter(factor):
-            source=f'''MT Double {{ methodSignature {{ value Integer item; output Integer result source algorithm.value; }}
+            source=f'''MT Double {{ methodSignature {{ input Integer item; output Integer result source algorithm.value; }}
               algorithm {{ let Integer value=inputs.item * {factor}; }} }}'''
             result=parse_mt(LIBRARY/'User Library/CacheProof/Double.mt',LIBRARY,source=source)['methods'][0]
             result['qualified_class']='CacheProof.Double';return result
         catalog['methods'].append(adapter(2))
-        outer='''MT Outer { methodSignature { value Integer item; output Integer result source algorithm.child.result; }
+        outer='''MT Outer { methodSignature { input Integer item; output Integer result source algorithm.child.result; }
           algorithm { module CacheProof.Double child; child.item=inputs.item; } }'''
         definition=parse_mt(LIBRARY/'User Library/CacheProof/Outer.mt',LIBRARY,source=outer)['methods'][0]
         definition['qualified_class']='CacheProof.Outer';catalog['methods'].append(definition)
         def call(c):
-            method=method_class(c,'Collections.Map<Integer,Integer>');runtime=ComputeRuntime(c)
+            method=method_class(c,'Collections.Loop<Integer,Integer>');runtime=ComputeRuntime(c)
             return plain(runtime.call(method,{'items':wrap([1,2],'List<Integer>'),
                 'method':wrap('CacheProof.Outer','Method<Integer,Integer>')},'proof'))
         with reuse_calls():

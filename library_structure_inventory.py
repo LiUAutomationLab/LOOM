@@ -154,7 +154,7 @@ def markdown(report):
     for index,batch in enumerate(report['standard_batches'],1):
         lines.append(f"{index}. "+('**Cycle:** ' if batch['cycle'] else '')+', '.join(batch['files']))
     lines+=['','## User Library impact','',
-        'Active B1–B5 projects have a separate complete migration audit in ACTIVE_BENCHMARK_MIGRATION.md. SaddleRoof is an application demonstration described in SADDLE_ROOF_IMPLEMENTATION.md. Archived consumers retain compatibility syntax; preserve paused projects.','',
+        'Active B1–B5 projects have a separate complete migration audit in ACTIVE_BENCHMARK_MIGRATION.md. The current wing and fuselage teaching projects are listed below. Historical demonstration reports may describe projects removed by the main library cleanup.','',
         '| File | Role | Current form | Dependencies |','|---|---|---|---|']
     for row in report['files']:
         if row['library']=='user':lines.append('| '+' | '.join([row['path'],row['role'],row['form'],', '.join(row['dependencies']) or '—'])+' |')

@@ -4,7 +4,7 @@ MT IndexToPoint {
   }
   naturalLanguage { summary "Typed Integer-to-Point adapter with an MT-configured spacing."; }
   methodSignature {
-    value Integer item source configuration.item;
+    input Integer item source configuration.item;
     output Point result source algorithm.point.point;
   }
   configuration {

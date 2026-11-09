@@ -12,7 +12,7 @@ MT ProfileProjector {
     input Profile profile cardinality [1, 1];
     input Plane sourcePlane cardinality [1, 1];
     input Surface targetSurface cardinality [1, 1];
-    value ProjectionDirection direction source configuration.direction;
+    input ProjectionDirection direction source configuration.direction;
     output Profile projectedProfile;
   }
 

@@ -99,7 +99,7 @@ def input_controls(definition,catalog,parameters):
     result={}
     for statement in definition.get('mt_body',[]):
         if statement['kind']!='module':continue
-        called=method_class(catalog,statement['class'],definition.get('type_parameters',[]))
+        called=method_class(catalog,statement['class'],definition.get('type_parameters',[]),allow_unbound=True)
         if not called.get('parameter_input'):continue
         expression=statement['bindings'].get('value')
         if expression is None:continue

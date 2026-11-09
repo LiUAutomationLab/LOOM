@@ -2,14 +2,10 @@
 from importlib.metadata import version
 
 
-def solid_mesh(shape, *, deflection=0.015, angular=0.15):
+def solid_mesh(shape, *, deflection=0.015, angular=0.15, preview=True):
     from OCP.BRepCheck import BRepCheck_Analyzer
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.TopExp import TopExp_Explorer
-    from OCP.TopAbs import TopAbs_SOLID, TopAbs_SHELL, TopAbs_FACE, TopAbs_REVERSED
-    from OCP.TopoDS import TopoDS
-    from OCP.TopLoc import TopLoc_Location
-    from OCP.BRep import BRep_Tool
+    from OCP.TopAbs import TopAbs_SOLID, TopAbs_SHELL, TopAbs_FACE
     from OCP.Bnd import Bnd_Box
     from OCP.BRepBndLib import BRepBndLib
     from OCP.GProp import GProp_GProps
@@ -23,10 +19,34 @@ def solid_mesh(shape, *, deflection=0.015, angular=0.15):
         shells.Next()
     box=Bnd_Box();BRepBndLib.AddOptimal_s(shape,box,False,False)
     area,volume=GProp_GProps(),GProp_GProps()
-    BRepGProp.SurfaceProperties_s(shape,area);BRepGProp.VolumeProperties_s(shape,volume)
+    BRepGProp.SurfaceProperties_s(shape,area)
+    # Thin trimmed spline solids need adaptive native integration; the default
+    # fixed-order rule loses precision through cancellation between cut faces.
+    BRepGProp.VolumeProperties_s(shape,volume,Eps=1e-10,OnlyClosed=True)
     if volume.Mass()<=0:raise ValueError('Native solid has nonpositive volume')
+    explorer=TopExp_Explorer(shape,TopAbs_FACE);face_count=0
+    while explorer.More():face_count+=1;explorer.Next()
+    from geometry_closed_surfaces import face_brep
+    result = {'native_brep':face_brep(shape),'backend':'Open CASCADE / cadquery-ocp '+version('cadquery-ocp'),
+              'status':'valid','valid':True,'closed':True,'kind':'closed solid',
+              'bounds':list(box.Get()),'area':area.Mass(),'volume':volume.Mass(),'face_count':face_count}
+    if preview:
+        result.update(tessellate_solid(shape,deflection=deflection,angular=angular))
+    else:
+        result['_preview_pending']=True
+    return result
+
+
+def tessellate_solid(shape, *, deflection=0.015, angular=0.15):
+    """Derive display triangles separately from exact topology and measurements."""
+    from OCP.BRepMesh import BRepMesh_IncrementalMesh
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED
+    from OCP.TopoDS import TopoDS
+    from OCP.TopLoc import TopLoc_Location
+    from OCP.BRep import BRep_Tool
     BRepMesh_IncrementalMesh(shape,deflection,False,angular,False).Perform()
-    explorer=TopExp_Explorer(shape,TopAbs_FACE);vertices,triangles,face_count=[],[],0
+    explorer=TopExp_Explorer(shape,TopAbs_FACE);vertices,triangles=[],[]
     while explorer.More():
         face=TopoDS.Face_s(explorer.Current());location=TopLoc_Location()
         mesh=BRep_Tool.Triangulation_s(face,location)
@@ -38,9 +58,24 @@ def solid_mesh(shape, *, deflection=0.015, angular=0.15):
             a,b,c=mesh.Triangle(i).Get()
             if face.Orientation()==TopAbs_REVERSED:b,c=c,b
             triangles.append([offset+a-1,offset+b-1,offset+c-1])
-        face_count+=1;explorer.Next()
+        explorer.Next()
     if not triangles or len(vertices)>200000:raise ValueError('Native tessellation is empty or exceeds preview limit')
-    return {'backend':'Open CASCADE / cadquery-ocp '+version('cadquery-ocp'),
-            'status':'valid','valid':True,'closed':True,'kind':'closed solid',
-            'bounds':list(box.Get()),'area':area.Mass(),'volume':volume.Mass(),
-            'face_count':face_count,'vertices':vertices,'triangles':triangles}
+    return {'vertices':vertices,'triangles':triangles}
+
+
+def materialize_solid(solid):
+    """Finish a validated deferred solid when it crosses the public output boundary.
+
+    The caller retains metadata/provenance; no process-local shape escapes into
+    MT values, call-cache entries, source files or API responses.
+    """
+    if not solid.get('_preview_pending'):return solid
+    import io
+    from OCP.TopoDS import TopoDS_Shape
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepTools import BRepTools
+    shape=TopoDS_Shape()
+    BRepTools.Read_s(shape,io.BytesIO(solid['native_brep'].encode('ascii')),BRep_Builder())
+    result={key:value for key,value in solid.items() if key!='_preview_pending'}
+    result.update(tessellate_solid(shape))
+    return result

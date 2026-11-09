@@ -2,9 +2,9 @@ MT SurfacePointNormal {
   descriptor { usage Template; }
   naturalLanguage { summary "Explicit native geometry operation; modelling coordinates and sampling choices are supplied by MT."; }
   methodSignature {
-    value Surface surface source configuration.surface;
-    value Real u source configuration.u;
-    value Real v source configuration.v;
+    input Surface surface source configuration.surface;
+    input Real u source configuration.u;
+    input Real v source configuration.v;
     output Point point;
     output List<Real> normal;
   }

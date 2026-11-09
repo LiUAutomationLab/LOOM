@@ -2,13 +2,13 @@ MT TrussArray {
   descriptor { usage Template; }
   naturalLanguage { summary "Repeat the actual B2 Truss at MT-authored Y stations and heights. Preserve each truss branch; explicitly gather flat geometry for preview."; }
   methodSignature {
-    value Integer trussCount source configuration.trussCount;
-    value Integer runCount source configuration.runCount;
-    value Length length source configuration.length;
-    value Length spacing source configuration.spacing;
-    value Length baseHeight source configuration.baseHeight;
-    value Length heightStep source configuration.heightStep;
-    value Length jointRadius source configuration.jointRadius;
+    input Integer trussCount source configuration.trussCount;
+    input Integer runCount source configuration.runCount;
+    input Length length source configuration.length;
+    input Length spacing source configuration.spacing;
+    input Length baseHeight source configuration.baseHeight;
+    input Length heightStep source configuration.heightStep;
+    input Length jointRadius source configuration.jointRadius;
     output List<List<Curve>> beamRows source algorithm.beamRows;
     output List<List<Point>> jointRows source algorithm.jointRows;
     output List<List<Solid>> jointSolids source algorithm.solidRows;

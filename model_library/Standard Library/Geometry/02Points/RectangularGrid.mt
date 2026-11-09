@@ -2,10 +2,10 @@ MT RectangularGrid {
   descriptor { usage Template; }
   naturalLanguage { summary "Construct an ordered point grid. Rows and columns count points, not cells; row advances X and column advances Y."; }
   methodSignature {
-    value Integer rows source configuration.rows;
-    value Integer columns source configuration.columns;
-    value Length stepX source configuration.stepX;
-    value Length stepY source configuration.stepY;
+    input Integer rows source configuration.rows;
+    input Integer columns source configuration.columns;
+    input Length stepX source configuration.stepX;
+    input Length stepY source configuration.stepY;
     output List<List<Point>> points source algorithm.points;
   }
   configuration {

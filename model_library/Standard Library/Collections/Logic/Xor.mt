@@ -3,8 +3,8 @@ MT Xor {
     version "0.12"; usage Template;
   }
   methodSignature {
-    value Boolean left source configuration.left;
-    value Boolean right source configuration.right;
+    input Boolean left source configuration.left;
+    input Boolean right source configuration.right;
     output Boolean result source algorithm.result;
   }
   configuration {

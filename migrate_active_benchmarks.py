@@ -48,7 +48,7 @@ def migration_sources(root):
         if relative == case['source_path'] and 'methodSignature' not in names:
             if case['id'] not in ROOT_PORTS:
                 raise ValueError('Root needs a reviewed public interface: ' + relative)
-            ports = [f'value {t} {n} source configuration.{n};' for t, n in ROOT_PORTS[case['id']]]
+            ports = [f'input {t} {n} source configuration.{n};' for t, n in ROOT_PORTS[case['id']]]
             ports += [f'output {t} {n} source geometry.{ref};' for t, n, ref in ROOT_OUTPUTS[case['id']]]
             at = next(s['start'] for s in sections(source) if s['name'] == 'configuration')
             source = source[:at] + 'methodSignature {\n    ' + '\n    '.join(ports) + '\n  }\n  ' + source[at:]

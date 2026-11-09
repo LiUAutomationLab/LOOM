@@ -4,18 +4,18 @@ MT CircularSections {
   }
   naturalLanguage { summary "Ordered profiles from the explicit MT-authored MapStationsToProfiles definition."; }
   methodSignature {
-    value List<Station> stations source configuration.stations;
+    input List<Station> stations source configuration.stations;
     output List<Profile> profiles source algorithm.profilesOutput.value;
   }
   configuration { parameter List<Station> stations default []; }
 
   algorithm {
     module Collections.Inputs.StationListInput stationsInput;
-    module Collections.Maps.MapStationsToProfiles sections;
+    module Collections.Loops.LoopStationsToProfiles sections;
     module Collections.Outputs.ProfileListOutput profilesOutput;
 
     stationsInput.value = inputs.stations;
-    sections.items = algorithm.stationsInput.value;
-    profilesOutput.value = algorithm.sections.results;
+    sections.items = stationsInput.value;
+    profilesOutput.value = sections.results;
   }
 }

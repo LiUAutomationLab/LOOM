@@ -1,30 +1,31 @@
 MT SplineCurve {
   descriptor { implementation Primitive; }
   naturalLanguage {
-    summary "Creates an open or closed spline through an ordered point set with optional endpoint tangency.";
+    summary "Native open two-endpoint cubic Hermite spline with explicit tangent vectors. Strength is endpoint derivative magnitude divided by endpoint chord length. Multi-point, closed and tangency-plane modes are not executable yet.";
     concepts {
       Geometry.SplineCurve;
     }
   }
 
   methodSignature {
-    input Point points cardinality [2, *];
+    input List<Point> points source configuration.points;
     input Plane startTangencyPlane cardinality [0, 1];
     input Plane endTangencyPlane cardinality [0, 1];
-    value Real startTangencyStrength source configuration.startTangencyStrength optional;
-    value Real endTangencyStrength source configuration.endTangencyStrength optional;
-    value Real startTangentX source configuration.startTangentX optional;
-    value Real startTangentY source configuration.startTangentY optional;
-    value Real startTangentZ source configuration.startTangentZ optional;
-    value Real endTangentX source configuration.endTangentX optional;
-    value Real endTangentY source configuration.endTangentY optional;
-    value Real endTangentZ source configuration.endTangentZ optional;
-    value SplineType splineType source configuration.splineType;
-    value Boolean closed source configuration.closed;
+    input Real startTangencyStrength source configuration.startTangencyStrength optional;
+    input Real endTangencyStrength source configuration.endTangencyStrength optional;
+    input Real startTangentX source configuration.startTangentX optional;
+    input Real startTangentY source configuration.startTangentY optional;
+    input Real startTangentZ source configuration.startTangentZ optional;
+    input Real endTangentX source configuration.endTangentX optional;
+    input Real endTangentY source configuration.endTangentY optional;
+    input Real endTangentZ source configuration.endTangentZ optional;
+    input SplineType splineType source configuration.splineType;
+    input Boolean closed source configuration.closed;
     output SplineCurve spline;
   }
 
   configuration {
+    parameter List<Point> points required;
 
     parameter SplineType splineType default Interpolating;
     parameter Boolean closed default false;

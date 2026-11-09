@@ -262,6 +262,20 @@ class Extractor:
             assignment = re.match(r'([\w.\[\]]+)\s*=\s*(.+)', text, re.S)
             if assignment:
                 lhs, rhs = assignment.groups()
+                if lhs.startswith('outputs.') and lhs.endswith('.visibility'):
+                    name = lhs[len('outputs.'):-len('.visibility')]
+                    signature = self.record.get('method_signature') or {}
+                    outputs = signature.get('outputs', [signature.get('output', {})])
+                    port = next((p for p in outputs if p.get('name') == name), None)
+                    from mt_visibility import geometric_type
+                    if not port or not geometric_type(port['type']):
+                        self.diagnostics.append('Unknown or non-geometric visibility output: ' + name)
+                        continue
+                    inputs = [*signature.get('value_inputs', []), *signature.get('geometry_inputs', [])]
+                    duplicate = any(p['name'] == name for p in inputs)
+                    target = 'methodSignature.' + ('output.' if duplicate else '') + name
+                    self.bind(target, 'visibility', rhs, 'Visibility')
+                    continue
                 if '.' in lhs:
                     target, slot = lhs.rsplit('.', 1)
                     target = target.replace('geometryObjects.', 'geometry.', 1)
@@ -278,7 +292,7 @@ class Extractor:
                 if node and (node['kind'] == 'record' or node['kind']=='call' and node['name']=='bind') and target in self.elements:
                     self.field(target, slot, rhs)
                 else:
-                    self.bind(target, slot, rhs, 'Membership' if slot == 'members' else 'Assignment')
+                    self.bind(target, slot, rhs, 'Membership' if slot == 'members' else 'Visibility' if slot == 'visibility' else 'Assignment')
                 continue
             constraint = re.match(r'(positive|zero)\s+(.+)', text, re.S)
             if constraint or section == 'constraints':

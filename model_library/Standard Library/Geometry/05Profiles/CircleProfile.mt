@@ -10,7 +10,7 @@ MT CircleProfile {
   methodSignature {
     input Point centerPoint cardinality [1, 1];
     input Plane plane cardinality [1, 1];
-    value Length radius source configuration.radius;
+    input Length radius source configuration.radius;
     output Profile profile;
   }
 

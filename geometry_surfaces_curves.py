@@ -35,10 +35,11 @@ def face_mesh(face):
         p=mesh.Node(i).Transformed(location.Transformation());vertices.append([p.X(),p.Y(),p.Z()])
     for i in range(1,mesh.NbTriangles()+1):triangles.append([v-1 for v in mesh.Triangle(i).Get()])
     if not triangles or len(vertices)>200000:raise ValueError('Surface preview is empty or exceeds budget')
+    from geometry_closed_surfaces import face_brep
     return {'backend':'Open CASCADE / cadquery-ocp '+version('cadquery-ocp'),
             'status':'valid','valid':True,'kind':'native face','closed':False,
             'face_count':1,'area':properties.Mass(),'bounds':list(box.Get()),
-            'vertices':vertices,'triangles':triangles}
+            'vertices':vertices,'triangles':triangles,'native_brep':face_brep(face)}
 
 
 @lru_cache(maxsize=128)

@@ -16,6 +16,8 @@ ROOT=Path(__file__).resolve().parent
 
 
 def unified_source(source):
+    from mt_signature_source import canonical_input_source
+    source=canonical_input_source(source)
     blocks={s['name']:s for s in sections(source)}
     if not {'expressions','primitive','algorithm'} & blocks.keys():return source
     # Legacy domain geometry/collections remain compatibility forms, not a

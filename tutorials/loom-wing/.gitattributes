@@ -1,0 +1,9 @@
+# Keep checkpoint bytes and measured hashes reproducible on Windows clones.
+*.mt text eol=lf
+*.json text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+*.md text eol=lf
+*.zip binary
+*.png binary

@@ -3,7 +3,7 @@ MT BooleanListInput {
     version "0.12"; usage Template; role ParameterInput;
   }
   methodSignature {
-    value List<Boolean> value source configuration.value;
+    input List<Boolean> value source configuration.value;
     output List<Boolean> value source algorithm.result;
   }
   configuration {

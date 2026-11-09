@@ -4,7 +4,7 @@ MT StationListInput {
   }
   naturalLanguage { summary "Expose an explicitly bound ordered Station list as an input component. Order and records pass through unchanged."; }
   methodSignature {
-    value List<Station> value source configuration.value;
+    input List<Station> value source configuration.value;
     output List<Station> value source algorithm.bound;
   }
   configuration { parameter List<Station> value default []; }

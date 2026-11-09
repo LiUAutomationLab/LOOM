@@ -15,9 +15,10 @@ from mt_source_document import content_hash, read_source, mask
 from studio_database import database_path
 from studio_library import library_projects, source_path
 
-INDEX_VERSION = 'mt-knowledge-v21-declared-module-dependencies'
+INDEX_VERSION = 'mt-knowledge-v22-output-visibility'
 SEED_PROJECTS = {'GrasshopperBenchmarks','B2SimpleTruss','B3SlopedRoof','B4DiagonalPanels','B5WovenCurves'}
-DEMONSTRATION_PROJECTS = {'SaddleRoof'}
+# Tutorial projects ship with LOOM, so a fresh install must not exclude them from the knowledge graph.
+DEMONSTRATION_PROJECTS = {'SaddleRoof', 'SplineWing', 'WingTutorial', 'WingTour', 'SimpleFuselage', 'FuselageTutorial'}
 EXECUTABLE = {'pointXYZ', 'pointOffset', 'lineEndpoint', 'lineBetweenPoints',
               'angleNormalLine', 'planeThroughPointNormal', 'groupGeometry',
               'scaleLength', 'mtCompute'}

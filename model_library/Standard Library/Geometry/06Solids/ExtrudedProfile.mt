@@ -10,7 +10,7 @@ MT ExtrudedProfile {
   methodSignature {
     input Profile profile cardinality [1, 1];
     input Plane plane cardinality [1, 1];
-    value Length distance source configuration.distance;
+    input Length distance source configuration.distance;
     output Solid solid;
   }
 

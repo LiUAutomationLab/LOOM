@@ -19,7 +19,7 @@ LIBRARY = ROOT / 'model_library'
 LINEAR = 'Standard Library/Collections/LinearStations.mt'
 SECTIONS = 'Standard Library/Geometry/05Profiles/CircularSections.mt'
 B1 = 'User Library/GrasshopperBenchmarks/B1VariableThicknessPipe.mt'
-MAPPER = 'Standard Library/Collections/Maps/MapStationsToProfiles.mt'
+MAPPER = 'Standard Library/Collections/Loops/LoopStationsToProfiles.mt'
 ADAPTER = 'Standard Library/Geometry/05Profiles/StationToProfile.mt'
 
 
@@ -32,7 +32,7 @@ class CollectionComponentTests(unittest.TestCase):
 
     def test_map_is_a_library_component_and_lists_each_named_output(self):
         target = '''MT ScalarPair {
-          methodSignature { value Integer amount; output Integer original source geometry.keep.difference;
+          methodSignature { input Integer amount; output Integer original source geometry.keep.difference;
             output Integer doubled source geometry.twice.difference; }
           geometry {
             frame CoordinateFrame localFrame { translation [0 m,0 m,0 m]; rotation [0,0,0,1]; scale [1,1,1]; }

@@ -4,10 +4,10 @@ MT LinearStations {
   }
   naturalLanguage { summary "Equal station spacing and sinusoidal radius variation composed from reusable collection and math MT components."; }
   methodSignature {
-    value Integer count source configuration.count;
-    value Length length source configuration.length;
-    value Length radius source configuration.radius;
-    value Ratio variation source configuration.variation;
+    input Integer count source configuration.count;
+    input Length length source configuration.length;
+    input Length radius source configuration.radius;
+    input Ratio variation source configuration.variation;
     output List<Station> stations source algorithm.pairs.stations;
     output List<Length> positions source algorithm.positions.results;
     output List<Length> radii source algorithm.radii.results;
@@ -27,10 +27,10 @@ MT LinearStations {
     module Collections.Inputs.RatioInput variationInput;
     module Collections.Range indices;
     module Collections.Math.SubtractInteger steps;
-    module Collections.Map<Integer, Real> fractions;
-    module Collections.Map<Real, Length> positions;
-    module Collections.Map<Real, Real> factors;
-    module Collections.Map<Real, Length> radii;
+    module Collections.Loop<Integer, Real> fractions;
+    module Collections.Loop<Real, Length> positions;
+    module Collections.Loop<Real, Real> factors;
+    module Collections.Loop<Real, Length> radii;
     module Collections.StationPairs pairs;
     module Collections.CountItems<Integer> size;
 
@@ -40,19 +40,19 @@ MT LinearStations {
     variationInput.value = inputs.variation;
     indices.start = 0;
     indices.step = 1;
-    indices.count = algorithm.countInput.value;
-    steps.left = algorithm.countInput.value;
+    indices.count = countInput.value;
+    steps.left = countInput.value;
     steps.right = 1;
-    fractions.items = algorithm.indices.values;
-    fractions.method = bind(Collections.Math.FractionAtIndex, algorithm.steps.difference);
-    positions.items = algorithm.fractions.results;
-    positions.method = bind(Collections.Math.ScaleLengthItem, algorithm.lengthInput.value);
-    factors.items = algorithm.fractions.results;
-    factors.method = bind(Collections.Math.SinusoidalFactorItem, algorithm.variationInput.value);
-    radii.items = algorithm.factors.results;
-    radii.method = bind(Collections.Math.ScaleLengthItem, algorithm.radiusInput.value);
-    pairs.positions = algorithm.positions.results;
-    pairs.radii = algorithm.radii.results;
-    size.items = algorithm.indices.values;
+    fractions.items = indices.values;
+    fractions.method = bind(Collections.Math.FractionAtIndex, steps.difference);
+    positions.items = fractions.results;
+    positions.method = bind(Collections.Math.ScaleLengthItem, lengthInput.value);
+    factors.items = fractions.results;
+    factors.method = bind(Collections.Math.SinusoidalFactorItem, variationInput.value);
+    radii.items = factors.results;
+    radii.method = bind(Collections.Math.ScaleLengthItem, radiusInput.value);
+    pairs.positions = positions.results;
+    pairs.radii = radii.results;
+    size.items = indices.values;
   }
 }

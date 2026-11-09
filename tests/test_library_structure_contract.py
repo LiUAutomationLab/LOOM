@@ -19,7 +19,7 @@ from studio_source_editing import authored_workspace, save_source
 ROOT=Path(__file__).resolve().parents[1];LIBRARY=ROOT/'model_library'
 FIXTURES=ROOT/'tests/fixtures/mt_structure'
 FILES={'MultiplyInteger':'Standard Library/Collections/Math/MultiplyInteger.mt',
-       'Range':'Standard Library/Collections/Range.mt','Map':'Standard Library/Collections/Map.mt',
+       'Range':'Standard Library/Collections/Range.mt','Map':'Standard Library/Collections/Loop.mt',
        'MovePoints':'Standard Library/Geometry/02Points/MovePoints.mt',
        'PointXYZ':'Standard Library/Geometry/02Points/PointXYZ.mt',
        'Sphere':'Standard Library/Geometry/06Solids/Sphere.mt'}
@@ -41,8 +41,8 @@ class LibraryInventoryTests(unittest.TestCase):
         self.assertFalse(report['catalogue_problems'])
         self.assertFalse(any(row['diagnostics'] or row['unresolved_dependencies'] for row in report['files']))
         rows={row['class']:row for row in report['files']}
-        self.assertEqual(rows['Collections.Map']['role'],'algorithm')
-        self.assertIn('dynamic typed Method invocation',rows['Collections.Map']['issues'])
+        self.assertEqual(rows['Collections.Loop']['role'],'algorithm')
+        self.assertIn('dynamic typed Method invocation',rows['Collections.Loop']['issues'])
         self.assertEqual(rows['Collections.Lists.Pack3']['role'],'expression')
         self.assertEqual(rows['B2SimpleTruss.library.Truss']['form'],'canonical')
         self.assertEqual(rows['Geometry.Solids.Sphere']['declared_support'],['backend_required'])
@@ -103,8 +103,8 @@ class CanonicalContractTests(unittest.TestCase):
     def test_typed_map_preserves_order_empty_inputs_and_selected_method(self):
         for items in [[],[4,1,7]]:
             values={'items':items,'method':'Geometry.Points.IndexToPoint'}
-            current,_=self.call('Collections.Map<Integer,Point>',values)
-            old,_=self.call('Collections.Map<Integer,Point>',values,self.old)
+            current,_=self.call('Collections.Loop<Integer,Point>',values)
+            old,_=self.call('Collections.Loop<Integer,Point>',values,self.old)
             self.assertEqual([p['coordinates'] for p in current['results']],[p['coordinates'] for p in old['results']])
             self.assertEqual([p['coordinates'][0] for p in current['results']],items)
 

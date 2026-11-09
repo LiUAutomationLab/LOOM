@@ -26,6 +26,7 @@ def _entry(root: Path, path: Path) -> dict[str, Any]:
     entry: dict[str, Any] = {'source_path': relative, 'source_absolute_path': str(path.resolve()), 'name': path.stem, 'namespace': '.'.join(folders), 'category': folders[0] if folders else 'Library', 'library_group': group, 'project': parts[1] if group == 'User Library' and len(parts) > 2 else None, 'kind': 'Definition', 'summary': '', 'parameters': [], 'method_signature': None, 'operations': [], 'parse_error': None, 'geometry_descriptor': None}
     try:
         record = parse_mt(path, root)
+        entry['deprecated']=record.get('deprecated',False)
         entry.update({key: record[key] for key in ('name', 'summary', 'parameters', 'method_signature')})
         entry['operations'] = [method['operation'] for method in record['methods']]
         entry['kind'] = 'Example' if record['is_example'] else 'Method' if record['method_signature'] else 'Interface' if 'Interfaces' in folders else 'Definition'
@@ -50,7 +51,8 @@ def library_inventory(root: Path) -> list[dict[str, Any]]:
     entries = []
     for path in sorted(root.rglob('*.mt')):
         if path.resolve().is_relative_to(root):
-            entries.append(_entry(root, path))
+            entry=_entry(root,path)
+            if not entry.get('deprecated'):entries.append(entry)
     return entries
 
 

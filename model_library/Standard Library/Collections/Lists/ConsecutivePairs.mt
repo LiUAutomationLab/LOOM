@@ -4,8 +4,8 @@ MT ConsecutivePairs<T> {
   }
   naturalLanguage { summary "Ordered neighboring pairs. Closed adds the last-to-first pair explicitly; empty and singleton inputs produce no pairs."; }
   methodSignature {
-    value List<T> items source configuration.items;
-    value Boolean closed source configuration.closed;
+    input List<T> items source configuration.items;
+    input Boolean closed source configuration.closed;
     output List<T> first source algorithm.first;
     output List<T> second source algorithm.second;
   }

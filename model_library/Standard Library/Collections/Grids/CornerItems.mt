@@ -2,7 +2,7 @@ MT CornerItems<T> {
   descriptor { usage Template; }
   naturalLanguage { summary "Four ordered outer grid corners: 00, last-row/0, last-row/last-column, 0/last-column. Requires a rectangular grid with at least two rows and columns."; }
   methodSignature {
-    value List<List<T>> grid source configuration.grid;
+    input List<List<T>> grid source configuration.grid;
     output List<T> items source algorithm.items;
   }
   configuration { parameter List<List<T>> grid required; }

@@ -34,7 +34,7 @@ test('3D Ctrl-click creates a reusable group in the project library', async () =
   try {
     await Promise.race([
       new Promise((resolve, reject) => {
-        server.stdout.on('data', chunk => { if (String(chunk).includes('MT-only Studio running')) resolve(); });
+        server.stdout.on('data', chunk => { if (String(chunk).includes('LOOM running')) resolve(); });
         server.once('exit', code => reject(new Error(`Test studio exited: ${code}`)));
       }),
       new Promise((_, reject) => setTimeout(() => reject(new Error('Test studio did not start')), 10000)),

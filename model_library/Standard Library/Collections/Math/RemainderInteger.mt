@@ -4,8 +4,8 @@ MT RemainderInteger {
   }
   naturalLanguage { summary "Nonnegative remainder for a strictly positive divisor."; }
   methodSignature {
-    value Integer value source configuration.value;
-    value Integer divisor source configuration.divisor;
+    input Integer value source configuration.value;
+    input Integer divisor source configuration.divisor;
     output Integer remainder source algorithm.remainder;
   }
   configuration {

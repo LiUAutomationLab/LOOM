@@ -2,7 +2,7 @@ MT CellCorners<T> {
   descriptor { usage Template; }
   naturalLanguage { summary "Ordered corners and integer addresses of every cell in a rectangular point/item grid. No wrapping or duplicated boundary cells."; }
   methodSignature {
-    value List<List<T>> grid source configuration.grid;
+    input List<List<T>> grid source configuration.grid;
     output List<T> corner00 source algorithm.corner00;
     output List<T> corner10 source algorithm.corner10;
     output List<T> corner01 source algorithm.corner01;

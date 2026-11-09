@@ -176,7 +176,8 @@ def collection_callable(definition, catalog, stack=()):
     return definition['operation'] in {'pointXYZ', 'pointOffset', 'planeThroughPointNormal', 'circleProfile','lineBetweenPoints',
                                         'closedPolygonProfile','extrudeClosedProfile','polyline','sphere','cylinder',
                                         'collectionMap', 'collectionCount', 'loftSurface', 'planarSurface','bilinearSurface',
-                                        'surfacePointNormal','interpolatedCurve', *SCALAR_OPERATIONS}
+                                        'surfacePointNormal','interpolatedCurve','createSpline','ruledSplineSurface',
+                                        'clipSolidByPlane','closedSurfaceSolid','planarSplineFace','arcCurve','thickenSurface', *SCALAR_OPERATIONS}
 
 
 def declare_formal_inputs(descriptor, catalog):

@@ -2,7 +2,7 @@ MT Transpose<T> {
   descriptor { usage Template; }
   naturalLanguage { summary "Flip a rectangular list of rows into columns. Ragged rows fail explicitly; no padding, repeat-last or flattening."; }
   methodSignature {
-    value List<List<T>> rows source configuration.rows;
+    input List<List<T>> rows source configuration.rows;
     output List<List<T>> columns source algorithm.columns;
   }
   configuration { parameter List<List<T>> rows required; }

@@ -38,7 +38,7 @@ class DirectModulesTests(unittest.TestCase):
 
     def test_forward_calls_and_procedural_loop_scopes(self):
         source='''MT Proof {
-          methodSignature { value List<Integer> items; output List<Integer> results source algorithm.results; }
+          methodSignature { input List<Integer> items; output List<Integer> results source algorithm.results; }
           algorithm {
             let List<Integer> results=[];
             for each item in inputs.items {

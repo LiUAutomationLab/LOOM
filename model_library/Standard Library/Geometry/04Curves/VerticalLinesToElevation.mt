@@ -2,8 +2,8 @@ MT VerticalLinesToElevation {
   descriptor { usage Template; }
   naturalLanguage { summary "Downward axes from supplied nodes to a common ground elevation. Endpoints are constructed directly in MT, without manual trim or baked edits."; }
   methodSignature {
-    value List<Point> nodes source configuration.nodes;
-    value Length groundZ source configuration.groundZ;
+    input List<Point> nodes source configuration.nodes;
+    input Length groundZ source configuration.groundZ;
     output List<Line> lines source algorithm.lines;
   }
   configuration {

@@ -3,7 +3,7 @@ MT Not {
     version "0.12"; usage Template;
   }
   methodSignature {
-    value Boolean value source configuration.value;
+    input Boolean value source configuration.value;
     output Boolean result source algorithm.result;
   }
   configuration {

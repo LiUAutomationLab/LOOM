@@ -4,8 +4,8 @@ MT PolylineSegments {
   }
   naturalLanguage { summary "Ordered straight segments between neighboring points. Closure is an explicit Boolean input."; }
   methodSignature {
-    value List<Point> points source configuration.points;
-    value Boolean closed source configuration.closed;
+    input List<Point> points source configuration.points;
+    input Boolean closed source configuration.closed;
     output List<Line> lines source algorithm.connected.lines;
   }
   configuration {
@@ -19,8 +19,8 @@ MT PolylineSegments {
 
     neighbors.items = inputs.points;
     neighbors.closed = inputs.closed;
-    connected.startPoints = algorithm.neighbors.first;
-    connected.endPoints = algorithm.neighbors.second;
+    connected.startPoints = neighbors.first;
+    connected.endPoints = neighbors.second;
   }
 
 }

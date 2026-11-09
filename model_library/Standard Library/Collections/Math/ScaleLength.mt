@@ -3,8 +3,8 @@ MT ScaleLength {
     version "0.8"; usage Template;
   }
   methodSignature {
-    value Length length source configuration.length;
-    value Real factor source configuration.factor;
+    input Length length source configuration.length;
+    input Real factor source configuration.factor;
     output Length scaled source algorithm.scaled;
   }
   configuration {
