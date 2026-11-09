@@ -12,7 +12,11 @@ _enabled=ContextVar('mt_call_reuse',default=False)
 _store=OrderedDict();_lock=threading.RLock();_bytes=0
 MAX_BYTES=64*1024*1024
 MAX_ENTRY=2*1024*1024
-VERSION='pure-mt-call-v1'
+MAX_ENTRIES=16384
+VERSION='pure-mt-call-v2'
+# Native mesh/B-rep payloads are read-only. Keys carry their content digest
+# instead of the arrays themselves, hashed once per object and evaluation.
+PAYLOAD=frozenset({'vertices','triangles','native_brep'})
 
 
 @contextmanager
@@ -28,14 +32,15 @@ def clear():
 
 
 def cache_info():
-    with _lock:return {'entries':len(_store),'bytes':_bytes,'max_bytes':MAX_BYTES,'max_entries':2048}
+    with _lock:return {'entries':len(_store),'bytes':_bytes,'max_bytes':MAX_BYTES,'max_entries':MAX_ENTRIES}
 
 
-def typed(value):
+def typed(value,digest=None):
     from mt_compute import Datum
-    if isinstance(value,Datum):return [value.type,typed(value.value)]
-    if isinstance(value,dict):return {k:typed(v) for k,v in value.items()}
-    if isinstance(value,list):return [typed(v) for v in value]
+    if isinstance(value,Datum):return [value.type,typed(value.value,digest)]
+    if isinstance(value,dict):
+        return {k:digest(v) if digest is not None and k in PAYLOAD and isinstance(v,(list,str)) else typed(v,digest) for k,v in value.items()}
+    if isinstance(value,list):return [typed(v,digest) for v in value]
     return value
 
 
@@ -49,7 +54,7 @@ def nodes(value):
 
 class CallReuse:
     def __init__(self,catalog):
-        self.enabled=_enabled.get();self.catalog=catalog;self.fingerprints={}
+        self.enabled=_enabled.get();self.catalog=catalog;self.fingerprints={};self.payloads={}
         self.classes={m.get('qualified_class'):m for m in catalog['methods'] if m.get('qualified_class')
                       and not m.get('specialized_class') and (m.get('selectable') or m.get('type_parameters'))}
         self.stats={'executed_calls':0,'reused_calls':0,'replayed_trace_calls':0,'executed_operations':Counter()}
@@ -70,6 +75,13 @@ class CallReuse:
         digest=hashlib.sha256((own+'|'+ '|'.join(hashes)).encode()).hexdigest()
         self.fingerprints[name]=digest;return digest
 
+    def payload_digest(self,value):
+        entry=self.payloads.get(id(value))
+        if entry is None or entry[0] is not value:
+            data=value.encode() if isinstance(value,str) else json.dumps(value,separators=(',',':')).encode()
+            entry=(value,'sha256:'+hashlib.sha256(data).hexdigest());self.payloads[id(value)]=entry
+        return entry[1]
+
     def key(self,definition,inputs,path,declared_at):
         if not self.enabled:return None
         # Gathering large solid lists is cheaper than hashing/copying their mesh
@@ -82,7 +94,8 @@ class CallReuse:
         # bound method's context. Its typed value remains part of the input key.
         classes=self.classes
         dynamic=[]
-        for node in nodes(typed(inputs)):
+        typed_inputs=typed(inputs,self.payload_digest)
+        for node in nodes(typed_inputs):
             candidate=node.get('method')
             if isinstance(candidate,str) and candidate.split('<',1)[0] in classes:dynamic.append(self.fingerprint(classes[candidate.split('<',1)[0]]))
         def methods(value):
@@ -93,11 +106,12 @@ class CallReuse:
                     if isinstance(candidate,str) and candidate.split('<',1)[0] in classes:dynamic.append(self.fingerprint(classes[candidate.split('<',1)[0]]))
                 methods(value.value)
             elif isinstance(value,dict):
-                for child in value.values():methods(child)
+                for name,child in value.items():
+                    if name not in PAYLOAD:methods(child)
             elif isinstance(value,list):
                 for child in value:methods(child)
         methods(inputs)
-        identity=[VERSION,self.catalog['source_root'],path,declared_at,self.fingerprint(definition),sorted(dynamic),typed(inputs)]
+        identity=[VERSION,self.catalog['source_root'],path,declared_at,self.fingerprint(definition),sorted(dynamic),typed_inputs]
         return hashlib.sha256(json.dumps(identity,sort_keys=True,separators=(',',':')).encode()).digest()
 
     def get(self,key):
@@ -115,5 +129,5 @@ class CallReuse:
         with _lock:
             if key in _store:_bytes-=len(_store.pop(key))
             _store[key]=data;_bytes+=len(data)
-            while _bytes>MAX_BYTES or len(_store)>2048:
+            while _bytes>MAX_BYTES or len(_store)>MAX_ENTRIES:
                 _,removed=_store.popitem(last=False);_bytes-=len(removed)

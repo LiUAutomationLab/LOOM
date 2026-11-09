@@ -10,12 +10,12 @@ MT CrossSectionGenerator {
   methodSignature {
     input Profile profile cardinality [1, 1];
     input Plane plane cardinality [1, 1];
-    value Real scaleX source configuration.scaleX;
-    value Real scaleY source configuration.scaleY;
-    value Length offsetX source configuration.offsetX;
-    value Length offsetY source configuration.offsetY;
-    value Length offsetZ source configuration.offsetZ;
-    value Angle rotation source configuration.rotation;
+    input Real scaleX source configuration.scaleX;
+    input Real scaleY source configuration.scaleY;
+    input Length offsetX source configuration.offsetX;
+    input Length offsetY source configuration.offsetY;
+    input Length offsetZ source configuration.offsetZ;
+    input Angle rotation source configuration.rotation;
     output Profile crossSection;
     output Plane transformedPlane;
   }

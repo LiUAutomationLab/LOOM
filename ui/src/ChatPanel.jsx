@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Check, Code2, Crosshair, GitBranch, MessageSquare, Network, Plus, RotateCcw, Settings2, X } from 'lucide-react';
 import { api } from './model.js';
+import SolidCompositionEvidence from './SolidCompositionEvidence.jsx';
+import RepeatEvidence from './RepeatEvidence.jsx';
+import EditEvidence from './EditEvidence.jsx';
+import ExternalModelPanel from './ExternalModelPanel.jsx';
+import AgentActivity from './AgentActivity.jsx';
 
 function GroupBetweenEvidence({ result, payload, stale, onInsertDraft }) {
   const group = result.group_between;
@@ -158,8 +163,10 @@ function CompletionEvidence({ result, selectedSymbols, onUseLoop, onInsertDraft,
   </div>;
 }
 
-function Evidence({ observation, question, selectedSymbols, geometryItems, onRemoveSymbol, onClearSymbols, onUseLoop, onClarify, canSend, onPreview, onLocateReuse, onInsertDraft, onProfileFocus, previewBusy, sourceHash, stale, payload }) {
+function Evidence({ observation, question, selectedSymbols, geometryItems, onRemoveSymbol, onClearSymbols, onUseLoop, onClarify, canSend, onPreview, onLocateReuse, onInsertDraft, onProfileFocus, previewBusy, sourceHash, stale, payload, saveReceipt }) {
   const { skill, result } = observation;
+  if (skill === 'propose_edit') return <EditEvidence result={result}
+    stale={stale || (result.source_hash && result.source_hash !== sourceHash)} onInsertDraft={onInsertDraft} />;
   if (result.error) return <p className="chat-error">{result.error}</p>;
   if (skill === 'match_group') return <div className="chat-matches">
     {(result.existing_instance_providers || []).length > 0 && <div className="chat-existing"><strong>Already in this model</strong>
@@ -180,6 +187,11 @@ function Evidence({ observation, question, selectedSymbols, geometryItems, onRem
     </li>)}</ul>
     {method.runtime_requirements.map((requirement, index) => <p key={index}>{requirement.display_name}</p>)}
   </details>)}<p className="chat-hint">{result.limitation}{result.truncated ? ' Results are limited; narrow the requested type for further review.' : ''}</p></div>;
+  if (skill === 'class_contract') return null;
+  if (skill === 'plan_construction' && result.repeat) return <RepeatEvidence
+    repeat={result.repeat} payload={payload} stale={stale} onInsertDraft={onInsertDraft} />;
+  if (skill === 'plan_construction' && result.composition) return <SolidCompositionEvidence
+    composition={result.composition} payload={payload} stale={stale} onInsertDraft={onInsertDraft} saveReceipt={saveReceipt} />;
   if (skill === 'plan_construction') return result.group_between
     ? <GroupBetweenEvidence result={result} payload={payload} stale={stale} onInsertDraft={onInsertDraft} />
     : <ConstructionEvidence result={result} payload={payload} stale={stale} onInsertDraft={onInsertDraft} />;
@@ -193,14 +205,19 @@ function Evidence({ observation, question, selectedSymbols, geometryItems, onRem
   </details>;
 }
 
+const LIBRARY_TOOLS = '__library_tools__';
+
 export default function ChatPanel({ visible, compact = false, sourcePath, source, selectedSymbol, blocked, onShowObject,
-  onSelectSymbol, onGeometrySelectionChange, geometryItems = [], reusePlan, onReusePlan, onReuseStep, onReuseApplied, onReuseUndone, onLocateReuse, onInsertDraft, onProfileFocus }) {
+  onSelectSymbol, onGeometrySelectionChange, geometryItems = [], reusePlan, onReusePlan, onReuseStep, onReuseApplied, onReuseUndone, onLocateReuse, onInsertDraft, onProfileFocus, saveReceipt }) {
   const fileProject = sourcePath.startsWith('User Library/') ? sourcePath.split('/')[1] : '';
   const [status, setStatus] = useState(null), [project, setProject] = useState(fileProject);
   const [context, setContext] = useState(null), [template, setTemplate] = useState('');
   const [turns, setTurns] = useState([]), [threads, setThreads] = useState([]), [threadId, setThreadId] = useState(null);
   const [text, setText] = useState(''), [pending, setPending] = useState(false), [loading, setLoading] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const [models, setModels] = useState([]), [selectedModel, setSelectedModel] = useState('');
+  const [modelsLoading, setModelsLoading] = useState(false), [modelError, setModelError] = useState('');
+  const [modelsRevision, setModelsRevision] = useState(0);
   const [error, setError] = useState(''), [contextError, setContextError] = useState('');
   const [outputType, setOutputType] = useState('Line');
   const [selectedSymbols, setSelectedSymbols] = useState([]);
@@ -222,6 +239,27 @@ export default function ChatPanel({ visible, compact = false, sourcePath, source
       if (!fileProject) setProject(value.projects.find(row => row.enabled)?.project_id || '');
     }).catch(failure => setError(failure.message));
   }, [fileProject]);
+  useEffect(() => {
+    if (!visible || status?.provider !== 'ollama') return;
+    const controller = new AbortController();
+    setModelsLoading(true); setModelError('');
+    api('/api/chat/models', { signal: controller.signal }).then(value => {
+      setModels(value.models);
+      setSelectedModel(current => {
+        if (current) return current;
+        let remembered = '';
+        try { remembered = localStorage.getItem('loom:ollama-model') || ''; } catch { /* Browser storage may be disabled. */ }
+        const available = name => name === LIBRARY_TOOLS || value.models.some(model => model.name === name && model.tools !== false);
+        return available(remembered) ? remembered : available(value.default_model) ? value.default_model : '';
+      });
+    }).catch(failure => { if (failure.name !== 'AbortError') setModelError(failure.message); })
+      .finally(() => { if (!controller.signal.aborted) setModelsLoading(false); });
+    return () => controller.abort();
+  }, [visible, status?.provider, status?.model, modelsRevision]);
+  const chooseModel = name => {
+    setSelectedModel(name); setError('');
+    try { localStorage.setItem('loom:ollama-model', name); } catch { /* The selection still works for this session. */ }
+  };
   useEffect(() => {
     setTemplate(''); setContext(null); setContextError(''); setError('');
     setSelectedSymbols([]); setSelectionActive(false);
@@ -266,13 +304,16 @@ export default function ChatPanel({ visible, compact = false, sourcePath, source
     if (answer) viewport.scrollTop += answer.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
   }, [turns.length, visible]);
 
-  const canSend = enabled && status?.graph_available && !blocked && !pending && !loading && !restoring && Boolean(context) && !contextError;
+  const modelReady = status?.provider !== 'ollama' || selectedModel === LIBRARY_TOOLS ||
+    (!modelsLoading && !modelError && models.some(model => model.name === selectedModel && model.tools !== false));
+  const canSend = enabled && status?.graph_available && !blocked && !pending && !loading && !restoring && Boolean(context) && !contextError && modelReady;
   const send = async (message, action, preserveDraft = false) => {
     if (!canSend || !message.trim()) return;
     const requestScope = storageKey;
     setPending(true); setError(''); if (!preserveDraft) setText('');
     try {
       const value = await api('/api/chat/message', { method: 'POST', body: JSON.stringify({ ...payload, selected_symbols: selectedSymbols,
+        model: status?.provider === 'ollama' ? (selectedModel === LIBRARY_TOOLS ? '' : selectedModel) : undefined,
         thread_id: threadId, message, action, output_type: action === 'producers' ? outputType : undefined }) });
       if (scopeRef.current !== requestScope) return;
       setThreadId(value.thread_id); sessionStorage.setItem(storageKey, value.thread_id);
@@ -344,24 +385,40 @@ export default function ChatPanel({ visible, compact = false, sourcePath, source
   const insertDraft = plan => { endGeometrySelection(); onInsertDraft?.(plan); };
   return <section className={`mt-chat ${compact ? 'compact' : ''}`} style={visible ? undefined : { display: 'none' }} aria-label="MT project chat">
     <section className="chat-conversation">
-      <header className="chat-heading"><MessageSquare size={19} /><div><h2>{compact ? 'Assistant' : 'Project assistant'}</h2><p>{status?.model_configured ? status.model : 'Library tools'}{compact ? '' : ' · Read-only'}</p></div>
+      <header className="chat-heading"><MessageSquare size={19} /><div><h2>{compact ? 'Assistant' : 'Project assistant'}</h2><p>{status?.provider === 'ollama' ? (selectedModel === LIBRARY_TOOLS ? 'Library tools' : selectedModel || 'Choose a model') : status?.model_configured ? status.model : 'Library tools'}{compact ? '' : ' · Read-only'}</p></div>
         <select aria-label="Conversation" value={threadId || ''} disabled={pending || restoring} onChange={event => chooseThread(event.target.value)}><option value="">{compact ? 'New' : 'New conversation'}</option>{threads.map(item => <option key={item.thread_id} value={item.thread_id}>{item.title?.slice(0, 60) || 'Conversation'}</option>)}</select>
         <button className="icon-button" title="New conversation" disabled={pending || restoring} onClick={() => chooseThread('')}><Plus size={16} /></button>
         {selectionActive ? <button className="icon-button" title="Finish geometry selection" onClick={endGeometrySelection}><X size={16} /></button>
           : hasGeometrySelectionRequest && turns.at(-1)?.context?.source_hash === context?.source_hash
             ? <button className="icon-button" title="Resume geometry selection" onClick={() => setSelectionActive(true)}><Crosshair size={16} /></button> : null}
         {compact && <button className="icon-button" title="Chat context and tools" aria-expanded={contextOpen} onClick={() => setContextOpen(value => !value)}><Settings2 size={16} /></button>}
+        {status?.provider === 'ollama' && <div className="chat-model-picker">
+          <label><span>Ollama model</span><select aria-label="Ollama model" value={selectedModel} disabled={pending || modelsLoading} onChange={event => chooseModel(event.target.value)}>
+            <option value="" disabled>{modelsLoading ? 'Loading models…' : models.length ? 'Choose a model' : 'No installed models'}</option>
+            <option value={LIBRARY_TOOLS}>Library tools (no model)</option>
+            {selectedModel && selectedModel !== LIBRARY_TOOLS && !models.some(model => model.name === selectedModel) && <option value={selectedModel} disabled>{selectedModel} (unavailable)</option>}
+            {models.map(model => <option key={model.name} value={model.name} disabled={model.tools === false}>{model.name}{model.tools === false ? ' (no tool calling)' : ''}</option>)}
+          </select></label>
+          <button className="icon-button" title="Refresh Ollama models" aria-label="Refresh Ollama models" disabled={pending || modelsLoading} onClick={() => setModelsRevision(value => value + 1)}><RotateCcw size={14} /></button>
+          {modelError && <p className="chat-error" role="alert">{modelError}</p>}
+          {!modelError && !modelsLoading && !models.length && <p className="chat-hint">Install a chat model in Ollama, then refresh.</p>}
+          {!modelError && !modelsLoading && selectedModel && selectedModel !== LIBRARY_TOOLS && !models.some(model => model.name === selectedModel) && <p className="chat-error" role="alert">This model is no longer installed. Choose another model.</p>}
+        </div>}
       </header>
       <div ref={messagesRef} className="chat-messages" role="log" aria-label="Conversation messages">
         {!turns.length && <div className="chat-empty"><GitBranch size={30} /><h3>Understand the model before changing it</h3><p>Inspect connections, trace methods from a required output, or find constructions that match a reusable group.</p><p>{status?.message || 'Loading assistant…'}</p></div>}
         {turns.map((turn, index) => {
           const stale = turn.context?.source_hash !== context?.source_hash || turn.context?.source_set_hash !== context?.source_set_hash;
           return <div className="chat-turn" key={index}><div className="chat-question"><span>You</span><p>{turn.question}</p></div>
-            <article className="chat-answer"><span>{turn.mode === 'model' ? 'Supervisor' : 'Library tools'}{stale ? ' · Earlier source snapshot' : turn.context?.unsaved ? ' · Unsaved draft' : ''}</span>
+            <article className="chat-answer"><span>{turn.mode === 'model' ? `Supervisor${turn.model ? ` · ${turn.model}` : ''}` : 'Library tools'}{stale ? ' · Earlier source snapshot' : turn.context?.unsaved ? ' · Unsaved draft' : ''}</span>
               <p>{turn.reply}</p>
+              <AgentActivity turn={turn} stale={stale} />
               {turn.trace?.length > 0 && <div className="chat-trace">{turn.trace.map((item, i) => <span className={item.status === 'error' ? 'failed' : ''} key={i}>{item.label}</span>)}</div>}
               {(turn.observations || []).filter(observation => observation.skill !== 'inspect_model' ||
-                !(turn.observations || []).some(item => ['match_group', 'trace_geometry_completion'].includes(item.skill) && !item.result.error))
+                !(turn.observations || []).some(item => ['match_group', 'trace_geometry_completion', 'propose_edit'].includes(item.skill) && !item.result.error))
+                // When the model proposed edits, its checked proposals replace the routing evidence.
+                .filter(observation => !(turn.observations || []).some(item => item.skill === 'propose_edit') ||
+                  !['plan_construction', 'clarify_geometry', 'class_contract', 'find_producers'].includes(observation.skill))
                 .map((observation, i) => <Evidence key={i} observation={observation} question={turn.question}
                   selectedSymbols={selectedSymbols} geometryItems={geometryItems}
                   onRemoveSymbol={symbol => { setSelectedSymbols(current => current.filter(item => item !== symbol));
@@ -375,7 +432,7 @@ export default function ChatPanel({ visible, compact = false, sourcePath, source
                   onClarify={(question, action) => send(question, action, true)} canSend={canSend}
                   stale={stale} payload={payload} sourceHash={context?.source_hash} onPreview={previewReuse} onLocateReuse={onLocateReuse}
                   onProfileFocus={onProfileFocus}
-                  onInsertDraft={insertDraft} previewBusy={planBusy} />)}
+                  onInsertDraft={insertDraft} previewBusy={planBusy} saveReceipt={saveReceipt} />)}
             </article></div>;
         })}
         {pending && <p className="chat-progress" role="status">Checking the project…</p>}
@@ -412,6 +469,7 @@ export default function ChatPanel({ visible, compact = false, sourcePath, source
         <form onSubmit={event => { event.preventDefault(); send(text); }}><textarea aria-label="Chat message" placeholder="Ask about this MT model…" value={text} disabled={pending} onChange={event => setText(event.target.value)} maxLength={8000} onKeyDown={event => {
           if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(text); }
         }} /><button className="button primary" aria-label="Send message" disabled={!canSend || !text.trim()}><ArrowUp size={19} /></button></form>
+        <ExternalModelPanel payload={payload} context={context} disabled={!enabled || blocked || !context} initialRequest={text} onInsertDraft={insertDraft} />
       </div>
     </section>
     <aside className={`chat-context ${contextOpen ? 'open' : ''}`}><h3>Working context</h3>
@@ -419,7 +477,7 @@ export default function ChatPanel({ visible, compact = false, sourcePath, source
         {fileProject && !enabled && <option value={fileProject}>{fileProject} (excluded)</option>}{enabledProjects.map(row => <option key={row.project_id} value={row.project_id}>{row.project_id}</option>)}</select></label>
       <p className="library-path">{sourcePath}</p><p>{context?.unsaved ? 'Using the unsaved MT draft' : 'Using the current MT source'}</p>
       <label className="field"><span>Reusable group</span><select aria-label="Reusable group" value={template} disabled={!enabled || pending || blocked} onChange={event => setTemplate(event.target.value)}><option value="">{context?.template_path ? `Auto: ${context.template_path.split('/').pop()}` : 'Choose a group'}</option>{context?.templates.map(item => <option key={item.source_path} value={item.source_path}>{item.name}</option>)}</select></label>
-      <label className="field"><span>Required output</span><select aria-label="Required output type" value={outputType} disabled={pending} onChange={event => setOutputType(event.target.value)}>{['Point', 'Line', 'Plane', 'Profile', 'SplineCurve', 'GeometryCollection', 'Surface'].map(type => <option key={type}>{type}</option>)}</select></label>
+      <label className="field"><span>Required output</span><select aria-label="Required output type" value={outputType} disabled={pending} onChange={event => setOutputType(event.target.value)}>{['Point', 'Line', 'Plane', 'Profile', 'SplineCurve', 'GeometryCollection', 'Surface', 'Solid'].map(type => <option key={type}>{type}</option>)}</select></label>
       <p className="chat-hint">{selectedSymbol ? `Selected: ${selectedSymbol.replace('geometryObjects.', 'geometry.')}` : 'Select an object in the modeller or 3D view to focus inspection.'}</p>
       {!enabled && status && <p className="chat-error">This existing project is excluded from agent knowledge queries.</p>}
       {!status?.graph_available && status && <p className="chat-error">Install the chat dependencies to enable the assistant.</p>}

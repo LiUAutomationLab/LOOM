@@ -8,7 +8,7 @@ from kg2_methods import OUTPUT_TYPE_COMPATIBILITY
 from mt_descriptor import DescriptorError, literal, qualified_name, reference
 
 
-def method_class(catalog, class_name, type_parameters=()):
+def method_class(catalog, class_name, type_parameters=(), *, allow_unbound=False):
     from mt_types import split_type, instantiate
     name, arguments = split_type(class_name)
     if arguments:
@@ -20,7 +20,7 @@ def method_class(catalog, class_name, type_parameters=()):
             port_type(arg,type_parameters)
     class_name = name + ('<' + ','.join(arguments) + '>' if arguments else '')
     root = Path(catalog['source_root'])
-    matches = [item for item in catalog.get("methods", []) if (item.get("selectable") or item.get('type_parameters') and (arguments or type_parameters))
+    matches = [item for item in catalog.get("methods", []) if (item.get("selectable") or item.get('deprecated') or item.get('type_parameters') and (arguments or type_parameters or allow_unbound))
                and (item.get('specialized_class') or item.get('qualified_class') or qualified_name(root, root / item["source_path"])) == class_name]
     if not matches and arguments:
         bases = [m for m in catalog['methods'] if m.get('qualified_class') == name and m.get('type_parameters')]
@@ -30,7 +30,7 @@ def method_class(catalog, class_name, type_parameters=()):
             return bound
     if len(matches) != 1:
         raise DescriptorError(f"Unavailable or ambiguous method class {class_name}")
-    if matches[0].get('type_parameters') and not arguments and not type_parameters:
+    if matches[0].get('type_parameters') and not arguments and not type_parameters and not allow_unbound:
         raise DescriptorError(f'{class_name} requires explicit type arguments')
     return matches[0]
 

@@ -62,8 +62,8 @@ class LibraryLanguageTests(unittest.TestCase):
             self.assertFalse(projected['compilation_error'])
             self.assertFalse(projected['warnings'])
             self.assertIn('radius = 2.0 m;', projected['source'])
-            self.assertIn('centerPoint = algorithm.center.point;', projected['source'])
-            self.assertIn('plane = algorithm.plane.plane;', projected['source'])
+            self.assertIn('centerPoint = center.point;', projected['source'])
+            self.assertIn('plane = plane.plane;', projected['source'])
             self.assertNotIn('compute {', projected['source'])
             save_source(library, SECTION, projected['source'], workspace['content_hash'])
             again = authored_workspace(library, SECTION)
@@ -119,7 +119,7 @@ class LibraryLanguageTests(unittest.TestCase):
             '    module Geometry.Planes.PlaneThroughPointNormal plane;',
             '    module Geometry.Points.PointXYZ other;\n    module Geometry.Planes.PlaneThroughPointNormal plane;').replace(
             '  algorithm {','  algorithm {\n    other.x = inputs.position + 1 m; other.y = 0 m; other.z = 0 m;').replace(
-            'plane.point = algorithm.center.point;', 'plane.point = algorithm.other.point;')
+            'plane.point = center.point;', 'plane.point = other.point;')
         invalid=authored_workspace(LIBRARY,SECTION,source)
         self.assertIn('center must lie on input plane',invalid['evaluation_error'])
 

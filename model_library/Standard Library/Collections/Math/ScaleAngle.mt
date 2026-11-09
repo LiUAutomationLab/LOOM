@@ -3,8 +3,8 @@ MT ScaleAngle {
     version "0.8"; usage Template;
   }
   methodSignature {
-    value Angle angle source configuration.angle;
-    value Real factor source configuration.factor;
+    input Angle angle source configuration.angle;
+    input Real factor source configuration.factor;
     output Angle scaled source algorithm.scaled;
   }
   configuration {

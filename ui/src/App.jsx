@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Code2, ExternalLink, FileInput, FilePlus2, FolderPlus, GitBranch, Network, PanelTopClose, Trash2, Wrench, X } from 'lucide-react';
+import { Box, Code2, ExternalLink, FileInput, FilePlus2, FolderPlus, Network, PanelTopClose, SlidersHorizontal, Trash2, Wrench, X } from 'lucide-react';
 import LibraryPanel from './LibraryPanel.jsx';
 import LibraryWorkspace from './LibraryWorkspace.jsx';
+import VersionBadge from './VersionBadge.jsx';
 import { api } from './model.js';
 import usePopoutWindows from './usePopoutWindows.js';
 
@@ -76,7 +77,7 @@ export default function App() {
     const id = `view:${mode}`;
     if (popouts.targets[id]) { popouts.close(id); changeTab(mode); return; }
     if (!popouts.open(id, label)) { setProblems(['Your browser blocked the pop-out window. Allow pop-ups for this local app and try again.']); return; }
-    if (tab === mode) changeTab(['recipe', 'three', 'source', 'knowledge'].find(item => item !== mode && !popouts.targets[`view:${item}`]) || mode);
+    if (tab === mode) changeTab(['recipe', 'three', 'source', 'configure', 'knowledge'].find(item => item !== mode && !popouts.targets[`view:${item}`]) || mode);
   };
   const toggleDockPopout = () => {
     if (popouts.targets.dock) popouts.close('dock');
@@ -89,7 +90,7 @@ export default function App() {
     if (!popouts.open(id, label)) { setProblems(['Your browser blocked the pop-out window. Allow pop-ups for this local app and try again.']); return; }
     if (rightPanel === panel) setRightPanel(panel === 'inspector' ? 'product' : 'inspector');
   };
-  const open = (path, mode = 'recipe') => {
+  const open = (path, mode = tab) => {
     if (path !== sourcePath && dirtyRef.current && !window.confirm('Discard unsaved MT changes?')) return;
     if (path !== sourcePath) dirtyRef.current = false;
     setSourcePath(path); changeTab(mode); setNotice(''); setProblems([]);
@@ -181,8 +182,11 @@ export default function App() {
   };
   return <div className="app-shell">
     <header className="topbar">
-      <div className="brand"><GitBranch size={20} /><span>MT Studio</span></div>
-      <div className="current-product"><strong title={sourcePath}>{sourcePath.split('/').pop()?.replace(/\.mt$/, '') || 'MT Studio'}</strong></div>
+      <div className="brand" title="LOOM — Language for Object-Oriented Modelling"><picture>
+        <source media="(max-width: 900px)" srcSet="/loom-icon.svg" />
+        <img src="/loom-logo.svg" alt="LOOM — Language for Object-Oriented Modelling" />
+      </picture></div>
+      <div className="current-product versioned-product"><strong title={sourcePath}>{sourcePath.split('/').pop()?.replace(/\.mt$/, '') || 'LOOM'}</strong><VersionBadge /></div>
       <div className="topbar-actions">
         {popouts.targets.dock && <button className="button secondary" onClick={() => popouts.close('dock')} title="Dock workspace panels"><PanelTopClose size={16} /><span>Dock panels</span></button>}
         <button className="button secondary" onClick={() => setProjectOpen(true)} title="New project"><FolderPlus size={16} /><span>New project</span></button>
@@ -190,7 +194,7 @@ export default function App() {
         <button className="button" onClick={() => setImportOpen(true)} title="Import CPACS"><FileInput size={16} /><span>Import CPACS</span></button>
       </div>
     </header>
-    <nav className="tabs" aria-label="Modelling views">{[['recipe', 'Node modeller', Wrench], ['three', '3D', Box], ['source', 'MT source', Code2], ['knowledge', 'Knowledge graph', Network]].map(([mode, label, Icon]) =>
+    <nav className="tabs" aria-label="Modelling views">{[['recipe', 'Node modeller', Wrench], ['three', '3D', Box], ['source', 'MT source', Code2], ['configure', 'Configure', SlidersHorizontal], ['knowledge', 'Knowledge graph', Network]].map(([mode, label, Icon]) =>
       <div className="tab-slot" key={mode}><button className={tab === mode ? 'active' : ''} onClick={() => activateTab(mode)}><Icon size={16} />{label}</button>
         <button className="tab-popout" title={popouts.targets[`view:${mode}`] ? `Dock ${label}` : `Pop out ${label}`} aria-label={popouts.targets[`view:${mode}`] ? `Dock ${label}` : `Pop out ${label}`} onClick={() => toggleViewPopout(mode, label)}>
           {popouts.targets[`view:${mode}`] ? <PanelTopClose size={13} /> : <ExternalLink size={13} />}</button></div>)}</nav>

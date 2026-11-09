@@ -4,7 +4,7 @@ MT SortStations {
   }
   naturalLanguage { summary "MT-authored ascending position sort retaining complete records and rejecting duplicate positions."; }
   methodSignature {
-    value List<Station> stations source configuration.stations;
+    input List<Station> stations source configuration.stations;
     output List<Station> stations source algorithm.ordered;
   }
   algorithm {

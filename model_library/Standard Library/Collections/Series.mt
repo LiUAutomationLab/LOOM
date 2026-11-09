@@ -4,9 +4,9 @@ MT Series {
   }
   naturalLanguage { summary "Integer start-step-count sequence. Range remains a compatibility name for the existing MT series."; }
   methodSignature {
-    value Integer start source configuration.start;
-    value Integer step source configuration.step;
-    value Integer count source configuration.count;
+    input Integer start source configuration.start;
+    input Integer step source configuration.step;
+    input Integer count source configuration.count;
     output List<Integer> values source algorithm.series.values;
   }
   configuration {

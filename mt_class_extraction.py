@@ -61,7 +61,7 @@ def extract_class(root: Path, payload: dict, catalog: dict) -> dict:
     definitions = {row['id']: row for row in catalog['methods']}
     if any(methods[key].get('value_port_bindings') or any(is_value_type(port['type'])
             for port in public_outputs(definitions[methods[key]['method_id']]['method_signature'])) for key in selected_methods):
-        raise ValueError('Class extraction of typed value/list graphs is not supported yet. Author an MT class with explicit value inputs and output mappings.')
+        raise ValueError('Class extraction of typed scalar/list graphs is not supported yet. Author an MT class with explicit typed inputs and output mappings.')
     incoming = {value for key in selected_methods for ids in methods[key].get('inputs', {}).values() for value in ids} - selected_objects
     facts = {row['id']: row for row in geometry.get('geometry_objects', [])}
     available_frames = {row['id']: row for row in geometry.get('coordinate_frames', [])}
@@ -112,7 +112,7 @@ def extract_class(root: Path, payload: dict, catalog: dict) -> dict:
     body['geometry'] += f'\n    object GeometricAssembly {class_root} {{ origin Derived; state Resolved; members [' + ', '.join(symbols['objects'][key] for key in sorted(visible_selected)) + ']; }\n'
     ports = {key: identifier(symbols['objects'][key].replace('.', '_')) for key in sorted(selected_objects)}
     signature = [f'    input {objects[key]["type"]} {port} cardinality [1, 1];' for key, port in input_ports.items()]
-    signature += [f'    value {row["type"]} {symbols["parameters"][row["id"]]} source configuration.{symbols["parameters"][row["id"]]};' for row in parameters]
+    signature += [f'    input {row["type"]} {symbols["parameters"][row["id"]]} source configuration.{symbols["parameters"][row["id"]]};' for row in parameters]
     signature += [f'    output GeometryCollection {class_root};']
     signature += [f'    expose {objects[key]["type"]} {port} source geometry.{symbols["objects"][key]};' for key, port in ports.items()]
     source = f'MT {name} {{\n  naturalLanguage {{ summary "Reusable extracted geometry."; }}\n  descriptor {{ version "0.4"; usage Template; }}\n  methodSignature {{\n' + '\n'.join(signature) + '\n  }\n'

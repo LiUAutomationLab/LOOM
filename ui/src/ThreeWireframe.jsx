@@ -480,6 +480,7 @@ export default function ThreeWireframe({
   recipePreview,
   onParameterChange,
   onParameterEdit,
+  onVisibilityEdit,
   configurationParameters = [],
   onReset,
   onSave,
@@ -596,8 +597,11 @@ export default function ThreeWireframe({
     onObjectSelect?.(focused);
   };
   const clearSelection = () => selectInScene(null, false);
-  const toggleOutput=(group,visible)=>{
-    setHiddenOutputs(previous=>{const next=new Set(previous);visible?next.delete(group.key):next.add(group.key);return next;});
+  const toggleOutput=async (group,visible)=>{
+    if(onVisibilityEdit){
+      try {await onVisibilityEdit(group,visible);setMessage('Visibility applied to MT draft. Save the MT file to persist it.');}
+      catch(error){setMessage(error.message);return;}
+    } else setHiddenOutputs(previous=>{const next=new Set(previous);visible?next.delete(group.key):next.add(group.key);return next;});
     if(!visible && selectedIdsRef.current.some(id=>group.ids.has(id)))clearSelection();
   };
   const createGroup = async event => {
@@ -685,7 +689,7 @@ export default function ThreeWireframe({
               {onShowSource && <button className="tool-button" onClick={onShowSource}><Code2 size={14} />MT declaration</button>}</>}
           {selectedInfo?.authoredAt?.source_path && onOpenMTDefinition && <button className="tool-button" onClick={()=>onOpenMTDefinition(selectedInfo.authoredAt.source_path)}><Code2 size={14}/>Open producing MT · line {selectedInfo.authoredAt.line}</button>}
           </div>}
-          {outputGroups.length>0 && <fieldset className="three-output-visibility"><legend>Visible outputs</legend>{outputGroups.map(group=><label key={group.key}><input type="checkbox" aria-label={`Show ${group.label}`} checked={!hiddenOutputs.has(group.key)} onChange={event=>toggleOutput(group,event.target.checked)}/><span>{group.label} · {group.count}</span></label>)}</fieldset>}
+          {outputGroups.length>0 && <fieldset className="three-output-visibility"><legend>Visible outputs</legend>{outputGroups.map(group=><label key={group.key}><input type="checkbox" aria-label={`Show ${group.label}`} checked={group.visible && !hiddenOutputs.has(group.key)} disabled={editingLocked} onChange={event=>toggleOutput(group,event.target.checked)}/><span>{group.label} · {group.count}</span></label>)}</fieldset>}
           <div className="three-parameter-heading">
             <strong>{selectedObjectIds.length > 1 ? 'Selection' : selectedInfo ? 'Driving parameters' : 'Dimensions'}</strong>
             <button className="icon-button" title="Reset dimensions to the source baseline" onClick={onReset} disabled={saving || editingLocked}>

@@ -105,7 +105,7 @@ def facade(source,signature):
         # Preserve static/value and optional modifiers in methodSignature.
         section=next(s for s in sections(source) if s['name']=='methodSignature')
         text=section['body']
-        pattern=r'\b((?:value|static)\s+[^;]+?\s+'+re.escape(name)+r'(?:\s+optional)?)\s*;'
+        pattern=r'\b((?:input|value|static)\s+[^;]+?\s+'+re.escape(name)+r'(?:\s+optional)?)\s*;'
         text=code_replace(text,pattern,lambda m:re.sub(r'\s+optional$','',m[1])+' source configuration.'+name+(' optional' if port.get('optional') else '')+';')
         source=source[:section['open']+1]+text+source[section['end']-1:]
     if additions:source=replace_section(source,'configuration',config.rstrip()+'\n    '+'\n    '.join(additions))

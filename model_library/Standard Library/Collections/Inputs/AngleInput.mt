@@ -3,7 +3,7 @@ MT AngleInput {
     version "0.8"; usage Template; role ParameterInput;
   }
   methodSignature {
-    value Angle value source configuration.value;
+    input Angle value source configuration.value;
     output Angle value source algorithm.bound;
   }
   configuration { parameter Angle value default 0 deg; }

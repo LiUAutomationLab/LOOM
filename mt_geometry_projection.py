@@ -19,7 +19,7 @@ def nested_addresses(signature,values):
 
 def project_nested(evaluator,signature,values,instance):
     from mt_value_evaluator import validate_value
-    supported={'Point','Profile','Line','Curve','Solid','Surface'}
+    supported={'Point','Profile','Line','Curve','SplineCurve','Solid','Surface'}
     # A second public view of the same geometry is an alias, not a new object.
     flat={leaf.get('geometry_id'):leaf for port in signature['outputs'] if port['name'] in values and not port['type'].startswith('List<List<')
           for leaf,kind,_ in geometry_leaves(values[port['name']],port['type'])
@@ -46,7 +46,7 @@ def project_nested(evaluator,signature,values,instance):
             if kind in {'Surface','Solid'}:
                 if leaf.get('points'):provenance['source_points']=leaf['points']
                 evaluator.meshes.append(row);leaf.pop('vertices',None);leaf.pop('triangles',None)
-            elif kind=='Curve':
+            elif kind in {'Curve','SplineCurve'}:
                 provenance['source_points']=leaf['points']
                 evaluator.curves.append({**row,'points':leaf.get('samples') or [p['coordinates'] for p in leaf['points']],
                     'representation':leaf['kind'],'point_order':[p.get('geometry_id') for p in leaf['points']]})
@@ -60,6 +60,7 @@ def project_nested(evaluator,signature,values,instance):
                 endpoints=[]
                 for name in ['startPoint','endPoint']:
                     point_id=identifier+'.'+name;endpoints.append(point_id)
-                    evaluator.points.append({'id':point_id,'coordinates':leaf[name]['coordinates'],'label':name,'provenance':provenance})
+                    evaluator.points.append({'id':point_id,'coordinates':leaf[name]['coordinates'],'label':name,'provenance':provenance,
+                                             'visibility':leaf.get('visibility',True) and leaf[name].get('visibility',True)})
                 evaluator.edges.append({**row,'source':endpoints[0],'target':endpoints[1],
                     'points':[leaf['startPoint']['coordinates'],leaf['endPoint']['coordinates']],'representation':'line'})

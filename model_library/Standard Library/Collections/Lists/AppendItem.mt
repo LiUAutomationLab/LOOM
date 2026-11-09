@@ -4,8 +4,8 @@ MT AppendItem<T> {
   }
   naturalLanguage { summary "Return a copied ordered list with one appended item; caller input is immutable."; }
   methodSignature {
-    value List<T> items source configuration.items;
-    value T item source configuration.item;
+    input List<T> items source configuration.items;
+    input T item source configuration.item;
     output List<T> results source algorithm.results;
   }
   configuration {

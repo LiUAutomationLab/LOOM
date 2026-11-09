@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOOM 1: Your first project</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: tutorial handout (LOOM SimpleFuselage). Narrow reading column, a sticky contents rail on wide screens, numbered steps, and "inside the class" panels that open up the MT behind each step. */
+:root {
+  --paper: #f6f8f8;
+  --sheet: #ffffff;
+  --ink: #1d2a30;
+  --muted: #5b6b72;
+  --rule: #d7e0e3;
+  --steel: #2a6f9e;
+  --member: #c9541f;
+  --member-soft: #fbeee7;
+  --inside: #eef4f6;
+  --code-bg: #f0f3f4;
+  --code-ink: #23343b;
+  --good: #217a52;
+  --display: "Archivo Narrow", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #12191c; --sheet: #182226; --ink: #e3ebee; --muted: #9aaab1; --rule: #2c3a40;
+    --steel: #7cb6dd; --member: #f08a5d; --member-soft: #2e211b; --inside: #1c2a30;
+    --code-bg: #0f1518; --code-ink: #d4e1e6; --good: #6fcf9f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #12191c; --sheet: #182226; --ink: #e3ebee; --muted: #9aaab1; --rule: #2c3a40;
+  --steel: #7cb6dd; --member: #f08a5d; --member-soft: #2e211b; --inside: #1c2a30;
+  --code-bg: #0f1518; --code-ink: #d4e1e6; --good: #6fcf9f; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--body);
+  font-size: 1rem; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 4rem;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 3rem; }
+@media (max-width: 960px) { .wrap { grid-template-columns: minmax(0, 1fr); gap: 0; } nav.toc { display: none; } }
+header.masthead { max-width: 1180px; margin: 0 auto; padding-block: 2.5rem 1.5rem; border-bottom: 2px solid var(--ink); margin-bottom: 2rem; }
+.eyebrow { font-family: var(--mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h1, h2, h3 { font-family: var(--display); line-height: 1.12; text-wrap: balance; letter-spacing: .005em; }
+h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); margin: .4rem 0 .6rem; font-weight: 700; }
+.lede { max-width: 68ch; font-size: 1.08rem; color: var(--ink); margin: 0; }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 1rem); align-self: start; font-size: .88rem; }
+nav.toc ol { list-style: none; padding: 0; margin: 0; display: grid; gap: .15rem; }
+nav.toc a { color: var(--muted); text-decoration: none; display: block; padding: .2rem 0 .2rem .7rem; border-left: 2px solid var(--rule); }
+nav.toc a:hover, nav.toc a:focus-visible { color: var(--ink); border-left-color: var(--member); outline: none; }
+nav.toc .grp { font-family: var(--mono); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: .9rem 0 .3rem; }
+main { min-width: 0; }
+main > section { max-width: 760px; }
+h2 { font-size: 2rem; margin: 3.2rem 0 .4rem; padding-top: .4rem; border-top: 1px solid var(--rule); }
+h2 .ex { font-family: var(--mono); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--member); display: block; margin-bottom: .3rem; font-weight: 500; }
+h3 { font-size: 1.3rem; margin: 0 0 .4rem; }
+p { margin: 0 0 .9rem; max-width: 68ch; }
+a { color: var(--steel); }
+code { overflow-wrap: anywhere; font-family: var(--mono); font-size: .88em; background: var(--code-bg); color: var(--code-ink); padding: .08em .3em; border-radius: 3px; }
+pre { font-family: var(--mono); font-size: .82rem; line-height: 1.5; background: var(--code-bg); color: var(--code-ink); padding: .9rem 1rem; border-radius: 6px; overflow-x: auto; margin: .4rem 0 1rem; border: 1px solid var(--rule); }
+pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
+pre .hl { background: var(--member-soft); display: inline-block; width: 100%; }
+figure { margin: .6rem 0 1.4rem; }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 4px; background: #fff; }
+figcaption { font-size: .86rem; color: var(--muted); margin-top: .45rem; max-width: 68ch; }
+figure.wide { max-width: none; }
+@media (min-width: 1200px) { figure.wide { margin-right: -120px; } }
+ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 1.2rem 0 0; display: grid; gap: 2.2rem; }
+ol.steps > li { counter-increment: step; display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: .9rem; }
+ol.steps > li::before { content: counter(step); font-family: var(--display); font-weight: 700; font-size: 1.7rem; color: var(--member); line-height: 1; padding-top: .15rem; text-align: right; font-variant-numeric: tabular-nums; }
+ol.steps > li > div { min-width: 0; }
+@media (max-width: 520px) { ol.steps > li { grid-template-columns: minmax(0, 1fr); gap: .2rem; } ol.steps > li::before { text-align: left; } }
+.inside { background: var(--inside); border: 1px solid var(--rule); border-radius: 6px; padding: 1rem 1.1rem .4rem; margin: 1rem 0 1.2rem; }
+.inside > .label { font-family: var(--mono); font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--steel); margin-bottom: .3rem; }
+.inside h4 { font-family: var(--display); font-size: 1.15rem; margin: 0 0 .5rem; }
+.keys { display: flex; flex-wrap: wrap; gap: .4rem; margin: .2rem 0 .9rem; }
+.key { font-family: var(--mono); font-size: .78rem; border: 1px solid var(--rule); background: var(--sheet); border-radius: 4px; padding: .1rem .45rem; }
+.tablewrap { overflow-x: auto; margin: .6rem 0 1.2rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-family: var(--mono); font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td code { white-space: nowrap; }
+.note { border-left: 3px solid var(--member); padding: .2rem 0 .2rem .9rem; margin: .8rem 0 1rem; color: var(--ink); max-width: 68ch; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+@media (max-width: 640px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+ul.plain { padding-left: 1.1rem; margin: 0 0 1rem; max-width: 68ch; }
+ul.plain li { margin-bottom: .3rem; }
+.counts { font-variant-numeric: tabular-nums; }
+details { margin: .4rem 0 .8rem; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); padding: .45rem .8rem; max-width: 68ch; }
+details > summary { cursor: pointer; font-weight: 500; color: var(--steel); }
+details[open] > summary { margin-bottom: .4rem; }
+details p { margin: 0 0 .4rem; }
+h3.exh { font-size: 1.45rem; margin: 2.4rem 0 .5rem; }
+h3.exh .exn { font-family: var(--mono); font-size: .76rem; letter-spacing: .08em; text-transform: uppercase; color: var(--member); display: block; margin-bottom: .2rem; font-weight: 500; }
+:focus-visible { outline: 2px solid var(--member); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+<style>
+.tag{font-family:var(--mono);font-size:.68rem;letter-spacing:.07em;text-transform:uppercase;padding:.12rem .45rem;border-radius:3px;margin-right:.45rem;vertical-align:.12em;font-weight:500}
+.tag.look{background:#e6f0f6;color:#2a6f9e}.tag.build{background:#e5f3eb;color:#1f6f49}.tag.predict{background:#fbeee7;color:#b4481a}
+.tag.break{background:#fde8e8;color:#a8261c}.tag.check{background:#efeaf7;color:#5d4290}.tag.save{background:#eef1f2;color:#40525a}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tag.look{background:#1d3442;color:#8cc3e6}:root:not([data-theme="light"]) .tag.build{background:#183327;color:#7fd3a8}:root:not([data-theme="light"]) .tag.predict{background:#3a2419;color:#f3a37c}:root:not([data-theme="light"]) .tag.break{background:#3b1d1b;color:#f19a92}:root:not([data-theme="light"]) .tag.check{background:#2a2338;color:#c3b2ea}:root:not([data-theme="light"]) .tag.save{background:#253035;color:#b7c6cc}}
+b.ui{font-family:var(--body);font-weight:600;font-size:.9em;border:1px solid var(--rule);background:var(--sheet);border-radius:4px;padding:.02rem .38rem;white-space:nowrap}
+.warn{border-left:3px solid #b42318;padding:.2rem 0 .2rem .9rem;margin:.8rem 0 1rem;max-width:68ch}
+.lead-box{background:var(--inside);border:1px solid var(--rule);border-radius:6px;padding:.9rem 1.1rem;margin:0 0 1.2rem;max-width:68ch}
+.lead-box p{margin:.2rem 0}
+figure.narrow{max-width:520px}
+.focus{border:1px solid var(--rule);border-left:4px solid var(--steel);border-radius:6px;padding:.7rem 1.1rem .3rem;margin:0 0 1.2rem;max-width:68ch;background:var(--sheet)}
+.focus > strong:first-child{display:block;font-family:var(--mono);font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:var(--steel);margin-bottom:.3rem}
+details.geom > summary{color:var(--muted)}
+details.geom > summary::after{content:' · optional';font-weight:400}
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="eyebrow">LOOM fuselage tutorial 1 of 6</div>
+  <h1>Your first project: one round section</h1>
+  <p class="lede">You create your own project and MT file, and build the first piece of the fuselage: one round section from a point, a plane and two arcs. On the way you save, undo, read errors and edit the model from the node modeller.</p>
+</header>
+
+<div class="wrap">
+<nav class="toc" aria-label="Contents">
+  <ol>
+    <li><a href="#intro">Before you start</a></li>
+    <li class="grp">Steps</li>
+    <li><a href="#project">1 Create a project</a></li>
+    <li><a href="#file">2 First MT file</a></li>
+    <li><a href="#plane">3 A plane</a></li>
+    <li><a href="#arcs">4 Two arcs</a></li>
+    <li><a href="#save">5 Save, undo, reload</a></li>
+    <li><a href="#errors">6 Errors</a></li>
+    <li><a href="#graph">7 Node modeller</a></li>
+    <li><a href="#drop">8 Drag a module</a></li>
+    <li><a href="#configure">9 Configure</a></li>
+    <li class="grp">After the tutorial</li>
+    <li><a href="#checkpoint">Checkpoint</a></li>
+    <li class="grp">Series</li>
+    <li><a href="#where">Where this fits</a></li>
+  </ol>
+</nav>
+
+<main>
+<section id="intro">
+  <h2 style="border-top:0;margin-top:0">Before you start</h2>
+<div class="focus"><strong>Configuration focus</strong><ul class="plain">
+  <li><code>methodSignature</code> is the <strong>interface of your product</strong>: which inputs can be configured, and which results it delivers.</li>
+  <li><code>configuration</code> gives each parameter a <strong>domain</strong> (allowed range) and a <strong>default</strong>. That is what Configure shows and checks.</li>
+  <li>Your first parameter, <code>radius</code>, already drives the geometry: change it and the section follows.</li>
+</ul></div>
+  <div class="lead-box">
+    <p><strong>Time:</strong> 60 minutes.</p>
+    <p><strong>You start from:</strong> nothing but LOOM (tutorial 0 showed you around).</p>
+  </div>
+  <p>In this tutorial you will:</p>
+<ul class="plain">
+  <li>create your own project and your first MT file;</li>
+  <li>build one round fuselage section from a point, a plane and two arcs;</li>
+  <li>save, undo and reload, and know when your work is on disk;</li>
+  <li>read LOOM's error messages and find the line they point to;</li>
+  <li>edit bindings and add a module from the node modeller.</li>
+</ul>
+  <p>Every tutorial uses the same markers: <span class="tag look">Look</span> explore something that exists, <span class="tag build">Build</span> add to your own files, <span class="tag break">Break it</span> make a mistake on purpose and read LOOM's answer, <span class="tag check">Check</span> confirm in LOOM that your result is right.</p>
+  <p>The MT text for the first step is also in <code>start/MyFuselage_start.mt</code> next to this page, so you can copy it instead of typing.</p>
+</section>
+<section id="build">
+  <h2><span class="ex">Steps</span>One round section</h2>
+<ol class="steps">
+<li id="project"><div>
+  <h3><span class="tag build">Build</span>Create a project</h3>
+
+  <p>Click <b class="ui">New project</b> and name it <code>FuselageTutorial</code>. Project names use letters, digits and underscores only. LOOM creates the folder <code>model_library/User Library/FuselageTutorial</code> with an empty <code>library</code> folder inside.</p>
+<figure class="narrow"><img src="img/t1_newproject.png" alt="The New project dialog with the name FuselageTutorial." loading="lazy"><figcaption>A new project. Everything you build in this series goes in it.</figcaption></figure>
+  <p class="note">Use exactly this name: the checkpoint files of every tutorial refer to <code>FuselageTutorial</code>, so you can always catch up by copying them. Your own LOOM installation is yours alone, so the name cannot clash with a classmate's.</p>
+</div></li>
+
+<li id="file"><div>
+  <h3><span class="tag build">Build</span>Create your first MT file</h3>
+
+  <p>After the project, LOOM opens <b class="ui">New MT file</b> with <strong>Destination</strong> set to the new project. Name the file <code>MyFuselage.mt</code> and replace the MT source in the dialog with this starter:</p>
+<pre><code>MT MyFuselage {
+  descriptor { usage Template; }
+  naturalLanguage { summary "My fuselage, built step by step in the LOOM fuselage tutorials."; }
+  methodSignature {
+    input Length radius source configuration.radius;
+    output SplineCurve upperArc source algorithm.upper.arc;
+  }
+  configuration {
+    parameter Length radius domain [0.1 m, 10 m] default 1 m;
+  }
+  algorithm {
+    module Geometry.Points.PointXYZ centre;
+    centre.x = 0 m;
+    centre.y = 0 m;
+    centre.z = 0 m;
+  }
+}</code></pre>
+<figure class="narrow"><img src="img/t1_newfile.png" alt="The New MT file dialog with destination FuselageTutorial, filename MyFuselage.mt and the starter source." loading="lazy"><figcaption>The new file's dialog. The file name and the name after <code>MT</code> should match.</figcaption></figure>
+  <p>Click <b class="ui">Create MT file</b>. The file opens in the node modeller, and a red line appears at the top:</p>
+<figure class="wide"><img src="img/t1_created.png" alt="The node modeller with Inputs, centre and Outputs boxes and the message Incomplete MT draft. upperArc: connect class output." loading="lazy"><figcaption>Your first message from LOOM: the file promises an output (<code>upperArc</code>) that nothing makes yet.</figcaption></figure>
+  <p>Read the starter block by block. <code>methodSignature</code> is the class's promise to the outside: one input, <code>radius</code>, taken from the configuration, and one output, <code>upperArc</code>, to be taken from the port <code>arc</code> of a module called <code>upper</code>. <code>configuration</code> gives <code>radius</code> a range and a default. The <code>algorithm</code> so far makes one module: a point called <code>centre</code> at the origin, from the Standard Library class <code>Geometry.Points.PointXYZ</code>.</p>
+</div></li>
+
+<li id="plane"><div>
+  <h3><span class="tag build">Build</span>A plane across the fuselage</h3>
+
+  <p>Click <b class="ui">MT source</b>. Below the three <code>centre</code> lines, inside <code>algorithm</code>, add the plane the section will lie in: through the centre, facing +X (along the fuselage).</p>
+<pre><code>module Geometry.Planes.PlaneThroughPointNormal plane;
+plane.point = centre.point;
+plane.nx = 1;
+plane.ny = 0;
+plane.nz = 0;</code></pre>
+  <p>LOOM evaluates while you type. Switch to <b class="ui">Node modeller</b>: a <code>plane</code> box has appeared, wired to <code>centre</code>. The wire is the line <code>plane.point = centre.point;</code>: the output <code>point</code> of <code>centre</code> feeds the input <code>point</code> of <code>plane</code>.</p>
+  <p><span class="tag look">Look</span>Open <code>PlaneThroughPointNormal</code> in the library with its <code>&lt;/&gt;</code> button. Its <code>configuration</code> gives the normal the default (0, 0, −1). That is why you set all three components.</p>
+</div></li>
+
+<li id="arcs"><div>
+  <h3><span class="tag build">Build</span>Two arcs make a round section</h3>
+
+  <p>A round section is two half circles around the centre: both start at the left side and end at the right side, one over the top and one under the bottom. Add them below the plane:</p>
+<pre><code>module Geometry.Curves.ArcCurve upper;
+upper.centerPoint = centre.point;
+upper.plane = plane.plane;
+upper.radius = inputs.radius;
+upper.startAngle = 180 deg;
+upper.endAngle = 0 deg;
+
+module Geometry.Curves.ArcCurve lower;
+lower.centerPoint = centre.point;
+lower.plane = plane.plane;
+lower.radius = inputs.radius;
+lower.startAngle = 180 deg;
+lower.endAngle = 360 deg;</code></pre>
+  <p>Notice that both arcs take their radius from <code>inputs.radius</code>: the one parameter of your class drives both. Finally, promise the second arc to the outside as well, in <code>methodSignature</code>:</p>
+<pre><code>output SplineCurve upperArc source algorithm.upper.arc;
+output SplineCurve lowerArc source algorithm.lower.arc;</code></pre>
+<details class="geom"><summary>How ArcCurve measures the angles</summary><figure class="wide"><img src="img/arc.svg" alt="A circle made of two arcs around a centre point, with 0, 90, 180 and 270 degrees marked." loading="lazy"><figcaption>How <code>ArcCurve</code> measures angles in a plane facing +X.</figcaption></figure><p>An angle in this plane is measured from +Y (0°) towards +Z (90°), so the left side is 180°. The upper arc turns from 180° down to 0° through 90° (the top); the lower one from 180° up to 360° through 270° (the bottom).</p></details>
+<figure class="wide"><img src="img/t1_source_end.png" alt="The MT source with the plane and two ArcCurve modules." loading="lazy"><figcaption>The finished file in the editor. The badge says <code>MODIFIED</code>: none of this is on disk yet.</figcaption></figure>
+  <p>Click <b class="ui">3D</b>:</p>
+<figure class="wide"><img src="img/t1_3d.png" alt="A single circle standing upright at the origin." loading="lazy"><figcaption>Your section: a circle of radius 1 m in the plane across X. The red line has gone: both promised outputs are now made.</figcaption></figure>
+</div></li>
+
+<li id="save"><div>
+  <h3><span class="tag save">Save</span>Save, undo, reload</h3>
+
+  <p>Click the save button (the disk) in the file bar. A message says <em>MT file saved</em> and the badge changes back to <code>MT SOURCE</code>. Only now is your work on disk, in <code>User Library/FuselageTutorial/MyFuselage.mt</code>.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Button</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td>Undo / Redo (file bar, or Ctrl+Z / Ctrl+Y outside a text field)</td><td>step through the changes of this editing session, from any view</td></tr>
+    <tr><td>Save</td><td>write the MT text to disk; it is refused while the text has a syntax error</td></tr>
+    <tr><td>Reload</td><td>throw the draft away and read the file from disk again</td></tr>
+  </tbody>
+</table></div>
+  <p class="note">Undo history belongs to the open session. Save whenever something works.</p>
+</div></li>
+
+<li id="errors"><div>
+  <h3><span class="tag break">Break it</span>Read LOOM's errors</h3>
+
+  <p>Make each of these mistakes in the MT source, read the message, then undo it. LOOM shows the message in red under the file bar, with the file and the line it belongs to.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Mistake</th><th>Message</th><th>Kind</th></tr></thead>
+  <tbody>
+    <tr><td><code>upper.radius = inputs.radus;</code></td><td><em>MyFuselage.mt:24: {'radius': 'Length'} has no declared field/output radus</em></td><td>a name that does not exist</td></tr>
+    <tr><td><code>upper.radius = 1;</code></td><td><em>MyFuselage.mt:24: Integer cannot bind to Length input radius</em></td><td>a unit is missing: 1 is a number, <code>1 m</code> a length</td></tr>
+    <tr><td><code>plane.nz = 0</code> (no semicolon)</td><td><em>Line 24: Expected ';', found 'module'</em>, badge <em>Invalid MT</em></td><td>syntax: the text cannot be read; save is disabled</td></tr>
+    <tr><td><code>upper.endAngle = 180 deg;</code></td><td><em>MyFuselage.mt:24: ArcCurve needs a turn between 0 and 360 deg from startAngle to endAngle</em></td><td>the class itself refuses the values</td></tr>
+  </tbody>
+</table></div>
+<figure class="wide"><img src="img/t1_err_typo.png" alt="A red message under the file bar about radus." loading="lazy"><figcaption>A misspelt name. The line number (24) is the line of the module the binding belongs to, <code>module … ArcCurve upper;</code>.</figcaption></figure>
+<figure class="wide"><img src="img/t1_err_syntax.png" alt="The editor with Invalid MT and a red message Line 24: Expected semicolon." loading="lazy"><figcaption>A syntax error. LOOM notices it only at the next statement, so look on the line before the one it names.</figcaption></figure>
+  <p>While the text is invalid, the other views keep showing the last model that worked.</p>
+</div></li>
+
+<li id="graph"><div>
+  <h3><span class="tag look">Look</span>Your file in the node modeller</h3>
+
+  <p>Switch to <b class="ui">Node modeller</b> (<b class="ui">Holistic view</b>) and click the <code>upper</code> box.</p>
+<figure class="wide"><img src="img/t1_node_popup.png" alt="The node graph of MyFuselage with a panel for upper listing centerPoint, plane, radius, startAngle, endAngle." loading="lazy"><figcaption>Your own graph. Every input shows the expression it is bound to and the line where that happens.</figcaption></figure>
+  <p>Click <b class="ui">Edit instance bindings</b>. Each input of the module is a text field holding an MT expression:</p>
+<figure class="narrow"><img src="img/t1_bindings.png" alt="The Instance bindings dialog with fields centerPoint, plane, radius, startAngle and endAngle." loading="lazy"><figcaption>Editing bindings in a form instead of the text. Applying writes the same lines into the MT draft.</figcaption></figure>
+  <p><span class="tag look">Look</span>Change <code>endAngle</code> to <code>90 deg</code> and apply. Look at three places: the 3D view (the upper arc is now a quarter circle), <b class="ui">MT source</b> (the line <code>upper.endAngle = 90 deg;</code> was rewritten by the form) and the badge (<code>MODIFIED</code>). The form and the text are two ways of editing the same statement. Undo.</p>
+  <p><span class="tag look">Look</span>Click <b class="ui">Implementation view</b>. Every box is open: <code>upper.plane</code> is bound to <code>plane.plane</code>, <code>startAngle</code> to <code>180 deg</code>, and the wires run port to port. Compare it line by line with your MT source; they are the same statements. Switch back to <b class="ui">Holistic view</b> to edit.</p>
+<figure class="wide"><img src="img/t1_impl.png" alt="The node graph in Implementation view with centre, plane, upper and lower cards showing every input binding." loading="lazy"><figcaption>Your file in Implementation view: the bindings you wrote, port by port.</figcaption></figure>
+</div></li>
+
+<li id="drop"><div>
+  <h3><span class="tag look">Look</span>Add a module by dragging</h3>
+
+  <p>In <b class="ui">Holistic view</b>, open <strong>Geometry → Surfaces</strong> in the library and drag <code>RuledSplineSurface</code> onto the canvas. A new box appears, and so does a red line: its inputs <code>first</code> and <code>second</code> are required and not connected yet.</p>
+<figure class="wide"><img src="img/t1_drop.png" alt="The node graph with a new RuledSplineSurface box named newRuledSplineSurface and a red message about required inputs." loading="lazy"><figcaption>A module added by dragging. LOOM writes it into the MT source for you.</figcaption></figure>
+  <p>Look at the end of the MT source: there is a new <code>module … newRuledSplineSurface;</code> line, and an <code>annotation</code> block with the positions of the boxes. The node graph is drawn from the text; positions are the only thing it stores of its own.</p>
+<figure class="wide"><img src="img/t1_drop_source.png" alt="The end of the MT source with the new module line and an annotation diagram block with place lines." loading="lazy"><figcaption>What the drag added: one module line and the box positions.</figcaption></figure>
+  <p>Now remove it again. Undo usually works, but a drag can take more than one undo step, and sometimes undo does not take the module away at all. The reliable way: in the node modeller, click the <code>newRuledSplineSurface</code> box to select it and press <b class="ui">Delete</b>. The module line disappears from the MT source and the red line goes away. A <code>place "body:algorithm.newRuledSplineSurface" …</code> line can stay behind in the <code>annotation</code> block; it is only a box position and does no harm, but you can delete that line in <b class="ui">MT source</b> too. You will add ruled surfaces properly in tutorial 3, between two sections.</p>
+<figure class="wide"><img src="img/t1_drop_selected.png" alt="The node graph with the newRuledSplineSurface box selected." loading="lazy"><figcaption>Select the box, then press Delete.</figcaption></figure>
+</div></li>
+
+<li id="configure"><div>
+  <h3><span class="tag look">Look</span>Configure your parameter</h3>
+
+  <p>Click <b class="ui">Configure</b>. Your one parameter, <code>radius</code>, is listed with its range 0.1 … 10 m. Change it to 2 and look at the 3D view. Open <strong>MT expression and binding</strong>: here a value can be an expression instead of a number, and <b class="ui">Require caller binding for radius</b> would remove the default so that whoever uses your class must supply a radius.</p>
+<figure class="narrow"><img src="img/t1_configure.png" alt="The Configure view with radius 1 m and the MT expression and binding area open." loading="lazy"><figcaption>A parameter in Configure.</figcaption></figure>
+  <p>Set the radius back to 1 m and save.</p>
+</div></li>
+</ol>
+</section>
+<section id="checkpoint">
+  <h2>Checkpoint</h2>
+
+  <p>The project exactly as it should be at the end of this tutorial is in your LOOM folder, at</p>
+  <p><code>tutorials/loom-fuselage/01-first-project/checkpoint/FuselageTutorial</code></p>
+  <p>It holds <code>MyFuselage.mt</code> with one round section. Open the files here to read them: <a href="checkpoint/FuselageTutorial/MyFuselage.mt"><code>MyFuselage.mt</code></a>.</p>
+  <p>To catch up, or to start the next tutorial fresh:</p>
+<ul class="plain">
+  <li>In LOOM, open any other model, so none of your files is open.</li>
+  <li>In Windows Explorer, copy the folder <code>tutorials/loom-fuselage/01-first-project/checkpoint/FuselageTutorial</code> into <code>model_library/User Library/</code> of your LOOM folder and replace the existing files.</li>
+  <li>Refresh the browser page (F5). The files appear under <strong>User Library → FuselageTutorial</strong>.</li>
+</ul>
+</section>
+<section id="where">
+  <h2>Where this fits</h2>
+<p>This is tutorial 1 of 6 in the LOOM fuselage series (tutorial 0 is the tour). Before it: <a href="../00-tour/index.html">A tour of LOOM</a>. Next: <a href="../02-sections-from-lists/index.html">Sections from lists</a>. <a href="../index.html">Series overview</a>.</p>
+<ul class="plain">
+  <li><a href="../00-tour/index.html">0 A tour of LOOM</a> · Explore the finished SimpleFuselage: windows, views, parameters, the library.</li>
+  <li><strong>1 Your first project</strong> · A project, an MT file and one round section; saving, errors, the node graph.</li>
+  <li><a href="../02-sections-from-lists/index.html">2 Sections from lists</a> · Four sections from three lists in a loop, checked and configurable.</li>
+  <li><a href="../03-skin-and-solid/index.html">3 Skin, caps and a solid</a> · Ruled skins, two caps and one sewn solid; what the 3D view shows and why.</li>
+  <li><a href="../04-own-classes/index.html">4 Your own classes: a frame by hand</a> · Tidy the fuselage into reusable classes; a hollow frame built face by face.</li>
+  <li><a href="../05-thickened-frames/index.html">5 The practical frame, and many of them</a> · Frames as thickened skin, compared, then placed along the fuselage in a loop.</li>
+  <li><a href="../06-stringers-structure/index.html">6 Stringers and the structure</a> · Stringers along the skin, the full structure, and exploring the counts.</li>
+</ul>
+</section>
+</main>
+</div>
+<!-- zoomable figures: click a picture to open it full screen; click again for full size, drag or scroll to pan, Esc to close -->
+<style>
+figure img { cursor: zoom-in; }
+.zoom { position: fixed; inset: 0; z-index: 1000; display: none; background: rgba(12, 18, 21, .94); }
+.zoom.open { display: block; }
+.zoom .stage { position: absolute; inset: 0; overflow: auto; display: grid; place-items: center; overscroll-behavior: contain; touch-action: pan-x pan-y pinch-zoom; }
+.zoom .stage img { display: block; max-width: calc(100vw - 32px); max-height: calc(100vh - 96px); width: auto; height: auto; border: 0; border-radius: 4px; background: #fff; cursor: zoom-in; user-select: none; -webkit-user-drag: none; }
+.zoom.full .stage { place-items: start; }
+.zoom.full .stage img { max-width: none; max-height: none; cursor: grab; margin: 16px; }
+.zoom.full.dragging .stage img { cursor: grabbing; }
+.zoom .bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: .8rem; align-items: center; padding: .6rem max(16px, env(safe-area-inset-left, 0px)) calc(.6rem + env(safe-area-inset-bottom, 0px)); background: rgba(12, 18, 21, .85); color: #e3ebee; font-family: var(--body); font-size: .86rem; line-height: 1.35; }
+.zoom .bar .cap { flex: 1; min-width: 0; }
+.zoom .bar code { background: rgba(255, 255, 255, .1); color: inherit; }
+.zoom button { font: inherit; color: #e3ebee; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .25); border-radius: 4px; padding: .3rem .7rem; cursor: pointer; white-space: nowrap; }
+.zoom button:hover, .zoom button:focus-visible { background: rgba(255, 255, 255, .2); }
+.zoom .close { background: rgba(12, 18, 21, .88); z-index: 1; position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); font-size: 1.1rem; line-height: 1; padding: .35rem .6rem; }
+@media (max-width: 520px) { .zoom .bar { flex-wrap: wrap; } }
+</style>
+<div class="zoom" role="dialog" aria-modal="true" aria-label="Enlarged figure" hidden>
+  <div class="stage"><img alt=""></div>
+  <button class="close" type="button" aria-label="Close">✕</button>
+  <div class="bar"><span class="cap"></span><button class="size" type="button">Full size</button></div>
+</div>
+<script>
+(() => {
+  const box = document.querySelector('.zoom'), stage = box.querySelector('.stage'), big = stage.querySelector('img');
+  const cap = box.querySelector('.cap'), sizeBtn = box.querySelector('.size'), closeBtn = box.querySelector('.close');
+  let opener = null, drag = null;
+  const setFull = (on, x, y) => {
+    const r = big.getBoundingClientRect(), fx = r.width ? (x - r.left) / r.width : .5, fy = r.height ? (y - r.top) / r.height : .5;
+    box.classList.toggle('full', on);
+    sizeBtn.textContent = on ? 'Fit to screen' : 'Full size';
+    if (on) requestAnimationFrame(() => {
+      stage.scrollLeft = big.offsetWidth * fx - stage.clientWidth / 2 + 16;
+      stage.scrollTop = big.offsetHeight * fy - stage.clientHeight / 2 + 16;
+    });
+  };
+  const open = img => {
+    opener = img;
+    big.src = img.currentSrc || img.src; big.alt = img.alt;
+    const fc = img.closest('figure')?.querySelector('figcaption');
+    cap.innerHTML = fc ? fc.innerHTML : img.alt;
+    box.hidden = false; box.classList.add('open'); setFull(false);
+    document.documentElement.style.overflow = 'hidden';
+    closeBtn.focus();
+  };
+  const close = () => {
+    box.classList.remove('open', 'full', 'dragging'); box.hidden = true;
+    document.documentElement.style.overflow = '';
+    if (opener) opener.focus();
+  };
+  document.querySelectorAll('figure img').forEach(img => {
+    img.tabIndex = 0; img.setAttribute('role', 'button');
+    img.setAttribute('aria-label', 'Enlarge: ' + (img.alt || 'figure'));
+    img.addEventListener('click', () => open(img));
+    img.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(img); } });
+  });
+  big.addEventListener('click', e => { if (!drag?.moved) setFull(!box.classList.contains('full'), e.clientX, e.clientY); });
+  sizeBtn.addEventListener('click', () => { const r = big.getBoundingClientRect(); setFull(!box.classList.contains('full'), r.left + r.width / 2, r.top + r.height / 2); });
+  closeBtn.addEventListener('click', close);
+  stage.addEventListener('click', e => { if (e.target === stage) close(); });
+  document.addEventListener('keydown', e => {
+    if (box.hidden) return;
+    if (e.key === 'Escape') close();
+    if (e.key === 'Tab') { const f = [closeBtn, sizeBtn]; const i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+  });
+  big.addEventListener('pointerdown', e => {
+    if (!box.classList.contains('full') || e.pointerType === 'touch') return;
+    drag = { x: e.clientX, y: e.clientY, l: stage.scrollLeft, t: stage.scrollTop, moved: false };
+    big.setPointerCapture(e.pointerId); box.classList.add('dragging');
+  });
+  big.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+    stage.scrollLeft = drag.l - dx; stage.scrollTop = drag.t - dy;
+  });
+  const endDrag = () => { box.classList.remove('dragging'); setTimeout(() => { drag = null; }, 0); };
+  big.addEventListener('pointerup', endDrag); big.addEventListener('pointercancel', endDrag);
+})();
+</script>
+
+</body>
+</html>

@@ -2,9 +2,9 @@ MT RelativePairs<T> {
   descriptor { usage Template; }
   naturalLanguage { summary "Select corresponding grid items at an explicit row and column offset. Out-of-grid neighbors are excluded, never wrapped."; }
   methodSignature {
-    value List<List<T>> grid source configuration.grid;
-    value Integer rowOffset source configuration.rowOffset;
-    value Integer columnOffset source configuration.columnOffset;
+    input List<List<T>> grid source configuration.grid;
+    input Integer rowOffset source configuration.rowOffset;
+    input Integer columnOffset source configuration.columnOffset;
     output List<T> first source algorithm.first;
     output List<T> second source algorithm.second;
     output List<List<Integer>> addresses source algorithm.addresses;

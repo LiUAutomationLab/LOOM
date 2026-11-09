@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {EditorState} from '@codemirror/state';
+import {ensureSyntaxTree} from '@codemirror/language';
+import {highlightTree,classHighlighter} from '@lezer/highlight';
+import {mtLanguage,mtFoldRanges,sourceTextChange} from './src/mtSourceLanguage.js';
+
+test('fold sections and nested procedures without folding the entire MT or counting quoted/comment braces',()=>{
+  const source=`MT Wing {
+  descriptor { usage Template; }
+  naturalLanguage {
+    summary "ignore { and }"; // }
+  }
+  algorithm {
+    /* { ignored } */
+    for each item in inputs.items {
+      append item to results;
+    }
+  }
+}`;
+  const ranges=mtFoldRanges(source);
+  assert.equal(ranges.length,3);
+  assert(ranges.every(r=>source[r.from-1]==='{'&&source[r.to]==='}'));
+  assert(ranges.some(r=>source.slice(r.from,r.to).includes('append item')));
+  assert(!ranges.some(r=>r.from===source.indexOf('{')+1));
+});
+test('MT commands, types, numbers, strings, comments and Booleans receive distinct token classes',()=>{
+  const source='MT A { input Length span; /* comment */ let Boolean shown = true; let Length x = 2 m; summary "wing"; }';
+  const state=EditorState.create({doc:source,extensions:[mtLanguage]});
+  const tree=ensureSyntaxTree(state,source.length,1000),tokens=[];
+  highlightTree(tree,classHighlighter,(from,to,classes)=>tokens.push([source.slice(from,to),classes]));
+  for(const [text,kind] of [['input','keyword'],['Length','typeName'],['true','bool'],['2','number'],['wing','string'],['comment','comment']])
+    assert(tokens.some(([token,classes])=>token.includes(text)&&classes.includes(kind)),`${text}: ${JSON.stringify(tokens)}`);
+});
+test('external source changes use a minimal patch so selection and unaffected folds can be mapped',()=>{
+  const before='MT A {\n configuration { parameter Length span default 10 m; }\n algorithm {\n  call();\n }\n}';
+  const next=before.replace('10 m','14 m');const change=sourceTextChange(before,next);
+  assert.equal(before.slice(0,change.from)+change.insert+before.slice(change.to),next);
+  assert.equal(change.insert,'4');assert.equal(sourceTextChange(before,before),null);
+  for(const after of ['',before+'\n',before.replace('call()','call("🪁")')]){
+    const patch=sourceTextChange(before,after);
+    assert.equal(before.slice(0,patch.from)+patch.insert+before.slice(patch.to),after);
+  }
+});

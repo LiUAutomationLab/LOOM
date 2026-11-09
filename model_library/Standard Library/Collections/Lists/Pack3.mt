@@ -4,9 +4,9 @@ MT Pack3<T> {
   }
   naturalLanguage { summary "Construct an ordered three-item list of one element type. Preserve first, second, third order and repeated items. Nested list ports are outside the current language contract."; }
   methodSignature {
-    value T first source configuration.first;
-    value T second source configuration.second;
-    value T third source configuration.third;
+    input T first source configuration.first;
+    input T second source configuration.second;
+    input T third source configuration.third;
     output List<T> items source algorithm.items;
   }
   configuration {

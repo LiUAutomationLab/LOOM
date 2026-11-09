@@ -4,7 +4,7 @@ MT LoftSurface {
   }
   naturalLanguage { summary "Open CASCADE loft through circles in the supplied order; ruled/open choices are explicit MT arguments."; }
   methodSignature {
-    value List<Profile> profiles source configuration.profiles;
+    input List<Profile> profiles source configuration.profiles;
     output Surface surface;
   }
   algorithm {

@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOOM wing series</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: tutorial handout (LOOM SimpleFuselage). Narrow reading column, a sticky contents rail on wide screens, numbered steps, and "inside the class" panels that open up the MT behind each step. */
+:root {
+  --paper: #f6f8f8;
+  --sheet: #ffffff;
+  --ink: #1d2a30;
+  --muted: #5b6b72;
+  --rule: #d7e0e3;
+  --steel: #2a6f9e;
+  --member: #c9541f;
+  --member-soft: #fbeee7;
+  --inside: #eef4f6;
+  --code-bg: #f0f3f4;
+  --code-ink: #23343b;
+  --good: #217a52;
+  --display: "Archivo Narrow", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #12191c; --sheet: #182226; --ink: #e3ebee; --muted: #9aaab1; --rule: #2c3a40;
+    --steel: #7cb6dd; --member: #f08a5d; --member-soft: #2e211b; --inside: #1c2a30;
+    --code-bg: #0f1518; --code-ink: #d4e1e6; --good: #6fcf9f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #12191c; --sheet: #182226; --ink: #e3ebee; --muted: #9aaab1; --rule: #2c3a40;
+  --steel: #7cb6dd; --member: #f08a5d; --member-soft: #2e211b; --inside: #1c2a30;
+  --code-bg: #0f1518; --code-ink: #d4e1e6; --good: #6fcf9f; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--body);
+  font-size: 1rem; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 4rem;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 3rem; }
+@media (max-width: 960px) { .wrap { grid-template-columns: minmax(0, 1fr); gap: 0; } nav.toc { display: none; } }
+header.masthead { max-width: 1180px; margin: 0 auto; padding-block: 2.5rem 1.5rem; border-bottom: 2px solid var(--ink); margin-bottom: 2rem; }
+.eyebrow { font-family: var(--mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h1, h2, h3 { font-family: var(--display); line-height: 1.12; text-wrap: balance; letter-spacing: .005em; }
+h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); margin: .4rem 0 .6rem; font-weight: 700; }
+.lede { max-width: 68ch; font-size: 1.08rem; color: var(--ink); margin: 0; }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 1rem); align-self: start; font-size: .88rem; }
+nav.toc ol { list-style: none; padding: 0; margin: 0; display: grid; gap: .15rem; }
+nav.toc a { color: var(--muted); text-decoration: none; display: block; padding: .2rem 0 .2rem .7rem; border-left: 2px solid var(--rule); }
+nav.toc a:hover, nav.toc a:focus-visible { color: var(--ink); border-left-color: var(--member); outline: none; }
+nav.toc .grp { font-family: var(--mono); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: .9rem 0 .3rem; }
+main { min-width: 0; }
+main > section { max-width: 760px; }
+h2 { font-size: 2rem; margin: 3.2rem 0 .4rem; padding-top: .4rem; border-top: 1px solid var(--rule); }
+h2 .ex { font-family: var(--mono); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--member); display: block; margin-bottom: .3rem; font-weight: 500; }
+h3 { font-size: 1.3rem; margin: 0 0 .4rem; }
+p { margin: 0 0 .9rem; max-width: 68ch; }
+a { color: var(--steel); }
+code { overflow-wrap: anywhere; font-family: var(--mono); font-size: .88em; background: var(--code-bg); color: var(--code-ink); padding: .08em .3em; border-radius: 3px; }
+pre { font-family: var(--mono); font-size: .82rem; line-height: 1.5; background: var(--code-bg); color: var(--code-ink); padding: .9rem 1rem; border-radius: 6px; overflow-x: auto; margin: .4rem 0 1rem; border: 1px solid var(--rule); }
+pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
+pre .hl { background: var(--member-soft); display: inline-block; width: 100%; }
+figure { margin: .6rem 0 1.4rem; }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 4px; background: #fff; }
+figcaption { font-size: .86rem; color: var(--muted); margin-top: .45rem; max-width: 68ch; }
+figure.wide { max-width: none; }
+@media (min-width: 1200px) { figure.wide { margin-right: -120px; } }
+ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 1.2rem 0 0; display: grid; gap: 2.2rem; }
+ol.steps > li { counter-increment: step; display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: .9rem; }
+ol.steps > li::before { content: counter(step); font-family: var(--display); font-weight: 700; font-size: 1.7rem; color: var(--member); line-height: 1; padding-top: .15rem; text-align: right; font-variant-numeric: tabular-nums; }
+ol.steps > li > div { min-width: 0; }
+@media (max-width: 520px) { ol.steps > li { grid-template-columns: minmax(0, 1fr); gap: .2rem; } ol.steps > li::before { text-align: left; } }
+.inside { background: var(--inside); border: 1px solid var(--rule); border-radius: 6px; padding: 1rem 1.1rem .4rem; margin: 1rem 0 1.2rem; }
+.inside > .label { font-family: var(--mono); font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--steel); margin-bottom: .3rem; }
+.inside h4 { font-family: var(--display); font-size: 1.15rem; margin: 0 0 .5rem; }
+.keys { display: flex; flex-wrap: wrap; gap: .4rem; margin: .2rem 0 .9rem; }
+.key { font-family: var(--mono); font-size: .78rem; border: 1px solid var(--rule); background: var(--sheet); border-radius: 4px; padding: .1rem .45rem; }
+.tablewrap { overflow-x: auto; margin: .6rem 0 1.2rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-family: var(--mono); font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td code { white-space: nowrap; }
+.note { border-left: 3px solid var(--member); padding: .2rem 0 .2rem .9rem; margin: .8rem 0 1rem; color: var(--ink); max-width: 68ch; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+@media (max-width: 640px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+ul.plain { padding-left: 1.1rem; margin: 0 0 1rem; max-width: 68ch; }
+ul.plain li { margin-bottom: .3rem; }
+.counts { font-variant-numeric: tabular-nums; }
+details { margin: .4rem 0 .8rem; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); padding: .45rem .8rem; max-width: 68ch; }
+details > summary { cursor: pointer; font-weight: 500; color: var(--steel); }
+details[open] > summary { margin-bottom: .4rem; }
+details p { margin: 0 0 .4rem; }
+h3.exh { font-size: 1.45rem; margin: 2.4rem 0 .5rem; }
+h3.exh .exn { font-family: var(--mono); font-size: .76rem; letter-spacing: .08em; text-transform: uppercase; color: var(--member); display: block; margin-bottom: .2rem; font-weight: 500; }
+:focus-visible { outline: 2px solid var(--member); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+<style>
+.tag{font-family:var(--mono);font-size:.68rem;letter-spacing:.07em;text-transform:uppercase;padding:.12rem .45rem;border-radius:3px;margin-right:.45rem;vertical-align:.12em;font-weight:500}
+.tag.look{background:#e6f0f6;color:#2a6f9e}.tag.build{background:#e5f3eb;color:#1f6f49}.tag.predict{background:#fbeee7;color:#b4481a}
+.tag.break{background:#fde8e8;color:#a8261c}.tag.check{background:#efeaf7;color:#5d4290}.tag.save{background:#eef1f2;color:#40525a}
+.tag.ask{background:#e3f4f4;color:#1a6b6b}.tag.evidence{background:#fbf3dc;color:#7a5a06}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tag.look{background:#1d3442;color:#8cc3e6}:root:not([data-theme="light"]) .tag.build{background:#183327;color:#7fd3a8}:root:not([data-theme="light"]) .tag.predict{background:#3a2419;color:#f3a37c}:root:not([data-theme="light"]) .tag.break{background:#3b1d1b;color:#f19a92}:root:not([data-theme="light"]) .tag.check{background:#2a2338;color:#c3b2ea}:root:not([data-theme="light"]) .tag.save{background:#253035;color:#b7c6cc}:root:not([data-theme="light"]) .tag.ask{background:#163233;color:#86d2d2}:root:not([data-theme="light"]) .tag.evidence{background:#352b10;color:#e8c766}}
+b.ui{font-family:var(--body);font-weight:600;font-size:.9em;border:1px solid var(--rule);background:var(--sheet);border-radius:4px;padding:.02rem .38rem;white-space:nowrap}
+.warn{border-left:3px solid #b42318;padding:.2rem 0 .2rem .9rem;margin:.8rem 0 1rem;max-width:68ch}
+.lead-box{background:var(--inside);border:1px solid var(--rule);border-radius:6px;padding:.9rem 1.1rem;margin:0 0 1.2rem;max-width:68ch}
+.lead-box p{margin:.2rem 0}
+figure.narrow{max-width:560px}
+figure.chat{max-width:620px}
+details.geom > summary{color:var(--muted)}
+details.geom > summary::after{content:' · optional';font-weight:400}
+.model-box{border:1px solid var(--rule);border-left:4px solid #1a6b6b;border-radius:6px;padding:.6rem 1rem;margin:.8rem 0 1rem;max-width:68ch;background:var(--sheet)}
+.model-box > strong:first-child{display:block;font-family:var(--mono);font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:#1a6b6b;margin-bottom:.2rem}
+.prompt{font-family:var(--mono);font-size:.9rem;background:var(--code-bg);border:1px solid var(--rule);border-radius:6px;padding:.45rem .8rem;display:inline-block;margin:.2rem 0 .8rem}
+pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.2em;text-align:right;margin-right:1em}
+.callouts{list-style:none;padding:0;margin:-.4rem 0 1.2rem;max-width:72ch}
+.callouts li{margin:.35rem 0;padding-left:4.2em;text-indent:-4.2em}
+.callouts .at{font-family:var(--mono);font-size:.78rem;color:var(--member);display:inline-block;width:3.6em;text-indent:0;margin-right:.6em}
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="eyebrow">LOOM · the wing, the knowledge graph and the agent</div>
+  <h1>Build a wing. See how the assistant thinks.</h1>
+  <p class="lede">A wing built step by step in LOOM, and the assistant taken apart at the same time: the knowledge graph, LangGraph routing, tool calls, evidence, limits and persistence.</p>
+</header>
+
+<div class="wrap">
+<nav class="toc" aria-label="Contents">
+  <ol>
+    <li><a href="#series">The series</a></li>
+    <li><a href="#proof">Automation proof</a></li>
+    <li><a href="#map">Two paths</a></li>
+    <li><a href="#how">How they work</a></li>
+    <li><a href="#setup">Model or not</a></li>
+    <li><a href="#known">Good to know</a></li>
+  </ol>
+</nav>
+
+<main>
+<section id="series">
+  <h2 style="border-top:0;margin-top:0">The series</h2>
+
+  <p>The course is about product parameterization, configuration and automation with MT; the <a href="https://claude.ai/artifact/7qhWEsuRkxWjWubh8wnob3" target="_top">fuselage series</a> teaches that. This series adds the tools that support that work: the knowledge graph, which knows every parameter, binding and class in your project, and the assistant, which finds methods and explains connections from those facts.</p>
+  <p>You build a wing in LOOM, and at every step you also open up the assistant: what the knowledge graph knows about your MT, which rule or model decided what to do, which tool ran, what evidence came back, and what actually changes your model.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Tutorial</th><th>You build and investigate</th><th>Time</th></tr></thead>
+  <tbody>
+    <tr><td><a href="00-tour/index.html">0 A wing, and the assistant that reads it</a></td><td>The finished wing in 3D, its knowledge graph, and your first chat turns taken apart.</td><td>45–60 min</td></tr>
+    <tr><td><a href="01-airfoil/index.html">1 An airfoil, and what the knowledge graph learns</a></td><td>Build a section from points and splines; find every line again as KG facts; discover a library method.</td><td>75 min</td></tr>
+    <tr><td><a href="02-planform/index.html">2 A planform, and one chat turn taken apart</a></td><td>Root, tip, sweep and taper; the LangGraph state, routing by wording, snapshots and history.</td><td>75–90 min</td></tr>
+    <tr><td><a href="03-solid-by-hand/index.html">3 Skin, caps and a solid, by hand</a></td><td>A configurable WingSkin component and a solid sewn by hand; what the KG knows and what only geometry can prove.</td><td>60–75 min</td></tr>
+    <tr><td><a href="04-assistant-builds/index.html">4 Let the assistant build it</a></td><td>One sentence instead of hand-written MT: a construction plan from KG facts, a verified preview, your approval.</td><td>60 min</td></tr>
+    <tr><td><a href="05-ribs-automation/index.html">5 Ribs: reuse and automation</a></td><td>The agent reads a pattern from the KG and writes the next ribs exactly as you would, and proves it.</td><td>75 min</td></tr>
+    <tr><td><a href="06-model-sizes/index.html">6 One request, three planners</a></td><td>Library tools, qwen3:8b, qwen3.8 and an external model on the same requests: who plans, who repairs, and what LOOM checks.</td><td>75–90 min</td></tr>
+  </tbody>
+</table></div>
+  <p>The <a href="reference/index.html">agent reference</a> walks through the real code, line by line, for students who want to see how each behaviour is implemented.</p>
+</section>
+<section id="proof">
+  <h2>What the assistant automates, and the proof</h2>
+
+  <p>Tutorials 4 and 5 replace hand-written MT with one sentence. Both work the same way: LangGraph routes the request by rule to the <em>Construction check</em>; the check reads facts from the knowledge graph (class contracts, instances, the exact bindings you wrote); plain code turns those facts into an MT draft; a preview compiles, evaluates and indexes it; you approve and save.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Manual task</th><th>By hand</th><th>With the assistant</th><th>Shown in</th></tr></thead>
+  <tbody>
+    <tr><td>Sew skin and caps into a solid</td><td>look up the solid class, its inputs, the four outputs; write a module and a list</td><td>one sentence, one preview, one click</td><td><a href="04-assistant-builds/index.html">4</a></td></tr>
+    <tr><td>Place two more ribs</td><td>18 lines of copied bindings and a list edit</td><td>one sentence, one preview, one click</td><td><a href="05-ribs-automation/index.html">5</a></td></tr>
+  </tbody>
+</table></div>
+<ul class="plain">
+  <li>The MT the assistant writes is <strong>byte-for-byte identical</strong> to the hand-written file; the solids have the same volumes.</li>
+  <li><strong>0 model calls</strong> with <em>Library tools</em> selected: both are decided by rules and computed from KG facts. A test checks that this choice never calls a model.</li>
+  <li>The new ribs are <code>-0.6 * halfSpan</code>, not a fixed length: the assistant continues your configuration logic, so the ribs follow the span.</li>
+  <li>Nothing is written before you approve; existing results are checked to be unchanged; stale or invalid proposals are refused.</li>
+  <li>The checks run as automated tests in the repository: <code>tests/test_wing_pattern.py</code> and <code>tests/test_wing_chat_composition.py</code>.</li>
+</ul>
+</section>
+<section id="map">
+  <h2>One MT file, two paths</h2>
+
+<figure class="wide"><img src="img/map.svg" alt="The MT file feeds a knowledge and decision path and a geometry path; below, the approval sequence from reply to save." loading="lazy"><figcaption>The map used in every tutorial. Geometry is built by the compiler and Open CASCADE and drawn by Three.js. The knowledge graph and the LangGraph agent only read; you approve and save every change.</figcaption></figure>
+</section>
+<section id="how">
+  <h2>How the tutorials work</h2>
+
+  <p>Every step has a marker: <span class="tag look">Look</span> explore, <span class="tag build">Build</span> write MT, <span class="tag ask">Ask chat</span> send something to the assistant, <span class="tag evidence">Evidence</span> read what the agent recorded, <span class="tag predict">Predict</span> decide first, <span class="tag break">Break it</span> make a mistake on purpose, <span class="tag check">Check</span> compare with a number or picture.</p>
+<ul class="plain">
+  <li><strong>Predict before you send.</strong> For each request, write down which tools you expect and how many model calls. Then open <strong>Agent activity</strong> and compare.</li>
+  <li><strong>Pop out the chat</strong> (the arrow next to Chat in the side panel) and keep it next to the 3D view or the MT source.</li>
+  <li><strong>One project.</strong> Tutorial 0 uses the supplied <code>WingTour</code>. From tutorial 1 you build in your own project, <code>WingTutorial</code>; each tutorial folder has a checkpoint of it.</li>
+</ul>
+</section>
+<section id="setup">
+  <h2>With or without a language model</h2>
+
+  <p>The <b class="ui">Ollama model</b> list at the top of Chat chooses who plans: <b class="ui">Library tools (no model)</b> (rules and knowledge-graph tools only) or a local model such as <code>qwen3:8b</code> or <code>qwen3.8</code>. Tutorials 0&#8211;5 are written for Library tools; tutorial 6 compares all three, plus an external model by copy and paste. The <a href="ollama/index.html">Ollama page</a> shows how to install models and why <code>qwen3.8</code> and <code>qwen3:8b</code> are very different despite their names. The tutorials mark where a model changes what you see:</p>
+<div class="model-box"><strong>If your chat shows a model name</strong><p>Boxes like this one describe the model case. The count in <strong>Agent activity · N model calls</strong> is the only reliable sign that a model was called.</p></div>
+</section>
+<section id="known">
+  <h2>Good to know</h2>
+<ul class="plain">
+  <li><strong>Class names must be unique across the whole library.</strong> Two classes with the same file name in different projects can be confused, and models elsewhere stop working. The classes in this series (<code>TourWing</code>, <code>AirfoilSection</code>, <code>WingPlanform</code>) exist nowhere else.</li>
+  <li><strong>Chat needs valid MT.</strong> While the text does not compile, the chat buttons are disabled: the agent never answers from an older version than the one on screen.</li>
+  <li><strong>Three stores, one model.</strong> Your MT files are the model. The KG (<code>output/knowledge</code>) is an index rebuilt from them. Chat history (<code>output/chat</code>) records conversations. Only Save changes the model.</li>
+  <li><strong>Delete projects inside LOOM</strong> (the ⋮ menu). A project folder deleted outside LOOM cannot be recreated under the same name.</li>
+  <li><strong>Teachers:</strong> <code>reference/check_reference.py</code> tells you whether the agent code has changed since the reference page was made.</li>
+</ul>
+</section>
+</main>
+</div>
+<!-- zoomable figures: click a picture to open it full screen; click again for full size, drag or scroll to pan, Esc to close -->
+<style>
+figure img { cursor: zoom-in; }
+.zoom { position: fixed; inset: 0; z-index: 1000; display: none; background: rgba(12, 18, 21, .94); }
+.zoom.open { display: block; }
+.zoom .stage { position: absolute; inset: 0; overflow: auto; display: grid; place-items: center; overscroll-behavior: contain; touch-action: pan-x pan-y pinch-zoom; }
+.zoom .stage img { display: block; max-width: calc(100vw - 32px); max-height: calc(100vh - 96px); width: auto; height: auto; border: 0; border-radius: 4px; background: #fff; cursor: zoom-in; user-select: none; -webkit-user-drag: none; }
+.zoom.full .stage { place-items: start; }
+.zoom.full .stage img { max-width: none; max-height: none; cursor: grab; margin: 16px; }
+.zoom.full.dragging .stage img { cursor: grabbing; }
+.zoom .bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: .8rem; align-items: center; padding: .6rem max(16px, env(safe-area-inset-left, 0px)) calc(.6rem + env(safe-area-inset-bottom, 0px)); background: rgba(12, 18, 21, .85); color: #e3ebee; font-family: var(--body); font-size: .86rem; line-height: 1.35; }
+.zoom .bar .cap { flex: 1; min-width: 0; }
+.zoom .bar code { background: rgba(255, 255, 255, .1); color: inherit; }
+.zoom button { font: inherit; color: #e3ebee; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .25); border-radius: 4px; padding: .3rem .7rem; cursor: pointer; white-space: nowrap; }
+.zoom button:hover, .zoom button:focus-visible { background: rgba(255, 255, 255, .2); }
+.zoom .close { background: rgba(12, 18, 21, .88); z-index: 1; position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); font-size: 1.1rem; line-height: 1; padding: .35rem .6rem; }
+@media (max-width: 520px) { .zoom .bar { flex-wrap: wrap; } }
+</style>
+<div class="zoom" role="dialog" aria-modal="true" aria-label="Enlarged figure" hidden>
+  <div class="stage"><img alt=""></div>
+  <button class="close" type="button" aria-label="Close">✕</button>
+  <div class="bar"><span class="cap"></span><button class="size" type="button">Full size</button></div>
+</div>
+<script>
+(() => {
+  const box = document.querySelector('.zoom'), stage = box.querySelector('.stage'), big = stage.querySelector('img');
+  const cap = box.querySelector('.cap'), sizeBtn = box.querySelector('.size'), closeBtn = box.querySelector('.close');
+  let opener = null, drag = null;
+  const setFull = (on, x, y) => {
+    const r = big.getBoundingClientRect(), fx = r.width ? (x - r.left) / r.width : .5, fy = r.height ? (y - r.top) / r.height : .5;
+    box.classList.toggle('full', on);
+    sizeBtn.textContent = on ? 'Fit to screen' : 'Full size';
+    if (on) requestAnimationFrame(() => {
+      stage.scrollLeft = big.offsetWidth * fx - stage.clientWidth / 2 + 16;
+      stage.scrollTop = big.offsetHeight * fy - stage.clientHeight / 2 + 16;
+    });
+  };
+  const open = img => {
+    opener = img;
+    big.src = img.currentSrc || img.src; big.alt = img.alt;
+    const fc = img.closest('figure')?.querySelector('figcaption');
+    cap.innerHTML = fc ? fc.innerHTML : img.alt;
+    box.hidden = false; box.classList.add('open'); setFull(false);
+    document.documentElement.style.overflow = 'hidden';
+    closeBtn.focus();
+  };
+  const close = () => {
+    box.classList.remove('open', 'full', 'dragging'); box.hidden = true;
+    document.documentElement.style.overflow = '';
+    if (opener) opener.focus();
+  };
+  document.querySelectorAll('figure img').forEach(img => {
+    img.tabIndex = 0; img.setAttribute('role', 'button');
+    img.setAttribute('aria-label', 'Enlarge: ' + (img.alt || 'figure'));
+    img.addEventListener('click', () => open(img));
+    img.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(img); } });
+  });
+  big.addEventListener('click', e => { if (!drag?.moved) setFull(!box.classList.contains('full'), e.clientX, e.clientY); });
+  sizeBtn.addEventListener('click', () => { const r = big.getBoundingClientRect(); setFull(!box.classList.contains('full'), r.left + r.width / 2, r.top + r.height / 2); });
+  closeBtn.addEventListener('click', close);
+  stage.addEventListener('click', e => { if (e.target === stage) close(); });
+  document.addEventListener('keydown', e => {
+    if (box.hidden) return;
+    if (e.key === 'Escape') close();
+    if (e.key === 'Tab') { const f = [closeBtn, sizeBtn]; const i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+  });
+  big.addEventListener('pointerdown', e => {
+    if (!box.classList.contains('full') || e.pointerType === 'touch') return;
+    drag = { x: e.clientX, y: e.clientY, l: stage.scrollLeft, t: stage.scrollTop, moved: false };
+    big.setPointerCapture(e.pointerId); box.classList.add('dragging');
+  });
+  big.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+    stage.scrollLeft = drag.l - dx; stage.scrollTop = drag.t - dy;
+  });
+  const endDrag = () => { box.classList.remove('dragging'); setTimeout(() => { drag = null; }, 0); };
+  big.addEventListener('pointerup', endDrag); big.addEventListener('pointercancel', endDrag);
+})();
+</script>
+
+</body>
+</html>

@@ -4,7 +4,7 @@ MT IndexSequence {
   }
   naturalLanguage { summary "Ordered integer indices from zero up to count, excluding count. A negative count is invalid."; }
   methodSignature {
-    value Integer count source configuration.count;
+    input Integer count source configuration.count;
     output List<Integer> values source algorithm.valuesOutput.value;
   }
   configuration {
@@ -16,8 +16,8 @@ MT IndexSequence {
     module Collections.Outputs.IntegerListOutput valuesOutput;
 
     countInput.value = inputs.count;
-    check greaterOrEqual(algorithm.countInput.value, 0);
-    let List<Integer> values = range(algorithm.countInput.value);
-    valuesOutput.value = algorithm.values;
+    check greaterOrEqual(countInput.value, 0);
+    let List<Integer> values = range(countInput.value);
+    valuesOutput.value = values;
   }
 }

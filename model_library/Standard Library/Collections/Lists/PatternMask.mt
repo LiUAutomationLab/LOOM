@@ -4,8 +4,8 @@ MT PatternMask {
   }
   naturalLanguage { summary "Repeat the caller-declared Boolean pattern to exactly count items; no implicit list matching."; }
   methodSignature {
-    value Integer count source configuration.count;
-    value List<Boolean> pattern source configuration.pattern;
+    input Integer count source configuration.count;
+    input List<Boolean> pattern source configuration.pattern;
     output List<Boolean> mask source algorithm.mask;
   }
   configuration {

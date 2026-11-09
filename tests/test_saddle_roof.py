@@ -90,7 +90,7 @@ class NativeCylinderTests(unittest.TestCase):
 
     def test_native_mt_contract_rejects_forged_units_or_ignored_argument_expressions(self):
         source = (LIBRARY / CYLINDER).read_text(encoding='utf8')
-        for bad in [source.replace('value Length radius', 'value Real radius'),
+        for bad in [source.replace('input Length radius', 'input Real radius'),
                     source.replace('radius = inputs.radius;', 'radius = inputs.radius * 2;')]:
             with self.assertRaises(ValueError):
                 parse_mt(LIBRARY / CYLINDER, LIBRARY, source=bad)

@@ -24,6 +24,19 @@ test('output keys include the producing instance and counts deduplicate geometry
     {id:'b',provenance:{producer_method_instance_id:'other',output_port:'beams'}}]};
   assert.deepEqual(previewOutputGroups(wire).map(g=>[g.key,g.count]),[['truss:beams',1],['other:beams',1]]);
 });
+test('MT visibility filters individual geometric results and reports persisted output state',()=>{
+  const wire={points:[{id:'p',visibility:false,provenance:provenance('points')}],
+    edges:[{id:'edge',visibility:false,provenance:provenance('edges')}],
+    curves:[{id:'curve',visibility:false,provenance:provenance('curves')}],
+    meshes:[{id:'wing',visibility:false,provenance:provenance('wing')},{id:'rib',visibility:true,provenance:provenance('rib')}]};
+  const data={points:new Map([['p',{}]]),segments:[{id:'edge'},{id:'curve'}],meshes:wire.meshes};
+  const filtered=filterPreviewOutputs(data,wire);
+  assert.equal(filtered.points.size,0);assert.equal(filtered.segments.length,0);assert.deepEqual(filtered.meshes.map(m=>m.id),['rib']);
+  assert.deepEqual(previewOutputGroups(wire).map(g=>[g.port,g.visible]),[['points',false],['edges',false],['curves',false],['wing',false],['rib',true]]);
+  // Reopening from source restores visibility with no local hidden-output state.
+  wire.meshes[0].visibility=true;
+  assert.deepEqual(filterPreviewOutputs(data,wire).meshes.map(m=>m.id),['wing','rib']);
+});
 test('source-backed preview requests exclude multi-megabyte derived geometry and recipe state',()=>{
   const payload=sourcePreviewPayload({sourcePath:'Model.mt',source:'MT Model {}',parameterValues:{runs:11},geometry:{mesh:'x'.repeat(3000000)},recipe:{derived:'x'.repeat(3000000)}});
   assert(JSON.stringify(payload).length<200);assert.equal(payload.source,'MT Model {}');

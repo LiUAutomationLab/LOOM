@@ -2,10 +2,10 @@ MT BilinearPatch {
   descriptor { usage Template; }
   naturalLanguage { summary "Explicit native geometry operation; modelling coordinates and sampling choices are supplied by MT."; }
   methodSignature {
-    value Point p00 source configuration.p00;
-    value Point p10 source configuration.p10;
-    value Point p01 source configuration.p01;
-    value Point p11 source configuration.p11;
+    input Point p00 source configuration.p00;
+    input Point p10 source configuration.p10;
+    input Point p01 source configuration.p01;
+    input Point p11 source configuration.p11;
     output Surface surface;
   }
   configuration {

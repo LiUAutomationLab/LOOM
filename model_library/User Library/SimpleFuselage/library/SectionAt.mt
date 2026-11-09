@@ -1,0 +1,37 @@
+MT SectionAt {
+  descriptor { usage Template; }
+  naturalLanguage { summary "The radius and centre height of the fuselage section at any station, read from SimpleFuselage's section lists. Between two neighbouring sections the ruled skin changes both linearly, so a straight-line interpolation is exact."; }
+  methodSignature {
+    input List<Length> positions source configuration.positions;
+    input List<Length> radii source configuration.radii;
+    input List<Length> heights source configuration.heights;
+    input Length station source configuration.station;
+    output Length radius source algorithm.radius;
+    output Length height source algorithm.height;
+  }
+  configuration {
+    parameter List<Length> positions required;
+    parameter List<Length> radii required;
+    parameter List<Length> heights required;
+    parameter Length station default 6 m;
+  }
+  algorithm {
+    let Integer last = count(inputs.positions) - 1;
+    check inputs.station >= inputs.positions[0];
+    check inputs.station <= inputs.positions[last];
+
+    // Which segment holds the station: count the inner sections before it.
+    let List<Integer> passed = [];
+    for each i in range(last - 1) {
+      if inputs.positions[i + 1] < inputs.station {
+        append i to passed;
+      }
+    }
+    let Integer segment = count(passed);
+
+    // How far along that segment, from 0 at its start to 1 at its end.
+    let Real fraction = (inputs.station - inputs.positions[segment]) / (inputs.positions[segment + 1] - inputs.positions[segment]);
+    let Length radius = inputs.radii[segment] + fraction * (inputs.radii[segment + 1] - inputs.radii[segment]);
+    let Length height = inputs.heights[segment] + fraction * (inputs.heights[segment + 1] - inputs.heights[segment]);
+  }
+}

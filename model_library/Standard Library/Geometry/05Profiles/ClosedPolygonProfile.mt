@@ -4,7 +4,7 @@ MT ClosedPolygonProfile {
   }
   naturalLanguage { summary "Close an ordered straight-edge polygon; native validation requires a simple planar boundary. Supply each vertex once."; }
   methodSignature {
-    value List<Point> points source configuration.points;
+    input List<Point> points source configuration.points;
     output ClosedProfile profile;
   }
   configuration { parameter List<Point> points required; }

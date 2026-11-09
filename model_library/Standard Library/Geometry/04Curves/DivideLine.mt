@@ -4,8 +4,8 @@ MT DivideLine {
   }
   naturalLanguage { summary "MT-authored equal parameter subdivision of a straight line, including both endpoints. This is not arbitrary-curve arc-length division."; }
   methodSignature {
-    value Line baseline source configuration.baseline;
-    value Integer divisions source configuration.divisions;
+    input Line baseline source configuration.baseline;
+    input Integer divisions source configuration.divisions;
     output List<Point> points source algorithm.points;
     output List<Real> parameters source algorithm.parameters;
   }
@@ -23,12 +23,12 @@ MT DivideLine {
     indices.count = inputs.divisions + 1;
 
     let List<Real> parameters = [];
-    for each index in algorithm.indices.values {
+    for each index in indices.values {
       let Real parameter = index / inputs.divisions;
       append parameter to parameters;
     }
     let List<Point> points = [];
-    for each parameter in algorithm.parameters {
+    for each parameter in parameters {
 
       module Geometry.Points.PointXYZ point;
 

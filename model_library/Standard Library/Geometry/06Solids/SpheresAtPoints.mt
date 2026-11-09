@@ -4,8 +4,8 @@ MT SpheresAtPoints {
   }
   naturalLanguage { summary "Actual native Sphere MT calls at ordered centers, with one explicitly shared physical radius."; }
   methodSignature {
-    value List<Point> centers source configuration.centers;
-    value Length radius source configuration.radius;
+    input List<Point> centers source configuration.centers;
+    input Length radius source configuration.radius;
     output List<Solid> solids source algorithm.solids;
   }
   configuration {

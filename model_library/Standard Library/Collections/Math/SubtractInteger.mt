@@ -3,8 +3,8 @@ MT SubtractInteger {
     version "0.8"; usage Template;
   }
   methodSignature {
-    value Integer left source configuration.left;
-    value Integer right source configuration.right;
+    input Integer left source configuration.left;
+    input Integer right source configuration.right;
     output Integer difference source algorithm.difference;
   }
   configuration {

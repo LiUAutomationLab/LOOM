@@ -43,21 +43,27 @@ def control_graph(definition,catalog):
             edge={'source':source['node'],'source_port':source['port'],'target':target['id'],'target_port':port}
             if edge not in self.edges:self.edges.append(edge)
 
-        def resolve(self,node,scope,state):
+        def resolve(self,node,scope,state,*,dependency=False):
             if node.get('kind')!='ref':return None
             path=node['path'];namespace=scope
             if path[0] in {'geometry','geometryObjects','collections','components','expressions','algorithm','inputs','configuration'}:
                 namespace='geometry' if path[0]=='geometryObjects' else path[0];path=path[1:]
             value=state.get((namespace,path[0]))
-            if value and len(path)==1 and 'node' in value:return value
-            if value and len(path)==2 and 'node' not in value:return value.get(path[1])
+            if not value:
+                return None
+            if 'node' in value:
+                return value if dependency or len(path)==1 else None
+            if len(path)==2 or (dependency and len(path)>2):
+                return value.get(path[1])
             return None
 
         def refs(self,node,scope,state):
             if isinstance(node,list):return [v for n in node for v in self.refs(n,scope,state)]
             if not isinstance(node,dict):return []
             if node.get('kind')=='ref':
-                value=self.resolve(node,scope,state)
+                # Field reads depend on the owning port but are expressions,
+                # so they must not become direct wires between unlike types.
+                value=self.resolve(node,scope,state,dependency=True)
                 return [value] if value else []
             return [v for child in node.values() for v in self.refs(child,scope,state)]
 
@@ -92,12 +98,16 @@ def control_graph(definition,catalog):
                 source_description='These ports are declared by output statements in methodSignature; this boundary is not an MT module instance.' if declared else
                     'This boundary shows existing local lists after the loop or branch updates them. It does not declare additional class outputs or instantiate an MT.')
             for name,value in values.items():
-                row['inputs'].append({'name':name,'type':value['type']});self.edge(value,row,name)
+                row['inputs'].append({'name':name,'type':value['type']})
+                if 'node' in value:self.edge(value,row,name)
 
         def region(self,key,statement,scope,state):
             loop=statement['kind']=='forEach'
             expr=statement['sequence'] if loop else statement['condition']
-            sequence_type=infer(expr,self.env(state))
+            try:
+                sequence_type=infer(expr,self.env(state))
+            except ValueError:
+                sequence_type='List<Unknown>' if loop else 'Boolean'
             row=self.add(key,'For each '+statement['variable'] if loop else 'If / else',
                          'Loop' if loop else 'Conditional',statement=statement,scope=scope,
                          expression=expression_source(expr),editable=True,
@@ -191,7 +201,7 @@ def control_graph(definition,catalog):
                                  editable=True,edit_target={'node_id':key,'field':'expression'})
                     self.dependencies(row,s['expression'],namespace,state)
                 elif kind=='module':
-                    called=method_class(catalog,s['class'],definition.get('type_parameters',[]));contract=called['method_signature']
+                    called=method_class(catalog,s['class'],definition.get('type_parameters',[]),allow_unbound=True);contract=called['method_signature']
                     row=self.add(key,name,'Module',[{'name':p['name'],'type':p['type']} for p in contract['outputs']],s,
                         scope=namespace,instance_symbol=name,class_name=s['class'],class_source_path=called['source_path'],
                         declarative_group=s.get('declarative_group'),
@@ -235,7 +245,7 @@ def control_graph(definition,catalog):
     for p in signature['outputs']:
         expr={'kind':'ref','path':[p.get('source_namespace','geometry'),*p['source'].split('.')]}
         value=graph.resolve(expr,'geometry',state)
-        if not value:raise ValueError('Missing source producer for '+p['name'])
+        if not value:value={'type':p['type'],'expression':p.get('source','')}
         exports[p['name']]=value
     graph.export('body:@outputs',exports,declared=True)
     result=graph.finish();result['execution_mode']=definition.get('execution_mode','Ordered')

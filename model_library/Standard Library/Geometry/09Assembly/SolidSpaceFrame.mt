@@ -2,11 +2,11 @@ MT SolidSpaceFrame {
   descriptor { usage Template; }
   naturalLanguage { summary "Reusable square-pyramidal axes and three independently exported groups of native flat-capped members. Connectivity is supplied by the SpaceFrameBetweenSurfaces MT."; }
   methodSignature {
-    value Surface upperSurface source configuration.upperSurface;
-    value Surface lowerSurface source configuration.lowerSurface;
-    value Integer uDivisions source configuration.uDivisions;
-    value Integer vDivisions source configuration.vDivisions;
-    value Length radius source configuration.radius;
+    input Surface upperSurface source configuration.upperSurface;
+    input Surface lowerSurface source configuration.lowerSurface;
+    input Integer uDivisions source configuration.uDivisions;
+    input Integer vDivisions source configuration.vDivisions;
+    input Length radius source configuration.radius;
     output List<Solid> upperMembers source algorithm.upper.solids;
     output List<Solid> lowerMembers source algorithm.lower.solids;
     output List<Solid> webMembers source algorithm.web.solids;

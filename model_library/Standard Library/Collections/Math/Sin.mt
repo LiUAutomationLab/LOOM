@@ -3,7 +3,7 @@ MT Sin {
     version "0.8"; usage Template;
   }
   methodSignature {
-    value Angle angle source configuration.angle;
+    input Angle angle source configuration.angle;
     output Real value source algorithm.value;
   }
   configuration {

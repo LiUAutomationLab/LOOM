@@ -7,6 +7,12 @@ PARTIAL = {'createSpline', 'createClosedProfile', 'circleProfile'}
 # Intrinsic argument routing is fixed by the selected primitive contract. Extra
 # modelling expressions belong on module inputs, not in an ignored backend block.
 INTRINSIC_ARGUMENTS = {
+    'clipSolidByPlane': {name:'inputs.'+name for name in ['solid','plane','keepPositive']},
+    'closedSurfaceSolid': {name:'inputs.'+name for name in ['surfaces','sewingTolerance']},
+    'planarSplineFace': {name:'inputs.'+name for name in ['boundaryCurves','reversed']},
+    'ruledSplineSurface': {name:'inputs.'+name for name in ['first','second']},
+    'arcCurve': {name:'inputs.'+name for name in ['centerPoint','plane','radius','startAngle','endAngle']},
+    'thickenSurface': {name:'inputs.'+name for name in ['surfaces','thickness','towardPoint']},
     'planarSurface': {'profile':'inputs.profile'},
     'bilinearSurface': {name:'inputs.'+name for name in ['p00','p10','p01','p11']},
     'surfacePointNormal': {name:'inputs.'+name for name in ['surface','u','v']},
@@ -58,6 +64,16 @@ def validate_intrinsic_arguments(operation, arguments, signature):
 
 
 def runtime_support(operation):
+    if operation == 'clipSolidByPlane':
+        return {'status':'backend_required','detail':'Open CASCADE exact solid / directed plane half-space intersection; exactly one connected positive-volume solid required'}
+    if operation in {'closedSurfaceSolid','planarSplineFace'}:
+        return {'status':'backend_required','detail':'Open CASCADE ordered planar spline caps / one connected sewn closed shell with valid positive volume; native face topology required'}
+    if operation == 'ruledSplineSurface':
+        return {'status':'backend_required','detail':'Open CASCADE ruled face between two native SplineCurves (cubic splines or circular arcs); open surface only'}
+    if operation == 'arcCurve':
+        return {'status':'backend_required','detail':'Open CASCADE exact circular arc about a centre in a plane, between two angles; same 0 deg rule as CircleProfile'}
+    if operation == 'thickenSurface':
+        return {'status':'backend_required','detail':'Open CASCADE offset with thickening of one connected sheet of native faces, towards a point; exactly one valid solid'}
     if operation in {'planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve'}:
         return {'status':'backend_required','detail':'Open CASCADE native polygon face / bilinear patch / normalized UV derivative sampling / ordered interpolation'}
     if operation in {'polyline','sphere','cylinder'}:
@@ -73,7 +89,7 @@ def runtime_support(operation):
     if operation in SUPPORTED:
         return {'status': 'supported', 'detail': 'Existing point/line/plane/value evaluator'}
     if operation in PARTIAL:
-        return {'status': 'partial', 'detail': {'createSpline': 'Two-endpoint Hermite preview only',
+        return {'status': 'partial', 'detail': {'createSpline': 'Native typed two-endpoint Hermite spline with tangent vectors/strengths; legacy recipe preview remains sampled. Multi-point/closed/plane modes unsupported',
             'createClosedProfile': 'Represented connected boundaries only; no planar face kernel',
             'circleProfile': 'Resolved analytic circle/preview; native wire construction at loft boundary'}[operation]}
     return {'status': 'definition_only', 'detail': 'No executable preview/kernel implementation'}

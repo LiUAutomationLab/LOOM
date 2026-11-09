@@ -4,8 +4,8 @@ MT DispatchPattern<T> {
   }
   naturalLanguage { summary "Explicit pattern expansion followed by strict Dispatch. Matching order and original indices are retained."; }
   methodSignature {
-    value List<T> items source configuration.items;
-    value List<Boolean> pattern source configuration.pattern;
+    input List<T> items source configuration.items;
+    input List<Boolean> pattern source configuration.pattern;
     output List<T> matched source algorithm.partitioned.matched;
     output List<T> unmatched source algorithm.partitioned.unmatched;
     output List<Integer> matchedIndices source algorithm.partitioned.matchedIndices;
@@ -22,10 +22,10 @@ MT DispatchPattern<T> {
     module Collections.Lists.Dispatch<T> partitioned;
 
     size.items = inputs.items;
-    expanded.count = algorithm.size.count;
+    expanded.count = size.count;
     expanded.pattern = inputs.pattern;
     partitioned.items = inputs.items;
-    partitioned.mask = algorithm.expanded.mask;
+    partitioned.mask = expanded.mask;
   }
 
 }

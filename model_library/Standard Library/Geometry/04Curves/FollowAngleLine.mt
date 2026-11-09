@@ -10,8 +10,8 @@ MT FollowAngleLine {
   methodSignature {
     input Point startPoint cardinality [1, 1];
     input Plane referencePlane cardinality [1, 1];
-    value Length length source configuration.length;
-    value Angle angle source configuration.angle;
+    input Length length source configuration.length;
+    input Angle angle source configuration.angle;
     output Line line;
   }
 

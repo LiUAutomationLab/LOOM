@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 from kg2_methods import compile_catalog, parse_mt
+from mt_body_graph import body_graph
 from mt_compute import ComputeRuntime, plain, wrap
 from mt_descriptor import parse_descriptor
 from mt_iteration import validate_iterations
@@ -37,6 +38,36 @@ class ComponentExpressionTests(unittest.TestCase):
 
     def definition(self,source):
         return parse_mt(LIBRARY/'User Library/WiringProof/WiringProof.mt',LIBRARY,source=source)['methods'][0]
+
+    def test_geometry_field_reads_retain_their_typed_source_dependencies(self):
+        definition = self.definition('''MT WiringProof {
+          descriptor { usage Template; }
+          methodSignature {
+            input Point origin source configuration.origin;
+            output Point result source algorithm.second.point;
+          }
+          configuration { parameter Point origin default {coordinates: [3 m, 0 m, 0 m]}; }
+          algorithm {
+            module Geometry.Points.PointXYZ first;
+            first.x = inputs.origin.coordinates[0];
+            module Geometry.Points.PointXYZ second;
+            second.x = first.point.coordinates[0];
+          }
+        }''')
+        graph = body_graph(definition, self.catalog)
+        nodes = {node['id']: node for node in graph['nodes']}
+        cases = [('first', 'body:@inputs', 'origin'), ('second', 'body:algorithm.first', 'point')]
+        for symbol, source, port in cases:
+            with self.subTest(symbol=symbol):
+                module = 'body:algorithm.' + symbol
+                expression = module + '/binding/x'
+                self.assertEqual(nodes[expression]['kind'], 'Expression')
+                self.assertEqual(nodes[expression]['inputs'][0]['type'], 'Point')
+                self.assertEqual(nodes[expression]['outputs'][0]['type'], 'Length')
+                self.assertIn({'source':source, 'source_port':port, 'target':expression,
+                               'target_port':'dependency1'}, graph['edges'])
+                self.assertIn({'source':expression, 'source_port':'value', 'target':module,
+                               'target_port':'x'}, graph['edges'])
 
     def test_declarations_bindings_and_formulas_are_one_typed_dependency_plan(self):
         source=proof('product.left = seed; product.right = if true then 3 else 4; let Integer seed = 7;')
@@ -82,7 +113,10 @@ class ComponentExpressionTests(unittest.TestCase):
         self.assertEqual([{'points':c['points'],'length':c['length']} for c in workspace['wireframe']['curves']],before['curves'])
         self.assertEqual(len(workspace['wireframe']['meshes']),17)
         for current,old in zip(workspace['wireframe']['meshes'],before['meshes']):
-            for key in ['center','radius','volume','bounds','closed']:self.assertEqual(current[key],old[key])
+            for key in ['center','radius','bounds','closed']:self.assertEqual(current[key],old[key])
+            # Native adaptive integration can differ from the captured fixed
+            # quadrature at machine precision without changing the geometry.
+            self.assertAlmostEqual(current['volume'],old['volume'],delta=1e-12)
         module=next(n for n in graph['nodes'] if n['label']=='topBeam')
         port=module['inputs'][0];span=workspace['source_map'][port['binding_source_id']]
         self.assertEqual(workspace['source'][span['start']:span['end']],'topBeam.points = upper.points;')
@@ -114,7 +148,10 @@ class ComponentExpressionTests(unittest.TestCase):
             self.assertEqual(reopened['source'],changed['source'])
             self.assertEqual(reopened['body_graph'],changed['body_graph'])
             self.assertEqual(reopened['wireframe'],changed['wireframe'])
-            with self.assertRaises(ValueError):edit_module(library,{'source_path':TRUSS,'source':reopened['source'],'scope':'algorithm','symbol':'topBeam','bindings':{}})
+            incomplete=edit_module(library,{'source_path':TRUSS,'source':reopened['source'],'scope':'algorithm','symbol':'topBeam','bindings':{}})
+            self.assertTrue(any('topBeam.points' in message for message in incomplete['incomplete_inputs']))
+            definition=next(m for m in incomplete['catalog']['methods'] if m['source_path']==TRUSS)
+            with self.assertRaises(ValueError):validate_iterations(definition,incomplete['catalog'])
 
     def test_editing_the_script_changes_nodes_geometry_and_not_the_saved_file(self):
         workspace=authored_workspace(LIBRARY,TRUSS)

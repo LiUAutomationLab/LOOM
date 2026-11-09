@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOOM wing 0: A wing, and the assistant that reads it</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: tutorial handout (LOOM SimpleFuselage). Narrow reading column, a sticky contents rail on wide screens, numbered steps, and "inside the class" panels that open up the MT behind each step. */
+:root {
+  --paper: #f6f8f8;
+  --sheet: #ffffff;
+  --ink: #1d2a30;
+  --muted: #5b6b72;
+  --rule: #d7e0e3;
+  --steel: #2a6f9e;
+  --member: #c9541f;
+  --member-soft: #fbeee7;
+  --inside: #eef4f6;
+  --code-bg: #f0f3f4;
+  --code-ink: #23343b;
+  --good: #217a52;
+  --display: "Archivo Narrow", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #12191c; --sheet: #182226; --ink: #e3ebee; --muted: #9aaab1; --rule: #2c3a40;
+    --steel: #7cb6dd; --member: #f08a5d; --member-soft: #2e211b; --inside: #1c2a30;
+    --code-bg: #0f1518; --code-ink: #d4e1e6; --good: #6fcf9f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #12191c; --sheet: #182226; --ink: #e3ebee; --muted: #9aaab1; --rule: #2c3a40;
+  --steel: #7cb6dd; --member: #f08a5d; --member-soft: #2e211b; --inside: #1c2a30;
+  --code-bg: #0f1518; --code-ink: #d4e1e6; --good: #6fcf9f; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--body);
+  font-size: 1rem; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 4rem;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 3rem; }
+@media (max-width: 960px) { .wrap { grid-template-columns: minmax(0, 1fr); gap: 0; } nav.toc { display: none; } }
+header.masthead { max-width: 1180px; margin: 0 auto; padding-block: 2.5rem 1.5rem; border-bottom: 2px solid var(--ink); margin-bottom: 2rem; }
+.eyebrow { font-family: var(--mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h1, h2, h3 { font-family: var(--display); line-height: 1.12; text-wrap: balance; letter-spacing: .005em; }
+h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); margin: .4rem 0 .6rem; font-weight: 700; }
+.lede { max-width: 68ch; font-size: 1.08rem; color: var(--ink); margin: 0; }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 1rem); align-self: start; font-size: .88rem; }
+nav.toc ol { list-style: none; padding: 0; margin: 0; display: grid; gap: .15rem; }
+nav.toc a { color: var(--muted); text-decoration: none; display: block; padding: .2rem 0 .2rem .7rem; border-left: 2px solid var(--rule); }
+nav.toc a:hover, nav.toc a:focus-visible { color: var(--ink); border-left-color: var(--member); outline: none; }
+nav.toc .grp { font-family: var(--mono); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: .9rem 0 .3rem; }
+main { min-width: 0; }
+main > section { max-width: 760px; }
+h2 { font-size: 2rem; margin: 3.2rem 0 .4rem; padding-top: .4rem; border-top: 1px solid var(--rule); }
+h2 .ex { font-family: var(--mono); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--member); display: block; margin-bottom: .3rem; font-weight: 500; }
+h3 { font-size: 1.3rem; margin: 0 0 .4rem; }
+p { margin: 0 0 .9rem; max-width: 68ch; }
+a { color: var(--steel); }
+code { overflow-wrap: anywhere; font-family: var(--mono); font-size: .88em; background: var(--code-bg); color: var(--code-ink); padding: .08em .3em; border-radius: 3px; }
+pre { font-family: var(--mono); font-size: .82rem; line-height: 1.5; background: var(--code-bg); color: var(--code-ink); padding: .9rem 1rem; border-radius: 6px; overflow-x: auto; margin: .4rem 0 1rem; border: 1px solid var(--rule); }
+pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
+pre .hl { background: var(--member-soft); display: inline-block; width: 100%; }
+figure { margin: .6rem 0 1.4rem; }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 4px; background: #fff; }
+figcaption { font-size: .86rem; color: var(--muted); margin-top: .45rem; max-width: 68ch; }
+figure.wide { max-width: none; }
+@media (min-width: 1200px) { figure.wide { margin-right: -120px; } }
+ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 1.2rem 0 0; display: grid; gap: 2.2rem; }
+ol.steps > li { counter-increment: step; display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: .9rem; }
+ol.steps > li::before { content: counter(step); font-family: var(--display); font-weight: 700; font-size: 1.7rem; color: var(--member); line-height: 1; padding-top: .15rem; text-align: right; font-variant-numeric: tabular-nums; }
+ol.steps > li > div { min-width: 0; }
+@media (max-width: 520px) { ol.steps > li { grid-template-columns: minmax(0, 1fr); gap: .2rem; } ol.steps > li::before { text-align: left; } }
+.inside { background: var(--inside); border: 1px solid var(--rule); border-radius: 6px; padding: 1rem 1.1rem .4rem; margin: 1rem 0 1.2rem; }
+.inside > .label { font-family: var(--mono); font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--steel); margin-bottom: .3rem; }
+.inside h4 { font-family: var(--display); font-size: 1.15rem; margin: 0 0 .5rem; }
+.keys { display: flex; flex-wrap: wrap; gap: .4rem; margin: .2rem 0 .9rem; }
+.key { font-family: var(--mono); font-size: .78rem; border: 1px solid var(--rule); background: var(--sheet); border-radius: 4px; padding: .1rem .45rem; }
+.tablewrap { overflow-x: auto; margin: .6rem 0 1.2rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-family: var(--mono); font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td code { white-space: nowrap; }
+.note { border-left: 3px solid var(--member); padding: .2rem 0 .2rem .9rem; margin: .8rem 0 1rem; color: var(--ink); max-width: 68ch; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+@media (max-width: 640px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+ul.plain { padding-left: 1.1rem; margin: 0 0 1rem; max-width: 68ch; }
+ul.plain li { margin-bottom: .3rem; }
+.counts { font-variant-numeric: tabular-nums; }
+details { margin: .4rem 0 .8rem; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); padding: .45rem .8rem; max-width: 68ch; }
+details > summary { cursor: pointer; font-weight: 500; color: var(--steel); }
+details[open] > summary { margin-bottom: .4rem; }
+details p { margin: 0 0 .4rem; }
+h3.exh { font-size: 1.45rem; margin: 2.4rem 0 .5rem; }
+h3.exh .exn { font-family: var(--mono); font-size: .76rem; letter-spacing: .08em; text-transform: uppercase; color: var(--member); display: block; margin-bottom: .2rem; font-weight: 500; }
+:focus-visible { outline: 2px solid var(--member); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+<style>
+.tag{font-family:var(--mono);font-size:.68rem;letter-spacing:.07em;text-transform:uppercase;padding:.12rem .45rem;border-radius:3px;margin-right:.45rem;vertical-align:.12em;font-weight:500}
+.tag.look{background:#e6f0f6;color:#2a6f9e}.tag.build{background:#e5f3eb;color:#1f6f49}.tag.predict{background:#fbeee7;color:#b4481a}
+.tag.break{background:#fde8e8;color:#a8261c}.tag.check{background:#efeaf7;color:#5d4290}.tag.save{background:#eef1f2;color:#40525a}
+.tag.ask{background:#e3f4f4;color:#1a6b6b}.tag.evidence{background:#fbf3dc;color:#7a5a06}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tag.look{background:#1d3442;color:#8cc3e6}:root:not([data-theme="light"]) .tag.build{background:#183327;color:#7fd3a8}:root:not([data-theme="light"]) .tag.predict{background:#3a2419;color:#f3a37c}:root:not([data-theme="light"]) .tag.break{background:#3b1d1b;color:#f19a92}:root:not([data-theme="light"]) .tag.check{background:#2a2338;color:#c3b2ea}:root:not([data-theme="light"]) .tag.save{background:#253035;color:#b7c6cc}:root:not([data-theme="light"]) .tag.ask{background:#163233;color:#86d2d2}:root:not([data-theme="light"]) .tag.evidence{background:#352b10;color:#e8c766}}
+b.ui{font-family:var(--body);font-weight:600;font-size:.9em;border:1px solid var(--rule);background:var(--sheet);border-radius:4px;padding:.02rem .38rem;white-space:nowrap}
+.warn{border-left:3px solid #b42318;padding:.2rem 0 .2rem .9rem;margin:.8rem 0 1rem;max-width:68ch}
+.lead-box{background:var(--inside);border:1px solid var(--rule);border-radius:6px;padding:.9rem 1.1rem;margin:0 0 1.2rem;max-width:68ch}
+.lead-box p{margin:.2rem 0}
+figure.narrow{max-width:560px}
+figure.chat{max-width:620px}
+details.geom > summary{color:var(--muted)}
+details.geom > summary::after{content:' · optional';font-weight:400}
+.model-box{border:1px solid var(--rule);border-left:4px solid #1a6b6b;border-radius:6px;padding:.6rem 1rem;margin:.8rem 0 1rem;max-width:68ch;background:var(--sheet)}
+.model-box > strong:first-child{display:block;font-family:var(--mono);font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:#1a6b6b;margin-bottom:.2rem}
+.prompt{font-family:var(--mono);font-size:.9rem;background:var(--code-bg);border:1px solid var(--rule);border-radius:6px;padding:.45rem .8rem;display:inline-block;margin:.2rem 0 .8rem}
+pre.ln code .n{color:var(--muted);user-select:none;display:inline-block;width:3.2em;text-align:right;margin-right:1em}
+.callouts{list-style:none;padding:0;margin:-.4rem 0 1.2rem;max-width:72ch}
+.callouts li{margin:.35rem 0;padding-left:4.2em;text-indent:-4.2em}
+.callouts .at{font-family:var(--mono);font-size:.78rem;color:var(--member);display:inline-block;width:3.6em;text-indent:0;margin-right:.6em}
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="eyebrow">LOOM wing series · tutorial 0</div>
+  <h1>A wing, and the assistant that reads it</h1>
+  <p class="lede">You open a finished wing, follow its MT text into the geometry and into the knowledge graph, and take your first chat turns apart: which rule fired, which tool ran, what evidence came back, and whether a language model was involved.</p>
+</header>
+
+<div class="wrap">
+<nav class="toc" aria-label="Contents">
+  <ol>
+    <li><a href="#intro">Before you start</a></li>
+    <li class="grp">Steps</li>
+    <li><a href="#wing">1 The wing</a></li>
+    <li><a href="#map">2 Two paths</a></li>
+    <li><a href="#kg">3 The knowledge graph</a></li>
+    <li><a href="#chat">4 Your first request</a></li>
+    <li><a href="#evidence">5 What the tool returned</a></li>
+    <li><a href="#route">6 Predict the route</a></li>
+    <li><a href="#draft">7 Which source?</a></li>
+    <li class="grp">After the tour</li>
+    <li><a href="#check">Check yourself</a></li>
+    <li><a href="#checkpoint">Files</a></li>
+    <li class="grp">Series</li>
+    <li><a href="#where">Where this fits</a></li>
+  </ol>
+</nav>
+
+<main>
+<section id="intro">
+  <h2 style="border-top:0;margin-top:0">Before you start</h2>
+
+  <div class="lead-box">
+    <p><strong>Time:</strong> 45–60 minutes.</p>
+    <p><strong>You start from:</strong> a working LOOM. In Windows Explorer, copy the folder <code>tutorials/loom-wing-agent/00-tour/checkpoint/WingTour</code> from your LOOM folder into <code>model_library/User Library/</code> of your LOOM folder, then refresh the browser. Nothing is built or saved in this tutorial.</p>
+  </div>
+  <p>In this tutorial you will:</p>
+<ul class="plain">
+  <li>open a finished wing and measure it;</li>
+  <li>see the two paths that start from one MT file: geometry and knowledge;</li>
+  <li>find the MT statements again as facts in the knowledge graph (KG);</li>
+  <li>send your first requests to the assistant and read, step by step, what the agent did;</li>
+  <li>predict which tools a request will use, and whether a language model is called.</li>
+</ul>
+  <p>Markers: <span class="tag look">Look</span> explore, <span class="tag build">Build</span> write MT, <span class="tag ask">Ask chat</span> send something to the assistant, <span class="tag evidence">Evidence</span> read what the agent recorded, <span class="tag predict">Predict</span> decide before LOOM shows you, <span class="tag break">Break it</span> make a mistake on purpose, <span class="tag check">Check</span> compare with a number or a picture.</p>
+</section>
+<section id="steps">
+  <h2><span class="ex">The tour</span>Steps</h2>
+<ol class="steps">
+<li id="wing"><div>
+  <h3><span class="tag look">Look</span>The wing</h3>
+
+  <p>Open <strong>User Library → WingTour → TourWing</strong> and click <b class="ui">3D</b>. This is the left half of a wing: an airfoil section at the root (y = 0) and a smaller one at the tip (y = −5 m), joined by a skin and closed at both ends. Choose <code>wing</code> under <strong>Object</strong> in the Inspector and scroll down to the measurements.</p>
+<figure class="wide"><img src="img/t0w_3d.png" alt="A swept, tapered half wing in the 3D view." loading="lazy"><figcaption>TourWing: span 10 m (so the half reaches 5 m), sweep 30°, root chord 3 m, tip chord 2 m.</figcaption></figure>
+<figure class="narrow"><img src="img/t0w_measure.png" alt="Valid sewn closed surface solid, 4 faces, 2420 triangles, area 26.8611 m², volume 2.534653 m³." loading="lazy"><figcaption>What the geometry kernel measured: 4 faces, 26.8611 m², 2.534653 m³.</figcaption></figure>
+  <p><span class="tag look">Look</span>In <b class="ui">Configure</b>, change sweep from 30° to 45° and watch the 3D view and the measurements update. Then undo (Ctrl+Z outside a text field).</p>
+
+</div></li>
+
+<li id="map"><div>
+  <h3>One MT file, two paths</h3>
+
+  <p>Everything you see in LOOM starts from the MT text of <code>TourWing.mt</code>. Two independent paths read it:</p>
+<figure class="wide"><img src="img/map_compile_index_mt.svg" alt="Diagram: the MT file feeds a knowledge and decision path (KG indexer, knowledge graph, LangGraph supervisor and skills, reply) and a geometry path (compiler, Open CASCADE, preview meshes, Three.js), with an approval sequence below." loading="lazy"><figcaption>The map of this series. Each tutorial highlights the part it explains. Here: the two paths.</figcaption></figure>
+<ul class="plain">
+  <li><strong>Geometry path.</strong> The compiler evaluates the statements; Open CASCADE builds exact curves, faces and solids; LOOM turns them into triangle meshes; Three.js draws the meshes. The 3D view only displays results.</li>
+  <li><strong>Knowledge path.</strong> An indexer reads the same text and stores <em>facts</em> about it in a knowledge graph: classes, instances, ports, bindings. The assistant answers from those facts. The KG supplies knowledge about the model; it never builds geometry.</li>
+  <li><strong>Approval.</strong> The assistant is read-only. When it proposes a change, you preview it, LOOM checks it, you apply it to the draft and you save. Tutorial 4 walks through that sequence.</li>
+</ul>
+</div></li>
+
+<li id="kg"><div>
+  <h3><span class="tag look">Look</span>The knowledge graph</h3>
+
+  <p>Click <b class="ui">Knowledge graph</b>. With <strong>Current MT</strong> selected you see this one file: a centre node for <code>TourWing</code> and its three sections, <strong>Configuration</strong> (6), <strong>Algorithm</strong> (12) and <strong>Method signature</strong> (9). Click the <strong>+</strong> on Algorithm.</p>
+<figure class="wide"><img src="img/t0w_kg_alg.png" alt="The KG view with the Algorithm section expanded and a panel listing groups Computation 1, ComputedValue 4, Module 7." loading="lazy"><figcaption>The algorithm holds 12 indexed instances: 7 modules, 4 computed values and 1 computation.</figcaption></figure>
+  <p><span class="tag check">Check</span>Open <b class="ui">MT source</b> and count the <code>module</code> lines in <code>algorithm</code>. Then count the <code>let</code> lines. Do they match the panel?</p>
+<details><summary>Show the answer</summary><p>7 modules (root, tip, upperSkin, lowerSkin, rootCap, tipCap, wingVolume) and 4 <code>let</code> values (halfSpan, tipSetback, sections, skin). The 6 configuration parameters and the 9 ports of the method signature (6 inputs, 3 outputs) are the other two sections.</p></details>
+  <p>Type <code>wingVolume</code> in <strong>Find an instance</strong>, pick it, and click <strong>Focus</strong>.</p>
+<figure class="wide"><img src="img/t0w_kg_wv.png" alt="The KG focused on wingVolume, connected to skin on its left and wing on its right; a panel names the method Geometry.Solids.ClosedSurfaceSolid." loading="lazy"><figcaption>One instance and its neighbours: the computed value <code>skin</code> flows in, the port <code>wing</code> flows out.</figcaption></figure>
+  <p><span class="tag predict">Predict</span>Which two MT lines does this picture stand for? Find them in the source.</p>
+<details><summary>Show the answer</summary><p><code>wingVolume.surfaces = skin;</code> (skin → wingVolume) and <code>output Solid wing source algorithm.wingVolume.solid;</code> (wingVolume → wing). Every edge in the KG comes from a line of MT.</p></details>
+</div></li>
+
+<li id="chat"><div>
+  <h3><span class="tag ask">Ask chat</span>Your first request</h3>
+
+  <p>Open the <b class="ui">Chat</b> panel (in the side panel, next to Inspector) and pop it out with its arrow, so it gets its own window next to the 3D view. If it shows an <b class="ui">Ollama model</b> list at the top, choose <b class="ui">Library tools (no model)</b>: tutorials 0&#8211;5 are written for that choice, and the boxes marked <em>model</em> tell you what changes with a model. Tutorial 6 compares the choices; the <a href="../ollama/index.html">Ollama page</a> explains how to install models. Click <b class="ui">Inspect model</b>, then open <strong>Agent activity</strong>.</p>
+<figure class="chat"><img src="img/t0w_inspect.png" alt="A chat answer: WingTour.TourWing contains 7 geometry objects and 60 indexed bindings, with Agent activity open showing three steps and 0 model calls." loading="lazy"><figcaption>One chat turn: supervisor → skills → supervisor, 0 model calls.</figcaption></figure>
+  <p>This is LangGraph, the framework the assistant runs on, executing a graph with two nodes:</p>
+<ul class="plain">
+  <li><strong>Supervisor · Programmed routing.</strong> The button is an explicit action, so a rule, not a model, decides what to do: request the tool <code>inspect_model</code>.</li>
+  <li><strong>Skills · Execute deterministic tools.</strong> The skills node runs that tool against the KG facts of your current file and records the result.</li>
+  <li><strong>Supervisor · Reply from tool evidence.</strong> Back in the supervisor, the evidence is there; the reply is written from it and the turn ends.</li>
+</ul>
+<div class="model-box"><strong>If your chat shows a model name</strong><p>With a model configured, the same button still routes deterministically to <code>inspect_model</code>, but the supervisor then calls the model once to write the reply from the evidence: expect <strong>1 model call</strong>. The model name in the header only tells you a model is <em>configured</em>; the count in Agent activity tells you whether it was <em>called</em>.</p></div>
+</div></li>
+
+<li id="evidence"><div>
+  <h3><span class="tag evidence">Evidence</span>What the tool returned</h3>
+
+  <p>Open <strong>Model objects and connections</strong> under the answer. This is the tool's observation, exactly as the supervisor received it.</p>
+<figure class="chat"><img src="img/t0w_evidence.png" alt="JSON evidence listing objects such as algorithm.lowerSkin, a Module of type Surface built by Geometry.Surfaces.RuledSplineSurface." loading="lazy"><figcaption>Evidence: each module with its kind, type and the class that constructs it.</figcaption></figure>
+  <p>Scroll to <code>connections</code>. Each entry is one binding: <code>from</code>, <code>to</code>, the <code>slot</code> (input) it fills, and a <code>kind</code>: <code>Assignment</code> (a line such as <code>root.chord = inputs.rootChord;</code>), <code>Dependency</code> (something the value depends on) or <code>OutputSource</code> (a port of the method signature).</p>
+  <p><span class="tag check">Check</span>Find the connection with <code>"slot": "reversed"</code> for <code>algorithm.tipCap</code>. Which value does it carry, and which MT line wrote it?</p>
+<details><summary>Show the answer</summary><p><code>[true, false]</code>, from <code>tipCap.reversed = [true, false];</code>.</p></details>
+  <p>The list says <code>"total_items": 60</code> and <code>"truncated": true</code>: the display and the export show at most 16 items of a list, and the tool itself sends at most 80 objects and 80 connections. Evidence is bounded; a missing item in a truncated list is not proof that it does not exist.</p>
+</div></li>
+
+<li id="route"><div>
+  <h3><span class="tag predict">Predict</span>Predict the route</h3>
+
+  <p>Before you send each request below, write down: which tools will run, and how many model calls. Then send it and open Agent activity.</p>
+<p><span class="prompt">Find methods producing Solid.</span></p>
+<figure class="chat"><img src="img/t0w_producers_card.png" alt="An answer: found 15 methods producing Solid, each with a support label; the card for Geometry.Solids.ClosedSurfaceSolid is open and shows inputs sewingTolerance: Length and surfaces: List&lt;Surface&gt;." loading="lazy"><figcaption>The method finder: every scoped class whose output type fits, with what it needs.</figcaption></figure>
+<p><span class="prompt">What does this wing consist of?</span></p>
+<figure class="chat"><img src="img/t0w_open.png" alt="An answer suggesting Inspect model, Find methods or Find similar groups, with Agent activity showing a single supervisor step and 0 model calls." loading="lazy"><figcaption>No tool ran: one supervisor step, then a reply.</figcaption></figure>
+<details><summary>Show the answers</summary><p><strong>Find methods producing Solid.</strong> The word <em>methods</em> routes to the method finder, and the type <code>Solid</code> is read from your sentence. The supervisor requests <code>inspect_model</code> and <code>find_producers</code> with <code>output_type: Solid</code>: two tools, 0 model calls. Among the 15 methods is <code>ClosedSurfaceSolid</code>, the one TourWing uses, and TourWing itself.</p>
+<p><strong>What does this wing consist of?</strong> No rule matches these words. Without a model there is nothing that could interpret them, so the supervisor replies at once: no tool, 0 model calls. With a model configured, the supervisor inspects the model first and then asks the model: 1 tool, 1 model call or more.</p></details>
+  <p>The labels next to each method come from LOOM's runtime: <strong>Supported</strong> (evaluated directly), <strong>Composite</strong> (an MT class built from other classes), <strong>BackendRequired</strong> (needs the Open CASCADE backend), <strong>Partial</strong> (some modes only), <strong>DefinitionOnly</strong> (declared, not executable yet). A method that produces the right type is a <em>candidate</em>, not a plan: the finder does not know whether your faces would close.</p>
+</div></li>
+
+<li id="draft"><div>
+  <h3><span class="tag evidence">Evidence</span>Which source did the agent read?</h3>
+
+  <p>In <b class="ui">Configure</b> set sweep to 45° again, and do not save. Click <b class="ui">Inspect model</b> and open <strong>Source snapshot</strong>.</p>
+<figure class="chat"><img src="img/t0w_draft.png" alt="Agent activity with Source snapshot open: project WingTour, file TourWing.mt, snapshot Unsaved draft, a source hash and a library hash." loading="lazy"><figcaption>The agent read your unsaved draft. Its source hash differs from the saved file.</figcaption></figure>
+  <p>Every turn is bound to one <em>snapshot</em>: the text you are looking at, saved or not, identified by its hash. Your earlier answers are now marked <em>Earlier source snapshot</em>: they describe a text that no longer exists. Undo the change until the badge says <code>MT SOURCE</code>.</p>
+</div></li>
+</ol>
+</section>
+<section id="check">
+  <h2>Check yourself</h2>
+<ul class="plain">
+  <li>Which part of LOOM builds the solid you measured, and which part only displays it?</li>
+  <li>What does the KG contain, and where does each of its edges come from?</li>
+  <li>Name the two LangGraph nodes and what each one did in your first turn.</li>
+  <li>Why did <em>What does this wing consist of?</em> run no tool without a model?</li>
+  <li>How do you know whether a language model was actually called in a turn?</li>
+</ul>
+</section>
+<section id="checkpoint">
+  <h2>Files</h2>
+<p>The tour model is in your LOOM folder at <code>tutorials/loom-wing-agent/00-tour/checkpoint/WingTour</code>; read it here: <a href="checkpoint/WingTour/TourWing.mt"><code>TourWing.mt</code></a>. Tutorials 1–2 build the same wing yourself, in the project <code>WingTutorial</code>.</p>
+</section>
+<section id="where">
+  <h2>Where this fits</h2>
+<p>This is tutorial 0 of the LOOM wing series. Next: <a href="../01-airfoil/index.html">An airfoil, and what the knowledge graph learns</a>. The annotated <a href="../reference/index.html">agent reference</a> explains the code behind every step. <a href="../index.html">Series overview</a>.</p>
+<ul class="plain">
+  <li><strong>0 A wing, and the assistant that reads it</strong> · The finished wing in 3D, its knowledge graph, and your first chat turns taken apart.</li>
+  <li><a href="../01-airfoil/index.html">1 An airfoil, and what the knowledge graph learns</a> · Build a section from points and splines; find every line again as KG facts; discover a library method.</li>
+  <li><a href="../02-planform/index.html">2 A planform, and one chat turn taken apart</a> · Root, tip, sweep and taper; the LangGraph state, routing by wording, snapshots and history.</li>
+  <li><a href="../03-solid-by-hand/index.html">3 Skin, caps and a solid, by hand</a> · A configurable WingSkin component and a solid sewn by hand; what the KG knows and what only geometry can prove.</li>
+  <li><a href="../04-assistant-builds/index.html">4 Let the assistant build it</a> · One sentence instead of hand-written MT: a construction plan from KG facts, a verified preview, your approval.</li>
+  <li><a href="../05-ribs-automation/index.html">5 Ribs: reuse and automation</a> · The agent reads a pattern from the KG and writes the next ribs exactly as you would, and proves it.</li>
+  <li><a href="../06-model-sizes/index.html">6 One request, three planners</a> · Library tools, qwen3:8b, qwen3.8 and an external model on the same requests: who plans, who repairs, and what LOOM checks.</li>
+</ul>
+</section>
+</main>
+</div>
+<!-- zoomable figures: click a picture to open it full screen; click again for full size, drag or scroll to pan, Esc to close -->
+<style>
+figure img { cursor: zoom-in; }
+.zoom { position: fixed; inset: 0; z-index: 1000; display: none; background: rgba(12, 18, 21, .94); }
+.zoom.open { display: block; }
+.zoom .stage { position: absolute; inset: 0; overflow: auto; display: grid; place-items: center; overscroll-behavior: contain; touch-action: pan-x pan-y pinch-zoom; }
+.zoom .stage img { display: block; max-width: calc(100vw - 32px); max-height: calc(100vh - 96px); width: auto; height: auto; border: 0; border-radius: 4px; background: #fff; cursor: zoom-in; user-select: none; -webkit-user-drag: none; }
+.zoom.full .stage { place-items: start; }
+.zoom.full .stage img { max-width: none; max-height: none; cursor: grab; margin: 16px; }
+.zoom.full.dragging .stage img { cursor: grabbing; }
+.zoom .bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: .8rem; align-items: center; padding: .6rem max(16px, env(safe-area-inset-left, 0px)) calc(.6rem + env(safe-area-inset-bottom, 0px)); background: rgba(12, 18, 21, .85); color: #e3ebee; font-family: var(--body); font-size: .86rem; line-height: 1.35; }
+.zoom .bar .cap { flex: 1; min-width: 0; }
+.zoom .bar code { background: rgba(255, 255, 255, .1); color: inherit; }
+.zoom button { font: inherit; color: #e3ebee; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .25); border-radius: 4px; padding: .3rem .7rem; cursor: pointer; white-space: nowrap; }
+.zoom button:hover, .zoom button:focus-visible { background: rgba(255, 255, 255, .2); }
+.zoom .close { background: rgba(12, 18, 21, .88); z-index: 1; position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); font-size: 1.1rem; line-height: 1; padding: .35rem .6rem; }
+@media (max-width: 520px) { .zoom .bar { flex-wrap: wrap; } }
+</style>
+<div class="zoom" role="dialog" aria-modal="true" aria-label="Enlarged figure" hidden>
+  <div class="stage"><img alt=""></div>
+  <button class="close" type="button" aria-label="Close">✕</button>
+  <div class="bar"><span class="cap"></span><button class="size" type="button">Full size</button></div>
+</div>
+<script>
+(() => {
+  const box = document.querySelector('.zoom'), stage = box.querySelector('.stage'), big = stage.querySelector('img');
+  const cap = box.querySelector('.cap'), sizeBtn = box.querySelector('.size'), closeBtn = box.querySelector('.close');
+  let opener = null, drag = null;
+  const setFull = (on, x, y) => {
+    const r = big.getBoundingClientRect(), fx = r.width ? (x - r.left) / r.width : .5, fy = r.height ? (y - r.top) / r.height : .5;
+    box.classList.toggle('full', on);
+    sizeBtn.textContent = on ? 'Fit to screen' : 'Full size';
+    if (on) requestAnimationFrame(() => {
+      stage.scrollLeft = big.offsetWidth * fx - stage.clientWidth / 2 + 16;
+      stage.scrollTop = big.offsetHeight * fy - stage.clientHeight / 2 + 16;
+    });
+  };
+  const open = img => {
+    opener = img;
+    big.src = img.currentSrc || img.src; big.alt = img.alt;
+    const fc = img.closest('figure')?.querySelector('figcaption');
+    cap.innerHTML = fc ? fc.innerHTML : img.alt;
+    box.hidden = false; box.classList.add('open'); setFull(false);
+    document.documentElement.style.overflow = 'hidden';
+    closeBtn.focus();
+  };
+  const close = () => {
+    box.classList.remove('open', 'full', 'dragging'); box.hidden = true;
+    document.documentElement.style.overflow = '';
+    if (opener) opener.focus();
+  };
+  document.querySelectorAll('figure img').forEach(img => {
+    img.tabIndex = 0; img.setAttribute('role', 'button');
+    img.setAttribute('aria-label', 'Enlarge: ' + (img.alt || 'figure'));
+    img.addEventListener('click', () => open(img));
+    img.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(img); } });
+  });
+  big.addEventListener('click', e => { if (!drag?.moved) setFull(!box.classList.contains('full'), e.clientX, e.clientY); });
+  sizeBtn.addEventListener('click', () => { const r = big.getBoundingClientRect(); setFull(!box.classList.contains('full'), r.left + r.width / 2, r.top + r.height / 2); });
+  closeBtn.addEventListener('click', close);
+  stage.addEventListener('click', e => { if (e.target === stage) close(); });
+  document.addEventListener('keydown', e => {
+    if (box.hidden) return;
+    if (e.key === 'Escape') close();
+    if (e.key === 'Tab') { const f = [closeBtn, sizeBtn]; const i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+  });
+  big.addEventListener('pointerdown', e => {
+    if (!box.classList.contains('full') || e.pointerType === 'touch') return;
+    drag = { x: e.clientX, y: e.clientY, l: stage.scrollLeft, t: stage.scrollTop, moved: false };
+    big.setPointerCapture(e.pointerId); box.classList.add('dragging');
+  });
+  big.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+    stage.scrollLeft = drag.l - dx; stage.scrollTop = drag.t - dy;
+  });
+  const endDrag = () => { box.classList.remove('dragging'); setTimeout(() => { drag = null; }, 0); };
+  big.addEventListener('pointerup', endDrag); big.addEventListener('pointercancel', endDrag);
+})();
+</script>
+
+</body>
+</html>

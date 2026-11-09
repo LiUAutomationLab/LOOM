@@ -6,7 +6,7 @@ spans survive lowering so graphical wiring edits change the authored expression.
 from mt_descriptor import DescriptorError
 
 BODY_SCOPES = ('geometry', 'collections', 'components', 'expressions', 'algorithm')
-RESERVED = {'inputs', 'configuration', 'geometryObjects', *BODY_SCOPES}
+RESERVED = {'inputs', 'outputs', 'configuration', 'geometryObjects', *BODY_SCOPES}
 
 
 def finish_components(result, *, qualify_references=True):

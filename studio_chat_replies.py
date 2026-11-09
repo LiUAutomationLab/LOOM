@@ -5,6 +5,30 @@ from pathlib import Path
 
 def _construction_reply(plan):
     """Explain a proposed method instance without claiming it was created."""
+    if plan.get('composition'):
+        composition = plan['composition']
+        return (f'I can compose {composition["producer_class"]} with {composition["consumer_class"]} '
+                'using their declared Surface ports. Choose a new instance or reuse an existing one, '
+                'review the input bindings and selected faces, then preview the MT changes below. '
+                'The preview checks compilation and a closed positive-volume native solid with a 3D mesh. '
+                'Nothing has been built or saved yet. Add a successful preview to the draft, then save it.')
+    if plan.get('repeat'):
+        repeat = plan['repeat']
+        names = ', '.join(item['alias'] for item in repeat['proposed'])
+        pattern = '; '.join(f'{port} steps {" → ".join(info["values"])} → {" → ".join(info["next"])}'
+                            for port, info in repeat['varying'].items()) or 'no input changes between the instances'
+        copied = len(repeat['copied'])
+        lists = ', '.join(c['name'] for c in repeat['collections'])
+        text = (f'The current file has {len(repeat["instances"])} {repeat["method"]} instances '
+                f'({", ".join(i["alias"] for i in repeat["instances"])}). From their indexed bindings: {pattern}. '
+                f'{copied} other inputs are the same and are copied. I propose {names}'
+                + ((f' and add {"them" if len(repeat["proposed"]) > 1 else "it"} to {lists}') if lists else ', not connected to any list')
+                + '. ')
+        if repeat['unresolved']:
+            text += ('These inputs differ in a way I cannot continue and are copied from the last instance; '
+                     f'review them: {", ".join(repeat["unresolved"])}. ')
+        return text + ('Review the bindings below and preview: the preview compiles and evaluates the draft and checks '
+                       'that the existing results are unchanged. Nothing has been built or saved yet.')
     methods = plan['methods']
     targets = plan['targets']
     if not methods:
@@ -189,6 +213,17 @@ def format_observations(observations):
             return (f'Your selection traces one incomplete {result["required_line_count"]}-edge boundary.'
                     f'{missing_text} Points at selected line endpoints are already accounted for. Review the '
                     'suggested members before choosing the loop.' + caution)
+    for item in reversed(observations):
+        if item['skill'] == 'propose_edit':
+            result = item['result']
+            if not result.get('verified'):
+                return ('The last proposed edit did not pass LOOM\'s check: ' + str(result.get('error')) +
+                        ' No MT file was changed.')
+            check = result['verification']
+            return (f"{result.get('explanation') or 'A proposed edit'} LOOM compiled, evaluated and indexed it: "
+                    f"{len(check['added'])} new, {len(check['changed'])} changed, {len(check['removed'])} removed and "
+                    f"{len(check['unchanged'])} unchanged results. Review it below and add it to the MT draft "
+                    'if it is what you want. Nothing has been saved.')
     for item in reversed(observations):
         if item['skill'] == 'clarify_geometry' and 'error' not in item['result']:
             return _clarification_reply(item['result'])

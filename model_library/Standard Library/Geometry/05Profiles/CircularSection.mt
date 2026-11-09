@@ -4,9 +4,9 @@ MT CircularSection {
   }
   naturalLanguage { summary "One section composed in MT from existing PointXYZ, PlaneThroughPointNormal and CircleProfile methods."; }
   methodSignature {
-    value Length position source configuration.position;
-    value Length radius source configuration.radius;
-    value Real nx source configuration.nx; value Real ny source configuration.ny; value Real nz source configuration.nz;
+    input Length position source configuration.position;
+    input Length radius source configuration.radius;
+    input Real nx source configuration.nx; input Real ny source configuration.ny; input Real nz source configuration.nz;
     output Profile profile source algorithm.circle.profile;
   }
   configuration {
@@ -25,12 +25,12 @@ MT CircularSection {
     center.x = inputs.position;
     center.y = 0 m;
     center.z = 0 m;
-    plane.point = algorithm.center.point;
+    plane.point = center.point;
     plane.nx = inputs.nx;
     plane.ny = inputs.ny;
     plane.nz = inputs.nz;
-    circle.centerPoint = algorithm.center.point;
-    circle.plane = algorithm.plane.plane;
+    circle.centerPoint = center.point;
+    circle.plane = plane.plane;
     circle.radius = inputs.radius;
   }
 }

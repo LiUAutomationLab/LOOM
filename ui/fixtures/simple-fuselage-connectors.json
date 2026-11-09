@@ -1,0 +1,1113 @@
+{
+  "nodes": [
+    {
+      "id": "body:@inputs",
+      "kind": "LanguageInputs",
+      "label": "Declared class inputs",
+      "scope": "geometry",
+      "source_span": [
+        398,
+        1123
+      ],
+      "boundary_kind": "class_inputs",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "length",
+          "type": "Length",
+          "expression": "inputs.length",
+          "declaration": "input Length length source configuration.length;",
+          "declaration_line": 5,
+          "declaration_source_id": "body:@inputs/port/length"
+        },
+        {
+          "name": "radius",
+          "type": "Length",
+          "expression": "inputs.radius",
+          "declaration": "input Length radius source configuration.radius;",
+          "declaration_line": 6,
+          "declaration_source_id": "body:@inputs/port/radius"
+        },
+        {
+          "name": "noseLength",
+          "type": "Length",
+          "expression": "inputs.noseLength",
+          "declaration": "input Length noseLength source configuration.noseLength;",
+          "declaration_line": 7,
+          "declaration_source_id": "body:@inputs/port/noseLength"
+        },
+        {
+          "name": "tailLength",
+          "type": "Length",
+          "expression": "inputs.tailLength",
+          "declaration": "input Length tailLength source configuration.tailLength;",
+          "declaration_line": 8,
+          "declaration_source_id": "body:@inputs/port/tailLength"
+        },
+        {
+          "name": "tailRadius",
+          "type": "Length",
+          "expression": "inputs.tailRadius",
+          "declaration": "input Length tailRadius source configuration.tailRadius;",
+          "declaration_line": 9,
+          "declaration_source_id": "body:@inputs/port/tailRadius"
+        },
+        {
+          "name": "tailUpsweep",
+          "type": "Length",
+          "expression": "inputs.tailUpsweep",
+          "declaration": "input Length tailUpsweep source configuration.tailUpsweep;",
+          "declaration_line": 10,
+          "declaration_source_id": "body:@inputs/port/tailUpsweep"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.check_0",
+      "kind": "Constraint",
+      "label": "Check",
+      "scope": "algorithm",
+      "source_span": [
+        1629,
+        1689
+      ],
+      "edit_target": {
+        "node_id": "body:algorithm.check_0",
+        "field": "expression"
+      },
+      "expression": "inputs.noseLength + inputs.tailLength < inputs.length",
+      "inputs": [
+        {
+          "name": "dependency1",
+          "label": "inputs.noseLength",
+          "type": "Length"
+        },
+        {
+          "name": "dependency2",
+          "label": "inputs.tailLength",
+          "type": "Length"
+        },
+        {
+          "name": "dependency3",
+          "label": "inputs.length",
+          "type": "Length"
+        }
+      ],
+      "outputs": []
+    },
+    {
+      "id": "body:algorithm.noseRadius",
+      "kind": "Expression",
+      "label": "noseRadius",
+      "scope": "algorithm",
+      "source_span": [
+        1694,
+        1739
+      ],
+      "edit_target": {
+        "node_id": "body:algorithm.noseRadius",
+        "field": "expression"
+      },
+      "expression": "0.25 * inputs.radius",
+      "inputs": [
+        {
+          "name": "dependency1",
+          "label": "inputs.radius",
+          "type": "Length"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "value",
+          "type": "Length",
+          "expression": "algorithm.noseRadius"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.positions",
+      "kind": "Expression",
+      "label": "positions",
+      "scope": "algorithm",
+      "source_span": [
+        1893,
+        1997
+      ],
+      "edit_target": {
+        "node_id": "body:algorithm.positions",
+        "field": "expression"
+      },
+      "expression": "[0 m, inputs.noseLength, inputs.length - inputs.tailLength, inputs.length]",
+      "inputs": [
+        {
+          "name": "dependency1",
+          "label": "inputs.noseLength",
+          "type": "Length"
+        },
+        {
+          "name": "dependency2",
+          "label": "inputs.length",
+          "type": "Length"
+        },
+        {
+          "name": "dependency3",
+          "label": "inputs.tailLength",
+          "type": "Length"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "value",
+          "type": "List<Length>",
+          "expression": "algorithm.positions"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.radii",
+      "kind": "Expression",
+      "label": "radii",
+      "scope": "algorithm",
+      "source_span": [
+        2002,
+        2089
+      ],
+      "edit_target": {
+        "node_id": "body:algorithm.radii",
+        "field": "expression"
+      },
+      "expression": "[noseRadius, inputs.radius, inputs.radius, inputs.tailRadius]",
+      "inputs": [
+        {
+          "name": "dependency1",
+          "label": "algorithm.noseRadius",
+          "type": "Length"
+        },
+        {
+          "name": "dependency2",
+          "label": "inputs.radius",
+          "type": "Length"
+        },
+        {
+          "name": "dependency3",
+          "label": "inputs.tailRadius",
+          "type": "Length"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "value",
+          "type": "List<Length>",
+          "expression": "algorithm.radii"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.heights",
+      "kind": "Expression",
+      "label": "heights",
+      "scope": "algorithm",
+      "source_span": [
+        2094,
+        2157
+      ],
+      "edit_target": {
+        "node_id": "body:algorithm.heights",
+        "field": "expression"
+      },
+      "expression": "[0 m, 0 m, 0 m, inputs.tailUpsweep]",
+      "inputs": [
+        {
+          "name": "dependency1",
+          "label": "inputs.tailUpsweep",
+          "type": "Length"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "value",
+          "type": "List<Length>",
+          "expression": "algorithm.heights"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.uppers",
+      "kind": "Expression",
+      "label": "uppers",
+      "scope": "algorithm",
+      "source_span": [
+        2426,
+        2460
+      ],
+      "edit_target": {
+        "node_id": "body:algorithm.uppers",
+        "field": "expression"
+      },
+      "expression": "[]",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "value",
+          "type": "List<SplineCurve>",
+          "expression": "algorithm.uppers"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.lowers",
+      "kind": "Expression",
+      "label": "lowers",
+      "scope": "algorithm",
+      "source_span": [
+        2465,
+        2499
+      ],
+      "edit_target": {
+        "node_id": "body:algorithm.lowers",
+        "field": "expression"
+      },
+      "expression": "[]",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "value",
+          "type": "List<SplineCurve>",
+          "expression": "algorithm.lowers"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.each_i",
+      "kind": "Loop",
+      "label": "For each i",
+      "scope": "algorithm",
+      "source_span": [
+        2504,
+        3292
+      ],
+      "edit_target": {
+        "node_id": "body:algorithm.each_i",
+        "field": "sequence"
+      },
+      "expression": "range(4)",
+      "inputs": [
+        {
+          "name": "sequence",
+          "type": "List<Integer>"
+        },
+        {
+          "name": "capture1",
+          "label": "algorithm.positions",
+          "type": "List<Length>"
+        },
+        {
+          "name": "capture2",
+          "label": "algorithm.heights",
+          "type": "List<Length>"
+        },
+        {
+          "name": "capture3",
+          "label": "algorithm.radii",
+          "type": "List<Length>"
+        },
+        {
+          "name": "capture4",
+          "label": "algorithm.uppers",
+          "type": "List<SplineCurve>"
+        },
+        {
+          "name": "capture5",
+          "label": "algorithm.lowers",
+          "type": "List<SplineCurve>"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "uppers",
+          "type": "List<SplineCurve>",
+          "expression": "algorithm.uppers"
+        },
+        {
+          "name": "lowers",
+          "type": "List<SplineCurve>",
+          "expression": "algorithm.lowers"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.each_i/control",
+      "kind": "Expression",
+      "label": "Ordered sequence",
+      "scope": "geometry",
+      "source_span": [
+        2504,
+        3292
+      ],
+      "edit_target": {
+        "node_id": "body:algorithm.each_i",
+        "field": "sequence"
+      },
+      "expression": "range(4)",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "value",
+          "type": "List<Integer>"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.skin",
+      "kind": "Expression",
+      "label": "skin",
+      "scope": "algorithm",
+      "source_span": [
+        3430,
+        3458
+      ],
+      "edit_target": {
+        "node_id": "body:algorithm.skin",
+        "field": "expression"
+      },
+      "expression": "[]",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "value",
+          "type": "List<Surface>",
+          "expression": "algorithm.skin"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.noseCap",
+      "kind": "Module",
+      "label": "noseCap",
+      "scope": "algorithm",
+      "instance_symbol": "noseCap",
+      "source_span": [
+        3952,
+        4002
+      ],
+      "source_node_id": "body:algorithm.noseCap",
+      "bindings": {
+        "boundaryCurves": "[uppers[0], lowers[0]]",
+        "reversed": "[false, true]"
+      },
+      "inputs": [
+        {
+          "type": "List<SplineCurve>",
+          "name": "boundaryCurves",
+          "source": "configuration.boundaryCurves",
+          "optional": false,
+          "shape": "list",
+          "element_type": "SplineCurve",
+          "ordered": true,
+          "matching": "strict",
+          "unit": null,
+          "binding_source_id": "body:algorithm.noseCap/port/boundaryCurves",
+          "binding_line": 87
+        },
+        {
+          "type": "List<Boolean>",
+          "name": "reversed",
+          "source": "configuration.reversed",
+          "optional": false,
+          "shape": "list",
+          "element_type": "Boolean",
+          "ordered": true,
+          "matching": "strict",
+          "unit": null,
+          "binding_source_id": "body:algorithm.noseCap/port/reversed",
+          "binding_line": 88
+        }
+      ],
+      "outputs": [
+        {
+          "name": "surface",
+          "type": "Surface",
+          "expression": "algorithm.noseCap.surface"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.noseCap/binding/boundaryCurves",
+      "kind": "Expression",
+      "label": "boundaryCurves expression",
+      "scope": "geometry",
+      "source_span": [
+        3952,
+        4002
+      ],
+      "edit_target": {
+        "node_id": "body:algorithm.noseCap",
+        "field": "binding",
+        "port": "boundaryCurves"
+      },
+      "expression": "[algorithm.uppers[0], algorithm.lowers[0]]",
+      "inputs": [
+        {
+          "name": "dependency1",
+          "label": "algorithm.uppers",
+          "type": "List<SplineCurve>"
+        },
+        {
+          "name": "dependency2",
+          "label": "algorithm.lowers",
+          "type": "List<SplineCurve>"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "value",
+          "type": "List<SplineCurve>"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.tailCap",
+      "kind": "Module",
+      "label": "tailCap",
+      "scope": "algorithm",
+      "instance_symbol": "tailCap",
+      "source_span": [
+        4098,
+        4148
+      ],
+      "source_node_id": "body:algorithm.tailCap",
+      "bindings": {
+        "boundaryCurves": "[uppers[3], lowers[3]]",
+        "reversed": "[true, false]"
+      },
+      "inputs": [
+        {
+          "type": "List<SplineCurve>",
+          "name": "boundaryCurves",
+          "source": "configuration.boundaryCurves",
+          "optional": false,
+          "shape": "list",
+          "element_type": "SplineCurve",
+          "ordered": true,
+          "matching": "strict",
+          "unit": null,
+          "binding_source_id": "body:algorithm.tailCap/port/boundaryCurves",
+          "binding_line": 90
+        },
+        {
+          "type": "List<Boolean>",
+          "name": "reversed",
+          "source": "configuration.reversed",
+          "optional": false,
+          "shape": "list",
+          "element_type": "Boolean",
+          "ordered": true,
+          "matching": "strict",
+          "unit": null,
+          "binding_source_id": "body:algorithm.tailCap/port/reversed",
+          "binding_line": 91
+        }
+      ],
+      "outputs": [
+        {
+          "name": "surface",
+          "type": "Surface",
+          "expression": "algorithm.tailCap.surface"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.tailCap/binding/boundaryCurves",
+      "kind": "Expression",
+      "label": "boundaryCurves expression",
+      "scope": "geometry",
+      "source_span": [
+        4098,
+        4148
+      ],
+      "edit_target": {
+        "node_id": "body:algorithm.tailCap",
+        "field": "binding",
+        "port": "boundaryCurves"
+      },
+      "expression": "[algorithm.uppers[3], algorithm.lowers[3]]",
+      "inputs": [
+        {
+          "name": "dependency1",
+          "label": "algorithm.uppers",
+          "type": "List<SplineCurve>"
+        },
+        {
+          "name": "dependency2",
+          "label": "algorithm.lowers",
+          "type": "List<SplineCurve>"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "value",
+          "type": "List<SplineCurve>"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.sections",
+      "kind": "Module",
+      "label": "sections",
+      "scope": "algorithm",
+      "instance_symbol": "sections",
+      "source_span": [
+        4400,
+        4455
+      ],
+      "source_node_id": "body:algorithm.sections",
+      "bindings": {
+        "rows": "[uppers, lowers]"
+      },
+      "inputs": [
+        {
+          "type": "List<List<SplineCurve>>",
+          "name": "rows",
+          "source": "configuration.rows",
+          "optional": false,
+          "shape": "list",
+          "element_type": "List<SplineCurve>",
+          "ordered": true,
+          "matching": "strict",
+          "unit": null,
+          "rank": 2,
+          "leaf_type": "SplineCurve",
+          "binding_source_id": "body:algorithm.sections/port/rows",
+          "binding_line": 99
+        }
+      ],
+      "outputs": [
+        {
+          "name": "items",
+          "type": "List<SplineCurve>",
+          "expression": "algorithm.sections.items"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.sections/binding/rows",
+      "kind": "Expression",
+      "label": "rows expression",
+      "scope": "geometry",
+      "source_span": [
+        4400,
+        4455
+      ],
+      "edit_target": {
+        "node_id": "body:algorithm.sections",
+        "field": "binding",
+        "port": "rows"
+      },
+      "expression": "[algorithm.uppers, algorithm.lowers]",
+      "inputs": [
+        {
+          "name": "dependency1",
+          "label": "algorithm.uppers",
+          "type": "List<SplineCurve>"
+        },
+        {
+          "name": "dependency2",
+          "label": "algorithm.lowers",
+          "type": "List<SplineCurve>"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "value",
+          "type": "List<List<SplineCurve>>"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.each_i_2",
+      "kind": "Loop",
+      "label": "For each i",
+      "scope": "algorithm",
+      "source_span": [
+        3463,
+        3809
+      ],
+      "edit_target": {
+        "node_id": "body:algorithm.each_i_2",
+        "field": "sequence"
+      },
+      "expression": "range(3)",
+      "inputs": [
+        {
+          "name": "sequence",
+          "type": "List<Integer>"
+        },
+        {
+          "name": "capture1",
+          "label": "algorithm.uppers",
+          "type": "List<SplineCurve>"
+        },
+        {
+          "name": "capture2",
+          "label": "algorithm.lowers",
+          "type": "List<SplineCurve>"
+        },
+        {
+          "name": "capture3",
+          "label": "algorithm.skin",
+          "type": "List<Surface>"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "skin",
+          "type": "List<Surface>",
+          "expression": "algorithm.skin"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.each_i_2/control",
+      "kind": "Expression",
+      "label": "Ordered sequence",
+      "scope": "geometry",
+      "source_span": [
+        3463,
+        3809
+      ],
+      "edit_target": {
+        "node_id": "body:algorithm.each_i_2",
+        "field": "sequence"
+      },
+      "expression": "range(3)",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "value",
+          "type": "List<Integer>"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.append_12",
+      "kind": "Append",
+      "label": "Append to skin",
+      "scope": "algorithm",
+      "source_span": [
+        4244,
+        4275
+      ],
+      "edit_target": {
+        "node_id": "body:algorithm.append_12",
+        "field": "expression"
+      },
+      "expression": "noseCap.surface",
+      "inputs": [
+        {
+          "name": "previous",
+          "type": "List<Surface>"
+        },
+        {
+          "name": "item",
+          "type": "Surface"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "list",
+          "type": "List<Surface>",
+          "expression": "algorithm.skin"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.append_13",
+      "kind": "Append",
+      "label": "Append to skin",
+      "scope": "algorithm",
+      "source_span": [
+        4280,
+        4311
+      ],
+      "edit_target": {
+        "node_id": "body:algorithm.append_13",
+        "field": "expression"
+      },
+      "expression": "tailCap.surface",
+      "inputs": [
+        {
+          "name": "previous",
+          "type": "List<Surface>"
+        },
+        {
+          "name": "item",
+          "type": "Surface"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "list",
+          "type": "List<Surface>",
+          "expression": "algorithm.skin"
+        }
+      ]
+    },
+    {
+      "id": "body:algorithm.volume",
+      "kind": "Module",
+      "label": "volume",
+      "scope": "algorithm",
+      "instance_symbol": "volume",
+      "source_span": [
+        4317,
+        4366
+      ],
+      "source_node_id": "body:algorithm.volume",
+      "bindings": {
+        "surfaces": "skin"
+      },
+      "inputs": [
+        {
+          "type": "List<Surface>",
+          "name": "surfaces",
+          "source": "configuration.surfaces",
+          "optional": false,
+          "shape": "list",
+          "element_type": "Surface",
+          "ordered": true,
+          "matching": "strict",
+          "unit": null,
+          "binding_source_id": "body:algorithm.volume/port/surfaces",
+          "binding_line": 96
+        },
+        {
+          "type": "Length",
+          "name": "sewingTolerance",
+          "source": "configuration.sewingTolerance",
+          "optional": false,
+          "shape": "item",
+          "element_type": "Length",
+          "matching": "strict",
+          "unit": "m"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "solid",
+          "type": "Solid",
+          "expression": "algorithm.volume.solid"
+        }
+      ]
+    },
+    {
+      "id": "body:@outputs",
+      "kind": "LanguageOutputs",
+      "label": "Declared class outputs",
+      "scope": "geometry",
+      "source_span": [
+        398,
+        1123
+      ],
+      "boundary_kind": "class_outputs",
+      "inputs": [
+        {
+          "name": "solid",
+          "type": "Solid",
+          "declaration": "output Solid solid source algorithm.volume.solid;",
+          "declaration_line": 11,
+          "declaration_source_id": "body:@outputs/port/solid",
+          "source_ref": "algorithm.volume.solid"
+        },
+        {
+          "name": "skin",
+          "type": "List<Surface>",
+          "declaration": "output List<Surface> skin source algorithm.skin;",
+          "declaration_line": 12,
+          "declaration_source_id": "body:@outputs/port/skin",
+          "source_ref": "algorithm.skin"
+        },
+        {
+          "name": "sections",
+          "type": "List<SplineCurve>",
+          "declaration": "output List<SplineCurve> sections source algorithm.sections.items;",
+          "declaration_line": 13,
+          "declaration_source_id": "body:@outputs/port/sections",
+          "source_ref": "algorithm.sections.items"
+        },
+        {
+          "name": "positions",
+          "type": "List<Length>",
+          "declaration": "output List<Length> positions source algorithm.positions;",
+          "declaration_line": 14,
+          "declaration_source_id": "body:@outputs/port/positions",
+          "source_ref": "algorithm.positions"
+        },
+        {
+          "name": "radii",
+          "type": "List<Length>",
+          "declaration": "output List<Length> radii source algorithm.radii;",
+          "declaration_line": 15,
+          "declaration_source_id": "body:@outputs/port/radii",
+          "source_ref": "algorithm.radii"
+        },
+        {
+          "name": "heights",
+          "type": "List<Length>",
+          "declaration": "output List<Length> heights source algorithm.heights;",
+          "declaration_line": 16,
+          "declaration_source_id": "body:@outputs/port/heights",
+          "source_ref": "algorithm.heights"
+        }
+      ],
+      "outputs": []
+    }
+  ],
+  "edges": [
+    {
+      "source": "body:@inputs",
+      "source_port": "noseLength",
+      "target": "body:algorithm.check_0",
+      "target_port": "dependency1"
+    },
+    {
+      "source": "body:@inputs",
+      "source_port": "tailLength",
+      "target": "body:algorithm.check_0",
+      "target_port": "dependency2"
+    },
+    {
+      "source": "body:@inputs",
+      "source_port": "length",
+      "target": "body:algorithm.check_0",
+      "target_port": "dependency3"
+    },
+    {
+      "source": "body:@inputs",
+      "source_port": "radius",
+      "target": "body:algorithm.noseRadius",
+      "target_port": "dependency1"
+    },
+    {
+      "source": "body:@inputs",
+      "source_port": "noseLength",
+      "target": "body:algorithm.positions",
+      "target_port": "dependency1"
+    },
+    {
+      "source": "body:@inputs",
+      "source_port": "length",
+      "target": "body:algorithm.positions",
+      "target_port": "dependency2"
+    },
+    {
+      "source": "body:@inputs",
+      "source_port": "tailLength",
+      "target": "body:algorithm.positions",
+      "target_port": "dependency3"
+    },
+    {
+      "source": "body:algorithm.noseRadius",
+      "source_port": "value",
+      "target": "body:algorithm.radii",
+      "target_port": "dependency1"
+    },
+    {
+      "source": "body:@inputs",
+      "source_port": "radius",
+      "target": "body:algorithm.radii",
+      "target_port": "dependency2"
+    },
+    {
+      "source": "body:@inputs",
+      "source_port": "tailRadius",
+      "target": "body:algorithm.radii",
+      "target_port": "dependency3"
+    },
+    {
+      "source": "body:@inputs",
+      "source_port": "tailUpsweep",
+      "target": "body:algorithm.heights",
+      "target_port": "dependency1"
+    },
+    {
+      "source": "body:algorithm.each_i/control",
+      "source_port": "value",
+      "target": "body:algorithm.each_i",
+      "target_port": "sequence"
+    },
+    {
+      "source": "body:algorithm.positions",
+      "source_port": "value",
+      "target": "body:algorithm.each_i",
+      "target_port": "capture1"
+    },
+    {
+      "source": "body:algorithm.heights",
+      "source_port": "value",
+      "target": "body:algorithm.each_i",
+      "target_port": "capture2"
+    },
+    {
+      "source": "body:algorithm.radii",
+      "source_port": "value",
+      "target": "body:algorithm.each_i",
+      "target_port": "capture3"
+    },
+    {
+      "source": "body:algorithm.uppers",
+      "source_port": "value",
+      "target": "body:algorithm.each_i",
+      "target_port": "capture4"
+    },
+    {
+      "source": "body:algorithm.lowers",
+      "source_port": "value",
+      "target": "body:algorithm.each_i",
+      "target_port": "capture5"
+    },
+    {
+      "source": "body:algorithm.each_i",
+      "source_port": "uppers",
+      "target": "body:algorithm.noseCap/binding/boundaryCurves",
+      "target_port": "dependency1"
+    },
+    {
+      "source": "body:algorithm.each_i",
+      "source_port": "lowers",
+      "target": "body:algorithm.noseCap/binding/boundaryCurves",
+      "target_port": "dependency2"
+    },
+    {
+      "source": "body:algorithm.noseCap/binding/boundaryCurves",
+      "source_port": "value",
+      "target": "body:algorithm.noseCap",
+      "target_port": "boundaryCurves"
+    },
+    {
+      "source": "body:algorithm.each_i",
+      "source_port": "uppers",
+      "target": "body:algorithm.tailCap/binding/boundaryCurves",
+      "target_port": "dependency1"
+    },
+    {
+      "source": "body:algorithm.each_i",
+      "source_port": "lowers",
+      "target": "body:algorithm.tailCap/binding/boundaryCurves",
+      "target_port": "dependency2"
+    },
+    {
+      "source": "body:algorithm.tailCap/binding/boundaryCurves",
+      "source_port": "value",
+      "target": "body:algorithm.tailCap",
+      "target_port": "boundaryCurves"
+    },
+    {
+      "source": "body:algorithm.each_i",
+      "source_port": "uppers",
+      "target": "body:algorithm.sections/binding/rows",
+      "target_port": "dependency1"
+    },
+    {
+      "source": "body:algorithm.each_i",
+      "source_port": "lowers",
+      "target": "body:algorithm.sections/binding/rows",
+      "target_port": "dependency2"
+    },
+    {
+      "source": "body:algorithm.sections/binding/rows",
+      "source_port": "value",
+      "target": "body:algorithm.sections",
+      "target_port": "rows"
+    },
+    {
+      "source": "body:algorithm.each_i_2/control",
+      "source_port": "value",
+      "target": "body:algorithm.each_i_2",
+      "target_port": "sequence"
+    },
+    {
+      "source": "body:algorithm.each_i",
+      "source_port": "uppers",
+      "target": "body:algorithm.each_i_2",
+      "target_port": "capture1"
+    },
+    {
+      "source": "body:algorithm.each_i",
+      "source_port": "lowers",
+      "target": "body:algorithm.each_i_2",
+      "target_port": "capture2"
+    },
+    {
+      "source": "body:algorithm.skin",
+      "source_port": "value",
+      "target": "body:algorithm.each_i_2",
+      "target_port": "capture3"
+    },
+    {
+      "source": "body:algorithm.each_i_2",
+      "source_port": "skin",
+      "target": "body:algorithm.append_12",
+      "target_port": "previous"
+    },
+    {
+      "source": "body:algorithm.noseCap",
+      "source_port": "surface",
+      "target": "body:algorithm.append_12",
+      "target_port": "item"
+    },
+    {
+      "source": "body:algorithm.append_12",
+      "source_port": "list",
+      "target": "body:algorithm.append_13",
+      "target_port": "previous"
+    },
+    {
+      "source": "body:algorithm.tailCap",
+      "source_port": "surface",
+      "target": "body:algorithm.append_13",
+      "target_port": "item"
+    },
+    {
+      "source": "body:algorithm.append_13",
+      "source_port": "list",
+      "target": "body:algorithm.volume",
+      "target_port": "surfaces"
+    },
+    {
+      "source": "body:algorithm.volume",
+      "source_port": "solid",
+      "target": "body:@outputs",
+      "target_port": "solid"
+    },
+    {
+      "source": "body:algorithm.append_13",
+      "source_port": "list",
+      "target": "body:@outputs",
+      "target_port": "skin"
+    },
+    {
+      "source": "body:algorithm.sections",
+      "source_port": "items",
+      "target": "body:@outputs",
+      "target_port": "sections"
+    },
+    {
+      "source": "body:algorithm.positions",
+      "source_port": "value",
+      "target": "body:@outputs",
+      "target_port": "positions"
+    },
+    {
+      "source": "body:algorithm.radii",
+      "source_port": "value",
+      "target": "body:@outputs",
+      "target_port": "radii"
+    },
+    {
+      "source": "body:algorithm.heights",
+      "source_port": "value",
+      "target": "body:@outputs",
+      "target_port": "heights"
+    }
+  ]
+}

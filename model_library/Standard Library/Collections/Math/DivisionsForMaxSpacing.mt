@@ -2,9 +2,9 @@ MT DivisionsForMaxSpacing {
   descriptor { version "0.1"; usage Template; }
   naturalLanguage { summary "Smallest number of equal divisions of a length whose spacing does not exceed a maximum: the ceiling of length / maxSpacing, at least one."; }
   methodSignature {
-    value Length length source configuration.length;
-    value Length maxSpacing source configuration.maxSpacing;
-    value Integer maxDivisions source configuration.maxDivisions;
+    input Length length source configuration.length;
+    input Length maxSpacing source configuration.maxSpacing;
+    input Integer maxDivisions source configuration.maxDivisions;
     output Integer divisions source algorithm.divisions;
     output Length spacing source algorithm.spacing;
   }
