@@ -122,11 +122,18 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
             raise ValueError('Rename classes with a new library path; do not change their identity in place')
         document['source'] = source_override
         document['entry'] = {**document['entry'], **{key: record[key] for key in ('name', 'summary', 'parameters', 'method_signature')}}
+        document['entry'].pop('class_features', None)
+        if record.get('class_features'):
+            document['entry']['class_features'] = record['class_features']
     entry, source = (document['entry'], document['source'])
     catalog = compile_catalog(root, source_overrides={relative: source_override} if source_override is not None else None,
                               allowed_paths=allowed_paths)
     catalog['catalog_revision_id'] = int(catalog_revision_id or 0)
-    parameters = _parameters(entry, source)
+    template = next((item for item in catalog['templates'] if item['source_path'] == relative), {})
+    if entry.get('class_features') and not template:
+        raise ValueError(next((problem for problem in catalog['problems'] if problem.startswith(relative + ':')),
+                              'MT class dependencies are unavailable in this scope'))
+    parameters = _parameters(entry, template.get('effective_source', source))
     for parameter in parameters:
         if parameter['type'] in {'Length', 'Angle', 'Real', 'Ratio', 'Integer'}:
             expression = parameter['default']
@@ -229,6 +236,9 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
     if method and method.get('mt_body') is not None and not method.get('composite'):
         from mt_body_graph import body_graph
         model['body_graph'] = body_graph(method, catalog)
+        features = method.get('class_features', {})
+        if features.get('base') or features.get('redeclarations'):
+            model['body_graph']['source_only'] = True
         from mt_iteration import validate_iterations
         incomplete=[]
         try:
@@ -244,6 +254,11 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
             'execution_sections':['declarations','components','expressions']},catalog)
     from studio_configuration import configuration_parameters
     model['configuration_parameters'] = configuration_parameters(source,method,catalog)
+    if entry.get('class_features', {}).get('base'):
+        authored_parameters = {row['name'] for row in model['configuration_parameters']}
+        for parameter in model['geometry']['parameters']:
+            if parameter['source_symbol'] not in authored_parameters:
+                parameter['editable'] = False
     if method and model.get('body_graph'):
         from studio_parameter_controls import input_controls
         controls=input_controls(method,catalog,model['configuration_parameters'])

@@ -42,7 +42,7 @@ def reference_paths(text):
 
 class Extractor:
     def __init__(self, source, record):
-        self.source, self.record = source, record
+        self.source, self.record = record.get('effective_source', source), record
         self.elements, self.bindings, self.diagnostics = {}, [], []
         self.add('@class', 'ClassRoot', parent=None, display_name=record['name'])
 
@@ -170,6 +170,13 @@ class Extractor:
                          construction_name=typ if kind == 'module' else None, source_text=raw)
                 if tail.startswith('{'): self.walk(tail[1:tail.rfind('}')], symbol, section)
                 continue
+            if section == 'contract' and self.elements[parent]['mt_type'] == 'Method':
+                match = re.fullmatch(r'(input|output)\s+([\w<>,\s]+)\s+(\w+)', text)
+                if match:
+                    direction, kind, name = match.groups()
+                    self.add(f'{parent}.{direction}.{name}', 'InterfaceField', parent, display_name=name,
+                             direction=direction.title(), mt_type=re.sub(r'\s+', '', kind), source_text=raw)
+                    continue
             architecture = re.match(r'(product|component|function)\s+(\w+)\s*\{(.*)\}', text, re.S)
             if architecture:
                 kind, name, inner = architecture.groups()
@@ -353,6 +360,26 @@ class Extractor:
             for port,field in signature.get('object_mapping', {}).items():
                 self.bind('methodSignature.'+port,'objectProperty',
                           'geometry.output.'+signature['output']['name']+'.'+field,'ObjectMapping')
+        if features := self.record.get('class_features'):
+            for row in self.elements.values():
+                if row['section'] in {'algorithm', 'configuration', 'methodSignature'}:
+                    row['origin'] = 'EffectiveClass'
+            if base := features['base']:
+                symbol = self.add('inheritance.base', 'BaseClass', display_name=base, construction_name=base)
+                self.bind('@class', 'base', symbol, 'Extends')
+            for name, slot in features['slots'].items():
+                candidates = [row['symbol_path'] for row in self.elements.values()
+                              if row['kind'] == 'Module' and row['symbol_path'].endswith('.' + name)
+                              and row['construction_name'] == slot['selected']]
+                module = candidates[0] if len(candidates) == 1 else self.add(
+                    'replaceable.' + name, 'Module', display_name=name, construction_name=slot['selected'])
+                contract = self.add(module + '.interface', 'SlotInterface', module,
+                                    display_name=slot['contract'], construction_name=slot['contract'])
+                self.bind(module, 'interface', contract, 'ConstrainedBy')
+                if slot['selected'] != slot['default']:
+                    default = self.add(module + '.default', 'DefaultClass', module,
+                                       display_name=slot['default'], construction_name=slot['default'])
+                    self.bind(module, 'default', default, 'ReplacesDefault')
         return list(self.elements.values()), self.bindings, self.diagnostics
 
 

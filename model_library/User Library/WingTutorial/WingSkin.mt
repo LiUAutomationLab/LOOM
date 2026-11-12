@@ -1,6 +1,9 @@
 MT WingSkin {
   descriptor { usage Template; }
-  naturalLanguage { summary "The closed outer surface of a left half wing: the planform's root and tip AirfoilSections joined by an upper and a lower ruled skin, and closed by a flat cap at each end. Four Surface outputs, ready to be sewn into a solid."; }
+  naturalLanguage {
+    summary "The closed outer surface of a left half wing. The root and tip airfoil components can be redeclared against AirfoilSectionConstructor. The two ruled skins and two end caps can be sewn into a solid.";
+    concepts { Language.ReplaceableComponent; Geometry.AirfoilSection; }
+  }
   methodSignature {
     input Length span source configuration.span;
     input Angle sweep source configuration.sweep;
@@ -25,12 +28,14 @@ MT WingSkin {
     let Length halfSpan = inputs.span / 2;
     let Length tipSetback = halfSpan * sin(inputs.sweep) / cos(inputs.sweep);
 
-    module WingTutorial.AirfoilSection root;
+    replaceable module Geometry.Interfaces.AirfoilSectionConstructor root default WingTutorial.AirfoilSection;
     root.chord = inputs.rootChord;
+    root.leadingEdgeX = 0 m;
+    root.station = 0 m;
     root.upperStrength = inputs.upperStrength;
     root.lowerStrength = inputs.lowerStrength;
 
-    module WingTutorial.AirfoilSection tip;
+    replaceable module Geometry.Interfaces.AirfoilSectionConstructor tip default WingTutorial.AirfoilSection;
     tip.chord = inputs.tipChord;
     tip.leadingEdgeX = tipSetback;
     tip.station = -halfSpan;

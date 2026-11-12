@@ -8,6 +8,7 @@ ELEMENTS = set(SCALARS) | {'Boolean', 'String', 'Item', 'Result', 'Station', 'Pr
 
 # The trusted implementation's type contract is checked against each MT declaration.
 NATIVE_CONTRACTS = {
+    'booleanDifference': ({'target': 'Solid', 'tool': 'Solid'}, {'solid': 'Solid'}),
     'clipSolidByPlane': ({'solid':'Solid','plane':'Plane','keepPositive':'Boolean'},{'result':'Solid'}),
     'closedSurfaceSolid': ({'surfaces':'List<Surface>','sewingTolerance':'Length'},{'solid':'Solid'}),
     'planarSplineFace': ({'boundaryCurves':'List<SplineCurve>','reversed':'List<Boolean>'},{'surface':'Surface'}),

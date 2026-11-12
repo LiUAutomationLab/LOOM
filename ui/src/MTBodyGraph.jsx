@@ -179,7 +179,7 @@ export default function MTBodyGraph({ graph:rootGraph, onDraft, onDeleteReady, o
     finally { setBusy(false); }
   };
   const nodes = useMemo(() => graph.nodes.map(row => ({ id: row.id, type: 'body', selected:selection.nodes.some(node=>node.id===row.id), position: displayedPositions[row.id],
-    data: { ...row,compact:!implementation,modelPath:sourcePath,hasIncomingBundle:incomingBundles.has(row.id),hasOutgoingBundle:outgoingBundles.has(row.id),onInspect:()=>setInspected(row.id), locked:implementation || locked || busy || !onSourceEdit, onSource: () => onSource(row.id), onEdit:() => openEditor(row), onBindings:() => editBindings(row), onDefinition, onParameterChange, onParameterEdit,
+    data: { ...row,compact:!implementation,modelPath:sourcePath,hasIncomingBundle:incomingBundles.has(row.id),hasOutgoingBundle:outgoingBundles.has(row.id),onInspect:()=>setInspected(row.id), locked:implementation || locked || busy || !onSourceEdit, onSource: () => row.source_file && row.source_file !== sourcePath ? onDefinition?.(row.source_file) : onSource(row.id), onEdit:() => openEditor(row), onBindings:() => editBindings(row), onDefinition, onParameterChange, onParameterEdit,
       portsOpen:remembered?.expandedPorts?.[row.id],
       onPortsToggle:open=>onDiagramChange?.({layoutScope,expandedPort:{id:row.id,open}}),
       onRegion:branch=>setRegionPath([...regionPath,{node:row.id,branch}]),

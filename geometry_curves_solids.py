@@ -112,3 +112,18 @@ def native_cylinder(axis, radius):
     if type(radius) not in {int, float} or not math.isfinite(radius) or radius <= 1e-7:
         raise ValueError('Cylinder requires a finite positive radius')
     return copy.deepcopy(_cylinder_cached(start, end, radius))
+
+
+def boolean_difference(target, tool, *, preview=True):
+    backend()
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from geometry_mesh import read_native_solid, single_solid, solid_mesh
+
+    target_shape = read_native_solid(target, 'BooleanDifference')
+    tool_shape = read_native_solid(tool, 'BooleanDifference')
+    cut = BRepAlgoAPI_Cut(target_shape, tool_shape)
+    cut.Build()
+    if not cut.IsDone():
+        raise ValueError('BooleanDifference native cut failed')
+    result = single_solid(cut.Shape(), 'BooleanDifference')
+    return {**solid_mesh(result, preview=preview), 'representation': 'Boolean difference'}

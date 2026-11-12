@@ -33,7 +33,7 @@ OUTPUT_TYPE_COMPATIBILITY = {
     "Direction": ["Direction"],
 }
 
-COMPILER_VERSION = "kg2-method-catalog-v27-direct-algorithm-modules"
+COMPILER_VERSION = "kg2-method-catalog-v28-class-features"
 
 
 class MTParseError(ValueError):
@@ -197,9 +197,12 @@ def _method_signature(source: str) -> dict[str, Any] | None:
     type_parameters = [p.strip() for p in header[1].split(',')] if header else []
     value_inputs, outputs = [], []
     for statement in statements(block):
-        if not re.match(r'\s*(?:input|value|static|output)\b', statement): continue
+        if not re.match(r'\s*(?:input|value|static|output|redeclare)\b', statement): continue
         parser = Parser(statement)
         direction = parser.name()
+        if direction == 'redeclare':
+            parser.take('output')
+            direction = 'output'
         kind, name = parser.type_name(), parser.name()
         # Cardinality inputs retain the legacy geometry-object connection
         # contract. Plain typed inputs replace the former `value` spelling.
@@ -256,7 +259,34 @@ def _method_signature(source: str) -> dict[str, Any] | None:
     return signature
 
 
-def parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> dict[str, Any]:
+def parse_mt(path: Path, source_root: Path, *, source: str | None = None, resolver=None) -> dict[str, Any]:
+    from mt_class_features import ClassResolver, uses_class_features
+    from mt_source_document import read_source
+    raw = read_source(path) if source is None else source
+    if not uses_class_features(raw):
+        return _parse_mt(path, source_root, source=raw)
+    root = source_root.resolve()
+    path = root / path.relative_to(source_root)
+    try:
+        if resolver is None:
+            resolver = ClassResolver(root, root.rglob('*.mt'), {path.relative_to(root).as_posix(): raw})
+        resolved = resolver.resolve(path, raw)
+        record = _parse_mt(path, root, source=resolved.source)
+        record['content_hash'] = hashlib.sha256(raw.encode('utf-8')).hexdigest()
+        record['class_features'] = resolved.features
+        record['effective_source'] = resolved.source
+        for method in record['methods']:
+            method['effective_content_hash'] = method['content_hash']
+            method['content_hash'] = record['content_hash']
+            method['class_features'] = resolved.features
+            resolved.locate(method.get('mt_body', []))
+            resolved.validate_slots(method)
+        return record
+    except (ValueError, IndexError) as exc:
+        raise MTParseError(f'{path.relative_to(root)}: {exc}') from exc
+
+
+def _parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> dict[str, Any]:
     from mt_source_document import read_source
     raw_source = read_source(path) if source is None else source
     source = _without_comments(raw_source, preserve_width=True)
@@ -565,15 +595,22 @@ def compile_catalog(source_root: Path, *, source_overrides: dict[str, str] | Non
 
 def _compile_catalog(source_root: Path, files: list[Path], source_overrides: dict[str, str] | None,
                      allowed_paths: set[str] | None) -> dict[str, Any]:
+    from mt_class_features import ClassResolver, uses_class_features
+    from mt_source_document import read_source
     templates: list[dict[str, Any]] = []
     methods: list[dict[str, Any]] = []
     problems: list[str] = []
+    resolver = None
+    files = [path for path in files if allowed_paths is None or path.relative_to(source_root).as_posix() in allowed_paths]
     for path in files:
-        if allowed_paths is not None and path.relative_to(source_root).as_posix() not in allowed_paths:
-            continue
         try:
             override = (source_overrides or {}).get(path.relative_to(source_root).as_posix())
-            if override is None:
+            source = read_source(path) if override is None else override
+            if uses_class_features(source):
+                if resolver is None:
+                    resolver = ClassResolver(source_root, files, source_overrides)
+                template = parse_mt(path, source_root, source=source, resolver=resolver)
+            elif override is None:
                 stat = path.stat()
                 template = deepcopy(_cached_mt(path, source_root, stat.st_mtime_ns, stat.st_size))
             else:

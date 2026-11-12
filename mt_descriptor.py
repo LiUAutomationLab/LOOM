@@ -280,6 +280,22 @@ class Parser:
             row = {'kind': 'let', 'type': type_name, 'id': name}
             expression_with_span(row, 'expression')
             self.take(';')
+        elif kind in {'replaceable', 'redeclare'}:
+            if not getattr(self, 'in_algorithm', False):
+                self.fail(f'{kind} belongs in an algorithm')
+            if kind == 'redeclare' and getattr(self, 'loop_depth', 0):
+                self.fail('redeclare belongs in the top-level algorithm')
+            if kind == 'replaceable':
+                self.take('module')
+                contract, name = self.class_name(), self.name()
+                self.take('default')
+                row = {'kind': 'module', 'id': name, 'class': self.class_name(), 'contract': contract,
+                       'bindings': {}, 'binding_spans': {}, 'source_section': 'algorithm'}
+            else:
+                name = self.name()
+                self.take('=')
+                row = {'kind': 'redeclare', 'id': name, 'class': self.class_name()}
+            self.take(';')
         elif kind in {'module', 'map'}:
             direct = getattr(self,'in_algorithm',False)
             if direct and kind=='map':self.fail('Use a declared MT module or an explicit for each loop in algorithm')
@@ -485,6 +501,9 @@ class Parser:
             while self.peek() == ',': self.take(','); result['type_parameters'].append(self.name())
             self.take('>')
             if len(set(result['type_parameters'])) != len(result['type_parameters']): self.fail('Duplicate type parameter')
+        if self.peek() == 'extends':
+            self.take('extends')
+            result['base_class'] = self.class_name()
         self.take("{")
         sections = set()
         while self.peek() != "}":
@@ -543,7 +562,10 @@ class Parser:
                     while self.peek()!='}':self.append_body_statement(rows)
                 result['algorithm_span']=[opened[2]+1,self.tokens[self.index][2]]
                 self.take('}');self.in_algorithm=False
-                result['body'].extend({**row,'scope':'algorithm'} for row in rows)
+                redeclarations = [row for row in rows if row['kind'] == 'redeclare']
+                if redeclarations:
+                    result['redeclarations'] = redeclarations
+                result['body'].extend({**row,'scope':'algorithm'} for row in rows if row['kind'] != 'redeclare')
             elif section == 'primitive':
                 self.take('{');self.take('operation');result['operations']=[self.name()];self.take(';')
                 self.take('arguments');self.take('{');result['arguments']=self.argument_assignments();self.take('}');self.take('}')
@@ -559,6 +581,16 @@ class Parser:
                 while self.peek()!='}':
                     self.take('interface');type_name=self.name();identifier=self.name();self.take('{');fields=[]
                     while self.peek()!='}':
+                        if type_name == 'Method':
+                            from mt_port_types import port_type
+                            direction = self.name()
+                            if direction not in {'input', 'output'}:
+                                self.fail('Method interfaces declare input and output ports')
+                            port = {'direction': direction, 'type': self.type_name(), 'id': self.name()}
+                            port_type(port['type'])
+                            if any(f['direction'] == direction and f['id'] == port['id'] for f in fields):
+                                self.fail('Duplicate method interface port')
+                            self.take(';'); fields.append(port); continue
                         self.take('field');field={'type':self.name(),'id':self.name(),'optional':False}
                         if self.peek()=='optional':self.take('optional');field['optional']=True
                         if self.peek()=='placeholder':self.take('placeholder');field['placeholder']=self.expression()
@@ -738,7 +770,7 @@ class Parser:
             result['method_signature'] = _method_signature(self.source)
         if "geometry" in sections and ({"geometryObjects", "geometryMethods"} & sections):
             raise DescriptorError("Use one geometry block or the legacy split blocks, not both")
-        if not ({"geometry", "geometryObjects", 'collections', 'components', 'expressions','algorithm','primitive','contract'} & sections) and result['metadata'].get('role')!='Declaration':
+        if not ({"geometry", "geometryObjects", 'collections', 'components', 'expressions','algorithm','primitive','contract'} & sections) and result['metadata'].get('role')!='Declaration' and not result.get('base_class'):
             raise DescriptorError("MT descriptor requires an executable body section")
         if "geometry" in sections:
             realized = {item["method"] for item in result["realizations"]}

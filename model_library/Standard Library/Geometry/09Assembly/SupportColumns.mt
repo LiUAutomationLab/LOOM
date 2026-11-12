@@ -1,6 +1,9 @@
 MT SupportColumns {
   descriptor { usage Template; }
-  naturalLanguage { summary "MT-authored vertical support axes and native flat-capped circular column solids ending at a common ground elevation. No structural capacity or fused connection is claimed."; }
+  naturalLanguage {
+    summary "Vertical support axes ending at a common ground elevation. The circular member constructor can supply solid or tubular columns.";
+    concepts { Language.ReplaceableComponent; Engineering.StructuralMember; }
+  }
   methodSignature {
     input List<Point> nodes source configuration.nodes;
     input Length groundZ source configuration.groundZ;
@@ -15,7 +18,7 @@ MT SupportColumns {
   }
   algorithm {
     module Geometry.Curves.VerticalLinesToElevation axes;
-    module Geometry.Solids.CylindersAlongLines members;
+    replaceable module Geometry.Interfaces.AxisMembersConstructor members default Geometry.Solids.CylindersAlongLines;
     axes.nodes = inputs.nodes; axes.groundZ = inputs.groundZ;
     members.axes = axes.lines; members.radius = inputs.radius;
   }

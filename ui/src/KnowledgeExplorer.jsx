@@ -154,7 +154,7 @@ function atlasDrawing(data, expandedGroup) {
   const edges = data.links.map((link, index) => ({ id: `uses:${index}`, source: `class:${link.source_path}`,
     target: `class:${link.target_path}`, type: 'smoothstep', className: 'kg-edge-uses',
     markerEnd: { type: MarkerType.ArrowClosed }, data: link,
-    label: link.count > 1 ? String(link.count) : undefined }));
+    label: link.kind || (link.count > 1 ? String(link.count) : undefined) }));
   return { nodes, edges };
 }
 

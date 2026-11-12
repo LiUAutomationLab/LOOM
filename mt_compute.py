@@ -505,7 +505,9 @@ class ComputeRuntime:
             self.tick();kind=statement['kind'];scope=statement.get('scope',current_scope or 'geometry')
             bindings=scopes[scope] if local is None else local
             context={**env,**scopes[scope],**bindings}
-            self.context.update(path=path,line=statement['line'],symbol=scope+'.'+statement.get('id',kind))
+            location = statement.get('authored_at') or {'source_path': definition['source_path'], 'line': statement['line']}
+            self.context.update(path=path, line=location['line'], source_path=location['source_path'],
+                                symbol=scope+'.'+statement.get('id',kind))
             try:
                 if kind in {'let','module','map'} and statement['id'] in reserved:raise EvaluationError('Reserved MT namespace')
                 if kind=='let':
@@ -547,7 +549,7 @@ class ComputeRuntime:
                         specs={p['name']:p['type'] for p in [*called['method_signature']['value_inputs'],*called['method_signature']['geometry_inputs']]}
                         actual={key:self.argument(item,specs[key],local_env) if key in specs else self.expression(item,local_env) for key,item in arguments.items()}
                         result=Datum('Record',self.call(called,actual,child_path,(*stack,definition['id']),
-                            {'source_path':definition['source_path'],'line':statement['line']}))
+                            {'source_path': location['source_path'], 'line': location['line']}))
                         if loop_item is not None:self.annotate_item(result,loop_item,child_path)
                         return result
                     child_base=path+('.collections.' if scope=='collections' else '.')+statement['id']
@@ -564,13 +566,15 @@ class ComputeRuntime:
                     name=statement['id']
                     bindings[name]=apply_settings(self,bindings[name],statement['visibility'],context)
             except (ValueError,KeyError,TypeError) as exc:
-                raise EvaluationError(f"{definition['source_path']}:{statement['line']}: {exc}") from exc
+                raise EvaluationError(f"{location['source_path']}:{location['line']}: {exc}") from exc
 
     def control_event(self,statement,path,**details):
         # Bounded diagnostics only: generated geometry remains in the ordinary call trace.
         events=self.context.get('controls',[])
         if len(events)<256:
-            events.append({'kind':statement['kind'],'line':statement['line'],
+            location = statement.get('authored_at')
+            events.append({'kind':statement['kind'],'line':location['line'] if location else statement['line'],
+                           **({'source_path': location['source_path']} if location else {}),
                            'instance_path':path+'.'+statement['id'],**details})
 
     @staticmethod
@@ -603,6 +607,9 @@ class ComputeRuntime:
     def primitive(self, operation, inputs, path):
         """Implement the same reusable point/plane/circle primitives as the legacy recipe path."""
         raw = plain(inputs)
+        if operation == 'booleanDifference':
+            from geometry_curves_solids import boolean_difference
+            return {'solid': Datum('Solid', boolean_difference(**raw, preview=not self.defer_solid_previews))}
         if operation == 'clipSolidByPlane':
             from geometry_plane_clip import clip_solid_by_plane
             return {'result':Datum('Solid',clip_solid_by_plane(**raw,preview=not self.defer_solid_previews))}

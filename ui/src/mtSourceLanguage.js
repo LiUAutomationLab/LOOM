@@ -1,7 +1,7 @@
 // MT highlighting and brace folding. Both are presentation over the source text.
 import {StreamLanguage,foldService} from '@codemirror/language';
 
-const keywords=new Set(('MT descriptor naturalLanguage summary aliases concepts methodSignature configuration algorithm components expressions declarations contract annotation diagram geometry collections input value output static parameter module let for each in append to check if then else operation arguments source default domain required optional implementation usage version field object cardinality objectMapping realization frame interface').split(' '));
+const keywords=new Set(('MT descriptor naturalLanguage summary aliases concepts methodSignature configuration algorithm components expressions declarations contract annotation diagram geometry collections input value output static parameter module let for each in append to check if then else operation arguments source default domain required optional implementation usage version field object cardinality objectMapping realization frame interface extends replaceable redeclare').split(' '));
 const units=new Set('m mm cm km deg rad'.split(' '));
 export const mtLanguage=StreamLanguage.define({
   startState:()=>({comment:false,string:false,afterDot:false}),

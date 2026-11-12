@@ -97,7 +97,10 @@ def authored_workspace(root: Path, relative: str, source: str | None = None, cat
     result['source_map'] = source_map(result['source'], result['geometry'], result['recipe'])
     source_lines = result['source'].splitlines(keepends=True)
     for row in result.get('body_graph', {}).get('nodes', []):
-        if row.get('line'):
+        if row.get('source_file') == relative and row.get('source_span'):
+            start, end = row['source_span']
+            result['source_map'][row['id']] = {'start': start, 'end': end, 'line': row['line'], 'symbol': row['label']}
+        elif row.get('line') and not row.get('source_file') and row['line'] <= len(source_lines):
             offset = sum(len(line) for line in source_lines[:row['line'] - 1])
             result['source_map'][row['id']] = {'start': offset, 'end': offset + len(source_lines[row['line'] - 1]),
                                               'line': row['line'], 'symbol': row['label']}
@@ -148,7 +151,7 @@ def authored_workspace(root: Path, relative: str, source: str | None = None, cat
     result['node_positions'] = [{'node_id': key, **value} for key, value in result['layout_positions'].items()]
     result['node_edit_error'] = ''
     result['node_edit_mode'] = 'source' if result.get('body_graph') else 'recipe'
-    if result.get('body_graph'):
+    if result.get('body_graph') and not result['body_graph'].get('source_only'):
         source=result['source']
         result['body_graph']['script_sections']=[{'name':s['name'],'body':s['body'],
             'line':source.count('\n',0,s['start'])+1} for s in sections(source)
@@ -240,7 +243,8 @@ def authored_workspace(root: Path, relative: str, source: str | None = None, cat
     from mt_descriptor import parse_descriptor
     from mt_collection_components import expression_source
     result['collection_calls'] = []
-    for statement in parse_descriptor(result['source'])['body']:
+    body = [] if result.get('body_graph', {}).get('source_only') else parse_descriptor(result['source'])['body']
+    for statement in body:
         if statement['kind'] != 'module': continue
         base = next((m for m in result['catalog']['methods'] if m.get('qualified_class') == statement['class'] and m.get('generic')), None)
         if base is None: continue

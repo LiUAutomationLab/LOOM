@@ -6,6 +6,10 @@ import json
 import re
 from pathlib import Path
 
+CLASS_HEADER = re.compile(
+    r'\s*MT\s+(?P<name>[A-Za-z_]\w*)(?:\s*<(?P<types>\s*\w+(?:\s*,\s*\w+)*\s*)>)?'
+    r'(?:\s+extends\s+(?P<base>[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*))?\s*\{'
+)
 
 def mask(source: str) -> str:
     result = list(source)
@@ -55,10 +59,10 @@ def sections(source: str) -> list[dict]:
     if len(source) > 2_000_000:
         raise ValueError('MT source exceeds 2 MB')
     clean = mask(source)
-    declaration = re.match(r'\s*MT\s+([A-Za-z_]\w*)(?:\s*<\s*\w+(?:\s*,\s*\w+)*\s*>)?\s*\{', clean.lstrip('\ufeff'))
+    declaration = CLASS_HEADER.match(clean.replace('\ufeff', ' ', 1) if clean.startswith('\ufeff') else clean)
     if not declaration:
         raise ValueError('Expected one MT class declaration')
-    root = clean.find('{', declaration.start())
+    root = declaration.end() - 1
     end = closing(clean, root)
     if clean[end + 1:].strip():
         raise ValueError('Unexpected content after MT class')
@@ -122,7 +126,8 @@ def require_local_frame(source: str) -> str:
     all_sections = sections(source)
     row = next((item for item in all_sections if item['name'] == 'geometry'), None)
     if row is None:
-        if any(item['name'] in {'collections','components','expressions','algorithm','primitive','contract','engineering','implementation'} for item in all_sections):
+        header = CLASS_HEADER.match(mask(source))
+        if (header and header['base']) or any(item['name'] in {'collections','components','expressions','algorithm','primitive','contract','engineering','implementation'} for item in all_sections):
             return ''  # Data-only definitions have no spatial coordinate frame.
         raise ValueError('MT source needs a geometry block with one local frame')
     declarations = [match[1] for statement in statements(row['body'])

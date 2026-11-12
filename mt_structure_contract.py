@@ -7,6 +7,21 @@ from mt_source_document import sections
 
 
 def validate_structure(source, *, catalog=None):
+    from mt_class_features import ClassResolver, class_header, uses_class_features
+    if uses_class_features(source):
+        if catalog is None:
+            raise ValueError('MT inheritance and replacement require a library catalogue')
+        root = Path(catalog['source_root'])
+        header = class_header(source)
+        if header is None:
+            raise ValueError('Expected one MT class declaration')
+        name = header['name']
+        files = [root / record['source_path'] for record in catalog['templates']]
+        candidates = [path for path in files if path.stem == name]
+        path = candidates[0] if len(candidates) == 1 else root / (name + '.mt')
+        resolver = ClassResolver(root, files, {path.relative_to(root).as_posix(): source})
+        record = parse_mt(path, root, source=source, resolver=resolver)
+        return validate_structure(record['effective_source'], catalog=catalog)
     blocks={row['name']:row for row in sections(source)}
     allowed={'descriptor','naturalLanguage','methodSignature','configuration','components',
              'expressions','algorithm','primitive','annotation','declarations','constraints',

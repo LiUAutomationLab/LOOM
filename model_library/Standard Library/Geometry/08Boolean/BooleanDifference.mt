@@ -8,9 +8,14 @@ MT BooleanDifference {
   }
 
   methodSignature {
-    input Solid target cardinality [1, 1];
-    input Solid tool cardinality [1, 1];
+    input Solid target source configuration.target;
+    input Solid tool source configuration.tool;
     output Solid solid;
+  }
+
+  configuration {
+    parameter Solid target required;
+    parameter Solid tool required;
   }
 
   algorithm {

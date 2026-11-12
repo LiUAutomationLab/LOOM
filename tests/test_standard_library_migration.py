@@ -32,7 +32,8 @@ class StandardLibraryMigrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with zipfile.ZipFile(BASELINE) as archive:cls.before={p:archive.read(p).decode('utf8') for p in archive.namelist()}
-        cls.old=compile_catalog(LIBRARY,source_overrides=cls.before)
+        standard = {p.relative_to(LIBRARY).as_posix() for p in (LIBRARY / 'Standard Library').rglob('*.mt')}
+        cls.old=compile_catalog(LIBRARY,source_overrides=cls.before,allowed_paths=standard)
         cls.current=compile_catalog(LIBRARY)
 
     def test_every_standard_file_is_canonical_and_validates_in_its_actual_role(self):
@@ -68,15 +69,26 @@ class StandardLibraryMigrationTests(unittest.TestCase):
                     self.assertFalse(new_points['optional'])
                     old_ports['geometry_inputs'].remove(old_points)
                     new_ports['value_inputs'].remove(new_points)
-                self.assertEqual(old_ports,new_ports)
+                if relative.endswith('/BooleanDifference.mt'):
+                    self.assertEqual([(p['name'], p['type']) for p in old_ports['geometry_inputs']],
+                                     [(p['name'], p['type']) for p in new_ports['value_inputs']])
+                    self.assertEqual(old_ports['outputs'], new_ports['outputs'])
+                    self.assertEqual(new_ports['geometry_inputs'], [])
+                else:
+                    self.assertEqual(old_ports,new_ports)
                 for parameter in old[relative]['parameters']:
-                    self.assertEqual(parameter,next(p for p in new[relative]['parameters'] if p['name']==parameter['name']))
+                    updated = next(p for p in new[relative]['parameters'] if p['name'] == parameter['name'])
+                    if relative == 'Standard Library/Collections/Series.mt' and parameter['name'] == 'count':
+                        self.assertEqual(updated['default'], parameter['default'])
+                        self.assertEqual([v['value'] for v in updated['domain']['items']], [0, 4096])
+                    else:
+                        self.assertEqual(parameter, updated)
                 self.assertEqual([m['runtime_support'] for m in old[relative]['methods']],[m['runtime_support'] for m in new[relative]['methods']])
                 self.assertEqual([m['parameter_input'] for m in old[relative]['methods']],[m['parameter_input'] for m in new[relative]['methods']])
                 old_sections={s['header']:s['body'] for s in sections(source.replace('\r\n','\n'))}
                 new_sections={s['header']:s['body'] for s in sections((LIBRARY/relative).read_text(encoding='utf8'))}
                 for name in ['naturalLanguage','implementation mock','engineering']:
-                    if (spline_upgrade or relative=='Standard Library/Collections/Map.mt') and name=='naturalLanguage':continue  # Documents native support / the deprecated compatibility name.
+                    if (spline_upgrade or relative=='Standard Library/Collections/Map.mt' or new[relative].get('class_features')) and name=='naturalLanguage':continue  # Later language and native-operation documentation.
                     if name in old_sections and name in new_sections:self.assertEqual(old_sections[name],new_sections[name])
                 if not old[relative]['methods'] and 'configuration' in old_sections:
                     self.assertEqual(old_sections['configuration'],new_sections['configuration'])

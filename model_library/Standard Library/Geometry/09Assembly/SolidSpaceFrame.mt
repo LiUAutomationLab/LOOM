@@ -1,6 +1,9 @@
 MT SolidSpaceFrame {
   descriptor { usage Template; }
-  naturalLanguage { summary "Reusable square-pyramidal axes and three independently exported groups of native flat-capped members. Connectivity is supplied by the SpaceFrameBetweenSurfaces MT."; }
+  naturalLanguage {
+    summary "Square-pyramidal axes from SpaceFrameBetweenSurfaces with independent circular member constructors for the upper, lower and web groups.";
+    concepts { Language.ReplaceableComponent; Engineering.StructuralMember; }
+  }
   methodSignature {
     input Surface upperSurface source configuration.upperSurface;
     input Surface lowerSurface source configuration.lowerSurface;
@@ -21,9 +24,9 @@ MT SolidSpaceFrame {
   }
   algorithm {
     module Geometry.Assembly.SpaceFrameBetweenSurfaces frame;
-    module Geometry.Solids.CylindersAlongLines upper;
-    module Geometry.Solids.CylindersAlongLines lower;
-    module Geometry.Solids.CylindersAlongLines web;
+    replaceable module Geometry.Interfaces.AxisMembersConstructor upper default Geometry.Solids.CylindersAlongLines;
+    replaceable module Geometry.Interfaces.AxisMembersConstructor lower default Geometry.Solids.CylindersAlongLines;
+    replaceable module Geometry.Interfaces.AxisMembersConstructor web default Geometry.Solids.CylindersAlongLines;
     frame.upperSurface = inputs.upperSurface; frame.lowerSurface = inputs.lowerSurface;
     frame.uDivisions = inputs.uDivisions; frame.vDivisions = inputs.vDivisions;
     upper.axes = frame.upperLines; upper.radius = inputs.radius;

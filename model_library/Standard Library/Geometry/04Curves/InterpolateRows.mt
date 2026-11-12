@@ -1,6 +1,9 @@
 MT InterpolateRows {
   descriptor { usage Template; }
-  naturalLanguage { summary "Build one native curve through each ordered row; preserve row and point order."; }
+  naturalLanguage {
+    summary "Build one interpolated curve per ordered row using a replaceable curve constructor.";
+    concepts { Language.ReplaceableComponent; Geometry.Curve; }
+  }
   methodSignature {
     input List<List<Point>> rows source configuration.rows;
     output List<Curve> curves source algorithm.curves;
@@ -11,7 +14,7 @@ MT InterpolateRows {
   algorithm {
     let List<Curve> curves = [];
     for each row in inputs.rows {
-      module Geometry.Curves.InterpolatedCurve curve;
+      replaceable module Geometry.Interfaces.CurveThroughPointsConstructor curve default Geometry.Curves.InterpolatedCurve;
       curve.points = row;
       append curve.curve to curves;
     }

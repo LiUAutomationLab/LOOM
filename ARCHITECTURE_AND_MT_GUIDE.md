@@ -131,6 +131,69 @@ The intended authoring sequence is:
 6. Optionally keep diagram positions in `annotation { diagram { place ...; } }`.
    These are UI layout data embedded in the MT source, not geometric facts.
 
+### Inheritance and replaceable components
+
+`MT Child extends Package.Base { ... }` inherits a concrete algorithm class's
+configuration, public ports and algorithm. A child can add declarations and
+steps, and `redeclare output Solid solid source algorithm.cut.solid;` can
+change the source of an inherited output while preserving its type. The
+compiler resolves the parent chain inside the library scope and reports
+cycles, unavailable classes and duplicate declarations. LOOM shows inherited
+instances in the node graph and keeps the authored child in the source editor.
+
+An algorithm can declare a replaceable component with a named method
+interface and an explicit default:
+
+```mt
+replaceable module Geometry.Interfaces.PointConstructor center default Geometry.Points.PointXYZ;
+```
+
+The interface declares named, typed input and output ports. Bind each interface
+input explicitly. A replacement supplies the same ports, and additional
+implementation inputs must have defaults or be optional. The class chooses the
+replacement at compile time. Existing instance bindings stay on the same alias.
+
+```mt
+MT OffsetCircularSection extends Geometry.Profiles.CircularSection {
+  descriptor { usage Template; }
+  algorithm {
+    redeclare center = Geometry.Points.PointFromOrigin;
+  }
+}
+```
+
+The SQLite index records the base, the interface and the selected
+implementation. The library graph labels the corresponding class links.
+Use the MT source editor to change inheritance and redeclarations. A
+replaceable module may be inside a loop or a branch. Give the slot a unique
+name in the class, and place its redeclaration at the top level of the algorithm.
+
+Open **User Library → WingTutorial → RibVariants** to see an ordinary rib and
+a derived `LightenedRib` with two through-holes. The derived rib inherits the
+plate construction and routes its `solid` output through two native Boolean
+cuts. Open **ThinWingSkin** to see the wing skin rebuilt with a compatible
+airfoil at the root and tip. **OffsetCircularSection** shows the point swap.
+
+The Standard Library review covered 182 existing files across all six
+domains. The changes focus on places where a concrete alternative shares a
+meaningful contract:
+
+| Family | Application |
+| --- | --- |
+| Section placement | CircularSection can construct its center using PointXYZ or PointFromOrigin. |
+| Curves | PolylineRows extends InterpolateRows and swaps the curve constructor used for each row. |
+| Structural members | TubesAlongLines extends CylindersAlongLines. SupportColumns and SolidSpaceFrame accept either member constructor. TubularSupportColumns selects tubes while inheriting the support axes. |
+| Airfoil geometry | The Standard Library AirfoilSectionConstructor defines the contract used by WingSkin. TangentAirfoilProfile and the tutorial airfoil conform to it. |
+| Ordered collections | Series inherits Range. The deprecated MapStationsToProfiles inherits LoopStationsToProfiles. |
+
+Use the declared primitive or data contract for fixed operations and records.
+Generic collections already select callables through typed static Method
+parameters.
+
+`tests/test_mt_class_features.py` checks the complete Standard Library
+catalogue, native rib geometry, wing, curve and member substitutions, scope,
+compatibility errors and the stored graph relationships.
+
 For a concrete example, `PointLineExample.mt` declares two Point objects and
 one Line. Its `geometry` block creates each point with `PointXYZ`, passing
 `configuration.startX` and similar parameters, then creates the line with

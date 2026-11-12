@@ -20,11 +20,12 @@ ROOT=Path(__file__).resolve().parents[1];LIBRARY=ROOT/'model_library'
 class UnifiedAlgorithmTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        standard = {p.relative_to(LIBRARY).as_posix() for p in (LIBRARY / 'Standard Library').rglob('*.mt')}
         with zipfile.ZipFile(ROOT/'tests/fixtures/standard_library_pre_unified.zip') as archive:
             cls.before={path:archive.read(path).decode('utf8') for path in archive.namelist()}
-        cls.legacy=compile_catalog(LIBRARY,source_overrides=cls.before)
+        cls.legacy=compile_catalog(LIBRARY,source_overrides=cls.before,allowed_paths=standard)
         cls.new={path:unified_source(source) for path,source in cls.before.items()}
-        cls.catalog=compile_catalog(LIBRARY,source_overrides=cls.new)
+        cls.catalog=compile_catalog(LIBRARY,source_overrides=cls.new,allowed_paths=standard)
 
     def definition(self,source):
         return parse_mt(LIBRARY/'User Library/AlgorithmProof.mt',LIBRARY,source=source)['methods'][0]
@@ -168,6 +169,17 @@ class UnifiedAlgorithmTests(unittest.TestCase):
                     self.assertIn('deprecated true;',current)
                     self.assertEqual(unified_source(current),current)
                     if path.endswith('/Map.mt'):self.assertIn('module Collections.Loop<T, R>',current)
+                elif (updated := parse_mt(LIBRARY / path, LIBRARY)).get('class_features') or path.endswith('/BooleanDifference.mt'):
+                    # Later class features and the native Boolean operation
+                    # preserve the public port names and types.
+                    old = parse_mt(LIBRARY / path, LIBRARY, source=source)
+                    def public(record):
+                        signature = record['method_signature']
+                        inputs = [(port['name'], port['type']) for key in ('geometry_inputs', 'value_inputs')
+                                  for port in signature[key]]
+                        outputs = [(port['name'], port['type']) for port in signature['outputs']]
+                        return inputs, outputs
+                    self.assertEqual(public(updated), public(old))
                 else:
                     expected=source.replace('Collections.Maps.MapStationsToProfiles','Collections.Loops.LoopStationsToProfiles').replace('Collections.Map<','Collections.Loop<')
                     self.assertEqual(current,expected)
@@ -188,7 +200,8 @@ class UnifiedAlgorithmTests(unittest.TestCase):
         relative='Standard Library/Geometry/02Points/MovePoints.mt'
         with tempfile.TemporaryDirectory(dir=ROOT/'.test-tmp') as folder:
             library=Path(folder)/'model_library';library.mkdir();index=KnowledgeIndex(library);index.initialize()
-            shutil.copytree(LIBRARY,library,dirs_exist_ok=True)
+            shutil.copytree(LIBRARY / 'Standard Library', library / 'Standard Library')
+            shutil.copytree(LIBRARY / 'User Library/B2SimpleTruss', library / 'User Library/B2SimpleTruss')
             for path,source in self.new.items():(library/path).write_text(source,encoding='utf8')
             source=self.new[relative].replace('parameter List<Point> points required;',
                 'parameter List<Point> points default [{coordinates:[0 m,0 m,0 m]}];')

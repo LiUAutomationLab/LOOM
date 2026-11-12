@@ -15,7 +15,7 @@ from mt_source_document import content_hash, read_source, mask
 from studio_database import database_path
 from studio_library import library_projects, source_path
 
-INDEX_VERSION = 'mt-knowledge-v22-output-visibility'
+INDEX_VERSION = 'mt-knowledge-v23-class-features'
 SEED_PROJECTS = {'GrasshopperBenchmarks','B2SimpleTruss','B3SlopedRoof','B4DiagonalPanels','B5WovenCurves'}
 # Tutorial projects ship with LOOM, so a fresh install must not exclude them from the knowledge graph.
 DEMONSTRATION_PROJECTS = {'SaddleRoof', 'SplineWing', 'WingTutorial', 'WingTour', 'SimpleFuselage', 'FuselageTutorial'}
@@ -181,6 +181,7 @@ class KnowledgeIndex:
         visualization path remains read-only and never initializes an index.
         """
         from mt_types import split_type
+        from mt_class_features import authored_dependencies
         result = dict(definitions)
         available = {}
         for project in library_projects(self.root):
@@ -196,14 +197,14 @@ class KnowledgeIndex:
             path, _ = pending.pop()
             relative = path.relative_to(self.root).as_posix()
             source = (overrides or {}).get(relative, read_source(path))
+            names = set()
             try:
+                names = authored_dependencies(source)
                 elements, _, _ = extract(source, parse_mt(path, self.root, source=source))
+                names.update(element['construction_name'] for element in elements if element.get('construction_name'))
             except (ValueError, IndexError):
-                continue  # The ordinary indexer reports malformed definitions.
-            for element in elements:
-                name = element.get('construction_name')
-                if not name:
-                    continue
+                pass  # The ordinary indexer reports malformed definitions.
+            for name in sorted(names):
                 name = split_type(name)[0]
                 if any(n == name for _, n in result) or name not in available:
                     continue
@@ -254,7 +255,10 @@ class KnowledgeIndex:
     def _index_revision(self, con, scope, class_id, revision_id, relative, source, definitions, source_set_hash, revision_kind='Saved'):
         diagnostics = []
         try:
-            record = parse_mt(self.root / relative, self.root, source=source)
+            from mt_class_features import ClassResolver, uses_class_features
+            resolver = (ClassResolver(self.root, [path for path, _ in definitions.values()], {relative: source})
+                        if uses_class_features(source) else None)
+            record = parse_mt(self.root / relative, self.root, source=source, resolver=resolver)
             elements, bindings, diagnostics = extract(source, record)
         except (ValueError, IndexError) as exc:
             record = {'summary': ''}; elements = []; bindings = []; diagnostics = [str(exc)]
@@ -294,6 +298,8 @@ class KnowledgeIndex:
                         [scope, revision_id, paths[row['symbol_path']], paths.get(row.get('parent_path')), support, *values])
         def resolve(ref, owner=None):
             ref = ref.replace('geometryObjects.', 'geometry.', 1)
+            if ref.startswith('inheritance.'):
+                return paths.get(ref), None
             choices = [ref] if ref.startswith(('geometry.', 'collections.', 'components.', 'expressions.', 'algorithm.', 'declarations.', 'contract.', 'configuration.', 'engineering.', '@')) else ['configuration.'+ref, 'components.'+ref, 'expressions.'+ref, 'algorithm.'+ref, 'collections.'+ref, 'geometry.'+ref, 'engineering.'+ref, 'geometry.output.'+ref, ref]
             if ref.startswith('inputs.'): choices.insert(0,'methodSignature.'+ref.removeprefix('inputs.'))
             model_scope=owner and owner.startswith(('components.','expressions.'))
@@ -449,18 +455,30 @@ class KnowledgeIndex:
                 elements, _, _ = extract(source, record)
             except (ValueError, IndexError, OSError, UnicodeError):
                 continue
+            slot_modules = {element['parent_path'] for element in elements if element['kind'] == 'SlotInterface'}
             for element in elements:
                 name = element.get('construction_name')
                 if not name:
                     continue
                 target = files.get((scope, name)) or files.get(('standard', name))
+                if target is None and element['kind'] in {'BaseClass', 'SlotInterface', 'DefaultClass'}:
+                    candidates = [value for (_, cls), value in files.items() if cls == name]
+                    if len(candidates) == 1:
+                        target = candidates[0]
                 if target is None:
                     unresolved[relative] = unresolved.get(relative, 0) + 1
                     continue
-                key = (relative, target[0])
+                kind = {'BaseClass': 'Extends', 'SlotInterface': 'ConstrainedBy',
+                        'DefaultClass': 'DefaultImplementation'}.get(element['kind'], 'Uses')
+                if element['symbol_path'] in slot_modules:
+                    slot = record.get('class_features', {}).get('slots', {}).get(element['display_name'])
+                    if slot and slot['default'] != slot['selected']:
+                        kind = 'Redeclares'
+                key = (relative, target[0], kind)
                 links[key] = links.get(key, 0) + 1
-        return {'links': [{'source_path': source, 'target_path': target, 'count': count}
-                          for (source, target), count in sorted(links.items())],
+        return {'links': [{'source_path': source, 'target_path': target, 'count': count,
+                           **({'kind': kind} if kind != 'Uses' else {})}
+                          for (source, target, kind), count in sorted(links.items())],
                 'unresolved': unresolved}
 
     def source_set_hash(self, project, relative=None, source_override=None):

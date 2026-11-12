@@ -37,6 +37,8 @@ def control_graph(definition,catalog):
             if statement:
                 row.update(line=statement['line'],source_span=statement.get('span'),statement_kind=statement['kind'],
                            source_order=getattr(self,'order',None))
+                if location := statement.get('authored_at'):
+                    row.update(line=location['line'], source_span=location['span'], source_file=location['source_path'])
             self.nodes.append(row);return row
 
         def edge(self,source,target,port):

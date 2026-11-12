@@ -2,6 +2,44 @@
 from importlib.metadata import version
 
 
+def read_native_solid(solid, operation):
+    import io
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepCheck import BRepCheck_Analyzer
+    from OCP.BRepTools import BRepTools
+    from OCP.TopAbs import TopAbs_SOLID
+    from OCP.TopoDS import TopoDS_Shape
+
+    if not isinstance(solid, dict):
+        raise ValueError(f'{operation} requires a native solid')
+    data = solid.get('native_brep')
+    if not solid.get('closed') or not isinstance(data, str) or not 0 < len(data) <= 8_000_000:
+        raise ValueError(f'{operation} requires exact native solid topology, not a preview mesh')
+    shape = TopoDS_Shape()
+    try:
+        BRepTools.Read_s(shape, io.BytesIO(data.encode('ascii')), BRep_Builder())
+    except Exception as exc:
+        raise ValueError(f'{operation} could not read native solid topology') from exc
+    if shape.IsNull() or shape.ShapeType() != TopAbs_SOLID or not BRepCheck_Analyzer(shape).IsValid():
+        raise ValueError(f'{operation} requires a valid native solid')
+    return shape
+
+
+def single_solid(shape, operation):
+    from OCP.TopAbs import TopAbs_SOLID
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopoDS import TopoDS
+
+    if not shape.IsNull():
+        explorer = TopExp_Explorer(shape, TopAbs_SOLID)
+        if explorer.More():
+            solid = TopoDS.Solid_s(explorer.Current())
+            explorer.Next()
+            if not explorer.More():
+                return solid
+    raise ValueError(f'{operation} must retain exactly one solid; cut is empty or disconnected')
+
+
 def solid_mesh(shape, *, deflection=0.015, angular=0.15, preview=True):
     from OCP.BRepCheck import BRepCheck_Analyzer
     from OCP.TopExp import TopExp_Explorer

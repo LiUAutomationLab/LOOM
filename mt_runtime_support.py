@@ -7,6 +7,7 @@ PARTIAL = {'createSpline', 'createClosedProfile', 'circleProfile'}
 # Intrinsic argument routing is fixed by the selected primitive contract. Extra
 # modelling expressions belong on module inputs, not in an ignored backend block.
 INTRINSIC_ARGUMENTS = {
+    'booleanDifference': {'target': 'inputs.target', 'tool': 'inputs.tool'},
     'clipSolidByPlane': {name:'inputs.'+name for name in ['solid','plane','keepPositive']},
     'closedSurfaceSolid': {name:'inputs.'+name for name in ['surfaces','sewingTolerance']},
     'planarSplineFace': {name:'inputs.'+name for name in ['boundaryCurves','reversed']},
@@ -64,6 +65,8 @@ def validate_intrinsic_arguments(operation, arguments, signature):
 
 
 def runtime_support(operation):
+    if operation == 'booleanDifference':
+        return {'status': 'backend_required', 'detail': 'Open CASCADE solid subtraction with one valid closed solid result'}
     if operation == 'clipSolidByPlane':
         return {'status':'backend_required','detail':'Open CASCADE exact solid / directed plane half-space intersection; exactly one connected positive-volume solid required'}
     if operation in {'closedSurfaceSolid','planarSplineFace'}:

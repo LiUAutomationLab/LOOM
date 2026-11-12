@@ -238,7 +238,8 @@ def validate_iterations(definition, catalog, *, allow_incomplete=False, diagnost
                     elif statement['kind'] in {'module','map'}:
                         bindings[statement['id']]={p['name']:p['type'] for p in called['method_signature']['outputs']}
                     continue
-                raise DescriptorError(f"{definition['source_path']}:{statement['line']}: {exc}") from exc
+                location = statement.get('authored_at') or {'source_path': definition['source_path'], 'line': statement['line']}
+                raise DescriptorError(f"{location['source_path']}:{location['line']}: {exc}") from exc
     from mt_dataflow import ordered_body
     walk(ordered_body(definition))
     from mt_visibility import validate_settings

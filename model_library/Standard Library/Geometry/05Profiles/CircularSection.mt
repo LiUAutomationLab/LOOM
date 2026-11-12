@@ -2,7 +2,7 @@ MT CircularSection {
   descriptor {
     version "0.5"; usage Template;
   }
-  naturalLanguage { summary "One section composed in MT from existing PointXYZ, PlaneThroughPointNormal and CircleProfile methods."; }
+  naturalLanguage { summary "One section composed in MT from existing PointXYZ, PlaneThroughPointNormal and CircleProfile methods."; concepts { Language.ReplaceableComponent; } }
   methodSignature {
     input Length position source configuration.position;
     input Length radius source configuration.radius;
@@ -18,7 +18,7 @@ MT CircularSection {
   }
 
   algorithm {
-    module Geometry.Points.PointXYZ center;
+    replaceable module Geometry.Interfaces.PointConstructor center default Geometry.Points.PointXYZ;
     module Geometry.Planes.PlaneThroughPointNormal plane;
     module Geometry.Profiles.CircleProfile circle;
 

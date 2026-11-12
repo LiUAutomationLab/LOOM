@@ -1,19 +1,10 @@
-MT PolylineRows {
+MT PolylineRows extends Geometry.Curves.InterpolateRows {
   descriptor { usage Template; }
-  naturalLanguage { summary "Build one native curve through each ordered row; preserve row and point order."; }
-  methodSignature {
-    input List<List<Point>> rows source configuration.rows;
-    output List<Curve> curves source algorithm.curves;
-  }
-  configuration {
-    parameter List<List<Point>> rows required;
+  naturalLanguage {
+    summary "Inherit ordered row traversal and construct a piecewise straight polyline through each row.";
+    concepts { Language.Inheritance; Language.ReplaceableComponent; Geometry.Curve; }
   }
   algorithm {
-    let List<Curve> curves = [];
-    for each row in inputs.rows {
-      module Geometry.Curves.Polyline curve;
-      curve.points = row;
-      append curve.curve to curves;
-    }
+    redeclare curve = Geometry.Curves.Polyline;
   }
 }

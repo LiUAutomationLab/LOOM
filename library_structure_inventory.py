@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 
 from kg2_methods import compile_catalog
+from mt_class_features import authored_dependencies
 from mt_descriptor import parse_descriptor, qualified_name
 from mt_source_document import read_source, sections
 from mt_types import split_type
@@ -55,11 +56,12 @@ def inventory(root):
     for path in paths:
         relative=path.relative_to(root).as_posix();source=read_source(path)
         record=records.get(relative,{})
+        effective = record.get('effective_source', source)
         methods=record.get('methods',[]); names=[];diagnostics=[]
-        try:names=[s['name'] for s in sections(source)]
+        try:names=[s['name'] for s in sections(effective)]
         except ValueError as exc:diagnostics.append(str(exc))
         parsed={}
-        try:parsed=parse_descriptor(source)
+        try:parsed=parse_descriptor(effective)
         except ValueError as exc:
             if methods:diagnostics.append(str(exc))
         body=parsed.get('body',[])
@@ -82,6 +84,10 @@ def inventory(root):
             base,_=split_type(class_name)
             if base in classes:dependencies.add(classes[base])
             else:unresolved.add(class_name)
+        if record.get('class_features'):
+            for name in authored_dependencies(source):
+                if name in classes:dependencies.add(classes[name])
+                else:unresolved.add(name)
         # Method-valued defaults are static dependencies; caller-selected Methods
         # remain dynamic rather than being guessed from the example's name.
         for parameter in parsed.get('parameters',[]):

@@ -5,7 +5,7 @@ from mt_port_types import dimension, compatible
 from point_line_evaluator import Quantity, EvaluationError, method_operation
 
 from mt_collection_components import SCALAR_OPERATIONS
-OPERATIONS = {'scaleLength', 'mtCompute', 'loftSurface', 'closedPolygonProfile','extrudeClosedProfile','polyline','sphere','cylinder', 'collectionMap', 'collectionCount', 'formalInput', 'planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve','createSpline','ruledSplineSurface','clipSolidByPlane','closedSurfaceSolid','planarSplineFace','arcCurve','thickenSurface', *SCALAR_OPERATIONS}
+OPERATIONS = {'scaleLength', 'mtCompute', 'loftSurface', 'closedPolygonProfile','extrudeClosedProfile','polyline','sphere','cylinder', 'collectionMap', 'collectionCount', 'formalInput', 'planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve','createSpline','ruledSplineSurface','clipSolidByPlane','closedSurfaceSolid','planarSplineFace','arcCurve','thickenSurface','booleanDifference', *SCALAR_OPERATIONS}
 
 
 def validate_value(value, kind):
@@ -142,7 +142,7 @@ class ValueEvaluator:
                                 'instance_path': identifier, 'output_port': port})
             elif operation == 'scaleLength':
                 values = {'scaled': get('length') * get('factor')}
-            elif operation in {'mtCompute','closedPolygonProfile','extrudeClosedProfile','polyline','sphere','cylinder', 'collectionMap', 'collectionCount','planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve','createSpline','ruledSplineSurface','clipSolidByPlane','closedSurfaceSolid','planarSplineFace','arcCurve','thickenSurface', *SCALAR_OPERATIONS}:
+            elif operation in OPERATIONS:
                 from mt_compute import ComputeRuntime, wrap, plain
                 runtime = ComputeRuntime({'methods': list(self.definitions.values()), 'source_root': self.catalog_root})
                 inputs = {port['name']: wrap(get(port['name']), port['type'])

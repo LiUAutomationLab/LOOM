@@ -28,9 +28,12 @@ def _entry(root: Path, path: Path) -> dict[str, Any]:
         record = parse_mt(path, root)
         entry['deprecated']=record.get('deprecated',False)
         entry.update({key: record[key] for key in ('name', 'summary', 'parameters', 'method_signature')})
+        if record.get('class_features'):
+            entry['class_features'] = record['class_features']
         entry['operations'] = [method['operation'] for method in record['methods']]
-        entry['kind'] = 'Example' if record['is_example'] else 'Method' if record['method_signature'] else 'Interface' if 'Interfaces' in folders else 'Definition'
         source = _without_comments(path.read_text(encoding='utf-8'))
+        interface = 'Interfaces' in folders or bool(re.search(r'\brole\s+Interface\s*;', _block(source, 'descriptor') or ''))
+        entry['kind'] = 'Example' if record['is_example'] else 'Method' if record['method_signature'] else 'Interface' if interface else 'Definition'
         geometry_block = _block(source, 'geometry') or _block(source, 'geometryObjects') or ''
         if re.search('\\bobject\\s+\\w+\\s+[\\w.]+\\s*\\{', geometry_block):
             descriptor = parse_descriptor(source)

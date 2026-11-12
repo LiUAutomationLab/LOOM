@@ -133,10 +133,11 @@ def create_file(root: Path, relative: str, source: str, *, create_project: bool 
 
 
 def mt_references(source: str) -> set[str]:
+    from mt_class_features import authored_dependencies
     try:
         descriptor = parse_descriptor(source)
-        return {item['class'] for item in [*descriptor['modules'], *descriptor['methods']]}
-    except DescriptorError:
+        return authored_dependencies(source) | {item['class'] for item in [*descriptor['modules'], *descriptor['methods']]}
+    except (DescriptorError, ValueError):
         return set(re.findall(r'\b(?:module|method)\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\b', _without_comments(source)))
 
 
