@@ -204,11 +204,13 @@ def control_graph(definition,catalog):
                     self.dependencies(row,s['expression'],namespace,state)
                 elif kind=='module':
                     called=method_class(catalog,s['class'],definition.get('type_parameters',[]),allow_unbound=True);contract=called['method_signature']
-                    row=self.add(key,name,'Module',[{'name':p['name'],'type':p['type']} for p in contract['outputs']],s,
-                        scope=namespace,instance_symbol=name,class_name=s['class'],class_source_path=called['source_path'],
+                    slot=definition.get('class_features', {}).get('slots', {}).get(s.get('replaceable_slot'))
+                    shown=method_class(catalog,slot['default']) if slot else called
+                    row=self.add(key,name,'Module',[{'name':p['name'],'type':p['type']} for p in contract['outputs'] if not slot or p['name'] in slot['outputs']],s,
+                        scope=namespace,instance_symbol=name,class_name=slot['default'] if slot else s['class'],class_source_path=shown['source_path'],
                         declarative_group=s.get('declarative_group'),
                         method_id=called['id'],bindings={p:expression_source(v) for p,v in s['bindings'].items()},
-                        inputs=[{**p} for p in [*contract['geometry_inputs'],*contract['value_inputs']]],source_node_id=key)
+                        inputs=[{**p} for p in [*contract['geometry_inputs'],*contract['value_inputs']] if not slot or p['name'] in slot['inputs']],source_node_id=key)
                     specs={p['name']:p['type'] for p in row['inputs']}
                     for port,expr in s['bindings'].items():
                         # Literals and closed expressions remain inline on the actual MT port.

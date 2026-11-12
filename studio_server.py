@@ -391,7 +391,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                    '/api/construction/repeat/preview',
                    '/api/construction/external/context', '/api/construction/external/check',
                    '/api/profile-replacement/preview'}
-        allowed.add('/api/library/graph-edit')
+        allowed.update({'/api/library/graph-edit', '/api/library/redeclare', '/api/knowledge/replacements',
+                        '/api/knowledge/source-completions'})
         if route not in allowed:
             self.json_response({'error': 'Unknown endpoint'}, HTTPStatus.NOT_FOUND)
             return
@@ -427,6 +428,11 @@ class StudioHandler(BaseHTTPRequestHandler):
                 result=knowledge_index(self.library_root).sync(payload.get('project'))
             elif route == '/api/knowledge/graph':
                 result=knowledge_index(self.library_root).graph(payload['project'],payload['source_path'],source_override=payload.get('source'))
+            elif route == '/api/knowledge/replacements':
+                choices = knowledge_index(self.library_root).replacement_choices(payload['source_path'], payload.get('source'))
+                result = {'slots': choices}
+            elif route == '/api/knowledge/source-completions':
+                result = knowledge_index(self.library_root).source_completions(payload['source_path'], payload.get('source'))
             elif route == '/api/knowledge/match':
                 result=match_line_group(knowledge_index(self.library_root),payload['project'],payload['source_path'],payload['template_path'],payload.get('source'))
             elif route == '/api/library/edit':
@@ -441,6 +447,9 @@ class StudioHandler(BaseHTTPRequestHandler):
             elif route == '/api/library/configuration':
                 from studio_configuration import edit_configuration
                 result = edit_configuration(self.library_root,payload)
+            elif route == '/api/library/redeclare':
+                from studio_configuration import edit_replacement
+                result = edit_replacement(self.library_root, knowledge_index(self.library_root), payload)
             elif route == '/api/library/input':
                 from studio_parameter_controls import edit_input_control
                 result = edit_input_control(self.library_root,payload)

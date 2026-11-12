@@ -104,6 +104,10 @@ def authored_workspace(root: Path, relative: str, source: str | None = None, cat
             offset = sum(len(line) for line in source_lines[:row['line'] - 1])
             result['source_map'][row['id']] = {'start': offset, 'end': offset + len(source_lines[row['line'] - 1]),
                                               'line': row['line'], 'symbol': row['label']}
+        for port in row['inputs'] + row['outputs']:
+            if span := port.get('declaration_span'):
+                result['source_map'][port['declaration_source_id']] = {
+                    'start': span[0], 'end': span[1], 'line': port['declaration_line'], 'symbol': port['name']}
     clean = mask(result['source'])
     facts = {row['id']: row for row in result['geometry'].get('geometry_objects', [])}
     for row in result['recipe']['objects']:

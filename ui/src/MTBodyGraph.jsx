@@ -24,6 +24,7 @@ function BodyNode({ id, data }) {
   useEffect(() => {
     updateNodeInternals(id);
   }, [id, data.compact, data.hasIncomingBundle, data.hasOutgoingBundle, updateNodeInternals]);
+  const directive=['Extends','Redeclare'].includes(data.kind);
   if(data.compact) return <div className="mt-modelling-node" data-scope={data.kind==='Module'?(data.class_name.startsWith('Collections.')?'collections':data.class_name.startsWith('Geometry.')?'geometry':data.scope):'language'} data-body-kind={data.kind}>
     <button type="button" className="mt-modelling-title" aria-label={'Inspect '+data.label} onClick={data.onInspect}>
       <span className="mt-modelling-kind">{data.kind==='Module' ? data.class_name.split('.').pop() : data.kind==='Expression'?'Formula':data.kind==='LanguageInputs'?'Inputs':data.kind==='LanguageOutputs'?'Outputs':data.kind}</span>
@@ -32,6 +33,7 @@ function BodyNode({ id, data }) {
     {data.hasIncomingBundle && <Handle type="target" position={Position.Left} id="overview:in" className="mt-overview-handle" isConnectable={false}/>}
     {data.hasOutgoingBundle && <Handle type="source" position={Position.Right} id="overview:out" className="mt-overview-handle" isConnectable={false}/>}
     {data.kind==='Expression' && <code className="mt-modelling-formula">{readableFormula(data.expression)}</code>}
+    {directive && <code className="mt-modelling-formula">{data.source_text}</code>}
     {data.inputs.length + data.outputs.length > 0 && <details key={data.modelPath} open={Boolean(data.portsOpen)} className="mt-modelling-ports nodrag nopan" onToggle={event=>{data.onPortsToggle(event.currentTarget.open);updateNodeInternals(id);}}>
       <summary>Ports ({data.inputs.length + data.outputs.length})</summary>
       {data.inputs.map(port=><div className="node-port-row" key={'in:'+port.name} title={port.type+(data.bindings?.[port.name]?' · '+data.bindings[port.name]:'')}>
@@ -50,7 +52,7 @@ function BodyNode({ id, data }) {
   </div>;
   return <div className="recipe-node constructed mt-body-node" data-body-kind={data.kind}>
     <div className="node-type">{data.kind === 'RepeatedModule' ? 'Repeated MT module' : ['Loop','Conditional','Expression','Append','LanguageInputs','LanguageOutputs'].includes(data.kind) ? 'MT language · '+data.kind : data.kind}</div><div className="node-label">{data.label}</div>
-    {data.class_name && <><div className="body-class-name">{data.class_name}</div><small>{data.scope}.{data.instance_symbol}</small></>}
+    {directive ? <code className="mt-modelling-formula">{data.source_text}</code> : data.class_name && <><div className="body-class-name">{data.class_name}</div><small>{data.scope}.{data.instance_symbol}</small></>}
     {data.source_order && <small className="body-source-order">Source step {data.source_order}</small>}
     {data.iteration && <div className="body-iteration-control">{data.kind==='RepeatedModule'&&<Handle type="target" position={Position.Left} id="iteration:sequence" className="typed-handle value-input-handle" />}<strong>Ordered repetition · {data.iteration.sequence_type}</strong><code>{data.iteration.sequence}</code><small>Each {data.iteration.item_type} is bound as {data.iteration.variable}.</small></div>}
     {data.execution && <small className="body-execution">{!data.execution.observed ? 'Execution unresolved or branch not reached' : data.kind==='Loop' ? `${data.execution.iterations} observed iterations` : `Then: ${data.execution.then} · Else: ${data.execution.else}`} · bounded trace</small>}
@@ -226,10 +228,10 @@ export default function MTBodyGraph({ graph:rootGraph, onDraft, onDeleteReady, o
       if(event.key!=='Delete' || event.target.closest('input,textarea,select,[contenteditable="true"]'))return;
       event.preventDefault();event.stopPropagation();deleteSelected();
     }}>
-    <div className="mt-body-graph-note">{!implementation ? 'Holistic view · one wire per connected node pair. Expand Ports on a node for its typed inputs and outputs.' : 'MT implementation · curved port connections. Select a wire for details, or a node to highlight its connections.'}{locked && ' Updating · showing last valid results.'}
+    <div className="mt-body-graph-note">{rootGraph.source_only ? 'Declarations in this MT file.' : !implementation ? 'Holistic view · one wire per connected node pair. Expand Ports on a node for its typed inputs and outputs.' : 'MT implementation · curved port connections. Select a wire for details, or a node to highlight its connections.'}{locked && !rootGraph.source_only && ' Updating · showing last valid results.'}
       <div className="mt-modelling-toolbar"><button type="button" aria-pressed={!implementation} onClick={()=>{setImplementation(false);setInspected(null);setMeasurements({});handleSelectionChange({nodes:[],edges:[]});}}>Holistic view</button><button type="button" aria-pressed={implementation} onClick={()=>{setImplementation(true);setInspected(null);setMeasurements({});handleSelectionChange({nodes:[],edges:[]});}}>Implementation view</button></div>
       {regionPath.length>0 && <nav aria-label="MT loop navigation"><button type="button" onClick={()=>setRegionPath([])}>Method overview</button><button type="button" onClick={()=>setRegionPath(regionPath.slice(0,-1))}>Back one level</button><span>{regionPath.map(s=>s.branch).join(' → ')}</span></nav>}
-      {instanceGraph && graph.contract && <details className="body-class-contract"><summary>Class signature · declared in methodSignature</summary>
+      {instanceGraph && graph.contract && (graph.contract.inputs.length > 0 || graph.contract.outputs.length > 0) && <details className="body-class-contract"><summary>Class signature · declared in methodSignature</summary>
         <div className="body-contract-inputs">{graph.contract.inputs.map(port => {
           const name = port.source?.replace(/^configuration\./,'');
           const parameter = name && parameters.find(p => p.source_symbol === name && p.editable !== false && typeof p.default_value === 'number');

@@ -28,6 +28,8 @@ def signature_locations(source):
         parser=Parser(statement)
         if parser.tokens:
             role=parser.name()
+            if role=='redeclare':
+                parser.take('output');role='output'
             if role=='static':role='input'
             if role in {'input','value','output'}:
                 parser.type_name();name=parser.name()

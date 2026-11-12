@@ -54,6 +54,42 @@ def authored_dependencies(source):
     return names
 
 
+def selectable_implementation(record):
+    return any(method['selectable'] and method['runtime_support']['status'] != 'definition_only'
+               for method in record['methods'])
+
+
+def defaulted_ports(record):
+    defaults = {'configuration.' + row['name'] for row in record['parameters'] if row.get('expression') is not None}
+    signature = record.get('method_signature') or {}
+    return {row['name'] for row in signature.get('value_inputs', []) if row.get('source') in defaults}
+
+
+def supports_inheritance(header, blocks, *, require_body=False):
+    allowed = {'descriptor', 'naturalLanguage', 'methodSignature', 'configuration', 'algorithm', 'annotation'}
+    return (header is not None and not header['types'] and blocks.keys() <= allowed
+            and not re.match(r'\s*operation\b', mask(blocks.get('algorithm', '')))
+            and (not require_body or {'algorithm', 'methodSignature'} <= blocks.keys()))
+
+
+def replacement_issue(fields, signature, defaulted):
+    """The same named-port rules serve the compiler and the indexed picker."""
+    inputs = {row['name']: row for row in signature['value_inputs']}
+    outputs = {row['name']: row for row in signature['outputs']}
+    declared_inputs = set()
+    for field in fields:
+        name, direction = field['id'], field['direction']
+        if direction == 'input':
+            declared_inputs.add(name)
+        actual = (inputs if direction == 'input' else outputs).get(name, {})
+        if actual.get('type') != field['type'] or actual.get('static'):
+            return f'must provide {direction} {field["type"]} {name}'
+    extra = [name for name, row in inputs.items()
+             if name not in declared_inputs and not row['optional'] and name not in defaulted]
+    extra.extend(row['name'] for row in signature['geometry_inputs'] if row['minimum'] > 0)
+    return 'adds required inputs: ' + ', '.join(extra) if extra else None
+
+
 @dataclass(frozen=True)
 class Statement:
     text: str
@@ -303,10 +339,7 @@ class ClassResolver:
 
     @staticmethod
     def _check_algorithm_class(header, blocks, *, require_body=False):
-        allowed = {'descriptor', 'naturalLanguage', 'methodSignature', 'configuration', 'algorithm', 'annotation'}
-        if (header['types'] or set(blocks) - allowed
-                or re.match(r'\s*operation\b', mask(blocks.get('algorithm', '')))
-                or require_body and not {'algorithm', 'methodSignature'} <= blocks.keys()):
+        if not supports_inheritance(header, blocks, require_body=require_body):
             raise DescriptorError('Class extension and replacement use concrete MT algorithm classes')
 
     def _check_replacement(self, slot, contract_name, implementation_name):
@@ -327,23 +360,9 @@ class ClassResolver:
         definition = self.resolve(path)
         record = _parse_mt(path, self.root, source=definition.source)
         signature = record.get('method_signature')
-        if not signature or not any(method['selectable'] and method['runtime_support']['status'] != 'definition_only'
-                                    for method in record['methods']):
+        if not signature or not selectable_implementation(record):
             raise DescriptorError(f'{slot}: {implementation_name} is not an executable MT class')
-        inputs = {row['name']: row for row in signature['value_inputs']}
-        outputs = {row['name']: row for row in signature['outputs']}
-        declared_inputs = set()
-        for field in fields:
-            name, direction = field['id'], field['direction']
-            if direction == 'input':
-                declared_inputs.add(name)
-            actual = (inputs if direction == 'input' else outputs).get(name, {})
-            if actual.get('type') != field['type'] or actual.get('static'):
-                raise DescriptorError(f'{slot}: {implementation_name} must provide {direction} {field["type"]} {name} from {contract_name}')
-        defaults = {'configuration.' + row['name'] for row in record['parameters'] if row.get('expression') is not None}
-        extra = [name for name, row in inputs.items()
-                 if name not in declared_inputs and not row['optional'] and row.get('source') not in defaults]
-        extra.extend(row['name'] for row in signature['geometry_inputs'] if row['minimum'] > 0)
-        if extra:
-            raise DescriptorError(f'{slot}: {implementation_name} adds required inputs outside {contract_name}: {", ".join(extra)}')
-        return sorted(declared_inputs), [row['id'] for row in fields if row['direction'] == 'output']
+        if issue := replacement_issue(fields, signature, defaulted_ports(record)):
+            raise DescriptorError(f'{slot}: {implementation_name} {issue} (interface {contract_name})')
+        return (sorted(row['id'] for row in fields if row['direction'] == 'input'),
+                [row['id'] for row in fields if row['direction'] == 'output'])

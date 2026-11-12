@@ -116,7 +116,7 @@ export function visibleBinding(expression='') {
 // remain inspectable code, with scripted dependencies distinguished from wires.
 export function modellingProjection(graph) {
   const nodes=graph.nodes.map(n=>({...n,inputs:n.inputs.map(p=>({...p}))}));
-  const instanceKinds=new Set(['Module','RepeatedModule','LanguageInputs','LanguageOutputs']);
+  const instanceKinds=new Set(['Module','RepeatedModule','LanguageInputs','LanguageOutputs','Extends','Redeclare']);
   const scripts=new Map(nodes.filter(n=>!instanceKinds.has(n.kind)).map(n=>[n.id,n]));
   const visible=nodes.filter(n=>!scripts.has(n.id));
   const incoming=id=>graph.edges.filter(e=>e.target===id);

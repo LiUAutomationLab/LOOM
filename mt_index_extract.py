@@ -331,26 +331,36 @@ class Extractor:
                 if section != 'requires': self.diagnostics.append('Unmodeled declaration: ' + text[:100])
 
     def extract(self):
+        from mt_class_features import class_header, defaulted_ports, selectable_implementation, supports_inheritance
+        source_sections = sections(self.source)
+        blocks = {block['name']: block['body'] for block in source_sections}
         method = next(iter(self.record.get('methods', [])), {})
+        if selectable_implementation(self.record):
+            extendable = supports_inheritance(class_header(self.source), blocks, require_body=True)
+            self.elements['@class']['resolution_state'] = 'Extendable' if extendable else 'Selectable'
+        elif method.get('type_parameters') and not self.record.get('deprecated') and method['runtime_support']['status'] != 'definition_only':
+            self.elements['@class']['resolution_state'] = 'Generic'
         if method.get('operation') in {'mtCompute', 'compositePointLine'}:
             self.elements['@class']['operation_name'] = method['operation']
         if method.get('mt_body') and not method.get('composite'):
             for scope in method.get('execution_sections', ['geometry']):
                 if scope=='components':continue  # Declarations are not an executable body.
-                block=next((b for b in sections(self.source) if b['name']==scope),None)
                 self.add(scope + '.body', 'Computation', operation_name='mtCompute',
-                         source_text=block['body'] if block else None)
-        for block in sections(self.source):
+                         source_text=blocks.get(scope))
+        for block in source_sections:
             if block['name'] == 'methodSignature': continue
             self.walk(block['body'], '@class', block['name'])
         signature = self.record.get('method_signature')
         if signature:
+            defaulted = defaulted_ports(self.record)
             for direction, ports in [('Input', signature['geometry_inputs']), ('ValueInput', signature['value_inputs']), ('Output', signature.get('outputs', [signature['output']]))]:
                 for port in ports:
                     duplicate = direction == 'Output' and any(row['name'] == port['name'] for row in [*signature['geometry_inputs'], *signature['value_inputs']])
                     path = self.add('methodSignature.' + ('output.' if duplicate else '') + port['name'], 'Port', mt_type=port['type'], direction='StaticInput' if port.get('static') else direction,
                                     optional=int(port.get('optional', False)), cardinality_min=port.get('minimum'),
                                     cardinality_max=port.get('maximum'), unbounded=int('maximum' in port and port['maximum'] is None))
+                    if direction == 'ValueInput' and port['name'] in defaulted:
+                        self.elements[path]['resolution_state'] = 'Defaulted'
                     if port.get('source'):
                         self.bind(path, 'source', ((port.get('source_namespace', 'geometry') + '.') if direction == 'Output' else '') + port['source'],
                                   'OutputSource' if direction == 'Output' else 'ParameterSource')

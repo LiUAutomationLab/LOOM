@@ -294,7 +294,10 @@ class Parser:
             else:
                 name = self.name()
                 self.take('=')
+                class_index = self.index
                 row = {'kind': 'redeclare', 'id': name, 'class': self.class_name()}
+                token = self.tokens[self.index-1]
+                row['class_span'] = [self.tokens[class_index][2], token[2] + len(token[1])]
             self.take(';')
         elif kind in {'module', 'map'}:
             direct = getattr(self,'in_algorithm',False)

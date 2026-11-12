@@ -482,6 +482,7 @@ export default function ThreeWireframe({
   onParameterEdit,
   onVisibilityEdit,
   configurationParameters = [],
+  replacementConfiguration,
   onReset,
   onSave,
   saving,
@@ -690,6 +691,7 @@ export default function ThreeWireframe({
           {selectedInfo?.authoredAt?.source_path && onOpenMTDefinition && <button className="tool-button" onClick={()=>onOpenMTDefinition(selectedInfo.authoredAt.source_path)}><Code2 size={14}/>Open producing MT · line {selectedInfo.authoredAt.line}</button>}
           </div>}
           {outputGroups.length>0 && <fieldset className="three-output-visibility"><legend>Visible outputs</legend>{outputGroups.map(group=><label key={group.key}><input type="checkbox" aria-label={`Show ${group.label}`} checked={group.visible && !hiddenOutputs.has(group.key)} disabled={editingLocked} onChange={event=>toggleOutput(group,event.target.checked)}/><span>{group.label} · {group.count}</span></label>)}</fieldset>}
+          {replacementConfiguration}
           <div className="three-parameter-heading">
             <strong>{selectedObjectIds.length > 1 ? 'Selection' : selectedInfo ? 'Driving parameters' : 'Dimensions'}</strong>
             <button className="icon-button" title="Reset dimensions to the source baseline" onClick={onReset} disabled={saving || editingLocked}>

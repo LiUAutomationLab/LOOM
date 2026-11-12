@@ -234,11 +234,11 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
         parameter.setdefault('source_symbol', next((row['id'] for row in parameters if model['geometry']['component_id'] + '_' + identifier(row['id']) == parameter['id']), parameter['label']))
         parameter['label'] = parameter['source_symbol']
     if method and method.get('mt_body') is not None and not method.get('composite'):
-        from mt_body_graph import body_graph
+        from mt_body_graph import authored_class_graph, body_graph
         model['body_graph'] = body_graph(method, catalog)
         features = method.get('class_features', {})
         if features.get('base') or features.get('redeclarations'):
-            model['body_graph']['source_only'] = True
+            model['body_graph'] = authored_class_graph(model['body_graph'], source, features, catalog)
         from mt_iteration import validate_iterations
         incomplete=[]
         try:

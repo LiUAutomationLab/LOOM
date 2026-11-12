@@ -15,7 +15,7 @@ from mt_source_document import content_hash, read_source, mask
 from studio_database import database_path
 from studio_library import library_projects, source_path
 
-INDEX_VERSION = 'mt-knowledge-v23-class-features'
+INDEX_VERSION = 'mt-knowledge-v25-source-completion'
 SEED_PROJECTS = {'GrasshopperBenchmarks','B2SimpleTruss','B3SlopedRoof','B4DiagonalPanels','B5WovenCurves'}
 # Tutorial projects ship with LOOM, so a fresh install must not exclude them from the knowledge graph.
 DEMONSTRATION_PROJECTS = {'SaddleRoof', 'SplineWing', 'WingTutorial', 'WingTour', 'SimpleFuselage', 'FuselageTutorial'}
@@ -160,7 +160,9 @@ class KnowledgeIndex:
 
     def allowed_paths(self, project):
         row = self.require_project(project)
-        folders = [self.root / 'Standard Library', self.root / row['root_path']]
+        return self._paths_in([self.root / 'Standard Library', self.root / row['root_path']])
+
+    def _paths_in(self, folders):
         return {p.relative_to(self.root).as_posix() for folder in folders for p in folder.rglob('*.mt')
                 if not folder.is_symlink() and folder.resolve().is_relative_to(self.root)
                 and p.resolve().is_relative_to(folder.resolve()) and not p.is_symlink()}
@@ -217,7 +219,7 @@ class KnowledgeIndex:
 
     def sync(self, project=None):
         self.initialize()
-        if project is not None: self.require_project(project)
+        if project is not None and project != 'standard': self.require_project(project)
         with self.lock:
             enabled = [p['project_id'] for p in self.projects() if p['enabled'] and (project is None or p['project_id'] == project)]
             groups = [('standard', self.root / 'Standard Library'), *[(p, self.root / 'User Library' / p) for p in enabled]]
@@ -358,7 +360,8 @@ class KnowledgeIndex:
 
     def graph(self, project, relative, source_override=None):
         scope = 'standard' if relative.startswith('Standard Library/') else project
-        allowed = self.allowed_paths(project)
+        allowed = (self._paths_in([self.root / 'Standard Library']) if project == scope == 'standard'
+                   else self.allowed_paths(project))
         if relative not in allowed: raise ValueError('Source is outside the active project and Standard Library')
         self.sync(project)
         with self.db(scope != 'standard') as con:
@@ -381,6 +384,142 @@ class KnowledgeIndex:
             nodes = [dict(r) for r in con.execute('SELECT * FROM mt_element WHERE project_id=? AND revision_id=? ORDER BY symbol_path', (scope,revision['revision_id']))]
             links = [dict(r) for r in con.execute('SELECT * FROM mt_binding WHERE project_id=? AND revision_id=? ORDER BY target_element_id,target_slot,position', (scope,revision['revision_id']))]
         return {'project_id': project, 'class': dict(cls), 'revision': dict(revision), 'nodes': nodes, 'bindings': links}
+
+    def _replacement_facts(self, scope):
+        """Read current interface fields, implementation ports, and concepts."""
+        facts = {}
+        with self.db(scope != 'standard') as con:
+            rows = con.execute('''SELECT c.qualified_name, c.source_path, r.summary, r.index_status,
+                e.kind, e.display_name, e.direction, e.mt_type, e.optional, e.cardinality_min,
+                e.resolution_state, e.value_text, e.construction_name
+                FROM mt_class c
+                JOIN mt_revision r ON r.project_id=c.project_id AND r.revision_id=c.current_revision_id
+                JOIN mt_element e ON e.project_id=r.project_id AND e.revision_id=r.revision_id
+                WHERE c.project_id=? AND c.active=1
+                  AND (e.kind IN ('ClassRoot','BaseClass','InterfaceField','Concept')
+                       OR (e.kind='Port' AND e.section='methodSignature'
+                           AND e.symbol_path NOT LIKE 'methodSignature.expose.%'))''', (scope,))
+            for row in rows:
+                name = row['qualified_name']
+                record = facts.setdefault(name, {
+                    'source_path': row['source_path'], 'summary': row['summary'], 'selectable': False,
+                    'fields': [], 'concepts': set(), 'defaulted': set(),
+                    'signature': {'value_inputs': [], 'geometry_inputs': [], 'outputs': []}})
+                kind, direction = row['kind'], row['direction']
+                if kind == 'ClassRoot':
+                    state = row['resolution_state'] if row['index_status'] == 'Complete' else None
+                    record.update(selectable=state in {'Selectable', 'Extendable'},
+                                  extendable=state == 'Extendable', generic=state == 'Generic')
+                elif kind == 'BaseClass':
+                    record['base'] = row['construction_name']
+                elif kind == 'Concept':
+                    record['concepts'].add(row['value_text'])
+                elif kind == 'InterfaceField' and direction in {'Input', 'Output'}:
+                    record['fields'].append({'id': row['display_name'], 'type': row['mt_type'],
+                                             'direction': direction.lower()})
+                elif kind == 'Port':
+                    key = {'Input': 'geometry_inputs', 'ValueInput': 'value_inputs',
+                           'StaticInput': 'value_inputs', 'Output': 'outputs'}.get(direction)
+                    if key:
+                        port = {'name': row['display_name'], 'type': row['mt_type'], 'optional': bool(row['optional']),
+                                'static': direction == 'StaticInput', 'minimum': row['cardinality_min']}
+                        record['signature'][key].append(port)
+                        if row['resolution_state'] == 'Defaulted':
+                            record['defaulted'].add(port['name'])
+        return facts
+
+    def _class_lookup(self, relative, source_override):
+        path = source_path(self.root, relative)
+        parts = path.relative_to(self.root).parts
+        if parts[0] == 'Standard Library':
+            project = 'standard'
+        elif parts[0] == 'User Library' and len(parts) >= 3:
+            project = parts[1]
+        else:
+            raise ValueError('Choose a Standard or User Library MT file')
+        relative = path.relative_to(self.root).as_posix()
+        if source_override is not None and not isinstance(source_override, str):
+            raise ValueError('MT draft source must be text')
+        if source_override is not None and source_override == read_source(path):
+            source_override = None
+        with self.lock:
+            graph = self.graph(project, relative, source_override)
+            facts = self._replacement_facts('standard')
+            if project != 'standard':
+                facts.update(self._replacement_facts(project))
+        return graph, facts, relative
+
+    def replacement_choices(self, relative, source_override=None):
+        """Suggest classes using the indexed slot interface and scoped class facts."""
+        return self._slot_choices(*self._class_lookup(relative, source_override))
+
+    @staticmethod
+    def _slot_choices(graph, facts, relative):
+        from mt_class_features import replacement_issue
+
+        slots = [row for row in graph['nodes'] if row['kind'] == 'SlotInterface']
+        nodes = {row['element_id']: row for row in graph['nodes']}
+        defaults = {row['parent_element_id']: row['construction_name']
+                    for row in graph['nodes'] if row['kind'] == 'DefaultClass'}
+        choices = []
+        for slot in slots:
+            instance = nodes[slot['parent_element_id']]
+            contract_name = slot['construction_name']
+            contract = facts.get(contract_name, {})
+            fields = contract.get('fields', [])
+            default = defaults.get(instance['element_id'], instance['construction_name'])
+            concepts = contract.get('concepts', set()) | facts.get(default, {}).get('concepts', set())
+            options = [name for name, record in facts.items()
+                       if fields and record['selectable'] and record['source_path'] != relative
+                       and replacement_issue(fields, record['signature'], record['defaulted']) is None]
+            options.sort(key=lambda name: (name != default, -len(concepts & facts[name]['concepts']), name))
+            choices.append({'name': instance['display_name'], 'interface': contract_name, 'default': default,
+                            'selected': instance['construction_name'],
+                            'options': [{'class': name, 'summary': facts[name]['summary'],
+                                         'source_path': facts[name]['source_path']} for name in options]})
+        return sorted(choices, key=lambda row: row['name'])
+
+    def source_completions(self, relative, source_override=None):
+        """Return project-scoped symbols and compatible slot classes for a valid draft."""
+        graph, facts, relative = self._class_lookup(relative, source_override)
+        def ports(rows):
+            return [{'name': row['name'], 'type': row['type']} for row in rows]
+
+        current = graph['class']['qualified_name']
+
+        def can_extend(name):
+            seen = {current}
+            while name:
+                if name in seen:
+                    return False
+                seen.add(name)
+                name = facts.get(name, {}).get('base')
+            return True
+
+        classes = {}
+        for name, fact in sorted(facts.items()):
+            if not (fact['selectable'] or fact.get('generic')):
+                continue
+            signature = fact['signature']
+            classes[name] = {'summary': fact['summary'], 'extendable': fact['extendable'] and can_extend(name),
+                             'generic': fact['generic'], 'current': name == current,
+                             'inputs': ports(signature['geometry_inputs'] + signature['value_inputs']),
+                             'outputs': ports(signature['outputs'])}
+        nodes = graph['nodes']
+        aliases = {row['display_name']: row['construction_name'] for row in nodes
+                   if row['kind'] == 'Module' and re.fullmatch(r'algorithm\.\w+', row['symbol_path'])}
+        inputs = ports({'name': row['display_name'], 'type': row['mt_type']} for row in nodes
+                       if row['kind'] == 'Port' and row['section'] == 'methodSignature'
+                       and row['direction'] in {'Input', 'ValueInput', 'StaticInput'})
+        configuration = ports({'name': row['display_name'], 'type': row['mt_type']} for row in nodes
+                              if row['kind'] == 'Parameter' and row['section'] == 'configuration')
+        slots = self._slot_choices(graph, facts, relative)
+        for slot in slots:
+            fields = facts.get(slot['interface'], {}).get('fields', [])
+            slot.update({side + 's': ports({'name': row['id'], 'type': row['type']} for row in fields
+                                          if row['direction'] == side) for side in ('input', 'output')})
+        return {'classes': classes, 'aliases': aliases, 'inputs': inputs, 'configuration': configuration,
+                'slots': slots}
 
     def visualization_graph(self, relative):
         """Inspect any library MT file without adding its project to the agent index."""

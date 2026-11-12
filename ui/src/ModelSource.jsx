@@ -19,7 +19,9 @@ export default function ModelSource({
   validationError = '',
   saveLabel = 'Save model draft',
   filename,
-  documentKey
+  documentKey,
+  sourcePath,
+  validatedSource
 }) {
   const sourceEditor=useRef(null);
   const [dark,setDark]=useState(()=>{try{return localStorage.getItem('loom-source-theme')!=='light';}catch{return true;}});
@@ -46,7 +48,7 @@ export default function ModelSource({
       }}><Download size={16} /></button>
     </div>
     {<div className="source-editor">
-      <MTSourceEditor ref={sourceEditor} text={text} onChange={editor.editSource} readOnly={saving || readOnly} dark={dark} documentKey={documentKey||filename||architecture?.product?.id||title} location={location} selectedObjectId={selectedObjectId}/>
+      <MTSourceEditor ref={sourceEditor} text={text} onChange={editor.editSource} readOnly={saving || readOnly} dark={dark} documentKey={documentKey||filename||architecture?.product?.id||title} location={location} selectedObjectId={selectedObjectId} sourcePath={sourcePath} validatedSource={validatedSource}/>
       {validationError && <div className="source-diagnostics" role="alert">{validationError}</div>}
     </div>}
   </main>;

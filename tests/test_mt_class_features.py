@@ -11,9 +11,10 @@ from kg2_methods import compile_catalog, parse_mt
 from mt_composites import method_class
 from mt_compute import ComputeRuntime, plain, wrap
 from mt_knowledge import KnowledgeIndex
-from mt_source_document import read_source
+from mt_source_document import content_hash, read_source
 from mt_structure_contract import validate_structure
-from studio_source_editing import authored_workspace
+from studio_configuration import edit_replacement, redeclare_source
+from studio_source_editing import authored_workspace, save_source
 
 ROOT = Path(__file__).resolve().parents[1] / 'model_library'
 WING = 'User Library/WingTutorial/'
@@ -199,6 +200,85 @@ class MTClassFeatureTests(unittest.TestCase):
             self.assertIn((WING + 'OffsetCircularSection.mt', OFFSET, 'Redeclares'), links)
             self.assertIn(('Standard Library/Geometry/04Curves/PolylineRows.mt',
                            'Standard Library/Geometry/04Curves/Polyline.mt', 'Redeclares'), links)
+
+    def test_indexed_replacement_drafts_geometry_and_saves_only_on_request(self):
+        with tempfile.TemporaryDirectory() as directory:
+            library = Path(directory) / 'model_library'
+            shutil.copytree(ROOT / 'Standard Library', library / 'Standard Library')
+            shutil.copytree(ROOT / WING, library / WING)
+            thin = read_source(library / (WING + 'ThinAirfoilSection.mt'))
+            other = library / 'User Library/B9Other/OtherSection.mt'
+            other.parent.mkdir()
+            other.write_text(thin.replace('MT ThinAirfoilSection', 'MT OtherSection'), encoding='utf-8')
+            extra = (thin.replace('MT ThinAirfoilSection', 'MT NeedsExtra')
+                     .replace('    input Length chord', '    input Length offset source configuration.offset;\n    input Length chord')
+                     .replace('    parameter Length chord', '    parameter Length offset required;\n    parameter Length chord'))
+            (library / (WING + 'NeedsExtra.mt')).write_text(extra, encoding='utf-8')
+            index = KnowledgeIndex(library)
+            index.sync('B9Other')
+            self.assertTrue(index._replacement_facts('B9Other')['B9Other.OtherSection']['selectable'])
+
+            relative = WING + 'ConfigurableWingSkin.mt'
+            source = read_source(library / relative)
+            choices = {row['name']: row for row in index.replacement_choices(relative)}
+            self.assertEqual(set(choices), {'root', 'tip'})
+            self.assertTrue(index._replacement_facts('WingTutorial')['WingTutorial.NeedsExtra']['selectable'])
+            self.assertEqual([option['class'] for option in choices['root']['options']], [
+                'WingTutorial.AirfoilSection', 'WingTutorial.ThinAirfoilSection', 'Geometry.Profiles.TangentAirfoilProfile'
+            ])
+            completions = index.source_completions(relative)
+            self.assertEqual(completions['slots'][0]['options'], choices['root']['options'])
+            self.assertEqual({port['name'] for port in completions['slots'][0]['outputs']}, {'upper', 'lower'})
+            self.assertTrue(completions['classes']['WingTutorial.WingSkin']['extendable'])
+            self.assertFalse(completions['classes']['Geometry.Points.PointXYZ']['extendable'])
+            self.assertNotIn('B9Other.OtherSection', completions['classes'])
+            base_completions = index.source_completions(WING + 'WingSkin.mt')
+            self.assertFalse(base_completions['classes']['WingTutorial.ConfigurableWingSkin']['extendable'])
+            payload = {'source_path': relative, 'source': source, 'slot': 'root'}
+            with self.assertRaisesRegex(ValueError, 'Choose an indexed class compatible'):
+                edit_replacement(library, index, {**payload, 'class': 'WingTutorial.NeedsExtra'})
+            draft = edit_replacement(library, index, {**payload, 'class': 'WingTutorial.ThinAirfoilSection'})
+            self.assertIn('redeclare root = WingTutorial.ThinAirfoilSection;', draft['source'])
+            self.assertEqual(read_source(library / relative), source)
+            self.assertEqual(index.replacement_choices(relative)[0]['selected'], 'WingTutorial.AirfoilSection')
+            self.assertEqual(index.replacement_choices(relative, draft['source'])[0]['selected'], 'WingTutorial.ThinAirfoilSection')
+
+            baseline = authored_workspace(library, relative)
+            self.assertEqual([row['kind'] for row in baseline['body_graph']['nodes']], ['Extends'])
+            self.assertEqual([row['kind'] for row in draft['body_graph']['nodes']], ['Extends', 'Redeclare'])
+            for state in (baseline, draft):
+                for row in state['body_graph']['nodes']:
+                    location = state['source_map'][row['id']]
+                    self.assertEqual(state['source'][location['start']:location['end']], row['source_text'])
+                    self.assertEqual(set(row['position']), {'x', 'y'})
+            before, after = ({m['id'].split('.')[-1]: m['area'] for m in state['wireframe']['meshes']}
+                             for state in (baseline, draft))
+            self.assertLess(after['rootCap'], before['rootCap'])
+            self.assertAlmostEqual(after['tipCap'], before['tipCap'])
+            self.assertNotAlmostEqual(after['upperSkin'], before['upperSkin'])
+            saved = save_source(library, relative, draft['source'], content_hash(source))
+            self.assertEqual(read_source(library / relative), draft['source'])
+            self.assertEqual(saved['entry']['class_features']['slots']['root']['selected'], 'WingTutorial.ThinAirfoilSection')
+            self.assertEqual(index.replacement_choices(relative)[0]['selected'], 'WingTutorial.ThinAirfoilSection')
+
+    def test_replacement_edits_existing_directive_without_reformatting(self):
+        source = read_source(ROOT / (WING + 'ThinWingSkin.mt'))
+        original = 'redeclare root = WingTutorial.ThinAirfoilSection;'
+        source = source.replace(original, original + ' // Root section').replace('\n', '\r\n')
+        replacement = 'Geometry.Profiles.TangentAirfoilProfile'
+        self.assertEqual(redeclare_source(source, 'root', replacement),
+                         source.replace(original, f'redeclare root = {replacement};'))
+
+    def test_child_nodes_keep_local_operations_and_inherited_dependencies(self):
+        state = authored_workspace(ROOT, WING + 'LightenedRib.mt')
+        graph = state['body_graph']
+        self.assertTrue(all(row['source_file'] == state['entry']['source_path'] for row in graph['nodes']))
+        base = next(row for row in graph['nodes'] if row['kind'] == 'Extends')
+        self.assertTrue(any(edge['source'] == base['id'] and edge['target'] == 'body:algorithm.firstCut'
+                            for edge in graph['edges']))
+        self.assertEqual([row['name'] for row in graph['contract']['inputs']], ['holeRadius'])
+        location = state['source_map']['body:@outputs/port/solid']
+        self.assertTrue(state['source'][location['start']:location['end']].startswith('redeclare output Solid solid'))
 
 
 if __name__ == '__main__':

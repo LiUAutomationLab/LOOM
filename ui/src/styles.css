@@ -1481,6 +1481,13 @@ input[readonly] { color: #6c787d; background: #f3f5f5; }
 .three-output-visibility legend { padding: 0 4px; font-size: 12px; font-weight: 600; }
 .three-output-visibility label { display: flex; align-items: center; gap: 8px; margin: 7px 0; font-size: 12px; }
 .three-output-visibility input { flex: 0 0 auto; width: 14px; height: 14px; }
+.replacement-configuration { min-width: 0; margin: 12px 0; padding: 10px 12px; border: 1px solid #d7dfdd; border-radius: 5px; }
+.replacement-configuration legend { padding: 0 4px; font-size: 12px; font-weight: 600; }
+.replacement-slot { display: grid; gap: 4px; margin: 6px 0 12px; font-size: 12px; }
+.replacement-slot:last-child { margin-bottom: 2px; }
+.replacement-slot small { overflow-wrap: anywhere; }
+.replacement-slot select { width: 100%; min-width: 0; padding: 6px; }
+.replacement-configuration [role=alert] { color: #a12626; overflow-wrap: anywhere; }
 
 .three-fit-view { position:absolute; top:10px; left:10px; display:flex; align-items:center; gap:5px; z-index:2; padding:5px 9px; background:#fff; border:1px solid #cbd5d1; border-radius:4px; color:#245e4e; }
 

@@ -4,6 +4,7 @@ import {EditorState} from '@codemirror/state';
 import {ensureSyntaxTree} from '@codemirror/language';
 import {highlightTree,classHighlighter} from '@lezer/highlight';
 import {mtLanguage,mtFoldRanges,sourceTextChange} from './src/mtSourceLanguage.js';
+import {mtCompletionContext,mtCompletionOptions} from './src/mtSourceCompletion.js';
 
 test('fold sections and nested procedures without folding the entire MT or counting quoted/comment braces',()=>{
   const source=`MT Wing {
@@ -41,4 +42,26 @@ test('external source changes use a minimal patch so selection and unaffected fo
     const patch=sourceTextChange(before,after);
     assert.equal(before.slice(0,patch.from)+patch.insert+before.slice(patch.to),after);
   }
+});
+
+test('completion reads unfinished MT and replaces only the class or port token',()=>{
+  const query=text=>mtCompletionContext(text.replace('|',''),text.indexOf('|'));
+  const replace='MT Wing { algorithm { redeclare root = Wing.Thin|Section; } }';
+  const context=query(replace);
+  assert.equal(context.kind,'replacement');
+  assert.equal(context.alias,'root');
+  assert.equal(replace.replace('|','').slice(context.from,context.to),'Wing.ThinSection');
+  assert.equal(query('MT Wing extends Wing.| { }').kind,'base');
+  assert.equal(query('MT Wing { algorithm { // redeclare root = |'),null);
+});
+
+test('completion uses the visible local module and the indexed slot interface',()=>{
+  const source='MT Wing { algorithm { module Geometry.Points.PointXYZ point; '
+    +'if true { module Geometry.Other point; } let Point p = point.';
+  const query=mtCompletionContext(source,source.length);
+  assert.equal(query.localClass,'Geometry.Points.PointXYZ');
+  assert.equal(query.side,'outputs');
+  const context={aliases:{root:'WingTutorial.AirfoilSection'},slots:[{name:'root',outputs:[{name:'upper',type:'SplineCurve'}]}],
+    classes:{'WingTutorial.AirfoilSection':{outputs:[{name:'leadingEdge',type:'Point'}]}}};
+  assert.deepEqual(mtCompletionOptions({kind:'port',alias:'root',side:'outputs'},context).map(row=>row.label),['upper']);
 });

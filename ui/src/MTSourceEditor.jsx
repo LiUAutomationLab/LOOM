@@ -2,10 +2,13 @@ import React,{forwardRef,useEffect,useImperativeHandle,useRef} from 'react';
 import {Compartment,EditorState,Transaction} from '@codemirror/state';
 import {EditorView,keymap,lineNumbers,highlightActiveLine,highlightActiveLineGutter} from '@codemirror/view';
 import {defaultKeymap,history,historyKeymap,indentWithTab} from '@codemirror/commands';
+import {autocompletion} from '@codemirror/autocomplete';
 import {HighlightStyle,syntaxHighlighting,bracketMatching,foldGutter,foldKeymap,foldAll,unfoldAll,foldedRanges,foldEffect,unfoldEffect} from '@codemirror/language';
 import {tags} from '@lezer/highlight';
 import {mtLanguage,mtFolding,mtFoldRanges,sourceTextChange} from './mtSourceLanguage.js';
 import {sourceSelectionRange} from './sourceSelection.js';
+import {mtCompletionSource} from './mtSourceCompletion.js';
+import {api} from './model.js';
 
 const rememberedFolds=new Map();
 const normalize=text=>text.replace(/\r\n?/g,'\n');
@@ -32,15 +35,33 @@ const theme=dark=>[
   },{dark}),colors(dark)
 ];
 
-export default forwardRef(function MTSourceEditor({text,onChange,readOnly,dark,documentKey,location,selectedObjectId},ref){
+export default forwardRef(function MTSourceEditor({text,onChange,readOnly,dark,documentKey,location,selectedObjectId,sourcePath,validatedSource},ref){
   const host=useRef(null),view=useRef(null),current=useRef({}),external=useRef(false),jump=useRef('');
+  const completionRequest=useRef(null);
   const mode=useRef(new Compartment()),editable=useRef(new Compartment());
-  current.current={onChange,documentKey};
+  current.current={onChange,sourcePath,validatedSource};
   useImperativeHandle(ref,()=>({collapse:()=>view.current&&foldAll(view.current),expand:()=>view.current&&unfoldAll(view.current)}),[]);
   useEffect(()=>{
+    const loadCompletions=()=>{
+      const {sourcePath,validatedSource}=current.current;
+      if(!sourcePath || !validatedSource)return null;
+      const pending=completionRequest.current;
+      if(pending?.sourcePath===sourcePath && pending.source===validatedSource)return pending.promise;
+      pending?.controller.abort();
+      const controller=new AbortController();
+      const promise=api('/api/knowledge/source-completions',{
+        method:'POST',signal:controller.signal,body:JSON.stringify({source_path:sourcePath,source:validatedSource})
+      }).catch(()=>{
+        if(completionRequest.current?.controller===controller)completionRequest.current=null;
+        return null;
+      });
+      completionRequest.current={sourcePath,source:validatedSource,controller,promise};
+      return promise;
+    };
     const editor=new EditorView({parent:host.current,state:EditorState.create({doc:normalize(text),extensions:[
       lineNumbers(),highlightActiveLine(),highlightActiveLineGutter(),history(),bracketMatching(),
       mtLanguage,mtFolding,foldGutter(),keymap.of([indentWithTab,...foldKeymap,...defaultKeymap,...historyKeymap]),
+      autocompletion({override:[mtCompletionSource(loadCompletions)],maxRenderedOptions:25}),
       mode.current.of(theme(dark)),editable.current.of([EditorState.readOnly.of(readOnly),EditorView.editable.of(!readOnly)]),
       EditorView.contentAttributes.of({'aria-label':'Current model MT source','aria-multiline':'true',role:'textbox',spellcheck:'false'}),
       EditorView.updateListener.of(update=>{if(update.docChanged&&!external.current)current.current.onChange(update.state.doc.toString());})
@@ -52,7 +73,8 @@ export default forwardRef(function MTSourceEditor({text,onChange,readOnly,dark,d
     return ()=>{
       const ranges=[];foldedRanges(editor.state).between(0,editor.state.doc.length,(from,to)=>ranges.push({from,to}));
       if(rememberedFolds.size>=100)rememberedFolds.delete(rememberedFolds.keys().next().value);
-      rememberedFolds.set(documentKey,ranges);editor.destroy();view.current=null;
+      rememberedFolds.set(documentKey,ranges);completionRequest.current?.controller.abort();completionRequest.current=null;
+      editor.destroy();view.current=null;
     };
   },[documentKey]);
   useEffect(()=>{view.current?.dispatch({effects:mode.current.reconfigure(theme(dark))});},[dark,documentKey]);

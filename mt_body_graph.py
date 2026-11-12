@@ -113,6 +113,77 @@ def body_graph(definition, catalog):
             'editing': 'source', 'basis': 'Executable MT body AST'}
 
 
+def authored_class_graph(graph, source, features, catalog):
+    """Show local declarations and carry inherited references through the base class."""
+    from mt_class_features import algorithm_directives, class_header
+    from mt_signature_source import signature_locations
+    from mt_source_document import mask, sections, statements
+
+    relative = graph['source_path']
+    original = {row['id']: row for row in graph['nodes']}
+    authored_signature = signature_locations(source) or {'inputs': {}, 'outputs': {}}
+    contract = {side: [port for port in graph['contract'][side] if port['name'] in authored_signature[side]]
+                for side in ('inputs', 'outputs')}
+    nodes = {key: row for key, row in original.items() if row.get('source_file') == relative}
+    for key, side, port_side in (('body:@inputs', 'inputs', 'outputs'), ('body:@outputs', 'outputs', 'inputs')):
+        if contract[side]:
+            span = authored_signature['section']
+            ports = []
+            for port in original[key][port_side]:
+                if location := authored_signature[side].get(port['name']):
+                    ports.append({**port, 'declaration': location['declaration'], 'declaration_line': location['line'],
+                                  'declaration_source_id': key + '/port/' + port['name'], 'declaration_span': [location['start'], location['end']]})
+            nodes[key] = {**original[key], port_side: ports, 'line': span['line'],
+                          'source_file': relative, 'source_span': [span['start'], span['end']]}
+
+    def directive(key, kind, label, target, start, end):
+        return {'id': key, 'kind': kind, 'label': label, 'class_name': target,
+                'class_source_path': method_class(catalog, target)['source_path'], 'source_file': relative,
+                'scope': 'algorithm', 'line': source.count('\n', 0, start) + 1, 'source_span': [start, end],
+                'source_text': source[start:end], 'inputs': [], 'outputs': [], 'position': {'x': -340, 'y': start}}
+
+    base = None
+    if features['base']:
+        header = class_header(source)
+        start = mask(source).rfind('extends', header.end('name'), header.start('base'))
+        base = directive('body:@extends', 'Extends', features['base'], features['base'], start, header.end('base'))
+        base['source_description'] = 'Open the base MT definition to inspect its declarations.'
+
+    inherited = {}
+    edges = []
+    for edge in graph['edges']:
+        target = nodes.get(edge['target'])
+        if target is None or not any(port['name'] == edge['target_port'] for port in target['inputs']):
+            continue
+        origin = nodes.get(edge['source'])
+        if origin and any(port['name'] == edge['source_port'] for port in origin['outputs']):
+            edges.append(edge)
+        elif base:
+            origin = original[edge['source']]
+            port = next(port for port in origin['outputs'] if port['name'] == edge['source_port'])
+            name = port.get('expression') or f"{origin['label']}.{port['name']}"
+            inherited[name] = {'name': name, 'type': port['type']}
+            edges.append({**edge, 'source': base['id'], 'source_port': name})
+    if base:
+        base['outputs'] = list(inherited.values())
+
+    directives = [base] if base else []
+    for section in sections(source):
+        if section['name'] != 'algorithm':
+            continue
+        offset = section['open'] + 1
+        for statement in statements(section['body']):
+            for row in algorithm_directives(statement):
+                if row['kind'] == 'redeclare':
+                    start, end = row['span']
+                    name, selected = row['id'], row['class']
+                    directives.append(directive(f'body:@redeclare.{name}', 'Redeclare', name, selected,
+                                                offset + start, offset + end))
+            offset += len(statement)
+    return {**graph, 'nodes': [*directives, *nodes.values()], 'edges': edges, 'contract': contract,
+            'source_only': True}
+
+
 def collection_instances_graph(definition, catalog):
     """Component nodes are exclusively actual module declarations, never lets.
 

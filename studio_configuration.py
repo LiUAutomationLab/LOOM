@@ -100,3 +100,55 @@ def edit_configuration(root, payload):
     if result.get('evaluation_error') and 'unresolved value input' not in result['evaluation_error']:
         raise ValueError(result['evaluation_error'])
     return result
+
+
+def redeclare_source(source, slot, implementation):
+    """Patch the class reference or insert one local redeclaration."""
+    from mt_class_features import algorithm_directives, class_header
+    from mt_source_document import closing
+
+    newline = '\r\n' if '\r\n' in source else '\n'
+    algorithm = next((block for block in sections(source) if block['name'] == 'algorithm'), None)
+    declaration = f'redeclare {slot} = {implementation};'
+    if algorithm:
+        body_start = algorithm['open'] + 1
+        offset = body_start
+        for statement in statements(algorithm['body']):
+            for row in algorithm_directives(statement):
+                if row['kind'] == 'redeclare' and row['id'] == slot:
+                    start, end = row['class_span']
+                    return source[:offset + start] + implementation + source[offset + end:]
+            offset += len(statement)
+        indent = re.search(r'(?m)^([ \t]+)\S', mask(algorithm['body']))
+        insertion = newline + (indent[1] if indent else '    ') + declaration
+        if not source[body_start:].startswith(('\r\n', '\n')):
+            insertion += newline
+        return source[:body_start] + insertion + source[body_start:]
+    end = closing(mask(source), class_header(source).end() - 1)
+    prefix = '' if source[:end].endswith('\n') else newline
+    insertion = prefix + newline.join(('  algorithm {', '    ' + declaration, '  }', ''))
+    return source[:end] + insertion + source[end:]
+
+
+def edit_replacement(root, index, payload):
+    """Apply an indexed class choice to an in-memory MT draft and evaluate it."""
+    from studio_body_editing import validate_body_workspace
+    from studio_source_editing import authored_workspace
+
+    relative, source = payload['source_path'], payload['source']
+    slot, implementation = payload['slot'], payload['class']
+    if not isinstance(source, str):
+        raise ValueError('MT draft source must be text')
+    choices = index.replacement_choices(relative, source)
+    choice = next((row for row in choices if row['name'] == slot), None)
+    if choice is None:
+        raise ValueError('Choose a replaceable component in this MT class')
+    if implementation not in [row['class'] for row in choice['options']]:
+        raise ValueError(f'Choose an indexed class compatible with {choice["interface"]}')
+    changed = source if implementation == choice['selected'] else redeclare_source(source, slot, implementation)
+    result = authored_workspace(root, relative, changed)
+    validate_body_workspace(result)
+    if problem := result.get('compilation_error') or result.get('evaluation_error'):
+        if 'unresolved value input (required binding)' not in problem:
+            raise ValueError(problem)
+    return result

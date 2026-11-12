@@ -163,9 +163,20 @@ MT OffsetCircularSection extends Geometry.Profiles.CircularSection {
 ```
 
 The SQLite index records the base, the interface and the selected
-implementation. The library graph labels the corresponding class links.
-Use the MT source editor to change inheritance and redeclarations. A
-replaceable module may be inside a loop or a branch. Give the slot a unique
+implementation. LOOM uses the indexed interface and class signatures to offer
+compatible implementations from the Standard Library and the active user project.
+Open **User Library → WingTutorial → ConfigurableWingSkin → 3D** and choose
+`WingTutorial.ThinAirfoilSection` for `root` under **Replaceable components**.
+LOOM adds the explicit `redeclare` to the MT draft and evaluates the new wing
+geometry. Use **Save MT file** to keep the choice.
+
+In **MT source**, type `redeclare root =` inside an `algorithm` block to see
+the same class choices. The editor also suggests classes after `module` or
+`extends`, and typed ports after an instance alias followed by a dot. Press
+**Enter** to insert a suggestion. Node Modeller shows the child file's own
+declarations, with an `extends` node that links to the base MT definition.
+
+A replaceable module may be inside a loop or a branch. Give the slot a unique
 name in the class, and place its redeclaration at the top level of the algorithm.
 
 Open **User Library → WingTutorial → RibVariants** to see an ordinary rib and
