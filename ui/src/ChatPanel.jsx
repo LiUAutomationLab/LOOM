@@ -207,7 +207,7 @@ function Evidence({ observation, question, selectedSymbols, geometryItems, onRem
 
 const LIBRARY_TOOLS = '__library_tools__';
 
-export default function ChatPanel({ visible, compact = false, sourcePath, source, selectedSymbol, blocked, onShowObject,
+export default function ChatPanel({ visible, compact = false, sourcePath, classId, source, selectedSymbol, blocked, onShowObject,
   onSelectSymbol, onGeometrySelectionChange, geometryItems = [], reusePlan, onReusePlan, onReuseStep, onReuseApplied, onReuseUndone, onLocateReuse, onInsertDraft, onProfileFocus, saveReceipt }) {
   const fileProject = sourcePath.startsWith('User Library/') ? sourcePath.split('/')[1] : '';
   const [status, setStatus] = useState(null), [project, setProject] = useState(fileProject);
@@ -229,15 +229,20 @@ export default function ChatPanel({ visible, compact = false, sourcePath, source
   const [undoReceipt, setUndoReceipt] = useState(null);
   const [refreshAfterSave, setRefreshAfterSave] = useState('');
   const messagesRef = useRef(null), scopeRef = useRef('');
-  const storageKey = `mt-chat:${project}:${sourcePath}`;
   const payload = { project, source_path: sourcePath, source, selected_symbol: selectedSymbol, template_path: template };
   const enabledProjects = (status?.projects || []).filter(row => row.enabled);
-  const enabled = enabledProjects.some(row => row.project_id === project);
+  const activeProjectId = enabledProjects.find(row => row.name === project)?.project_id;
+  const storageKey = classId?.length === 32
+    ? `mt-chat:${activeProjectId}:${classId}`
+    : `mt-chat:${project}:${sourcePath}`;
+  const enabled = enabledProjects.some(row => row.name === project);
   useEffect(() => {
-    api('/api/chat/status').then(value => {
+    const refresh = () => api('/api/chat/status').then(value => {
       setStatus(value);
-      if (!fileProject) setProject(value.projects.find(row => row.enabled)?.project_id || '');
+      if (!fileProject) setProject(current => current || value.projects.find(row => row.enabled)?.name || '');
     }).catch(failure => setError(failure.message));
+    refresh(); window.addEventListener('mt-library-changed', refresh);
+    return () => window.removeEventListener('mt-library-changed', refresh);
   }, [fileProject]);
   useEffect(() => {
     if (!visible || status?.provider !== 'ollama') return;
@@ -474,7 +479,9 @@ export default function ChatPanel({ visible, compact = false, sourcePath, source
     </section>
     <aside className={`chat-context ${contextOpen ? 'open' : ''}`}><h3>Working context</h3>
       <label className="field"><span>Project</span><select aria-label="Chat project" disabled={Boolean(fileProject) || pending} value={project} onChange={event => setProject(event.target.value)}>
-        {fileProject && !enabled && <option value={fileProject}>{fileProject} (excluded)</option>}{enabledProjects.map(row => <option key={row.project_id} value={row.project_id}>{row.project_id}</option>)}</select></label>
+        {fileProject && !enabled && <option value={fileProject}>{fileProject} (excluded)</option>}{enabledProjects.map(row => <option key={row.project_id} value={row.name}>
+          {row.display_name}{enabledProjects.some(other => other !== row && other.display_name === row.display_name) ? ` · ${row.name}` : ''}
+        </option>)}</select></label>
       <p className="library-path">{sourcePath}</p><p>{context?.unsaved ? 'Using the unsaved MT draft' : 'Using the current MT source'}</p>
       <label className="field"><span>Reusable group</span><select aria-label="Reusable group" value={template} disabled={!enabled || pending || blocked} onChange={event => setTemplate(event.target.value)}><option value="">{context?.template_path ? `Auto: ${context.template_path.split('/').pop()}` : 'Choose a group'}</option>{context?.templates.map(item => <option key={item.source_path} value={item.source_path}>{item.name}</option>)}</select></label>
       <label className="field"><span>Required output</span><select aria-label="Required output type" value={outputType} disabled={pending} onChange={event => setOutputType(event.target.value)}>{['Point', 'Line', 'Plane', 'Profile', 'SplineCurve', 'GeometryCollection', 'Surface', 'Solid'].map(type => <option key={type}>{type}</option>)}</select></label>

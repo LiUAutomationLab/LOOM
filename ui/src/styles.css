@@ -679,9 +679,9 @@ input[readonly] { color: #6c787d; background: #f3f5f5; }
 .model-view-tabs button.active { color: #18765c; border-bottom-color: #18765c; background: #fff; }
 .model-source { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; min-width: 0; overflow: hidden; background: #fff; }
 .model-source > pre { margin: 0; padding: 16px; overflow: auto; font-size: 12px; line-height: 1.65; }
-.source-state { font-size: 10px; color: #18765c; white-space: nowrap; }
+.source-state { min-inline-size: 6rem; font-size: 10px; color: #18765c; white-space: nowrap; }
 .source-state.invalid { color: #a33a35; }
-.source-editor { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
+.source-editor { display: grid; grid-template-rows: minmax(0, 1fr) 3rem; min-width: 0; min-height: 0; }
 .mt-code-editor { min-height: 0; min-width: 0; height: 100%; overflow: hidden; }
 .mt-code-editor .cm-editor { height: 100%; }
 .mt-code-editor .cm-scroller { overflow: auto; }
@@ -693,7 +693,8 @@ input[readonly] { color: #6c787d; background: #f3f5f5; }
 .source-gutter { overflow: hidden; padding-right: 7px; text-align: right; background: #f8fafb; color: #8b979d; border-right: 1px solid #e2e7e9; user-select: none; }
 .source-gutter span { display: block; height: 21px; }
 .source-gutter span.selected { color: #18765c; background: #e2eee9; font-weight: 700; }
-.source-diagnostics { padding: 10px 14px; max-height: 130px; overflow: auto; color: #a33a35; background: #fff4f3; border-top: 1px solid #e2beba; font-size: 12px; overflow-wrap: anywhere; }
+.source-diagnostics { min-height: 0; min-width: 0; padding: 8px 14px; overflow: auto; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.source-diagnostics:not(:empty) { color: #a33a35; background: #fff4f3; border-top: 1px solid #e2beba; }
 .library-live-source { display: grid; grid-template-rows: 35px minmax(0, 1fr); min-height: 0; height: 100%; min-width: 0; }
 .three-object-tooltip { position: absolute; z-index: 5; display: grid; gap: 4px; max-width: min(240px, calc(100% - 16px)); padding: 8px 10px; border: 1px solid #c4d0d4; border-radius: 4px; background: #ffffffed; box-shadow: 0 3px 12px #21384218; pointer-events: none; font-size: 11px; overflow-wrap: anywhere; }
 .three-object-tooltip code { font-size: 10px; color: #6c7c84; }

@@ -15,12 +15,16 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from mt_descriptor import qualified_name
+from mt_identity import identity
 from mt_knowledge import knowledge_index
 from mt_reuse_match import match_line_group
 from mt_source_document import read_source, content_hash
 from studio_database import database_path
 from studio_chat_skills import SKILLS, StudioSkills
+from studio_library import library_source
 from studio_library_workspace import library_workspace
+
+CHAT_SCOPE = 'project_id=? AND (class_id=? OR (class_id IS NULL AND source_path=?))'
 
 
 @dataclass(frozen=True)
@@ -225,7 +229,7 @@ class ChatService:
             'read_only': True,
             'skills': [{'name': name, **skill} for name, skill in SKILLS.items()],
             'projects': [
-                {'project_id': project['project_id'], 'enabled': project['enabled']}
+                {key: project[key] for key in ('project_id', 'name', 'display_name', 'enabled')}
                 for project in self.index.projects()
             ],
         }
@@ -235,9 +239,10 @@ class ChatService:
         project, path = payload.get('project'), payload.get('source_path')
         if not isinstance(project, str) or not isinstance(path, str):
             raise ValueError('Choose an enabled project and an MT file for chat')
-        if path not in self.index.allowed_paths(project):
+        scope = self.index.require_project(project)
+        if path not in self.index.allowed_paths(scope['project_id']):
             raise ValueError('Chat source is outside the active project and Standard Library')
-        return project, path
+        return scope, path
 
     def _available_templates(self, project, allowed_paths):
         """List reusable MT classes from this project's library folder."""
@@ -281,7 +286,7 @@ class ChatService:
         return symbols
 
     @staticmethod
-    def _selected_template(payload, templates, graph, selected_node, project):
+    def _selected_template(payload, templates, graph, selected_node):
         """Use an explicit template or infer one only when there is one choice."""
         explicit = payload.get('template_path') or ''
         if not isinstance(explicit, str):
@@ -293,7 +298,7 @@ class ChatService:
         referenced = {
             node['construction_name']
             for node in graph['nodes']
-            if node['definition_scope'] == project
+            if node['definition_scope'] == graph['project_id']
         }
         matching_selection = [item for item in templates if item['qualified_name'] == selected_class]
         inferred = matching_selection or [item for item in templates if item['qualified_name'] in referenced]
@@ -301,7 +306,8 @@ class ChatService:
 
     def context(self, payload):
         """Compile and index exactly the saved source or unsaved draft being viewed."""
-        project, path = self._scope(payload)
+        scope, path = self._scope(payload)
+        project = scope['name']
         draft = payload.get('source')
         if draft is not None and (not isinstance(draft, str) or len(draft) > 1_000_000):
             raise ValueError('Chat source must be MT text smaller than 1 MB')
@@ -328,10 +334,12 @@ class ChatService:
         templates = self._available_templates(project, allowed_paths)
         selected, selected_node = self._selected_object(payload, graph)
         selected_symbols = self._selected_objects(payload, graph)
-        chosen = self._selected_template(payload, templates, graph, selected_node, project)
+        chosen = self._selected_template(payload, templates, graph, selected_node)
         revision = graph['revision']
         return {
             'project': project,
+            'project_id': scope['project_id'],
+            'class_id': graph['class']['class_id'],
             'source_path': path,
             'source': source,
             'graph': graph,
@@ -363,23 +371,40 @@ class ChatService:
         con.executescript('''
             CREATE TABLE IF NOT EXISTS chat_thread (
                 thread_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, source_path TEXT NOT NULL,
+                class_id TEXT,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
             CREATE TABLE IF NOT EXISTS chat_turn (
                 turn_id INTEGER PRIMARY KEY, thread_id TEXT NOT NULL REFERENCES chat_thread(thread_id),
                 question TEXT NOT NULL, response_json TEXT NOT NULL,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
         ''')
+        def has_class_id():
+            return any(row['name'] == 'class_id' for row in con.execute('PRAGMA table_info(chat_thread)'))
+
+        if not has_class_id():
+            with con:
+                con.execute('BEGIN IMMEDIATE')
+                if not has_class_id():
+                    con.execute('ALTER TABLE chat_thread ADD COLUMN class_id TEXT')
         return con
 
     @staticmethod
-    def _check_thread(con, thread_id, project, path):
-        row = con.execute('SELECT * FROM chat_thread WHERE thread_id=?', (thread_id,)).fetchone()
-        if row is None or row['project_id'] != project or row['source_path'] != path:
+    def _thread_filter(project_id, class_id, path, qualified):
+        scope = 'standard' if path.startswith('Standard Library/') else project_id
+        legacy_path = path if identity(scope, qualified) == class_id else None
+        return project_id, class_id, legacy_path
+
+    @staticmethod
+    def _check_thread(con, thread_id, scope):
+        if con.execute(f'SELECT 1 FROM chat_thread WHERE thread_id=? AND {CHAT_SCOPE}',
+                       (thread_id, *scope)).fetchone() is None:
             raise ValueError('Conversation does not belong to this project and file')
 
     def history(self, payload):
         """Return only conversations belonging to the selected project and file."""
         project, path = self._scope(payload)
+        entry = library_source(self.root, path)['entry']
+        scope = self._thread_filter(project['project_id'], entry['class_id'], path, entry['qualified_name'])
         thread_id = payload.get('thread_id')
         if thread_id is not None and not isinstance(thread_id, str):
             raise ValueError('Choose a conversation')
@@ -387,11 +412,11 @@ class ChatService:
             con = self._db()
             try:
                 if thread_id is None:
-                    rows = con.execute('''SELECT t.thread_id,
+                    rows = con.execute(f'''SELECT t.thread_id,
                         (SELECT question FROM chat_turn WHERE thread_id=t.thread_id ORDER BY turn_id LIMIT 1) AS title
-                        FROM chat_thread t WHERE project_id=? AND source_path=? ORDER BY rowid DESC LIMIT 30''', (project, path)).fetchall()
+                        FROM chat_thread t WHERE {CHAT_SCOPE} ORDER BY rowid DESC LIMIT 30''', scope).fetchall()
                     return {'threads': [dict(r) for r in rows]}
-                self._check_thread(con, thread_id, project, path)
+                self._check_thread(con, thread_id, scope)
                 rows = con.execute('SELECT question,response_json FROM chat_turn WHERE thread_id=? ORDER BY turn_id DESC LIMIT 50', (thread_id,)).fetchall()
                 return {'thread_id': thread_id, 'turns': [{'question': r['question'], **json.loads(r['response_json'])} for r in reversed(rows)]}
             finally:
@@ -411,14 +436,18 @@ class ChatService:
 
     def _save_turn(self, thread_id, context, question, response):
         """Persist the finished reply, never an MT source edit."""
+        scope = self._thread_filter(context['project_id'], context['class_id'], context['source_path'],
+                                    context['graph']['class']['qualified_name'])
         con = self._db()
         try:
             with con:
                 con.execute(
-                    'INSERT OR IGNORE INTO chat_thread(thread_id,project_id,source_path) VALUES(?,?,?)',
-                    (thread_id, context['project'], context['source_path']),
+                    'INSERT OR IGNORE INTO chat_thread(thread_id,project_id,source_path,class_id) VALUES(?,?,?,?)',
+                    (thread_id, context['project_id'], context['source_path'], context['class_id']),
                 )
-                self._check_thread(con, thread_id, context['project'], context['source_path'])
+                self._check_thread(con, thread_id, scope)
+                con.execute('UPDATE chat_thread SET class_id=? WHERE thread_id=? AND class_id IS NULL',
+                            (context['class_id'], thread_id))
                 con.execute(
                     'INSERT INTO chat_turn(thread_id,question,response_json) VALUES(?,?,?)',
                     (thread_id, question, json.dumps(response)),
@@ -472,7 +501,7 @@ class ChatService:
             thread_id = thread_id or uuid.uuid4().hex
             visible_context = {
                 key: context[key]
-                for key in ('project', 'source_path', 'source_hash', 'source_set_hash',
+                for key in ('project', 'project_id', 'class_id', 'source_path', 'source_hash', 'source_set_hash',
                             'revision_kind', 'unsaved', 'selected_symbol', 'selected_symbols', 'template_path')
             }
             response = {

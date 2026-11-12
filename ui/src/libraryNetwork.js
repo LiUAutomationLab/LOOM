@@ -1,4 +1,4 @@
-import { groupFor } from './knowledgeGraphModel.js';
+import { classNodeId, groupFor } from './knowledgeGraphModel.js';
 
 const PALETTE = ['#13a6a3', '#df6383', '#d59435', '#6688ce', '#8b6fc1', '#52a47e', '#d47761', '#4aa8cf'];
 const TYPE_COLORS = { Point: '#159db0', Line: '#4e7fcd', Plane: '#9272c1', Curve: '#537cc2',
@@ -39,11 +39,11 @@ export function libraryNetwork(entries, links) {
   });
   const nodes = [
     ...groupNames.map(name => ({ id: `group:${name}`, kind: 'group', group: name,
-      label: name.split('/').at(-1), count: groups.get(name).length, color: groupColors.get(name) })),
+      label: groups.get(name)[0]?.project_display_name || name.split('/').at(-1), count: groups.get(name).length, color: groupColors.get(name) })),
     ...types.map(type => ({ id: `type:${type}`, kind: 'type', label: type,
       count: producers.get(type).length, color: typeColor(type) })),
-    ...entries.map(entry => ({ id: `class:${entry.source_path}`, kind: 'class', group: groupFor(entry),
-      label: entry.name, entry, degree: degree.get(entry.source_path), outputType: outputType(entry),
+    ...entries.map(entry => ({ id: classNodeId(entry), kind: 'class', group: groupFor(entry),
+      label: entry.display_name || entry.name, entry, degree: degree.get(entry.source_path), outputType: outputType(entry),
       color: typeSet.has(outputType(entry)) ? typeColor(outputType(entry)) : groupColors.get(groupFor(entry)) })),
   ];
   const typed = entries.filter(entry => typeSet.has(outputType(entry)));
@@ -54,15 +54,15 @@ export function libraryNetwork(entries, links) {
   });
   const edges = [
     ...entries.filter(entry => !typeSet.has(outputType(entry))).map(entry => ({ id: `member:${entry.source_path}`, source: `group:${groupFor(entry)}`,
-      target: `class:${entry.source_path}`, kind: 'membership', count: 1 })),
+      target: classNodeId(entry), kind: 'membership', count: 1 })),
     ...[...groupTypes].map(([key, count]) => {
       const [group, type] = key.split('\u0000');
       return { id: `member-type:${key}`, source: `group:${group}`, target: `type:${type}`, kind: 'membership', count };
     }),
     ...typed.map(entry => ({ id: `output-type:${entry.source_path}`, source: `type:${outputType(entry)}`,
-      target: `class:${entry.source_path}`, kind: 'output-type', count: 1 })),
+      target: classNodeId(entry), kind: 'output-type', count: 1 })),
     ...uses.map(link => ({ id: `use:${link.source_path}\u0000${link.target_path}`,
-      source: `class:${link.source_path}`, target: `class:${link.target_path}`,
+      source: classNodeId(byPath.get(link.source_path)), target: classNodeId(byPath.get(link.target_path)),
       kind: 'use', count: link.count })),
   ];
   return { nodes, edges, groups: groupNames.length, types: types.length, classes: entries.length, uses: uses.length };

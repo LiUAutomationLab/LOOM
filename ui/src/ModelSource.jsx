@@ -17,6 +17,7 @@ export default function ModelSource({
   saving = false,
   readOnly = false,
   validationError = '',
+  diagnostics = [],
   saveLabel = 'Save model draft',
   filename,
   documentKey,
@@ -47,9 +48,11 @@ export default function ModelSource({
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       }}><Download size={16} /></button>
     </div>
-    {<div className="source-editor">
+    <div className="source-editor">
       <MTSourceEditor ref={sourceEditor} text={text} onChange={editor.editSource} readOnly={saving || readOnly} dark={dark} documentKey={documentKey||filename||architecture?.product?.id||title} location={location} selectedObjectId={selectedObjectId} sourcePath={sourcePath} validatedSource={validatedSource}/>
-      {validationError && <div className="source-diagnostics" role="alert">{validationError}</div>}
-    </div>}
+      <div className="source-diagnostics" role="alert" tabIndex={diagnostics.length ? 0 : undefined}>
+        {diagnostics.map(message => <div key={message}>{message}</div>)}
+      </div>
+    </div>
   </main>;
 }

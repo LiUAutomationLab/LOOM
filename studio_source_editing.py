@@ -17,6 +17,8 @@ from studio_library import source_path
 from studio_library_workspace import library_workspace
 from studio_model_editing import source_map
 from mt_diagram_annotations import patch_diagram, workspace_positions
+from mt_identity import preserve_class_details
+from studio_library import library_source
 
 SOURCE_LOCK = threading.RLock()
 
@@ -332,8 +334,11 @@ def project_source(root: Path, payload: dict) -> dict:
 def save_source(root: Path, relative: str, source: str, expected_hash: str, *, node_positions: dict | None = None) -> dict:
     with SOURCE_LOCK:
         path = source_path(root, relative)
-        if not expected_hash or content_hash(read_source(path)) != expected_hash:
+        saved = read_source(path)
+        if not expected_hash or content_hash(saved) != expected_hash:
             raise ValueError('The MT file changed on disk. Reload or reconcile it before saving.')
+        entry = library_source(root, relative)['entry']
+        source = preserve_class_details(saved, source, entry['project_id'], entry['qualified_name'], entry['name'])
         if node_positions is not None: source = patch_diagram(source, node_positions)
         require_local_frame(source)
         workspace = authored_workspace(root, relative, source)

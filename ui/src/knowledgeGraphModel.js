@@ -23,6 +23,10 @@ export function groupFor(entry) {
     : `User Library/${entry.project || 'Unsorted'}`;
 }
 
+export const classNodeId = entry => entry.class_id
+  ? `class:${entry.project_id}:${entry.class_id}`
+  : `class:${entry.source_path}`;
+
 export function libraryView(entries, links, expandedGroup) {
   const rows = new Map();
   entries.forEach(entry => {
@@ -63,7 +67,9 @@ export function libraryView(entries, links, expandedGroup) {
     const key = `${source}\u0000${target}`;
     connections.set(key, (connections.get(key) || 0) + link.count);
   });
-  return { mode: 'groups', groups: groups.map(([group, items]) => ({ group, count: items.length })),
+  return { mode: 'groups', groups: groups.map(([group, items]) => ({
+    group, label: items[0]?.project_display_name || group.split('/').at(-1), count: items.length,
+  })),
     links: [...connections].map(([key, count]) => {
       const [source, target] = key.split('\u0000');
       return { source, target, count };

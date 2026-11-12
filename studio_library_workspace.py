@@ -119,7 +119,11 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
         sections(source_override)
         record = parse_mt(root / relative, root, source=source_override)
         if record['name'] != document['entry']['name']:
-            raise ValueError('Rename classes with a new library path; do not change their identity in place')
+            raise ValueError('The MT declaration must match its source file. Use Rename to change the display name.')
+        from mt_identity import class_details
+        saved_entry = document['entry']
+        label = class_details(source_override, saved_entry['project_id'], saved_entry['qualified_name'], saved_entry['display_name'])
+        saved_entry['display_name'] = label['display_name']
         document['source'] = source_override
         document['entry'] = {**document['entry'], **{key: record[key] for key in ('name', 'summary', 'parameters', 'method_signature')}}
         document['entry'].pop('class_features', None)

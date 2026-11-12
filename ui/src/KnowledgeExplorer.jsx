@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow } from '@xyflow/react';
 import { ArrowLeft, ArrowUpRight, Box, ChevronDown, CircleDot, FileCode2, GitBranch, Layers3, Minus, PanelLeft, RotateCcw, Search, Wrench, X } from 'lucide-react';
 import { api } from './model.js';
-import { groupFor, libraryView, preferredFocus, selectNeighborhood, semanticGraph } from './knowledgeGraphModel.js';
+import { classNodeId, groupFor, libraryView, preferredFocus, selectNeighborhood, semanticGraph } from './knowledgeGraphModel.js';
 import { focusLibraryNetwork, focusLibraryNetworkType, layoutLibraryNetwork, libraryNetwork, networkDragMembers } from './libraryNetwork.js';
 import CurrentMtView from './CurrentMtView.jsx';
 import LibraryAggregationView from './LibraryAggregationView.jsx';
@@ -99,7 +99,7 @@ function methodDrawing(entry) {
     ...inputs.map((port, index) => portNode(port, 'input', index, inputs.length)),
     { id: 'method', type: 'signature', position: { x: 340, y: height / 2 - 40 }, draggable: false, initialWidth: 240, initialHeight: 80,
       handles: sideHandles(240, 80), className: 'kg-signature-node kg-signature-method',
-      data: { label: <><small>MT METHOD</small><strong>{entry.name}</strong><span>{entry.qualified_name}</span></> },
+      data: { label: <><small>MT METHOD</small><strong>{entry.display_name || entry.name}</strong><span>{entry.qualified_name}</span></> },
       ariaLabel: `MT method ${entry.name}` },
     ...outputs.map((port, index) => portNode(port, 'output', index, outputs.length)),
   ];
@@ -133,7 +133,7 @@ function atlasDrawing(data, expandedGroup) {
     const nodes = data.groups.map(row => {
       const shared = row.group.startsWith('Standard Library/');
       const index = shared ? standard++ : user++;
-      return flowNode(`group:${row.group}`, row.group.split('/').at(-1),
+      return flowNode(`group:${row.group}`, row.label,
         `${shared ? 'Standard' : 'User'} · ${row.count} classes`, shared ? 0 : 365, index * 90,
         shared ? 'standard' : 'user', row.group === expandedGroup);
     });
@@ -144,15 +144,16 @@ function atlasDrawing(data, expandedGroup) {
     return { nodes, edges };
   }
   let primary = 0, external = 0;
+  const byPath = new Map(data.entries.map(entry => [entry.source_path, entry]));
   const nodes = data.entries.map(entry => {
     const local = groupFor(entry) === expandedGroup;
     const index = local ? primary++ : external++;
-    return flowNode(`class:${entry.source_path}`, entry.name,
+    return flowNode(classNodeId(entry), entry.display_name || entry.name,
       `${entry.kind} · ${local ? 'Selected group' : groupFor(entry).split('/').at(-1)}`,
       local ? 0 : 365, index * 90, entry.kind === 'Method' ? 'method' : local ? 'user' : 'standard');
   });
-  const edges = data.links.map((link, index) => ({ id: `uses:${index}`, source: `class:${link.source_path}`,
-    target: `class:${link.target_path}`, type: 'smoothstep', className: 'kg-edge-uses',
+  const edges = data.links.map((link, index) => ({ id: `uses:${index}`, source: classNodeId(byPath.get(link.source_path)),
+    target: classNodeId(byPath.get(link.target_path)), type: 'smoothstep', className: 'kg-edge-uses',
     markerEnd: { type: MarkerType.ArrowClosed }, data: link,
     label: link.kind || (link.count > 1 ? String(link.count) : undefined) }));
   return { nodes, edges };
@@ -411,15 +412,15 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
     (scope === 'all' || scope === 'current' && currentPaths.has(entry.source_path) ||
       scope === 'standard' && entry.library_group === 'Standard Library' ||
       scope === 'user' && entry.library_group !== 'Standard Library') &&
-    (scope === 'current' || project === 'all' || entry.project === project || (scope !== 'user' && entry.library_group === 'Standard Library')) &&
+    (scope === 'current' || project === 'all' || entry.project_id === project || (scope !== 'user' && entry.library_group === 'Standard Library')) &&
     (kind === 'all' || entry.kind === kind) &&
-    (!search.trim() || `${entry.name} ${entry.qualified_name} ${entry.summary} ${entry.kind} ${entry.method_signature?.output?.type || ''}`.toLowerCase().includes(search.trim().toLowerCase()))
+    (!search.trim() || `${entry.display_name} ${entry.project_display_name} ${entry.qualified_name} ${entry.summary} ${entry.kind} ${entry.method_signature?.output?.type || ''}`.toLowerCase().includes(search.trim().toLowerCase()))
   ), [entries, scope, currentPaths, project, kind, search]);
   const selectedEntry = entries.find(entry => entry.source_path === selectedPath);
   const methodEntry = entries.find(entry => entry.source_path === methodPath);
   const indexedProject = selectedEntry?.library_group === 'Standard Library'
     ? projects.find(row => row.enabled)?.project_id
-    : projects.find(row => row.project_id === selectedEntry?.project && row.enabled)?.project_id;
+    : projects.find(row => row.project_id === selectedEntry?.project_id && row.enabled)?.project_id;
   useEffect(() => {
     if (view !== 'class' || !selectedEntry) { setGraph(null); return; }
     const controller = new AbortController();
@@ -432,16 +433,16 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
       .catch(failure => { if (!controller.signal.aborted) setError(failure.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [view, selectedPath, indexedProject, selectedEntry?.source_path]);
+  }, [view, selectedPath, indexedProject, selectedEntry?.source_path, selectedEntry?.display_name]);
   const mapEntries = useMemo(() => scope === 'user'
     ? [...filtered, ...entries.filter(entry => entry.library_group === 'Standard Library')]
     : filtered, [filtered, entries, scope]);
   const atlas = useMemo(() => libraryView(mapEntries, libraryLinks, expandedGroup), [mapEntries, libraryLinks, expandedGroup]);
   const fullNetwork = useMemo(() => libraryNetwork(mapEntries, libraryLinks), [mapEntries, libraryLinks]);
   const network = useMemo(() => focusLibraryNetworkType(focusLibraryNetwork(fullNetwork, networkGroup), networkType), [fullNetwork, networkGroup, networkType]);
-  const networkLayoutKey = useMemo(() => `kg-network-layout:v1:${JSON.stringify([scope, scope === 'current' ? currentEntry?.project || sourcePath : project,
+  const networkLayoutKey = useMemo(() => `kg-network-layout:v2:${JSON.stringify([scope, scope === 'current' ? currentEntry?.project_id || sourcePath : project,
     kind, search.trim().toLowerCase(), networkGroup, networkType])}`,
-    [scope, currentEntry?.project, sourcePath, project, kind, search, networkGroup, networkType]);
+    [scope, currentEntry?.project_id, sourcePath, project, kind, search, networkGroup, networkType]);
   const manualPositions = useMemo(() => draggedNetwork.key === networkLayoutKey
     ? draggedNetwork.positions : readNetworkPositions(networkLayoutKey), [draggedNetwork, networkLayoutKey]);
   const automaticPositions = useMemo(() => view === 'atlas' && atlasStyle === 'network' && scope !== 'current'
@@ -479,7 +480,10 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
   const chooseMethod = path => { setMethodPath(path); setView('method'); setNetworkFocus(null); setNetworkEdge(null); };
   const chooseNode = id => { setFocusId(id); setSelectedEdge(null); setInspectorOpen(true); setNodeSearch(''); };
   const chooseAtlasNode = node => {
-    if (node.id.startsWith('class:')) chooseClass(node.id.slice(6));
+    if (node.id.startsWith('class:')) {
+      const entry = entries.find(item => classNodeId(item) === node.id);
+      if (entry) chooseClass(entry.source_path);
+    }
     else if (node.id.startsWith('group:')) setExpandedGroup(current => current === node.id.slice(6) ? '' : node.id.slice(6));
   };
   const chooseNetworkNode = node => { setNetworkFocus(current => current === node.id ? null : node.id); setNetworkEdge(null); };
@@ -514,7 +518,7 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
       <div className="kg-browser-heading"><Layers3 size={17} /><strong>Model Library</strong><span>{filtered.length} classes</span></div>
       <div className="kg-class-list" aria-label="MT classes">
         {filtered.map(entry => <button key={entry.source_path} className={selectedPath === entry.source_path ? 'selected' : ''} onClick={() => chooseClass(entry.source_path)} title={entry.source_path}>
-          <span>{entry.name}<small>{entry.library_group === 'Standard Library' ? `Standard · ${entry.category}` : `User · ${entry.project}`}</small></span><em>{entry.kind}</em>
+          <span>{entry.display_name || entry.name}<small>{entry.library_group === 'Standard Library' ? `Standard · ${entry.category}` : `User · ${entry.project_display_name || entry.project}`}</small></span><em>{entry.kind}</em>
         </button>)}
         {!filtered.length && <p>No classes match these filters.</p>}
       </div>
@@ -526,7 +530,7 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
         {view === 'method' && <button className="icon-button" title="Back to network" aria-label="Back to network" onClick={() => setView('atlas')}><ArrowLeft size={17} /></button>}
         <strong title={view === 'class' ? selectedPath : view === 'method' ? methodEntry?.qualified_name : undefined}>{view === 'class' ? selectedEntry?.qualified_name || 'Class graph'
           : view === 'method' ? methodEntry?.name || 'Method signature'
-          : scope === 'current' ? currentEntry?.project || currentEntry?.name || 'Current MT'
+          : scope === 'current' ? currentEntry?.project_display_name || currentEntry?.display_name || 'Current MT'
           : atlasStyle === 'network' && networkGroup ? networkGroup.split('/').at(-1) : expandedGroup ? expandedGroup.split('/').at(-1) : 'Library relationships'}</strong>
         {view === 'atlas' && scope !== 'current' && (atlasStyle === 'network' ? networkGroup : expandedGroup) && <button className="kg-clear-group" onClick={() => {
           if (atlasStyle === 'network') { setNetworkGroup(''); setNetworkFocus(null); } else setExpandedGroup('');
@@ -542,7 +546,9 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
           <button key={id} className={scope === id ? 'active' : ''} aria-pressed={scope === id} onClick={() => setScope(id)}>{label}</button>)}</div>
         {scope !== 'current' && <>
         <label className="kg-search"><Search size={15} /><input aria-label="Search library classes" placeholder="Search classes" value={search} onChange={event => setSearch(event.target.value)} /></label>
-        <select aria-label="Filter project" value={scope === 'current' ? 'current' : project} disabled={scope === 'current'} onChange={event => setProject(event.target.value)}>{scope === 'current' ? <option value="current">{currentEntry?.project || currentEntry?.name || 'No MT selected'}</option> : <><option value="all">All projects</option>{projects.map(row => <option key={row.project_id} value={row.project_id}>{row.display_name}{row.enabled ? '' : ' (view only)'}</option>)}</>}</select>
+        <select aria-label="Filter project" value={scope === 'current' ? 'current' : project} disabled={scope === 'current'} onChange={event => setProject(event.target.value)}>{scope === 'current' ? <option value="current">{currentEntry?.project_display_name || currentEntry?.display_name || 'No MT selected'}</option> : <><option value="all">All projects</option>{projects.map(row => <option key={row.project_id} value={row.project_id}>
+          {row.display_name}{projects.some(other => other !== row && other.display_name === row.display_name) ? ` · ${row.name}` : ''}{row.enabled ? '' : ' (view only)'}
+        </option>)}</>}</select>
         <select aria-label="Filter class kind" value={kind} onChange={event => setKind(event.target.value)}><option value="all">All kinds</option>{kinds.map(value => <option key={value}>{value}</option>)}</select>
         <div className="kg-segments" role="group" aria-label="Library visualization">{[['matrix', 'Matrix'], ['network', 'Network']].map(([id, label]) => <button key={id} className={atlasStyle === id ? 'active' : ''} aria-pressed={atlasStyle === id} onClick={() => {
           if (id === 'network' && atlasStyle !== 'network' && !networkGroup && selectedEntry && scope !== 'current') setNetworkGroup(groupFor(selectedEntry));
@@ -572,7 +578,7 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
         <div className="kg-segments" role="group" aria-label="Graph layout">{[['flow', 'Flow'], ['radial', 'Radial']].map(([id, label]) => <button key={id} className={layout === id ? 'active' : ''} aria-pressed={layout === id} onClick={() => setLayout(id)}>{label}</button>)}</div>
       </div>}
       {view === 'atlas' && search.trim() && <div className="kg-results" aria-label="Matching library classes">{filtered.slice(0, 12).map(entry =>
-        <button key={entry.source_path} onClick={() => chooseClass(entry.source_path)}>{entry.name}<small>{entry.kind}</small></button>)}</div>}
+        <button key={entry.source_path} onClick={() => chooseClass(entry.source_path)}>{entry.display_name || entry.name}<small>{entry.kind}</small></button>)}</div>}
       {nodeMatches.length > 0 && view === 'class' && <div className="kg-results" aria-label="Matching graph nodes">{nodeMatches.map(node => <button key={node.element_id} onClick={() => chooseNode(node.element_id)}>{node.display_name}<small>{node.kind}</small></button>)}</div>}
       {view === 'atlas' && atlasStyle === 'network' && scope !== 'current'
         ? <LibraryAggregationView entries={mapEntries} links={libraryLinks} connection={networkLinks}
@@ -605,10 +611,9 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
                       ? chooseNetworkNode(node.type === 'networkPort' ? { id: node.data.parentId } : node)
                       : chooseAtlasNode(node) : view === 'class' ? chooseNode(node.id) : undefined}
                     onNodeDoubleClick={(_, node) => { if (view === 'atlas' && atlasStyle === 'network' && node.id.startsWith('class:')) {
-                      const path = node.id.slice(6);
-                      const entry = entries.find(item => item.source_path === path);
-                      if (entry?.kind === 'Method' && entry.method_signature) chooseMethod(path);
-                      else chooseClass(path);
+                      const entry = entries.find(item => classNodeId(item) === node.id);
+                      if (entry?.kind === 'Method' && entry.method_signature) chooseMethod(entry.source_path);
+                      else if (entry) chooseClass(entry.source_path);
                     } }}
                     onEdgeClick={(_, edge) => { if (view === 'atlas' && atlasStyle === 'network') { setNetworkEdge(edge.data); setNetworkFocus(null); }
                       else { setSelectedEdge(edge.data); setInspectorOpen(true); } }}>

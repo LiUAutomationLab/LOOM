@@ -19,8 +19,10 @@ from cpacs_wireframe import cpacs_wireframe_source
 from mt_class_extraction import extract_class
 from mt_descriptor import DescriptorError, parse_descriptor, qualified_name
 from mt_composite_recipe import instantiate_composite
-from mt_source_document import content_hash, read_source, require_local_frame
-from studio_library import library_folders, library_inventory, library_projects, library_source, source_path
+from mt_source_document import CLASS_HEADER, content_hash, mask, read_source, require_local_frame
+from mt_identity import (PROJECT_METADATA, available_name, class_details, display_name, new_id, project_details,
+                         project_storage_key, with_class_details, write_project_details)
+from studio_library import library_folders, library_inventory, library_project, library_projects, library_source, project_entries, source_path
 from studio_library_workspace import evaluate_library_workspace
 from studio_source_editing import SOURCE_LOCK, authored_workspace, project_source, save_source
 from mt_knowledge import knowledge_index
@@ -46,10 +48,12 @@ class StudioHTTPServer(ThreadingHTTPServer):
 
 
 def project_folder(root: Path, name: str, *, existing: bool) -> Path:
-    if not isinstance(name, str) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', name):
+    if not isinstance(name, str) or not name or name in {'.', '..'} or any(c in '/\\:' for c in name):
+        raise ValueError('Choose a project folder inside User Library')
+    if not existing and not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', name):
         raise ValueError('Project name must start with a letter or underscore and contain only letters, digits, or underscores')
-    if name=='standard':
-        raise ValueError('The project identifier standard is reserved for shared definitions')
+    if name.casefold() == 'standard' or not existing and name.casefold() == 'old':
+        raise ValueError(f'The project identifier {name} is reserved')
     root = root.resolve()
     folder = (root / 'User Library' / name).resolve()
     if not folder.is_relative_to(root / 'User Library'):
@@ -62,38 +66,77 @@ def project_folder(root: Path, name: str, *, existing: bool) -> Path:
 
 
 def create_project(root: Path, name: str) -> dict:
+    label = display_name(name)
+    if label.casefold() in {'standard', 'old'}:
+        raise ValueError(f'The project identifier {label} is reserved')
+    root = root.resolve()
     knowledge_index(root).initialize()
     with SOURCE_LOCK:
-        folder = project_folder(root, name, existing=False)
+        key = available_name(root / 'User Library', project_storage_key(label))
+        folder = project_folder(root, key, existing=False)
         folder.parent.mkdir(parents=True, exist_ok=True)
         folder.mkdir()
-        (folder / 'library').mkdir()
-        knowledge_index(root).register_project(name)
-    return {'name': name, 'path': folder.relative_to(root.resolve()).as_posix()}
+        try:
+            (folder / 'library').mkdir()
+            write_project_details(folder, new_id(), label)
+            knowledge_index(root).register_project(key)
+        except Exception:
+            remove_empty_project(folder)
+            raise
+        return {**project_details(root, folder), 'path': folder.relative_to(root).as_posix()}
+
+
+def remove_empty_project(folder: Path) -> None:
+    (folder / PROJECT_METADATA).unlink(missing_ok=True)
+    if (folder / 'library').is_dir():
+        (folder / 'library').rmdir()
+    folder.rmdir()
+
+
+def rename_display(root: Path, payload: dict) -> dict:
+    label = display_name(payload.get('display_name'))
+    root = root.resolve()
+    with SOURCE_LOCK:
+        if relative := payload.get('source_path'):
+            document = library_source(root, relative)
+            entry = document['entry']
+            if entry['library_group'] != 'User Library' or entry['project'] == 'old':
+                raise ValueError('Choose an active User Library MT file')
+            if document['content_hash'] != payload.get('content_hash'):
+                raise ValueError('The MT file changed on disk. Reload it before renaming.')
+            source = with_class_details(document['source'], entry['class_id'], label)
+            return save_source(root, entry['source_path'], source, document['content_hash'])
+        project = library_project(root, payload['project_id'])
+        folder = root / project['root_path']
+        write_project_details(folder, project['project_id'], label)
+        return project_details(root, folder)
 
 
 def import_cpacs(root: Path, payload: dict) -> dict:
     name = payload.get('class_name')
-    project = payload.get('project') or name
-    new_project = not payload.get('project')
-    project_folder(root, project, existing=not new_project)
+    selected = payload.get('project_id') or payload.get('project')
+    project = library_project(root, selected)['name'] if selected else name
+    new_project = not selected
     source_name = str(payload.get('source_name') or 'aircraft.xml')
     if len(source_name) > 255 or '/' in source_name or '\\' in source_name:
         raise ValueError('Choose a CPACS XML filename without path separators')
     translated = cpacs_wireframe_source(payload.get('xml', ''), name, source_name)
     relative = f'User Library/{project}/{name}.mt'
-    workspace = create_file(root, relative, translated['source'], create_project=new_project)
-    return {'entry': workspace['entry'], 'source_path': relative,
+    workspace = create_file(root, relative, translated['source'], create_project=new_project,
+                            allow_duplicate=payload.get('allow_duplicate') is True)
+    entry = workspace['entry']
+    return {'entry': entry, 'source_path': entry['source_path'],
             'counts': translated['counts'], 'warnings': translated['warnings'],
-            'created_project': project if new_project else None}
+            'created_project': entry['project'] if new_project else None}
 
 
-def create_file(root: Path, relative: str, source: str, *, create_project: bool = False) -> dict:
+def create_file(root: Path, relative: str, source: str, *, create_project: bool = False, allow_duplicate: bool = False) -> dict:
     knowledge_index(root).initialize()
     root = root.resolve()
     requested = Path(relative)
     path = (root / requested).resolve()
-    if not relative or requested.is_absolute() or requested.drive or not path.is_relative_to(root) or path.suffix != '.mt':
+    if (not relative or requested.is_absolute() or requested.drive or '..' in requested.parts
+            or not path.is_relative_to(root) or path.suffix != '.mt'):
         raise ValueError('Choose a relative .mt path inside the library')
     parts = requested.parts
     if parts and parts[0] == 'User Library':
@@ -101,34 +144,59 @@ def create_file(root: Path, relative: str, source: str, *, create_project: bool 
             raise ValueError('User MT files must belong to a project folder')
         if create_project and (len(parts) != 3 or parts[1] != path.stem):
             raise ValueError('A new project must contain its matching root MT file')
-        project_folder(root, parts[1], existing=not create_project)
+        if not (create_project and allow_duplicate):
+            project_folder(root, parts[1], existing=not create_project)
+        elif parts[1].casefold() in {'standard', 'old'}:
+            raise ValueError(f'The project identifier {parts[1]} is reserved')
     elif create_project:
         raise ValueError('New projects must be created inside User Library')
     require_local_frame(source)
     record = parse_mt(path, root, source=source)
     if path.stem != record['name']:
         raise ValueError('The filename must match the MT class name')
+    label = class_details(source, '', '', path.stem)['display_name']
     with SOURCE_LOCK:
-        folder = project_folder(root, parts[1], existing=not create_project) if parts[0] == 'User Library' else None
+        project_key = parts[1] if parts[0] == 'User Library' else None
+        if create_project and allow_duplicate:
+            project_key = available_name(root / 'User Library', project_key)
+            path = root / 'User Library' / project_key / path.name
+        folder = project_folder(root, project_key, existing=not create_project) if project_key else None
+        if folder and not path.is_relative_to(folder):
+            raise ValueError('MT source must stay inside its project')
+        if allow_duplicate:
+            stem = available_name(path.parent, path.stem, '.mt')
+            if stem != path.stem:
+                clean = mask(source).replace('\ufeff', ' ', 1) if source.startswith('\ufeff') else mask(source)
+                header = CLASS_HEADER.match(clean)
+                start, end = header.span('name')
+                source = source[:start] + stem + source[end:]
+                path = path.with_name(stem + '.mt')
+        relative = path.relative_to(root).as_posix()
         if path.exists(): raise ValueError('That MT file already exists; no file was overwritten')
+        source = with_class_details(source, new_id(), label if label != path.stem else None)
         if create_project:
+            folder.parent.mkdir(parents=True, exist_ok=True)
             folder.mkdir()
-            (folder / 'library').mkdir()
-        else:
-            path.parent.mkdir(parents=True, exist_ok=True)
+        created_file = False
         try:
-            with path.open('x', encoding='utf-8', newline='') as handle: handle.write(source)
+            if create_project:
+                (folder / 'library').mkdir()
+                write_project_details(folder, new_id(), parts[1])
+            else:
+                path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open('x', encoding='utf-8', newline='') as handle:
+                created_file = True
+                handle.write(source)
             workspace = authored_workspace(root, relative)
             if workspace['entry'].get('parse_error'): raise ValueError(workspace['entry']['parse_error'])
             if workspace.get('compilation_error'): raise ValueError(workspace['compilation_error'])
             if workspace['catalog']['problems']: raise ValueError('; '.join(workspace['catalog']['problems']))
-            if create_project: knowledge_index(root).register_project(parts[1])
+            if create_project: knowledge_index(root).register_project(project_key)
             return workspace
         except Exception:
-            if path.is_file() and content_hash(read_source(path)) == content_hash(source): path.unlink()
+            if created_file and path.is_file(): path.unlink()
             if create_project:
-                (folder / 'library').rmdir()
-                folder.rmdir()
+                remove_empty_project(folder)
             raise
 
 
@@ -258,7 +326,7 @@ def extract_and_save(root: Path, payload: dict) -> dict:
             workspace = save_source(root, payload['source_path'], projected['source'], expected_hash,
                                     node_positions=payload.get('node_positions'))
         except Exception:
-            if content_hash(read_source(origin)) == expected_hash and new_path.is_file() and content_hash(read_source(new_path)) == content_hash(result['source']):
+            if content_hash(read_source(origin)) == expected_hash and new_path.is_file() and content_hash(read_source(new_path)) == created['content_hash']:
                 new_path.unlink()
             raise
         return {'source_path': result['source_path'], 'root_object_id': result['root_object_id'],
@@ -357,6 +425,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self.json_response(result)
             elif route.path == '/api/library':
                 self.json_response({'entries': library_inventory(self.library_root), 'projects': library_projects(self.library_root),
+                                    'project_entries': project_entries(self.library_root),
                                     'folders': library_folders(self.library_root)})
             elif route.path.startswith('/tutorials/'):
                 self.serve_tutorial(route.path)
@@ -382,7 +451,7 @@ class StudioHandler(BaseHTTPRequestHandler):
     def _post(self):
         route = urlparse(self.path).path
         allowed = {'/api/library/edit', '/api/library/visibility', '/api/library/configuration', '/api/library/input', '/api/library/expression', '/api/library/module', '/api/library/collection', '/api/library/project', '/api/library/save', '/api/library/evaluate', '/api/library/group', '/api/library/delete', '/api/library/folder/delete',
-                   '/api/library/create', '/api/library/projects', '/api/library/import/cpacs',
+                   '/api/library/create', '/api/library/projects', '/api/library/import/cpacs', '/api/library/rename',
                    '/api/library/classes/extract', '/api/model/expand-composite',
                    '/api/knowledge/index','/api/knowledge/match','/api/knowledge/graph',
                    '/api/chat/context', '/api/chat/history', '/api/chat/message',
@@ -476,11 +545,14 @@ class StudioHandler(BaseHTTPRequestHandler):
                 result = evaluate_library_workspace(self.library_root, payload)
             elif route == '/api/library/create':
                 result = create_file(self.library_root, payload['source_path'], payload['source'],
-                                     create_project=payload.get('create_project', False))
+                                     create_project=payload.get('create_project', False),
+                                     allow_duplicate=payload.get('allow_duplicate') is True)
             elif route == '/api/library/projects':
                 result = create_project(self.library_root, payload.get('name'))
             elif route == '/api/library/import/cpacs':
                 result = import_cpacs(self.library_root, payload)
+            elif route == '/api/library/rename':
+                result = rename_display(self.library_root, payload)
             elif route == '/api/library/classes/extract':
                 result = extract_and_save(self.library_root, payload)
             else:

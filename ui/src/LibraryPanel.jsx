@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Box, ChevronDown, ChevronRight, Code2, Folder, Library, MoreVertical, PanelLeftClose, PanelLeftOpen, Search, Trash2 } from 'lucide-react';
+import { Box, ChevronDown, ChevronRight, Code2, Folder, Library, MoreVertical, PanelLeftClose, PanelLeftOpen, Pencil, Search, Trash2 } from 'lucide-react';
 import { api } from './model.js';
 import { libraryBranch } from './libraryTree.js';
 
 export const MT_METHOD_DRAG = 'application/x-mt-method';
 
-export default function LibraryPanel({ selectedPath, onSelect, onSource, onDelete, onDeleteFolder, collapsed, onToggle }) {
+export default function LibraryPanel({ selectedPath, onSelect, onSource, onDelete, onDeleteFolder, onRename, collapsed, onToggle }) {
   const [entries, setEntries] = useState([]);
   const [folders, setFolders] = useState([]);
+  const [projects, setProjects] = useState([]);
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState(new Set(['User Library', 'User Library.GrasshopperBenchmarks',
     'Standard Library', 'Standard Library.Geometry', 'Standard Library.Geometry.Points', 'Standard Library.Geometry.Curves']));
@@ -17,10 +18,12 @@ export default function LibraryPanel({ selectedPath, onSelect, onSource, onDelet
   const panelRef = useRef(null);
   useEffect(() => {
     let cancelled = false;
-    const reload = (event) => api('/api/library').then(({ entries: items, folders: paths }) => {
+    const reload = (event) => api('/api/library').then(({ entries: items, folders: paths, project_entries: projectEntries }) => {
       if (cancelled) return;
       setEntries(items);
       setFolders(paths || []);
+      setProjects(projectEntries || []);
+      setError('');
       if (event?.detail?.created_project) {
         setExpanded(current => new Set([...current, 'User Library', `User Library.${event.detail.created_project}`]));
       }
@@ -46,7 +49,9 @@ export default function LibraryPanel({ selectedPath, onSelect, onSource, onDelet
   const tree = useMemo(() => {
     const root = { children: {}, entries: [] };
     const needle = query.trim().toLowerCase();
-    folders.filter(path => !needle || path.toLowerCase().includes(needle)).forEach(path => {
+    const projectsByPath = new Map(projects.map(project => [project.root_path, project]));
+    folders.filter(path => !needle || path.toLowerCase().includes(needle) ||
+      projectsByPath.get(path)?.display_name.toLowerCase().includes(needle)).forEach(path => {
       let branch = root;
       const parts = path.split('/');
       parts.forEach((part, index) => {
@@ -54,9 +59,10 @@ export default function LibraryPanel({ selectedPath, onSelect, onSource, onDelet
         branch.children[name] ||= { children: {}, entries: [] };
         branch = branch.children[name];
         branch.folderPath = parts.slice(0, index + 1).join('/');
+        branch.project = projectsByPath.get(branch.folderPath);
       });
     });
-    entries.filter(entry => !needle || `${entry.qualified_name} ${entry.summary}`.toLowerCase().includes(needle)).forEach((entry) => {
+    entries.filter(entry => !needle || `${entry.display_name} ${entry.project_display_name} ${entry.qualified_name} ${entry.summary}`.toLowerCase().includes(needle)).forEach((entry) => {
       let branch = root;
       libraryBranch(entry, entries).forEach((part) => {
         branch.children[part] ||= { children: {}, entries: [] };
@@ -67,7 +73,7 @@ export default function LibraryPanel({ selectedPath, onSelect, onSource, onDelet
     root.children['Standard Library'] ||= { children: {}, entries: [] };
     root.children['User Library'] ||= { children: {}, entries: [] };
     return root;
-  }, [entries, folders, query]);
+  }, [entries, folders, projects, query]);
   const userClassesOpen = Boolean(query.trim()) || expanded.has('User Library');
   const mtClassesOpen = Boolean(query.trim()) || expanded.has('Standard Library');
   const toggleFolder = name => setExpanded(current => {
@@ -78,35 +84,40 @@ export default function LibraryPanel({ selectedPath, onSelect, onSource, onDelet
       const path = prefix ? `${prefix}.${name}` : name;
       const open = query.trim() || expanded.has(path);
       const canDelete = child.folderPath?.startsWith('User Library/');
+      const project = child.project;
+      const duplicate = project && projects.some(other => other !== project && other.display_name === project.display_name);
+      const label = project?.display_name || name;
+      const menu = { kind: 'folder', path: child.folderPath, projectId: project?.project_id, label };
       return <React.Fragment key={path}>
         <div className="library-folder-row" data-folder-path={child.folderPath || ''} onContextMenu={event => {
           if (!canDelete) return;
           event.preventDefault();
-          setContextMenu({ x: event.clientX, y: event.clientY, kind: 'folder', path: child.folderPath });
+          setContextMenu({ ...menu, x: event.clientX, y: event.clientY });
         }}>
-          <button className="library-folder" style={{ paddingLeft: 10 + depth * 13 }} aria-expanded={Boolean(open)} onClick={() => setExpanded((current) => {
+          <button className="library-folder" title={child.folderPath} style={{ paddingLeft: 10 + depth * 13 }} aria-expanded={Boolean(open)} onClick={() => setExpanded((current) => {
             const next = new Set(current); next.has(path) ? next.delete(path) : next.add(path); return next;
-          })}>{open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}<Folder size={14} /><span>{name}</span></button>
+          })}>{open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}<Folder size={14} /><span>{label}{duplicate ? ` · ${project.name}` : ''}</span></button>
           {canDelete && <button className="icon-button" title={`Folder options: ${child.folderPath}`} onClick={event => {
             const box = event.currentTarget.getBoundingClientRect();
-            setContextMenu({ x: box.right, y: box.bottom, kind: 'folder', path: child.folderPath });
+            setContextMenu({ ...menu, x: box.right, y: box.bottom });
           }}><MoreVertical size={14} /></button>}
         </div>
         {open && render(child, path, depth + 1)}
       </React.Fragment>;
     })}
-    {branch.entries.sort((a, b) => a.name.localeCompare(b.name)).map((entry) => <div className={`library-leaf ${selectedPath === entry.source_path ? 'selected' : ''}`} key={entry.source_path} data-source-path={entry.source_path}
+    {branch.entries.sort((a, b) => a.display_name.localeCompare(b.display_name)).map((entry) => <div className={`library-leaf ${selectedPath === entry.source_path ? 'selected' : ''}`} key={entry.source_path} data-source-path={entry.source_path}
       onContextMenu={event => {
         if (!entry.source_path.startsWith('User Library/')) return;
         event.preventDefault();
-        setContextMenu({ x: event.clientX, y: event.clientY, kind: 'file', path: entry.source_path });
+        setContextMenu({ x: event.clientX, y: event.clientY, kind: 'file', path: entry.source_path, canRename: entry.project !== 'old' });
       }}>
       <button className="library-entry" style={{ paddingLeft: 12 + depth * 13 }} title={entry.source_absolute_path || entry.source_path}
         draggable={Boolean(entry.method_signature)} onDragStart={(event) => {
           event.dataTransfer.setData(MT_METHOD_DRAG, entry.source_path);
           event.dataTransfer.effectAllowed = 'copy';
-        }} onClick={() => onSelect(entry)}><Box size={14} /><span>{entry.name}</span></button>
-      <button className="icon-button" title={`View ${entry.name} MT source`} onClick={() => { setContextMenu(null); onSource(entry.source_path); }}><Code2 size={13} /></button>
+        }} onClick={() => onSelect(entry)}><Box size={14} /><span>{entry.display_name}
+          {branch.entries.some(other => other !== entry && other.display_name === entry.display_name) ? ` · ${entry.name}` : ''}</span></button>
+      <button className="icon-button" title={`View ${entry.display_name} MT source`} onClick={() => { setContextMenu(null); onSource(entry.source_path); }}><Code2 size={13} /></button>
     </div>)}
   </>;
   return <aside ref={panelRef} className={`library-panel ${collapsed ? 'collapsed' : ''}`} aria-label="MT Library">
@@ -127,7 +138,8 @@ export default function LibraryPanel({ selectedPath, onSelect, onSource, onDelet
         {error && <p role="alert">{error}</p>}
       </div></>}
     {contextMenu && <><div className="scene-context-shield" onPointerDown={() => setContextMenu(null)} onContextMenu={event => { event.preventDefault(); setContextMenu(null); }} />
-      <div className="scene-context-menu" role="menu" style={{ left: Math.max(4, Math.min(contextMenu.x, window.innerWidth - 220)), top: Math.max(4, Math.min(contextMenu.y, window.innerHeight - 60)) }}>
+      <div className="scene-context-menu" role="menu" style={{ left: Math.max(4, Math.min(contextMenu.x, window.innerWidth - 220)), top: Math.max(4, Math.min(contextMenu.y, window.innerHeight - 110)) }}>
+        {(contextMenu.projectId || contextMenu.canRename) && <button role="menuitem" onClick={() => { onRename(contextMenu); setContextMenu(null); }}><Pencil size={15} />Rename</button>}
         <button role="menuitem" onClick={() => { const { kind, path } = contextMenu; setContextMenu(null); kind === 'folder' ? onDeleteFolder(path) : onDelete(path); }}><Trash2 size={15} />Delete {contextMenu.kind === 'folder' ? 'folder' : 'file'}</button>
       </div></>}
   </aside>;

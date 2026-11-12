@@ -1,21 +1,22 @@
 """Rebuildable SQLite library indexes and project-isolated graph queries."""
 from __future__ import annotations
 
-import hashlib
 import re
 import sqlite3
 import threading
 from contextlib import closing, contextmanager
+from functools import lru_cache
 from pathlib import Path
 
 from kg2_methods import parse_mt, compile_catalog
 from mt_descriptor import qualified_name
 from mt_index_extract import extract, expression, reference_paths, scalar
+from mt_identity import class_details, identity, project_details
 from mt_source_document import content_hash, read_source, mask
 from studio_database import database_path
-from studio_library import library_projects, source_path
+from studio_library import project_entries, source_path
 
-INDEX_VERSION = 'mt-knowledge-v25-source-completion'
+INDEX_VERSION = 'mt-knowledge-v26-class-identity'
 SEED_PROJECTS = {'GrasshopperBenchmarks','B2SimpleTruss','B3SlopedRoof','B4DiagonalPanels','B5WovenCurves'}
 # Tutorial projects ship with LOOM, so a fresh install must not exclude them from the knowledge graph.
 DEMONSTRATION_PROJECTS = {'SaddleRoof', 'SplineWing', 'WingTutorial', 'WingTour', 'SimpleFuselage', 'FuselageTutorial'}
@@ -24,17 +25,27 @@ EXECUTABLE = {'pointXYZ', 'pointOffset', 'lineEndpoint', 'lineBetweenPoints',
               'scaleLength', 'mtCompute'}
 
 
-def identity(*parts):
-    return hashlib.sha256('\0'.join(map(str, parts)).encode()).hexdigest()
+def _construction_names(root, path, source, resolver=None):
+    elements, _, _ = extract(source, parse_mt(path, root, source=source, resolver=resolver))
+    return frozenset(element['construction_name'] for element in elements if element.get('construction_name'))
 
 
-SCHEMA = '''
-CREATE TABLE IF NOT EXISTS mt_class (
+# Ordinary definitions can be parsed from their own source. Inherited ones
+# must be resolved again against the current library and draft overrides.
+_local_construction_names = lru_cache(maxsize=512)(_construction_names)
+
+
+CLASS_COLUMNS = '''(
  project_id TEXT NOT NULL, class_id TEXT NOT NULL, qualified_name TEXT NOT NULL,
  display_name TEXT NOT NULL, domain TEXT, source_path TEXT NOT NULL,
  current_revision_id TEXT, active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
- PRIMARY KEY(project_id,class_id), UNIQUE(project_id,qualified_name)
-);
+ PRIMARY KEY(project_id,class_id)
+)'''
+ACTIVE_NAMES = '''CREATE UNIQUE INDEX IF NOT EXISTS mt_active_class_name
+    ON mt_class(project_id,qualified_name) WHERE active=1'''
+SCHEMA = f'''
+CREATE TABLE IF NOT EXISTS mt_class {CLASS_COLUMNS};
+{ACTIVE_NAMES};
 CREATE TABLE IF NOT EXISTS mt_revision (
  project_id TEXT NOT NULL, revision_id TEXT NOT NULL, class_id TEXT NOT NULL,
  source_hash TEXT NOT NULL, source_text TEXT NOT NULL, source_path TEXT NOT NULL,
@@ -94,6 +105,7 @@ class KnowledgeIndex:
         con.execute('PRAGMA foreign_keys=ON')
         try:
             con.executescript(SCHEMA)
+            self._migrate_class_names(con)
             if user:
                 con.execute('''CREATE TABLE IF NOT EXISTS project (
                     project_id TEXT PRIMARY KEY, display_name TEXT NOT NULL,
@@ -107,56 +119,80 @@ class KnowledgeIndex:
         finally:
             con.close()
 
+    @staticmethod
+    def _migrate_class_names(con):
+        """Allow a new class to reuse a deleted class's symbol and retain revision history."""
+        def has_legacy_constraint():
+            schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='mt_class'").fetchone()[0]
+            return 'UNIQUE(project_id,qualified_name)' in schema
+
+        if not has_legacy_constraint():
+            return
+        con.execute('PRAGMA foreign_keys=OFF')
+        con.execute('BEGIN IMMEDIATE')
+        if has_legacy_constraint():
+            con.execute(f'CREATE TABLE mt_class_next {CLASS_COLUMNS}')
+            con.execute('INSERT INTO mt_class_next SELECT * FROM mt_class')
+            con.execute('DROP TABLE mt_class')
+            con.execute('ALTER TABLE mt_class_next RENAME TO mt_class')
+            con.execute(ACTIVE_NAMES)
+        con.commit()
+        con.execute('PRAGMA foreign_keys=ON')
+
     def initialize(self):
         """Persist the initial exclusion list, then opt in subsequently added folders."""
         with self.lock, self.db(True) as con:
-            for row in con.execute('SELECT project_id FROM project').fetchall():
-                name=row['project_id']
-                if name=='old' or not (self.root/'User Library'/name).is_dir():
+            projects = project_entries(self.root)
+            active = {row['project_id'] for row in projects}
+            for row in con.execute('SELECT project_id,root_path,origin,enabled FROM project').fetchall():
+                scope = row['project_id']
+                name = Path(row['root_path']).name
+                if scope not in active and row['origin'] not in {'archived', 'missing'}:
                     origin='archived' if name=='old' or (self.root/'User Library/old'/name).is_dir() else 'missing'
-                    con.execute('UPDATE project SET enabled=0,origin=? WHERE project_id=?',(origin,name))
-                    con.execute('UPDATE mt_class SET active=0 WHERE project_id=?',(name,))
+                    con.execute('UPDATE project SET enabled=0,origin=? WHERE project_id=?',(origin,scope))
+                    con.execute('UPDATE mt_class SET active=0 WHERE project_id=?',(scope,))
             initial = con.execute('PRAGMA user_version').fetchone()[0] == 0
-            for name in library_projects(self.root):
-                folder = self.root / 'User Library' / name
-                if folder.is_symlink() or not folder.resolve().is_relative_to(self.root / 'User Library'):
-                    continue
+            for row in projects:
+                name, scope = row['name'], row['project_id']
                 benchmark=name in SEED_PROJECTS or bool(re.fullmatch(r'B[1-9]\d*(?:[A-Z_]\w*)?',name))
                 demonstration = name in DEMONSTRATION_PROJECTS
-                enabled = int(name!='standard' and (benchmark or demonstration or not initial))
-                con.execute('INSERT OR IGNORE INTO project(project_id,display_name,root_path,enabled,origin) VALUES(?,?,?,?,?)',
-                            (name, name, f'User Library/{name}', enabled, 'seed' if enabled and initial else 'new' if enabled else 'excluded-at-initialization'))
+                enabled = int(benchmark or demonstration or not initial or scope != name)
+                origin = 'seed' if enabled and initial else 'new' if enabled else 'excluded-at-initialization'
+                con.execute('''INSERT INTO project(project_id,display_name,root_path,enabled,origin) VALUES(?,?,?,?,?)
+                    ON CONFLICT(project_id) DO UPDATE SET display_name=excluded.display_name,root_path=excluded.root_path,
+                        enabled=CASE WHEN project.origin IN ('missing','archived') THEN excluded.enabled ELSE project.enabled END,
+                        origin=CASE WHEN project.origin IN ('missing','archived') THEN excluded.origin ELSE project.origin END
+                    WHERE project.display_name!=excluded.display_name OR project.root_path!=excluded.root_path
+                        OR project.origin IN ('missing','archived')''',
+                            (scope, row['display_name'], row['root_path'], enabled, origin))
                 if benchmark or demonstration:
                     con.execute('UPDATE project SET enabled=1,origin=? WHERE project_id=?',
-                                ('demonstration' if demonstration else 'benchmark', name))
+                                ('demonstration' if demonstration else 'benchmark', scope))
             con.execute('PRAGMA user_version=1')
 
     def register_project(self, name):
-        if name in {'standard','old'} or not re.fullmatch(r'[A-Za-z_]\w*', name or ''):
-            raise ValueError('Invalid project identifier')
-        self.initialize()
-        with self.lock, self.db(True) as con:
-            row = con.execute('SELECT enabled FROM project WHERE project_id=?', (name,)).fetchone()
-            if row is not None and not row['enabled']:
-                raise ValueError('Existing project is excluded from knowledge indexing')
-            con.execute('INSERT OR IGNORE INTO project(project_id,display_name,root_path,enabled,origin) VALUES(?,?,?,1,?)',
-                        (name, name, f'User Library/{name}', 'created'))
+        return self.require_project(name)
 
     def projects(self):
         self.initialize()
         with self.db(True) as con:
-            return [dict(row) for row in con.execute("SELECT * FROM project WHERE origin NOT IN ('archived','missing') ORDER BY project_id")]
+            return [{**dict(row), 'name': Path(row['root_path']).name} for row in con.execute(
+                "SELECT * FROM project WHERE origin NOT IN ('archived','missing') ORDER BY display_name COLLATE NOCASE,root_path")]
 
     def require_project(self, name):
         self.initialize()
         with self.db(True) as con:
-            row = con.execute('SELECT * FROM project WHERE project_id=? AND enabled=1', (name,)).fetchone()
+            row = con.execute('''SELECT * FROM project WHERE enabled=1 AND (project_id=? OR root_path=?)
+                ORDER BY (project_id=?) DESC LIMIT 1''', (name, f'User Library/{name}', name)).fetchone()
         if row is None:
             raise ValueError('Project is not enabled for knowledge queries')
         folder = self.root / row['root_path']
         if not folder.is_dir() or folder.is_symlink() or not folder.resolve().is_relative_to(self.root / 'User Library'):
             raise ValueError('Project folder is missing or linked outside the library')
-        return dict(row)
+        return {**dict(row), 'name': folder.name}
+
+    def project_scope(self, project):
+        return 'standard' if project == 'standard' else self.require_project(project)['project_id']
 
     def allowed_paths(self, project):
         row = self.require_project(project)
@@ -169,6 +205,7 @@ class KnowledgeIndex:
 
     def scoped_catalog(self, project, overrides=None):
         allowed = self.allowed_paths(project)
+        project = self.project_scope(project)
         definitions = {('standard' if p.startswith('Standard Library/') else project, qualified_name(self.root, self.root / p)):
                        (self.root / p, content_hash((overrides or {}).get(p, read_source(self.root / p)))) for p in allowed}
         definitions = self.definition_dependencies(definitions, overrides)
@@ -183,27 +220,31 @@ class KnowledgeIndex:
         visualization path remains read-only and never initializes an index.
         """
         from mt_types import split_type
-        from mt_class_features import authored_dependencies
+        from mt_class_features import ClassResolver, authored_dependencies, uses_class_features
         result = dict(definitions)
         available = {}
-        for project in library_projects(self.root):
-            folder = self.root / 'User Library' / project
-            if folder.is_symlink() or not folder.resolve().is_relative_to(self.root / 'User Library'):
-                continue
+        for project in project_entries(self.root):
+            folder = self.root / project['root_path']
+            resolved_folder = folder.resolve()
             for path in folder.rglob('*.mt'):
-                if path.is_symlink() or not path.resolve().is_relative_to(folder.resolve()):
+                if path.is_symlink() or not path.resolve().is_relative_to(resolved_folder):
                     continue
-                available[qualified_name(self.root, path)] = (project, path)
+                available[qualified_name(self.root, path)] = (project['project_id'], path)
         pending = list(result.values())
+        resolver = None
         while pending:
             path, _ = pending.pop()
             relative = path.relative_to(self.root).as_posix()
-            source = (overrides or {}).get(relative, read_source(path))
+            source = overrides[relative] if overrides and relative in overrides else read_source(path)
             names = set()
             try:
-                names = authored_dependencies(source)
-                elements, _, _ = extract(source, parse_mt(path, self.root, source=source))
-                names.update(element['construction_name'] for element in elements if element.get('construction_name'))
+                if uses_class_features(source):
+                    names = authored_dependencies(source)
+                    if resolver is None:
+                        resolver = ClassResolver(self.root, self.root.rglob('*.mt'), overrides)
+                    names.update(_construction_names(self.root, path, source, resolver))
+                else:
+                    names = _local_construction_names(self.root, path, source)
             except (ValueError, IndexError):
                 pass  # The ordinary indexer reports malformed definitions.
             for name in sorted(names):
@@ -218,40 +259,51 @@ class KnowledgeIndex:
         return result
 
     def sync(self, project=None):
-        self.initialize()
-        if project is not None and project != 'standard': self.require_project(project)
+        if project is not None:
+            project = self.project_scope(project)
         with self.lock:
-            enabled = [p['project_id'] for p in self.projects() if p['enabled'] and (project is None or p['project_id'] == project)]
-            groups = [('standard', self.root / 'Standard Library'), *[(p, self.root / 'User Library' / p) for p in enabled]]
+            enabled = [p for p in self.projects() if p['enabled'] and (project is None or p['project_id'] == project)]
+            groups = [('standard', self.root / 'Standard Library'), *[(p['project_id'], self.root / p['root_path']) for p in enabled]]
             definitions = {}
+            sources = {}
             for scope, folder in groups:
                 if folder.is_symlink() or not folder.resolve().is_relative_to(self.root):continue
                 for path in sorted(folder.rglob('*.mt')):
                     if path.is_symlink() or not path.resolve().is_relative_to(folder.resolve()): continue
-                    definitions[(scope, qualified_name(self.root, path))] = (path, content_hash(read_source(path)))
+                    sources[path] = read_source(path)
+                    key = (scope, qualified_name(self.root, path))
+                    if key in definitions:
+                        raise ValueError(f'Multiple MT sources declare the symbol {key[1]}')
+                    definitions[key] = (path, content_hash(sources[path]))
             counts = {}
             for scope, folder in groups:
                 scoped_definitions = self.definition_dependencies({key: value for key, value in definitions.items()
                     if key[0] in {'standard', scope}})
+                source_set_hash = identity(*sorted(s + ':' + n + ':' + value[1] for (s,n),value in scoped_definitions.items()))
                 with self.db(scope != 'standard') as con:
                     con.execute('UPDATE mt_class SET active=0 WHERE project_id=?', (scope,))
                     indexed = 0
+                    seen_ids = set()
                     for (definition_scope, name), (path, source_hash) in definitions.items():
                         if definition_scope != scope: continue
-                        class_id = identity(scope, name)
-                        source_set_hash = identity(*sorted(s + ':' + n + ':' + value[1] for (s,n),value in scoped_definitions.items()))
-                        revision_id = identity(class_id, source_hash, source_set_hash, INDEX_VERSION)
+                        source = sources[path]
+                        details = class_details(source, scope, name, path.stem)
+                        class_id = details['class_id']
+                        if class_id in seen_ids:
+                            raise ValueError(f'Multiple MT files in {folder.name} declare the class ID {class_id}')
+                        seen_ids.add(class_id)
                         rel = path.relative_to(self.root).as_posix()
+                        revision_id = identity(class_id, source_hash, source_set_hash, INDEX_VERSION, rel)
                         con.execute('''INSERT INTO mt_class(project_id,class_id,qualified_name,display_name,domain,source_path,active)
-                            VALUES(?,?,?,?,?,?,1) ON CONFLICT(project_id,class_id) DO UPDATE SET active=1,source_path=excluded.source_path''',
-                            (scope, class_id, name, path.stem, name.split('.')[0], rel))
+                            VALUES(?,?,?,?,?,?,1) ON CONFLICT(project_id,class_id) DO UPDATE SET active=1,
+                                source_path=excluded.source_path,qualified_name=excluded.qualified_name,
+                                display_name=excluded.display_name,domain=excluded.domain''',
+                            (scope, class_id, name, details['display_name'], name.split('.')[0], rel))
                         if not con.execute('SELECT 1 FROM mt_revision WHERE project_id=? AND revision_id=?', (scope, revision_id)).fetchone():
-                            source = read_source(path)
-                            if content_hash(source) != source_hash: raise ValueError('Library changed during indexing; retry')
                             self._index_revision(con, scope, class_id, revision_id, rel, source, scoped_definitions, source_set_hash)
                         con.execute('UPDATE mt_class SET current_revision_id=? WHERE project_id=? AND class_id=?', (revision_id, scope, class_id))
                         indexed += 1
-                    counts[scope] = indexed
+                    counts['standard' if scope == 'standard' else folder.name] = indexed
             return {'classes': counts, 'standard_db': str(self.standard_db), 'user_db': str(self.user_db), 'indexer_version': INDEX_VERSION}
 
     def _index_revision(self, con, scope, class_id, revision_id, relative, source, definitions, source_set_hash, revision_kind='Saved'):
@@ -268,6 +320,11 @@ class KnowledgeIndex:
                     (scope, revision_id, class_id, content_hash(source), source, relative, source_set_hash, revision_kind, INDEX_VERSION, 'Partial' if diagnostics else 'Complete', '\n'.join(diagnostics), record.get('summary', '')))
         paths = {row['symbol_path']: identity(revision_id, row['symbol_path']) for row in elements}
         root=next((e for e in elements if e['symbol_path']=='@class'),None)
+        if root:
+            paths['@class'] = class_id
+            saved_label = con.execute('SELECT display_name FROM mt_class WHERE project_id=? AND class_id=?',
+                                      (scope, class_id)).fetchone()['display_name']
+            root['display_name'] = class_details(source, scope, '', saved_label)['display_name']
         if root and root['operation_name']=='angleNormalLine':
             runtime={'symbol_path':'@runtime.lineEndpoint','kind':'ExecutionRequirement','parent_path':'@class',
                      'display_name':'Register a LineEndpoint instance before evaluating the produced line',
@@ -359,6 +416,7 @@ class KnowledgeIndex:
             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''', (scope,revision,key,parent,source,target,field,slot,kind,position,expr,number,text,unit,status,f'{slot} ← {expr}'))
 
     def graph(self, project, relative, source_override=None):
+        project = self.project_scope(project)
         scope = 'standard' if relative.startswith('Standard Library/') else project
         allowed = (self._paths_in([self.root / 'Standard Library']) if project == scope == 'standard'
                    else self.allowed_paths(project))
@@ -371,6 +429,9 @@ class KnowledgeIndex:
             if source_override is not None:
                 if parse_mt(self.root / relative,self.root,source=source_override)['name'] != Path(relative).stem:
                     raise ValueError('A draft cannot rename its indexed class')
+                from mt_identity import preserve_class_details
+                preserve_class_details(read_source(self.root / relative), source_override,
+                                       scope, cls['qualified_name'], Path(relative).stem)
                 definitions = {}
                 for path in sorted(allowed):
                     p=self.root/path;s='standard' if path.startswith('Standard Library/') else project
@@ -446,7 +507,7 @@ class KnowledgeIndex:
             graph = self.graph(project, relative, source_override)
             facts = self._replacement_facts('standard')
             if project != 'standard':
-                facts.update(self._replacement_facts(project))
+                facts.update(self._replacement_facts(graph['project_id']))
         return graph, facts, relative
 
     def replacement_choices(self, relative, source_override=None):
@@ -530,8 +591,9 @@ class KnowledgeIndex:
             scope = 'standard'
             folders = [('standard', self.root / 'Standard Library')]
         elif parts[0] == 'User Library' and len(parts) >= 3:
-            scope = parts[1]
-            folders = [('standard', self.root / 'Standard Library'), (scope, self.root / 'User Library' / scope)]
+            folder = self.root / 'User Library' / parts[1]
+            scope = project_details(self.root, folder)['project_id']
+            folders = [('standard', self.root / 'Standard Library'), (scope, folder)]
         else:
             raise ValueError('Choose a Standard or User Library MT file')
         definitions = {}
@@ -548,14 +610,15 @@ class KnowledgeIndex:
         definitions = self.definition_dependencies(definitions)
         source = read_source(path)
         source_set_hash = identity(*sorted(s + ':' + n + ':' + value[1] for (s, n), value in definitions.items()))
-        class_id = identity(scope, name)
+        details = class_details(source, scope, name, path.stem)
+        class_id = details['class_id']
         revision_id = identity(class_id, content_hash(source), source_set_hash, INDEX_VERSION, 'visualization')
         with closing(sqlite3.connect(':memory:')) as con:
             con.row_factory = sqlite3.Row
             con.execute('PRAGMA foreign_keys=ON')
             con.executescript(SCHEMA)
             con.execute('''INSERT INTO mt_class(project_id,class_id,qualified_name,display_name,domain,source_path,current_revision_id)
-                VALUES(?,?,?,?,?,?,?)''', (scope, class_id, name, path.stem, name.split('.')[0], relative, revision_id))
+                VALUES(?,?,?,?,?,?,?)''', (scope, class_id, name, details['display_name'], name.split('.')[0], relative, revision_id))
             self._index_revision(con, scope, class_id, revision_id, relative, source, definitions, source_set_hash, 'Visualization')
             cls = dict(con.execute('SELECT * FROM mt_class WHERE project_id=? AND class_id=?', (scope, class_id)).fetchone())
             revision = dict(con.execute('SELECT * FROM mt_revision WHERE project_id=? AND revision_id=?', (scope, revision_id)).fetchone())
@@ -622,7 +685,9 @@ class KnowledgeIndex:
 
     def source_set_hash(self, project, relative=None, source_override=None):
         values=[]
-        for path in self.allowed_paths(project):
+        paths = self.allowed_paths(project)
+        project = self.project_scope(project)
+        for path in paths:
             p=self.root/path;scope='standard' if path.startswith('Standard Library/') else project
             source=source_override if path==relative and source_override is not None else read_source(p)
             values.append(scope+':'+qualified_name(self.root,p)+':'+content_hash(source))
@@ -631,6 +696,7 @@ class KnowledgeIndex:
     def producers(self, project, output_type):
         from recipe_contract import MT_INPUT_TYPES
         from kg2_methods import OUTPUT_TYPE_COMPATIBILITY
+        project = self.project_scope(project)
         self.sync(project); result = []
         accepted=MT_INPUT_TYPES.get(output_type,{output_type})
         for scope in ['standard', project]:

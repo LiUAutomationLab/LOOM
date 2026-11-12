@@ -77,7 +77,7 @@ def class_support(index, project):
     """Qualified name -> execution support for every active class in scope."""
     index.sync(project)
     table = {}
-    for scope in ['standard', project]:
+    for scope in ['standard', index.project_scope(project)]:
         with index.db(scope != 'standard') as con:
             for row in con.execute('''SELECT c.qualified_name, root.execution_support, root.operation_name
                     FROM mt_class c JOIN mt_revision r ON r.project_id=c.project_id AND r.revision_id=c.current_revision_id

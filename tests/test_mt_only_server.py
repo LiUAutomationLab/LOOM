@@ -3,6 +3,7 @@ import importlib.util
 import json
 import re
 import shutil
+import sqlite3
 import tempfile
 import threading
 import unittest
@@ -14,6 +15,7 @@ from urllib.request import Request, urlopen
 
 from studio_server import StudioHandler
 from mt_source_document import read_source
+from mt_knowledge import KnowledgeIndex
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = 'User Library/old/Examples/Geometry/01PointAndLine/PointLineExample.mt'
@@ -131,6 +133,137 @@ class MTOnlyServerTests(unittest.TestCase):
             'class_name': 'TestImportedWing', 'source_name': 'wing.xml', 'xml': CPACS,
         })
         self.assertEqual(status, 400)
+
+    def test_duplicate_display_names_preserve_mt_bindings_and_identity(self):
+        _, first = self.request('/api/library/projects', {'name': 'Student Wing'})
+        _, second = self.request('/api/library/projects', {'name': 'Student Wing'})
+        self.assertNotEqual(first['project_id'], second['project_id'])
+        self.assertNotEqual(first['path'], second['path'])
+        self.assertEqual(first['display_name'], second['display_name'])
+        self.assertTrue((self.root / 'library' / first['path'] / '.loom-project.json').is_file())
+
+        source = '''MT Baseline {
+          descriptor { usage Template; }
+          methodSignature { output Line line source algorithm.axis.line; }
+          algorithm { module Geometry.Curves.LineAlongX axis; axis.length = 3 m; }
+        }'''
+        path = first['path'] + '/Baseline.mt'
+        request = {'source_path': path, 'source': source, 'allow_duplicate': True}
+        status, original = self.request('/api/library/create', request)
+        self.assertEqual(status, 200, original)
+        status, duplicate = self.request('/api/library/create', {**request, 'source': original['source']})
+        self.assertEqual(status, 200, duplicate)
+        self.assertNotEqual(original['entry']['class_id'], duplicate['entry']['class_id'])
+        self.assertEqual(duplicate['entry']['display_name'], 'Baseline')
+        self.assertEqual(duplicate['entry']['name'], 'Baseline_2')
+        self.assertEqual(duplicate['entry']['project_id'], first['project_id'])
+
+        caller = first['path'] + '/Caller.mt'
+        caller_source = source.replace('MT Baseline', 'MT Caller').replace(
+            'Geometry.Curves.LineAlongX axis; axis.length = 3 m;', first['name'] + '.Baseline axis;')
+        status, caller_before = self.request('/api/library/create', {'source_path': caller, 'source': caller_source})
+        self.assertEqual(status, 200, caller_before)
+        self.assertFalse(caller_before.get('compilation_error'))
+        index = KnowledgeIndex(self.root / 'library', self.root / 'index')
+        before = index.graph(first['project_id'], path)
+        chat_payload = {'project': first['project_id'], 'source_path': path}
+        status, chat = self.request('/api/chat/message', {
+            **chat_payload, 'message': 'Inspect this model', 'action': 'inspect', 'model': '',
+        })
+        self.assertEqual(status, 200, chat)
+        self.assertEqual(chat['context']['class_id'], original['entry']['class_id'])
+
+        rename = {'source_path': path, 'content_hash': original['content_hash'], 'display_name': 'Main axis'}
+        status, renamed = self.request('/api/library/rename', rename)
+        self.assertEqual(status, 200, renamed)
+        self.assertIn('classId "' + original['entry']['class_id'] + '"', renamed['source'])
+        self.assertIn('displayName "Main axis";', renamed['source'])
+        self.assertEqual(self.request('/api/library/rename', rename)[0], 400)
+        status, project = self.request('/api/library/rename', {'project_id': first['project_id'], 'display_name': 'Demo Wing'})
+        self.assertEqual(status, 200, project)
+        self.assertEqual(project['root_path'], first['path'])
+        after = index.graph(first['name'], path)
+        self.assertEqual(after['project_id'], first['project_id'])
+        self.assertEqual(after['class']['class_id'], before['class']['class_id'])
+        self.assertEqual(after['class']['display_name'], 'Main axis')
+        root = next(node for node in after['nodes'] if node['symbol_path'] == '@class')
+        self.assertEqual(root['element_id'], before['class']['class_id'])
+        self.assertEqual(root['display_name'], 'Main axis')
+        rebuilt = KnowledgeIndex(self.root / 'library', self.root / 'rebuilt').graph(first['project_id'], path)
+        self.assertEqual(rebuilt['class']['class_id'], after['class']['class_id'])
+        self.assertEqual(index.visualization_graph(path)['class']['class_id'], after['class']['class_id'])
+        status, history = self.request('/api/chat/history', {**chat_payload, 'thread_id': chat['thread_id']})
+        self.assertEqual(status, 200, history)
+        self.assertEqual(history['turns'][0]['question'], 'Inspect this model')
+        self.assertEqual(self.request('/api/chat/history', {
+            **chat_payload, 'source_path': duplicate['entry']['source_path'], 'thread_id': chat['thread_id'],
+        })[0], 400)
+
+        status, caller_after = self.request('/api/library/workspace?path=' + caller)
+        self.assertEqual(status, 200, caller_after)
+        self.assertEqual(caller_after['source'], caller_before['source'])
+        status, evaluated = self.request('/api/library/evaluate', {'source_path': caller, 'source': caller_after['source']})
+        self.assertEqual(status, 200, evaluated)
+        self.assertTrue(evaluated['wireframe']['edges'])
+        self.assertEqual(self.request('/api/knowledge/graph', {'project': second['project_id'], 'source_path': path})[0], 400)
+
+        status, saved = self.request('/api/library/save', {'source_path': path,
+            'source': source.replace('3 m', '4 m'), 'content_hash': renamed['content_hash']})
+        self.assertEqual(status, 200, saved)
+        self.assertEqual(saved['entry']['class_id'], original['entry']['class_id'])
+        self.assertEqual(saved['entry']['display_name'], 'Main axis')
+
+        duplicate_path = duplicate['entry']['source_path']
+        old_duplicate = index.graph(first['project_id'], duplicate_path)
+        # Reproduce the pre-identity schema with its existing class and revision data.
+        db = sqlite3.connect(index.user_db)
+        try:
+            schema = db.execute("SELECT sql FROM sqlite_master WHERE name='mt_class'").fetchone()[0]
+            old_table = schema.replace('mt_class', 'old_mt_class', 1).rstrip()[:-1] + ', UNIQUE(project_id,qualified_name))'
+            db.executescript(f'''BEGIN IMMEDIATE;
+                {old_table};
+                INSERT INTO old_mt_class SELECT * FROM mt_class;
+                DROP TABLE mt_class;
+                ALTER TABLE old_mt_class RENAME TO mt_class;
+                COMMIT;''')
+        finally:
+            db.close()
+        self.assertEqual(self.request('/api/library/delete', {'source_path': duplicate_path, 'content_hash': duplicate['content_hash']})[0], 200)
+        status, recreated = self.request('/api/library/create', {
+            'source_path': duplicate_path, 'source': source.replace('MT Baseline', 'MT Baseline_2'),
+        })
+        self.assertEqual(status, 200, recreated)
+        current = index.graph(first['project_id'], duplicate_path)
+        self.assertNotEqual(current['class']['class_id'], old_duplicate['class']['class_id'])
+        with index.db(True) as db:
+            self.assertEqual(db.execute('SELECT active FROM mt_class WHERE class_id=?',
+                                       (old_duplicate['class']['class_id'],)).fetchone()[0], 0)
+            self.assertTrue(db.execute('SELECT 1 FROM mt_revision WHERE revision_id=?',
+                                       (old_duplicate['revision']['revision_id'],)).fetchone())
+            self.assertFalse(db.execute('PRAGMA foreign_key_check').fetchall())
+
+    def test_legacy_project_and_class_keep_their_ids_when_renamed(self):
+        relative = 'User Library/WingTutorial/AirfoilSection.mt'
+        status, original = self.request('/api/library/source?path=' + relative)
+        self.assertEqual(status, 200, original)
+        root = self.root / 'library'
+        manifest = root / 'User Library/WingTutorial/.loom-project.json'
+        self.assertFalse(manifest.exists())
+        self.assertNotIn('classId', original['source'])
+        project_id = original['entry']['project_id']
+        status, project = self.request('/api/library/rename', {
+            'project_id': project_id, 'display_name': 'Wing Tutorial',
+        })
+        self.assertEqual(status, 200, project)
+        self.assertEqual(project['project_id'], project_id)
+        self.assertEqual(json.loads(manifest.read_text(encoding='utf-8'))['project_id'], project_id)
+        status, renamed = self.request('/api/library/rename', {
+            'source_path': relative, 'content_hash': original['content_hash'], 'display_name': 'Airfoil section',
+        })
+        self.assertEqual(status, 200, renamed)
+        self.assertEqual(renamed['entry']['class_id'], original['entry']['class_id'])
+        self.assertEqual(renamed['entry']['source_path'], relative)
+        self.assertIn('classId "' + original['entry']['class_id'] + '";', read_source(root / relative))
 
     def test_delete_user_file_keeps_project_and_rejects_stale_or_standard_files(self):
         _, original = self.request('/api/library/source?path=' + EXAMPLE)
