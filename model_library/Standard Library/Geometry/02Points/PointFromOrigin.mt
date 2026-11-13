@@ -5,11 +5,13 @@ MT PointFromOrigin {
     concepts { Language.MethodInterface; Geometry.Point3D; }
   }
   methodSignature {
-    input Length x source configuration.x;
-    input Length y source configuration.y;
-    input Length z source configuration.z;
+    implements Geometry.Interfaces.PointConstructor {
+      x source configuration.x;
+      y source configuration.y;
+      z source configuration.z;
+      point source algorithm.moved.point;
+    }
     input Point origin source configuration.origin;
-    output Point point source algorithm.moved.point;
   }
   configuration {
     parameter Length x default 0 m;

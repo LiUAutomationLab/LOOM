@@ -68,7 +68,9 @@ def infer(node, env):
         if infer(node['condition'],env)!='Boolean':raise DescriptorError('Conditional requires Boolean')
         left,right=infer(node['then'],env),infer(node['else'],env)
         if left==right:return left
-        if {left,right}<={'Integer','Real','Ratio'}:return 'Real'
+        if isinstance(left, dict) and isinstance(right, str) and accepts(left, right): return right
+        if isinstance(right, dict) and isinstance(left, str) and accepts(right, left): return left
+        if isinstance(left, str) and isinstance(right, str) and {left,right}<={'Integer','Real','Ratio'}:return 'Real'
         raise DescriptorError('Conditional branches require the same type and units')
     if kind == 'record': return {key: infer(value, env) for key, value in node['fields'].items()}
     if kind == 'field': return field_of(infer(node['object'], env), node['field'])
@@ -98,6 +100,7 @@ def infer(node, env):
     if kind == 'binary':
         left, right = infer(node['left'], env), infer(node['right'], env)
         op=node['operator']
+        if op == '+' and left == right == 'String': return 'String'
         if op in {'and','or'}:
             if left!= 'Boolean' or right!='Boolean':raise DescriptorError('Boolean operators require Boolean operands')
             return 'Boolean'
@@ -119,6 +122,12 @@ def infer(node, env):
         raise DescriptorError('Incompatible units in MT arithmetic')
     if kind == 'call':
         args = [infer(arg, env) for arg in node['arguments']]
+        if node['name'] == 'indexedName' and args == ['String', 'Integer']: return 'String'
+        if node['name'] == 'indexOf' and len(args) == 2 and accepts(args[0], 'List<String>') and args[1] == 'String':
+            return 'Integer'
+        if node['name'] == 'labelGeometry' and len(args) == 2 and isinstance(args[0], str) and args[1] == 'String':
+            from mt_visibility import GEOMETRY_TYPES
+            if args[0] in GEOMETRY_TYPES: return args[0]
         if node['name']=='bind' and len(args)==2 and isinstance(args[0],str) and args[0].startswith('Method<'):
             from mt_types import split_type
             _,contract=split_type(args[0])
@@ -151,7 +160,7 @@ def infer(node, env):
     raise DescriptorError('Unsupported expression in typed ordered-map contract: ' + kind)
 
 
-def validate_iterations(definition, catalog, *, allow_incomplete=False, diagnostics=None):
+def validate_iterations(definition, catalog, *, allow_incomplete=False, diagnostics=None, require_bound_outputs=False):
     """Validate the body containing a repetition, even when its input is empty/unbound."""
     from mt_composites import method_class
     from mt_collection_components import collection_callable
@@ -251,7 +260,7 @@ def validate_iterations(definition, catalog, *, allow_incomplete=False, diagnost
         try:
             result = infer({'kind': 'ref', 'path': [port.get('source_namespace', 'geometry'), *port['source'].split('.')]}, base)
         except DescriptorError as exc:
-            if not allow_incomplete or not str(exc).startswith('Unknown MT symbol '):raise
+            if require_bound_outputs or not allow_incomplete or not str(exc).startswith('Unknown MT symbol '):raise
             if diagnostics is not None:diagnostics.append(port['name'] + ': connect class output')
             continue
         if not accepts(result, port['type']): raise DescriptorError(f"{definition['source_path']}: output {port['name']} has incompatible type")

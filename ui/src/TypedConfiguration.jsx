@@ -9,18 +9,28 @@ function Field({value,label,disabled,onCommit,number=false,min,max,integer=false
     onChange={e=>setDraft(e.target.value)} onBlur={()=>{if(cancelled.current){cancelled.current=false;return;}commit();}} onKeyDown={e=>{if(e.key==='Enter') e.currentTarget.blur(); if(e.key==='Escape'){cancelled.current=true;setDraft(String(value ?? ''));e.currentTarget.blur();}}} />;
 }
 
+function ChoiceField({choices,value,label,disabled,onChange}) {
+  return <select aria-label={label} value={value || ''} disabled={disabled} onChange={e=>onChange(e.target.value)}>
+    {(!value || !choices.some(choice=>choice.value===value)) && <option value={value || ''} disabled>{value || 'Choose…'}</option>}
+    {choices.map(choice=><option key={choice.value} value={choice.value}>{choice.label}</option>)}
+  </select>;
+}
+
 export function ParameterControl({parameter,onEdit,locked=false,compact=false,focusRow=null}) {
   const [expression,setExpression]=useState(parameter.expression || ''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[newRow,setNewRow]=useState('');
-  useEffect(()=>{setExpression(parameter.expression || '');setError('');},[parameter.expression,parameter.name]);
+  const [newFields,setNewFields]=useState({});
+  useEffect(()=>{setExpression(parameter.expression || '');setError('');setNewFields({});},[parameter.expression,parameter.name]);
   const apply=async (expression,extra={})=>{
     if(busy)return;
     setBusy(true);setError('');
-    try{await onEdit(parameter,{expression,...extra});setNewRow('');}
+    try{await onEdit(parameter,{expression,...extra});setNewRow('');setNewFields({});}
     catch(failure){setError(failure.message);}
     finally{setBusy(false);}
   };
   const disabled=locked || busy || parameter.symbolic || parameter.readonly || !onEdit;
   const label=parameter.name, rows=parameter.rows || [], record=parameter.editor==='record';
+  const addFields=parameter.fields?.some(field=>field.choices) ? parameter.fields : null;
+  const addValues=addFields?.map(field=>[field,newFields[field.name] ?? (field.choices ? '' : rows.at(-1)?.[field.name] || '')]);
   return <section className={'typed-configuration-parameter nodrag nopan'+(compact?' parameter-compact':'')}>
     <div className="parameter-heading"><strong>{label}</strong><code>{parameter.type}</code></div>
     {parameter.binding_label && <small className="parameter-origin">Source: {parameter.binding_label}</small>}
@@ -37,11 +47,35 @@ export function ParameterControl({parameter,onEdit,locked=false,compact=false,fo
         <div className="parameter-table-scroll"><table className="parameter-record-table"><caption>{record?'Record':rows.length+' ordered records'}{focusRow!==null?' · selected row '+focusRow:''}</caption>
           <thead><tr>{!record&&<th>Row</th>}{parameter.fields.map(field=><th key={field.name}>{field.name}<small>{field.type}</small></th>)}{!record&&<th>Order</th>}</tr></thead>
           <tbody>{rows.map((row,index)=>focusRow!==null&&focusRow!==index?null:<tr key={index} className={focusRow===index?'parameter-selected-row':''}>
-            {!record&&<th>Row {index}</th>}{parameter.fields.map(field=><td key={field.name}><span className="parameter-cell-label">{field.name} · {field.type}</span>{parameter.driven_fields?.[index]?.includes(field.name)&&<small>Driven expression</small>}<Field label={label+' row '+index+' '+field.name} value={row[field.name]} disabled={disabled||parameter.driven_fields?.[index]?.includes(field.name)}
-              onCommit={value=>apply(value,{path:record?[field.name]:[index,field.name]})}/></td>)}
+            {!record&&<th>Row {index}</th>}{parameter.fields.map(field=>{
+              const fieldLabel=label+' row '+index+' '+field.name;
+              const driven=parameter.driven_fields?.[index]?.includes(field.name);
+              const edit=value=>apply(value,{path:record?[field.name]:[index,field.name]});
+              return <td key={field.name}><span className="parameter-cell-label">{field.name} · {field.type}</span>
+                {driven&&<small>Driven expression</small>}
+                {field.choices && !driven
+                  ? <ChoiceField choices={field.choices} label={fieldLabel} value={row[field.name]} disabled={disabled} onChange={edit}/>
+                  : <Field label={fieldLabel} value={row[field.name]} disabled={disabled||driven} onCommit={edit}/>}
+              </td>;
+            })}
             {!record&&<td className="parameter-row-actions"><button type="button" aria-label={'Move '+label+' row '+index+' up'} disabled={disabled||index===0} onClick={()=>apply('',{path:[index],action:'up'})}>↑</button><button type="button" aria-label={'Move '+label+' row '+index+' down'} disabled={disabled||index===rows.length-1} onClick={()=>apply('',{path:[index],action:'down'})}>↓</button><button type="button" aria-label={'Remove '+label+' row '+index} disabled={disabled} onClick={()=>apply('',{path:[index],action:'remove'})}>Remove</button></td>}
           </tr>)}</tbody></table></div>
-        {!record&&<details><summary>Add record</summary><textarea aria-label={'New '+label+' record'} placeholder="One explicit MT record, including units" value={newRow} onChange={e=>setNewRow(e.target.value)} disabled={disabled}/><button type="button" disabled={disabled||!newRow.trim()} onClick={()=>apply(newRow,{path:[],action:'append'})}>Add record to {label}</button></details>}
+        {!record&&<details><summary>Add record</summary>{addValues ? <>
+          {addValues.map(([field,value])=>{
+            const fieldLabel='New '+label+' '+field.name;
+            const edit=next=>setNewFields(previous=>({...previous,[field.name]:next}));
+            return <label className="parameter-new-field" key={field.name}><span>{field.name} · {field.type}</span>
+              {field.choices ? <ChoiceField choices={field.choices}
+                label={fieldLabel} value={value} disabled={disabled} onChange={edit}/>
+                : <input aria-label={fieldLabel} value={value} disabled={disabled} onChange={e=>edit(e.target.value)}/>}
+            </label>;
+          })}
+          <button type="button" disabled={disabled||addValues.some(([,value])=>!value.trim())}
+            onClick={()=>apply('{'+addValues.map(([field,value])=>field.name+': '+value).join(', ')+'}',{path:[],action:'append'})}>Add record to {label}</button>
+        </> : <>
+          <textarea aria-label={'New '+label+' record'} placeholder="One explicit MT record, including units" value={newRow} onChange={e=>setNewRow(e.target.value)} disabled={disabled}/>
+          <button type="button" disabled={disabled||!newRow.trim()} onClick={()=>apply(newRow,{path:[],action:'append'})}>Add record to {label}</button>
+        </>}</details>}
       </> : null}
       <details className="parameter-advanced" open={parameter.editor==='expression'||parameter.required?true:undefined}><summary>MT expression and binding</summary>
         <textarea aria-label={'Configuration '+label} value={expression} onChange={e=>setExpression(e.target.value)} disabled={disabled} spellCheck={false} />

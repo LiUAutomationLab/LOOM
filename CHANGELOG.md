@@ -1,5 +1,44 @@
 # Changelog
 
+## [Unreleased]
+
+- Inspect generated instances by loop in Configure and 3D. Set each wing's
+  span, sweep, rib count, and default rib thickness in its own entry. Edit
+  individual ribs under their parent wing and save the settings in MT.
+- Review stable and experimental application changes from the Release history
+  button in LOOM.
+- Define reusable MT interfaces, declare implementations with autocomplete,
+  and choose explicitly compatible replacement classes in Configure.
+- Declare replaceable modules by naming their default class. LOOM uses the
+  interface declared by that class and lets you name each instance.
+- Preview an interface change across its dependent models, recheck manual
+  drafts, and create a new interface version alongside the original.
+- Show inheritance and replacement relationships in the Knowledge Graph.
+  Open the base class from the Node modeller and inspect inherited ports.
+- Give projects and MT classes stable IDs so display names can be duplicated
+  or renamed while keeping model references and chat history associated.
+- Keep MT source errors below the editor in a fixed area. Load replacement
+  choices in the background and share them between Configure and 3D.
+- Let Chat inspect class contracts, propose structured MT edits, and revise
+  them using compiler and geometry feedback. Copy the modelling context to an
+  external model and bring the proposed edit back for review.
+- Add Knowledge Graph based rib pattern previews and expand the wing tutorials.
+
+## [0.2.0] — 2026-11-09
+
+- Merge `TMKU01-Experiment-Branch` into main, including the current MT libraries,
+  native wing/rib and fuselage geometry, source editor, node modeller fixes,
+  Agent Activity and bundled teaching material.
+- Add model-proposed structured MT edits, compile/geometry feedback and repair,
+  external-model copy/paste context, and explicit preview/apply/save stages.
+- Include Ollama model selection and setup, with limits of eight class contracts
+  per call, twenty tool calls per message and eight agent rounds.
+- Preserve main's legacy-project cleanup. Retain the current setup/start scripts
+  and the compatibility setup entry point so documented installation works.
+- Use the main version `0.2.0`; experimental tags and branch history are unchanged.
+- Fix structured edits of Windows CRLF MT source and preserve sections following
+  the algorithm, including diagram annotations, using parsed section boundaries.
+
 ## [0.2.0-experiment.2] — 2026-11-08
 
 - Choose an installed Ollama model in Chat, refresh the list, and remember the

@@ -5,16 +5,18 @@ MT WingSkin {
     concepts { Language.ReplaceableComponent; Geometry.AirfoilSection; }
   }
   methodSignature {
-    input Length span source configuration.span;
-    input Angle sweep source configuration.sweep;
-    input Length rootChord source configuration.rootChord;
-    input Length tipChord source configuration.tipChord;
-    input Real upperStrength source configuration.upperStrength;
-    input Real lowerStrength source configuration.lowerStrength;
-    output Surface upperSkin source algorithm.upperSkin.surface;
-    output Surface lowerSkin source algorithm.lowerSkin.surface;
-    output Surface rootCap source algorithm.rootCap.surface;
-    output Surface tipCap source algorithm.tipCap.surface;
+    implements WingTutorial.library.WingSkinConstructor {
+      span source configuration.span;
+      sweep source configuration.sweep;
+      rootChord source configuration.rootChord;
+      tipChord source configuration.tipChord;
+      upperStrength source configuration.upperStrength;
+      lowerStrength source configuration.lowerStrength;
+      upperSkin source algorithm.upperSkin.surface;
+      lowerSkin source algorithm.lowerSkin.surface;
+      rootCap source algorithm.rootCap.surface;
+      tipCap source algorithm.tipCap.surface;
+    }
   }
   configuration {
     parameter Length span domain [1 m, 60 m] default 10 m;
@@ -28,14 +30,14 @@ MT WingSkin {
     let Length halfSpan = inputs.span / 2;
     let Length tipSetback = halfSpan * sin(inputs.sweep) / cos(inputs.sweep);
 
-    replaceable module Geometry.Interfaces.AirfoilSectionConstructor root default WingTutorial.AirfoilSection;
+    replaceable module WingTutorial.AirfoilSection root;
     root.chord = inputs.rootChord;
     root.leadingEdgeX = 0 m;
     root.station = 0 m;
     root.upperStrength = inputs.upperStrength;
     root.lowerStrength = inputs.lowerStrength;
 
-    replaceable module Geometry.Interfaces.AirfoilSectionConstructor tip default WingTutorial.AirfoilSection;
+    replaceable module WingTutorial.AirfoilSection tip;
     tip.chord = inputs.tipChord;
     tip.leadingEdgeX = tipSetback;
     tip.station = -halfSpan;

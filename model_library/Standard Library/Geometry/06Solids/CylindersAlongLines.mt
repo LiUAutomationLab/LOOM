@@ -2,9 +2,11 @@ MT CylindersAlongLines {
   descriptor { usage Template; }
   naturalLanguage { summary "One actual native Cylinder MT call per ordered straight axis, with an explicitly shared physical radius. Members are separate solids, not a fused structural joint."; }
   methodSignature {
-    input List<Line> axes source configuration.axes;
-    input Length radius source configuration.radius;
-    output List<Solid> solids source algorithm.solids;
+    implements Geometry.Interfaces.AxisMembersConstructor {
+      axes source configuration.axes;
+      radius source configuration.radius;
+      solids source algorithm.solids;
+    }
   }
   configuration {
     parameter List<Line> axes required;

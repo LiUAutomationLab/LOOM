@@ -2,8 +2,10 @@ MT InterpolatedCurve {
   descriptor { usage Template; }
   naturalLanguage { summary "Native open B-spline interpolation through all ordered input points, with measured interpolation error."; }
   methodSignature {
-    input List<Point> points source configuration.points;
-    output Curve curve;
+    implements Geometry.Interfaces.CurveThroughPointsConstructor {
+      points source configuration.points;
+      curve;
+    }
   }
   configuration {
     parameter List<Point> points required;

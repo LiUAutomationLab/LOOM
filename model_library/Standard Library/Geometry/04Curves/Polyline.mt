@@ -4,8 +4,10 @@ MT Polyline {
   }
   naturalLanguage { summary "Native ordered open polyline through MT-supplied points. Consecutive points must be distinct."; }
   methodSignature {
-    input List<Point> points source configuration.points;
-    output Curve curve;
+    implements Geometry.Interfaces.CurveThroughPointsConstructor {
+      points source configuration.points;
+      curve;
+    }
   }
   configuration { parameter List<Point> points required; }
   algorithm {

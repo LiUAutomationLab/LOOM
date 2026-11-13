@@ -42,7 +42,7 @@ def project_nested(evaluator,signature,values,instance):
                               element_type=kind,generated_index=index,collection_path=list(path))
             leaf['id']=identifier
             if identity:flat[identity]=leaf
-            row={**leaf,'id':identifier,'label':port['name']+''.join(f'[{i}]' for i in path),'provenance':provenance}
+            row={**leaf,'id':identifier,'label':leaf.get('label') or port['name']+''.join(f'[{i}]' for i in path),'provenance':provenance}
             if kind in {'Surface','Solid'}:
                 if leaf.get('points'):provenance['source_points']=leaf['points']
                 evaluator.meshes.append(row);leaf.pop('vertices',None);leaf.pop('triangles',None)

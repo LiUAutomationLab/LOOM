@@ -4,13 +4,15 @@ import re
 SCALARS = {'Length': 'length', 'Angle': 'angle', 'Integer': 'scalar', 'Real': 'scalar', 'Ratio': 'scalar'}
 ELEMENTS = set(SCALARS) | {'Boolean', 'String', 'Item', 'Result', 'Station', 'Profile', 'Point', 'Plane', 'Surface', 'Line', 'Curve', 'Geometry',
     'GeometryCollection', 'SolidCollection', 'Solid', 'ClosedProfile', 'SplineCurve', 'Line3D', 'Line2D',
-    'Circle', 'Arc', 'Axis', 'Point3D', 'Direction3D', 'Direction', 'PlaneSelection'}
+    'Circle', 'Arc', 'Axis', 'Point3D', 'Direction3D', 'Direction', 'PlaneSelection',
+    'PlanarFrame', 'WingInstance', 'WingRibTarget', 'WingOverride', 'WingRibOverride', 'WingSettings', 'WingRibSettings'}
 
 # The trusted implementation's type contract is checked against each MT declaration.
 NATIVE_CONTRACTS = {
     'booleanDifference': ({'target': 'Solid', 'tool': 'Solid'}, {'solid': 'Solid'}),
     'clipSolidByPlane': ({'solid':'Solid','plane':'Plane','keepPositive':'Boolean'},{'result':'Solid'}),
     'closedSurfaceSolid': ({'surfaces':'List<Surface>','sewingTolerance':'Length'},{'solid':'Solid'}),
+    'placeSolidInXY': ({'solid': 'Solid', 'origin': 'Point', 'heading': 'Angle'}, {'solid': 'Solid'}),
     'planarSplineFace': ({'boundaryCurves':'List<SplineCurve>','reversed':'List<Boolean>'},{'surface':'Surface'}),
     'ruledSplineSurface': ({'first':'SplineCurve','second':'SplineCurve'},{'surface':'Surface'}),
     'arcCurve': ({'centerPoint':'Point','plane':'Plane','radius':'Length','startAngle':'Angle','endAngle':'Angle'},{'arc':'SplineCurve'}),

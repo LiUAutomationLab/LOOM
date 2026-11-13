@@ -177,7 +177,7 @@ def collection_callable(definition, catalog, stack=()):
                                         'closedPolygonProfile','extrudeClosedProfile','polyline','sphere','cylinder',
                                         'collectionMap', 'collectionCount', 'loftSurface', 'planarSurface','bilinearSurface',
                                         'surfacePointNormal','interpolatedCurve','createSpline','ruledSplineSurface',
-                                        'clipSolidByPlane','closedSurfaceSolid','planarSplineFace','arcCurve','thickenSurface',
+                                        'clipSolidByPlane','closedSurfaceSolid','placeSolidInXY','planarSplineFace','arcCurve','thickenSurface',
                                         'booleanDifference', *SCALAR_OPERATIONS}
 
 

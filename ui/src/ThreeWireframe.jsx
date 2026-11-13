@@ -7,6 +7,7 @@ import { api } from './model.js';
 import { geometrySelection, reconcileGeneratedSelection } from './geometrySelection.js';
 import { highlightedGeometryIds, nextGeometrySelection } from './geometryMultiSelection.js';
 import TypedConfiguration from './TypedConfiguration.jsx';
+import { InspectorConfigurationTabs } from './InstanceConfiguration.jsx';
 import { sourceItemSummary } from './collectionShape.js';
 import { reconcileMeshes,sameSegments,updatePositions,scenePoint } from './sceneGeometry.js';
 import { previewOutputGroups,filterPreviewOutputs,sourcePreviewPayload,acceptedSourcePreview } from './previewOutputs.js';
@@ -483,6 +484,7 @@ export default function ThreeWireframe({
   onVisibilityEdit,
   configurationParameters = [],
   replacementConfiguration,
+  instanceInspector,
   onReset,
   onSave,
   saving,
@@ -595,7 +597,7 @@ export default function ThreeWireframe({
     setContextMenu(null);
     const focused = next.at(-1) || null;
     emittedSelection.current = focused;
-    onObjectSelect?.(focused);
+    onObjectSelect?.(focused, next.length > 1);
   };
   const clearSelection = () => selectInScene(null, false);
   const toggleOutput=async (group,visible)=>{
@@ -628,20 +630,41 @@ export default function ThreeWireframe({
     ...(geometry?.geometry_objects || []).filter(row => row.type === 'GeometricAssembly').map(row => row.id)])];
   useEffect(() => {
     if (!evaluated) return;
-    const next = reconcileGeneratedSelection(selectedIdsRef.current,previousWireframe.current,evaluated.wireframe,renderedIds);
+    const previous = previousWireframe.current;
     previousWireframe.current=evaluated.wireframe;
+    if (instanceInspector?.selectionByName) return;
+    const next = reconcileGeneratedSelection(selectedIdsRef.current,previous,evaluated.wireframe,renderedIds);
     if (next.length === selectedIdsRef.current.length && next.every((id,i)=>id===selectedIdsRef.current[i])) return;
     selectedIdsRef.current = next;
     setSelectedObjectIds(next);
     emittedSelection.current = next.at(-1) || null;
-    onObjectSelect?.(emittedSelection.current);
+    onObjectSelect?.(emittedSelection.current, next.length > 1);
   }, [evaluated]);
-  const visibleParameters = selectedObjectIds.length > 1 ? [] : selectedInfo ? (geometry?.parameters || []).filter(row => selectedInfo.parameterIds.includes(row.id)) : geometry?.parameters || [];
-  const visibleConfiguration=selectedObjectIds.length>1?[]:selectedInfo?configurationParameters.filter(p=>
+  const visibleParameters = instanceInspector ? geometry?.parameters || [] : selectedObjectIds.length > 1 ? [] : selectedInfo ? (geometry?.parameters || []).filter(row => selectedInfo.parameterIds.includes(row.id)) : geometry?.parameters || [];
+  const visibleConfiguration=instanceInspector ? configurationParameters : selectedObjectIds.length>1?[]:selectedInfo?configurationParameters.filter(p=>
     selectedInfo.configurationDependencies?.includes(p.name) || visibleParameters.some(n=>n.source_symbol===p.name || n.label===p.name)):configurationParameters;
   const origin=selectedInfo?.parameterOrigin;
   const visibleCurveCount=new Set(renderData.segments.filter(row=>row.basis==='Curve preview').map(row=>row.id)).size;
   const canGroup = Boolean(onCreateGroup && selectedObjectIds.length >= 2 && !editingLocked && !saving && !groupBusy);
+  const inspectorParameters = <>
+    {replacementConfiguration}
+    <div className="three-parameter-heading">
+      <strong>{instanceInspector ? 'Assembly parameters' : selectedObjectIds.length > 1 ? 'Selection' : selectedInfo ? 'Driving parameters' : 'Dimensions'}</strong>
+      <button className="icon-button" title="Reset dimensions to the source baseline" onClick={onReset} disabled={saving || editingLocked}>
+        <RotateCcw size={15} />
+      </button>
+    </div>
+    {geometry?.baseline_kind && <small className="three-baseline">{geometry.baseline_kind}</small>}
+    {selectedObjectIds.length === 1 && selectedInfo && !visibleParameters.length && !visibleConfiguration.length && <p className="three-fixed-object">No driving parameters</p>}
+    {!!visibleConfiguration.length && <TypedConfiguration parameters={visibleConfiguration} onEdit={onParameterEdit} locked={saving||editingLocked} focusRows={origin && !instanceInspector ? {[origin.parameter]:origin.row} : {}}/>}
+    {visibleParameters.filter(parameter=>!configurationParameters.some(p=>p.name===parameter.source_symbol || p.name===parameter.label)).map(parameter => <label className="three-parameter" key={parameter.id}>
+      <span>{parameter.label}</span>
+      <div>
+        <input type={typeof parameter.default_value === 'number' ? 'number' : 'text'} aria-label={parameter.label} value={parameter.default_value ?? ''} min={parameter.minimum} max={parameter.maximum} step="any" disabled={saving || editingLocked || parameter.editable === false || parameter.parameter_role === 'Derived'} onChange={event => onParameterChange(parameter.id, event.target.value === '' ? '' : Number(event.target.value))} />
+        <small>{parameter.unit}</small>
+      </div>
+    </label>)}
+  </>;
   return <section className="three-workspace">
       <div className="three-toolbar">
         <div className="three-title">
@@ -691,23 +714,8 @@ export default function ThreeWireframe({
           {selectedInfo?.authoredAt?.source_path && onOpenMTDefinition && <button className="tool-button" onClick={()=>onOpenMTDefinition(selectedInfo.authoredAt.source_path)}><Code2 size={14}/>Open producing MT · line {selectedInfo.authoredAt.line}</button>}
           </div>}
           {outputGroups.length>0 && <fieldset className="three-output-visibility"><legend>Visible outputs</legend>{outputGroups.map(group=><label key={group.key}><input type="checkbox" aria-label={`Show ${group.label}`} checked={group.visible && !hiddenOutputs.has(group.key)} disabled={editingLocked} onChange={event=>toggleOutput(group,event.target.checked)}/><span>{group.label} · {group.count}</span></label>)}</fieldset>}
-          {replacementConfiguration}
-          <div className="three-parameter-heading">
-            <strong>{selectedObjectIds.length > 1 ? 'Selection' : selectedInfo ? 'Driving parameters' : 'Dimensions'}</strong>
-            <button className="icon-button" title="Reset dimensions to the source baseline" onClick={onReset} disabled={saving || editingLocked}>
-              <RotateCcw size={15} />
-            </button>
-          </div>
-          {geometry?.baseline_kind && <small className="three-baseline">{geometry.baseline_kind}</small>}
-          {selectedObjectIds.length === 1 && selectedInfo && !visibleParameters.length && !visibleConfiguration.length && <p className="three-fixed-object">No driving parameters</p>}
-          {!!visibleConfiguration.length && <TypedConfiguration parameters={visibleConfiguration} onEdit={onParameterEdit} locked={saving||editingLocked} focusRows={origin?{[origin.parameter]:origin.row}:{}}/>}
-          {visibleParameters.filter(parameter=>!configurationParameters.some(p=>p.name===parameter.source_symbol || p.name===parameter.label)).map(parameter => <label className="three-parameter" key={parameter.id}>
-              <span>{parameter.label}</span>
-              <div>
-                <input type={typeof parameter.default_value === 'number' ? 'number' : 'text'} aria-label={parameter.label} value={parameter.default_value ?? ''} min={parameter.minimum} max={parameter.maximum} step="any" disabled={saving || editingLocked || parameter.editable === false || parameter.parameter_role === 'Derived'} onChange={event => onParameterChange(parameter.id, event.target.value === '' ? '' : Number(event.target.value))} />
-                <small>{parameter.unit}</small>
-              </div>
-            </label>)}
+          {instanceInspector ? <InspectorConfigurationTabs active={instanceInspector.active} onChange={instanceInspector.onChange}
+            parameters={inspectorParameters} instances={instanceInspector.content}/> : inspectorParameters}
           {selectedCurve?.length!==undefined && <div className="kernel-surface-info"><strong>valid · {selectedCurve.representation}</strong><small>{selectedCurve.backend}</small><small>{selectedCurve.segment_count} segments · length {selectedCurve.length.toFixed(6)} m</small></div>}
           {renderData.meshes?.length>1 && <div className="kernel-surface-info"><strong>{renderData.meshes.length} native geometry results</strong>{renderData.meshes.some(m=>m.volume!==undefined) && <small>total volume {renderData.meshes.reduce((sum,m)=>sum+(m.volume || 0),0).toFixed(6)} m³</small>}<small>Select a result to inspect its measurements.</small></div>}
           {inspectedMeshes.map(mesh => <div className="kernel-surface-info" key={mesh.id}><strong>{mesh.status} · {mesh.representation || mesh.kind}</strong><small>{mesh.backend}</small><small>{mesh.face_count} faces · {mesh.triangles.length} triangles · area {mesh.area.toFixed(4)} m²</small>{mesh.volume!==undefined && <small>volume {mesh.volume.toFixed(6)} m³ · {mesh.closed ? 'closed' : 'open'}</small>}{mesh.radius!==undefined && <small>radius {mesh.radius} m · center ({mesh.center.join(', ')}) m</small>}{mesh.axis_length!==undefined && <><small>axis length {mesh.axis_length.toFixed(6)} m · flat caps</small><small>start ({mesh.axis_start.join(', ')}) m · end ({mesh.axis_end.join(', ')}) m</small></>}{mesh.profile_order && <details><summary>Loft input order</summary><ol>{mesh.profile_order.map(id => <li key={id}><button onClick={() => selectInScene(id)}>{selectionInfo[id]?.label || id}</button></li>)}</ol></details>}</div>)}

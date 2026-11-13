@@ -5,3 +5,13 @@
 .release-channel { padding: 0 5px; border-radius: 3px; background: #edf4f1; color: #27634e; font-size: 9px; }
 .release-version.experimental .release-channel { color: #875a17; background: #fff2d8; }
 @media (max-width: 900px) { .release-channel { display: none; } }
+
+.release-history { width: min(720px, calc(100% - 32px)); color: #263a47; }
+.release-history::backdrop { background: rgba(27, 37, 41, .38); }
+.release-history .modal-body { font-size: 13px; }
+.release-history-filters, .release-history-entry { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.release-history article { border-top: 1px solid #d9e0e2; padding-top: 12px; }
+.release-history-entry h3, .release-history p { margin: 0; }
+.release-history-entry time, .release-history-entry span { font-size: 11px; color: #52656b; }
+.release-history article ul { margin: 8px 0 0; padding-left: 20px; line-height: 1.5; }
+.release-history article li + li { margin-top: 4px; }

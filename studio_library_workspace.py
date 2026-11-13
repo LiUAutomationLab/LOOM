@@ -109,7 +109,7 @@ def _legacy_geometry(source, entry, catalog):
     return compile_descriptor(descriptor, catalog)
 
 def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, source_override: str | None=None,
-                      allowed_paths: set[str] | None=None):
+                      allowed_paths: set[str] | None=None, compiled_catalog=None, source_overrides=None):
     if allowed_paths is not None and relative not in allowed_paths:
         raise ValueError('Source is outside the active project')
     document = library_source(root, relative)
@@ -117,7 +117,8 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
     if source_override is not None:
         from kg2_methods import parse_mt
         sections(source_override)
-        record = parse_mt(root / relative, root, source=source_override)
+        record = (next(row for row in compiled_catalog['templates'] if row['source_path'] == relative)
+                  if compiled_catalog is not None else parse_mt(root / relative, root, source=source_override))
         if record['name'] != document['entry']['name']:
             raise ValueError('The MT declaration must match its source file. Use Rename to change the display name.')
         from mt_identity import class_details
@@ -130,10 +131,15 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
         if record.get('class_features'):
             document['entry']['class_features'] = record['class_features']
     entry, source = (document['entry'], document['source'])
-    catalog = compile_catalog(root, source_overrides={relative: source_override} if source_override is not None else None,
-                              allowed_paths=allowed_paths)
+    catalog = (dict(compiled_catalog) if compiled_catalog is not None else
+               compile_catalog(root, source_overrides={relative: source_override} if source_override is not None else None,
+                               allowed_paths=allowed_paths))
     catalog['catalog_revision_id'] = int(catalog_revision_id or 0)
     template = next((item for item in catalog['templates'] if item['source_path'] == relative), {})
+    if entry.get('class_features', {}).get('implements'):
+        problem = next((problem for problem in catalog['problems'] if problem.startswith(relative + ':')), None)
+        if problem:
+            raise ValueError(problem)
     if entry.get('class_features') and not template:
         raise ValueError(next((problem for problem in catalog['problems'] if problem.startswith(relative + ':')),
                               'MT class dependencies are unavailable in this scope'))
@@ -156,7 +162,8 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
         native = False
     if native:
         try:
-            descriptor = load_descriptor(root / relative, root, source_override=source, allowed_paths=allowed_paths)
+            descriptor = load_descriptor(root / relative, root, source_override=source, allowed_paths=allowed_paths,
+                                         source_overrides=source_overrides)
             constants = {row['id']: row['default'] for row in descriptor['parameters'] if row['type'] not in {'Length', 'Angle', 'Ratio', 'Real', 'Integer'}}
 
             def substitute(value):
@@ -257,7 +264,21 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
         model['body_graph']=collection_instances_graph({**method,'mt_body':method['component_body'],
             'execution_sections':['declarations','components','expressions']},catalog)
     from studio_configuration import configuration_parameters
-    model['configuration_parameters'] = configuration_parameters(source,method,catalog)
+    outputs = model.get('wireframe', {}).get('port_results', {}).get('make_output', {})
+    model['configuration_parameters'] = configuration_parameters(source,method,catalog,outputs)
+    if method and (method.get('class_features', {}).get('slots') or 'instanceView' in source):
+        from studio_instance_configuration import instance_configuration, instance_views
+        try:
+            views = list(instance_views(source))
+            instances, loops = instance_configuration(method, parameters, model.get('wireframe', {}), views)
+            if loops:
+                model['instance_configuration'] = instances
+                model['instance_configuration_loops'] = loops
+                model['instance_configuration_parameters'] = [
+                    view['overrides'] for view in views
+                ] + [view['rows']['parameter'] for view in views if 'rows' in view]
+        except (ValueError, KeyError, TypeError) as exc:
+            model.setdefault('warnings', []).append(f'Instance inspector: {exc}')
     if entry.get('class_features', {}).get('base'):
         authored_parameters = {row['name'] for row in model['configuration_parameters']}
         for parameter in model['geometry']['parameters']:
@@ -272,6 +293,10 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
 
 def evaluate_library_workspace(root, payload):
     workspace = library_workspace(root, str(payload.get('source_path') or ''), source_override=payload.get('source') or None)
+    return evaluate_workspace(workspace, payload)
+
+
+def evaluate_workspace(workspace, payload):
     if workspace['definition_only']:
         return {'wireframe': {'points': [], 'edges': []}, 'warnings': ['No geometric realization is declared'], 'basis': 'MT definition'}
     recipe = copy.deepcopy(payload.get('recipe') or workspace['recipe'])

@@ -190,7 +190,7 @@ def authored_workspace(root: Path, relative: str, source: str | None = None, cat
                                         key.startswith(instance_path + '.') or key.startswith(instance_path + '[')]
         if result['body_graph'].get('basis')=='MT source control flow':
             from mt_signature_source import signature_locations
-            signature_source=signature_locations(result['source'])
+            signature_source=signature_locations(result['source'], result['entry'].get('method_signature'))
             from mt_control_graph import statement_paths
             from mt_descriptor import parse_descriptor
             source_statements={key:r for key,_,r in statement_paths(parse_descriptor(source)['body'])}
@@ -339,6 +339,10 @@ def save_source(root: Path, relative: str, source: str, expected_hash: str, *, n
             raise ValueError('The MT file changed on disk. Reload or reconcile it before saving.')
         entry = library_source(root, relative)['entry']
         source = preserve_class_details(saved, source, entry['project_id'], entry['qualified_name'], entry['name'])
+        if entry.get('method_interface'):
+            from mt_knowledge import knowledge_index
+            from studio_interface_impact import ensure_interface_save_is_compatible
+            ensure_interface_save_is_compatible(knowledge_index(root), entry['source_path'], saved, source)
         if node_positions is not None: source = patch_diagram(source, node_positions)
         require_local_frame(source)
         workspace = authored_workspace(root, relative, source)

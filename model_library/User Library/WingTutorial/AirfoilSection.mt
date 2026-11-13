@@ -2,13 +2,15 @@ MT AirfoilSection {
   descriptor { usage Template; }
   naturalLanguage { summary "One airfoil section built from two endpoints and two splines. The upper and lower splines leave the leading edge vertically, with their own strengths, and arrive at the trailing edge along +X. Placed at leadingEdgeX along X and at station along Y."; }
   methodSignature {
-    input Length chord source configuration.chord;
-    input Length leadingEdgeX source configuration.leadingEdgeX;
-    input Length station source configuration.station;
-    input Real upperStrength source configuration.upperStrength;
-    input Real lowerStrength source configuration.lowerStrength;
-    output SplineCurve upper source algorithm.upper.spline;
-    output SplineCurve lower source algorithm.lower.spline;
+    implements Geometry.Interfaces.AirfoilSectionConstructor {
+      chord source configuration.chord;
+      leadingEdgeX source configuration.leadingEdgeX;
+      station source configuration.station;
+      upperStrength source configuration.upperStrength;
+      lowerStrength source configuration.lowerStrength;
+      upper source algorithm.upper.spline;
+      lower source algorithm.lower.spline;
+    }
     output Point leadingEdge source algorithm.leadingEdge.point;
     output Point trailingEdge source algorithm.trailingEdge.point;
   }

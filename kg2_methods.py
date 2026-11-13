@@ -33,7 +33,7 @@ OUTPUT_TYPE_COMPATIBILITY = {
     "Direction": ["Direction"],
 }
 
-COMPILER_VERSION = "kg2-method-catalog-v28-class-features"
+COMPILER_VERSION = "kg2-method-catalog-v30-inferred-slot-interfaces"
 
 
 class MTParseError(ValueError):
@@ -645,4 +645,12 @@ def _compile_catalog(source_root: Path, files: list[Path], source_overrides: dic
     from mt_collection_components import collection_callable
     for method in methods:
         method['collection_callable'] = collection_callable(method, result)
+    from mt_iteration import validate_iterations
+    for method in methods:
+        if method.get('class_features', {}).get('implements') and method.get('mt_body') is not None:
+            try:
+                validate_iterations(method, result, allow_incomplete=True, require_bound_outputs=True)
+            except ValueError as exc:
+                problems.append(f'{method["source_path"]}: {exc}')
+                method['selectable'] = False
     return result

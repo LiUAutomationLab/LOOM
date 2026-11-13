@@ -5,8 +5,12 @@ MT TubesAlongLines extends Geometry.Solids.CylindersAlongLines {
     concepts { Language.Inheritance; Geometry.Solid; Engineering.StructuralMember; }
   }
   methodSignature {
+    implements Geometry.Interfaces.AxisMembersConstructor {
+      axes source configuration.axes;
+      radius source configuration.radius;
+      solids source algorithm.tubes;
+    }
     input Ratio wallRatio source configuration.wallRatio;
-    redeclare output List<Solid> solids source algorithm.tubes;
   }
   configuration {
     parameter Ratio wallRatio domain [0.01, 0.99] default 0.2;

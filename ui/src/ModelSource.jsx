@@ -1,6 +1,7 @@
 import React, { useRef,useState } from 'react';
 import { Code2, Copy, Download, Redo2, Save, Undo2, Sun, Moon, FoldVertical, UnfoldVertical } from 'lucide-react';
 import MTSourceEditor from './MTSourceEditor.jsx';
+import InterfaceImpact from './InterfaceImpact.jsx';
 export function ModelHistoryButtons({
   editor
 }) {
@@ -22,15 +23,19 @@ export default function ModelSource({
   filename,
   documentKey,
   sourcePath,
-  validatedSource
+  validatedSource,
+  interfaceReview
 }) {
   const sourceEditor=useRef(null);
   const [dark,setDark]=useState(()=>{try{return localStorage.getItem('loom-source-theme')!=='light';}catch{return true;}});
+  const [showImpact, setShowImpact] = useState(false);
   const text = editor.source;
   const location = editor?.locations[selectedObjectId];
   return <main className="model-source">
     <div className="canvas-toolbar model-source-toolbar"><Code2 size={16} /><strong>{title}</strong><span className="toolbar-label">{architecture?.product?.label}</span>
       <div className="toolbar-spacer" />
+      {interfaceReview && !readOnly && <button type="button" className="button secondary" disabled={saving || !text}
+        onClick={() => setShowImpact(true)}>Interface impact</button>}
       <button className="icon-button" title="Collapse MT sections" onClick={()=>sourceEditor.current?.collapse()}><FoldVertical size={16}/></button>
       <button className="icon-button" title="Expand MT sections" onClick={()=>sourceEditor.current?.expand()}><UnfoldVertical size={16}/></button>
       <button className="icon-button" title={dark?'Switch MT source to light mode':'Switch MT source to dark mode'} onClick={()=>setDark(current=>{const next=!current;try{localStorage.setItem('loom-source-theme',next?'dark':'light');}catch{}return next;})}>{dark?<Sun size={16}/>:<Moon size={16}/>}</button>
@@ -54,5 +59,8 @@ export default function ModelSource({
         {diagnostics.map(message => <div key={message}>{message}</div>)}
       </div>
     </div>
+    {showImpact && interfaceReview && <InterfaceImpact sourcePath={sourcePath} source={text}
+      contentHash={interfaceReview.contentHash} onOpenSource={interfaceReview.onOpenSource}
+      onClose={() => setShowImpact(false)} setNotice={setNotice} />}
   </main>;
 }

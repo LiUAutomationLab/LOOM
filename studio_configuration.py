@@ -9,8 +9,22 @@ from mt_types import callable_type
 NUMERIC = {'Integer','Real','Ratio','Length','Angle'}
 
 
-def configuration_parameters(source, definition, catalog):
+def configuration_parameters(source, definition, catalog, evaluated_outputs=None):
     from studio_parameter_controls import value_control
+    from mt_collection_components import expression_source
+
+    annotation = next((block['body'] for block in sections(source) if block['name'] == 'annotation'), '')
+    field_choices = {}
+    for statement in statements(annotation):
+        match = re.fullmatch(r'\s*parameterChoices\s+(\w+)\.(\w+)\s+from\s+outputs\.(\w+)\s*;', mask(statement))
+        if match:
+            parameter, field, output = match.groups()
+            names = (evaluated_outputs or {}).get(output)
+            if isinstance(names, list) and all(isinstance(name, str) for name in names):
+                field_choices[parameter, field] = [
+                    {'label': name, 'value': expression_source({'kind': 'string', 'value': name})}
+                    for name in dict.fromkeys(names)
+                ]
     result = []
     variables = definition.get('type_parameters',[]) if definition else []
     for parameter in _parameter_rows(_block(_without_comments(source),'configuration')):
@@ -26,7 +40,12 @@ def configuration_parameters(source, definition, catalog):
                     if callable_type(method)==parameter['type']:
                         options.append({'value':method.get('qualified_class'),'label':method.get('qualified_class')})
                 except ValueError: pass
-        result.append({**value_control(parameter['type'],parameter.get('expression'),parameter.get('domain')),
+        control = value_control(parameter['type'], parameter.get('expression'), parameter.get('domain'))
+        for field in control.get('fields', []):
+            choices = field_choices.get((parameter['name'], field['name']))
+            if field['type'] == 'String' and choices is not None:
+                field['choices'] = choices
+        result.append({**control,
                        'name':parameter['name'],'type':parameter['type'],'required':parameter['required'],
                        'optional':optional,
                        'expression':parameter['default'] or '', 'symbolic':symbolic,
@@ -72,7 +91,11 @@ def edit_configuration(root, payload):
         if not original.startswith('default '): raise ValueError('A structured edit requires an authored default')
         text=replace_value_path(original[len('default '):],payload['path'],text,payload.get('action'))
     from mt_descriptor import parse_descriptor
-    signature=parse_descriptor(source).get('method_signature') or {}
+    parsed = parse_descriptor(source)
+    if parsed.get('implemented_interfaces'):
+        from kg2_methods import parse_mt
+        parsed = parse_mt(root / relative, root, source=source)
+    signature = parsed.get('method_signature') or {}
     optional=any(p.get('optional') and p.get('source')=='configuration.'+name for p in signature.get('value_inputs',[]))
     changed=source[:start]+('default '+text if text else 'optional' if optional else 'required')+source[end:]
     result=authored_workspace(root,relative,changed)

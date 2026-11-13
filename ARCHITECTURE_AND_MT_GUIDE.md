@@ -141,17 +141,22 @@ compiler resolves the parent chain inside the library scope and reports
 cycles, unavailable classes and duplicate declarations. LOOM shows inherited
 instances in the node graph and keeps the authored child in the source editor.
 
-An algorithm can declare a replaceable component with a named method
-interface and an explicit default:
+An algorithm can declare a replaceable component by naming its default class:
 
 ```mt
-replaceable module Geometry.Interfaces.PointConstructor center default Geometry.Points.PointXYZ;
+replaceable module Geometry.Points.PointXYZ center;
 ```
 
-The interface declares named, typed input and output ports. Bind each interface
-input explicitly. A replacement supplies the same ports, and additional
-implementation inputs must have defaults or be optional. The class chooses the
-replacement at compile time. Existing instance bindings stay on the same alias.
+LOOM reads the Method interface from the default class's `implements` block.
+Omit the alias to use the unqualified class name as the instance name, such as
+`PointXYZ`. Use distinct aliases when placing the same class in multiple slots.
+If a class implements multiple interfaces, specify which one the slot uses
+with `replaceable module Geometry.Interfaces.PointConstructor center default Geometry.Points.PointXYZ;`.
+
+Bind each interface input explicitly. Each replacement must declare
+`implements` for that interface. Additional implementation inputs must have
+defaults or be optional. The compiler selects the replacement and keeps the
+instance bindings on the same alias.
 
 ```mt
 MT OffsetCircularSection extends Geometry.Profiles.CircularSection {
@@ -178,6 +183,13 @@ declarations, with an `extends` node that links to the base MT definition.
 
 A replaceable module may be inside a loop or a branch. Give the slot a unique
 name in the class, and place its redeclaration at the top level of the algorithm.
+
+Open **WingTutorial → ReplaceableWingChain → Configure → Instances**. Expand a
+wing in **Wing loop** to set its span, sweep, rib count, and default rib thickness.
+Set a wing's rib count to zero to remove its ribs. **Rib loop** groups generated
+ribs by wing and exposes each rib's position and thickness. Save the MT file to
+keep the settings. Each class selected under **Replaceable components** applies
+to every call at that slot. Set `showWings` to False to see the ribs clearly in 3D.
 
 Open **User Library → WingTutorial → RibVariants** to see an ordinary rib and
 a derived `LightenedRib` with two through-holes. The derived rib inherits the

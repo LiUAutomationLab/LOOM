@@ -14,7 +14,7 @@ MT InterpolateRows {
   algorithm {
     let List<Curve> curves = [];
     for each row in inputs.rows {
-      replaceable module Geometry.Interfaces.CurveThroughPointsConstructor curve default Geometry.Curves.InterpolatedCurve;
+      replaceable module Geometry.Curves.InterpolatedCurve curve;
       curve.points = row;
       append curve.curve to curves;
     }

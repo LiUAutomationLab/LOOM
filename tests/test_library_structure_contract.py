@@ -133,7 +133,7 @@ class CanonicalContractTests(unittest.TestCase):
                  fixture('PointXYZ').replace('  primitive {','  algorithm {}\n  primitive {'),
                  fixture('PointXYZ').replace('x = inputs.x; y = inputs.y; z = inputs.z;',''),
                  fixture('PointXYZ').replace('x = inputs.x;','x = inputs.x * 2;'),
-                 fixture('PointXYZ').replace('output Point point;','output Real point;'),
+                 fixture('PointXYZ').replace('      point;', '      point source algorithm.wrong;'),
                  fixture('MultiplyInteger').replace('source configuration.left','source configuration.missing'),
                  fixture('MultiplyInteger').replace('let Integer product = inputs.left * inputs.right;',''),
                  fixture('MultiplyInteger').replace('  expressions {','  mystery {}\n  expressions {')]

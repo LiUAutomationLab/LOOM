@@ -5,10 +5,12 @@ from mt_port_types import dimension, compatible
 from point_line_evaluator import Quantity, EvaluationError, method_operation
 
 from mt_collection_components import SCALAR_OPERATIONS
-OPERATIONS = {'scaleLength', 'mtCompute', 'loftSurface', 'closedPolygonProfile','extrudeClosedProfile','polyline','sphere','cylinder', 'collectionMap', 'collectionCount', 'formalInput', 'planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve','createSpline','ruledSplineSurface','clipSolidByPlane','closedSurfaceSolid','planarSplineFace','arcCurve','thickenSurface','booleanDifference', *SCALAR_OPERATIONS}
+OPERATIONS = {'scaleLength', 'mtCompute', 'loftSurface', 'closedPolygonProfile','extrudeClosedProfile','polyline','sphere','cylinder', 'collectionMap', 'collectionCount', 'formalInput', 'planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve','createSpline','ruledSplineSurface','clipSolidByPlane','closedSurfaceSolid','placeSolidInXY','planarSplineFace','arcCurve','thickenSurface','booleanDifference', *SCALAR_OPERATIONS}
 
 
 def validate_value(value, kind):
+    from mt_compute import SCHEMAS, cast, wrap
+
     if kind.startswith('List<'):
         if not isinstance(value, list) or len(value) > 4096:
             raise EvaluationError(f'{kind}: result must be a bounded ordered list')
@@ -39,10 +41,11 @@ def validate_value(value, kind):
         if kind=='Solid' and (not value.get('closed') or value.get('volume',0)<=0):
             raise EvaluationError('Solid needs a closed positive-volume native result')
     elif kind in {'Point', 'Plane','Line','ClosedProfile','Curve','SplineCurve'}:
-        from mt_compute import cast, wrap
         cast(wrap(value, kind), kind)
         if kind in {'Curve','SplineCurve'} and (value.get('status')!='valid' or not value.get('backend')):
             raise EvaluationError('Curve needs a successful native geometry result')
+    elif kind in SCHEMAS:
+        cast(wrap(value, kind), kind)
     else:
         raise EvaluationError(f'{kind}: typed result validation is unsupported')
 
@@ -175,7 +178,7 @@ class ValueEvaluator:
                         provenance.update(producer_method_instance_id=identifier,output_port=port['name'],element_type=element_type,generated_index=index)
                         provenance.update(structured_path(solid))
                         address=structured_path(solid).get('collection_path')
-                        label=port['name']+(''.join(f'[{i}]' for i in address) if address else f' {index}' if is_list else '')
+                        label=solid.get('label') or port['name']+(''.join(f'[{i}]' for i in address) if address else f' {index}' if is_list else '')
                         mesh={**solid,'id':mesh_id,'label':label,
                               'producer_method_instance_id':identifier,'output_port':port['name'],'provenance':provenance}
                         self.meshes.append(mesh)
@@ -198,7 +201,7 @@ class ValueEvaluator:
                         provenance.update(structured_path(curve))
                         vertices=curve.get('samples') or [p['coordinates'] for p in curve['points']]
                         address=structured_path(curve).get('collection_path')
-                        label=port['name']+(''.join(f'[{i}]' for i in address) if address else f' {index}' if is_list else '')
+                        label=curve.get('label') or port['name']+(''.join(f'[{i}]' for i in address) if address else f' {index}' if is_list else '')
                         self.curves.append({'id':curve_id,'label':label,
                                             'points':vertices,'provenance':provenance,'representation':curve['kind'],
                                             'point_order':[p.get('geometry_id') for p in curve['points']],

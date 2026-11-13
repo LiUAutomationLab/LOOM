@@ -115,13 +115,18 @@ def body_graph(definition, catalog):
 
 def authored_class_graph(graph, source, features, catalog):
     """Show local declarations and carry inherited references through the base class."""
-    from mt_class_features import algorithm_directives, class_header
+    from mt_class_features import class_header
     from mt_signature_source import signature_locations
-    from mt_source_document import mask, sections, statements
+    from mt_source_document import mask
 
     relative = graph['source_path']
+    if not features['base']:
+        # Keep the lexical graph and runtime details of nested local instances.
+        return {**graph, 'nodes': [*redeclaration_nodes(source, relative, catalog), *graph['nodes']]}
     original = {row['id']: row for row in graph['nodes']}
-    authored_signature = signature_locations(source) or {'inputs': {}, 'outputs': {}}
+    signature = next((method['method_signature'] for method in catalog['methods']
+                      if method['source_path'] == relative and method.get('method_signature')), None)
+    authored_signature = signature_locations(source, signature) or {'inputs': {}, 'outputs': {}}
     contract = {side: [port for port in graph['contract'][side] if port['name'] in authored_signature[side]]
                 for side in ('inputs', 'outputs')}
     nodes = {key: row for key, row in original.items() if row.get('source_file') == relative}
@@ -167,7 +172,16 @@ def authored_class_graph(graph, source, features, catalog):
     if base:
         base['outputs'] = list(inherited.values())
 
-    directives = [base] if base else []
+    directives = [base, *redeclaration_nodes(source, relative, catalog)]
+    return {**graph, 'nodes': [*directives, *nodes.values()], 'edges': edges, 'contract': contract,
+            'source_only': True}
+
+
+def redeclaration_nodes(source, relative, catalog):
+    from mt_class_features import algorithm_directives
+    from mt_source_document import sections, statements
+
+    directives = []
     for section in sections(source):
         if section['name'] != 'algorithm':
             continue
@@ -177,11 +191,14 @@ def authored_class_graph(graph, source, features, catalog):
                 if row['kind'] == 'redeclare':
                     start, end = row['span']
                     name, selected = row['id'], row['class']
-                    directives.append(directive(f'body:@redeclare.{name}', 'Redeclare', name, selected,
-                                                offset + start, offset + end))
+                    start, end = offset + start, offset + end
+                    directives.append({'id': f'body:@redeclare.{name}', 'kind': 'Redeclare', 'label': name,
+                        'class_name': selected, 'class_source_path': method_class(catalog, selected)['source_path'],
+                        'source_file': relative, 'scope': 'algorithm', 'line': source.count('\n', 0, start) + 1,
+                        'source_span': [start, end], 'source_text': source[start:end], 'inputs': [], 'outputs': [],
+                        'position': {'x': -340, 'y': start}})
             offset += len(statement)
-    return {**graph, 'nodes': [*directives, *nodes.values()], 'edges': edges, 'contract': contract,
-            'source_only': True}
+    return directives
 
 
 def collection_instances_graph(definition, catalog):

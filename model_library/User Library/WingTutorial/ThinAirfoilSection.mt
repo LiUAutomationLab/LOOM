@@ -5,13 +5,15 @@ MT ThinAirfoilSection {
     concepts { Language.MethodInterface; Geometry.AirfoilSection; }
   }
   methodSignature {
-    input Length chord source configuration.chord;
-    input Length leadingEdgeX source configuration.leadingEdgeX;
-    input Length station source configuration.station;
-    input Real upperStrength source configuration.upperStrength;
-    input Real lowerStrength source configuration.lowerStrength;
-    output SplineCurve upper source algorithm.section.upper;
-    output SplineCurve lower source algorithm.section.lower;
+    implements Geometry.Interfaces.AirfoilSectionConstructor {
+      chord source configuration.chord;
+      leadingEdgeX source configuration.leadingEdgeX;
+      station source configuration.station;
+      upperStrength source configuration.upperStrength;
+      lowerStrength source configuration.lowerStrength;
+      upper source algorithm.section.upper;
+      lower source algorithm.section.lower;
+    }
   }
   configuration {
     parameter Length chord domain [0.05 m, 50 m] default 2 m;

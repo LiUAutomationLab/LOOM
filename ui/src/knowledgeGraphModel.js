@@ -4,13 +4,13 @@ export const SEMANTIC_KINDS = new Set([
   'Function', 'Interface', 'InterfaceField', 'ExecutionRequirement',
   'Computation', 'ComputedValue', 'Loop', 'LoopVariable', 'Conditional',
   'ConditionalBranch', 'Append', 'MappedModule', 'MapVariable',
-  'BaseClass', 'SlotInterface', 'DefaultClass',
+  'BaseClass', 'SlotInterface', 'DefaultClass', 'ImplementedInterface',
 ]);
 
 export const KIND_GROUPS = {
   all: null,
   geometry: new Set(['GeometryObject', 'Frame']),
-  methods: new Set(['Module', 'Operation', 'BaseClass', 'SlotInterface', 'DefaultClass']),
+  methods: new Set(['Module', 'Operation', 'BaseClass', 'SlotInterface', 'DefaultClass', 'ImplementedInterface']),
   parameters: new Set(['Parameter']),
   ports: new Set(['Port', 'Interface', 'InterfaceField']),
   architecture: new Set(['Product', 'Component', 'Function', 'Relationship', 'Constraint']),

@@ -24,6 +24,11 @@ branch and short Git commit when running from a checkout. `GET /api/version`
 provides the same identity. A source archive still reports its declared version
 when Git metadata is unavailable.
 
+**Release history** in the LOOM header shows the application changes from
+`CHANGELOG.md`, including stable, experimental, and unreleased entries. The
+app reads the bundled history locally. Keep prior entries from both channels
+when preparing or promoting a release.
+
 ## Preparing a release
 
 On the experimental branch, for example:
@@ -33,8 +38,11 @@ python release_version.py set 0.2.0-experiment.2
 python release_version.py check
 ```
 
-Add an entry to `CHANGELOG.md`, then perform the checks appropriate to the
-changes and build the UI. Commit the release files and implementation together:
+Record application changes under `## [Unreleased]` as they land. When preparing
+a release, move its notes into a dated heading such as
+`## [0.2.0-experiment.2] — 2026-11-08`. Use one bullet per change. Keep the
+Unreleased section for subsequent work. Check the implementation and build
+the UI, then commit the release files and code together:
 
 ```sh
 git add VERSION ui/package.json ui/package-lock.json CHANGELOG.md
@@ -54,7 +62,8 @@ versions on experimental branches, decreasing versions, tracked uncommitted
 changes at tag time, and duplicate tags. It does not publish anything itself.
 Untracked user projects are not included in the tagged source snapshot.
 
-Tags are annotated, immutable release snapshots. Never move an existing release
+The tag command and tagged CI builds require a dated changelog entry for the
+release version. Tags are annotated, immutable snapshots. Never move an existing release
 tag; make a new version. Ordinary commits can be made between releases and are
 identified by their Git hashes. GitLab CI checks version-file consistency,
 branch/channel rules and matching tag names using only standard-library tests.

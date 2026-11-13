@@ -14,6 +14,15 @@ from mt_port_types import dimension
 LIMIT = 4096
 SCHEMAS = {
     'Station': {'index': 'Integer', 'position': 'Length', 'radius': 'Length', 'normal': 'List<Real>'},
+    'PlanarFrame': {'origin': 'Point', 'heading': 'Angle'},
+    'WingInstance': {'name': 'String', 'solid': 'Solid', 'root': 'PlanarFrame', 'tip': 'PlanarFrame', 'rootChord': 'Length', 'tipChord': 'Length'},
+    'WingRibTarget': {'wing': 'String', 'count': 'Integer', 'thickness': 'Length'},
+    'WingOverride': {'name': 'String', 'length': 'List<Length>', 'sweep': 'List<Angle>', 'tipChord': 'List<Length>'},
+    'WingRibOverride': {'name': 'String', 'station': 'List<Real>', 'thickness': 'List<Length>'},
+    'WingSettings': {'name': 'String', 'previous': 'String', 'length': 'Length', 'sweep': 'Angle',
+                     'tipChord': 'Length', 'rootChord': 'Length', 'root': 'PlanarFrame'},
+    'WingRibSettings': {'name': 'String', 'parent': 'String', 'station': 'Real', 'thickness': 'Length',
+                        'chord': 'Length', 'section': 'PlanarFrame'},
     'Point': {'coordinates': 'List<Length>'},
     'Plane': {'origin': 'List<Length>', 'normal': 'List<Real>'},
     'Profile': {'center': 'List<Length>', 'normal': 'List<Real>', 'radius': 'Length'},
@@ -230,6 +239,8 @@ class ComputeRuntime:
                              else left or cast(self.expression(node['right'],env),'Boolean').value)
             a, b = self.expression(node['left'], env), self.expression(node['right'], env)
             da, db, op = dimension(a.type), dimension(b.type), node['operator']
+            if op == '+' and a.type == b.type == 'String':
+                return Datum('String', a.value + b.value)
             if op in {'==','!=','<','<=','>','>='}:
                 if not (da and da==db) and not (a.type==b.type and a.type in {'Boolean','String'} and op in {'==','!='}):
                     raise EvaluationError('Comparison requires compatible numeric units or equal Boolean/String types')
@@ -265,6 +276,20 @@ class ComputeRuntime:
 
     def function(self, name, args):
         """General collection/math primitives, independent of model intent."""
+        if name == 'indexedName' and len(args) == 2:
+            prefix = cast(args[0], 'String').value
+            index = cast(args[1], 'Integer').value
+            return Datum('String', f'{prefix}{index:02d}')
+        if name == 'indexOf' and len(args) == 2:
+            values = plain(cast(args[0], 'List<String>'))
+            key = cast(args[1], 'String').value
+            return Datum('Integer', values.index(key) if key in values else -1)
+        if name == 'labelGeometry' and len(args) == 2:
+            from mt_visibility import GEOMETRY_TYPES
+            value, label = args
+            if value.type not in GEOMETRY_TYPES:
+                raise EvaluationError('labelGeometry requires a single geometry value')
+            return Datum(value.type, {**value.value, 'label': cast(label, 'String').value})
         if name=='bind' and len(args)==2:
             from mt_types import split_type
             if not args[0].type.startswith('Method<'):raise EvaluationError('bind requires a typed MT method')
@@ -548,8 +573,10 @@ class ComputeRuntime:
                             called,arguments=specialize(child,arguments,self.catalog)
                         specs={p['name']:p['type'] for p in [*called['method_signature']['value_inputs'],*called['method_signature']['geometry_inputs']]}
                         actual={key:self.argument(item,specs[key],local_env) if key in specs else self.expression(item,local_env) for key,item in arguments.items()}
-                        result=Datum('Record',self.call(called,actual,child_path,(*stack,definition['id']),
-                            {'source_path': location['source_path'], 'line': location['line']}))
+                        declaration = {'source_path': location['source_path'], 'line': location['line']}
+                        if slot := statement.get('replaceable_slot'):
+                            declaration['replaceable_slot'] = slot
+                        result=Datum('Record',self.call(called,actual,child_path,(*stack,definition['id']),declaration))
                         if loop_item is not None:self.annotate_item(result,loop_item,child_path)
                         return result
                     child_base=path+('.collections.' if scope=='collections' else '.')+statement['id']
@@ -616,6 +643,9 @@ class ComputeRuntime:
         if operation == 'closedSurfaceSolid':
             from geometry_closed_surfaces import closed_surface_solid
             return {'solid':Datum('Solid',closed_surface_solid(**raw))}
+        if operation == 'placeSolidInXY':
+            from geometry_mesh import place_solid_in_xy
+            return {'solid': Datum('Solid', place_solid_in_xy(**raw, preview=not self.defer_solid_previews))}
         if operation == 'arcCurve':
             from geometry_splines import arc_curve
             return {'arc':wrap(arc_curve(**raw),'SplineCurve')}

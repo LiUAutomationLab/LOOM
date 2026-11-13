@@ -40,6 +40,19 @@ def single_solid(shape, operation):
     raise ValueError(f'{operation} must retain exactly one solid; cut is empty or disconnected')
 
 
+def place_solid_in_xy(solid, origin, heading, *, preview=True):
+    """Map local XYZ into an XY heading and a world-space origin."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+    from OCP.gp import gp, gp_Trsf, gp_Vec
+
+    shape = read_native_solid(solid, 'PlaceSolidInXY')
+    transform = gp_Trsf()
+    transform.SetRotation(gp.OZ_s(), heading)
+    transform.SetTranslationPart(gp_Vec(*origin['coordinates']))
+    moved = BRepBuilderAPI_Transform(shape, transform, True).Shape()
+    return solid_mesh(moved, preview=preview)
+
+
 def solid_mesh(shape, *, deflection=0.015, angular=0.15, preview=True):
     from OCP.BRepCheck import BRepCheck_Analyzer
     from OCP.TopExp import TopExp_Explorer

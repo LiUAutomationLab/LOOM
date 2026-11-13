@@ -24,9 +24,9 @@ MT SolidSpaceFrame {
   }
   algorithm {
     module Geometry.Assembly.SpaceFrameBetweenSurfaces frame;
-    replaceable module Geometry.Interfaces.AxisMembersConstructor upper default Geometry.Solids.CylindersAlongLines;
-    replaceable module Geometry.Interfaces.AxisMembersConstructor lower default Geometry.Solids.CylindersAlongLines;
-    replaceable module Geometry.Interfaces.AxisMembersConstructor web default Geometry.Solids.CylindersAlongLines;
+    replaceable module Geometry.Solids.CylindersAlongLines upper;
+    replaceable module Geometry.Solids.CylindersAlongLines lower;
+    replaceable module Geometry.Solids.CylindersAlongLines web;
     frame.upperSurface = inputs.upperSurface; frame.lowerSurface = inputs.lowerSurface;
     frame.uDivisions = inputs.uDivisions; frame.vDivisions = inputs.vDivisions;
     upper.axes = frame.upperLines; upper.radius = inputs.radius;

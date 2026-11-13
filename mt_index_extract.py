@@ -377,6 +377,10 @@ class Extractor:
             if base := features['base']:
                 symbol = self.add('inheritance.base', 'BaseClass', display_name=base, construction_name=base)
                 self.bind('@class', 'base', symbol, 'Extends')
+            for interface in features.get('implements', []):
+                symbol = self.add('methodSignature.implements.' + interface, 'ImplementedInterface',
+                                  display_name=interface, construction_name=interface)
+                self.bind('@class', 'interface', symbol, 'Implements')
             for name, slot in features['slots'].items():
                 candidates = [row['symbol_path'] for row in self.elements.values()
                               if row['kind'] == 'Module' and row['symbol_path'].endswith('.' + name)

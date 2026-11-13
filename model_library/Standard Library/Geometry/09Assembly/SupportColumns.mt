@@ -18,7 +18,7 @@ MT SupportColumns {
   }
   algorithm {
     module Geometry.Curves.VerticalLinesToElevation axes;
-    replaceable module Geometry.Interfaces.AxisMembersConstructor members default Geometry.Solids.CylindersAlongLines;
+    replaceable module Geometry.Solids.CylindersAlongLines members;
     axes.nodes = inputs.nodes; axes.groundZ = inputs.groundZ;
     members.axes = axes.lines; members.radius = inputs.radius;
   }

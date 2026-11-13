@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from release_version import git, set_version, tag_version
-from studio_version import application_version, check_version_files, git_identity, parse_version, version_order
+from studio_version import application_version, check_version_files, git_identity, parse_version, release_history, version_order
 
 
 class ReleaseVersionTests(unittest.TestCase):
@@ -22,6 +22,10 @@ class ReleaseVersionTests(unittest.TestCase):
         lock = {'version': '0.1.0', 'packages': {'': dict(package), 'node_modules/example': {'version': '0.1.0'}}}
         (self.root / 'ui/package.json').write_text(json.dumps(package))
         (self.root / 'ui/package-lock.json').write_text(json.dumps(lock))
+        (self.root / 'CHANGELOG.md').write_text(
+            '# Changelog\n\n## [Unreleased]\n\n- A draft change.\n\n'
+            '## [0.2.0-experiment.1] — 2026-11-07\n\n- An experimental change\n  with a wrapped line.\n\n'
+            '## [0.1.0] — 2026-11-07\n\n- A stable change.\n', encoding='utf-8')
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -34,7 +38,7 @@ class ReleaseVersionTests(unittest.TestCase):
         git(self.root, 'config', 'tag.gpgsign', 'false')
 
     def commit(self):
-        git(self.root, 'add', 'VERSION', 'ui/package.json', 'ui/package-lock.json')
+        git(self.root, 'add', 'VERSION', 'CHANGELOG.md', 'ui/package.json', 'ui/package-lock.json')
         git(self.root, 'commit', '-m', 'Version fixture')
 
     def test_policy_and_semver_order_distinguish_experiment_from_main(self):
@@ -111,6 +115,24 @@ class ReleaseVersionTests(unittest.TestCase):
         self.commit()
         self.assertEqual(tag_version(self.root), 'v0.1.0')
         self.assertEqual(application_version(self.root)['channel'], 'main')
+
+    def test_bundled_history_includes_both_channels_and_unreleased(self):
+        entries = release_history(self.root)
+        self.assertEqual([(entry['version'], entry['channel']) for entry in entries], [
+            ('Unreleased', 'unreleased'), ('0.2.0-experiment.1', 'experimental'), ('0.1.0', 'main'),
+        ])
+        self.assertEqual(entries[1]['changes'], ['An experimental change with a wrapped line.'])
+        self.assertEqual(entries[2]['date'], '2026-11-07')
+
+    def test_release_tag_requires_notes_for_that_version(self):
+        self.repository()
+        set_version(self.root, '0.2.0-experiment.2')
+        self.commit()
+        with self.assertRaisesRegex(ValueError, 'Add a dated changelog entry'):
+            tag_version(self.root)
+        with self.assertRaisesRegex(ValueError, 'Add a dated changelog entry'):
+            check_version_files(self.root, tag='v0.2.0-experiment.2')
+        self.assertEqual(git(self.root, 'tag', '--list'), '')
 
     def test_ci_rejects_wrong_branch_channel_and_mismatched_release_tag(self):
         set_version(self.root, '0.2.0-experiment.1')

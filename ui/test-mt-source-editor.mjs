@@ -65,3 +65,59 @@ test('completion uses the visible local module and the indexed slot interface',(
     classes:{'WingTutorial.AirfoilSection':{outputs:[{name:'leadingEdge',type:'Point'}]}}};
   assert.deepEqual(mtCompletionOptions({kind:'port',alias:'root',side:'outputs'},context).map(row=>row.label),['upper']);
 });
+
+test('replaceable completion suggests single-interface defaults and limits inferred slot ports', () => {
+  const defaultClass = 'WingTutorial.AirfoilSection';
+  const interfaceName = 'Geometry.Interfaces.AirfoilSectionConstructor';
+  const index = {
+    slots: [],
+    aliases: {},
+    classes: {
+      [defaultClass]: {interfaces: [interfaceName], outputs: [{name: 'leadingEdge', type: 'Point'}]},
+      'WingTutorial.WingSkin': {interfaces: []},
+      'WingTutorial.MultiProfile': {interfaces: [interfaceName, 'Geometry.Interfaces.Other']},
+    },
+    interfaces: {[interfaceName]: {fields: [{direction: 'output', id: 'upper', type: 'SplineCurve'}]}},
+  };
+  const complete = text => mtCompletionOptions(mtCompletionContext(text, text.length), index);
+  assert.deepEqual(complete('MT Wing { algorithm { replaceable module Wing.').map(row => row.label), [defaultClass]);
+  for (const [declaration, alias] of [[defaultClass, 'AirfoilSection'], [defaultClass + ' root', 'root']]) {
+    const text = `MT Wing { algorithm { replaceable module ${declaration}; skin.first = ${alias}.`;
+    assert.deepEqual(complete(text).map(row => row.label), ['upper']);
+  }
+});
+
+test('implements completion inserts typed bindings from the draft and leaves unresolved outputs selected', () => {
+  const name = 'Geometry.Interfaces.AirfoilSectionConstructor';
+  const source = `MT Example {
+  methodSignature {
+    implements ${name}
+  }
+  configuration { parameter Length chord default 2 m; }
+  algorithm { module Geometry.Curves.SplineCurve upper; }
+}`;
+  const position = source.indexOf(name) + name.length;
+  const query = mtCompletionContext(source, position);
+  const index = {
+    interfaces: {[name]: {fields: [
+      {id: 'chord', type: 'Length', direction: 'input'},
+      {id: 'station', type: 'Length', direction: 'input'},
+      {id: 'upper', type: 'SplineCurve', direction: 'output'},
+      {id: 'lower', type: 'SplineCurve', direction: 'output'},
+    ]}},
+    classes: {'Geometry.Curves.SplineCurve': {outputs: [{name: 'spline', type: 'SplineCurve'}]}},
+  };
+  let state = EditorState.create({doc: source, selection: {anchor: position}});
+  const [option] = mtCompletionOptions(query, index);
+  option.apply({state, dispatch: transaction => { state = transaction.state; }}, option, query.from, query.to);
+  assert.match(state.doc.toString(), /chord source configuration\.chord;/);
+  assert.match(state.doc.toString(), /station;/);
+  assert.match(state.doc.toString(), /upper source algorithm\.upper\.spline;/);
+  assert.equal(state.sliceDoc(state.selection.main.from, state.selection.main.to), 'algorithm.unconnected_lower');
+
+  const existing = source.replace(name, name + ' { chord; }');
+  const [keepBlock] = mtCompletionOptions(mtCompletionContext(existing, position), index);
+  assert.equal(keepBlock.apply, undefined);
+  const outsideSignature = 'MT Example { algorithm { implements ' + name;
+  assert.notEqual(mtCompletionContext(outsideSignature, outsideSignature.length)?.kind, 'interface');
+});

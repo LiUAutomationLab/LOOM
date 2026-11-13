@@ -10,6 +10,7 @@ INTRINSIC_ARGUMENTS = {
     'booleanDifference': {'target': 'inputs.target', 'tool': 'inputs.tool'},
     'clipSolidByPlane': {name:'inputs.'+name for name in ['solid','plane','keepPositive']},
     'closedSurfaceSolid': {name:'inputs.'+name for name in ['surfaces','sewingTolerance']},
+    'placeSolidInXY': {name: 'inputs.' + name for name in ('solid', 'origin', 'heading')},
     'planarSplineFace': {name:'inputs.'+name for name in ['boundaryCurves','reversed']},
     'ruledSplineSurface': {name:'inputs.'+name for name in ['first','second']},
     'arcCurve': {name:'inputs.'+name for name in ['centerPoint','plane','radius','startAngle','endAngle']},
@@ -69,6 +70,8 @@ def runtime_support(operation):
         return {'status': 'backend_required', 'detail': 'Open CASCADE solid subtraction with one valid closed solid result'}
     if operation == 'clipSolidByPlane':
         return {'status':'backend_required','detail':'Open CASCADE exact solid / directed plane half-space intersection; exactly one connected positive-volume solid required'}
+    if operation == 'placeSolidInXY':
+        return {'status': 'backend_required', 'detail': 'Open CASCADE rigid placement of a native solid by an XY heading and world-space origin'}
     if operation in {'closedSurfaceSolid','planarSplineFace'}:
         return {'status':'backend_required','detail':'Open CASCADE ordered planar spline caps / one connected sewn closed shell with valid positive volume; native face topology required'}
     if operation == 'ruledSplineSurface':

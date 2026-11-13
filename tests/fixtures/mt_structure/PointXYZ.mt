@@ -1,10 +1,12 @@
 MT PointXYZ {
   descriptor { version "0.16"; usage Template; implementation Primitive; }
   methodSignature {
-    value Length x source configuration.x;
-    value Length y source configuration.y;
-    value Length z source configuration.z;
-    output Point point;
+    implements Geometry.Interfaces.PointConstructor {
+      x source configuration.x;
+      y source configuration.y;
+      z source configuration.z;
+      point;
+    }
     objectMapping { x = coordinates[0]; y = coordinates[1]; z = coordinates[2]; }
   }
   configuration {

@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import date
 from pathlib import Path
 
 VERSION_PATTERN = re.compile(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-experiment\.([1-9][0-9]*))?\Z')
+CHANGELOG_HEADING = re.compile(r'## \[(?P<version>[^\]]+)\](?: [—-] (?P<date>[0-9]{4}-[0-9]{2}-[0-9]{2}))?')
 
 
 def parse_version(value):
@@ -80,6 +82,48 @@ def application_version(root):
             'branch': branch, 'commit': commit[:7] if commit else None}
 
 
+def release_history(root):
+    """Read the bundled application changelog for both channels."""
+    entries = {}
+    current = None
+    for line in (Path(root) / 'CHANGELOG.md').read_text(encoding='utf-8').splitlines():
+        if line.startswith('## '):
+            heading = CHANGELOG_HEADING.fullmatch(line)
+            if not heading:
+                raise ValueError(f'Invalid changelog heading: {line}')
+            version, published = heading['version'], heading['date']
+            if version in entries:
+                raise ValueError(f'Duplicate changelog entry for {version}')
+            channel = 'unreleased'
+            if version == 'Unreleased':
+                if published:
+                    raise ValueError('The Unreleased changelog entry must not have a date')
+            else:
+                channel = 'experimental' if parse_version(version)[1] is not None else 'main'
+                if not published:
+                    raise ValueError(f'Add a release date to the changelog entry for {version}')
+                date.fromisoformat(published)
+            current = entries[version] = {'version': version, 'channel': channel, 'date': published, 'changes': []}
+        elif current is not None and line.startswith('- '):
+            current['changes'].append(line[2:].strip())
+        elif current is not None and current['changes'] and line.startswith('  ') and line.strip():
+            current['changes'][-1] += ' ' + line.strip()
+        elif current is not None and line.strip():
+            raise ValueError('Use bulleted application changes under each changelog heading')
+
+    released = [entry for entry in entries.values() if entry['channel'] != 'unreleased']
+    if any(not entry['changes'] or not all(entry['changes']) for entry in released):
+        raise ValueError('Every released version needs a changelog entry with at least one change')
+    released.sort(key=lambda entry: version_order(entry['version']), reverse=True)
+    unreleased = entries.get('Unreleased')
+    return [unreleased, *released] if unreleased and unreleased['changes'] else released
+
+
+def check_release_notes(root, version):
+    if not (Path(root) / 'CHANGELOG.md').is_file() or not any(entry['version'] == version for entry in release_history(root)):
+        raise ValueError(f'Add a dated changelog entry for {version} before tagging the release')
+
+
 def check_version_files(root, branch=None, tag=None):
     root = Path(root)
     value = read_version(root)
@@ -90,4 +134,6 @@ def check_version_files(root, branch=None, tag=None):
     check_channel(value, branch if branch is not None else git_identity(root)[0])
     if tag and tag != f'v{value}':
         raise ValueError(f'Release tag {tag} does not match VERSION ({value})')
+    if tag:
+        check_release_notes(root, value)
     return value

@@ -2,13 +2,15 @@ MT TangentAirfoilProfile {
   descriptor { usage Template; }
   naturalLanguage { summary "Simple two-spline airfoil in an XZ section at station Y. Independent leading-edge tangent strengths control the upper/lower bulges. Both splines run leading edge to trailing edge; they share endpoints. This is a geometric profile, not an aerodynamic airfoil specification."; }
   methodSignature {
-    input Length chord source configuration.chord;
-    input Length leadingEdgeX source configuration.leadingEdgeX;
-    input Length station source configuration.station;
-    input Real upperStrength source configuration.upperStrength;
-    input Real lowerStrength source configuration.lowerStrength;
-    output SplineCurve upper source algorithm.upper.spline;
-    output SplineCurve lower source algorithm.lower.spline;
+    implements Geometry.Interfaces.AirfoilSectionConstructor {
+      chord source configuration.chord;
+      leadingEdgeX source configuration.leadingEdgeX;
+      station source configuration.station;
+      upperStrength source configuration.upperStrength;
+      lowerStrength source configuration.lowerStrength;
+      upper source algorithm.upper.spline;
+      lower source algorithm.lower.spline;
+    }
   }
   configuration {
     parameter Length chord domain [0.01 m, 100 m] default 2 m;

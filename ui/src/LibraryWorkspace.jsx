@@ -9,6 +9,7 @@ import KnowledgeExplorer from './KnowledgeExplorer.jsx';
 import ModelSource, { ModelHistoryButtons } from './ModelSource.jsx';
 import TypedConfiguration from './TypedConfiguration.jsx';
 import ReplacementConfiguration from './ReplacementConfiguration.jsx';
+import InstanceConfiguration, { InspectorConfigurationTabs } from './InstanceConfiguration.jsx';
 import useModelEditing from './useModelEditing.js';
 import {rememberBodyDiagram,bodyDiagramPositions} from './bodyDiagramState.js';
 import { DockTabs, StructureList } from './WorkspaceDock.jsx';
@@ -51,6 +52,8 @@ export default function LibraryWorkspace({
   const [profileFocus, setProfileFocus] = useState(null);
   const [saveReceipt, setSaveReceipt] = useState(null);
   const [replacementLookup, setReplacementLookup] = useState(null);
+  const [inspectorTab, setInspectorTab] = useState('parameters');
+  const [selectedInstanceId, setSelectedInstanceId] = useState(null);
   const viewRef = useRef(null);
   const chatHostRef = useRef(null);
   const chatContainer = useRef(null);
@@ -184,6 +187,20 @@ export default function LibraryWorkspace({
     setSelectedMtSymbol(null);
     if (id && rightPanel !== 'chat' && !popoutTargets['panel:chat']) onRightPanelChange('inspector');
   }, [onRightPanelChange, rightPanel, popoutTargets]);
+  const instances = document?.instance_configuration;
+  const activeInstance = instances?.find(row => row.id === selectedInstanceId);
+  const sceneObjectId = selectedInstanceId ? activeInstance?.geometry_id || null : selectedObjectId;
+  const selectSceneObject = (id, multiple = false) => {
+    selectObject(id);
+    const instance = !multiple && id && instances?.find(row => row.geometry_id === id);
+    if (instance) {
+      setSelectedInstanceId(instance.id);
+      setInspectorTab('instances');
+    } else {
+      setSelectedInstanceId(null);
+      if (id) setInspectorTab('parameters');
+    }
+  };
   const selectSymbol = symbol => {
     const normalized = fullGeometrySymbol(symbol);
     const object = geometry?.geometry_objects?.find(item => fullGeometrySymbol(item.definition?.mt_symbol) === normalized);
@@ -291,7 +308,8 @@ export default function LibraryWorkspace({
   const warnings = [...new Set([validationError, document.node_edit_error, ...(document.warnings || [])].filter(Boolean))];
   const showWarningBanner = mode !== 'source' && warnings.length > 0;
   const displayName = document.entry.display_name || document.entry.name;
-  const sourceFor = detached => <ModelSource architecture={document.architecture} editor={editing} validationError={validationError} diagnostics={warnings} setNotice={setNotice} selectedObjectId={selectedObjectId} title={displayName} documentKey={sourcePath} sourcePath={sourcePath} validatedSource={document.source} filename={sourcePath.split('/').pop()} onSave={saveFile} saving={saving || parameterBusy} readOnly={detached} saveLabel="Save MT file" />;
+  const sourceFor = detached => <ModelSource architecture={document.architecture} editor={editing} validationError={validationError} diagnostics={warnings} setNotice={setNotice} selectedObjectId={selectedObjectId} title={displayName} documentKey={sourcePath} sourcePath={sourcePath} validatedSource={document.source} filename={sourcePath.split('/').pop()} onSave={saveFile} saving={saving || parameterBusy} readOnly={detached} saveLabel="Save MT file"
+    interfaceReview={document.entry.method_interface ? { contentHash: document.content_hash, onOpenSource } : null} />;
   const product = <div className="library-file-details"><h2>{displayName}</h2><p className="library-path">{document.entry.source_path}</p>
     <p>{document.entry.summary}</p><span>{document.entry.kind}</span></div>;
   const structure = <StructureList groups={[{
@@ -310,19 +328,46 @@ export default function LibraryWorkspace({
   const replacementsFor = detached => hasReplacementSlots &&
     <ReplacementConfiguration authoredSlots={replacementSlots} response={currentReplacements} ready={replacementReady}
       locked={detached || editing.locked || saving || parameterBusy} onEdit={editReplacement} />;
+  const configurationLocked = editing.locked || editing.pending || saving || parameterBusy || Boolean(validationError);
+  const parameters = (document.configuration_parameters || []).filter(
+    parameter => !document.instance_configuration_parameters?.includes(parameter.name));
+  const instanceEditor = detached => <InstanceConfiguration instances={instances} loops={document.instance_configuration_loops} selected={selectedInstanceId}
+    locked={detached || configurationLocked} onEdit={change => applyConfigurationEdit('/api/library/instance-configuration', change)}
+    onSelect={instance => {
+      setSelectedInstanceId(instance?.id || null);
+      setSelectedObjectId(instance?.geometry_id || null);
+      setSelectedMtSymbol(null);
+    }}/>;
+  const assemblyParameters = detached => <>
+    {replacementsFor(detached)}
+    <TypedConfiguration parameters={parameters} onEdit={detached ? null : editParameter} locked={detached || configurationLocked}/>
+    {geometry.parameters.filter(item => !(document.configuration_parameters || []).some(parameter => parameter.name === item.source_symbol || parameter.name === item.label)).map(item =>
+      <label className="configuration-parameter" key={item.id}><span>{item.label}</span><input aria-label={item.label} type="number" step="any" value={item.default_value ?? ''} disabled={detached || item.editable === false || editing.locked} onChange={event => changeParameter(item.id, Number(event.target.value))}/><small>{item.unit}</small></label>)}
+  </>;
   const renderMode = (view, detached = false) => {
     const target = detached ? null : dockTarget;
     const side = <aside className="inspector">{detached ? null : dock}{detached ? null : rightContent}</aside>;
     if (view === 'knowledge') return <main className="workspace knowledge-workspace"><KnowledgeExplorer sourcePath={sourcePath} onOpenSource={onOpenSource} onSelectSymbol={selectSymbol} reviewSelectedSymbols={reviewSelectedSymbols} reusePlan={reusePlan} planFocus={planFocus} />{detached ? null : target ? createPortal(side, target) : side}</main>;
     if (view === 'source') return <main className="workspace source-workspace">{sourceFor(detached)}{detached ? null : target ? createPortal(side, target) : side}</main>;
-    if (view === 'configure') return <main className="workspace source-workspace"><div className="model-configuration">{replacementsFor(detached)}<h2>Parameters</h2>
-      <TypedConfiguration parameters={document.configuration_parameters || []} onEdit={detached ? null : editParameter} locked={detached || editing.locked || editing.pending || saving || parameterBusy}/>
-      {geometry.parameters.filter(item => !(document.configuration_parameters || []).some(parameter => parameter.name === item.source_symbol || parameter.name === item.label)).map(item =>
-        <label className="configuration-parameter" key={item.id}><span>{item.label}</span><input aria-label={item.label} type="number" step="any" value={item.default_value ?? ''} disabled={detached || item.editable === false || editing.locked} onChange={event => changeParameter(item.id, Number(event.target.value))}/><small>{item.unit}</small></label>)}
-    </div>{detached ? null : target ? createPortal(side, target) : side}</main>;
+    if (view === 'configure') {
+      if (!instances) return <main className="workspace source-workspace"><div className="model-configuration"><h2>Parameters</h2>
+        {assemblyParameters(detached)}</div>{detached ? null : target ? createPortal(side, target) : side}</main>;
+      const configureInspector = <aside className="inspector">{!detached && dock}
+        {rightContent || <InspectorConfigurationTabs active={inspectorTab} onChange={setInspectorTab}
+          parameters={<div className="model-configuration">{assemblyParameters(detached)}</div>}
+          instances={instanceEditor(detached)}/>}</aside>;
+      return <main className="workspace source-workspace instance-configure-workspace">
+        <div className="model-configuration"><h2>{displayName}</h2>
+          <p>Select an instance in the Inspector to edit its values.</p>
+          <button className="button" type="button" disabled={detached || !dirty || configurationLocked} onClick={saveFile}>Save MT file</button>
+        </div>{target ? createPortal(configureInspector, target) : configureInspector}
+      </main>;
+    }
     if (view === 'three') return <ThreeWireframe replacementConfiguration={replacementsFor(detached)} designId={workspaceId} componentId={geometry.component_id} geometryScope="component" geometry={geometry} geometryRevision={0} recipePreview={preview || {
       designId: workspaceId, recipe: document.recipe
-    }} libraryPreviewPath={sourcePath} sourceWorkspace={document} librarySource={editing.source} configurationParameters={document.configuration_parameters || []} onParameterEdit={detached ? null : editParameter} onVisibilityEdit={detached ? null : editVisibility} onParameterChange={detached ? () => {} : changeParameter} onReset={() => setGeometry(document.geometry)} saving={saving} catalog={document.catalog} selectedObjectId={selectedObjectId} reviewSelectedObjectIds={reviewSelectedObjectIds} onObjectSelect={selectObject} onCreateGroup={!detached && sourcePath.startsWith('User Library/') ? createGroup : null} previewGeometry={editing.hasSourceEdits} editingLocked={detached || editing.locked || editing.pending || saving || parameterBusy} onShowSource={() => onShowSource?.()} onOpenMTDefinition={onOpenSource} dockHeader={detached ? null : dock} rightPanelContent={detached ? null : rightContent} dockTarget={target} planFocus={planFocus} />;
+    }} libraryPreviewPath={sourcePath} sourceWorkspace={document} librarySource={editing.source} configurationParameters={parameters}
+      instanceInspector={instances ? {active: inspectorTab, onChange: setInspectorTab, content: instanceEditor(detached), selectionByName: Boolean(selectedInstanceId)} : null}
+      onParameterEdit={detached ? null : editParameter} onVisibilityEdit={detached ? null : editVisibility} onParameterChange={detached ? () => {} : changeParameter} onReset={() => setGeometry(document.geometry)} saving={saving} catalog={document.catalog} selectedObjectId={sceneObjectId} reviewSelectedObjectIds={reviewSelectedObjectIds} onObjectSelect={selectSceneObject} onCreateGroup={!detached && sourcePath.startsWith('User Library/') ? createGroup : null} previewGeometry={editing.hasSourceEdits} editingLocked={detached || configurationLocked} onShowSource={() => onShowSource?.()} onOpenMTDefinition={onOpenSource} dockHeader={detached ? null : dock} rightPanelContent={detached ? null : rightContent} dockTarget={target} planFocus={planFocus} />;
     return <NodeModeller bodyDiagramState={bodyDiagram.sourcePath===sourcePath?bodyDiagram:undefined} onBodyDiagramChange={rememberDiagram} diagramSurface={detached?'detached':'docked'} onSourceDraft={detached ? null : editing.acceptDraft} onShowSource={onShowSource} onOpenMTDefinition={onOpenSource} designId={workspaceId} componentId={geometry.component_id} setNotice={setNotice} setProblems={setProblems} onRecipeChange={detached ? () => {} : setPreview} initialRecipePreview={preview} workspacePreview={document} initialPreviewLayout={positions} onPreviewLayoutChange={detached ? () => {} : rememberLayout} sourcePanel={sourceFor(detached)} rightPanel={detached ? 'inspector' : rightPanel} onRightPanelChange={detached ? () => {} : onRightPanelChange} onDockPopout={detached ? null : onDockPopout} onPanelPopout={detached ? null : onPanelPopout} detachedPanels={popoutTargets} dockTarget={target} productPanel={product} geometryRevision={0} geometryParameters={geometry.parameters} onParameterChange={detached ? () => {} : changeParameter} geometry={geometry} selectedObjectId={selectedObjectId} reviewSelectedObjectIds={reviewSelectedObjectIds} focusRequest={nodeFocusRequest} onObjectSelect={selectObject} modelEpoch={editing.modelEpoch} editingLocked={detached || editing.locked || saving || Boolean(validationError || document.node_edit_error || document.body_graph)} extractionBlocked={detached || editing.pending || Boolean(validationError || document.node_edit_error || document.body_graph) || saving} bodyEditingLocked={detached || editing.locked || editing.pending || saving || parameterBusy || Boolean(validationError)} onSourceEdit={detached ? null : editing.editSource} onParameterEdit={detached ? null : editParameter} workingSource={editing.source} onExtractionSaved={detached ? () => {} : editing.acceptSaved} />;
   };
   return <section className={`library-model-workspace ${showWarningBanner ? 'with-warnings' : ''}`} aria-label="Library MT workspace" data-source-path={sourcePath}>

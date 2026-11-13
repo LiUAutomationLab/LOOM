@@ -9,7 +9,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from studio_version import check_channel, check_version_files, git_identity, parse_version, read_version, version_order
+from studio_version import (
+    check_channel, check_release_notes, check_version_files, git_identity,
+    parse_version, read_version, release_history, version_order,
+)
 
 ROOT = Path(__file__).resolve().parent
 
@@ -56,6 +59,11 @@ def tag_version(root, message=None):
     tag = 'v' + value
     if git(root, 'tag', '--list', tag):
         raise ValueError(f'{tag} already exists; released versions cannot be overwritten')
+    check_release_notes(root, value)
+    try:
+        git(root, 'cat-file', '-e', 'HEAD:CHANGELOG.md')
+    except ValueError as exc:
+        raise ValueError('Commit CHANGELOG.md before tagging a release') from exc
     git(root, 'tag', '-a', tag, '-m', message or f'LOOM {tag} ({branch})')
     return tag
 
@@ -77,6 +85,8 @@ def main():
             print(tag_version(args.root, args.message))
         else:
             branch = os.environ.get('CI_COMMIT_BRANCH') or os.environ.get('CI_MERGE_REQUEST_SOURCE_BRANCH_NAME')
+            if not os.environ.get('CI_COMMIT_TAG'):
+                release_history(args.root)
             print(check_version_files(args.root, branch=branch, tag=os.environ.get('CI_COMMIT_TAG')))
     except (OSError, ValueError, KeyError) as exc:
         parser.exit(1, str(exc) + '\n')

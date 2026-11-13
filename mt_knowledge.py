@@ -16,7 +16,7 @@ from mt_source_document import content_hash, read_source, mask
 from studio_database import database_path
 from studio_library import project_entries, source_path
 
-INDEX_VERSION = 'mt-knowledge-v26-class-identity'
+INDEX_VERSION = 'mt-knowledge-v29-inferred-slot-interfaces'
 SEED_PROJECTS = {'GrasshopperBenchmarks','B2SimpleTruss','B3SlopedRoof','B4DiagonalPanels','B5WovenCurves'}
 # Tutorial projects ship with LOOM, so a fresh install must not exclude them from the knowledge graph.
 DEMONSTRATION_PROJECTS = {'SaddleRoof', 'SplineWing', 'WingTutorial', 'WingTour', 'SimpleFuselage', 'FuselageTutorial'}
@@ -314,6 +314,11 @@ class KnowledgeIndex:
                         if uses_class_features(source) else None)
             record = parse_mt(self.root / relative, self.root, source=source, resolver=resolver)
             elements, bindings, diagnostics = extract(source, record)
+            if record.get('class_features', {}).get('implements'):
+                allowed = {path.relative_to(self.root).as_posix() for path, _ in definitions.values()}
+                catalogue = compile_catalog(self.root, allowed_paths=allowed,
+                                            source_overrides={relative: source} if revision_kind == 'Draft' else None)
+                diagnostics.extend(problem for problem in catalogue['problems'] if problem.startswith(relative + ':'))
         except (ValueError, IndexError) as exc:
             record = {'summary': ''}; elements = []; bindings = []; diagnostics = [str(exc)]
         con.execute('INSERT INTO mt_revision(project_id,revision_id,class_id,source_hash,source_text,source_path,source_set_hash,revision_kind,indexer_version,index_status,diagnostic_text,summary) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -457,14 +462,14 @@ class KnowledgeIndex:
                 JOIN mt_revision r ON r.project_id=c.project_id AND r.revision_id=c.current_revision_id
                 JOIN mt_element e ON e.project_id=r.project_id AND e.revision_id=r.revision_id
                 WHERE c.project_id=? AND c.active=1
-                  AND (e.kind IN ('ClassRoot','BaseClass','InterfaceField','Concept')
+                  AND (e.kind IN ('ClassRoot','BaseClass','InterfaceField','Concept','Interface','ImplementedInterface')
                        OR (e.kind='Port' AND e.section='methodSignature'
                            AND e.symbol_path NOT LIKE 'methodSignature.expose.%'))''', (scope,))
             for row in rows:
                 name = row['qualified_name']
                 record = facts.setdefault(name, {
                     'source_path': row['source_path'], 'summary': row['summary'], 'selectable': False,
-                    'fields': [], 'concepts': set(), 'defaulted': set(),
+                    'fields': [], 'method_interfaces': 0, 'implements': set(), 'concepts': set(), 'defaulted': set(),
                     'signature': {'value_inputs': [], 'geometry_inputs': [], 'outputs': []}})
                 kind, direction = row['kind'], row['direction']
                 if kind == 'ClassRoot':
@@ -473,6 +478,10 @@ class KnowledgeIndex:
                                   extendable=state == 'Extendable', generic=state == 'Generic')
                 elif kind == 'BaseClass':
                     record['base'] = row['construction_name']
+                elif kind == 'ImplementedInterface':
+                    record['implements'].add(row['construction_name'])
+                elif kind == 'Interface' and row['mt_type'] == 'Method':
+                    record['method_interfaces'] += 1
                 elif kind == 'Concept':
                     record['concepts'].add(row['value_text'])
                 elif kind == 'InterfaceField' and direction in {'Input', 'Output'}:
@@ -532,6 +541,7 @@ class KnowledgeIndex:
             concepts = contract.get('concepts', set()) | facts.get(default, {}).get('concepts', set())
             options = [name for name, record in facts.items()
                        if fields and record['selectable'] and record['source_path'] != relative
+                       and contract_name in record['implements']
                        and replacement_issue(fields, record['signature'], record['defaulted']) is None]
             options.sort(key=lambda name: (name != default, -len(concepts & facts[name]['concepts']), name))
             choices.append({'name': instance['display_name'], 'interface': contract_name, 'default': default,
@@ -564,6 +574,7 @@ class KnowledgeIndex:
             signature = fact['signature']
             classes[name] = {'summary': fact['summary'], 'extendable': fact['extendable'] and can_extend(name),
                              'generic': fact['generic'], 'current': name == current,
+                             'interfaces': sorted(fact['implements']),
                              'inputs': ports(signature['geometry_inputs'] + signature['value_inputs']),
                              'outputs': ports(signature['outputs'])}
         nodes = graph['nodes']
@@ -579,8 +590,16 @@ class KnowledgeIndex:
             fields = facts.get(slot['interface'], {}).get('fields', [])
             slot.update({side + 's': ports({'name': row['id'], 'type': row['type']} for row in fields
                                           if row['direction'] == side) for side in ('input', 'output')})
-        return {'classes': classes, 'aliases': aliases, 'inputs': inputs, 'configuration': configuration,
-                'slots': slots}
+        interfaces = {name: {'summary': fact['summary'], 'fields': fact['fields']}
+                      for name, fact in facts.items()
+                      if fact['method_interfaces'] == 1 and any(field['direction'] == 'output' for field in fact['fields'])
+                      and len({field['id'] for field in fact['fields']}) == len(fact['fields'])}
+        bindings = {row['target_element_id']: row['expression_text'] for row in graph['bindings']
+                    if row['kind'] in {'ParameterSource', 'OutputSource'}}
+        signature_sources = {row['display_name']: {'type': row['mt_type'], 'source': bindings[row['element_id']]}
+                             for row in nodes if row['section'] == 'methodSignature' and row['element_id'] in bindings}
+        return {'classes': classes, 'interfaces': interfaces, 'signature_sources': signature_sources,
+                'aliases': aliases, 'inputs': inputs, 'configuration': configuration, 'slots': slots}
 
     def visualization_graph(self, relative):
         """Inspect any library MT file without adding its project to the agent index."""
@@ -633,8 +652,9 @@ class KnowledgeIndex:
         return {'project_id': scope, 'class': cls, 'revision': revision, 'nodes': nodes, 'bindings': bindings,
                 'visualization_only': True}
 
-    def library_map(self):
+    def library_map(self, source_overrides=None):
         """Resolve authored module references across library files without indexing projects."""
+        from mt_class_features import ClassResolver, authored_dependencies
         files = {}
         for path in self.root.rglob('*.mt'):
             if path.is_symlink() or not path.resolve().is_relative_to(self.root):
@@ -650,12 +670,28 @@ class KnowledgeIndex:
 
         links = {}
         unresolved = {}
+        source_overrides = source_overrides or {}
+        resolver = ClassResolver(self.root, self.root.rglob('*.mt'), source_overrides)
         for (scope, _), (relative, path) in files.items():
             try:
-                source = read_source(path)
-                record = parse_mt(path, self.root, source=source)
+                source = source_overrides[relative] if relative in source_overrides else read_source(path)
+                record = parse_mt(path, self.root, source=source, resolver=resolver)
                 elements, _, _ = extract(source, record)
             except (ValueError, IndexError, OSError, UnicodeError):
+                if relative in source_overrides:
+                    continue
+                # A broken consumer can still contain an authored dependency.
+                try:
+                    source = read_source(path)
+                    names = authored_dependencies(source)
+                    names.update(re.findall(r'\b(?:module|method)\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)',
+                                            mask(source)))
+                except (ValueError, OSError):
+                    continue
+                for name in names:
+                    target = files.get((scope, name)) or files.get(('standard', name))
+                    if target:
+                        links[relative, target[0], 'Uses'] = 1
                 continue
             slot_modules = {element['parent_path'] for element in elements if element['kind'] == 'SlotInterface'}
             for element in elements:
@@ -663,14 +699,14 @@ class KnowledgeIndex:
                 if not name:
                     continue
                 target = files.get((scope, name)) or files.get(('standard', name))
-                if target is None and element['kind'] in {'BaseClass', 'SlotInterface', 'DefaultClass'}:
+                if target is None and element['kind'] in {'BaseClass', 'SlotInterface', 'DefaultClass', 'ImplementedInterface'}:
                     candidates = [value for (_, cls), value in files.items() if cls == name]
                     if len(candidates) == 1:
                         target = candidates[0]
                 if target is None:
                     unresolved[relative] = unresolved.get(relative, 0) + 1
                     continue
-                kind = {'BaseClass': 'Extends', 'SlotInterface': 'ConstrainedBy',
+                kind = {'BaseClass': 'Extends', 'SlotInterface': 'ConstrainedBy', 'ImplementedInterface': 'Implements',
                         'DefaultClass': 'DefaultImplementation'}.get(element['kind'], 'Uses')
                 if element['symbol_path'] in slot_modules:
                     slot = record.get('class_features', {}).get('slots', {}).get(element['display_name'])

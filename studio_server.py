@@ -11,7 +11,7 @@ import socket
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from studio_version import application_version
+from studio_version import application_version, release_history
 from urllib.parse import parse_qs, unquote, urlparse
 
 from kg2_methods import compile_catalog, parse_mt, _without_comments
@@ -406,6 +406,8 @@ class StudioHandler(BaseHTTPRequestHandler):
         try:
             if route.path == '/api/version':
                 self.json_response(application_version(ROOT))
+            elif route.path == '/api/releases':
+                self.json_response({'build': application_version(ROOT), 'releases': release_history(ROOT)})
             elif route.path == '/api/chat/status':
                 self.json_response(chat_service(self.library_root).status())
             elif route.path == '/api/chat/models':
@@ -461,7 +463,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                    '/api/construction/external/context', '/api/construction/external/check',
                    '/api/profile-replacement/preview'}
         allowed.update({'/api/library/graph-edit', '/api/library/redeclare', '/api/knowledge/replacements',
-                        '/api/knowledge/source-completions'})
+                        '/api/knowledge/source-completions', '/api/library/interface-impact',
+                        '/api/library/interface-version', '/api/library/instance-configuration'})
         if route not in allowed:
             self.json_response({'error': 'Unknown endpoint'}, HTTPStatus.NOT_FOUND)
             return
@@ -502,6 +505,18 @@ class StudioHandler(BaseHTTPRequestHandler):
                 result = {'slots': choices}
             elif route == '/api/knowledge/source-completions':
                 result = knowledge_index(self.library_root).source_completions(payload['source_path'], payload.get('source'))
+            elif route == '/api/library/interface-impact':
+                from studio_interface_impact import preview_interface_impact
+                with SOURCE_LOCK:
+                    result = preview_interface_impact(self.library_root, knowledge_index(self.library_root), payload)
+            elif route == '/api/library/interface-version':
+                from studio_interface_impact import interface_version_source
+                with SOURCE_LOCK:
+                    path = source_path(self.library_root, payload['source_path'])
+                    target, source = interface_version_source(path, payload['source'], payload['content_hash'])
+                    relative = target.relative_to(self.library_root.resolve()).as_posix()
+                    created = create_file(self.library_root, relative, source)
+                    result = {'entry': created['entry'], 'source_path': relative}
             elif route == '/api/knowledge/match':
                 result=match_line_group(knowledge_index(self.library_root),payload['project'],payload['source_path'],payload['template_path'],payload.get('source'))
             elif route == '/api/library/edit':
@@ -516,6 +531,9 @@ class StudioHandler(BaseHTTPRequestHandler):
             elif route == '/api/library/configuration':
                 from studio_configuration import edit_configuration
                 result = edit_configuration(self.library_root,payload)
+            elif route == '/api/library/instance-configuration':
+                from studio_instance_configuration import edit_instance
+                result = edit_instance(self.library_root, payload)
             elif route == '/api/library/redeclare':
                 from studio_configuration import edit_replacement
                 result = edit_replacement(self.library_root, knowledge_index(self.library_root), payload)

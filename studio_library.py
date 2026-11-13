@@ -38,6 +38,7 @@ def _entry(root: Path, path: Path, source: str | None = None) -> dict[str, Any]:
         entry['operations'] = [method['operation'] for method in record['methods']]
         interface = 'Interfaces' in folders or bool(re.search(r'\brole\s+Interface\s*;', _block(clean_source, 'descriptor') or ''))
         entry['kind'] = 'Example' if record['is_example'] else 'Method' if record['method_signature'] else 'Interface' if interface else 'Definition'
+        entry['method_interface'] = interface and bool(re.search(r'\binterface\s+Method\b', _block(clean_source, 'contract') or ''))
         geometry_block = _block(clean_source, 'geometry') or _block(clean_source, 'geometryObjects') or ''
         if re.search('\\bobject\\s+\\w+\\s+[\\w.]+\\s*\\{', geometry_block):
             descriptor = parse_descriptor(clean_source)

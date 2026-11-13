@@ -68,7 +68,7 @@ function BodyNode({ id, data }) {
     {data.editable && <pre className="body-expression-preview">{data.expression}</pre>}
     {data.result !== undefined && <details className="body-result nodrag nopan"><summary>{Array.isArray(data.result) ? `${data.result.length} values` : 'Evaluated value'}{data.locked ? ' · last valid' : ''}</summary><pre>{JSON.stringify(Array.isArray(data.result) ? data.result.slice(0,100) : data.result, null, 2)}</pre>{Array.isArray(data.result) && data.result.length > 100 && <small>Showing the first 100 values.</small>}</details>}
     {data.evaluated_outputs && Object.entries(data.evaluated_outputs).map(([name,value]) => <details key={name} className="body-result nodrag nopan"><summary>{name} · {Array.isArray(value) ? `${value.length} values` : 'Evaluated value'}</summary><pre>{JSON.stringify(Array.isArray(value) ? value.slice(0,100) : value,null,2)}</pre></details>)}
-    {data.runtime_calls?.length > 0 && <details className="body-call-trace"><summary>MT calls · {data.runtime_calls.length}</summary><ol>{data.runtime_calls.slice(0,100).map(call => <li key={call.instance_path}><strong>{call.class}</strong><code>{call.instance_path}</code><small>{call.source_path}</small></li>)}</ol></details>}
+    {data.runtime_calls?.length > 0 && <details className="body-call-trace"><summary>MT calls · {data.runtime_calls.length}</summary><ol>{data.runtime_calls.slice(0,100).map(call => <li key={call.instance_path}><strong>{call.class}{typeof call.inputs?.instanceName === 'string' && ' · ' + call.inputs.instanceName}</strong><code>{call.instance_path}</code><small>{call.source_path}</small></li>)}</ol></details>}
   </div>;
 }
 const nodeTypes = { body: BodyNode };

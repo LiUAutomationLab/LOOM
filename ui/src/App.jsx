@@ -3,6 +3,7 @@ import { Box, Code2, ExternalLink, FileInput, FilePlus2, FolderPlus, Network, Pa
 import LibraryPanel from './LibraryPanel.jsx';
 import LibraryWorkspace from './LibraryWorkspace.jsx';
 import VersionBadge from './VersionBadge.jsx';
+import ReleaseHistory from './ReleaseHistory.jsx';
 import { api } from './model.js';
 import usePopoutWindows from './usePopoutWindows.js';
 
@@ -232,6 +233,7 @@ export default function App() {
       </picture></div>
       <div className="current-product versioned-product"><strong title={sourcePath}>{selectedEntry?.display_name || sourcePath.split('/').pop()?.replace(/\.mt$/, '') || 'LOOM'}</strong><VersionBadge /></div>
       <div className="topbar-actions">
+        <ReleaseHistory />
         {popouts.targets.dock && <button className="button secondary" onClick={() => popouts.close('dock')} title="Dock workspace panels"><PanelTopClose size={16} /><span>Dock panels</span></button>}
         <button className="button secondary" onClick={() => setProjectOpen(true)} title="New project"><FolderPlus size={16} /><span>New project</span></button>
         <button className="button" onClick={() => setCreateOpen(true)} title="New MT file"><FilePlus2 size={16} /><span>New MT file</span></button>

@@ -287,9 +287,13 @@ class Parser:
                 self.fail('redeclare belongs in the top-level algorithm')
             if kind == 'replaceable':
                 self.take('module')
-                contract, name = self.class_name(), self.name()
-                self.take('default')
-                row = {'kind': 'module', 'id': name, 'class': self.class_name(), 'contract': contract,
+                class_name = self.class_name()
+                name = self.name() if self.peek() != ';' else class_name.split('<', 1)[0].rsplit('.', 1)[-1]
+                contract = None
+                if self.peek() == 'default':
+                    self.take('default')
+                    contract, class_name = class_name, self.class_name()
+                row = {'kind': 'module', 'id': name, 'class': class_name, 'contract': contract, 'replaceable': True,
                        'bindings': {}, 'binding_spans': {}, 'source_section': 'algorithm'}
             else:
                 name = self.name()
@@ -769,8 +773,18 @@ class Parser:
         if self.peek():
             self.fail("Unexpected content after MT declaration")
         if 'methodSignature' in sections:
-            from kg2_methods import _method_signature
-            result['method_signature'] = _method_signature(self.source)
+            from kg2_methods import _block, _method_signature
+            from mt_signature_source import implements_statement, interface_bindings
+            from mt_source_document import statements
+            implementations = []
+            if 'implements' in self.source:
+                implementations = [interface_bindings(statement)[0]
+                                   for statement in statements(_block(self.source, 'methodSignature'))
+                                   if implements_statement(statement)]
+            if implementations:
+                result['implemented_interfaces'] = implementations
+            else:
+                result['method_signature'] = _method_signature(self.source)
         if "geometry" in sections and ({"geometryObjects", "geometryMethods"} & sections):
             raise DescriptorError("Use one geometry block or the legacy split blocks, not both")
         if not ({"geometry", "geometryObjects", 'collections', 'components', 'expressions','algorithm','primitive','contract'} & sections) and result['metadata'].get('role')!='Declaration' and not result.get('base_class'):
@@ -819,7 +833,7 @@ def qualified_name(root: Path, path: Path) -> str:
 
 
 def load_descriptor(path: Path, root: Path, stack: tuple[Path, ...] = (), *, source_override: str | None = None,
-                    allowed_paths: set[str] | None = None) -> dict:
+                    allowed_paths: set[str] | None = None, source_overrides=None) -> dict:
     """Resolve native descriptor modules, confined to the existing library."""
     root, path = root.resolve(), path.resolve()
     if not path.is_relative_to(root) or path.suffix != ".mt" or not path.is_file():
@@ -828,6 +842,8 @@ def load_descriptor(path: Path, root: Path, stack: tuple[Path, ...] = (), *, sou
         raise DescriptorError('MT descriptor is outside the active project')
     if path in stack or len(stack) > 12:
         raise DescriptorError("Cyclic or excessively nested MT descriptor module")
+    if source_override is None:
+        source_override = (source_overrides or {}).get(path.relative_to(root).as_posix())
     result = parse_descriptor(path.read_text(encoding="utf-8") if source_override is None else source_override)
     result["source_path"] = path.relative_to(root).as_posix()
     if not result["modules"]:
@@ -842,7 +858,7 @@ def load_descriptor(path: Path, root: Path, stack: tuple[Path, ...] = (), *, sou
         candidates = library.get(module["class"], [])
         if len(candidates) != 1:
             raise DescriptorError(f"Descriptor module '{module['class']}' is missing or ambiguous")
-        child = load_descriptor(candidates[0], root, (*stack, path), allowed_paths=allowed_paths)
+        child = load_descriptor(candidates[0], root, (*stack, path), allowed_paths=allowed_paths, source_overrides=source_overrides)
         if child["parameters"] or child["methods"] or child["components"]:
             raise DescriptorError("Reusable descriptor modules currently support geometry-only definitions")
         local_frame = next((row["id"] for row in result["frames"] if row.get("source_kind", "frame") == "frame"), None)

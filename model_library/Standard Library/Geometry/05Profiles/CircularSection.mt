@@ -18,7 +18,7 @@ MT CircularSection {
   }
 
   algorithm {
-    replaceable module Geometry.Interfaces.PointConstructor center default Geometry.Points.PointXYZ;
+    replaceable module Geometry.Points.PointXYZ center;
     module Geometry.Planes.PlaneThroughPointNormal plane;
     module Geometry.Profiles.CircleProfile circle;
 

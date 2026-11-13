@@ -2,8 +2,8 @@ import React,{forwardRef,useEffect,useImperativeHandle,useRef} from 'react';
 import {Compartment,EditorState,Transaction} from '@codemirror/state';
 import {EditorView,keymap,lineNumbers,highlightActiveLine,highlightActiveLineGutter} from '@codemirror/view';
 import {defaultKeymap,history,historyKeymap,indentWithTab} from '@codemirror/commands';
-import {autocompletion} from '@codemirror/autocomplete';
-import {HighlightStyle,syntaxHighlighting,bracketMatching,foldGutter,foldKeymap,foldAll,unfoldAll,foldedRanges,foldEffect,unfoldEffect} from '@codemirror/language';
+import {autocompletion,nextSnippetField,prevSnippetField} from '@codemirror/autocomplete';
+import {HighlightStyle,syntaxHighlighting,bracketMatching,foldGutter,foldKeymap,foldAll,unfoldAll,foldedRanges,foldEffect,unfoldEffect,indentUnit} from '@codemirror/language';
 import {tags} from '@lezer/highlight';
 import {mtLanguage,mtFolding,mtFoldRanges,sourceTextChange} from './mtSourceLanguage.js';
 import {sourceSelectionRange} from './sourceSelection.js';
@@ -60,7 +60,8 @@ export default forwardRef(function MTSourceEditor({text,onChange,readOnly,dark,d
     };
     const editor=new EditorView({parent:host.current,state:EditorState.create({doc:normalize(text),extensions:[
       lineNumbers(),highlightActiveLine(),highlightActiveLineGutter(),history(),bracketMatching(),
-      mtLanguage,mtFolding,foldGutter(),keymap.of([indentWithTab,...foldKeymap,...defaultKeymap,...historyKeymap]),
+      mtLanguage,mtFolding,foldGutter(),indentUnit.of('  '),
+      keymap.of([{key:'Tab',run:nextSnippetField,shift:prevSnippetField},indentWithTab,...foldKeymap,...defaultKeymap,...historyKeymap]),
       autocompletion({override:[mtCompletionSource(loadCompletions)],maxRenderedOptions:25}),
       mode.current.of(theme(dark)),editable.current.of([EditorState.readOnly.of(readOnly),EditorView.editable.of(!readOnly)]),
       EditorView.contentAttributes.of({'aria-label':'Current model MT source','aria-multiline':'true',role:'textbox',spellcheck:'false'}),
@@ -79,6 +80,14 @@ export default forwardRef(function MTSourceEditor({text,onChange,readOnly,dark,d
   },[documentKey]);
   useEffect(()=>{view.current?.dispatch({effects:mode.current.reconfigure(theme(dark))});},[dark,documentKey]);
   useEffect(()=>{view.current?.dispatch({effects:editable.current.reconfigure([EditorState.readOnly.of(readOnly),EditorView.editable.of(!readOnly)])});},[readOnly,documentKey]);
+  useEffect(()=>{
+    const invalidate=()=>{
+      completionRequest.current?.controller.abort();
+      completionRequest.current=null;
+    };
+    window.addEventListener('mt-library-changed',invalidate);
+    return ()=>window.removeEventListener('mt-library-changed',invalidate);
+  },[]);
   useEffect(()=>{
     const editor=view.current;if(!editor)return;
     const change=sourceTextChange(editor.state.doc.toString(),normalize(text));if(!change)return;

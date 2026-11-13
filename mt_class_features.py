@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 
 from mt_descriptor import DescriptorError, Parser, qualified_name
 from mt_source_document import CLASS_HEADER, mask, read_source, sections, statements
+from mt_signature_source import implements_statement, interface_bindings
 
 
 def class_header(source):
@@ -15,12 +16,12 @@ def class_header(source):
 
 
 def uses_class_features(source):
-    if not re.search(r'\b(?:extends|replaceable|redeclare)\b', source):
+    if not re.search(r'\b(?:extends|replaceable|redeclare|implements)\b', source):
         return False
     clean = mask(source)
     header = CLASS_HEADER.match(clean.lstrip('\ufeff'))
     return bool((header and header['base'])
-                or re.search(r'(?:^|[;{}])\s*(?:replaceable\s+module|redeclare\s+)\b', clean))
+                or re.search(r'(?:^|[;{}])\s*(?:replaceable\s+module|redeclare\s+|implements\b)', clean))
 
 
 def algorithm_directives(statement):
@@ -33,7 +34,7 @@ def algorithm_directives(statement):
         raise DescriptorError('Unexpected content after MT class directive')
     from mt_collection_components import body_statements
     for row in body_statements([root]):
-        if row.get('contract') or row['kind'] == 'redeclare':
+        if row.get('replaceable') or row['kind'] == 'redeclare':
             yield row
 
 
@@ -44,6 +45,12 @@ def authored_dependencies(source):
     header = class_header(source)
     names = {header['base']} if header and header['base'] else set()
     for block in sections(source):
+        if block['name'] == 'methodSignature':
+            for statement in statements(block['body']):
+                if implements_statement(statement):
+                    parser = Parser(statement)
+                    parser.take('implements')
+                    names.add(parser.class_name())
         if block['name'] != 'algorithm':
             continue
         for statement in statements(block['body']):
@@ -183,7 +190,7 @@ class ResolvedClass:
                 check_output([port['source_namespace'], *port['source'].split('.')], {})
 
 
-def merge_signature(parent, child):
+def merge_signature(parent, child, interface_ports=()):
     ports = {}
     for inherited, block in [(True, parent), (False, child)]:
         for statement in statements(block):
@@ -207,7 +214,7 @@ def merge_signature(parent, child):
                     raise DescriptorError(f'redeclare output requires an inherited output: {name}')
                 if previous[0] != kind:
                     raise DescriptorError(f'redeclare output must preserve the inherited type {previous[0]}: {name}')
-            elif previous:
+            elif previous and not (previous[2] and key in interface_ports and previous[0] == kind):
                 raise DescriptorError(f'Duplicate inherited port {name}; use redeclare output for a new source')
             ports[key] = kind, statement, inherited
     return ''.join(statement for _, statement, _ in ports.values())
@@ -261,13 +268,60 @@ class ClassResolver:
         base = header['base']
         if not base and not uses_class_features(source):
             return ResolvedClass(source, blocks, self._statements(path, source, source_blocks), {}, [])
-        self._check_algorithm_class(header, blocks)
+        native = 'primitive' in blocks or bool(re.match(r'\s*operation\s+\w+\s*;', mask(blocks.get('algorithm', ''))))
+        if not native or base:
+            self._check_algorithm_class(header, blocks)
+        implements = []
+        interface_ports = set()
+        interface_inputs = {}
+        signature = []
+        for statement in statements(blocks.get('methodSignature', '')):
+            if not implements_statement(statement):
+                signature.append(statement)
+                continue
+            interface, bindings = interface_bindings(statement)
+            if interface in implements:
+                raise DescriptorError(f'Duplicate implementation of {interface}')
+            fields = self._method_interface(interface)
+            names = {field['id'] for field in fields}
+            if len(names) != len(fields):
+                raise DescriptorError(f'{interface} requires distinct input and output names in an implements block')
+            if names != bindings.keys():
+                missing = sorted(names - bindings.keys())
+                extra = sorted(bindings.keys() - names)
+                details = ([f'missing {", ".join(missing)}'] if missing else [])
+                if extra:
+                    details.append(f'unknown {", ".join(extra)}')
+                raise DescriptorError(f'{interface} bindings: {"; ".join(details)}')
+            for field in fields:
+                name, kind, direction = field['id'], field['type'], field['direction']
+                target = bindings[name]['source']
+                if direction == 'input' and target and not re.fullmatch(r'configuration\.\w+', target):
+                    raise DescriptorError(f'{interface}.{name}: input source must be a configuration parameter')
+                if direction == 'input' and target:
+                    interface_inputs[name] = (target, kind)
+                if direction == 'output':
+                    if native and target:
+                        raise DescriptorError(f'{interface}.{name}: native outputs use the operation result directly')
+                    if not native and (not target or not target.startswith('algorithm.')):
+                        raise DescriptorError(f'{interface}.{name}: output requires an algorithm source')
+                interface_ports.add((direction, name))
+                source_clause = f' source {target}' if target else ''
+                signature.append(f'\n    {direction} {kind} {name}{source_clause};\n')
+            implements.append(interface)
+        if implements:
+            if not native and 'algorithm' not in blocks and not base:
+                raise DescriptorError('Implementing a Method interface requires an executable body')
+            blocks['methodSignature'] = ''.join(signature)
+            if not base and not native:
+                blocks['methodSignature'] = merge_signature('', blocks['methodSignature'])
         parent = None
         if base:
             parent_path = self.path_for(base)
             parent = self.resolve(parent_path)
             self._check_algorithm_class(class_header(parent.source), parent.blocks, require_body=True)
-            blocks['methodSignature'] = merge_signature(parent.blocks['methodSignature'], blocks.get('methodSignature', ''))
+            blocks['methodSignature'] = merge_signature(parent.blocks['methodSignature'], blocks.get('methodSignature', ''),
+                                                        interface_ports)
             configuration = parent.blocks.get('configuration', '') + '\n' + blocks.get('configuration', '')
             from kg2_methods import _parameter_rows, _without_comments
             names = [row['name'] for row in _parameter_rows(_without_comments(configuration))]
@@ -277,6 +331,19 @@ class ClassResolver:
                 blocks['configuration'] = configuration
         elif re.search(r'\bredeclare\b', mask(blocks.get('methodSignature', ''))):
             raise DescriptorError('redeclare output requires an inherited output')
+        if interface_inputs:
+            from kg2_methods import _parameter_rows, _without_comments
+            parameters = {row['name']: row['type'] for row in _parameter_rows(_without_comments(blocks.get('configuration', '')))}
+            for name, (target, kind) in interface_inputs.items():
+                if parameters.get(target.split('.')[1]) != kind:
+                    raise DescriptorError(f'{name}: {target} must declare type {kind}')
+        if native:
+            if not implements:
+                self._check_algorithm_class(header, blocks)
+            section = next(row for row in source_blocks if row['name'] == 'methodSignature')
+            effective = source[:section['open'] + 1] + blocks['methodSignature'] + source[section['end'] - 1:]
+            return ResolvedClass(effective, blocks, [], {'base': None, 'slots': {}, 'redeclarations': {},
+                                                        'implements': implements}, [])
 
         slots = {name: dict(slot) for name, slot in parent.features.get('slots', {}).items()} if parent else {}
         body = list(parent.body) if parent else []
@@ -295,8 +362,8 @@ class ClassResolver:
                 name = directive['id']
                 if name in slots:
                     raise DescriptorError(f'Duplicate replaceable module {name}; use redeclare to select a class')
-                inputs, outputs = self._check_replacement(name, directive['contract'], directive['class'])
-                slots[name] = {'contract': directive['contract'], 'default': directive['class'],
+                contract, inputs, outputs = self._check_replacement(name, directive['contract'], directive['class'])
+                slots[name] = {'contract': contract, 'default': directive['class'],
                                'selected': directive['class'], 'inputs': inputs, 'outputs': outputs}
                 spans.append((*directive['span'], name))
             body.append(replace(statement, slots=tuple(sorted(spans))))
@@ -322,7 +389,8 @@ class ClassResolver:
         algorithm = ''.join(fragments)
         blocks['algorithm'] = algorithm
         return ResolvedClass(prefix + algorithm + '\n}\n}\n', blocks, body,
-                             {'base': base, 'slots': slots, 'redeclarations': redeclarations}, ranges)
+                             {'base': base, 'slots': slots, 'redeclarations': redeclarations,
+                              **({'implements': implements} if implements else {})}, ranges)
 
     def _statements(self, path, source, blocks):
         algorithm = next((block for block in blocks if block['name'] == 'algorithm'), None)
@@ -342,8 +410,7 @@ class ClassResolver:
         if not supports_inheritance(header, blocks, require_body=require_body):
             raise DescriptorError('Class extension and replacement use concrete MT algorithm classes')
 
-    def _check_replacement(self, slot, contract_name, implementation_name):
-        from kg2_methods import _parse_mt
+    def _method_interface(self, contract_name):
         from mt_descriptor import parse_descriptor
 
         contract_path = self.path_for(contract_name)
@@ -351,18 +418,32 @@ class ClassResolver:
         interfaces = contract['interfaces']
         if (contract['metadata'].get('role') != 'Interface' or len(interfaces) != 1
                 or interfaces[0]['type'] != 'Method'):
-            raise DescriptorError(f'{slot}: {contract_name} must declare one Method interface')
+            raise DescriptorError(f'{contract_name} must declare one Method interface')
         fields = interfaces[0]['fields']
         if not any(port['direction'] == 'output' for port in fields):
-            raise DescriptorError(f'{slot}: a Method interface must declare an output')
+            raise DescriptorError(f'{contract_name}: a Method interface must declare an output')
+        return fields
+
+    def _check_replacement(self, slot, contract_name, implementation_name):
+        from kg2_methods import _parse_mt
 
         path = self.path_for(implementation_name)
         definition = self.resolve(path)
+        interfaces = definition.features.get('implements', [])
+        if contract_name is None:
+            if not interfaces:
+                raise DescriptorError(f'{slot}: {implementation_name} must declare implements for a Method interface')
+            if len(interfaces) != 1:
+                raise DescriptorError(f'{slot}: {implementation_name} implements multiple interfaces. Declare the slot interface explicitly.')
+            contract_name = interfaces[0]
+        if contract_name not in interfaces:
+            raise DescriptorError(f'{slot}: {implementation_name} must declare implements {contract_name}')
+        fields = self._method_interface(contract_name)
         record = _parse_mt(path, self.root, source=definition.source)
         signature = record.get('method_signature')
         if not signature or not selectable_implementation(record):
             raise DescriptorError(f'{slot}: {implementation_name} is not an executable MT class')
         if issue := replacement_issue(fields, signature, defaulted_ports(record)):
             raise DescriptorError(f'{slot}: {implementation_name} {issue} (interface {contract_name})')
-        return (sorted(row['id'] for row in fields if row['direction'] == 'input'),
+        return (contract_name, sorted(row['id'] for row in fields if row['direction'] == 'input'),
                 [row['id'] for row in fields if row['direction'] == 'output'])

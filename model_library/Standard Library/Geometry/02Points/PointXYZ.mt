@@ -12,10 +12,12 @@ MT PointXYZ {
   }
 
   methodSignature {
-    input Length x source configuration.x;
-    input Length y source configuration.y;
-    input Length z source configuration.z;
-    output Point point;
+    implements Geometry.Interfaces.PointConstructor {
+      x source configuration.x;
+      y source configuration.y;
+      z source configuration.z;
+      point;
+    }
     objectMapping {
       x = coordinates[0];
       y = coordinates[1];
