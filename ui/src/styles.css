@@ -749,8 +749,8 @@ input[readonly] { color: #6c787d; background: #f3f5f5; }
 .chat-heading > svg { color: #126a51; }
 .mt-chat .chat-heading > div { display: block; flex: 1; min-width: 0; }
 .chat-heading h2 { margin: 0; font-size: 15px; }
-.chat-heading p { margin: 4px 0 0; color: #68767a; font-size: 11px; }
-.chat-heading select { max-width: 210px; min-width: 0; font-size: 12px; }
+.chat-heading > div:first-of-type > p { margin: 4px 0 0; color: #68767a; font-size: 11px; }
+.chat-heading > select { max-width: 210px; min-width: 0; font-size: 12px; }
 .mt-chat .chat-heading > .chat-model-picker { display: flex; flex: 1 0 100%; align-items: end; gap: 8px; flex-wrap: wrap; }
 .chat-heading:has(.chat-model-picker) { flex-wrap: wrap; }
 .chat-model-picker label { display: grid; flex: 1; min-width: 0; gap: 4px; }
@@ -889,7 +889,7 @@ input[readonly] { color: #6c787d; background: #f3f5f5; }
 @media (max-width: 1000px) {
   .mt-chat { grid-template-columns: minmax(0, 1fr) 235px; }
   .chat-heading { flex-wrap: wrap; }
-  .chat-heading select { max-width: 160px; }
+  .chat-heading > select { max-width: 160px; }
   .chat-messages { padding: 16px; }
 }
 @media (max-width: 680px) {
@@ -897,7 +897,7 @@ input[readonly] { color: #6c787d; background: #f3f5f5; }
   .chat-conversation { min-height: 560px; height: calc(100vh - 150px); }
   .mt-chat .chat-context { overflow: visible; border-left: none; border-top: 1px solid #d9e1e2; }
   .chat-heading, .chat-composer { padding: 12px; }
-  .chat-heading select { max-width: 130px; }
+  .chat-heading > select { max-width: 130px; }
   .chat-messages { padding: 12px; }
 }
 .workspace-warnings { max-height: 88px; overflow: auto; padding: 7px 12px; border-bottom: 1px solid #d49a96; background: #fff2f1; color: #8b2924; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
@@ -952,13 +952,21 @@ input[readonly] { color: #6c787d; background: #f3f5f5; }
 .library-view.chat-dock-active .recipe-inspector, .library-view.chat-dock-active .three-parameters, .library-view.chat-dock-active .inspector { overflow: hidden; }
 .mt-chat.compact { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; height: 100%; border: 0; overflow: hidden; }
 .mt-chat.compact .chat-conversation { grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
-.mt-chat.compact .chat-heading { display: grid; grid-template-columns: 19px minmax(0, 1fr) 72px 25px 25px; gap: 5px; padding: 8px; }
+.mt-chat.compact .chat-heading { display: grid; grid-template-columns: 19px minmax(0, 1fr) 72px repeat(4, 25px); gap: 5px; padding: 8px; }
 .mt-chat.compact .chat-heading h2 { font-size: 12px; }
-.mt-chat.compact .chat-heading p { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; }
-.mt-chat.compact .chat-heading select { width: 72px; max-width: 72px; font-size: 10px; }
+.mt-chat.compact .chat-heading > div:first-of-type > p { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; }
+.mt-chat.compact .chat-heading > select { width: 72px; max-width: 72px; font-size: 10px; }
 .mt-chat.compact .chat-heading .chat-model-picker { grid-column: 1 / -1; }
 .mt-chat.compact .chat-model-picker select { width: 100%; max-width: none; font-size: 11px; }
 .mt-chat.compact .chat-heading .icon-button { width: 25px; height: 25px; }
+.chat-model-settings { width: min(520px, calc(100% - 24px)); }
+.chat-model-settings .modal-body { display: grid; gap: 12px; }
+.chat-model-settings .modal-body p { margin: 0; }
+.chat-model-settings .modal-body form { display: flex; align-items: end; gap: 8px; }
+.chat-model-settings .modal-body label { display: grid; flex: 1; min-width: 0; gap: 5px; font-weight: 600; }
+.chat-model-settings .modal-body > button { justify-self: start; }
+.chat-model-settings ul { display: grid; gap: 4px; list-style: none; padding: 0; margin: 0; }
+.chat-model-settings li { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
 .mt-chat.compact .chat-messages { padding: 12px; }
 .mt-chat.compact .chat-empty { margin: 16px auto; text-align: left; }
 .mt-chat.compact .chat-empty h3 { font-size: 13px; }

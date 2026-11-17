@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Check, Code2, Crosshair, GitBranch, MessageSquare, Network, Plus, RotateCcw, Settings2, X } from 'lucide-react';
 import { api } from './model.js';
+import ChatModelSettings from './ChatModelSettings.jsx';
 import SolidCompositionEvidence from './SolidCompositionEvidence.jsx';
 import RepeatEvidence from './RepeatEvidence.jsx';
 import EditEvidence from './EditEvidence.jsx';
@@ -245,22 +246,27 @@ export default function ChatPanel({ visible, compact = false, sourcePath, classI
     return () => window.removeEventListener('mt-library-changed', refresh);
   }, [fileProject]);
   useEffect(() => {
-    if (!visible || status?.provider !== 'ollama') return;
+    if (!visible || !status) return;
     const controller = new AbortController();
     setModelsLoading(true); setModelError('');
     api('/api/chat/models', { signal: controller.signal }).then(value => {
       setModels(value.models);
+      setModelError(value.local_error || '');
       setSelectedModel(current => {
         if (current) return current;
         let remembered = '';
         try { remembered = localStorage.getItem('loom:ollama-model') || ''; } catch { /* Browser storage may be disabled. */ }
-        const available = name => name === LIBRARY_TOOLS || value.models.some(model => model.name === name && model.tools !== false);
-        return available(remembered) ? remembered : available(value.default_model) ? value.default_model : '';
+        const available = name => name === LIBRARY_TOOLS || value.models.some(model => (model.id || model.name) === name && model.tools !== false);
+        return available(remembered) ? remembered : available(value.default_model) ? value.default_model : LIBRARY_TOOLS;
       });
-    }).catch(failure => { if (failure.name !== 'AbortError') setModelError(failure.message); })
+    }).catch(failure => {
+      if (failure.name === 'AbortError') return;
+      setModels([]);
+      setModelError(failure.message);
+    })
       .finally(() => { if (!controller.signal.aborted) setModelsLoading(false); });
     return () => controller.abort();
-  }, [visible, status?.provider, status?.model, modelsRevision]);
+  }, [visible, Boolean(status), status?.provider, status?.model, modelsRevision]);
   const chooseModel = name => {
     setSelectedModel(name); setError('');
     try { localStorage.setItem('loom:ollama-model', name); } catch { /* The selection still works for this session. */ }
@@ -309,8 +315,9 @@ export default function ChatPanel({ visible, compact = false, sourcePath, classI
     if (answer) viewport.scrollTop += answer.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
   }, [turns.length, visible]);
 
-  const modelReady = status?.provider !== 'ollama' || selectedModel === LIBRARY_TOOLS ||
-    (!modelsLoading && !modelError && models.some(model => model.name === selectedModel && model.tools !== false));
+  const activeModel = models.find(model => (model.id || model.name) === selectedModel);
+  const modelReady = selectedModel === LIBRARY_TOOLS ||
+    (!modelsLoading && activeModel && activeModel.tools !== false && activeModel.key_configured !== false);
   const canSend = enabled && status?.graph_available && !blocked && !pending && !loading && !restoring && Boolean(context) && !contextError && modelReady;
   const send = async (message, action, preserveDraft = false) => {
     if (!canSend || !message.trim()) return;
@@ -318,7 +325,7 @@ export default function ChatPanel({ visible, compact = false, sourcePath, classI
     setPending(true); setError(''); if (!preserveDraft) setText('');
     try {
       const value = await api('/api/chat/message', { method: 'POST', body: JSON.stringify({ ...payload, selected_symbols: selectedSymbols,
-        model: status?.provider === 'ollama' ? (selectedModel === LIBRARY_TOOLS ? '' : selectedModel) : undefined,
+        model: selectedModel === LIBRARY_TOOLS ? '' : selectedModel,
         thread_id: threadId, message, action, output_type: action === 'producers' ? outputType : undefined }) });
       if (scopeRef.current !== requestScope) return;
       setThreadId(value.thread_id); sessionStorage.setItem(storageKey, value.thread_id);
@@ -390,25 +397,29 @@ export default function ChatPanel({ visible, compact = false, sourcePath, classI
   const insertDraft = plan => { endGeometrySelection(); onInsertDraft?.(plan); };
   return <section className={`mt-chat ${compact ? 'compact' : ''}`} style={visible ? undefined : { display: 'none' }} aria-label="MT project chat">
     <section className="chat-conversation">
-      <header className="chat-heading"><MessageSquare size={19} /><div><h2>{compact ? 'Assistant' : 'Project assistant'}</h2><p>{status?.provider === 'ollama' ? (selectedModel === LIBRARY_TOOLS ? 'Library tools' : selectedModel || 'Choose a model') : status?.model_configured ? status.model : 'Library tools'}{compact ? '' : ' · Read-only'}</p></div>
+      <header className="chat-heading"><MessageSquare size={19} /><div><h2>{compact ? 'Assistant' : 'Project assistant'}</h2><p>{selectedModel === LIBRARY_TOOLS ? 'Library tools' : activeModel?.name || 'Choose a model'}{compact ? '' : ' · Read-only'}</p></div>
         <select aria-label="Conversation" value={threadId || ''} disabled={pending || restoring} onChange={event => chooseThread(event.target.value)}><option value="">{compact ? 'New' : 'New conversation'}</option>{threads.map(item => <option key={item.thread_id} value={item.thread_id}>{item.title?.slice(0, 60) || 'Conversation'}</option>)}</select>
         <button className="icon-button" title="New conversation" disabled={pending || restoring} onClick={() => chooseThread('')}><Plus size={16} /></button>
+        <ChatModelSettings disabled={pending} onChange={() => setModelsRevision(value => value + 1)} />
         {selectionActive ? <button className="icon-button" title="Finish geometry selection" onClick={endGeometrySelection}><X size={16} /></button>
           : hasGeometrySelectionRequest && turns.at(-1)?.context?.source_hash === context?.source_hash
             ? <button className="icon-button" title="Resume geometry selection" onClick={() => setSelectionActive(true)}><Crosshair size={16} /></button> : null}
         {compact && <button className="icon-button" title="Chat context and tools" aria-expanded={contextOpen} onClick={() => setContextOpen(value => !value)}><Settings2 size={16} /></button>}
-        {status?.provider === 'ollama' && <div className="chat-model-picker">
-          <label><span>Ollama model</span><select aria-label="Ollama model" value={selectedModel} disabled={pending || modelsLoading} onChange={event => chooseModel(event.target.value)}>
-            <option value="" disabled>{modelsLoading ? 'Loading models…' : models.length ? 'Choose a model' : 'No installed models'}</option>
+        <div className="chat-model-picker">
+          <label><span>Model</span><select aria-label="Assistant model" value={selectedModel} disabled={pending || modelsLoading} onChange={event => chooseModel(event.target.value)}>
+            <option value="" disabled>{modelsLoading ? 'Loading models…' : 'Choose a model'}</option>
             <option value={LIBRARY_TOOLS}>Library tools (no model)</option>
-            {selectedModel && selectedModel !== LIBRARY_TOOLS && !models.some(model => model.name === selectedModel) && <option value={selectedModel} disabled>{selectedModel} (unavailable)</option>}
-            {models.map(model => <option key={model.name} value={model.name} disabled={model.tools === false}>{model.name}{model.tools === false ? ' (no tool calling)' : ''}</option>)}
+            {selectedModel && selectedModel !== LIBRARY_TOOLS && !activeModel && <option value={selectedModel} disabled>Selected model unavailable</option>}
+            {models.map(model => <option key={model.id || model.name} value={model.id || model.name} disabled={model.tools === false || model.key_configured === false}>{model.provider_label || 'Ollama'} · {model.name}{model.tools === false ? ' (no tool calling)' : model.key_configured === false ? ' (API key required)' : ''}</option>)}
           </select></label>
-          <button className="icon-button" title="Refresh Ollama models" aria-label="Refresh Ollama models" disabled={pending || modelsLoading} onClick={() => setModelsRevision(value => value + 1)}><RotateCcw size={14} /></button>
+          <button className="icon-button" title="Refresh models" aria-label="Refresh models" disabled={pending || modelsLoading} onClick={() => setModelsRevision(value => value + 1)}><RotateCcw size={14} /></button>
           {modelError && <p className="chat-error" role="alert">{modelError}</p>}
-          {!modelError && !modelsLoading && !models.length && <p className="chat-hint">Install a chat model in Ollama, then refresh.</p>}
-          {!modelError && !modelsLoading && selectedModel && selectedModel !== LIBRARY_TOOLS && !models.some(model => model.name === selectedModel) && <p className="chat-error" role="alert">This model is no longer installed. Choose another model.</p>}
-        </div>}
+          {!modelError && !modelsLoading && status?.provider === 'ollama' && !models.some(model => !model.id) &&
+            <p className="chat-hint">Install a chat model in Ollama, then refresh.</p>}
+          {!modelError && !modelsLoading && selectedModel && selectedModel !== LIBRARY_TOOLS && !activeModel &&
+            <p className="chat-error" role="alert">The selected model is no longer available. Choose another model.</p>}
+          {activeModel?.key_configured === false && <p className="chat-hint">Add an API key in Model settings to use this model.</p>}
+        </div>
       </header>
       <div ref={messagesRef} className="chat-messages" role="log" aria-label="Conversation messages">
         {!turns.length && <div className="chat-empty"><GitBranch size={30} /><h3>Understand the model before changing it</h3><p>Inspect connections, trace methods from a required output, or find constructions that match a reusable group.</p><p>{status?.message || 'Loading assistant…'}</p></div>}

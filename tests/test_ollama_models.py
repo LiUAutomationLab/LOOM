@@ -111,9 +111,12 @@ class OllamaModelsTests(unittest.TestCase):
             path = 'User Library/Demo/Example.mt'
             index = SimpleNamespace(storage=root.parent / 'output/knowledge', allowed_paths=lambda _: {path})
             chat = ChatService(root, index=index)
-            context = dict(project='Demo', source_path=path, source_hash='source', source_set_hash='set',
+            entry = {'class_id': 'demo-class', 'qualified_name': 'Demo.Example'}
+            context = dict(project='Demo', project_id='demo-project', class_id=entry['class_id'],
+                           graph={'class': entry}, source_path=path, source_hash='source', source_set_hash='set',
                            revision_kind='Saved', unsaved=False, selected_symbol=None, selected_symbols=[], template_path=None)
             chat.context = Mock(return_value=context)
+            chat._scope = Mock(return_value=({'project_id': context['project_id']}, path))
             chat._source_is_unchanged = Mock()
             created = []
             scope = {'project': 'Demo', 'source_path': path}
@@ -126,6 +129,7 @@ class OllamaModelsTests(unittest.TestCase):
             clean_environment = {key: value for key, value in os.environ.items() if not key.startswith('MT_CHAT_')}
             with patch.dict(os.environ, clean_environment, clear=True), \
                     patch.object(ModelConfig, 'create', autospec=True, side_effect=create), \
+                    patch('studio_chat.library_source', return_value={'entry': entry}), \
                     patch('studio_chat.StudioSkills'), patch('studio_chat_agent.StudioAgent') as agent:
                 agent.return_value.run.return_value = result
                 first = chat.send({**scope, 'message': 'Inspect.', 'model': 'qwen3:8b'})

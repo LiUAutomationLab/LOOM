@@ -11,7 +11,7 @@ import os
 import sqlite3
 import threading
 import uuid
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from mt_descriptor import qualified_name
@@ -21,6 +21,7 @@ from mt_reuse_match import match_line_group
 from mt_source_document import read_source, content_hash
 from studio_database import database_path
 from studio_chat_skills import SKILLS, StudioSkills
+from studio_chat_providers import CLOUD_MODELS, PROVIDERS, ModelRequestError
 from studio_library import library_source
 from studio_library_workspace import library_workspace
 
@@ -34,7 +35,7 @@ class ModelConfig:
     provider: str = ''
     model: str = ''
     base_url: str = ''
-    api_key: str = ''
+    api_key: str = field(default='', repr=False)
 
     @classmethod
     def load(cls, root):
@@ -63,12 +64,14 @@ class ModelConfig:
     def problem(self):
         if not self.provider:
             return 'Connect a model in local configuration for open-ended chat. Library tools are ready.'
-        if self.provider not in {'openai', 'ollama', 'compatible'}:
+        if self.provider not in {*PROVIDERS, 'ollama', 'compatible'}:
             return 'MT_CHAT_PROVIDER must be openai, ollama or compatible.'
         if not self.model:
             return 'Set MT_CHAT_MODEL in local configuration.'
         if self.provider == 'openai' and not self.api_key:
             return 'Set MT_CHAT_API_KEY or OPENAI_API_KEY in local configuration.'
+        if self.provider in {'gemini', 'groq'} and not self.api_key:
+            return f'Add an API key for {PROVIDERS[self.provider][0]} in Model settings.'
         if self.provider == 'compatible' and not self.base_url:
             return 'Set MT_CHAT_BASE_URL for the compatible provider.'
         return ''
@@ -77,6 +80,10 @@ class ModelConfig:
         """Create the model client only when chat actually sends a message."""
         if self.problem():
             return None
+        if self.provider == 'gemini':
+            from studio_chat_gemini import GeminiChat
+            base_url = (self.base_url or PROVIDERS['gemini'][1]).rstrip('/').removesuffix('/openai')
+            return GeminiChat(model_name=self.model, api_key=self.api_key, base_url=base_url)
         from langchain_openai import ChatOpenAI
         options = {
             'model': self.model,
@@ -95,7 +102,8 @@ class ModelConfig:
                 max_tokens=1600,
                 extra_body={'max_tokens': 1600},
             )
-        url = self.base_url or ('http://127.0.0.1:11434/v1' if self.provider == 'ollama' else '')
+        url = self.base_url or ('http://127.0.0.1:11434/v1' if self.provider == 'ollama' else
+                                PROVIDERS[self.provider][1] if self.provider in PROVIDERS else '')
         if url:
             options['base_url'] = url
         return ChatOpenAI(**options)
@@ -157,9 +165,12 @@ class ModelConfig:
             raise ValueError('The selected Ollama model does not support tool calling. Choose a tool-capable chat model.')
         return replace(self, model=name)
 
-    def connection_failure(self):
-        """Diagnose local Ollama failures without exposing provider exception data."""
+    def connection_failure(self, error=None):
+        """Explain a model failure without exposing provider exception data."""
         generic = 'Model connection failed. Check local chat configuration, endpoint and model availability.'
+        if self.provider in PROVIDERS:
+            label = PROVIDERS[self.provider][0]
+            return error.describe(label) if error else f'{label} request failed. Check Model settings.'
         if self.provider != 'ollama':
             return generic
         from urllib.error import HTTPError, URLError
@@ -203,7 +214,16 @@ class ChatService:
         self.lock = threading.RLock()
 
     def models(self):
-        return ModelConfig.load(self.root).ollama_models()
+        config = ModelConfig.load(self.root)
+        try:
+            result = config.ollama_models()
+        except ValueError as error:
+            result = {'available': False, 'models': [], 'default_model': '', 'local_error': str(error)}
+        if config.provider != 'ollama' and not config.problem():
+            result.update(default_model='configured:default')
+            result['models'].append({'id': 'configured:default', 'name': config.model, 'provider_label': 'Local configuration'})
+        result['models'].extend(CLOUD_MODELS.rows())
+        return result
 
     def status(self):
         """Tell the UI whether a model is configured and which skills are ready."""
@@ -476,8 +496,12 @@ class ChatService:
                 # An empty model choice means "Library tools": rule-based routing, no model.
                 library_tools = payload.get('model') == ''
                 config = ModelConfig.load(self.root) if self.model_factory is None and not library_tools else None
-                if config and payload.get('model'):
-                    config = config.with_ollama_model(payload['model'])
+                if config and payload.get('model') and payload['model'] != 'configured:default':
+                    selection = payload['model']
+                    if isinstance(selection, str) and selection.startswith('cloud:'):
+                        config = ModelConfig(*CLOUD_MODELS.resolve(selection))
+                    else:
+                        config = config.with_ollama_model(selection)
                 if library_tools:
                     model = None
                 else:
@@ -487,14 +511,19 @@ class ChatService:
                 agent = StudioAgent(
                     context, question, history, action,
                     payload.get('output_type'), model, skills,
+                    compact_context=bool(config and config.provider == 'gemini'),
                 )
             except ImportError:
                 raise ValueError('Install requirements.txt in the project virtual environment to enable LangGraph chat') from None
             try:
                 result = agent.run()
-            except ValueError as error:
-                if config and str(error) == 'Model connection failed. Check local chat configuration, endpoint and model availability.':
-                    raise ValueError(config.connection_failure()) from None
+            except ModelRequestError as error:
+                if config:
+                    failure = config.connection_failure(error)
+                    if config.provider == 'gemini' and error.status == 400:
+                        phase = 'the first model request' if agent.model_invocations == 1 else 'a follow-up model request'
+                        failure += f' This happened on {phase}.'
+                    raise ValueError(failure) from None
                 raise
             self._source_is_unchanged(context)
 

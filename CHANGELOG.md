@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.3.0-experiment.1] — 2026-11-17
+
+- Add Gemini, Groq, and OpenAI model settings beside the Assistant's new
+  conversation button. Switch between configured cloud models, Ollama, and
+  library tools in the same picker.
+- Test Gemini credentials and tool schemas from Model settings. Give specific
+  feedback for rejected keys, model access, rate limits, and temporary outages.
+- Reduce the context Gemini receives during tool calls, return verified drafts
+  without another model call, and retry eligible temporary failures.
+- Verify structured MT edits on Windows line endings and let proposals rebind
+  an existing output while keeping its name and type.
 - Inspect generated instances by loop in Configure and 3D. Set each wing's
   span, sweep, rib count, and default rib thickness in its own entry. Edit
   individual ribs under their parent wing and save the settings in MT.

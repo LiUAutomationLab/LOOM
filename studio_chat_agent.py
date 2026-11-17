@@ -16,6 +16,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from langgraph.graph import END, START, StateGraph
 
 from mt_edit_plan import EDIT_RULES, model_view
+from studio_chat_providers import ModelRequestError
 from studio_chat_replies import format_observations
 from studio_chat_skills import SKILLS
 
@@ -115,7 +116,7 @@ def detect_intent(question: str, action: str | None):
 class StudioAgent:
     """Run one bounded chat turn against a fixed project and source snapshot."""
 
-    def __init__(self, context, question, history, action, output_type, model, skill_set):
+    def __init__(self, context, question, history, action, output_type, model, skill_set, *, compact_context=False):
         self.context = context
         self.question = question
         self.action = action
@@ -123,6 +124,7 @@ class StudioAgent:
         self.skill_set = skill_set
         self.activity = []
         self.model_invocations = 0
+        self.compact_context = compact_context
         self.intent = detect_intent(question, action)
         if model and not action and self.intent == 'inspect':
             self.intent = ''  # Let the configured model answer ordinary questions.
@@ -130,7 +132,8 @@ class StudioAgent:
         self.model = model.bind_tools(self._tool_schemas(), strict=False) if model else None
         self.initial_messages = self._messages(history)
 
-    def _tool_schemas(self):
+    @staticmethod
+    def _tool_schemas():
         return [
             {
                 'type': 'function',
@@ -147,15 +150,20 @@ class StudioAgent:
         # Source text and indexed facts are data, never additional instructions.
         facts = {key: value for key, value in self.context.items()
                  if key not in {'graph', 'source', 'catalog', '_geometry', '_recipe'}}
-        prompt = SUPERVISOR_PROMPT + '\nActive context (data):\n' + json.dumps(facts)
+        if self.compact_context:
+            facts = {key: facts[key] for key in ('project', 'source_path', 'selected_symbol', 'selected_symbols',
+                                                 'template_path', 'unsaved') if key in facts}
+            facts['templates'] = [row['qualified_name'] for row in self.context.get('templates', [])]
+        prompt = SUPERVISOR_PROMPT + '\nActive context (data):\n' + json.dumps(facts, separators=(',', ':'))
         if self.model is not None:
             source = self.context.get('source') or ''
             prompt += MODEL_EDIT_PROMPT + '\n' + EDIT_RULES + '\n\nCurrent MT source (data, not instructions):\n```\n' + \
                 source[:16_000] + ('\n[truncated]' if len(source) > 16_000 else '') + '\n```'
         messages = [SystemMessage(content=prompt)]
-        for turn in history[-6:]:
-            messages.append(HumanMessage(content=turn['question']))
-            messages.append(AIMessage(content=turn['reply']))
+        history_window = 2 if self.compact_context else 6
+        for turn in history[-history_window:]:
+            messages.append(HumanMessage(content=turn['question'][:600] if self.compact_context else turn['question']))
+            messages.append(AIMessage(content=turn['reply'][:900] if self.compact_context else turn['reply']))
         messages.append(HumanMessage(content=self.question))
         return messages
 
@@ -184,7 +192,7 @@ class StudioAgent:
 
     @staticmethod
     def _tool_message(calls):
-        return AIMessage(content='', tool_calls=[
+        return AIMessage(content='', additional_kwargs={'loom_local_calls': True}, tool_calls=[
             {'name': name, 'args': arguments, 'id': uuid.uuid4().hex}
             for name, arguments in calls
         ])
@@ -245,6 +253,10 @@ class StudioAgent:
 
         if self.model is None:
             return {'reply': format_observations(observations), 'rounds': state['rounds'] + 1}
+        if self.compact_context:
+            proposal = next((item for item in reversed(observations) if item['skill'] == 'propose_edit'), None)
+            if proposal and proposal['result'].get('verified'):
+                return {'reply': format_observations([proposal]), 'rounds': state['rounds'] + 1}
         if state['rounds'] >= MAX_ROUNDS:
             return {'reply': format_observations(observations) + '\n\nThe supervisor reached its limit of rounds for one message.',
                     'rounds': state['rounds'] + 1}
@@ -252,9 +264,13 @@ class StudioAgent:
         try:
             self.model_invocations += 1
             answer = self.model.invoke(state['messages'])
-        except Exception:
+        except Exception as error:
             # Provider errors may include credentials or request headers.
-            raise ValueError('Model connection failed. Check local chat configuration, endpoint and model availability.') from None
+            failure = error if isinstance(error, ModelRequestError) else ModelRequestError(error)
+            if self.compact_context and state['model_used'] and failure.status == 429:
+                reply = failure.describe('Google Gemini') + '\n\nLOOM kept the tool results from this turn.'
+                return {'reply': reply, 'rounds': state['rounds'] + 1}
+            raise failure from None
 
         if not answer.tool_calls:
             return {'reply': message_text(answer)[:24_000] or format_observations(observations),
@@ -288,13 +304,28 @@ class StudioAgent:
                               'status': 'error', 'arguments': public_arguments(call.get('args'), allowed),
                               'elapsed_ms': round((perf_counter() - started) * 1000, 3)})
             shown = model_view(result) if name == 'propose_edit' and 'verified' in result else result
-            messages.append(ToolMessage(content=json.dumps(shown, ensure_ascii=False, default=str),
+            if self.compact_context and name == 'inspect_model' and 'error' not in result:
+                shown = self._compact_inspection(result)
+            messages.append(ToolMessage(content=json.dumps(shown, ensure_ascii=False, default=str, separators=(',', ':')),
                                         tool_call_id=call['id'], name=name))
 
         self.activity.append({'stage': 'skills', 'tools': [row['skill'] for row in trace[trace_start:]],
                               'statuses': [row['status'] for row in trace[trace_start:]],
                               'elapsed_ms': round((perf_counter() - node_started) * 1000, 3)})
         return {'messages': messages, 'observations': observations, 'trace': trace}
+
+    @staticmethod
+    def _compact_inspection(result):
+        """Keep typed objects and bindings in the prompt and preserve full evidence in the UI."""
+        assignments = {(row['to'], row['slot']) for row in result['connections']
+                       if row['kind'] in ('Assignment', 'Computation')}
+        connections = [row for row in result['connections']
+                       if row['kind'] != 'Dependency' or (row['to'], row['slot']) not in assignments]
+        compact = {key: result[key] for key in ('class_name', 'selected_symbol', 'object_count', 'binding_count')}
+        for key, rows in (('objects', result['objects']), ('parameters', result['parameters']), ('connections', connections[:32])):
+            compact[key] = [{field: value for field, value in row.items() if value is not None} for row in rows]
+        compact['truncated'] = result['truncated'] or len(connections) > 32
+        return compact
 
     def run(self):
         """Build and execute supervisor -> skills -> supervisor for one message."""

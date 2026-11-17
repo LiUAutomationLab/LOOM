@@ -219,19 +219,22 @@ inference before updating `.env`. It preserves unrelated settings and makes
 a local `.env.before-ollama` backup before the first configuration change.
 For installation details see the [official Ollama Windows documentation](https://docs.ollama.com/windows).
 
-With an Ollama connection, use **Ollama model** at the top of Chat to switch
-between installed models. **Refresh Ollama models** updates the list after you
-install or remove models in Ollama. The browser remembers your choice for later
-sessions; it takes effect on the next message and preserves the conversation.
-Each new AI reply records which model answered. LOOM checks that a selected
-model is still installed and supports tool calling before sending the request.
-Choosing a model does not change `.env` or other users' selections.
+Use the **Model** picker at the top of the Assistant to switch between installed
+Ollama models, configured cloud models, and **Library tools (no model)**.
+**Refresh models** updates the list. Your selection takes effect on the next
+message in the same conversation.
 
-Deterministic **Library tools** also work without a model. For other connections,
-use `.env.example` as a reference and edit your own `.env`, then refresh the
-page. Supported adapters include OpenAI, Ollama and compatible endpoints.
-Never commit `.env` or API keys. A cloud provider receives the context sent by
-the chat workflow; only configure one when appropriate for your coursework.
+For a cloud model, open **Model settings** beside **+**. Choose Google Gemini,
+Groq, or OpenAI (ChatGPT), paste a provider API key, and enter the exact API model ID
+for a model that supports tool calling. **Add model** saves the model ID and
+sets the session key in one step. Close the settings and select the model
+in the picker. OpenAI requires an API key from the OpenAI platform.
+
+LOOM saves model IDs in your user preferences. Keys entered in the dialog stay in
+server memory until LOOM restarts. You can also set `GEMINI_API_KEY`,
+`GROQ_API_KEY`, or `OPENAI_API_KEY` in the server's launch environment.
+A cloud provider receives the chat and the MT and knowledge graph context used
+by the assistant. For existing custom endpoints, see `.env.example`.
 
 ## Troubleshooting
 

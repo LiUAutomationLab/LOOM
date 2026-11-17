@@ -167,6 +167,24 @@ class ModelEditTests(unittest.TestCase):
                 self.assertFalse(result['verified'])
                 self.assertIn(message, result['error'])
 
+    def test_saved_crlf_rib_can_rebind_existing_solid_output(self):
+        path = 'User Library/WingTutorial/WingRib.mt'
+        saved = self.root / path
+        source = read_source(saved).replace('\r\n', '\n').replace('\n', '\r\n')
+        saved.write_bytes(source.encode('utf-8'))
+        chat = ChatService(self.root, index=self.index)
+        context = chat.context({'project': 'WingTutorial', 'source_path': path})
+        result = verify_edit(self.root, self.index, context, {
+            'set_lets': [{'name': 'finishedRib', 'type': 'Solid', 'expression': 'rib.solid'}],
+            'set_output_sources': [{'name': 'solid', 'source': 'algorithm.finishedRib'}],
+        })
+        self.assertTrue(result['verified'], result.get('error'))
+        draft = result['proposed_source']
+        self.assertIn('output Solid solid source algorithm.finishedRib;\r\n', draft)
+        self.assertNotIn('\n', draft.replace('\r\n', ''))
+        self.assertEqual(result['verification']['unchanged'], ['solid'])
+        self.assertEqual(read_source(saved), source)
+
     def test_external_model_round_trip_by_copy_and_paste(self):
         chat, context = self.context()
         text = external_context(self.root, self.index, context, 'Add 2 more ribs after rib3.')

@@ -31,12 +31,14 @@ class ModelConnectionTests(unittest.TestCase):
     @patch('urllib.request.urlopen')
     def test_no_probes_or_credentials_for_remote_connections(self, request):
         for config in (
-            ModelConfig(provider='openai', api_key='secret'),
             ModelConfig(provider='ollama', base_url='http://remote-host:11434/v1'),
             ModelConfig(provider='ollama', base_url='http://user:secret@localhost:11434/v1'),
             ModelConfig(provider='ollama', base_url='http://[invalid'),
         ):
             self.assertEqual(config.connection_failure(), 'Model connection failed. Check local chat configuration, endpoint and model availability.')
+        cloud = ModelConfig(provider='openai', api_key='secret')
+        self.assertIn('OpenAI', cloud.connection_failure())
+        self.assertNotIn('secret', cloud.connection_failure())
         request.assert_not_called()
 
 

@@ -367,6 +367,14 @@ class StudioHandler(BaseHTTPRequestHandler):
     library_root = ROOT / 'model_library'
     static_root = ROOT / 'ui' / 'dist'
 
+    def require_local_model_settings(self):
+        host = self.headers.get('Host', '')
+        origin = self.headers.get('Origin')
+        local = {'localhost', '127.0.0.1', '::1'}
+        if (self.client_address[0] not in local or urlparse('//' + host).hostname not in local or
+                (origin and origin not in {f'http://{host}', f'https://{host}'})):
+            raise ValueError('Cloud model settings are available from the local LOOM window only.')
+
     def json_response(self, value, status=HTTPStatus.OK):
         shared=self.headers.get('X-MT-Transport')=='shared-workspace-v1'
         if shared:
@@ -412,6 +420,10 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self.json_response(chat_service(self.library_root).status())
             elif route.path == '/api/chat/models':
                 self.json_response(chat_service(self.library_root).models())
+            elif route.path == '/api/chat/model-settings':
+                from studio_chat_providers import CLOUD_MODELS
+                self.require_local_model_settings()
+                self.json_response(CLOUD_MODELS.settings())
             elif route.path == '/api/knowledge/projects':
                 self.json_response({'projects': knowledge_index(self.library_root).projects()})
             elif route.path == '/api/knowledge/visualization':
@@ -456,7 +468,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                    '/api/library/create', '/api/library/projects', '/api/library/import/cpacs', '/api/library/rename',
                    '/api/library/classes/extract', '/api/model/expand-composite',
                    '/api/knowledge/index','/api/knowledge/match','/api/knowledge/graph',
-                   '/api/chat/context', '/api/chat/history', '/api/chat/message',
+                   '/api/chat/context', '/api/chat/history', '/api/chat/message', '/api/chat/model-settings',
                    '/api/reuse/preview', '/api/reuse/apply', '/api/reuse/undo',
                    '/api/construction/preview', '/api/construction/group-between/preview', '/api/construction/solid/preview',
                    '/api/construction/repeat/preview',
@@ -470,7 +482,24 @@ class StudioHandler(BaseHTTPRequestHandler):
             return
         try:
             payload = self.read_json()
-            if route.startswith('/api/chat/'):
+            if route == '/api/chat/model-settings':
+                from studio_chat_providers import CLOUD_MODELS
+                self.require_local_model_settings()
+                if self.headers.get_content_type() != 'application/json':
+                    raise ValueError('Model settings require a JSON request.')
+                if payload.get('action') == 'test_connection':
+                    from studio_chat import ModelConfig
+                    from studio_chat_agent import StudioAgent
+                    model_id = payload.get('model')
+                    if payload.get('provider') != 'gemini' or not isinstance(model_id, str):
+                        raise ValueError('Choose a saved Gemini model to test.')
+                    model = ModelConfig(*CLOUD_MODELS.resolve(f'cloud:gemini:{model_id}')).create()
+                    result = {'message': model.test_connection(StudioAgent._tool_schemas())}
+                else:
+                    result = CLOUD_MODELS.update(payload)
+            elif route.startswith('/api/chat/'):
+                if route.endswith('/message') and str(payload.get('model', '')).startswith('cloud:'):
+                    self.require_local_model_settings()
                 chat = chat_service(self.library_root)
                 result = chat.send(payload) if route.endswith('/message') else chat.history(payload) if route.endswith('/history') else chat.public_context(payload)
             elif route == '/api/reuse/preview':

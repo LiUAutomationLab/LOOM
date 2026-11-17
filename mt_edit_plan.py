@@ -17,7 +17,7 @@ import json
 import re
 from pathlib import Path
 
-from mt_source_document import content_hash, mask
+from mt_source_document import content_hash, mask, sections, statements
 
 MAX_INSTANCES = 24
 MAX_LETS = 12
@@ -51,6 +51,12 @@ EDIT_PARAMETERS = {
                            'source': {'type': 'string', 'description': 'e.g. algorithm.spar.solid'}},
             'required': ['type', 'name', 'source'],
         }},
+        'set_output_sources': {'type': 'array', 'description': 'Rebind an existing output without changing its name or type.',
+                               'items': {
+            'type': 'object',
+            'properties': {'name': {'type': 'string'}, 'source': {'type': 'string'}},
+            'required': ['name', 'source'],
+        }},
     },
     'required': ['explanation'],
     'additionalProperties': False,
@@ -68,6 +74,8 @@ Rules for an edit:
 - Keep the model configurable: positions and sizes must follow the model inputs and lets
   (for example `-0.3 * halfSpan`, `0.25 * inputs.rootChord`), not numbers computed for the current values.
 - set_lets creates or replaces a let. Output sources are written `algorithm.<instance>.<output>` or `algorithm.<let>`.
+- To change an existing output, use set_output_sources with its existing name and the new source. Use add_outputs only for new names.
+- Use bare top-level names in remove_instances and keep existing objects that new bindings still read.
 - LOOM compiles, evaluates and indexes every proposal. If it reports an error, change the edit and propose again."""
 
 
@@ -196,32 +204,27 @@ def _type(value):
     return value.strip()
 
 
-def _algorithm_span(source):
-    match = re.search(r'^  algorithm \{\n', source, re.M)
-    if not match:
-        raise ValueError('The current MT has no algorithm block to edit')
-    end = source.rindex('\n  }\n}') + 1
-    return match.end(), end
-
-
-def _defines(line):
-    for pattern in (r'\s*let\s+.+?\s+([A-Za-z_]\w*)\s*=', r'\s*module\s+[\w.<>, ]+\s+([A-Za-z_]\w*)\s*;',
+def _defines(statement):
+    for pattern in (r'\s*let\s+.+?\s+([A-Za-z_]\w*)\s*=', r'\s*module\s+[\w.<>,\s]+\s+([A-Za-z_]\w*)\s*;',
                     r'\s*([A-Za-z_]\w*)\.\w+\s*='):
-        match = re.match(pattern, line)
+        match = re.match(pattern, statement, re.S)
         if match:
             return match.group(1)
     return None
 
 
-def _instances(body):
-    return {match.group(1) for match in re.finditer(r'^\s*module\s+[\w.<>, ]+\s+([A-Za-z_]\w*)\s*;', body, re.M)}
+def _output_source(output, name):
+    source = str(output.get('source') or '').strip()
+    if not re.fullmatch(r'(?:algorithm\.)?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?', source):
+        raise ValueError(f'Output {name} needs a source such as algorithm.spar.solid')
+    return source if source.startswith('algorithm.') else 'algorithm.' + source
 
 
 def normalize_edit(edit):
     """Accept the edit itself, or a tool-call wrapper around it."""
     if isinstance(edit, dict):
         for key in ('arguments', 'args', 'parameters', 'edit'):
-            if isinstance(edit.get(key), (dict, str)) and not edit.keys() & {'add_instances', 'set_lets', 'remove_instances'}:
+            if isinstance(edit.get(key), (dict, str)) and not edit.keys() & EDIT_PARAMETERS['properties'].keys():
                 edit = edit[key]
                 break
         if isinstance(edit, str):
@@ -238,26 +241,34 @@ def render_edit(root, index, context, edit):
     """Validate an edit against the class contracts and render it into the current source."""
     edit = normalize_edit(edit)
     source = context['source']
-    start, end = _algorithm_span(source)
-    body = source[start:end].rstrip('\n').split('\n')
-    existing = _instances(source[start:end])
+    remove_instances = edit.get('remove_instances') or []
+    if not isinstance(remove_instances, list):
+        raise ValueError('remove_instances must be a list of names')
+    newline = '\r\n' if '\r\n' in source else '\n'
+    blocks = {row['header']: row for row in sections(source)}
+    algorithm = blocks.get('algorithm')
+    if not algorithm:
+        raise ValueError('The current MT has no algorithm block to edit')
+    body = statements(algorithm['body'])
+    tail = algorithm['body'][sum(map(len, body)):]
+    existing = {_defines(mask(row)) for row in body if re.match(r'\s*module\b', mask(row))}
     removed = []
-    for name in edit.get('remove_instances') or []:
+    for name in remove_instances:
         _identifier(name, 'An instance to remove')
         if name not in existing:
             raise ValueError(f'There is no top-level instance named {name} to remove')
-        body = [line for line in body if not re.match(rf'\s*module\s+[\w.<>, ]+\s+{re.escape(name)}\s*;', line)
-                and not re.match(rf'\s*{re.escape(name)}\.\w+\s*=', line)]
+        body = [row for row in body if _defines(mask(row)) != name]
         removed.append(name)
-    taken = {name for name in (_defines(line) for line in body) if name}
+    taken = {name for name in (_defines(mask(row)) for row in body) if name}
     instances = edit.get('add_instances') or []
     lets = edit.get('set_lets') or []
     outputs = edit.get('add_outputs') or []
-    if not isinstance(instances, list) or not isinstance(lets, list) or not isinstance(outputs, list):
-        raise ValueError('add_instances, set_lets and add_outputs are lists')
-    if len(instances) > MAX_INSTANCES or len(lets) > MAX_LETS or len(outputs) > MAX_OUTPUTS:
+    output_sources = edit.get('set_output_sources') or []
+    if any(not isinstance(items, list) for items in (instances, lets, outputs, output_sources)):
+        raise ValueError('add_instances, set_lets, add_outputs and set_output_sources are lists')
+    if len(instances) > MAX_INSTANCES or len(lets) > MAX_LETS or len(outputs) + len(output_sources) > MAX_OUTPUTS:
         raise ValueError(f'At most {MAX_INSTANCES} instances, {MAX_LETS} lets and {MAX_OUTPUTS} outputs per edit')
-    if not (instances or lets or outputs or removed):
+    if not (instances or lets or outputs or removed or output_sources):
         raise ValueError('The edit changes nothing')
     for item in instances:
         if not isinstance(item, dict):
@@ -278,10 +289,9 @@ def render_edit(root, index, context, edit):
         missing = [port for port, row in ports.items() if row['required'] and port not in bindings]
         if missing:
             raise ValueError(f"{name} needs a binding for {', '.join(missing)}")
-        body.append('')
-        body.append(f"    module {contract['class']} {name};")
+        body.append(f"{newline}{newline}    module {contract['class']} {name};")
         for port, expression in bindings.items():
-            body.append(f"    {name}.{port} = {_expression(expression, f'{name}.{port}')};")
+            body.append(f"{newline}    {name}.{port} = {_expression(expression, f'{name}.{port}')};")
         taken.add(name)
     pending = []
     for let in lets:
@@ -289,8 +299,8 @@ def render_edit(root, index, context, edit):
             raise ValueError('Each let is an object with type, name and expression')
         name = _identifier(let.get('name'), 'A let name')
         expression = _expression(let.get('expression'), f'let {name}')
-        body = [line for line in body if not re.match(rf'\s*let\s+.+?\s+{re.escape(name)}\s*=', line)]
-        pending.append((name, f"    let {_type(let.get('type'))} {name} = {expression};", expression))
+        body = [row for row in body if not (re.match(r'\s*let\b', mask(row)) and _defines(mask(row)) == name)]
+        pending.append((name, f"{newline}    let {_type(let.get('type'))} {name} = {expression};", expression))
     # A let goes after the last line defining anything it reads.
     for _ in range(len(pending) + 1):
         for entry in list(pending):
@@ -298,30 +308,50 @@ def render_edit(root, index, context, edit):
             reads = set(re.findall(r'\b([A-Za-z_]\w*)\b', expression)) - {'inputs'}
             if any(other[0] in reads for other in pending if other is not entry):
                 continue
-            positions = [i for i, row in enumerate(body) if _defines(row) in reads]
+            positions = [i for i, row in enumerate(body) if _defines(mask(row)) in reads]
             at = max(positions) + 1 if positions else 0
             body.insert(at, line)
             pending.remove(entry)
     if pending:
         raise ValueError('The new lets read each other in a cycle')
-    text = source[:start] + '\n'.join(body) + '\n' + source[end:]
-    declared = set(re.findall(r'^\s*output\s+\S+\s+([A-Za-z_]\w*)\s+source', text, re.M))
+    changes = [(algorithm['open'] + 1, algorithm['end'] - 1, ''.join(body) + tail)]
+    if not (outputs or output_sources):
+        start, end, replacement = changes[0]
+        return source[:start] + replacement + source[end:], edit
+    signature = blocks.get('methodSignature')
+    if not signature:
+        raise ValueError('The current MT has no methodSignature block to edit')
+    declarations = statements(signature['body'])
+    signature_tail = signature['body'][sum(map(len, declarations)):]
+    declared = {}
+    for i, row in enumerate(declarations):
+        match = re.match(r'\s*(?:redeclare\s+)?output\s+.+?\s+(\w+)\s+source\s+([^;\s]+)', mask(row), re.S)
+        if match:
+            declared[match[1]] = (i, match.span(2))
+    for output in output_sources:
+        if not isinstance(output, dict):
+            raise ValueError('Each output source change is an object with name and source')
+        name = _identifier(output.get('name'), 'An output name')
+        if name not in declared:
+            raise ValueError(f'There is no local output named {name} with a source to change')
+        i, (start, end) = declared[name]
+        row = declarations[i]
+        source_ref = _output_source(output, name)
+        declarations[i] = row[:start] + source_ref + row[end:]
+        declared[name] = (i, (start, start + len(source_ref)))
     for output in outputs:
         if not isinstance(output, dict):
             raise ValueError('Each output is an object with type, name and source')
         name = _identifier(output.get('name'), 'An output name')
         if name in declared:
             raise ValueError(f'The output {name} already exists')
-        source_ref = str(output.get('source') or '').strip()
-        if not re.fullmatch(r'(?:algorithm\.)?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?', source_ref):
-            raise ValueError(f'Output {name} needs a source such as algorithm.spar.solid')
-        if not source_ref.startswith('algorithm.'):
-            source_ref = 'algorithm.' + source_ref
-        line = f"    output {_type(output.get('type'))} {name} source {source_ref};\n"
-        signature = text.index('methodSignature {')
-        close = text.index('\n  }\n', signature) + 1
-        text = text[:close] + line + text[close:]
-        declared.add(name)
+        source_ref = _output_source(output, name)
+        declarations.append(f"{newline}    output {_type(output.get('type'))} {name} source {source_ref};")
+        declared[name] = None
+    changes.append((signature['open'] + 1, signature['end'] - 1, ''.join(declarations) + signature_tail))
+    text = source
+    for start, end, replacement in sorted(changes, reverse=True):
+        text = text[:start] + replacement + text[end:]
     return text, edit
 
 
