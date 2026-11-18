@@ -18,7 +18,7 @@ from mt_duplicate_plan import preview_duplicate
 from mt_profile_replace_plan import preview_profile_replacement
 from mt_source_document import content_hash, read_source
 from studio_chat import ChatService, ModelConfig
-from studio_server import StudioHandler
+from studio_server import StudioHandler, create_project
 
 LIBRARY = Path(__file__).resolve().parents[1] / 'model_library'
 MODEL = 'User Library/old/DescriptorReview/RibFrameRectangles.mt'
@@ -79,6 +79,37 @@ class ChatTests(unittest.TestCase):
         self.assertEqual((matches['candidate_count'], matches['matched_line_count']), (5, 20))
         self.assertTrue(matches['candidates'][0]['output_map'][0]['consumers'])
         self.assertEqual(before, self.hashes())
+
+    def test_new_student_project_inspects_saved_and_unsaved_mt_without_model(self):
+        self.index.initialize()
+        create_project(self.root, 'StudentProject')
+        path = 'User Library/StudentProject/StudentWing.mt'
+        source = '''MT StudentWing {
+          descriptor { usage Template; }
+          methodSignature {
+            input Length span source configuration.span;
+            output Point tip source algorithm.tip.point;
+          }
+          configuration { parameter Length span default 3 m; }
+          algorithm {
+            module Geometry.Points.PointXYZ tip;
+            tip.x = inputs.span;
+            tip.y = 0 m;
+            tip.z = 0 m;
+          }
+        }'''
+        (self.root / path).write_text(source)
+        payload = {'project': 'StudentProject', 'source_path': path,
+                   'message': 'Inspect model.', 'action': 'inspect', 'model': ''}
+        saved = self.chat.send(payload)
+        self.assertEqual(saved['mode'], 'library_tools')
+        self.assertFalse(saved['context']['unsaved'])
+        self.assertEqual(saved['observations'][0]['result']['class_name'], 'StudentProject.StudentWing')
+        draft = source.replace('default 3 m', 'default 4 m')
+        edited = self.chat.send({**payload, 'source': draft})
+        self.assertTrue(edited['context']['unsaved'])
+        self.assertNotEqual(edited['context']['source_hash'], saved['context']['source_hash'])
+        self.assertEqual((self.root / path).read_text(), source)
 
     def test_draft_snapshot_and_persistent_scoped_history(self):
         saved = (self.root / MODEL).read_text()

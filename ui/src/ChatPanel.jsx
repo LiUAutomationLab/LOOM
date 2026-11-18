@@ -211,7 +211,8 @@ const LIBRARY_TOOLS = '__library_tools__';
 export default function ChatPanel({ visible, compact = false, sourcePath, classId, source, selectedSymbol, blocked, onShowObject,
   onSelectSymbol, onGeometrySelectionChange, geometryItems = [], reusePlan, onReusePlan, onReuseStep, onReuseApplied, onReuseUndone, onLocateReuse, onInsertDraft, onProfileFocus, saveReceipt }) {
   const fileProject = sourcePath.startsWith('User Library/') ? sourcePath.split('/')[1] : '';
-  const [status, setStatus] = useState(null), [project, setProject] = useState(fileProject);
+  const [status, setStatus] = useState(null), [selectedProject, setProject] = useState(fileProject);
+  const project = fileProject || selectedProject;
   const [context, setContext] = useState(null), [template, setTemplate] = useState('');
   const [turns, setTurns] = useState([]), [threads, setThreads] = useState([]), [threadId, setThreadId] = useState(null);
   const [text, setText] = useState(''), [pending, setPending] = useState(false), [loading, setLoading] = useState(false);
@@ -238,13 +239,15 @@ export default function ChatPanel({ visible, compact = false, sourcePath, classI
     : `mt-chat:${project}:${sourcePath}`;
   const enabled = enabledProjects.some(row => row.name === project);
   useEffect(() => {
+    const controller = new AbortController();
     const refresh = () => api('/api/chat/status').then(value => {
+      if (controller.signal.aborted) return;
       setStatus(value);
       if (!fileProject) setProject(current => current || value.projects.find(row => row.enabled)?.name || '');
-    }).catch(failure => setError(failure.message));
+    }).catch(failure => { if (!controller.signal.aborted) setError(failure.message); });
     refresh(); window.addEventListener('mt-library-changed', refresh);
-    return () => window.removeEventListener('mt-library-changed', refresh);
-  }, [fileProject]);
+    return () => { controller.abort(); window.removeEventListener('mt-library-changed', refresh); };
+  }, [fileProject, visible]);
   useEffect(() => {
     if (!visible || !status) return;
     const controller = new AbortController();
@@ -277,6 +280,7 @@ export default function ChatPanel({ visible, compact = false, sourcePath, classI
     setUndoReceipt(null);
     setRefreshAfterSave('');
     setTurns([]); setThreads([]); setThreadId(null);
+    setRestoring(false);
     scopeRef.current = storageKey;
     if (!project || !enabled) return;
     setRestoring(true);
@@ -300,11 +304,16 @@ export default function ChatPanel({ visible, compact = false, sourcePath, classI
     }
   }, [selectedSymbol, selectionActive, storageKey, geometryItems]);
   useEffect(() => {
-    if (!visible || !enabled || !status?.graph_available || blocked) return;
+    if (!visible || !enabled || !status?.graph_available || blocked) {
+      setLoading(false);
+      setContext(null);
+      return;
+    }
     const controller = new AbortController();
     setLoading(true); setContextError('');
     api('/api/chat/context', { method: 'POST', body: JSON.stringify(payload), signal: controller.signal })
-      .then(setContext).catch(failure => { if (failure.name !== 'AbortError') { setContext(null); setContextError(failure.message); } })
+      .then(value => { if (!controller.signal.aborted) setContext(value); })
+      .catch(failure => { if (!controller.signal.aborted) { setContext(null); setContextError(failure.message); } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [visible, project, sourcePath, source, selectedSymbol, template, enabled, status?.graph_available, blocked]);
@@ -318,14 +327,26 @@ export default function ChatPanel({ visible, compact = false, sourcePath, classI
   const activeModel = models.find(model => (model.id || model.name) === selectedModel);
   const modelReady = selectedModel === LIBRARY_TOOLS ||
     (!modelsLoading && activeModel && activeModel.tools !== false && activeModel.key_configured !== false);
-  const canSend = enabled && status?.graph_available && !blocked && !pending && !loading && !restoring && Boolean(context) && !contextError && modelReady;
+  const canInspect = enabled && status?.graph_available && !blocked && !pending && !loading && !restoring && Boolean(context) && !contextError;
+  const canSend = canInspect && modelReady;
+  const readinessMessage = !status ? 'Loading assistant settings…'
+    : !enabled ? 'This project is excluded from Assistant knowledge queries. New projects created in LOOM are included automatically.'
+    : !status.graph_available ? 'Install the chat dependencies to enable the Assistant.'
+    : blocked ? 'Waiting for the current MT edit to validate. Check the MT source error panel if validation fails.'
+    : contextError ? contextError
+    : loading ? 'Reading the current MT model…'
+    : restoring ? 'Restoring this model’s conversation…'
+    : !context ? 'Waiting for the current MT model.'
+    : !modelReady ? 'Local inspection is ready. Choose an available model or Library tools to send a chat message.'
+    : '';
   const send = async (message, action, preserveDraft = false) => {
-    if (!canSend || !message.trim()) return;
+    const inspect = action === 'inspect';
+    if (!(inspect ? canInspect : canSend) || !message.trim()) return;
     const requestScope = storageKey;
     setPending(true); setError(''); if (!preserveDraft) setText('');
     try {
       const value = await api('/api/chat/message', { method: 'POST', body: JSON.stringify({ ...payload, selected_symbols: selectedSymbols,
-        model: selectedModel === LIBRARY_TOOLS ? '' : selectedModel,
+        model: inspect || selectedModel === LIBRARY_TOOLS ? '' : selectedModel,
         thread_id: threadId, message, action, output_type: action === 'producers' ? outputType : undefined }) });
       if (scopeRef.current !== requestScope) return;
       setThreadId(value.thread_id); sessionStorage.setItem(storageKey, value.thread_id);
@@ -478,10 +499,11 @@ export default function ChatPanel({ visible, compact = false, sourcePath, classI
           <button className="button" disabled={planBusy || blocked || undoReceipt.content_hash !== context?.source_hash} onClick={undoReuse}><RotateCcw size={14} />Undo</button></div></div>}
       <div className="chat-composer">
         {planError && <p className="chat-error" role="alert">{planError}</p>}
-        <div className="chat-actions"><button className="button" disabled={!canSend} onClick={() => send('Inspect the active model and its connections.', 'inspect')}>Inspect model</button>
+        <div className="chat-actions"><button className="button" disabled={!canInspect} onClick={() => send('Inspect the active model and its connections.', 'inspect')}>Inspect model</button>
           <button className="button" disabled={!canSend} onClick={() => send(`Find methods producing ${outputType}.`, 'producers')}>Find methods</button>
           <button className="button" disabled={!canSend} onClick={() => send('Find where this group can replace similar constructions.', 'match')}>Find similar groups</button></div>
         {error && <p className="chat-error" role="alert">{error}</p>}
+        {readinessMessage && <p className={contextError || blocked || (status && !enabled) ? 'chat-error' : 'chat-hint'} role="status">{readinessMessage}</p>}
         <form onSubmit={event => { event.preventDefault(); send(text); }}><textarea aria-label="Chat message" placeholder="Ask about this MT model…" value={text} disabled={pending} onChange={event => setText(event.target.value)} maxLength={8000} onKeyDown={event => {
           if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(text); }
         }} /><button className="button primary" aria-label="Send message" disabled={!canSend || !text.trim()}><ArrowUp size={19} /></button></form>

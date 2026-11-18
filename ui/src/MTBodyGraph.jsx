@@ -181,6 +181,9 @@ export default function MTBodyGraph({ graph:rootGraph, onDraft, onDeleteReady, o
     finally { setBusy(false); }
   };
   const nodes = useMemo(() => graph.nodes.map(row => ({ id: row.id, type: 'body', selected:selection.nodes.some(node=>node.id===row.id), position: displayedPositions[row.id],
+    // React Flow replaces its internal node when controlled props change.
+    // Keep measured dimensions so dragging does not hide the node until resize.
+    measured: measurements[row.id],
     data: { ...row,compact:!implementation,modelPath:sourcePath,hasIncomingBundle:incomingBundles.has(row.id),hasOutgoingBundle:outgoingBundles.has(row.id),onInspect:()=>setInspected(row.id), locked:implementation || locked || busy || !onSourceEdit, onSource: () => row.source_file && row.source_file !== sourcePath ? onDefinition?.(row.source_file) : onSource(row.id), onEdit:() => openEditor(row), onBindings:() => editBindings(row), onDefinition, onParameterChange, onParameterEdit,
       portsOpen:remembered?.expandedPorts?.[row.id],
       onPortsToggle:open=>onDiagramChange?.({layoutScope,expandedPort:{id:row.id,open}}),
@@ -191,7 +194,7 @@ export default function MTBodyGraph({ graph:rootGraph, onDraft, onDeleteReady, o
         const name = formal?.source?.replace(/^configuration\./,'');
         return {...port, parameter: name && parameters.find(p => p.source_symbol === name && p.editable !== false && typeof p.default_value === 'number')};
       })
-    } })), [graph, displayedPositions, onSource, onSourceEdit, onDefinition, parameters, signature, locked, busy, onParameterChange,onParameterEdit,regionPath,source,sourcePath,implementation,incomingBundles,outgoingBundles,selection.nodes,remembered?.expandedPorts,onDiagramChange,layoutScope]);
+    } })), [graph, displayedPositions, measurements, onSource, onSourceEdit, onDefinition, parameters, signature, locked, busy, onParameterChange,onParameterEdit,regionPath,source,sourcePath,implementation,incomingBundles,outgoingBundles,selection.nodes,remembered?.expandedPorts,onDiagramChange,layoutScope]);
   const edges = useMemo(() => (implementation ? detailedConnections.map(row => ({ id:row.id,source:row.source,
     selected:selection.edges.some(edge=>edge.id===row.id),data:{connections:row.connections,scripted:row.scripted},
     target:row.target,sourceHandle:'out:'+row.source_port,

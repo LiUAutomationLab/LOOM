@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.3.0-experiment.2] — 2026-11-18
+
+- Keep nodes visible while dragging in both Holistic and Implementation views,
+  preserving their measured dimensions and the current viewport.
+- Run Inspect model through local library tools independently of the selected
+  LLM. Refresh Assistant readiness when reopening chat or switching projects.
+- Show loading, validation, and project-access blockers beside the chat actions,
+  including in detached windows, and recover when valid MT context is available.
+- Reuse loaded application styles in detached windows so they can finish opening
+  without waiting for a cloned stylesheet link.
+- Add regression checks for new saved and unsaved MTs, offline inspection,
+  detached chat recovery, and dragging nodes in both views.
+
 ## [0.3.0-experiment.1] — 2026-11-17
 
 - Add Gemini, Groq, and OpenAI model settings beside the Assistant's new

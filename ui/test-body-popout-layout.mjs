@@ -4,6 +4,17 @@ import {preparePopoutStyles} from './src/popoutStyles.js';
 import {rememberBodyDiagram,bodyDiagramPositions} from './src/bodyDiagramState.js';
 import {bodyNodePositions,layoutBodyInstances} from './src/mtInstanceGraph.js';
 
+test('loaded application CSS is copied without waiting for a cloned link request',async()=>{
+  const appended=[],frames=[];
+  const source={querySelectorAll:()=>[{tagName:'LINK',sheet:{cssRules:[{cssText:'.mt-chat { display: grid; }'}]},
+    cloneNode(){throw new Error('Loaded CSS must not be fetched again');}}]};
+  const destination={createElement:()=>({}),head:{appendChild:style=>appended.push(style)}};
+  const ready=preparePopoutStyles(source,destination,{closed:false,requestAnimationFrame:callback=>frames.push(callback)});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(appended[0].textContent,'.mt-chat { display: grid; }');
+  frames.shift()();frames.shift()();await ready;
+});
+
 test('popout graph mounting waits for destination CSS and its layout frames',async()=>{
   const events=new Map(),frames=[],appended=[];
   const link={tagName:'LINK',href:'http://localhost/assets/app.css',cloneNode:()=>({
