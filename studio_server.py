@@ -21,6 +21,7 @@ from mt_descriptor import DescriptorError, parse_descriptor, qualified_name
 from mt_composite_recipe import instantiate_composite
 from mt_source_document import CLASS_HEADER, content_hash, mask, read_source, require_local_frame
 from mt_identity import (PROJECT_METADATA, available_name, class_details, display_name, new_id, project_details,
+                         available_namespace, canonical_library_path, project_directory_name,
                          project_storage_key, with_class_details, write_project_details)
 from studio_library import library_folders, library_inventory, library_project, library_projects, library_source, project_entries, source_path
 from studio_library_workspace import evaluate_library_workspace
@@ -72,13 +73,15 @@ def create_project(root: Path, name: str) -> dict:
     root = root.resolve()
     knowledge_index(root).initialize()
     with SOURCE_LOCK:
-        key = available_name(root / 'User Library', project_storage_key(label))
+        namespace = available_namespace(root, label)
+        project_id = new_id()
+        key = project_directory_name(namespace, project_id)
         folder = project_folder(root, key, existing=False)
         folder.parent.mkdir(parents=True, exist_ok=True)
         folder.mkdir()
         try:
             (folder / 'library').mkdir()
-            write_project_details(folder, new_id(), label)
+            write_project_details(folder, project_id, label, namespace=namespace, path_aliases=[namespace])
             knowledge_index(root).register_project(key)
         except Exception:
             remove_empty_project(folder)
@@ -133,6 +136,8 @@ def import_cpacs(root: Path, payload: dict) -> dict:
 def create_file(root: Path, relative: str, source: str, *, create_project: bool = False, allow_duplicate: bool = False) -> dict:
     knowledge_index(root).initialize()
     root = root.resolve()
+    if not create_project:
+        relative = canonical_library_path(root, relative)
     requested = Path(relative)
     path = (root / requested).resolve()
     if (not relative or requested.is_absolute() or requested.drive or '..' in requested.parts
@@ -157,8 +162,12 @@ def create_file(root: Path, relative: str, source: str, *, create_project: bool 
     label = class_details(source, '', '', path.stem)['display_name']
     with SOURCE_LOCK:
         project_key = parts[1] if parts[0] == 'User Library' else None
-        if create_project and allow_duplicate:
-            project_key = available_name(root / 'User Library', project_key)
+        if create_project:
+            namespace = available_namespace(root, project_key)
+            if not allow_duplicate and namespace != project_storage_key(project_key):
+                raise ValueError('That project namespace already exists')
+            project_id = new_id()
+            project_key = project_directory_name(namespace, project_id)
             path = root / 'User Library' / project_key / path.name
         folder = project_folder(root, project_key, existing=not create_project) if project_key else None
         if folder and not path.is_relative_to(folder):
@@ -181,7 +190,7 @@ def create_file(root: Path, relative: str, source: str, *, create_project: bool 
         try:
             if create_project:
                 (folder / 'library').mkdir()
-                write_project_details(folder, new_id(), parts[1])
+                write_project_details(folder, project_id, parts[1], namespace=namespace, path_aliases=[namespace])
             else:
                 path.parent.mkdir(parents=True, exist_ok=True)
             with path.open('x', encoding='utf-8', newline='') as handle:
@@ -661,6 +670,10 @@ def main():
     args = parser.parse_args()
     StudioHandler.library_root = args.library_root.resolve()
     StudioHandler.static_root = args.static.resolve()
+    from mt_project_storage import migrate_projects
+    migration = migrate_projects(StudioHandler.library_root)
+    if migration['moved']:
+        print(f"Migrated {len(migration['moved'])} project folders; backup: {migration['backup']}", flush=True)
     knowledge_index(StudioHandler.library_root).sync()
     print(f'LOOM running at http://{args.host}:{args.port}', flush=True)
     StudioHTTPServer((args.host, args.port), StudioHandler).serve_forever()

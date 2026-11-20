@@ -77,12 +77,14 @@ def keyed_rows(expression, key):
     return rows
 
 
-def instance_configuration(method, parameters, wireframe, views):
+def instance_configuration(method, parameters, wireframe, views, field_controls=()):
     from studio_parameter_controls import any_refs
 
     ports = {port['name']: port['type'] for port in method['method_signature'].get('outputs', [])}
     outputs = wireframe.get('port_results', {}).get('make_output', {})
     controls = {row['id']: row for row in parameters}
+    for control in field_controls:
+        controls[control['name']]={**controls.get(control['name'],{}),**control}
     loops = {}
     slots = {}
     for slot, loop, path in replaceable_loops(method.get('mt_body', [])):
@@ -142,9 +144,12 @@ def instance_configuration(method, parameters, wireframe, views):
             target = None
             if row_spec and target_rows is not None:
                 values = target_rows.get(name, (None, row_spec['defaults']))[1]
+                parameter_fields={f['name']:f for f in controls.get(row_spec['parameter'],{}).get('fields',[])}
                 target = {'fields': [
                     {'name': key, 'expression': expression_source(values[key]), 'type': target_schema[key],
-                     'editable': not any_refs(values[key])}
+                     'choices':parameter_fields.get(key,{}).get('choices'),
+                     'editable': not any_refs(values[key]) or (target_schema[key].startswith(('Method<','List<Method<'))
+                         and expression_source(values[key]) in [c['value'] for c in parameter_fields.get(key,{}).get('choices',[])])}
                     for key in row_spec['defaults'] if key in values
                 ]}
             instances.append({'name': name, 'parent': item.get('parent'), 'geometry_id': geometry.get(name),
@@ -225,7 +230,9 @@ def edit_instance(root, payload):
         if not any(control['name'] == field and control['editable'] for control in instance['target']['fields']):
             raise ValueError('This instance value is driven by MT source')
         expression = payload['expression'].strip()
-        if any_refs(parse_expression(expression)):
+        control=next(control for control in instance['target']['fields'] if control['name']==field)
+        choices=[c['value'] for c in control.get('choices') or []]
+        if any_refs(parse_expression(expression)) and expression not in choices:
             raise ValueError('Use a literal value in the instance inspector')
         if index is None:
             fields = [f'{k}: {expression if k == field else expression_source(node)}'
@@ -233,7 +240,7 @@ def edit_instance(root, payload):
             row = '{' + key + ': ' + json.dumps(name) + ', ' + ', '.join(fields) + '}'
             changed = replace_value_path(default, [], row, 'append')
         else:
-            changed = replace_value_path(default, [index, field], expression)
+            changed = replace_value_path(default, [index, field], expression,reference_values=choices)
     else:
         raise ValueError('Unknown instance edit')
     return edit_configuration(root, {'source_path': relative, 'source': source,

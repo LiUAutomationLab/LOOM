@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, Code2, ExternalLink, FileInput, FilePlus2, FolderPlus, Network, PanelTopClose, SlidersHorizontal, Trash2, Wrench, X } from 'lucide-react';
 import LibraryPanel from './LibraryPanel.jsx';
+import { canonicalSourcePath } from './libraryTree.js';
 import LibraryWorkspace from './LibraryWorkspace.jsx';
 import VersionBadge from './VersionBadge.jsx';
 import ReleaseHistory from './ReleaseHistory.jsx';
@@ -54,6 +55,7 @@ export default function App() {
     const refresh = () => api('/api/library').then(data => {
       setProjects(data.project_entries || []);
       setEntries(data.entries || []);
+      setSourcePath(current=>canonicalSourcePath(current,data.project_entries||[]));
     }).catch(error => setProblems([error.message]));
     refresh(); window.addEventListener('mt-library-changed', refresh);
     return () => window.removeEventListener('mt-library-changed', refresh);
@@ -100,6 +102,7 @@ export default function App() {
     if (rightPanel === panel) setRightPanel(panel === 'inspector' ? 'product' : 'inspector');
   };
   const open = (path, mode = tab) => {
+    path=canonicalSourcePath(path,projects);
     if (path !== sourcePath && dirtyRef.current && !window.confirm('Discard unsaved MT changes?')) return;
     if (path !== sourcePath) dirtyRef.current = false;
     setSourcePath(path); changeTab(mode); setNotice(''); setProblems([]);

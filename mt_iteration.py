@@ -25,14 +25,16 @@ def field_of(kind, name):
 
 
 def accepts(actual, expected):
-    from mt_compute import SCHEMAS
+    from mt_compute import SCHEMAS, OPTIONAL_FIELDS
     if isinstance(expected, str) and expected.startswith('List<'):
         try: element = element_of(actual)
         except DescriptorError: return False
         return element == 'Unknown' or accepts(element, expected[5:-1])
     if isinstance(actual, dict):
         schema = SCHEMAS.get(expected, {})
-        return bool(schema) and all(key in actual and accepts(actual[key], kind) for key, kind in schema.items())
+        optional = OPTIONAL_FIELDS.get(expected, set())
+        return bool(schema) and all((key in optional and key not in actual) or
+                                    key in actual and accepts(actual[key], kind) for key, kind in schema.items())
     return isinstance(actual, str) and (compatible(actual, expected) or
         expected != 'Integer' and dimension(actual) is not None and dimension(actual) == dimension(expected))
 

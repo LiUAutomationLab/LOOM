@@ -4,6 +4,14 @@ import * as THREE from 'three';
 import {reconcileMeshes,sameSegments,updatePositions} from './src/sceneGeometry.js';
 
 const face=(id,z=0)=>({id,closed:false,vertices:[[0,0,z],[1,0,z],[0,1,z]],triangles:[[0,1,2]]});
+test('display colour changes reuse native geometry and GPU buffers',()=>{
+  const scene=new THREE.Scene(),meshes=new Map(),row=face('a');
+  reconcileMeshes(scene,meshes,[{...row,displayColor:'#d55e00'}]);
+  const mesh=meshes.get('a'),positions=mesh.geometry.attributes.position;
+  assert.equal(mesh.material.color.getHexString(),'d55e00');
+  assert.equal(reconcileMeshes(scene,meshes,[{...row,displayColor:'#2878b5'}]).reused,1);
+  assert.equal(mesh.geometry.attributes.position,positions);assert.equal(mesh.material.color.getHexString(),'2878b5');
+});
 test('unchanged native objects keep GPU geometry, materials and buffers across reevaluation',()=>{
   const scene=new THREE.Scene(),meshes=new Map();
   assert.equal(reconcileMeshes(scene,meshes,[face('a'),face('b')]).created,2);

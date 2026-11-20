@@ -1,0 +1,8 @@
+{
+  "project_id": "FuselageConfigurator",
+  "display_name": "FuselageConfigurator",
+  "namespace": "FuselageConfigurator",
+  "path_aliases": [
+    "FuselageConfigurator"
+  ]
+}

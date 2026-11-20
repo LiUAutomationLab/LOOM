@@ -178,7 +178,11 @@ def evaluate_point_line_recipe(
     baseline.update({item["id"]: item for item in geometry.get("geometry_objects", []) if item.get("type") == "Point"})
     objects = {item["id"]: item for item in recipe.get("objects", [])}
     methods = {item["id"]: item for item in recipe.get("methods", [])}
-    catalog_methods = {item["id"]: item for item in catalog.get("methods", [])}
+    from mt_catalog_identity import method_index
+    catalog_methods = method_index(catalog)
+    for instance in recipe.get("methods", []):
+        if instance.get("method_id") in catalog_methods.ambiguous:
+            raise EvaluationError("Ambiguous legacy method ID: " + instance["method_id"])
     bindings = {(item["method_instance_id"], item["value_port"]): item
                 for item in recipe.get("value_bindings", [])}
     resolved: dict[str, list[float]] = {}

@@ -6,9 +6,23 @@ ELEMENTS = set(SCALARS) | {'Boolean', 'String', 'Item', 'Result', 'Station', 'Pr
     'GeometryCollection', 'SolidCollection', 'Solid', 'ClosedProfile', 'SplineCurve', 'Line3D', 'Line2D',
     'Circle', 'Arc', 'Axis', 'Point3D', 'Direction3D', 'Direction', 'PlaneSelection',
     'PlanarFrame', 'WingInstance', 'WingRibTarget', 'WingOverride', 'WingRibOverride', 'WingSettings', 'WingRibSettings'}
+from mt_robot_records import ROBOT_SCHEMAS
+ELEMENTS.update(ROBOT_SCHEMAS)
 
 # The trusted implementation's type contract is checked against each MT declaration.
 NATIVE_CONTRACTS = {
+    'interpolatingSpline': ({'points':'List<Point>'},{'spline':'SplineCurve'}),
+    'curvePoint': ({'curve':'SplineCurve','parameter':'Real'},{'point':'Point'}),
+    'transformSpline': ({'curve':'SplineCurve','factors':'List<Real>','origin':'Point'},{'spline':'SplineCurve'}),
+    'trimSpline': ({'curve':'SplineCurve','start':'Real','end':'Real'},{'spline':'SplineCurve'}),
+    'nativeSectionLoft': ({'sections':'List<List<SplineCurve>>','reversed':'List<Boolean>','maxDegree':'Integer','tolerance':'Length'},{'solid':'Solid'}),
+    'placeSolidInFrame': ({'solid':'Solid','origin':'Point','axes':'List<List<Real>>'},{'solid':'Solid'}),
+    'scaleSolid': ({'solid': 'Solid', 'factors': 'List<Real>'}, {'solid': 'Solid'}),
+    'bezierCurve': ({'controlPoints': 'List<Point>'}, {'spline': 'SplineCurve'}),
+    'bezierSurface': ({'controlPoints': 'List<List<Point>>'}, {'surface': 'Surface'}),
+    'sweepSection': ({'path': 'List<SplineCurve>', 'section': 'List<Point>'}, {'solid': 'Solid'}),
+    'booleanUnion': ({'target': 'Solid', 'tool': 'Solid'}, {'solid': 'Solid'}),
+    'booleanIntersection': ({'target': 'Solid', 'tool': 'Solid'}, {'solid': 'Solid'}),
     'booleanDifference': ({'target': 'Solid', 'tool': 'Solid'}, {'solid': 'Solid'}),
     'clipSolidByPlane': ({'solid':'Solid','plane':'Plane','keepPositive':'Boolean'},{'result':'Solid'}),
     'closedSurfaceSolid': ({'surfaces':'List<Surface>','sewingTolerance':'Length'},{'solid':'Solid'}),

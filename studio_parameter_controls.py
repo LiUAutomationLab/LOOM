@@ -30,7 +30,8 @@ def value_control(kind, expression, domain=None):
         records=expression['items'] if expression['kind']=='list' else [expression]
         if all(row['kind']=='record' for row in records):
             control['rows']=[{k:expression_source(v) for k,v in row['fields'].items()} for row in records]
-            control['driven_fields']=[[k for k,v in row['fields'].items() if any_refs(v)] for row in records]
+            control['driven_fields']=[[k for k,v in row['fields'].items() if any_refs(v)
+                and not (SCHEMAS[element].get(k,'').startswith('Method<') and v['kind']=='ref')] for row in records]
         else:control['editor']='expression'
     return control
 
@@ -46,7 +47,7 @@ class SpannedParser(Parser):
         return result
 
 
-def replace_value_path(source,path,text,action=None):
+def replace_value_path(source,path,text,action=None,*,reference_values=()):
     """Patch a literal field/row while preserving unrelated units and comments."""
     parser=SpannedParser(source); root=parser.expression()
     if parser.peek():raise ValueError('Expected one structured expression')
@@ -56,7 +57,8 @@ def replace_value_path(source,path,text,action=None):
         elif isinstance(key,str) and node['kind']=='record' and key in node['fields']:node=node['fields'][key]
         else:raise ValueError('Structured field no longer exists in the authored literal')
     if not action:
-        if any_refs(node):raise ValueError('This field is driven by an expression; edit its upstream source or the advanced MT expression')
+        if any_refs(node) and expression_source(node) not in reference_values:
+            raise ValueError('This field is driven by an expression; edit its upstream source or the advanced MT expression')
         check=Parser(text);check.expression()
         if check.peek():raise ValueError('Expected one field expression')
         start,end=parser.spans[id(node)]

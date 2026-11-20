@@ -14,12 +14,15 @@ export function previewOutputGroups(wire={}) {
     groups.get(key).visible ||= visible(row);
   }
   const instances=new Set([...groups.values()].map(g=>g.instanceId));
-  return [...groups.values()].map(g=>({...g,count:g.ids.size,label:instances.size>1?`${g.instanceId}.${g.port}`:g.port}));
+  const palette=['#2878b5','#d55e00','#009e73','#cc79a7','#8c6bb1','#a6761d','#17a2b8','#e69f00','#587b20','#d64c65','#5969a8','#427c70'];
+  const colors=new Map([...groups.values()].sort((a,b)=>a.port.localeCompare(b.port)||a.key.localeCompare(b.key)).map((g,i)=>[g.key,palette[i%palette.length]]));
+  return [...groups.values()].map(g=>({...g,count:g.ids.size,color:colors.get(g.key),label:instances.size>1?`${g.instanceId}.${g.port}`:g.port}));
 }
 
-export function filterPreviewOutputs(renderData,wire={},hidden=new Set()) {
+export function filterPreviewOutputs(renderData,wire={},hidden=new Set(),isolated=null) {
   const hiddenIds=new Set(previewOutputGroups(wire).filter(g=>hidden.has(g.key)).flatMap(g=>[...g.ids]));
   for(const kind of ['points','edges','curves','meshes']) for(const row of wire[kind] || [])if(!visible(row))hiddenIds.add(row.id);
+  if(isolated)for(const kind of ['points','edges','curves','meshes'])for(const row of wire[kind]||[])if(previewOutputKey(row)!==isolated)hiddenIds.add(row.id);
   return {...renderData,points:new Map([...renderData.points].filter(([id])=>!hiddenIds.has(id))),
     // Segment coordinates have already been resolved. Hiding a point's output
     // must not remove another output's connected line (e.g. frame rails).

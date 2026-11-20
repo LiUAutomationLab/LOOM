@@ -260,6 +260,8 @@ class ChatService:
         if not isinstance(project, str) or not isinstance(path, str):
             raise ValueError('Choose an enabled project and an MT file for chat')
         scope = self.index.require_project(project)
+        from studio_library import source_path
+        path = source_path(self.root, path).relative_to(self.root).as_posix()
         if path not in self.index.allowed_paths(scope['project_id']):
             raise ValueError('Chat source is outside the active project and Standard Library')
         return scope, path

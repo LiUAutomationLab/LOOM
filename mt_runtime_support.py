@@ -7,6 +7,18 @@ PARTIAL = {'createSpline', 'createClosedProfile', 'circleProfile'}
 # Intrinsic argument routing is fixed by the selected primitive contract. Extra
 # modelling expressions belong on module inputs, not in an ignored backend block.
 INTRINSIC_ARGUMENTS = {
+    'interpolatingSpline': {'points':'inputs.points'},
+    'curvePoint': {k:'inputs.'+k for k in ['curve','parameter']},
+    'transformSpline': {k:'inputs.'+k for k in ['curve','factors','origin']},
+    'trimSpline': {k:'inputs.'+k for k in ['curve','start','end']},
+    'nativeSectionLoft': {k:'inputs.'+k for k in ['sections','reversed','maxDegree','tolerance']},
+    'placeSolidInFrame': {k:'inputs.'+k for k in ['solid','origin','axes']},
+    'scaleSolid': {'solid': 'inputs.solid', 'factors': 'inputs.factors'},
+    'bezierCurve': {'controlPoints': 'inputs.controlPoints'},
+    'bezierSurface': {'controlPoints': 'inputs.controlPoints'},
+    'sweepSection': {'path': 'inputs.path', 'section': 'inputs.section'},
+    'booleanUnion': {'target': 'inputs.target', 'tool': 'inputs.tool'},
+    'booleanIntersection': {'target': 'inputs.target', 'tool': 'inputs.tool'},
     'booleanDifference': {'target': 'inputs.target', 'tool': 'inputs.tool'},
     'clipSolidByPlane': {name:'inputs.'+name for name in ['solid','plane','keepPositive']},
     'closedSurfaceSolid': {name:'inputs.'+name for name in ['surfaces','sewingTolerance']},
@@ -66,6 +78,10 @@ def validate_intrinsic_arguments(operation, arguments, signature):
 
 
 def runtime_support(operation):
+    if operation in {'interpolatingSpline','curvePoint','transformSpline','trimSpline','nativeSectionLoft','placeSolidInFrame'}:
+        return {'status':'backend_required','detail':'Native curve/loft/rigid-frame operation over explicitly supplied MT geometry; no aircraft-specific laws'}
+    if operation in {'bezierCurve', 'bezierSurface', 'sweepSection', 'booleanUnion', 'booleanIntersection', 'scaleSolid'}:
+        return {'status': 'backend_required', 'detail': 'Open CASCADE construction from explicitly supplied control points, path/profile or native solids; no class-specific modelling rules'}
     if operation == 'booleanDifference':
         return {'status': 'backend_required', 'detail': 'Open CASCADE solid subtraction with one valid closed solid result'}
     if operation == 'clipSolidByPlane':

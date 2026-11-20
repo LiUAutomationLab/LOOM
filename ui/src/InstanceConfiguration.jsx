@@ -92,11 +92,15 @@ export default function InstanceConfiguration({instances, loops, selected, onSel
         </div>;
       })}
       {instance.target?.fields.map(field => {
-        const label = {count: 'Rib count', thickness: 'Default rib thickness'}[field.name] || field.name;
+        const label = {count: 'Rib count', thickness: 'Default rib thickness'}[field.name] || field.name[0].toUpperCase()+field.name.slice(1);
         return <div className="instance-field" key={field.name}>
           <strong>{label}</strong>
-          <EditValue key={field.expression} label={instance.name + ' ' + label} initial={field.expression}
+          {field.choices ? <select aria-label={instance.name+' '+label} value={field.expression}
+            disabled={locked||!field.editable} onChange={event=>apply(instance,'target',field.name,event.target.value)}>
+            {field.choices.map(choice=><option key={choice.value} value={choice.value}>{choice.label}</option>)}
+          </select> : <EditValue key={field.expression} label={instance.name + ' ' + label} initial={field.expression}
             locked={locked || !field.editable} onApply={value => apply(instance, 'target', field.name, value)}/>
+          }
         </div>;
       })}
       {instance.fields.filter(field => !field.editable).map(field => {

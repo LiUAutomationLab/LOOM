@@ -1,0 +1,8 @@
+{
+  "project_id": "PylonConfigurator",
+  "display_name": "PylonConfigurator",
+  "namespace": "PylonConfigurator",
+  "path_aliases": [
+    "PylonConfigurator"
+  ]
+}

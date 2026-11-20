@@ -128,7 +128,9 @@ def _extrusion_cached(coordinates, vector):
             triangles.append([offset+a-1,offset+b-1,offset+c-1])
         face_count+=1;explorer.Next()
     if not triangles or len(vertices)>200000: raise ValueError('Extrusion tessellation is empty or exceeds preview limit')
-    return {'backend':'Open CASCADE / cadquery-ocp '+version('cadquery-ocp'),
+    from geometry_closed_surfaces import face_brep
+    return {'native_brep': face_brep(shape),
+            'backend':'Open CASCADE / cadquery-ocp '+version('cadquery-ocp'),
             'status':'valid','valid':True,'closed':True,'kind':'closed solid',
             'bounds':list(box.Get()),'area':area.Mass(),'volume':volume.Mass(),
             'face_count':face_count,'vertices':vertices,'triangles':triangles}

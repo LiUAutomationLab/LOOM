@@ -1,0 +1,8 @@
+{
+  "project_id": "GrasshopperBenchmarks",
+  "display_name": "GrasshopperBenchmarks",
+  "namespace": "GrasshopperBenchmarks",
+  "path_aliases": [
+    "GrasshopperBenchmarks"
+  ]
+}

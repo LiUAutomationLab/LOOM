@@ -14,6 +14,7 @@ from mt_compute import ComputeRuntime,wrap,plain
 from studio_source_editing import authored_workspace,save_source
 from studio_configuration import edit_configuration
 from studio_body_editing import edit_module
+from studio_library import source_path
 
 ROOT=Path(__file__).resolve().parents[1]
 LIBRARY=ROOT/'model_library'
@@ -21,7 +22,7 @@ MAP='Standard Library/Collections/Loop.mt'
 WRAPPER='Standard Library/Collections/Loops/LoopStationsToProfiles.mt'
 ADAPTER='Standard Library/Geometry/05Profiles/StationToProfile.mt'
 SECTION='Standard Library/Geometry/05Profiles/CircularSection.mt'
-EXAMPLE='User Library/GrasshopperBenchmarks/StationProfileMapExample.mt'
+EXAMPLE=source_path(LIBRARY,'User Library/GrasshopperBenchmarks/StationProfileMapExample.mt').relative_to(LIBRARY).as_posix()
 B1='User Library/GrasshopperBenchmarks/B1VariableThicknessPipe.mt'
 NORMAL='Geometry.Profiles.StationToProfile'
 WIDE='GrasshopperBenchmarks.library.StationToProfileWide'

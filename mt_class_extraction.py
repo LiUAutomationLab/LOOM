@@ -58,7 +58,8 @@ def extract_class(root: Path, payload: dict, catalog: dict) -> dict:
         raise ValueError('Select the containing reusable instance when extracting its internals')
     from mt_port_types import is_value_type
     from mt_method_ports import public_outputs
-    definitions = {row['id']: row for row in catalog['methods']}
+    from mt_catalog_identity import method_index
+    definitions = method_index(catalog)
     if any(methods[key].get('value_port_bindings') or any(is_value_type(port['type'])
             for port in public_outputs(definitions[methods[key]['method_id']]['method_signature'])) for key in selected_methods):
         raise ValueError('Class extraction of typed scalar/list graphs is not supported yet. Author an MT class with explicit typed inputs and output mappings.')

@@ -10,7 +10,7 @@ import TypedConfiguration from './TypedConfiguration.jsx';
 import { InspectorConfigurationTabs } from './InstanceConfiguration.jsx';
 import { sourceItemSummary } from './collectionShape.js';
 import { reconcileMeshes,sameSegments,updatePositions,scenePoint } from './sceneGeometry.js';
-import { previewOutputGroups,filterPreviewOutputs,sourcePreviewPayload,acceptedSourcePreview } from './previewOutputs.js';
+import { previewOutputGroups,previewOutputKey,filterPreviewOutputs,sourcePreviewPayload,acceptedSourcePreview } from './previewOutputs.js';
 function coordinateValue(value) {
   if (Array.isArray(value) && value.length >= 3) {
     return [Number(value[0]) || 0, Number(value[1]) || 0, Number(value[2]) || 0];
@@ -121,6 +121,7 @@ function boundsForSegments(segments) {
 const PLAN_COLORS = { keep: 0x2878aa, add: 0x138e85, change: 0xb87920, remove: 0xc44363, verify: 0x2878aa };
 function ThreeScene({
   renderData,
+  fitToken=0,
   selectionInfo = {},
   selectedObjectId,
   selectedObjectIds = [],
@@ -271,7 +272,7 @@ function ThreeScene({
       planTubes.forEach((tube, index) => { tube.visible = planLineIds.has(segments[index].id); });
       surfaceMeshes.forEach(mesh => {
         const id = mesh.userData.objectId;
-        mesh.material.color.setHex(groups[1].ids.has(id) ? 0x2878aa : groups[0].ids.has(id) ? 0xb87920 : 0x60a99c);
+        mesh.material.color.set(groups[1].ids.has(id) ? '#2878aa' : groups[0].ids.has(id) ? '#b87920' : mesh.userData.displayColor || '#60a99c');
       });
       markers.forEach((marker, id) => {
         marker.material = groups[3].ids.has(id) ? planMaterial : groups[2].ids.has(id) ? reviewMaterial : groups[1].ids.has(id) ? selectedMaterial : groups[0].ids.has(id) ? hoverMaterial : pointMaterial;
@@ -451,6 +452,7 @@ function ThreeScene({
     };
   }, []);
   useEffect(()=>{updateScene.current?.(renderData);},[renderData]);
+  useEffect(()=>{if(fitToken)fit.current?.();},[fitToken]);
   return <div className="three-scene-shell" data-selected-output-port={selectionInfo[selectedObjectId]?.outputPort || ''} data-producing-method-id={selectionInfo[selectedObjectId]?.methodInstanceId || ''}>
       <div className="three-scene" ref={containerRef} data-point-count={renderData.points.size} data-curve-count={new Set(renderData.segments.filter(row=>row.basis==='Curve preview').map(row=>row.id)).size} data-mesh-count={(renderData.meshes || []).length} data-triangle-count={(renderData.meshes || []).reduce((count, mesh) => count + mesh.triangles.length, 0)} data-selected-object-id={selectedObjectId || ''} data-selected-object-ids={selectedObjectIds.join(',')} data-review-object-ids={reviewSelectedObjectIds.join(',')} data-selected-instance-id={selectionInfo[selectedObjectId]?.hoverInstanceId || selectedObjectId || ''} data-plan-step={planFocus?.id || ''} data-plan-geometry-ids={planFocus?.geometry_ids?.join(',') || ''} data-plan-line-count={renderData.segments.filter(segment => planFocus?.geometry_ids?.includes(segment.id)).length} />
       <button type="button" className="three-fit-view" aria-label="Fit geometry in view" onClick={()=>fit.current?.()}><Box size={15}/>Fit view</button>
@@ -515,6 +517,9 @@ export default function ThreeWireframe({
   const [groupError, setGroupError] = useState('');
   const [groupBusy, setGroupBusy] = useState(false);
   const [hiddenOutputs,setHiddenOutputs]=useState(new Set());
+  const [isolatedOutput,setIsolatedOutput]=useState(null);
+  const [colorOutputs,setColorOutputs]=useState(true);
+  const [inspectionFit,setInspectionFit]=useState(0);
   useEffect(()=>setHiddenOutputs(new Set()),[libraryPreviewPath]);
   const selectedIdsRef = useRef([]);
   const previousWireframe=useRef(null);
@@ -586,7 +591,12 @@ export default function ThreeWireframe({
     wireframe: evaluated?.wireframe
   }), [evaluated]);
   const outputGroups=useMemo(()=>previewOutputGroups(evaluated?.wireframe),[evaluated]);
-  const renderData=useMemo(()=>filterPreviewOutputs(completeRenderData,evaluated?.wireframe,hiddenOutputs),[completeRenderData,evaluated,hiddenOutputs]);
+  useEffect(()=>{if(isolatedOutput&&!outputGroups.some(g=>g.key===isolatedOutput))setIsolatedOutput(null);},[outputGroups,isolatedOutput]);
+  const renderData=useMemo(()=>{
+    const filtered=filterPreviewOutputs(completeRenderData,evaluated?.wireframe,hiddenOutputs,isolatedOutput);
+    const colors=new Map(outputGroups.map(g=>[g.key,g.color]));
+    return {...filtered,meshes:filtered.meshes.map(row=>({...row,displayColor:colorOutputs?colors.get(previewOutputKey(row)):null}))};
+  },[completeRenderData,evaluated,hiddenOutputs,isolatedOutput,colorOutputs,outputGroups]);
   const basis = evaluated?.basis || (loadingRecipe ? 'Evaluating' : 'No line geometry');
   const selectionInfo = useMemo(() => geometrySelection({ ...geometry, wireframe: evaluated?.wireframe }, preview, catalog), [geometry, preview, catalog, evaluated]);
   const selectInScene = (hit, additive = false) => {
@@ -601,6 +611,7 @@ export default function ThreeWireframe({
   };
   const clearSelection = () => selectInScene(null, false);
   const toggleOutput=async (group,visible)=>{
+    if(!visible&&isolatedOutput===group.key)setIsolatedOutput(null);
     if(onVisibilityEdit){
       try {await onVisibilityEdit(group,visible);setMessage('Visibility applied to MT draft. Save the MT file to persist it.');}
       catch(error){setMessage(error.message);return;}
@@ -683,7 +694,7 @@ export default function ThreeWireframe({
       </div>
       <div className="three-layout">
         <div className="three-viewport">
-          {renderData.points.size || renderData.segments.length || renderData.meshes?.length ? <ThreeScene key={libraryPreviewPath || designId} renderData={renderData} selectionInfo={selectionInfo} selectedObjectId={selectedObjectId} selectedObjectIds={selectedObjectIds} reviewSelectedObjectIds={reviewSelectedObjectIds} planFocus={planFocus} onObjectSelect={selectInScene} onContextMenu={setContextMenu} /> : <div className="three-empty">
+          {renderData.points.size || renderData.segments.length || renderData.meshes?.length ? <ThreeScene key={libraryPreviewPath || designId} fitToken={inspectionFit} renderData={renderData} selectionInfo={selectionInfo} selectedObjectId={selectedObjectId} selectedObjectIds={selectedObjectIds} reviewSelectedObjectIds={reviewSelectedObjectIds} planFocus={planFocus} onObjectSelect={selectInScene} onContextMenu={setContextMenu} /> : <div className="three-empty">
               {loadingRecipe ? <RefreshCw className="spin" size={26} /> : <Box size={26} />}
               <strong>{loadingRecipe ? 'Evaluating geometry' : hiddenOutputs.size ? 'All outputs are hidden' : 'No geometry available'}</strong>
               <span>{message}</span>
@@ -713,7 +724,17 @@ export default function ThreeWireframe({
               {onShowSource && <button className="tool-button" onClick={onShowSource}><Code2 size={14} />MT declaration</button>}</>}
           {selectedInfo?.authoredAt?.source_path && onOpenMTDefinition && <button className="tool-button" onClick={()=>onOpenMTDefinition(selectedInfo.authoredAt.source_path)}><Code2 size={14}/>Open producing MT · line {selectedInfo.authoredAt.line}</button>}
           </div>}
-          {outputGroups.length>0 && <fieldset className="three-output-visibility"><legend>Visible outputs</legend>{outputGroups.map(group=><label key={group.key}><input type="checkbox" aria-label={`Show ${group.label}`} checked={group.visible && !hiddenOutputs.has(group.key)} disabled={editingLocked} onChange={event=>toggleOutput(group,event.target.checked)}/><span>{group.label} · {group.count}</span></label>)}</fieldset>}
+          {outputGroups.length>0 && <fieldset className="three-output-visibility"><legend>Visible outputs</legend>
+            <label><input type="checkbox" checked={colorOutputs} onChange={e=>setColorOutputs(e.target.checked)}/>Color solids by output</label>
+            <small>Inspect only isolates an output temporarily. Visibility checkboxes update the MT draft.</small>
+            {isolatedOutput&&<button type="button" className="button" onClick={()=>{setIsolatedOutput(null);setInspectionFit(n=>n+1);}}>Show all outputs</button>}
+            {outputGroups.map(group=><div key={group.key} style={{display:'flex',alignItems:'center',gap:6}}>
+              <label style={{flex:1}}><input type="checkbox" aria-label={`Show ${group.label}`} checked={group.visible && !hiddenOutputs.has(group.key)} disabled={editingLocked} onChange={event=>toggleOutput(group,event.target.checked)}/>
+                <span style={{display:'inline-block',width:10,height:10,background:colorOutputs?group.color:'#60a99c',borderRadius:2}}/>
+                <span>{group.label} · {group.count}</span></label>
+              <button type="button" className="button" aria-label={`Inspect only ${group.label}`} disabled={!group.visible} onClick={()=>{setIsolatedOutput(group.key);clearSelection();setInspectionFit(n=>n+1);}}>Only</button>
+            </div>)}
+          </fieldset>}
           {instanceInspector ? <InspectorConfigurationTabs active={instanceInspector.active} onChange={instanceInspector.onChange}
             parameters={inspectorParameters} instances={instanceInspector.content}/> : inspectorParameters}
           {selectedCurve?.length!==undefined && <div className="kernel-surface-info"><strong>valid · {selectedCurve.representation}</strong><small>{selectedCurve.backend}</small><small>{selectedCurve.segment_count} segments · length {selectedCurve.length.toFixed(6)} m</small></div>}

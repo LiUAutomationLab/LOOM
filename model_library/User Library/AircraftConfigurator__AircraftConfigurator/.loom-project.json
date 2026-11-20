@@ -1,0 +1,8 @@
+{
+  "project_id": "AircraftConfigurator",
+  "display_name": "AircraftConfigurator",
+  "namespace": "AircraftConfigurator",
+  "path_aliases": [
+    "AircraftConfigurator"
+  ]
+}

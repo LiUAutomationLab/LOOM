@@ -1,0 +1,8 @@
+{
+  "project_id": "WingTour",
+  "display_name": "WingTour",
+  "namespace": "WingTour",
+  "path_aliases": [
+    "WingTour"
+  ]
+}

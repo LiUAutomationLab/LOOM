@@ -62,7 +62,8 @@ def model_source(architecture: dict, geometry: dict | None, recipe: dict | None,
             world_frame = "modelWorld" + str(index); index += 1
     facts = {**{item["id"]: item for item in recipe.get("objects", [])}, **{item["id"]: item for item in geometry.get("geometry_objects", [])}}
     recipe_objects = {item["id"]: item for item in recipe.get("objects", [])}
-    methods = {item["id"]: item for item in catalog.get("methods", [])}
+    from mt_catalog_identity import method_index
+    methods = method_index(catalog)
     groups = recipe.get("composites", [])
     group_by_method = {item["method_instance_id"]: item for item in groups}
     group_by_object = {item["output_object_id"]: item for item in groups}

@@ -123,16 +123,17 @@ project library and any explicitly referenced user projects in a backup.
 
 | Project / MT file | What to explore |
 |---|---|
-| [B2SimpleTruss](<model_library/User Library/B2SimpleTruss/B2SimpleTruss.mt>) | Line division, alternating joints, beam polylines and native spheres. Recommended first example. |
-| [B3SlopedRoof](<model_library/User Library/B3SlopedRoof/B3SlopedRoof.mt>) | Repeated B2 trusses, parameter variation and ordered nested results. |
-| [B4DiagonalPanels](<model_library/User Library/B4DiagonalPanels/B4DiagonalPanels.mt>) | Grid topology and native planar faces. |
-| [B5WovenCurves](<model_library/User Library/B5WovenCurves/B5WovenCurves.mt>) | Surface sampling, normals and interpolated woven curves. |
-| [B1VariableThicknessPipe](<model_library/User Library/GrasshopperBenchmarks/B1VariableThicknessPipe.mt>) | Ordered circular stations and a native open ruled loft. |
-| [SplineWing](<model_library/User Library/SplineWing/SplineWing.mt>) | Left swept half-wing with root/tip chord and spline tangency controls, explicit caps, and a native ClosedSurfaceSolid volume. [Controls and limits](<model_library/User Library/SplineWing/README.md>). |
-| [WingWithRib](<model_library/User Library/SplineWing/WingWithRib.mt>) | Solid rib cut from the saved wing between two MT-authored planes; station/thickness controls and source-persisted 3D visibility. |
-| [WingWithRibs](<model_library/User Library/SplineWing/WingWithRibs.mt>) | One shared wing, ordered interior stations and `Collections.Loop` instantiating solid ribs. Configure rib count, thickness and the wing controls. |
-| [WingWithRibsScripted](<model_library/User Library/SplineWing/WingWithRibsScripted.mt>) | The same ribbed wing with station placement, direct Rib instances and result collection scripted in an MT `for each` algorithm. |
-| [SaddleRoof](<model_library/User Library/SaddleRoof/SaddleRoof.mt>) / [SaddleDiagrid](<model_library/User Library/SaddleRoof/SaddleDiagrid.mt>) | MT-authored space-frame/diagrid connectivity, native surfaces and solid members. |
+| [ModularIndustrialRobot](<model_library/User Library/ModularIndustrialRobot__c9a5cef82b644747ae86e2087869134b/ModularIndustrialRobot.mt>) | 4–7 axes, per-joint actuator/link choices, supplier-driven receiving housings and explicit MT forward kinematics. [Controls and limits](<model_library/User Library/ModularIndustrialRobot__c9a5cef82b644747ae86e2087869134b/README.md>). |
+| [B2SimpleTruss](<model_library/User Library/B2SimpleTruss__B2SimpleTruss/B2SimpleTruss.mt>) | Line division, alternating joints, beam polylines and native spheres. Recommended first example. |
+| [B3SlopedRoof](<model_library/User Library/B3SlopedRoof__B3SlopedRoof/B3SlopedRoof.mt>) | Repeated B2 trusses, parameter variation and ordered nested results. |
+| [B4DiagonalPanels](<model_library/User Library/B4DiagonalPanels__B4DiagonalPanels/B4DiagonalPanels.mt>) | Grid topology and native planar faces. |
+| [B5WovenCurves](<model_library/User Library/B5WovenCurves__B5WovenCurves/B5WovenCurves.mt>) | Surface sampling, normals and interpolated woven curves. |
+| [B1VariableThicknessPipe](<model_library/User Library/GrasshopperBenchmarks__GrasshopperBenchmarks/B1VariableThicknessPipe.mt>) | Ordered circular stations and a native open ruled loft. |
+| [SplineWing](<model_library/User Library/SplineWing__SplineWing/SplineWing.mt>) | Left swept half-wing with root/tip chord and spline tangency controls, explicit caps, and a native ClosedSurfaceSolid volume. [Controls and limits](<model_library/User Library/SplineWing__SplineWing/README.md>). |
+| [WingWithRib](<model_library/User Library/SplineWing__SplineWing/WingWithRib.mt>) | Solid rib cut from the saved wing between two MT-authored planes; station/thickness controls and source-persisted 3D visibility. |
+| [WingWithRibs](<model_library/User Library/SplineWing__SplineWing/WingWithRibs.mt>) | One shared wing, ordered interior stations and `Collections.Loop` instantiating solid ribs. Configure rib count, thickness and the wing controls. |
+| [WingWithRibsScripted](<model_library/User Library/SplineWing__SplineWing/WingWithRibsScripted.mt>) | The same ribbed wing with station placement, direct Rib instances and result collection scripted in an MT `for each` algorithm. |
+| [SaddleRoof](<model_library/User Library/SaddleRoof__SaddleRoof/SaddleRoof.mt>) / [SaddleDiagrid](<model_library/User Library/SaddleRoof__SaddleRoof/SaddleDiagrid.mt>) | MT-authored space-frame/diagrid connectivity, native surfaces and solid members. |
 
 B1–B5 are the five active reference benchmarks. SaddleRoof is an additional
 demonstration. Aircraft configurators are also included as more advanced
@@ -184,8 +185,8 @@ model_library/
     Optimization/
     Production/
   User Library/
-    B2SimpleTruss/              Supplied example project
-    Student_Alex/              Your project
+    B2SimpleTruss__B2SimpleTruss/ Supplied project (its existing ID is a legacy name)
+    Student_Alex__<projectID>/  Your project, with a generated ID
       MyModel.mt
       library/                 Your reusable MT classes
     old/                       Archived examples
@@ -194,6 +195,21 @@ output/                        Generated indexes, history and runtime data
 
 Numeric folder prefixes are omitted from MT class names: for example,
 `Geometry/02Points/PointXYZ.mt` is referenced as `Geometry.Points.PointXYZ`.
+User project folders use `<namespace>__<projectID>`. `.loom-project.json` stores
+the project ID, display name and logical namespace separately. Thus
+`Student_Alex__<projectID>/MyModel.mt` is still referenced as
+`Student_Alex.MyModel`; no ID is added to MT filenames or module declarations.
+Duplicate display names are allowed; new projects receive distinct namespaces
+and IDs. Renaming a display label preserves the namespace and storage path.
+
+On launch, older active project folders are migrated once, with backups in
+`output/storage-migrations/`. Existing project/class IDs, MT source bytes and
+filenames are preserved; `old/` is excluded. Older name-based project IDs remain
+name-based, which explains repeated names such as `B2SimpleTruss__B2SimpleTruss`.
+To inspect the migration before launching, run
+`python mt_project_storage.py --library-root model_library`; `--apply` applies it
+while LOOM is stopped. Recorded old paths remain usable through the application.
+
 Current executable MTs declare their public ports in `methodSignature`, defaults
 in `configuration`, and direct module calls/bindings/procedural code in one
 `algorithm` body. The node canvas is a projection of MT source, not a second

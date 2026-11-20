@@ -42,6 +42,16 @@ def curve_geometry(spec):
     """The exact native curve of a SplineCurve record: a cubic Bezier or a circular arc."""
     if spec.get('kind') == 'cubic Bezier':
         return spline_geometry(spec['poles'])
+    if spec.get('kind') == 'B-spline':
+        from OCP.TColgp import TColgp_Array1OfPnt
+        from OCP.TColStd import TColStd_Array1OfReal, TColStd_Array1OfInteger
+        from OCP.gp import gp_Pnt
+        from OCP.Geom import Geom_BSplineCurve
+        poles=TColgp_Array1OfPnt(1,len(spec['poles']));weights=TColStd_Array1OfReal(1,len(spec['poles']))
+        knots=TColStd_Array1OfReal(1,len(spec['knots']));mults=TColStd_Array1OfInteger(1,len(spec['knots']))
+        for i,p in enumerate(spec['poles'],1):poles.SetValue(i,gp_Pnt(*p));weights.SetValue(i,spec['weights'][i-1])
+        for i,k in enumerate(spec['knots'],1):knots.SetValue(i,k);mults.SetValue(i,spec['multiplicities'][i-1])
+        return Geom_BSplineCurve(poles,weights,knots,mults,spec['degree'],False)
     if spec.get('kind') == 'circular arc':
         backend()
         from OCP.gp import gp_Ax2, gp_Pnt, gp_Dir, gp_Circ
@@ -60,11 +70,14 @@ def curve_endpoints(spec):
         return spec['poles'][0], spec['poles'][-1]
     if spec.get('kind') == 'circular arc':
         return arc_point(spec, spec['start_angle']), arc_point(spec, spec['end_angle'])
+    if spec.get('kind') == 'B-spline':
+        curve=curve_geometry(spec)
+        return [[p.X(),p.Y(),p.Z()] for p in [curve.Value(curve.FirstParameter()),curve.Value(curve.LastParameter())]]
     raise ValueError('Faces require a native SplineCurve: a cubic Bezier spline or a circular arc')
 
 
 def native_curve(value, message):
-    if value.get('status') != 'valid' or value.get('spline_spec', {}).get('kind') not in {'cubic Bezier', 'circular arc'}:
+    if value.get('status') != 'valid' or value.get('spline_spec', {}).get('kind') not in {'cubic Bezier', 'circular arc', 'B-spline'}:
         raise ValueError(message)
     return value['spline_spec']
 
@@ -158,6 +171,7 @@ def _spline_metadata(poles):
             'status': 'valid', 'valid': True, 'kind': 'cubic Hermite spline', 'degree': 3,
             'segment_count': 1, 'length': props.Mass(), 'endpoint_derivatives': derivatives,
             'spline_spec': {'kind': 'cubic Bezier', 'poles': poles},
+            'controlPoints': [{'coordinates': list(point)} for point in poles],
             'samples': [[point.X(), point.Y(), point.Z()] for point in samples]}
 
 

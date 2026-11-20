@@ -66,7 +66,8 @@ def adapt_composite_outputs(descriptor, signature):
 
 def recipe_port_graph(recipe, catalog):
     """Resolve each public output and connection without mutating the recipe."""
-    definitions = {row['id']: row for row in catalog.get('methods', [])}
+    from mt_catalog_identity import method_index
+    definitions = method_index(catalog)
     groups = {row['method_instance_id']: row for row in recipe.get('composites', [])}
     objects = {row['id']: row for row in recipe.get('objects', [])}
     methods = {row['id']: row for row in recipe.get('methods', [])}

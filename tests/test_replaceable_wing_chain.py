@@ -15,10 +15,11 @@ from mt_source_document import read_source
 from studio_configuration import edit_configuration, edit_replacement
 from studio_instance_configuration import edit_instance
 from studio_source_editing import authored_workspace, save_source
+from studio_library import source_path
 
 
 ROOT = Path(__file__).resolve().parents[1] / 'model_library'
-PROJECT = 'User Library/WingTutorial'
+PROJECT = source_path(ROOT, 'User Library/WingTutorial/ReplaceableWingChain.mt').parent.relative_to(ROOT).as_posix()
 MODEL = PROJECT + '/ReplaceableWingChain.mt'
 CLASS = 'WingTutorial.library.'
 

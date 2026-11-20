@@ -5,7 +5,7 @@ from mt_port_types import dimension, compatible
 from point_line_evaluator import Quantity, EvaluationError, method_operation
 
 from mt_collection_components import SCALAR_OPERATIONS
-OPERATIONS = {'scaleLength', 'mtCompute', 'loftSurface', 'closedPolygonProfile','extrudeClosedProfile','polyline','sphere','cylinder', 'collectionMap', 'collectionCount', 'formalInput', 'planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve','createSpline','ruledSplineSurface','clipSolidByPlane','closedSurfaceSolid','placeSolidInXY','planarSplineFace','arcCurve','thickenSurface','booleanDifference', *SCALAR_OPERATIONS}
+OPERATIONS = {'interpolatingSpline','curvePoint','transformSpline','trimSpline','nativeSectionLoft','placeSolidInFrame','scaleSolid','bezierCurve','bezierSurface','sweepSection','booleanUnion','booleanIntersection','scaleLength', 'mtCompute', 'loftSurface', 'closedPolygonProfile','extrudeClosedProfile','polyline','sphere','cylinder', 'collectionMap', 'collectionCount', 'formalInput', 'planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve','createSpline','ruledSplineSurface','clipSolidByPlane','closedSurfaceSolid','placeSolidInXY','planarSplineFace','arcCurve','thickenSurface','booleanDifference', *SCALAR_OPERATIONS}
 
 
 def validate_value(value, kind):
@@ -54,7 +54,8 @@ class ValueEvaluator:
     def __init__(self, recipe, catalog, numeric, composite_input):
         self.catalog_root = catalog['source_root']
         self.methods = {m['id']: m for m in recipe['methods']}
-        self.definitions = {m['id']: m for m in catalog['methods']}
+        from mt_catalog_identity import method_index
+        self.definitions = method_index(catalog)
         self.groups = {g['method_instance_id']: g for g in recipe.get('composites', [])}
         self.numeric, self.composite_input = numeric, composite_input
         self.results, self.visiting = {}, set()

@@ -82,6 +82,7 @@ def _recipe_structure(recipe: dict) -> dict:
 
 
 def authored_workspace(root: Path, relative: str, source: str | None = None, catalog_revision_id=0) -> dict:
+    relative = source_path(root, relative).relative_to(root.resolve()).as_posix()
     if source is not None:
         require_local_frame(source)
     result = library_workspace(root, relative, catalog_revision_id, source_override=source)
@@ -92,9 +93,18 @@ def authored_workspace(root: Path, relative: str, source: str | None = None, cat
     for symbol, key in re.findall(r'\b(?:object|parameter|frame)\s+"([^"]+)"\s+id\s+"([^"]+)"\s*;', result['source']):
         identities[owner + '_' + identifier(symbol)] = key
     old_methods = {(target, method): key for target, method, key in re.findall(r'\bmethod\s+"([^"]+)"\s+catalog\s+"([^"]+)"\s+id\s+"([^"]+)"\s*;', result['source'])}
+    from mt_catalog_identity import method_index
+    definitions = method_index(result['catalog'])
     for row in result['recipe']['methods']:
         target = next((symbol for symbol, key in re.findall(r'\bobject\s+"([^"]+)"\s+id\s+"([^"]+)"\s*;', result['source']) if key == identities.get(row['output_object_id'], row['output_object_id'])), None)
-        if (target, row['method_id']) in old_methods: identities[row['id']] = old_methods[(target, row['method_id'])]
+        definition = definitions.get(row['method_id'], {})
+        # The authored target supplies the class context for an old annotation.
+        candidates = [row['method_id'], *definition.get('legacy_ids', [])]
+        stored = {old_methods[target, key] for key in candidates if (target, key) in old_methods}
+        if len(stored) > 1:
+            raise ValueError(f'Conflicting saved method identities for {target}')
+        if stored:
+            identities[row['id']] = next(iter(stored))
     result = _remap(result, identities)
     result['source_map'] = source_map(result['source'], result['geometry'], result['recipe'])
     source_lines = result['source'].splitlines(keepends=True)
@@ -334,6 +344,7 @@ def project_source(root: Path, payload: dict) -> dict:
 def save_source(root: Path, relative: str, source: str, expected_hash: str, *, node_positions: dict | None = None) -> dict:
     with SOURCE_LOCK:
         path = source_path(root, relative)
+        relative = path.relative_to(root.resolve()).as_posix()
         saved = read_source(path)
         if not expected_hash or content_hash(saved) != expected_hash:
             raise ValueError('The MT file changed on disk. Reload or reconcile it before saving.')

@@ -2,6 +2,62 @@
 
 ## [Unreleased]
 
+## [0.3.0-experiment.3] - 2026-11-20
+
+- Move Robotics into Standard Library/Geometry/Robotics, update qualified MT
+  references and preserve all 17 relocated class IDs.
+- Begin UR Series preparation with optional method-selection overrides and
+  typed joint/specification records. UR presets, joint envelopes and tubular
+  link geometry are not implemented in this snapshot.
+- Add an MT-authored 4–7-axis modular robot configurator with named per-joint
+  actuator, link, length and angle settings. Add three Harmonic Drive drawing
+  envelopes, adaptive receiving housings/output flanges, hollow/offset links,
+  explicit forward kinematics and native clearance cuts in the Standard Library.
+- Support interface-constrained typed Method fields in configuration records
+  and per-instance Inspector selectors; persist choices in the same MT draft.
+  Test all axis counts, both adjacent adapters, native topology/clearances,
+  matrix-reference kinematics, invalid inputs and save/reopen behaviour.
+- Store active projects in namespace-and-project-ID directories while keeping
+  logical MT references, source bytes and filenames unchanged. Back up legacy
+  projects before migration, preserve SQL identities and chat history, retain
+  old application-path aliases, and create new projects with ID-suffixed paths.
+- Give 3D outputs distinct inspection colours and temporary Only/Show all
+  controls without geometry evaluation, source edits or saved visibility changes.
+- Add four heavier L-section fuselage longerons alongside the remaining smaller
+  stringers, and reuse wing-panel rib/I-spar builders for horizontal tails and
+  vertical fins. Intersect spar flanges with the actual selected panel solid.
+- Add an explicit replaceable airfoil contract with tangent, symmetric tangent
+  and sampled NACA spline implementations. Reuse the existing MT NACA equations;
+  pass the selected profile through wings, structure and BWB shoulder sections.
+- Add generic native spline interpolation, evaluation, transform and trimming,
+  smooth section lofting, rigid 3D solid placement and BooleanIntersection.
+  Hoist shared MT loft weights to reduce evaluation work without raising limits.
+- Refine the aircraft configurator with 777-inspired, business-jet and BWB
+  presets sharing one assembly. Build smooth native body patches from explicit
+  MT control nets; replace broad frame plates with open perimeter frames, add
+  swept L-section stringers, and construct wing I-spars from webs and flanges.
+- Add generic Bezier curve/surface, section-sweep and solid-scaling primitives;
+  execute the existing BooleanUnion MT against the native backend. Keep all
+  aircraft contours, structural layouts and mounting policies in MT.
+- Add Aircraft Configurator V2 as an independent layered MT project with eight
+  main controls, tangent-spline profiles, and explicit replaceable fuselage,
+  wing and rib contracts. Add shared Standard Library compositions for sectioned
+  bodies, closed ruled lofts, frame stations, slicing and through-holes.
+- Preserve native extrusion topology so generic extruded solids can be placed
+  and reused in subsequent native operations. Check aircraft replacement
+  combinations, real rib cuts, source persistence and browser previews.
+- Use project/class identity consistently in compiler method IDs, full and scoped
+  catalogues, drafts, runtime traces, and recipe lookup. Keep existing MT files,
+  logical references and filesystem names unchanged.
+- Preserve unambiguous legacy recipe/annotation IDs, reject ambiguous IDs and
+  duplicate durable identities, and invalidate compiler caches when project
+  identity metadata changes.
+- Keep same-named MT classes in different projects distinct in the method
+  catalogue, recipes, and runtime. Restore the wing, tail, pylon, blended-wing
+  body, and aircraft configurator previews without renaming their MT classes.
+- Check every active User Library MT outside `old`, including declared caller
+  inputs, native geometry, configuration variants, and repaired 3D/node views.
+
 ## [0.3.0-experiment.2] — 2026-11-18
 
 - Keep nodes visible while dragging in both Holistic and Implementation views,

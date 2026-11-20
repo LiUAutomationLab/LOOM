@@ -1,0 +1,8 @@
+{
+  "project_id": "B2SimpleTruss",
+  "display_name": "B2SimpleTruss",
+  "namespace": "B2SimpleTruss",
+  "path_aliases": [
+    "B2SimpleTruss"
+  ]
+}

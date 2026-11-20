@@ -1,0 +1,8 @@
+{
+  "project_id": "SimpleFuselage",
+  "display_name": "SimpleFuselage",
+  "namespace": "SimpleFuselage",
+  "path_aliases": [
+    "SimpleFuselage"
+  ]
+}

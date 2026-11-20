@@ -1,0 +1,8 @@
+{
+  "project_id": "BWBConfigurator",
+  "display_name": "BWBConfigurator",
+  "namespace": "BWBConfigurator",
+  "path_aliases": [
+    "BWBConfigurator"
+  ]
+}

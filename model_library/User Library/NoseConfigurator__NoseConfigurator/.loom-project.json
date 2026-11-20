@@ -1,0 +1,8 @@
+{
+  "project_id": "NoseConfigurator",
+  "display_name": "NoseConfigurator",
+  "namespace": "NoseConfigurator",
+  "path_aliases": [
+    "NoseConfigurator"
+  ]
+}

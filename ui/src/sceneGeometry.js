@@ -27,9 +27,12 @@ export function reconcileMeshes(scene,meshes,rows) {
       mesh=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshStandardMaterial({color:0x60a99c,
         side:THREE.DoubleSide,roughness:.65,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));
       mesh.userData.objectId=row.id;meshes.set(row.id,mesh);scene.add(mesh);counts.created++;
-    }else if(sameRows(mesh.userData.preview?.vertices,row.vertices) && sameRows(mesh.userData.preview?.triangles,row.triangles)
+    }
+    mesh.userData.displayColor=row.displayColor || '#60a99c';
+    mesh.material.color.set(mesh.userData.displayColor);
+    if(mesh.userData.preview && sameRows(mesh.userData.preview?.vertices,row.vertices) && sameRows(mesh.userData.preview?.triangles,row.triangles)
         && mesh.userData.preview.closed===row.closed){counts.reused++;continue;}
-    else counts.updated++;
+    else if(mesh.userData.preview)counts.updated++;
     updatePositions(mesh.geometry,row.vertices.flatMap(scenePoint));
     if(!sameRows(mesh.userData.preview?.triangles,row.triangles))mesh.geometry.setIndex(row.triangles.flat());
     mesh.geometry.computeVertexNormals();

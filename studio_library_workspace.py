@@ -110,6 +110,8 @@ def _legacy_geometry(source, entry, catalog):
 
 def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, source_override: str | None=None,
                       allowed_paths: set[str] | None=None, compiled_catalog=None, source_overrides=None):
+    from studio_library import source_path
+    relative = source_path(root, relative).relative_to(root.resolve()).as_posix()
     if allowed_paths is not None and relative not in allowed_paths:
         raise ValueError('Source is outside the active project')
     document = library_source(root, relative)
@@ -135,6 +137,8 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
                compile_catalog(root, source_overrides={relative: source_override} if source_override is not None else None,
                                allowed_paths=allowed_paths))
     catalog['catalog_revision_id'] = int(catalog_revision_id or 0)
+    if conflicts := catalog.get('identity_problems', {}).get(relative):
+        raise ValueError('; '.join(conflicts))
     template = next((item for item in catalog['templates'] if item['source_path'] == relative), {})
     if entry.get('class_features', {}).get('implements'):
         problem = next((problem for problem in catalog['problems'] if problem.startswith(relative + ':')), None)
@@ -270,7 +274,8 @@ def library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sourc
         from studio_instance_configuration import instance_configuration, instance_views
         try:
             views = list(instance_views(source))
-            instances, loops = instance_configuration(method, parameters, model.get('wireframe', {}), views)
+            instances, loops = instance_configuration(method, parameters, model.get('wireframe', {}), views,
+                                                       model['configuration_parameters'])
             if loops:
                 model['instance_configuration'] = instances
                 model['instance_configuration_loops'] = loops

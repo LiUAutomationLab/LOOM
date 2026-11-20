@@ -53,6 +53,8 @@ def instantiate(base, arguments, *, symbolic=()):
                   qualified_class=name, specialized_class=name, selectable=not base.get('deprecated',False),
                   type_arguments=arguments, type_bindings=bindings, type_definition_id=base['id'],
                   type_parameters=[p for p in symbolic if any(re.search(r'\b'+re.escape(p)+r'\b', a) for a in arguments)])
+    result['legacy_ids'] = [alias + '_types_' + hashlib.sha256(name.encode()).hexdigest()[:16]
+                            for alias in base.get('legacy_ids', [])]
     return result
 
 

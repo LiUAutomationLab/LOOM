@@ -33,7 +33,7 @@ OUTPUT_TYPE_COMPATIBILITY = {
     "Direction": ["Direction"],
 }
 
-COMPILER_VERSION = "kg2-method-catalog-v30-inferred-slot-interfaces"
+COMPILER_VERSION = "kg2-method-catalog-v32-stable-class-identities"
 
 
 class MTParseError(ValueError):
@@ -264,7 +264,7 @@ def parse_mt(path: Path, source_root: Path, *, source: str | None = None, resolv
     from mt_source_document import read_source
     raw = read_source(path) if source is None else source
     if not uses_class_features(raw):
-        return _parse_mt(path, source_root, source=raw)
+        return _bind_identity(_parse_mt(path, source_root, source=raw), source_root, path, raw)
     root = source_root.resolve()
     path = root / path.relative_to(source_root)
     try:
@@ -281,9 +281,35 @@ def parse_mt(path: Path, source_root: Path, *, source: str | None = None, resolv
             method['class_features'] = resolved.features
             resolved.locate(method.get('mt_body', []))
             resolved.validate_slots(method)
-        return record
+        return _bind_identity(record, root, path, raw)
     except (ValueError, IndexError) as exc:
         raise MTParseError(f'{path.relative_to(root)}: {exc}') from exc
+
+
+def _bind_identity(record, root, path, source):
+    from mt_identity import identity, preserve_class_details, source_identity
+    try:
+        details = source_identity(root, path, source)
+        if path.is_file():
+            from mt_source_document import read_source
+            saved = read_source(path)
+            if saved != source:
+                identity_source = preserve_class_details(saved, source, details['project_id'], details['qualified_class'], path.stem)
+                details = source_identity(root, path, identity_source)
+    except ValueError as exc:
+        raise MTParseError(f'{path.relative_to(root)}: {exc}') from exc
+    record.update(details)
+    name = details['qualified_class']
+    for method in record['methods']:
+        legacy = method['id']
+        method.update(project_id=details['project_id'], class_id=details['class_id'], qualified_class=name)
+        scoped = f'method_{slug(name)}_{slug(method["operation"])}'
+        suffix = '_' + hashlib.sha256(name.encode('utf-8')).hexdigest()[:16]
+        method['legacy_ids'] = list(dict.fromkeys([
+            legacy, scoped, legacy + suffix, scoped + suffix,
+        ]))
+        method['id'] = 'method_' + identity(details['project_id'], details['class_id'], method['operation'])
+    return record
 
 
 def _parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> dict[str, Any]:
@@ -484,6 +510,8 @@ def _parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> di
                     validate_settings(output_types[setting['port']],[setting],env)
         record['methods'][-1]['definition_domain'] = 'primitive' if primitive is not None or backend_algorithm else 'composition' if components is not None or expressions is not None or algorithm is not None else 'geometry' if geometry and collections is None else 'collections'
         record['methods'][-1]['configuration'] = [{'id':p['name'],'type':p['type'],'default':p['expression'],'domain':p['domain'],'required':p['required'],'optional':p.get('optional',False)} for p in record['parameters']]
+        from mt_parameter_choices import method_field_interfaces
+        record['methods'][-1]['method_field_interfaces']=method_field_interfaces(source)
         if _block(geometry, 'arguments') is not None:
             from mt_descriptor import parse_descriptor, DescriptorError, literal
             from mt_runtime_support import validate_intrinsic_arguments
@@ -555,7 +583,7 @@ def _parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> di
 
 
 @lru_cache(maxsize=512)
-def _cached_mt(path: Path, source_root: Path, modified_ns: int, size: int) -> dict[str, Any]:
+def _cached_mt(path: Path, source_root: Path, modified_ns: int, size: int, project_stamp=None) -> dict[str, Any]:
     return parse_mt(path, source_root)
 
 
@@ -574,7 +602,8 @@ def compile_catalog(source_root: Path, *, source_overrides: dict[str, str] | Non
     source_root = source_root.resolve()
     files = sorted(source_root.rglob("*.mt"))
     stamps = []
-    for path in files:
+    metadata_files = sorted((source_root / 'User Library').glob('*/.loom-project.json'))
+    for path in [*files, *metadata_files]:
         try:
             stat = path.stat()
             stamps.append((path.as_posix(), stat.st_mtime_ns, stat.st_size))
@@ -612,16 +641,13 @@ def _compile_catalog(source_root: Path, files: list[Path], source_overrides: dic
                 template = parse_mt(path, source_root, source=source, resolver=resolver)
             elif override is None:
                 stat = path.stat()
-                template = deepcopy(_cached_mt(path, source_root, stat.st_mtime_ns, stat.st_size))
+                parts = path.relative_to(source_root).parts
+                metadata = source_root / 'User Library' / parts[1] / '.loom-project.json' if len(parts) > 2 and parts[0] == 'User Library' else None
+                stamp = metadata.stat() if metadata and metadata.is_file() else None
+                project_stamp = (stamp.st_mtime_ns, stamp.st_size) if stamp else None
+                template = deepcopy(_cached_mt(path, source_root, stat.st_mtime_ns, stat.st_size, project_stamp))
             else:
                 template = parse_mt(path, source_root, source=override)
-            if allowed_paths is not None:
-                # Scoped tools must not confuse two classes with the same basename.
-                parts=path.relative_to(source_root).with_suffix('').parts
-                if parts and parts[0] in {'Standard Library','User Library'}:parts=parts[1:]
-                namespace='.'.join(re.sub(r'^\d+','',part) for part in parts)
-                for method in template['methods']:
-                    method['id']=f'method_{slug(namespace)}_{slug(method["operation"])}'
             templates.append(template)
             from mt_descriptor import qualified_name
             for method in template['methods']:
@@ -629,9 +655,40 @@ def _compile_catalog(source_root: Path, files: list[Path], source_overrides: dic
             methods.extend(template["methods"])
         except (OSError, UnicodeError, MTParseError) as exc:
             problems.append(str(exc))
+    identities = {}
+    symbols = {}
+    project_roots = {}
+    for template in templates:
+        identities.setdefault((template['project_id'], template['class_id']), []).append(template)
+        symbols.setdefault(template['qualified_class'], []).append(template)
+        parts = Path(template['source_path']).parts
+        if len(parts) > 2 and parts[0] == 'User Library':
+            project_roots.setdefault(template['project_id'], set()).add(parts[1])
+    invalid_paths = set()
+    identity_problems = {}
+    def reject_identity(paths, problem):
+        problems.append(problem)
+        invalid_paths.update(paths)
+        for path in paths:
+            identity_problems.setdefault(path, []).append(problem)
+    for scope, folders in project_roots.items():
+        if len(folders) > 1:
+            reject_identity([t['source_path'] for t in templates if t['project_id'] == scope],
+                            f'Duplicate MT project identity {scope}: ' + ', '.join(sorted(folders)))
+    for key, matches in identities.items():
+        if len(matches) > 1:
+            paths = sorted(t['source_path'] for t in matches)
+            reject_identity(paths, f'Duplicate MT class identity {key[0]}/{key[1]}: ' + ', '.join(paths))
+    for name, matches in symbols.items():
+        if len(matches) > 1:
+            paths = sorted(t['source_path'] for t in matches)
+            reject_identity(paths, f'Ambiguous qualified MT class {name}: ' + ', '.join(paths))
+    # Conflicting durable identities must not reach last-wins recipe/cache maps.
+    templates = [t for t in templates if t['source_path'] not in invalid_paths]
+    methods = [m for m in methods if m['source_path'] not in invalid_paths]
     digest = hashlib.sha256(
         json.dumps(
-            [COMPILER_VERSION, *[(item["source_path"], item["content_hash"]) for item in templates]],
+            [COMPILER_VERSION, *[(item["project_id"], item["class_id"], item["source_path"], item["content_hash"]) for item in templates]],
             separators=(",", ":"),
         ).encode("utf-8")
     ).hexdigest()
@@ -641,6 +698,7 @@ def _compile_catalog(source_root: Path, files: list[Path], source_overrides: dic
         "templates": templates,
         "methods": methods,
         "problems": problems,
+        "identity_problems": identity_problems,
     }
     from mt_collection_components import collection_callable
     for method in methods:

@@ -5,14 +5,14 @@ from pathlib import Path
 from typing import Any
 from kg2_methods import MTParseError, _block, _without_comments, parse_mt
 from mt_descriptor import DescriptorError, parse_descriptor
-from mt_identity import class_details, project_details
+from mt_identity import canonical_library_path, class_details, project_details
 
 def source_path(root: Path, relative: str) -> Path:
     root = root.resolve()
     requested = Path(relative)
     if not relative or requested.is_absolute() or requested.drive:
         raise ValueError('Choose a relative MT library path')
-    candidate = (root / requested).resolve()
+    candidate = (root / canonical_library_path(root, relative)).resolve()
     if not candidate.is_relative_to(root) or candidate.suffix.lower() != '.mt':
         raise ValueError('Source must be an MT file inside the library')
     if not candidate.is_file():
@@ -24,6 +24,8 @@ def _entry(root: Path, path: Path, source: str | None = None) -> dict[str, Any]:
     parts = path.relative_to(root).parts
     group = parts[0] if parts and parts[0] in {'Standard Library', 'User Library'} else 'Unsorted'
     folders = [re.sub('^\\d+', '', part) for part in (parts[1:-1] if group != 'Unsorted' else parts[:-1])]
+    if group == 'User Library' and len(parts) > 2 and parts[1] != 'old':
+        folders[0] = project_details(root, root / 'User Library' / parts[1])['namespace']
     entry: dict[str, Any] = {'source_path': relative, 'source_absolute_path': str(path.resolve()), 'name': path.stem, 'namespace': '.'.join(folders), 'category': folders[0] if folders else 'Library', 'library_group': group, 'project': parts[1] if group == 'User Library' and len(parts) > 2 else None, 'kind': 'Definition', 'summary': '', 'parameters': [], 'method_signature': None, 'operations': [], 'parse_error': None, 'geometry_descriptor': None}
     if source is None:
         from mt_source_document import read_source
@@ -88,15 +90,20 @@ def project_entries(root: Path) -> list[dict]:
         projects.append(project_details(root, folder))
     if len({row['project_id'] for row in projects}) != len(projects):
         raise ValueError('Multiple project folders declare the same project ID')
+    if len({row['namespace'].casefold() for row in projects}) != len(projects):
+        raise ValueError('Multiple project folders declare the same logical namespace')
     return projects
 
 
 def library_project(root: Path, identifier: str) -> dict:
     projects = project_entries(root)
-    for key in ('project_id', 'name'):
+    for key in ('project_id', 'name', 'namespace'):
         for row in projects:
             if row[key] == identifier:
                 return row
+    aliases = [p for p in projects if identifier in p['path_aliases']]
+    if len(aliases) == 1:
+        return aliases[0]
     raise ValueError('Project was not found in User Library')
 
 

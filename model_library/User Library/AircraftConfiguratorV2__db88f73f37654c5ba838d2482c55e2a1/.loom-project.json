@@ -1,0 +1,8 @@
+{
+  "project_id": "db88f73f37654c5ba838d2482c55e2a1",
+  "display_name": "Aircraft Configurator V2",
+  "namespace": "AircraftConfiguratorV2",
+  "path_aliases": [
+    "AircraftConfiguratorV2"
+  ]
+}

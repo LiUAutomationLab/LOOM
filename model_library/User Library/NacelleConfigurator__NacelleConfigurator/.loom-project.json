@@ -1,0 +1,8 @@
+{
+  "project_id": "NacelleConfigurator",
+  "display_name": "NacelleConfigurator",
+  "namespace": "NacelleConfigurator",
+  "path_aliases": [
+    "NacelleConfigurator"
+  ]
+}

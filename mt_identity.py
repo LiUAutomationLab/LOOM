@@ -39,17 +39,30 @@ def project_details(root: Path, folder: Path) -> dict:
         raise ValueError(f'Invalid project ID in {folder.name}')
     if metadata.is_file() and project_id in {'standard', 'old', '.', '..'}:
         raise ValueError(f'Invalid project ID in {folder.name}')
-    return {'name': folder.name, 'project_id': project_id,
+    namespace = value.get('namespace', re.sub(r'^\d+', '', folder.name))
+    if not isinstance(namespace, str) or not re.fullmatch(r'[A-Za-z_]\w*', namespace):
+        raise ValueError(f'Invalid project namespace in {folder.name}')
+    aliases = value.get('path_aliases', [])
+    if not isinstance(aliases, list) or any(not isinstance(a, str) or not a or a in {'.', '..', 'old', 'standard'}
+                                           or any(c in '/\\:' or not c.isprintable() for c in a) for a in aliases):
+        raise ValueError(f'Invalid project path aliases in {folder.name}')
+    return {'name': folder.name, 'project_id': project_id, 'namespace': namespace, 'path_aliases': aliases,
             'display_name': display_name(value.get('display_name')),
             'root_path': folder.relative_to(root).as_posix()}
 
 
-def write_project_details(folder: Path, project_id: str, label: str):
+def write_project_details(folder: Path, project_id: str, label: str, *, namespace=None, path_aliases=None):
+    metadata = folder / PROJECT_METADATA
+    value = json.loads(metadata.read_text(encoding='utf-8')) if metadata.is_file() else {}
+    value.update(project_id=project_id, display_name=display_name(label))
+    value['namespace'] = namespace if namespace is not None else value.get('namespace', re.sub(r'^\d+', '', folder.name))
+    if path_aliases is not None:
+        value['path_aliases'] = sorted(set(path_aliases))
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=folder, suffix='.tmp', delete=False) as handle:
             temporary = Path(handle.name)
-            json.dump({'project_id': project_id, 'display_name': display_name(label)}, handle, ensure_ascii=False, indent=2)
+            json.dump(value, handle, ensure_ascii=False, indent=2)
             handle.write('\n')
         temporary.replace(folder / PROJECT_METADATA)
     finally:
@@ -64,6 +77,42 @@ def project_storage_key(label: str) -> str:
     if re.fullmatch(r'(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])', key, re.IGNORECASE):
         key = 'Project_' + key
     return key[:80]
+
+
+def project_directory_name(namespace: str, project_id: str) -> str:
+    """Readable namespace plus the existing durable ID, never a SQLite row number."""
+    if not re.fullmatch(r'[A-Za-z_]\w*', namespace):
+        raise ValueError('Invalid project namespace')
+    if not re.fullmatch(r'[A-Za-z0-9_-]+', project_id):
+        raise ValueError('Project ID cannot be represented safely in a folder name')
+    return namespace + '__' + project_id
+
+
+def available_namespace(root: Path, label: str) -> str:
+    from studio_library import project_entries
+    occupied = {p['namespace'].casefold() for p in project_entries(root)} | {'old', 'standard'}
+    stem = project_storage_key(label)
+    candidate, number = stem, 1
+    while candidate.casefold() in occupied:
+        number += 1
+        candidate = f'{stem}_{number}'
+    return candidate
+
+
+def canonical_library_path(root: Path, relative: str) -> str:
+    """Resolve recorded old project paths without guessing or shadowing real files."""
+    root = root.resolve()
+    requested = Path(relative)
+    if not relative or requested.is_absolute() or requested.drive or '..' in requested.parts:
+        raise ValueError('Choose a relative MT library path inside the library')
+    parts = requested.parts
+    if len(parts) < 3 or parts[0] != 'User Library' or parts[1] == 'old' or (root / requested).exists():
+        return requested.as_posix()
+    from studio_library import project_entries
+    choices = [p for p in project_entries(root) if parts[1] in p['path_aliases']]
+    if len(choices) > 1:
+        raise ValueError('Old project path is ambiguous; select the project by its current path')
+    return (Path(choices[0]['root_path']).joinpath(*parts[2:]).as_posix() if choices else requested.as_posix())
 
 
 def available_name(folder: Path, stem: str, suffix: str = '') -> str:
@@ -106,6 +155,23 @@ def class_details(source: str, project_id: str, qualified_name: str, default_nam
     label = fields.get('displayName', (default_name,))[0]
     return {'class_id': stored_id or identity(project_id, qualified_name),
             'display_name': display_name(label)}
+
+
+def source_identity(root: Path, path: Path, source: str) -> dict:
+    """Use the same identity for source compilation, library entries and SQL.
+
+    Legacy files retain their deterministic namespace-based identity. Reading
+    identity never adds metadata or changes an MT file.
+    """
+    from mt_descriptor import qualified_name
+    relative = path.relative_to(root)
+    parts = relative.parts
+    scope = (project_details(root, root / parts[0] / parts[1])['project_id']
+             if len(parts) > 2 and parts[0] == 'User Library'
+             else 'standard' if parts[0] == 'Standard Library' else 'unsorted')
+    name = qualified_name(root, path)
+    return {'project_id': scope, 'qualified_class': name,
+            **class_details(source, scope, name, path.stem)}
 
 
 def preserve_class_details(saved: str, draft: str, project_id: str, qualified_name: str, name: str) -> str:

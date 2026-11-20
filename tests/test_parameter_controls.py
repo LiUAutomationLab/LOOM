@@ -13,11 +13,12 @@ from studio_configuration import edit_configuration
 from studio_parameter_controls import edit_input_control,replace_value_path
 from studio_source_editing import authored_workspace,save_source
 from studio_library_workspace import evaluate_library_workspace
+from studio_library import source_path
 
 ROOT=Path(__file__).resolve().parents[1];LIBRARY=ROOT/'model_library'
 RANGE='Standard Library/Collections/Range.mt'
 LINEAR='Standard Library/Collections/LinearStations.mt'
-EXAMPLE='User Library/GrasshopperBenchmarks/StationProfileMapExample.mt'
+EXAMPLE=source_path(LIBRARY,'User Library/GrasshopperBenchmarks/StationProfileMapExample.mt').relative_to(LIBRARY).as_posix()
 B1='User Library/GrasshopperBenchmarks/B1VariableThicknessPipe.mt'
 
 

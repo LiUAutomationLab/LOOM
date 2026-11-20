@@ -827,6 +827,9 @@ def parse_descriptor(source: str) -> dict:
 
 def qualified_name(root: Path, path: Path) -> str:
     parts = path.relative_to(root).with_suffix("").parts
+    if len(parts) > 2 and parts[0] == 'User Library' and parts[1] != 'old':
+        from mt_identity import project_details
+        parts = ('User Library', project_details(root, root / 'User Library' / parts[1])['namespace'], *parts[2:])
     if parts and parts[0] in {"Standard Library", "User Library"}:
         parts = parts[1:]
     return ".".join(re.sub(r"^\d+", "", part) for part in parts)

@@ -15,6 +15,7 @@ def configuration_parameters(source, definition, catalog, evaluated_outputs=None
 
     annotation = next((block['body'] for block in sections(source) if block['name'] == 'annotation'), '')
     field_choices = {}
+    interfaces = {}
     for statement in statements(annotation):
         match = re.fullmatch(r'\s*parameterChoices\s+(\w+)\.(\w+)\s+from\s+outputs\.(\w+)\s*;', mask(statement))
         if match:
@@ -25,6 +26,19 @@ def configuration_parameters(source, definition, catalog, evaluated_outputs=None
                     {'label': name, 'value': expression_source({'kind': 'string', 'value': name})}
                     for name in dict.fromkeys(names)
                 ]
+        declared = re.fullmatch(r'\s*parameterChoices\s+(\w+)\.(\w+)\s+implements\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*;', mask(statement))
+        if declared:
+            parameter,field,interface=declared.groups();interfaces[parameter,field]=interface
+    def method_options(kind, interface=None):
+        choices={}
+        for method in catalog['methods']:
+            if not method.get('selectable') or method.get('type_parameters'):continue
+            if interface and interface not in method.get('class_features',{}).get('implements',[]):continue
+            try:
+                if callable_type(method)==kind:
+                    name=method['qualified_class'];choices[name]={'value':name,'label':name}
+            except ValueError:pass
+        return list(choices.values())
     result = []
     variables = definition.get('type_parameters',[]) if definition else []
     for parameter in _parameter_rows(_block(_without_comments(source),'configuration')):
@@ -34,17 +48,24 @@ def configuration_parameters(source, definition, catalog, evaluated_outputs=None
         symbolic = any(re.search(r'\b'+re.escape(v)+r'\b',parameter['type']) for v in variables)
         options = []
         if parameter['type'].startswith('Method<') and not symbolic:
-            for method in catalog['methods']:
-                if not method.get('selectable') or method.get('type_parameters'): continue
-                try:
-                    if callable_type(method)==parameter['type']:
-                        options.append({'value':method.get('qualified_class'),'label':method.get('qualified_class')})
-                except ValueError: pass
+            options=method_options(parameter['type'])
         control = value_control(parameter['type'], parameter.get('expression'), parameter.get('domain'))
         for field in control.get('fields', []):
             choices = field_choices.get((parameter['name'], field['name']))
             if field['type'] == 'String' and choices is not None:
                 field['choices'] = choices
+            method_kind=field['type'][5:-1] if field['type'].startswith('List<Method<') else field['type']
+            if method_kind.startswith('Method<'):
+                field['choices']=method_options(method_kind,interfaces.get((parameter['name'],field['name'])))
+                if field['type'].startswith('List<'):
+                    field['choices']=[{'value':'[]','label':'Use model preset'}]+[
+                        {'value':'['+c['value']+']','label':c['label']} for c in field['choices']]
+                eligible={choice['value'] for choice in field['choices']}
+                for index,row in enumerate(control.get('rows',[])):
+                    if row.get(field['name']) not in eligible and field['name'] not in control['driven_fields'][index]:
+                        control['driven_fields'][index].append(field['name'])
+                    elif row.get(field['name']) in eligible and field['name'] in control['driven_fields'][index]:
+                        control['driven_fields'][index].remove(field['name'])
         result.append({**control,
                        'name':parameter['name'],'type':parameter['type'],'required':parameter['required'],
                        'optional':optional,
@@ -87,9 +108,21 @@ def edit_configuration(root, payload):
     if text: parse_expression(text)
     if 'path' in payload:
         from studio_parameter_controls import replace_value_path
+        from mt_compute import SCHEMAS
+        element=kind[5:-1] if kind.startswith('List<') else kind
+        field=payload['path'][-1] if payload['path'] else None
+        references=[]
+        if isinstance(field,str) and SCHEMAS.get(element,{}).get(field,'').startswith(('Method<','List<Method<')):
+            from kg2_methods import compile_catalog
+            catalog=compile_catalog(root,source_overrides={relative:source})
+            definition=next(m for m in catalog['methods'] if m['source_path']==relative and not m.get('type_definition_id'))
+            parameter=next(p for p in configuration_parameters(source,definition,catalog) if p['name']==name)
+            choices=next(f for f in parameter['fields'] if f['name']==field)['choices']
+            references=[c['value'] for c in choices]
+            if text not in references:raise ValueError('Choose a compatible MT class that explicitly implements the field interface')
         original=source[start:end]
         if not original.startswith('default '): raise ValueError('A structured edit requires an authored default')
-        text=replace_value_path(original[len('default '):],payload['path'],text,payload.get('action'))
+        text=replace_value_path(original[len('default '):],payload['path'],text,payload.get('action'),reference_values=references)
     from mt_descriptor import parse_descriptor
     parsed = parse_descriptor(source)
     if parsed.get('implemented_interfaces'):

@@ -908,7 +908,8 @@ class Compiler:
     def enrich_geometry(self, geometry: dict, recipe: dict, wireframe: dict, planes: list[dict] | None = None):
         rows = {item["id"]: item for item in geometry["geometry_objects"]}
         producers = {item["output_object_id"]: item for item in recipe["methods"]}
-        catalog_methods = {item["id"]: item for item in self.catalog["methods"]}
+        from mt_catalog_identity import method_index
+        catalog_methods = method_index(self.catalog)
         for point in wireframe["points"]:
             if point["id"] not in rows:
                 continue
@@ -1032,7 +1033,8 @@ def compile_descriptor(descriptor: dict, catalog: dict, *, design_id: str | None
     if problems:
         raise DescriptorError("; ".join(problems))
     composite_outputs = {item["output_object_id"] for item in recipe.get("composites", [])}
-    catalog_methods = {item["id"]: item for item in catalog.get("methods", [])}
+    from mt_catalog_identity import method_index
+    catalog_methods = method_index(catalog)
     evaluated_planes = {item["output_object_id"] for item in recipe["methods"]
                         if method_operation(catalog_methods[item["method_id"]]) == "planeThroughPointNormal"}
     evaluated_groups = {item["output_object_id"] for item in recipe["methods"]

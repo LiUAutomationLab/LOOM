@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { libraryBranch } from './src/libraryTree.js';
+import { libraryBranch, canonicalSourcePath } from './src/libraryTree.js';
 
 const entry = path => ({ source_path: path });
 const component = entry('User Library/house/Components/RibFrame.mt');
@@ -12,3 +12,9 @@ assert.deepEqual(libraryBranch(entry('Standard Library/Geometry/02Points/PointXY
 assert.deepEqual(libraryBranch(entry('Standard Library/Geometry/02Points/PointGroup.mt')), ['Standard Library', 'Geometry', 'Points']);
 assert.deepEqual(libraryBranch(entry('User Library/FlightDemo/Skeleton.mt')), ['User Library', 'FlightDemo']);
 console.log('Library routing: seven checks passed');
+const projects=[{name:'Wing__123',path_aliases:['Wing']}];
+assert.equal(canonicalSourcePath('User Library/Wing/Part.mt',projects),'User Library/Wing__123/Part.mt');
+assert.equal(canonicalSourcePath('User Library/Wing__123/Part.mt',projects),'User Library/Wing__123/Part.mt');
+assert.equal(canonicalSourcePath('Standard Library/Geometry/Point.mt',projects),'Standard Library/Geometry/Point.mt');
+assert.equal(canonicalSourcePath('User Library/Wing/Part.mt',[...projects,{name:'Other',path_aliases:['Wing']}]),'User Library/Wing/Part.mt');
+console.log('Project storage aliases: four checks passed');

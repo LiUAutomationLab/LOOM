@@ -71,7 +71,12 @@ def validate_recipe(recipe: dict[str, Any], catalog: dict[str, Any], *, complete
             problems.append(f'duplicate recipe object id: {identifier}')
         else:
             object_by_id[identifier] = item
-    catalog_methods = {item['id']: item for item in catalog.get('methods', [])}
+    from mt_catalog_identity import method_index
+    catalog_methods = method_index(catalog)
+    for instance in methods:
+        definition = catalog_methods.get(instance.get('method_id'))
+        if definition:
+            instance['method_id'] = definition['id']
     from mt_method_ports import recipe_port_graph
     port_graph = recipe_port_graph(recipe, catalog)
     public_ports = {}
@@ -99,7 +104,10 @@ def validate_recipe(recipe: dict[str, Any], catalog: dict[str, Any], *, complete
         method_by_id[instance_id] = instance
         method = catalog_methods.get(method_id)
         if method is None or not method.get('selectable'):
-            problems.append(f'{instance_id}: unknown or unavailable method {method_id}')
+            if method_id in catalog_methods.ambiguous:
+                problems.append(f'{instance_id}: ambiguous legacy method ID {method_id}; reconnect using its qualified MT class')
+            else:
+                problems.append(f'{instance_id}: unknown or unavailable method {method_id}')
             continue
         signature = method.get('method_signature')
         if not signature:

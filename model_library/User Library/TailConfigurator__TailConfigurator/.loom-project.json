@@ -1,0 +1,8 @@
+{
+  "project_id": "TailConfigurator",
+  "display_name": "TailConfigurator",
+  "namespace": "TailConfigurator",
+  "path_aliases": [
+    "TailConfigurator"
+  ]
+}

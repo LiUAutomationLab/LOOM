@@ -86,9 +86,12 @@ class MTOnlyServerTests(unittest.TestCase):
             'source_path': path, 'source': source, 'create_project': True,
         })
         self.assertEqual(status, 200, created)
+        path = created['entry']['source_path']
+        project_folder = Path(path).parent
+        self.assertRegex(project_folder.name, r'^TestNewModel__[0-9a-f]{32}$')
         self.assertTrue((self.root / 'library' / path).is_file())
-        self.assertTrue((self.root / 'library' / 'User Library/TestNewModel/library').is_dir())
-        self.assertIn('TestNewModel', self.request('/api/library')[1]['projects'])
+        self.assertTrue((self.root / 'library' / project_folder / 'library').is_dir())
+        self.assertIn(project_folder.name, self.request('/api/library')[1]['projects'])
         bad_source = source.replace('MT TestNewModel', 'MT Broken', 1)
         bad_source = re.sub(r'\bframe CoordinateFrame \w+ \{[^{}]*\}', '', bad_source, count=1)
         status, _ = self.request('/api/library/create', {
@@ -100,10 +103,10 @@ class MTOnlyServerTests(unittest.TestCase):
     def test_new_project_and_cpacs_import_create_real_mt_file(self):
         status, created = self.request('/api/library/projects', {'name': 'FlightDemo'})
         self.assertEqual(status, 200)
-        self.assertEqual(created['path'], 'User Library/FlightDemo')
+        self.assertEqual(created['path'], 'User Library/FlightDemo__' + created['project_id'])
         self.assertTrue((self.root / 'library' / created['path']).is_dir())
         self.assertTrue((self.root / 'library' / created['path'] / 'library').is_dir())
-        self.assertIn('FlightDemo', self.request('/api/library')[1]['projects'])
+        self.assertIn(created['name'], self.request('/api/library')[1]['projects'])
         status, imported = self.request('/api/library/import/cpacs', {
             'project': 'FlightDemo', 'class_name': 'Skeleton', 'source_name': 'wing.xml', 'xml': CPACS,
         })
@@ -125,10 +128,10 @@ class MTOnlyServerTests(unittest.TestCase):
             'class_name': 'TestImportedWing', 'source_name': 'wing.xml', 'xml': CPACS,
         })
         self.assertEqual(status, 200, imported)
-        self.assertEqual(imported['source_path'], 'User Library/TestImportedWing/TestImportedWing.mt')
-        self.assertEqual(imported['created_project'], 'TestImportedWing')
+        self.assertRegex(imported['source_path'], r'^User Library/TestImportedWing__[0-9a-f]{32}/TestImportedWing\.mt$')
+        self.assertEqual(imported['created_project'], Path(imported['source_path']).parent.name)
         self.assertTrue((self.root / 'library' / imported['source_path']).is_file())
-        self.assertTrue((self.root / 'library/User Library/TestImportedWing/library').is_dir())
+        self.assertTrue((self.root / 'library' / Path(imported['source_path']).parent / 'library').is_dir())
         status, _ = self.request('/api/library/import/cpacs', {
             'class_name': 'TestImportedWing', 'source_name': 'wing.xml', 'xml': CPACS,
         })
@@ -269,9 +272,11 @@ class MTOnlyServerTests(unittest.TestCase):
         _, original = self.request('/api/library/source?path=' + EXAMPLE)
         source = original['source'].replace('MT PointLineExample', 'MT TestDeleteModel', 1)
         path = 'User Library/TestDeleteModel/TestDeleteModel.mt'
-        self.assertEqual(self.request('/api/library/create', {
+        status, created = self.request('/api/library/create', {
             'source_path': path, 'source': source, 'create_project': True,
-        })[0], 200)
+        })
+        self.assertEqual(status, 200)
+        path = created['entry']['source_path']
         status, _ = self.request('/api/library/delete', {'source_path': path, 'content_hash': 'stale'})
         self.assertEqual(status, 400)
         self.assertTrue((self.root / 'library' / path).is_file())
@@ -281,8 +286,8 @@ class MTOnlyServerTests(unittest.TestCase):
         })
         self.assertEqual(status, 200, deleted)
         self.assertFalse((self.root / 'library' / path).exists())
-        self.assertTrue((self.root / 'library/User Library/TestDeleteModel/library').is_dir())
-        self.assertIn('TestDeleteModel', self.request('/api/library')[1]['projects'])
+        self.assertTrue((self.root / 'library' / Path(path).parent / 'library').is_dir())
+        self.assertIn(Path(path).parent.name, self.request('/api/library')[1]['projects'])
         standard='Standard Library/Geometry/02Points/PointXYZ.mt'
         _, standard_source=self.request('/api/library/source?path='+standard)
         status, _ = self.request('/api/library/delete', {

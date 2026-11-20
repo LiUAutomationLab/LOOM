@@ -153,7 +153,7 @@ class KnowledgeIndex:
                     con.execute('UPDATE mt_class SET active=0 WHERE project_id=?',(scope,))
             initial = con.execute('PRAGMA user_version').fetchone()[0] == 0
             for row in projects:
-                name, scope = row['name'], row['project_id']
+                name, scope = row['namespace'], row['project_id']
                 benchmark=name in SEED_PROJECTS or bool(re.fullmatch(r'B[1-9]\d*(?:[A-Z_]\w*)?',name))
                 demonstration = name in DEMONSTRATION_PROJECTS
                 enabled = int(benchmark or demonstration or not initial or scope != name)
@@ -181,6 +181,8 @@ class KnowledgeIndex:
 
     def require_project(self, name):
         self.initialize()
+        from studio_library import library_project
+        name = library_project(self.root, name)['project_id']
         with self.db(True) as con:
             row = con.execute('''SELECT * FROM project WHERE enabled=1 AND (project_id=? OR root_path=?)
                 ORDER BY (project_id=?) DESC LIMIT 1''', (name, f'User Library/{name}', name)).fetchone()
@@ -189,7 +191,7 @@ class KnowledgeIndex:
         folder = self.root / row['root_path']
         if not folder.is_dir() or folder.is_symlink() or not folder.resolve().is_relative_to(self.root / 'User Library'):
             raise ValueError('Project folder is missing or linked outside the library')
-        return {**dict(row), 'name': folder.name}
+        return {**dict(row), 'name': folder.name, 'namespace': project_details(self.root, folder)['namespace']}
 
     def project_scope(self, project):
         return 'standard' if project == 'standard' else self.require_project(project)['project_id']
@@ -421,6 +423,7 @@ class KnowledgeIndex:
             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''', (scope,revision,key,parent,source,target,field,slot,kind,position,expr,number,text,unit,status,f'{slot} ← {expr}'))
 
     def graph(self, project, relative, source_override=None):
+        relative = source_path(self.root, relative).relative_to(self.root).as_posix()
         project = self.project_scope(project)
         scope = 'standard' if relative.startswith('Standard Library/') else project
         allowed = (self._paths_in([self.root / 'Standard Library']) if project == scope == 'standard'

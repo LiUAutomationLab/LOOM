@@ -3,6 +3,14 @@ import {test} from 'node:test';
 import {previewOutputGroups,filterPreviewOutputs,sourcePreviewPayload,projectSourcePayload} from './src/previewOutputs.js';
 
 const provenance=port=>({producer_method_instance_id:'truss',output_port:port});
+test('temporary isolation preserves source visibility and gives outputs distinct display colours',()=>{
+  const wire={meshes:[{id:'a',visibility:true,provenance:provenance('stringers')},{id:'b',visibility:true,provenance:provenance('longerons')}]};
+  const before=JSON.stringify(wire),groups=previewOutputGroups(wire);
+  assert.notEqual(groups[0].color,groups[1].color);
+  const data={points:new Map(),segments:[],meshes:wire.meshes};
+  assert.deepEqual(filterPreviewOutputs(data,wire,new Set(),'truss:stringers').meshes.map(x=>x.id),['a']);
+  assert.equal(filterPreviewOutputs(data,wire).meshes.length,2);assert.equal(JSON.stringify(wire),before);
+});
 test('beam and joint visibility is independent and does not mutate evaluated results',()=>{
   const wire={points:[{id:'p',provenance:provenance('jointCenters')}],
     curves:[{id:'beam',provenance:provenance('beams')}],meshes:[{id:'joint',provenance:provenance('joints')}]};

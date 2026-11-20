@@ -29,8 +29,14 @@ SCHEMAS = {
     'Line': {'startPoint':'Point','endPoint':'Point'},
     'ClosedProfile': {'points':'List<Point>'},
     'Curve': {'points':'List<Point>'},
-    'SplineCurve': {'points':'List<Point>'},
+    'SplineCurve': {'points':'List<Point>', 'controlPoints':'List<Point>'},
 }
+
+# Analytic arc records share SplineCurve's public type but have no cubic poles.
+# The field is typed when present; it is not required of every curve family.
+OPTIONAL_FIELDS = {'SplineCurve': {'controlPoints'}}
+from mt_robot_records import ROBOT_SCHEMAS
+SCHEMAS.update(ROBOT_SCHEMAS)
 
 
 @dataclass
@@ -91,7 +97,8 @@ def wrap(value, kind):
             raise EvaluationError(kind + ': expected bounded ordered list')
         return Datum(kind, [wrap(item, kind[5:-1]) for item in value])
     if kind in SCHEMAS:
-        if not isinstance(value, dict) or not SCHEMAS[kind].keys() <= value.keys():
+        required = SCHEMAS[kind].keys() - OPTIONAL_FIELDS.get(kind, set())
+        if not isinstance(value, dict) or not required <= value.keys():
             raise EvaluationError(kind + ': missing declared record fields')
         return Datum(kind, {key: wrap(item, SCHEMAS[kind][key]) if key in SCHEMAS[kind] else item
                             for key, item in value.items()})
@@ -125,7 +132,7 @@ def cast(value, kind):
         if value.type not in {kind, 'Record'} or not isinstance(value.value, dict):
             raise EvaluationError(f'{value.type} cannot produce {kind}')
         schema = SCHEMAS[kind]
-        if not schema.keys() <= value.value.keys():
+        if not schema.keys() - OPTIONAL_FIELDS.get(kind, set()) <= value.value.keys():
             raise EvaluationError(kind + ': missing declared record fields')
         fields = {key: cast(item, schema[key]) if key in schema else item for key, item in value.value.items()}
         if kind in {'Point', 'Plane', 'Profile'}:
@@ -456,9 +463,13 @@ class ComputeRuntime:
                 bounds=cast(self.expression(parameter['domain'],{'configuration':Datum('Record',configured)}),'List<'+parameter['type']+'>')
                 if len(bounds.value)!=2 or not bounds.value[0].value<=configured[name].value<=bounds.value[1].value:
                     raise EvaluationError(f'{path}.{name}: outside the declared MT domain limit')
+        from mt_parameter_choices import validate_method_fields
+        validate_method_fields(definition,configured,self.catalog)
         operation = method_operation(definition)
         trace_entry = {'instance_path': path, 'class': definition['mt_name'], 'source_path': definition['source_path'],
                        'operation': operation, 'inputs': trace_plain(bound), 'declared_at': declared_at}
+        trace_entry.update({key: definition[key] for key in ('project_id', 'class_id', 'qualified_class') if key in definition})
+        trace_entry['method_id'] = definition['id']
         self.trace.append(trace_entry)
         if definition.get('mt_body') is not None:
             if definition.get('execution_mode')=='Dataflow' or definition.get('source_component_graph') or any(row['kind'] in {'map','forEach','append','if'} for row in definition['mt_body']):
@@ -661,6 +672,28 @@ class ComputeRuntime:
         if operation == 'ruledSplineSurface':
             from geometry_splines import native_ruled_surface
             return {'surface':Datum('Surface',native_ruled_surface(raw['first'],raw['second']))}
+        if operation in {'interpolatingSpline','curvePoint','transformSpline','trimSpline','nativeSectionLoft','placeSolidInFrame'}:
+            from geometry_curve_tools import interpolate_spline,curve_point,transform_spline,trim_spline,loft_sections,place_solid_in_frame
+            function,port,kind={
+                'interpolatingSpline':(interpolate_spline,'spline','SplineCurve'),
+                'curvePoint':(curve_point,'point','Point'),
+                'transformSpline':(transform_spline,'spline','SplineCurve'),
+                'trimSpline':(trim_spline,'spline','SplineCurve'),
+                'nativeSectionLoft':(loft_sections,'solid','Solid'),
+                'placeSolidInFrame':(place_solid_in_frame,'solid','Solid'),
+            }[operation]
+            return {port:wrap(function(**raw),kind)}
+        if operation in {'bezierCurve', 'bezierSurface', 'sweepSection', 'booleanUnion', 'booleanIntersection', 'scaleSolid'}:
+            from geometry_control_net import bezier_curve, bezier_surface, sweep_section, boolean_union, boolean_intersection, scale_solid
+            function, port, kind = {
+                'bezierCurve': (bezier_curve, 'spline', 'SplineCurve'),
+                'bezierSurface': (bezier_surface, 'surface', 'Surface'),
+                'sweepSection': (sweep_section, 'solid', 'Solid'),
+                'booleanUnion': (boolean_union, 'solid', 'Solid'),
+                'booleanIntersection': (boolean_intersection, 'solid', 'Solid'),
+                'scaleSolid': (scale_solid, 'solid', 'Solid'),
+            }[operation]
+            return {port: wrap(function(**raw), kind)}
         if operation in {'planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve'}:
             from geometry_surfaces_curves import planar_surface,bilinear_surface,sample_patch,interpolated_curve
             if operation=='planarSurface':return {'surface':Datum('Surface',planar_surface(raw['profile']))}

@@ -14,7 +14,8 @@ from recipe_parameter_binding import normalize_recipe
 
 def instantiate_composite(geometry: dict, recipe: dict, catalog: dict, instance_id: str, root: Path) -> dict:
     instance = next((item for item in recipe["methods"] if item["id"] == instance_id), None)
-    method = next((item for item in catalog["methods"] if item["id"] == (instance or {}).get("method_id")), None)
+    from mt_catalog_identity import method_index
+    method = method_index(catalog).get((instance or {}).get("method_id"))
     if not method or not method.get("composite"):
         raise DescriptorError("Select an authored composite method")
     target = next((item for item in recipe["objects"] if item["id"] == instance["output_object_id"]), None)
