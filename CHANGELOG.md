@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+## [0.3.0-experiment.4] - 2026-11-23
+
+- Add MT-authored BIW floor, body-side and rail fixture examples with a shared
+  Standard Library/Geometry/Fixtures toolbox, dimension-driven contact frames,
+  real locator/mounting holes, pivoting clamps, typed replacement factories and
+  independent source-persisted unit overrides. Add native topology/contact/
+  endpoint-interference and save/reopen tests plus browser capture coverage.
+- Apply explicit interface filters to standalone typed Method configuration
+  selectors as well as record fields; reject incompatible annotated selections.
+
+- Add UniversalRobot with UR8 Long, UR15, UR18, UR20 and UR30 nominal DH presets,
+  per-joint preset/explicit actuator choices, independent pose/length settings,
+  round and offset hollow links, and published external base/tool patterns.
+  Keep approximate joint envelopes explicitly labelled and all modelling in MT.
+- Retain native union faces instead of optional same-domain simplification,
+  which damaged curved junction topology and later tessellation. Keep strict
+  closed-solid, positive-volume and mesh validation.
+- Shorten unique class names in configuration selectors and split camel-case
+  Inspector labels into words; save the fully qualified references in MT.
+  Preserve project display names when library search hides their folder rows.
+
 ## [0.3.0-experiment.3] - 2026-11-20
 
 - Move Robotics into Standard Library/Geometry/Robotics, update qualified MT

@@ -37,6 +37,8 @@ SCHEMAS = {
 OPTIONAL_FIELDS = {'SplineCurve': {'controlPoints'}}
 from mt_robot_records import ROBOT_SCHEMAS
 SCHEMAS.update(ROBOT_SCHEMAS)
+from mt_fixture_records import FIXTURE_SCHEMAS
+SCHEMAS.update(FIXTURE_SCHEMAS)
 
 
 @dataclass

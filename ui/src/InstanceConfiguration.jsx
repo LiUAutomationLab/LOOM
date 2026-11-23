@@ -92,7 +92,8 @@ export default function InstanceConfiguration({instances, loops, selected, onSel
         </div>;
       })}
       {instance.target?.fields.map(field => {
-        const label = {count: 'Rib count', thickness: 'Default rib thickness'}[field.name] || field.name[0].toUpperCase()+field.name.slice(1);
+        const words=field.name.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase();
+        const label = {count: 'Rib count', thickness: 'Default rib thickness'}[field.name] || words[0].toUpperCase()+words.slice(1);
         return <div className="instance-field" key={field.name}>
           <strong>{label}</strong>
           {field.choices ? <select aria-label={instance.name+' '+label} value={field.expression}

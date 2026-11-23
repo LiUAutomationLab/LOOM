@@ -81,7 +81,9 @@ def boolean_union(target, tool):
     fusion.Build()
     if not fusion.IsDone():
         raise ValueError('BooleanUnion native fusion failed')
-    fusion.SimplifyResult()
+    # Keep the fusion's native faces. Same-domain face simplification can
+    # damage curved junctions, including results that initially pass topology
+    # checks but fail in a later cut or tessellation. Validate the real union.
     return solid_mesh(single_solid(fusion.Shape(), 'BooleanUnion'))
 
 

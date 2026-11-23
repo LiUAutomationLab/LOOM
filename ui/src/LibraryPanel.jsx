@@ -64,9 +64,12 @@ export default function LibraryPanel({ selectedPath, onSelect, onSource, onDelet
     });
     entries.filter(entry => !needle || `${entry.display_name} ${entry.project_display_name} ${entry.qualified_name} ${entry.summary}`.toLowerCase().includes(needle)).forEach((entry) => {
       let branch = root;
-      libraryBranch(entry, entries).forEach((part) => {
+      const physical=entry.source_path.split('/').slice(0,-1);
+      libraryBranch(entry, entries).forEach((part,index) => {
         branch.children[part] ||= { children: {}, entries: [] };
         branch = branch.children[part];
+        branch.folderPath = physical.slice(0,index+1).join('/');
+        branch.project = projectsByPath.get(branch.folderPath);
       });
       branch.entries.push(entry);
     });

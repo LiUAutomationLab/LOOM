@@ -26,6 +26,11 @@ Student learning material now uses the bundled MT projects and the
 [first modelling exercise](#your-first-modelling-exercise) below. The former
 standalone tutorial notebooks and Word tutorial are no longer included.
 
+The **BIWFixtures** project demonstrates shared, configurable fixtures around a
+floor, body-side inner and longitudinal rail. See its
+[test instructions and scope](model_library/User%20Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/README.md)
+and the [reusable fixture library](model_library/Standard%20Library/Geometry/Fixtures/README.md).
+
 ## Student quick start (Windows)
 
 ### 1. Install prerequisites
@@ -123,6 +128,7 @@ project library and any explicitly referenced user projects in a backup.
 
 | Project / MT file | What to explore |
 |---|---|
+| [UniversalRobot](<model_library/User Library/ModularIndustrialRobot__c9a5cef82b644747ae86e2087869134b/UniversalRobot.mt>) | Five UR Series nominal DH presets, independent joint settings and adaptive round links. [Data, approximations and checks](<model_library/User Library/ModularIndustrialRobot__c9a5cef82b644747ae86e2087869134b/UR_SERIES.md>). |
 | [ModularIndustrialRobot](<model_library/User Library/ModularIndustrialRobot__c9a5cef82b644747ae86e2087869134b/ModularIndustrialRobot.mt>) | 4–7 axes, per-joint actuator/link choices, supplier-driven receiving housings and explicit MT forward kinematics. [Controls and limits](<model_library/User Library/ModularIndustrialRobot__c9a5cef82b644747ae86e2087869134b/README.md>). |
 | [B2SimpleTruss](<model_library/User Library/B2SimpleTruss__B2SimpleTruss/B2SimpleTruss.mt>) | Line division, alternating joints, beam polylines and native spheres. Recommended first example. |
 | [B3SlopedRoof](<model_library/User Library/B3SlopedRoof__B3SlopedRoof/B3SlopedRoof.mt>) | Repeated B2 trusses, parameter variation and ordered nested results. |

@@ -8,6 +8,8 @@ ELEMENTS = set(SCALARS) | {'Boolean', 'String', 'Item', 'Result', 'Station', 'Pr
     'PlanarFrame', 'WingInstance', 'WingRibTarget', 'WingOverride', 'WingRibOverride', 'WingSettings', 'WingRibSettings'}
 from mt_robot_records import ROBOT_SCHEMAS
 ELEMENTS.update(ROBOT_SCHEMAS)
+from mt_fixture_records import FIXTURE_SCHEMAS
+ELEMENTS.update(FIXTURE_SCHEMAS)
 
 # The trusted implementation's type contract is checked against each MT declaration.
 NATIVE_CONTRACTS = {

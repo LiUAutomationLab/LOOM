@@ -170,7 +170,8 @@ class ModularRobotTests(unittest.TestCase):
         joints = next(p for p in controls if p['name'] == 'joints')
         self.assertIn('actuator', joints['driven_fields'][0])
         self.assertNotIn('actuator', joints['driven_fields'][1])
-        self.assertEqual(len(next(f for f in joints['fields'] if f['name'] == 'actuator')['choices']), 3)
+        choices = next(f for f in joints['fields'] if f['name'] == 'actuator')['choices']
+        self.assertTrue({VENDOR + name for name in ['FHA17C', 'FHA25C', 'FHA14CMini']} <= {c['value'] for c in choices})
 
     def test_optional_method_override_preserves_preset_and_rejects_multiple_classes(self):
         source = '''MT ModularIndustrialRobot {
@@ -219,7 +220,7 @@ class ModularRobotTests(unittest.TestCase):
         entry = next(i for i in base['instance_configuration'] if i['name'] == 'joint_03')
         actuator = next(f for f in entry['target']['fields'] if f['name'] == 'actuator')
         self.assertTrue(actuator['editable'])
-        self.assertEqual(len(actuator['choices']), 3)
+        self.assertTrue({VENDOR + name for name in ['FHA17C', 'FHA25C', 'FHA14CMini']} <= {c['value'] for c in actuator['choices']})
         changed = edit_instance(self.root, dict(source_path=MODEL, source=base['source'], instance='joint_03',
                                operation='target', field='actuator', expression=VENDOR + 'FHA25C'))
         changed = edit_configuration(self.root, dict(source_path=MODEL, source=changed['source'],

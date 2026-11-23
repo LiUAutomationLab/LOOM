@@ -13,9 +13,14 @@ Recommended structure:
 08Boolean/
 09Assembly/
 10Surfaces/
+Fixtures/
 ```
 
 Geometry MT files declare reusable geometric operations and compositions. Model-specific assemblies and placement laws belong in the calling MT.
+
+[`Fixtures`](Fixtures/README.md) contains MT-authored supports, locators, clamps,
+mounting components and bases. The `BIWFixtures` user project supplies the product
+geometry and contact frames for three representative body-in-white cases.
 
 A geometry interface is a reusable composite contract. It may contain a point, plane, profile, direction, surface, or several related geometric objects. Those fields are bound as one connection. Placeholder values document the contract; they do not imply that this runtime can evaluate an isolated class. Input-dependent methods require explicit connections for a numeric preview.
 

@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {chromium} from 'playwright-core';
+import {hydrateWorkspace} from './src/workspaceTransport.js';
+const base=process.env.STUDIO_URL||'http://127.0.0.1:3031';
+const out='output/universal-robot';await mkdir(out,{recursive:true});
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
+const page=await browser.newPage({viewport:{width:1720,height:1100}});
+page.setDefaultTimeout(120000);const errors=[],writes=[];
+page.on('pageerror',e=>errors.push(e.message));
+page.on('request',r=>{if(/\/api\/library\/(save|create|delete)$/.test(r.url()))writes.push(r.url());});
+try {
+ await page.goto(base);
+ const listing=await(await page.request.get(base+'/api/library')).json();
+ const path=listing.entries.find(e=>e.qualified_name==='ModularIndustrialRobot.UniversalRobot').source_path;
+ await page.getByRole('textbox',{name:'Search library'}).fill('UniversalRobot');
+ await page.locator(`.library-leaf[data-source-path="${path}"] .library-entry`).click();
+ await page.locator(`.library-model-workspace[data-source-path="${path}"]`).waitFor();
+ const projectPath=path.split('/').slice(0,2).join('/');
+ assert.equal(await page.locator(`.library-folder-row[data-folder-path="${projectPath}"] .library-folder span`).innerText(),'ModularIndustrialRobot');
+ await page.getByRole('button',{name:'3D',exact:true}).click();
+ await page.waitForFunction(()=>Number(document.querySelector('.three-scene')?.dataset.meshCount)===20);
+ await page.waitForFunction(()=>!document.querySelector('.three-stats .spin'));
+ await page.screenshot({path:out+'/ur15.png'});
+ await page.getByRole('button',{name:'Configure',exact:true}).click();
+ const parameters=page.getByRole('tab',{name:'Parameters',exact:true});if(await parameters.count())await parameters.click();
+ const model=page.getByRole('combobox',{name:'Configuration model',exact:true});
+ const values=await model.locator('option').evaluateAll(options=>options.map(o=>o.value).filter(Boolean));
+ assert.equal(values.length,5);
+ const response=page.waitForResponse(r=>r.url().endsWith('/api/library/configuration')&&r.request().method()==='POST');
+ await model.selectOption('Geometry.Robotics.Vendors.UniversalRobots.UR20');
+ const changed=await response;assert.ok(changed.ok(),await changed.text());
+ await page.getByRole('button',{name:'3D',exact:true}).click();
+ await page.waitForFunction(()=>Number(document.querySelector('.three-scene')?.dataset.meshCount)===20&&!document.querySelector('.three-stats .spin'));
+ await page.screenshot({path:out+'/ur20.png'});
+ await page.getByRole('tab',{name:'Instances',exact:true}).click();
+ await page.getByRole('button',{name:'elbow',exact:true}).click();
+ const actuator=page.getByRole('combobox',{name:'elbow Actuator',exact:true});
+ assert.equal(await actuator.inputValue(),'[]');
+ const edit=page.waitForResponse(r=>r.url().endsWith('/api/library/instance-configuration')&&r.request().method()==='POST');
+ await actuator.selectOption('[Geometry.Robotics.Vendors.HarmonicDrive.FHA17C]');
+ const updated=await edit;assert.ok(updated.ok(),await updated.text());
+ const payload=hydrateWorkspace(await updated.json());
+ assert.match(payload.source,/actuator: \[Geometry\.Robotics\.Vendors\.HarmonicDrive\.FHA17C\]/);
+ await page.waitForFunction(()=>!document.querySelector('.three-stats .spin'));
+ await actuator.scrollIntoViewIfNeeded();await page.screenshot({path:out+'/custom-elbow.png'});
+ const reset=page.waitForResponse(r=>r.url().endsWith('/api/library/instance-configuration')&&r.request().method()==='POST');
+ await actuator.selectOption('[]');assert.ok((await reset).ok());
+ await page.getByRole('button',{name:'Node modeller',exact:true}).click();
+ const graph=page.getByRole('region',{name:'MT body graph'});
+ await graph.locator('.react-flow__node').first().waitFor();
+ for(const view of ['Holistic view','Implementation view']) {
+  await page.getByRole('button',{name:view,exact:true}).click();
+  assert.ok(await graph.locator('.react-flow__node').count()>0);
+ }
+ await page.screenshot({path:out+'/nodes.png'});
+ assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
+ console.log('PASS: UR15/UR20 native preview, five presets, per-joint override and preset reset, both node views. No source saved.');
+}catch(e){await page.screenshot({path:out+'/failure.png'});await writeFile(out+'/failure.txt',await page.locator('body').innerText());throw e;}
+finally{await browser.close();}

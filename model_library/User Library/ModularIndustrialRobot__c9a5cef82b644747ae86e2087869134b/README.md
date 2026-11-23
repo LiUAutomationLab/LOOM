@@ -1,5 +1,8 @@
 # Modular industrial robot
 
+For the new five-preset Universal Robots case, open **UniversalRobot** in this
+project and follow [UR Series controls, data sources and limits](UR_SERIES.md).
+
 Open **ModularIndustrialRobot → ModularIndustrialRobot** in LOOM. The model
 generates 4–7 independently configurable revolute joints. The default is six.
 MT source is the durable model; changing Configure or the 3D Inspector edits

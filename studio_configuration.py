@@ -26,10 +26,11 @@ def configuration_parameters(source, definition, catalog, evaluated_outputs=None
                     {'label': name, 'value': expression_source({'kind': 'string', 'value': name})}
                     for name in dict.fromkeys(names)
                 ]
-        declared = re.fullmatch(r'\s*parameterChoices\s+(\w+)\.(\w+)\s+implements\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*;', mask(statement))
+        declared = re.fullmatch(r'\s*parameterChoices\s+(\w+)(?:\.(\w+))?\s+implements\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*;', mask(statement))
         if declared:
             parameter,field,interface=declared.groups();interfaces[parameter,field]=interface
     def method_options(kind, interface=None):
+        from collections import Counter
         choices={}
         for method in catalog['methods']:
             if not method.get('selectable') or method.get('type_parameters'):continue
@@ -38,7 +39,9 @@ def configuration_parameters(source, definition, catalog, evaluated_outputs=None
                 if callable_type(method)==kind:
                     name=method['qualified_class'];choices[name]={'value':name,'label':name}
             except ValueError:pass
-        return list(choices.values())
+        counts=Counter(name.rsplit('.',1)[-1] for name in choices)
+        return [{**choice,'label':name.rsplit('.',1)[-1] if counts[name.rsplit('.',1)[-1]]==1 else name}
+                for name,choice in choices.items()]
     result = []
     variables = definition.get('type_parameters',[]) if definition else []
     for parameter in _parameter_rows(_block(_without_comments(source),'configuration')):
@@ -48,7 +51,7 @@ def configuration_parameters(source, definition, catalog, evaluated_outputs=None
         symbolic = any(re.search(r'\b'+re.escape(v)+r'\b',parameter['type']) for v in variables)
         options = []
         if parameter['type'].startswith('Method<') and not symbolic:
-            options=method_options(parameter['type'])
+            options=method_options(parameter['type'],interfaces.get((parameter['name'],None)))
         control = value_control(parameter['type'], parameter.get('expression'), parameter.get('domain'))
         for field in control.get('fields', []):
             choices = field_choices.get((parameter['name'], field['name']))
@@ -72,6 +75,7 @@ def configuration_parameters(source, definition, catalog, evaluated_outputs=None
                        'expression':parameter['default'] or '', 'symbolic':symbolic,
                        'target':{'parameter':parameter['name']},
                        'binding_label':'configuration.'+parameter['name'],
+                       'interface':interfaces.get((parameter['name'],None)),
                        'options':options})
     return result
 
@@ -132,6 +136,10 @@ def edit_configuration(root, payload):
     optional=any(p.get('optional') and p.get('source')=='configuration.'+name for p in signature.get('value_inputs',[]))
     changed=source[:start]+('default '+text if text else 'optional' if optional else 'required')+source[end:]
     result=authored_workspace(root,relative,changed)
+    if kind.startswith('Method<') and text:
+        control=next((p for p in result.get('configuration_parameters',[]) if p['name']==name),None)
+        if control and control.get('interface') and text not in {p['value'] for p in control.get('options',[])}:
+            raise ValueError('Choose a compatible MT class that explicitly implements the parameter interface')
     definition=next((m for m in result['catalog']['methods'] if m['source_path']==relative and not m.get('type_definition_id')),None)
     if text and definition and not definition.get('type_parameters'):
         runtime=ComputeRuntime(result['catalog'])

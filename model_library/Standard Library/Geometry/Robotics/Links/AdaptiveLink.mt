@@ -4,11 +4,13 @@ MT AdaptiveLink {
   methodSignature {
     input RobotLinkRequest item source configuration.item;
     input Length offset source configuration.offset;
+    input Boolean circular source configuration.circular;
     output Solid result source algorithm.result;
   }
   configuration {
     parameter RobotLinkRequest item required;
     parameter Length offset default 0 m;
+    parameter Boolean circular default false;
   }
   algorithm {
     let RotaryActuator s = inputs.item.actuator;
@@ -79,25 +81,42 @@ MT AdaptiveLink {
     }
     let Point b = ends[0];
     let Length bore = if count(bores) > 1 and bores[1] > bores[0] then bores[1] else bores[0];
-    let Length width = 2 * bore + 4 * wall;
+    let Length minimumWidth = 2 * bore + 4 * wall;
+    let Length interfaceRadius = if count(inputs.item.following) > 0 and inputs.item.following[0].bodyRadius < s.outputRadius then inputs.item.following[0].bodyRadius else s.outputRadius;
+    let Length roundWidth = 1.6 * interfaceRadius;
+    let Length width = if inputs.circular and roundWidth > minimumWidth then roundWidth else minimumWidth;
     check width < 1.8 * mountRadius;
     let List<Solid> bodies = [];
     if inputs.offset == 0 m {
-      module Geometry.Solids.HollowRectangularTubeBetween body;
-      body.first = a; body.last = b; body.width = width; body.height = 0.8 * width; body.wall = wall;
+      module Geometry.Solids.HollowTubeBetween body;
+      body.first = a; body.last = b; body.width = width; body.height = 0.8 * width; body.wall = wall; body.circular = inputs.circular;
       append body.solid to bodies;
     } else {
       let Point middle = {coordinates: [(a.coordinates[k] + b.coordinates[k]) / 2 + inputs.item.start.axes[1][k] * inputs.offset for k in range(3)]};
-      module Geometry.Solids.HollowRectangularTubeBetween first;
-      first.first = a; first.last = middle; first.width = width; first.height = 0.8 * width; first.wall = wall;
-      module Geometry.Solids.HollowRectangularTubeBetween second;
-      second.first = middle; second.last = b; second.width = width; second.height = 0.8 * width; second.wall = wall;
-      module Geometry.Boolean.BooleanUnion elbow;
-      elbow.target = first.solid; elbow.tool = second.solid;
-      append elbow.solid to bodies;
+      if inputs.circular {
+        module Geometry.Solids.HollowElbowBetween elbow;
+        elbow.first = a; elbow.middle = middle; elbow.last = b; elbow.radius = width / 2; elbow.wall = wall;
+        append elbow.solid to bodies;
+      } else {
+        module Geometry.Solids.HollowTubeBetween first;
+        first.first = a; first.last = middle; first.width = width; first.height = 0.8 * width; first.wall = wall;
+        module Geometry.Solids.HollowTubeBetween second;
+        second.first = middle; second.last = b; second.width = width; second.height = 0.8 * width; second.wall = wall;
+        module Geometry.Boolean.BooleanUnion elbow;
+        elbow.target = first.solid; elbow.tool = second.solid;
+        append elbow.solid to bodies;
+      }
+    }
+    let Solid beam = bodies[0];
+    if inputs.circular {
+      module Geometry.Solids.Sphere cuff;
+      cuff.center = b; cuff.radius = width / 2 + wall / 2;
+      module Geometry.Boolean.BooleanUnion rounded;
+      rounded.target = beam; rounded.tool = cuff.solid;
+      append rounded.solid to bodies;
     }
     module Geometry.Boolean.BooleanUnion startJoined;
-    startJoined.target = startMount.solid; startJoined.tool = bodies[0];
+    startJoined.target = startMount.solid; startJoined.tool = bodies[count(bodies) - 1];
     module Geometry.Boolean.BooleanUnion joined;
     joined.target = startJoined.solid; joined.tool = endSolids[0];
     let List<Solid> stages = [joined.solid];

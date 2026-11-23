@@ -26,7 +26,7 @@ try {
  await page.getByRole('tab',{name:'Instances',exact:true}).click();
  await page.getByRole('button',{name:'joint_03',exact:true}).click();
  const selector=page.getByRole('combobox',{name:'joint_03 Actuator',exact:true});
- assert.equal(await selector.locator('option').count(),3);
+ assert.ok(await selector.locator('option').count()>=3);
  const response=page.waitForResponse(r=>r.url().endsWith('/api/library/instance-configuration')&&r.request().method()==='POST');
  // The inspector uses the same durable keyed row as Configure.
  await selector.selectOption('Geometry.Robotics.Vendors.HarmonicDrive.FHA25C');
