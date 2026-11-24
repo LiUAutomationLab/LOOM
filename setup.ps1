@@ -29,7 +29,7 @@ $NodeRoot = Join-Path $env:LOCALAPPDATA "MTStudio\node$NodeMajor"
 function Get-PythonInfo([string]$Exe, [string[]]$PrefixArgs = @()) {
     $ErrorActionPreference = 'Continue'
     try {
-        $code = 'import struct,sys;print("%d.%d" % sys.version_info[:2], struct.calcsize("P")*8, sys.executable)'
+        $code = 'import struct,sys;print(str(sys.version_info[0])+chr(46)+str(sys.version_info[1]),struct.calcsize(chr(80))*8,sys.executable)'
         $out = & $Exe @PrefixArgs -c $code 2>$null
         if ($LASTEXITCODE -ne 0 -or -not $out) { return $null }
         $parts = "$out".Trim() -split ' ', 3
