@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 140" width="540" height="140">
-  <title>LOOM: Language for Object-Oriented Modelling</title>
+  <title>LOOM: Lab for Object-Oriented Modeling</title>
   <rect width="540" height="140" fill="#ffffff"/>
   <clipPath id="c"><rect x="20" y="22" width="96" height="96" rx="14"/></clipPath>
   <g clip-path="url(#c)" shape-rendering="crispEdges">
@@ -22,5 +22,5 @@
   <rect x="80.96" y="61.84" width="22.08" height="16.32" fill="#d7352b"/>
   </g>
   <text x="140" y="94" font-family="'Archivo Narrow','Arial Narrow','Helvetica Neue',Arial,sans-serif" font-weight="700" font-size="80" letter-spacing="4" fill="#1e7a4c">LOOM</text>
-  <text x="143" y="121" font-family="'Archivo Narrow','Arial Narrow','Helvetica Neue',Arial,sans-serif" font-weight="500" font-size="16" letter-spacing="1.1" fill="#5b6870">Language for Object-Oriented Modelling</text>
+  <text x="143" y="121" font-family="'Archivo Narrow','Arial Narrow','Helvetica Neue',Arial,sans-serif" font-weight="500" font-size="16" letter-spacing="1.1" fill="#5b6870">Lab for Object-Oriented Modeling</text>
 </svg>

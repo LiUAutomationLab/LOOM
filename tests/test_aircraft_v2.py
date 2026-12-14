@@ -81,11 +81,16 @@ class AircraftV2Tests(unittest.TestCase):
                 result = outputs(workspace)
                 self.assertEqual({k: len(v) for k, v in result.items() if isinstance(v, list)},
                                  dict(wings=2, ribs=10, spars=4,
-                                      frames=2 if body == 'BlendedWingBody' else 17,
+                                      frames=len(result['frames']) if body == 'BlendedWingBody' else 24,
                                       stringers={'BlendedWingBody': 18, 'DoubleBubbleFuselage': 4}.get(body, 8),
                                       longerons=4, tailRibs=0 if body=='BlendedWingBody' else 12,
                                       tailSpars=0 if body=='BlendedWingBody' else 6,
                                       tail=0 if body == 'BlendedWingBody' else 3, engines=2, pylons=2))
+                # Aft BWB bays may split differently for different supplied
+                # airfoil profiles. Require every requested station, rather
+                # than confusing a solid-piece count with a station count.
+                stations={round((s['bounds'][0]+s['bounds'][3])/2,3) for s in result['frames']}
+                self.assertEqual(stations,{i+.5 for i in range(24)})
                 for group in result.values():
                     for solid in group if isinstance(group, list) else [group]:
                         native(self, solid)

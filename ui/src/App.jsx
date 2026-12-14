@@ -230,9 +230,9 @@ export default function App() {
   const selectedEntry = entries.find(entry => entry.source_path === sourcePath);
   return <div className="app-shell">
     <header className="topbar">
-      <div className="brand" title="LOOM — Language for Object-Oriented Modelling"><picture>
+      <div className="brand" title="LOOM — Lab for Object-Oriented Modeling"><picture>
         <source media="(max-width: 900px)" srcSet="/loom-icon.svg" />
-        <img src="/loom-logo.svg" alt="LOOM — Language for Object-Oriented Modelling" />
+        <img src="/loom-logo.svg" alt="LOOM — Lab for Object-Oriented Modeling" />
       </picture></div>
       <div className="current-product versioned-product"><strong title={sourcePath}>{selectedEntry?.display_name || sourcePath.split('/').pop()?.replace(/\.mt$/, '') || 'LOOM'}</strong><VersionBadge /></div>
       <div className="topbar-actions">

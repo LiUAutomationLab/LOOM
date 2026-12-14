@@ -38,14 +38,15 @@ def finish_algorithm(result):
             if row['kind']!='binding':continue
             path=list(row['target']);namespace=None
             if path[0] in {'components','algorithm','declarations'}:namespace=path.pop(0)
-            if path[-1]=='visibility':
+            from mt_visibility import PROPERTIES
+            if path[-1] in PROPERTIES:
                 producer=names.get(path[0])
                 if not producer or namespace and namespace!=producer.get('scope',scope):
                     raise DescriptorError('Visibility must target a declared local geometry value or MT instance')
                 settings=producer.setdefault('visibility',[])
                 target=path[1:-1]
-                if any(s['path']==target for s in settings):raise DescriptorError('Duplicate geometry visibility setting')
-                settings.append({**row,'path':target})
+                if any(s['path']==target and s.get('property','visibility')==path[-1] for s in settings):raise DescriptorError('Duplicate geometry presentation setting')
+                settings.append({**row,'path':target,'property':path[-1]})
                 continue
             if len(path)!=2:raise DescriptorError('A binding must target one declared component input or data field')
             name,port=path

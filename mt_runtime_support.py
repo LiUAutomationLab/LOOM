@@ -7,6 +7,9 @@ PARTIAL = {'createSpline', 'createClosedProfile', 'circleProfile'}
 # Intrinsic argument routing is fixed by the selected primitive contract. Extra
 # modelling expressions belong on module inputs, not in an ignored backend block.
 INTRINSIC_ARGUMENTS = {
+    'solidBounds': {'solid':'inputs.solid'},
+    'booleanIntersectionParts': {'target':'inputs.target','tool':'inputs.tool'},
+    'booleanDifferenceParts': {'target':'inputs.target','tool':'inputs.tool'},
     'interpolatingSpline': {'points':'inputs.points'},
     'curvePoint': {k:'inputs.'+k for k in ['curve','parameter']},
     'transformSpline': {k:'inputs.'+k for k in ['curve','factors','origin']},
@@ -78,6 +81,8 @@ def validate_intrinsic_arguments(operation, arguments, signature):
 
 
 def runtime_support(operation):
+    if operation in {'solidBounds','booleanIntersectionParts','booleanDifferenceParts'}:
+        return {'status':'backend_required','detail':'Native bounds and all-piece Boolean results; empty volume returns an empty solid list'}
     if operation in {'interpolatingSpline','curvePoint','transformSpline','trimSpline','nativeSectionLoft','placeSolidInFrame'}:
         return {'status':'backend_required','detail':'Native curve/loft/rigid-frame operation over explicitly supplied MT geometry; no aircraft-specific laws'}
     if operation in {'bezierCurve', 'bezierSurface', 'sweepSection', 'booleanUnion', 'booleanIntersection', 'scaleSolid'}:

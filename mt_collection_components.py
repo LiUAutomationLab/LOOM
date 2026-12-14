@@ -178,6 +178,7 @@ def collection_callable(definition, catalog, stack=()):
                                         'collectionMap', 'collectionCount', 'loftSurface', 'planarSurface','bilinearSurface',
                                         'surfacePointNormal','interpolatedCurve','createSpline','ruledSplineSurface',
                                         'clipSolidByPlane','closedSurfaceSolid','placeSolidInXY','planarSplineFace','arcCurve','thickenSurface',
+                                        'solidBounds', 'booleanIntersectionParts', 'booleanDifferenceParts',
                                         'booleanDifference', 'booleanUnion', 'booleanIntersection', 'bezierCurve', 'bezierSurface', 'sweepSection', 'scaleSolid',
                                         'interpolatingSpline','curvePoint','transformSpline','trimSpline','nativeSectionLoft','placeSolidInFrame', *SCALAR_OPERATIONS}
 

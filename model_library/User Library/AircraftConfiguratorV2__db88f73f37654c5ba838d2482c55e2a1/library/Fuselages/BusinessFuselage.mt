@@ -11,6 +11,7 @@ MT BusinessFuselage extends AircraftConfiguratorV2.library.Fuselages.SectionedFu
       solid source algorithm.body.solid;
       innerSolid source algorithm.core.solid;
       stringerPaths source algorithm.body.rails;
+      memberReferences source algorithm.memberReferences;
       frameRange source algorithm.frameRange;
       longeronIndices source algorithm.longeronIndices;
       engineMounts source algorithm.aftMounts;

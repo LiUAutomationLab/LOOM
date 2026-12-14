@@ -9,9 +9,9 @@ are in `model_library/User Library/AircraftConfiguratorV2`.
 
 | Model | Fuselage length / span controls | Layout | Native solids |
 |---|---|---|---:|
-| Airliner777Inspired | 73.9 m / 64.8 m | Long barrel, swept wings, underwing nacelles, conventional tail | 117 |
-| BusinessJet | 30.4 m / 30.35 m | Slender body, aft-mounted nacelles, T-tail | 82 |
-| BlendedTransport | 24 m / 50 m | Lifting centre-body, swept outer wings, dorsal nacelles | 63 |
+| Airliner777Inspired | 73.9 m / 64.8 m | Long barrel, swept wings, underwing nacelles, conventional tail | 138 |
+| BusinessJet | 30.4 m / 30.35 m | Slender body, aft-mounted nacelles, T-tail | 90 |
+| BlendedTransport | 24 m / 50 m | Lifting centre-body, swept outer wings, dorsal nacelles | 92 |
 
 The airliner length/span values follow [Boeing's 777-300ER specifications](https://www.boeing.com/commercial/777).
 Business-jet length/span values follow [Gulfstream's G650ER product sheet](https://assets.gulfstream.aero/downloads/22_464552_G650ER_Product_Sheet_PROD_DAM.pdf).
@@ -32,7 +32,9 @@ manufacturer geometry or certified aircraft structure.
   attachment plane. It is not a flattened oval fuselage.
 - **Fuselage frames:** thin slices of the actual selected body have a matching
   inset core removed, producing open perimeter rings. The default axial pitch is
-  1 m. Regular/business presets have 53/22 frames; the BWB preset has six.
+  1 m. Airliner/business presets now have 74/30 frames over the full length.
+  The nominal tangent-profile BWB has 24 stations producing 35 actual pieces;
+  branched aft bays retain their disconnected pieces instead of ending the layout.
 - **Longitudinal structure:** four rails carry heavier 120 × 80 × 8 mm L-section
   longerons. The remaining rails carry 40 × 25 × 3 mm L-section stringers:
   eight on regular/business bodies, four on double-bubble, and eighteen on BWB.
@@ -144,9 +146,89 @@ actual UI; they do not save those visibility drafts. Screenshots are under
 `ui/output/aircraft-refined`.
 
 `ui/test-aircraft-structure.mjs` checks temporary inspection of 8 stringers,
-4 longerons, 12 tail ribs and 6 tail spars, then restores all 117 airliner
+4 longerons, 12 tail ribs and 6 tail spars, then restores all 138 airliner
 results. Colour/isolation controls make no POST requests and save no source.
 Current screenshots are under `ui/output/aircraft-structure`.
+
+## Nose/tail coverage correction (2026-11-26)
+
+The earlier model deliberately limited conventional frames to 16-88% of body
+length, skipped two rail segments at each end of station bodies, and trimmed
+BWB section rails to 15-85% of curve parameter. These were modelling cutoffs in
+MT, not a preview visibility problem.
+
+The aircraft now requests full longitudinal paths and the full frame interval.
+The generic longitudinal builder retains its old trim option for other callers;
+Aircraft explicitly sets `trimEnds = false` and supplies the actual body as an
+envelope. Native intersection clips projecting member material to that body.
+Conventional swept member end faces stop only millimetres from the finite nose
+and tail caps. Frames retain their normal half-pitch inset at each end; they do
+not place a ring at a zero-area tip.
+
+BWB rails retain a small explicit 0.5% curve-parameter clearance at sharp,
+zero-thickness section edges. Its new `memberReferences` output specifies
+spanwise across directions that turn the flanges inward at outboard boundaries.
+Every conventional fuselage implementation explicitly returns an empty reference
+list for the original radial orientation. The shared Aircraft assembly passes
+these references alongside each selected stringer/longeron rail.
+
+`FuselageFrames.mt` constructs thin slab boxes using native `SolidBounds` and
+uses `BooleanIntersectionParts` followed by `BooleanDifferenceParts`. These
+generic primitives return all valid native solid pieces in spatial order and
+an empty list for empty volume. Existing single-solid Boolean contracts still
+reject disconnected cuts. Frame station/piece loops and placement remain in MT;
+the Python adapter only performs the requested native Boolean/measurement.
+The process-local MT call cache permits bounded reuse of these native producer
+results, while still skipping large list-gathering wrappers.
+
+`tests/test_aircraft_end_structure.py` checks full station coverage for all four
+families, every member's native extent against its supplied rail, size changes,
+body containment, disconnected/empty Boolean results and cache invalidation.
+The existing aircraft structure, replacement and NACA checks are updated for
+the added frame stations. BWB piece counts may change with the selected profile;
+station coverage and native validity remain the invariants.
+
+`ui/test-aircraft-ends.mjs` captures all three saved reference presets and isolates
+their frames, longerons and stringers using the actual 3D controls. Captures go
+to `output/aircraft-ends`; inspection does not edit or save MT source. The native
+bounds/containment tests are independent of screenshots and rendered mesh counts.
+
+Observed saved-preset results on port 3031 (metres, 2026-11-26):
+
+| Preset | Frame stations / solid pieces | Stringer X extent | Longeron X extent | Total native solids |
+| --- | --- | --- | --- | --- |
+| Airliner777Inspired, length 73.9 | 74 / 74 | 0.0019–73.8993 | 0.0050–73.8981 | 138 |
+| BusinessJet, length 30.4 | 30 / 30 | 0.0020–30.3992 | 0.0054–30.3979 | 90 |
+| BlendedTransport, length 24 | 24 / 35 | 0.0046–23.8927 | 1.6916–20.7109 | 92 |
+
+The BWB's heavier longerons are deliberately on the shorter ±0.3-span section
+rails; they do not span the global centre-body nose/tail. Each member reaches
+the ends of its own supplied rail, subject to the edge clearance and native body
+clipping. Changing that rail selection is a separate MT structural design choice.
+
+The 2026-11-26 replacement rerun passes all sixteen fuselage/wing/rib combinations
+with process-local native reuse enabled, as in Studio. It checks native solids,
+all 24 requested default frame stations, actual-wing rib bindings and placement.
+The saved-preset native checks and browser checks also pass for all three presets.
+
+The NACA BWB aft station at X = 17.5 m exposed a mesher failure on a valid
+trimmed frame face at the normal display deflection. Preview meshing now retries
+at most twice at successively finer deflections; it retains every face and the
+original native B-rep, and still rejects incomplete meshes or excessive vertex
+counts. The focused MT-generated frame regression exercises the retry and checks
+native common-volume equality with both its exact station slab and the body.
+
+The focused full NACA replacement rerun now passes all three saved presets,
+including the BWB's matching shoulder/wing sections. Other completed checks cover
+KG replacement choices, MT draft/save/reopen, edited station laws, small/large
+assemblies, zero ribs, invalid-span rejection, tail containment and canonical
+Standard Library structure. The first broad run's old bounding-box precision and
+fixed BWB piece-count assertions were corrected and independently rerun; the
+NACA frame preview failure was reproduced, fixed and independently rerun too.
+The expanded NACA frame test passes all 24 station labels and native slab/body
+containment for every resulting piece. The final browser run after restarting
+port 3031 passes all three presets and all frame/stringer/longeron inspection
+controls without saving source edits or emitting browser errors.
 
 Selected acceptance results (2026-11-19): all 121 active User Library MTs pass
 their default execution or explicit caller-input/interface checks. The three
@@ -198,9 +280,9 @@ For visual review, open each preset in LOOM at <http://127.0.0.1:3031/>:
   not make source or parameter changes free. Deferring internal face previews
   until they are public outputs is a useful next performance task.
 - A scaled core is an economical template for frame depth, not an exact constant
-  normal offset. BWB ring frames are confined to the forward region before the
-  short shoulder trailing edge: farther aft the geometry needs a different,
-  multi-bay structural layout. Very short incompatible shoulders are rejected.
+  normal offset. Aft BWB stations retain separate native frame pieces where the
+  body has disconnected bays. Connecting those pieces into a load-bearing
+  multi-bay structure remains a separate design task.
 - Frames, rib plates and I-spars are idealized geometric structures. There are no
   fasteners, load/stress validation, buckling checks or manufacturer structural
   dimensions. Wing rib spacing/count remains a configuration choice.

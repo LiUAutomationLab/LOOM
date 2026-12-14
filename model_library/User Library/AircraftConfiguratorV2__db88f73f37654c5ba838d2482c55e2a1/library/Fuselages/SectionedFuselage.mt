@@ -10,6 +10,7 @@ MT SectionedFuselage {
     output Solid solid source algorithm.body.solid;
     output Solid innerSolid source algorithm.core.solid;
     output List<List<SplineCurve>> stringerPaths source algorithm.body.rails;
+    output List<List<Real>> memberReferences source algorithm.memberReferences;
     output List<Integer> longeronIndices source algorithm.longeronIndices;
     output List<Length> frameRange source algorithm.frameRange;
     output List<PlanarFrame> engineMounts source algorithm.engineMounts;
@@ -35,7 +36,8 @@ MT SectionedFuselage {
     module Geometry.Solids.ScaleSolid core;
     core.solid = body.solid; core.factors = [1 / 1, 0.94, 0.94];
     let List<Integer> longeronIndices = if count(body.rails) == 8 then [0, 2, 4, 6] else [0, 3, 6, 9];
-    let List<Length> frameRange = [0.16 * inputs.length, 0.88 * inputs.length];
+    let List<List<Real>> memberReferences = [];
+    let List<Length> frameRange = [0 m, inputs.length];
     let List<PlanarFrame> engineMounts = [];
     let String engineStyle = "underwing";
     let String tailStyle = "conventional";

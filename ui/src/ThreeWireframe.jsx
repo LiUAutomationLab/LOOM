@@ -348,7 +348,7 @@ function ThreeScene({
     renderer.domElement.addEventListener('pointerup', up);
     renderer.domElement.addEventListener('contextmenu', context);
     renderer.domElement.addEventListener('pointerleave', leave);
-    let currentBox=box;
+    let currentBox=box,currentRadius=radius;
     const fitView=()=>{
       const center=currentBox.getCenter(new THREE.Vector3()),size=currentBox.getSize(new THREE.Vector3());
       const radius=Math.max(size.x,size.y,size.z,1);
@@ -360,6 +360,12 @@ function ThreeScene({
     if(view.current){controls.target.copy(view.current.target);camera.position.copy(view.current.position);}
     else fitView();
     const inspectCamera=()=>{
+      // Keep useful depth precision for thin native layers at assembly scale,
+      // while allowing close inspection as the orbit camera approaches its target.
+      const distance=camera.position.distanceTo(controls.target);
+      camera.near=Math.max(Math.min(currentRadius/100,distance/10),.0001);
+      camera.far=Math.max(currentRadius*20,distance*4,100);
+      camera.updateProjectionMatrix();
       container.dataset.cameraPosition=JSON.stringify(camera.position.toArray());
       container.dataset.cameraTarget=JSON.stringify(controls.target.toArray());
     };
@@ -398,8 +404,7 @@ function ThreeScene({
       (data.meshes || []).forEach(mesh=>mesh.vertices.forEach(point=>currentBox.expandByPoint(toThreePoint(point))));
       if(currentBox.isEmpty())currentBox.expandByPoint(new THREE.Vector3());
       const newRadius=Math.max(...currentBox.getSize(new THREE.Vector3()).toArray(),1);
-      camera.near=Math.max(newRadius/1000,.01);camera.far=Math.max(newRadius*20,camera.position.distanceTo(controls.target)*4,100);
-      camera.updateProjectionMatrix();
+      currentRadius=newRadius;
       grid.position.set(currentBox.getCenter(new THREE.Vector3()).x,Math.min(0,currentBox.min.y),currentBox.getCenter(new THREE.Vector3()).z);
       grid.scale.setScalar(newRadius/radius);axes.scale.setScalar(newRadius/radius);
       container.dataset.meshUpdates=JSON.stringify(counts);
@@ -595,7 +600,7 @@ export default function ThreeWireframe({
   const renderData=useMemo(()=>{
     const filtered=filterPreviewOutputs(completeRenderData,evaluated?.wireframe,hiddenOutputs,isolatedOutput);
     const colors=new Map(outputGroups.map(g=>[g.key,g.color]));
-    return {...filtered,meshes:filtered.meshes.map(row=>({...row,displayColor:colorOutputs?colors.get(previewOutputKey(row)):null}))};
+    return {...filtered,meshes:filtered.meshes.map(row=>({...row,displayColor:row.color || (colorOutputs?colors.get(previewOutputKey(row)):null)}))};
   },[completeRenderData,evaluated,hiddenOutputs,isolatedOutput,colorOutputs,outputGroups]);
   const basis = evaluated?.basis || (loadingRecipe ? 'Evaluating' : 'No line geometry');
   const selectionInfo = useMemo(() => geometrySelection({ ...geometry, wireframe: evaluated?.wireframe }, preview, catalog), [geometry, preview, catalog, evaluated]);

@@ -4,6 +4,15 @@ import * as THREE from 'three';
 import {reconcileMeshes,sameSegments,updatePositions} from './src/sceneGeometry.js';
 
 const face=(id,z=0)=>({id,closed:false,vertices:[[0,0,z],[1,0,z],[0,1,z]],triangles:[[0,1,2]]});
+test('MT opacity changes reuse geometry while updating native solid transparency',()=>{
+  const scene=new THREE.Scene(),meshes=new Map(),row={...face('glass'),closed:true};
+  reconcileMeshes(scene,meshes,[{...row,opacity:.35}]);
+  const mesh=meshes.get('glass'),positions=mesh.geometry.attributes.position;
+  assert.equal(mesh.material.opacity,.35);assert.equal(mesh.material.transparent,true);assert.equal(mesh.material.depthWrite,false);
+  assert.equal(reconcileMeshes(scene,meshes,[{...row,opacity:1}]).reused,1);
+  assert.equal(mesh.geometry.attributes.position,positions);
+  assert.equal(mesh.material.opacity,1);assert.equal(mesh.material.transparent,false);assert.equal(mesh.material.depthWrite,true);
+});
 test('display colour changes reuse native geometry and GPU buffers',()=>{
   const scene=new THREE.Scene(),meshes=new Map(),row=face('a');
   reconcileMeshes(scene,meshes,[{...row,displayColor:'#d55e00'}]);

@@ -9,14 +9,15 @@ export function previewOutputGroups(wire={}) {
   const groups=new Map();
   for(const kind of ['points','edges','curves','meshes']) for(const row of wire[kind] || []) {
     const key=previewOutputKey(row);if(!key)continue;
-    if(!groups.has(key))groups.set(key,{key,instanceId:row.provenance.producer_method_instance_id,port:row.provenance.output_port,ids:new Set(),visible:false});
+    if(!groups.has(key))groups.set(key,{key,instanceId:row.provenance.producer_method_instance_id,port:row.provenance.output_port,ids:new Set(),visible:false,authoredColors:new Set()});
     groups.get(key).ids.add(row.id);
     groups.get(key).visible ||= visible(row);
+    if(row.color)groups.get(key).authoredColors.add(row.color);
   }
   const instances=new Set([...groups.values()].map(g=>g.instanceId));
   const palette=['#2878b5','#d55e00','#009e73','#cc79a7','#8c6bb1','#a6761d','#17a2b8','#e69f00','#587b20','#d64c65','#5969a8','#427c70'];
   const colors=new Map([...groups.values()].sort((a,b)=>a.port.localeCompare(b.port)||a.key.localeCompare(b.key)).map((g,i)=>[g.key,palette[i%palette.length]]));
-  return [...groups.values()].map(g=>({...g,count:g.ids.size,color:colors.get(g.key),label:instances.size>1?`${g.instanceId}.${g.port}`:g.port}));
+  return [...groups.values()].map(({authoredColors,...g})=>({...g,count:g.ids.size,color:authoredColors.size===1?[...authoredColors][0]:colors.get(g.key),label:instances.size>1?`${g.instanceId}.${g.port}`:g.port}));
 }
 
 export function filterPreviewOutputs(renderData,wire={},hidden=new Set(),isolated=null) {

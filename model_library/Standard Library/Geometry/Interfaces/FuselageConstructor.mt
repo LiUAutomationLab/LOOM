@@ -11,6 +11,7 @@ MT FuselageConstructor {
       output Solid solid;
       output Solid innerSolid;
       output List<List<SplineCurve>> stringerPaths;
+      output List<List<Real>> memberReferences;
       output List<Length> frameRange;
       output List<Integer> longeronIndices;
       output List<PlanarFrame> engineMounts;

@@ -1,7 +1,9 @@
 """Source-authored geometry presentation properties; no effect on native modelling."""
 from copy import deepcopy
+import re
 
 GEOMETRY_TYPES={'Point','Line','Curve','SplineCurve','Profile','ClosedProfile','Plane','Surface','Solid'}
+PROPERTIES={'visibility':'Boolean','color':'String','opacity':'Real'}
 
 
 def geometric_type(kind):
@@ -15,17 +17,22 @@ def extract_output_visibility(result,rows):
     remaining=[];seen=set()
     for row in rows:
         path=row.get('target',[])
-        if row['kind']=='binding' and len(path)==3 and path[0]=='outputs' and path[-1]=='visibility':
-            if path[1] in seen:raise ValueError('Duplicate output visibility setting '+path[1])
-            seen.add(path[1]);result.setdefault('output_visibility',[]).append({**row,'port':path[1]})
+        if row['kind']=='binding' and len(path)==3 and path[0]=='outputs' and path[-1] in PROPERTIES:
+            key=tuple(path[1:])
+            if key in seen:raise ValueError('Duplicate output presentation setting '+'.'.join(key))
+            seen.add(key);result.setdefault('output_visibility',[]).append({**row,'port':path[1],'property':path[-1]})
         else:remaining.append(row)
     return remaining
 
 
-def set_visibility(value,visible):
+def set_presentation(value,property,setting):
     """Copy presentation metadata so aliases, inputs and cached calls stay immutable."""
     from mt_compute import Datum
-    if type(visible) is not bool:raise ValueError('Geometry visibility requires Boolean true or false')
+    if property=='visibility' and type(setting) is not bool:raise ValueError('Geometry visibility requires Boolean true or false')
+    if property=='color' and (not isinstance(setting,str) or not re.fullmatch(r'#[0-9a-fA-F]{6}',setting)):
+        raise ValueError('Geometry color requires a #RRGGBB hexadecimal String')
+    if property=='opacity' and (type(setting) not in {int,float} or not 0<=setting<=1):
+        raise ValueError('Geometry opacity requires a Real between 0 and 1')
     value=deepcopy(value);found=False
     def visit(item):
         nonlocal found
@@ -33,24 +40,28 @@ def set_visibility(value,visible):
             for child in item.value:visit(child)
             found=found or geometric_type(item.type)
         elif item.type in GEOMETRY_TYPES:
-            item.value['visibility']=visible;found=True
+            item.value[property]=setting;found=True
         elif item.type=='Record':
             for child in item.value.values():
                 if isinstance(child,Datum):visit(child)
     visit(value)
-    if not found:raise ValueError('Visibility can only target geometry or an MT instance with geometry outputs')
+    if not found:raise ValueError('Presentation properties can only target geometry or an MT instance with geometry outputs')
     return value
+
+
+def set_visibility(value,visible):return set_presentation(value,'visibility',visible)
 
 
 def apply_settings(runtime,value,settings,env):
     from mt_compute import cast
     for setting in settings:
-        visible=cast(runtime.expression(setting['expression'],env),'Boolean').value
+        property=setting.get('property','visibility')
+        visible=cast(runtime.expression(setting['expression'],env),PROPERTIES[property]).value
         path=setting.get('path',[])
-        if not path:value=set_visibility(value,visible);continue
+        if not path:value=set_presentation(value,property,visible);continue
         value=deepcopy(value);parent=value
         for field in path[:-1]:parent=parent.value[field]
-        parent.value[path[-1]]=set_visibility(parent.value[path[-1]],visible)
+        parent.value[path[-1]]=set_presentation(parent.value[path[-1]],property,visible)
     return value
 
 
@@ -58,16 +69,18 @@ def apply_outputs(runtime,definition,results,env):
     from mt_compute import cast
     for row in definition.get('output_visibility',[]):
         if row['port'] not in results:raise ValueError('Unknown geometry output '+row['port'])
-        results[row['port']]=set_visibility(results[row['port']],cast(runtime.expression(row['expression'],env),'Boolean').value)
+        property=row.get('property','visibility')
+        results[row['port']]=set_presentation(results[row['port']],property,cast(runtime.expression(row['expression'],env),PROPERTIES[property]).value)
 
 
 def validate_settings(kind,settings,env):
-    from mt_iteration import infer,field_of
+    from mt_iteration import infer,field_of,accepts
     for row in settings:
         target=kind
         for field in row.get('path',[]):target=field_of(target,field)
-        if not geometric_type(target):raise ValueError('Visibility can only target geometry or an MT instance with geometry outputs')
-        if infer(row['expression'],env)!='Boolean':raise ValueError('Geometry visibility requires Boolean true or false')
+        property=row.get('property','visibility')
+        if not geometric_type(target):raise ValueError('Presentation properties can only target geometry or an MT instance with geometry outputs')
+        if not accepts(infer(row['expression'],env),PROPERTIES[property]):raise ValueError('Geometry '+property+' requires '+PROPERTIES[property])
 
 
 def legacy_preview_visibility(wireframe,recipe,definitions,port_value):
@@ -84,7 +97,7 @@ def legacy_preview_visibility(wireframe,recipe,definitions,port_value):
         ports=signature.get('outputs',[])
         if len(ports)!=1 or not geometric_type(ports[0]['type']):continue
         port=ports[0]['name']
-        setting=next((r for r in definition.get('output_visibility',[]) if r['port']==port),None)
+        setting=next((r for r in definition.get('output_visibility',[]) if r['port']==port and r.get('property','visibility')=='visibility'),None)
         visible=True
         if setting:
             inputs={}

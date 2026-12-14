@@ -1,8 +1,8 @@
 # LOOM
 
-![LOOM — Language for Object-Oriented Modelling](ui/public/loom-logo.svg)
+![LOOM — Lab for Object-Oriented Modeling](ui/public/loom-logo.svg)
 
-LOOM (**Language for Object-Oriented Modelling**) is a local modelling application with an MT source editor, Node
+LOOM (**Lab for Object-Oriented Modeling**) is a local modelling application with an MT source editor, Node
 modeller, interactive 3D preview and knowledge-graph viewer. **The `.mt` files
 are the durable model**: node edits and parameter changes update the MT draft;
 Save writes that source to disk. Geometry and SQLite indexes are derived data.
@@ -128,6 +128,7 @@ project library and any explicitly referenced user projects in a backup.
 
 | Project / MT file | What to explore |
 |---|---|
+| [FoldingDoorConfigurator](<model_library/User Library/IndustrialDoor__c178fd2fd2b0427d90ae592caa871ca8/FoldingDoorConfigurator.mt>) | Nine folding-door layouts, finite-thickness poses, glazing/wicket cuts, frame profiles and grouped Configure controls. [Reference comparison, tests and limits](INDUSTRIAL_DOOR_CONFIGURATOR.md). |
 | [UniversalRobot](<model_library/User Library/ModularIndustrialRobot__c9a5cef82b644747ae86e2087869134b/UniversalRobot.mt>) | Five UR Series nominal DH presets, independent joint settings and adaptive round links. [Data, approximations and checks](<model_library/User Library/ModularIndustrialRobot__c9a5cef82b644747ae86e2087869134b/UR_SERIES.md>). |
 | [ModularIndustrialRobot](<model_library/User Library/ModularIndustrialRobot__c9a5cef82b644747ae86e2087869134b/ModularIndustrialRobot.mt>) | 4–7 axes, per-joint actuator/link choices, supplier-driven receiving housings and explicit MT forward kinematics. [Controls and limits](<model_library/User Library/ModularIndustrialRobot__c9a5cef82b644747ae86e2087869134b/README.md>). |
 | [B2SimpleTruss](<model_library/User Library/B2SimpleTruss__B2SimpleTruss/B2SimpleTruss.mt>) | Line division, alternating joints, beam polylines and native spheres. Recommended first example. |

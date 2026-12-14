@@ -1445,6 +1445,8 @@ input[readonly] { color: #6c787d; background: #f3f5f5; }
 .body-call-trace ol { max-height: 160px; overflow: auto; padding-left: 18px; }
 .body-call-trace code, .body-call-trace small { display: block; max-width: 210px; font-size: 9px; overflow-wrap: anywhere; }
 .typed-configuration { padding: 0 16px 16px; }
+.configuration-group { margin: 12px 0; border-top: 1px solid #cfd6d9; padding-top: 10px; }
+.configuration-group > summary { cursor: pointer; font-weight: 650; padding: 7px 0; }
 .typed-configuration-parameter { margin: 14px 0; padding: 12px; border: 1px solid #cfd6d9; background: #fff; }
 .typed-configuration-parameter strong, .typed-configuration-parameter small { display: block; margin-bottom: 5px; }
 .typed-configuration-parameter code { display: block; margin-bottom: 6px; font-size: 11px; }

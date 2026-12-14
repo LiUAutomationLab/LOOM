@@ -50,6 +50,9 @@ def validate_value(value, kind):
         raise EvaluationError(f'{kind}: typed result validation is unsupported')
 
 
+OPERATIONS.update({'solidBounds','booleanIntersectionParts','booleanDifferenceParts'})
+
+
 class ValueEvaluator:
     def __init__(self, recipe, catalog, numeric, composite_input):
         self.catalog_root = catalog['source_root']

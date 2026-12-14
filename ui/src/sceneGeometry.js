@@ -30,13 +30,15 @@ export function reconcileMeshes(scene,meshes,rows) {
     }
     mesh.userData.displayColor=row.displayColor || '#60a99c';
     mesh.material.color.set(mesh.userData.displayColor);
+    const opacity=row.opacity ?? (row.closed?1:.45);
+    if(mesh.material.transparent!==(opacity<1))mesh.material.needsUpdate=true;
+    mesh.material.transparent=opacity<1;mesh.material.opacity=opacity;mesh.material.depthWrite=opacity===1;
     if(mesh.userData.preview && sameRows(mesh.userData.preview?.vertices,row.vertices) && sameRows(mesh.userData.preview?.triangles,row.triangles)
         && mesh.userData.preview.closed===row.closed){counts.reused++;continue;}
     else if(mesh.userData.preview)counts.updated++;
     updatePositions(mesh.geometry,row.vertices.flatMap(scenePoint));
     if(!sameRows(mesh.userData.preview?.triangles,row.triangles))mesh.geometry.setIndex(row.triangles.flat());
     mesh.geometry.computeVertexNormals();
-    mesh.material.transparent=!row.closed;mesh.material.opacity=row.closed?1:.45;mesh.material.depthWrite=Boolean(row.closed);
     mesh.material.needsUpdate=true;mesh.userData.isNativeSolid=row.closed===true;
     mesh.userData.preview=row;
   }

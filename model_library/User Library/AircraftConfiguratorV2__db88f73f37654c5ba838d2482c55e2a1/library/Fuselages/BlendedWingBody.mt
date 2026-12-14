@@ -8,6 +8,7 @@ MT BlendedWingBody {
       profile source configuration.profile;
       solid source algorithm.body.solid; innerSolid source algorithm.core.solid;
       stringerPaths source algorithm.stringerPaths; frameRange source algorithm.frameRange;
+      memberReferences source algorithm.memberReferences;
       longeronIndices source algorithm.longeronIndices;
       wingRoots source algorithm.wingRoots; tailRoot source algorithm.tailRoot; tailEnabled source algorithm.tailEnabled;
       engineMounts source algorithm.engineMounts; engineStyle source algorithm.engineStyle; tailStyle source algorithm.tailStyle;
@@ -32,6 +33,7 @@ MT BlendedWingBody {
     let List<Real> blend = [1 / 1, 0.95, 0.78, 0.45, 0.15, 0 / 1, 0.15, 0.45, 0.78, 0.95, 1 / 1];
     let List<List<SplineCurve>> sections = [];
     let List<List<SplineCurve>> stringerPaths = [];
+    let List<List<Real>> memberReferences = [];
     let List<Length> parameters = [];
     for each i in range(count(fractions)) {
       let Length chord = inputs.length + blend[i] * (inputs.rootChord - inputs.length);
@@ -46,23 +48,21 @@ MT BlendedWingBody {
       blended.first = [section.upper, section.lower]; blended.second = [shoulder.upper, shoulder.lower]; blended.weight = blend[i];
       let List<SplineCurve> row = blended.curves;
       append row to sections; append fractions[i] * halfWidth to parameters;
-      for each curve in row {
+      for each edge in range(count(row)) {
         module Geometry.Curves.TrimSpline rail;
-        rail.curve = curve; rail.start = 0.15; rail.end = 0.85;
+        // Finite endpoint clearance avoids the zero-thickness airfoil edge.
+        rail.curve = row[edge]; rail.start = 0.005; rail.end = 0.995;
         append [rail.spline] to stringerPaths;
+        append [0 / 1,if fractions[i] <= 0 then 1 / 1 else -1 / 1,0 / 1] to memberReferences;
       }
     }
     module Geometry.Solids.NativeSectionLoft body;
     body.sections = sections; body.reversed = [false, true];
     module Geometry.Solids.ScaleSolid core;
     core.solid = body.solid; core.factors = [1 / 1, 0.94, 0.94];
-    // Ring frames stay ahead of the shortest shoulder trailing edge.
-    // Farther aft the BWB has separate wing-like bays, rather than one annular section.
-    let Length shoulderLimit = 0.32 * inputs.length + 0.6 * inputs.rootChord;
-    let Length frameEnd = if shoulderLimit < 0.72 * inputs.length then shoulderLimit else 0.72 * inputs.length;
-    check frameEnd > 0.38 * inputs.length;
     let List<Integer> longeronIndices = [6, 7, 14, 15];
-    let List<Length> frameRange = [0.38 * inputs.length, frameEnd];
+    // The frame builder preserves every disconnected aft bay piece.
+    let List<Length> frameRange = [0 m, inputs.length];
     let List<PlanarFrame> wingRoots = [{origin: {coordinates: [0.32 * inputs.length, -halfWidth, 0 m]}, heading: 0 deg}, {origin: {coordinates: [0.32 * inputs.length, halfWidth, 0 m]}, heading: 0 deg}];
     let PlanarFrame tailRoot = {origin: {coordinates: [inputs.length, 0 m, 0 m]}, heading: 0 deg};
     let Boolean tailEnabled = false;

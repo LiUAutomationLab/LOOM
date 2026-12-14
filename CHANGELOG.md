@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+- Add an MT-authored IndustrialDoor configurator with nine folding layouts,
+  finite-thickness hinge poses, three frame sections, true glazing/wicket cuts,
+  separate skins/core, optional equipment envelopes and four saved examples.
+  Keep the reusable construction in Standard Library/Geometry/Doors. Add generic
+  MT-authored Configure groups/choices and native-solid colour/opacity metadata,
+  plus scene-size/distance clipping for thin layered solids. Verify native
+  separation, source persistence, KG discovery, graph dragging and live previews.
+
+- Rename the expanded LOOM name to Lab for Object-Oriented Modeling in the
+  application branding, logo, page metadata, README and fuselage tutorial.
+
+- Extend AircraftConfiguratorV2 frames over the full fuselage interval and use
+  full longitudinal rails clipped to the selected body. Orient BWB member
+  flanges inward and reduce its rail-end clearance from 15% to 0.5% of curve
+  parameter. Preserve disconnected aft-bay frame pieces with generic native
+  BooleanIntersectionParts/BooleanDifferenceParts and native SolidBounds MTs.
+  Reuse bounded native Boolean-piece results during unchanged Studio updates.
+  Retry incomplete native preview meshing at finer deflections without changing
+  B-reps or dropping faces, including thin aft frames with NACA BWB shoulders.
+
 ## [0.3.0-experiment.4] - 2026-11-23
 
 - Add MT-authored BIW floor, body-side and rail fixture examples with a shared

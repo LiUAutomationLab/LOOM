@@ -87,7 +87,11 @@ class CallReuse:
         # Gathering large solid lists is cheaper than hashing/copying their mesh
         # payloads. Reuse their individual producing calls instead.
         signature=definition.get('method_signature',{})
-        if any(p['type'].startswith('List<') and p['type'].replace('List<','').replace('>','')=='Solid'
+        # All-piece native Booleans are expensive producers, not list-gathering
+        # wrappers. Let the existing entry-size bound decide whether to reuse
+        # their checked results (usually one to four frame pieces).
+        native_parts=definition.get('operation') in {'booleanIntersectionParts','booleanDifferenceParts'}
+        if not native_parts and any(p['type'].startswith('List<') and p['type'].replace('List<','').replace('>','')=='Solid'
                for direction in ['value_inputs','geometry_inputs','outputs'] for p in signature.get(direction,[])):
             return None
         # A caller-selected Method is also a source dependency, including a

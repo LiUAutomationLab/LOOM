@@ -21,11 +21,11 @@ try {
   await page.locator(`.library-model-workspace[data-source-path="${path}"]`).waitFor();
   await page.getByRole('button',{name:'3D',exact:true}).click();
   const count=async expected=>page.waitForFunction(n=>Number(document.querySelector('.three-scene')?.dataset.meshCount)===n,expected);
-  await count(117);
+  await count(138);
   await page.getByRole('button',{name:'Inspect only longerons',exact:true}).waitFor();
   const initial=requests.length;
   await page.screenshot({path:`${output}/airliner-all.png`});
-  for(const [port,total] of [['stringers',8],['longerons',4],['tailRibs',12],['tailSpars',6]]) {
+  for(const [port,total] of [['frames',74],['stringers',8],['longerons',4],['tailRibs',12],['tailSpars',6]]) {
     await page.getByRole('button',{name:`Inspect only ${port}`,exact:true}).click();
     await count(total);
     await page.waitForTimeout(600); // Allow the camera and renderer to settle, not a geometry request.
@@ -35,8 +35,8 @@ try {
   }
   const colors=page.getByRole('checkbox',{name:'Color solids by output'});
   await colors.uncheck();await count(6);await colors.check();
-  await page.getByRole('button',{name:'Show all outputs',exact:true}).click();await count(117);
+  await page.getByRole('button',{name:'Show all outputs',exact:true}).click();await count(138);
   assert.deepEqual(requests.slice(initial),[],'Inspection and colouring must not re-evaluate or edit MT');
   assert.deepEqual(saves,[]);assert.deepEqual(errors,[]);
-  console.log('117 native results; isolation renders 8 stringers, 4 longerons, 12 tail ribs and 6 tail spars; no POST requests or saves.');
+  console.log('138 native results; isolation renders 74 frames, 8 stringers, 4 longerons, 12 tail ribs and 6 tail spars; no POST requests or saves.');
 } finally {await browser.close();}

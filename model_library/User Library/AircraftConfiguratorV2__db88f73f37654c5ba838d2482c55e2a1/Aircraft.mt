@@ -74,15 +74,23 @@ MT Aircraft {
     frames.body = fuselage.solid; frames.innerSolid = fuselage.innerSolid; frames.interval = fuselage.frameRange;
     let List<List<SplineCurve>> stringerPaths = [];
     let List<List<SplineCurve>> longeronPaths = [];
+    let List<List<Real>> stringerReferences = [];
+    let List<List<Real>> longeronReferences = [];
     for each i in range(count(fuselage.stringerPaths)) {
       if i == fuselage.longeronIndices[0] or i == fuselage.longeronIndices[1] or i == fuselage.longeronIndices[2] or i == fuselage.longeronIndices[3] {
         append fuselage.stringerPaths[i] to longeronPaths;
-      } else { append fuselage.stringerPaths[i] to stringerPaths; }
+        if count(fuselage.memberReferences) > 0 { append fuselage.memberReferences[i] to longeronReferences; }
+      } else {
+        append fuselage.stringerPaths[i] to stringerPaths;
+        if count(fuselage.memberReferences) > 0 { append fuselage.memberReferences[i] to stringerReferences; }
+      }
     }
     module AircraftConfiguratorV2.library.Structure.FuselageStringers stringers;
     stringers.paths = stringerPaths;
+    stringers.trimEnds = false; stringers.references = stringerReferences; stringers.envelopes = [fuselage.solid];
     module AircraftConfiguratorV2.library.Structure.FuselageLongerons longerons;
     longerons.paths = longeronPaths;
+    longerons.references = longeronReferences; longerons.envelopes = [fuselage.solid];
     module AircraftConfiguratorV2.library.Tail.TailAssembly tail;
     tail.style = fuselage.tailStyle; tail.enabled = fuselage.tailEnabled; tail.root = fuselage.tailRoot; tail.length = inputs.length;
     module AircraftConfiguratorV2.library.Propulsion.EnginePair engines;

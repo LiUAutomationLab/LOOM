@@ -78,15 +78,23 @@ class AircraftStructureTests(unittest.TestCase):
 
     def test_reference_presets_use_the_same_assembly_and_real_open_frames(self):
         for name, total, span, stringers, style in [
-                ('Airliner777Inspired',117,64.8,8,'underwing'),
-                ('BusinessJet',82,30.35,8,'aft'),
-                ('BlendedTransport',63,50,18,'dorsal')]:
+                ('Airliner777Inspired',138,64.8,8,'underwing'),
+                ('BusinessJet',90,30.35,8,'aft'),
+                ('BlendedTransport',None,50,18,'dorsal')]:
             with self.subTest(name=name):
                 workspace=authored_workspace(ROOT,PROJECT+name+'.mt')
                 self.assertFalse(workspace.get('evaluation_error'))
                 self.assertFalse(workspace.get('warnings'))
                 wire=workspace['wireframe'];out=wire['port_results']['make_output']
-                self.assertEqual(len(wire['meshes']),total)
+                self.assertEqual(len(wire['meshes']),total if total is not None else 57+len(out['frames']))
+                length=73.9 if name=='Airliner777Inspired' else 30.4 if name=='BusinessJet' else 24
+                # Native bounds of trimmed spline faces can conservatively
+                # overestimate an extremum by a few hundredths of a millimetre.
+                stations={round((s['bounds'][0]+s['bounds'][3])/2,3) for s in out['frames']}
+                for frame in out['frames']:
+                    center=(frame['bounds'][0]+frame['bounds'][3])/2
+                    self.assertAlmostEqual(center,round(center-.5)+.5,delta=1e-4)
+                self.assertEqual(stations,{i+.5 for i in range(math.ceil(length-.5))})
                 self.assertEqual(len(out['stringers']),stringers)
                 self.assertEqual(len(out['longerons']),4)
                 self.assertEqual(len(out['tailRibs']),0 if name=='BlendedTransport' else 12)

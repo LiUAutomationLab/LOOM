@@ -569,7 +569,7 @@ def _parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> di
                     method['component_body']=implementation['body']
                 if authored_composition:
                     method['mt_body'] = implementation['body']
-    elif method_signature and method_signature['output'].get('internal') and not set(operations) <= {'mtCompute', 'scaleLength', 'collectionMap', 'collectionCount', 'addReal', 'multiplyReal', 'subtractInteger', 'divideInteger', 'scaleAngle', 'sine'}:
+    elif method_signature and method_signature['output'].get('internal') and not set(operations) <= {'solidBounds', 'booleanIntersectionParts', 'booleanDifferenceParts', 'mtCompute', 'scaleLength', 'collectionMap', 'collectionCount', 'addReal', 'multiplyReal', 'subtractInteger', 'divideInteger', 'scaleAngle', 'sine'}:
         raise MTParseError('Typed/multiple outputs require an authored composite or a supported typed runtime operation')
     if method_signature and method_signature['output'].get('internal'):
         for method in record['methods']:

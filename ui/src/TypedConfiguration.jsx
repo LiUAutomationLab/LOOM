@@ -41,7 +41,7 @@ export function ParameterControl({parameter,onEdit,locked=false,compact=false,fo
         <Field label={'Parameter '+label} value={parameter.number} number integer={parameter.type==='Integer'} min={parameter.minimum} max={parameter.maximum} disabled={disabled}
           onCommit={value=>apply(value+(parameter.unit?' '+parameter.unit:''))} /><span>{parameter.unit}</span>
         {parameter.minimum!==undefined && <small>{parameter.minimum} … {parameter.maximum} {parameter.unit}</small>}
-      </div> : parameter.editor==='method' ? <select aria-label={'Configuration '+label} value={expression} disabled={disabled} onChange={e=>apply(e.target.value)}>
+      </div> : ['method','choice'].includes(parameter.editor) ? <select aria-label={'Configuration '+label} value={expression} disabled={disabled} onChange={e=>apply(e.target.value)}>
         <option value="">Required caller binding</option>{parameter.options.map(option=><option value={option.value} key={option.value}>{option.label}</option>)}
       </select> : ['record','records'].includes(parameter.editor) ? <>
         <div className="parameter-table-scroll"><table className="parameter-record-table"><caption>{record?'Record':rows.length+' ordered records'}{focusRow!==null?' · selected row '+focusRow:''}</caption>
@@ -88,8 +88,13 @@ export function ParameterControl({parameter,onEdit,locked=false,compact=false,fo
 }
 
 export default function TypedConfiguration({parameters,onEdit,locked=false,focusRows={}}) {
+  const grouped=parameters.some(p=>p.group);
+  const groups=[...new Set(parameters.map(p=>p.group || 'Parameters'))];
+  const control=parameter=><ParameterControl key={parameter.name} {...{parameter,onEdit,locked}} focusRow={focusRows[parameter.name] ?? null}/>;
   return <div className="typed-configuration" aria-label="Typed MT configuration">
     <p>Changes update the MT draft. Save the MT file to keep them.</p>
-    {parameters.map(parameter=><ParameterControl key={parameter.name} {...{parameter,onEdit,locked}} focusRow={focusRows[parameter.name] ?? null}/>)}
+    {grouped ? groups.map((group,index)=><details className="configuration-group" key={group} open={index===0?true:undefined}>
+      <summary>{group}</summary>{parameters.filter(p=>(p.group || 'Parameters')===group).map(control)}
+    </details>) : parameters.map(control)}
   </div>;
 }

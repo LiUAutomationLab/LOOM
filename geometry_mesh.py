@@ -96,7 +96,21 @@ def tessellate_solid(shape, *, deflection=0.015, angular=0.15):
     from OCP.TopoDS import TopoDS
     from OCP.TopLoc import TopLoc_Location
     from OCP.BRep import BRep_Tool
-    BRepMesh_IncrementalMesh(shape,deflection,False,angular,False).Perform()
+    # Thin Boolean pieces can have a valid trimmed face whose contour is too
+    # small for the normal display deflection. Retry native meshing more finely
+    # without healing topology, omitting faces or changing the durable B-rep.
+    for attempt in range(3):
+        BRepMesh_IncrementalMesh(shape,deflection / (10 ** attempt),False,angular,False).Perform()
+        faces=TopExp_Explorer(shape,TopAbs_FACE)
+        complete=True
+        while faces.More():
+            mesh=BRep_Tool.Triangulation_s(TopoDS.Face_s(faces.Current()),TopLoc_Location())
+            if mesh is None or mesh.NbTriangles()==0:
+                complete=False
+                break
+            faces.Next()
+        if complete:break
+    if not complete:raise ValueError('Native solid has no complete triangulation after finer preview retries')
     explorer=TopExp_Explorer(shape,TopAbs_FACE);vertices,triangles=[],[]
     while explorer.More():
         face=TopoDS.Face_s(explorer.Current());location=TopLoc_Location()

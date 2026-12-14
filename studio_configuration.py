@@ -16,7 +16,27 @@ def configuration_parameters(source, definition, catalog, evaluated_outputs=None
     annotation = next((block['body'] for block in sections(source) if block['name'] == 'annotation'), '')
     field_choices = {}
     interfaces = {}
+    literal_choices = {}; groups = {}
     for statement in statements(annotation):
+        # Presentation hints are authored in MT; validation remains in the MT
+        # algorithm, so Configure never becomes another source of model rules.
+        hint=Parser(statement)
+        if hint.peek()=='parameterChoices':
+            hint.take();symbol=hint.name()
+            if hint.peek()=='values':
+                from mt_descriptor import literal
+                hint.take();values=hint.expression();hint.take(';')
+                if hint.peek() or values['kind']!='list':raise ValueError('parameterChoices values requires a literal list')
+                literal_choices[symbol]=[{'label':str(literal(v)),'value':expression_source(v)} for v in values['items']]
+        elif hint.peek()=='parameterGroup':
+            from mt_descriptor import literal
+            hint.take();title=literal(hint.expression());hint.take('includes');members=hint.expression();hint.take(';')
+            if not isinstance(title,str) or members['kind']!='list' or hint.peek():raise ValueError('parameterGroup requires a title and parameter list')
+            for member in members['items']:
+                if member['kind']!='ref' or len(member['path'])!=1:raise ValueError('parameterGroup members must name configuration parameters')
+                symbol=member['path'][0]
+                if symbol in groups:raise ValueError('A parameter can belong to only one group')
+                groups[symbol]=title
         match = re.fullmatch(r'\s*parameterChoices\s+(\w+)\.(\w+)\s+from\s+outputs\.(\w+)\s*;', mask(statement))
         if match:
             parameter, field, output = match.groups()
@@ -53,6 +73,9 @@ def configuration_parameters(source, definition, catalog, evaluated_outputs=None
         if parameter['type'].startswith('Method<') and not symbolic:
             options=method_options(parameter['type'],interfaces.get((parameter['name'],None)))
         control = value_control(parameter['type'], parameter.get('expression'), parameter.get('domain'))
+        if parameter['name'] in literal_choices:
+            control.update(editor='choice',options=literal_choices[parameter['name']])
+            options=literal_choices[parameter['name']]
         for field in control.get('fields', []):
             choices = field_choices.get((parameter['name'], field['name']))
             if field['type'] == 'String' and choices is not None:
@@ -71,6 +94,7 @@ def configuration_parameters(source, definition, catalog, evaluated_outputs=None
                         control['driven_fields'][index].remove(field['name'])
         result.append({**control,
                        'name':parameter['name'],'type':parameter['type'],'required':parameter['required'],
+                       'group':groups.get(parameter['name']),
                        'optional':optional,
                        'expression':parameter['default'] or '', 'symbolic':symbolic,
                        'target':{'parameter':parameter['name']},

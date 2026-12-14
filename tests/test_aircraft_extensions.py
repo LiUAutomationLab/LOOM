@@ -101,13 +101,13 @@ class AircraftExtensionTests(unittest.TestCase):
         selected=redeclare_source(source,'airfoil','Geometry.Profiles.NacaAirfoilSection')
         catalog=compile_catalog(ROOT,source_overrides={PROJECT+'Aircraft.mt':selected})
         self.assertFalse(catalog['problems'])
-        for name,total in [('Airliner777Inspired',117),('BusinessJet',82),('BlendedTransport',63)]:
+        for name,total in [('Airliner777Inspired',138),('BusinessJet',90),('BlendedTransport',None)]:
             with self.subTest(name=name):
                 workspace=library_workspace(ROOT,PROJECT+name+'.mt',compiled_catalog=catalog)
                 self.assertFalse(workspace.get('evaluation_error'))
                 self.assertFalse(workspace.get('warnings'))
                 wire=workspace['wireframe'];result=wire['port_results']['make_output']
-                self.assertEqual(len(wire['meshes']),total)
+                self.assertEqual(len(wire['meshes']),total if total is not None else 57+len(result['frames']))
                 self.assertEqual(len(result['longerons']),4)
                 self.assertTrue(all(s['valid'] and s['closed'] and s['volume']>0 and s['triangles'] for s in wire['meshes']))
                 trace=wire['program_trace']

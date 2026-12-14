@@ -13,6 +13,9 @@ ELEMENTS.update(FIXTURE_SCHEMAS)
 
 # The trusted implementation's type contract is checked against each MT declaration.
 NATIVE_CONTRACTS = {
+    'solidBounds': ({'solid':'Solid'},{'minimum':'Point','maximum':'Point'}),
+    'booleanIntersectionParts': ({'target':'Solid','tool':'Solid'},{'solids':'List<Solid>'}),
+    'booleanDifferenceParts': ({'target':'Solid','tool':'Solid'},{'solids':'List<Solid>'}),
     'interpolatingSpline': ({'points':'List<Point>'},{'spline':'SplineCurve'}),
     'curvePoint': ({'curve':'SplineCurve','parameter':'Real'},{'point':'Point'}),
     'transformSpline': ({'curve':'SplineCurve','factors':'List<Real>','origin':'Point'},{'spline':'SplineCurve'}),

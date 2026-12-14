@@ -650,6 +650,11 @@ class ComputeRuntime:
         if operation == 'booleanDifference':
             from geometry_curves_solids import boolean_difference
             return {'solid': Datum('Solid', boolean_difference(**raw, preview=not self.defer_solid_previews))}
+        if operation in {'booleanIntersectionParts','booleanDifferenceParts','solidBounds'}:
+            from geometry_boolean_parts import boolean_parts, solid_bounds
+            if operation == 'solidBounds':
+                return {name:wrap(value,'Point') for name,value in solid_bounds(**raw).items()}
+            return {'solids':wrap(boolean_parts(**raw,difference=operation=='booleanDifferenceParts',preview=not self.defer_solid_previews),'List<Solid>')}
         if operation == 'clipSolidByPlane':
             from geometry_plane_clip import clip_solid_by_plane
             return {'result':Datum('Solid',clip_solid_by_plane(**raw,preview=not self.defer_solid_previews))}
