@@ -10,12 +10,12 @@ MT ISO4032 {
     documentType "Documents.Types.Standards.DimensionalStandard";
     genre specification;
     origin external;
-    rights "Values only, transcribed for MT Studio. The text of the standard is not held here; check each row against your licensed copy and mark it reviewed.";
+    rights "Values only, transcribed for LOOM. The text of the standard is not held here; check each row against your licensed copy and mark it reviewed.";
   }
-  naturalLanguage { summary "Hexagon regular nuts, style 1: the values MT Studio uses, as a typed table."; }
+  naturalLanguage { summary "Hexagon regular nuts, style 1: the values LOOM uses, as a typed table."; }
   document {
-    section "1 Values used by MT Studio" {
-      paragraph "These values were transcribed into MT Studio by its developers and drive the hole wizard and the fasteners. The text of the standard is not held here. Check each row against your licensed copy of the standard and mark it reviewed.";
+    section "1 Values used by LOOM" {
+      paragraph "These values were transcribed into LOOM by its developers and drive the hole wizard and the fasteners. The text of the standard is not held here. Check each row against your licensed copy of the standard and mark it reviewed.";
       table T-1 "Width across flats and nut height" {
         columns "Size", "Width across flats s [mm]", "Nut height m [mm]";
         row "M3", 5.5, 2.4 review extracted;

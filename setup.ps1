@@ -1,4 +1,4 @@
-# One-command setup for MT Studio.
+# One-command setup for LOOM.
 #   pwsh -File .\setup.ps1             Studio and its app features (Motion, mesh tools, PDF drawings, Oscar's voice)
 #   pwsh -File .\setup.ps1 -Extras     also the opt-in extras: Claude as the chat model, pytest for developers
 #   pwsh -File .\setup.ps1 -SkipModels Studio only: no app features, voice files or Ollama models
@@ -262,5 +262,5 @@ function Install-OptionalModels {
 }
 try { Install-OptionalModels } catch { Write-Host "Optional models skipped: $($_.Exception.Message)" }
 
-Write-Host 'MT Studio is ready. Start with: pwsh -File .\studio.ps1 start'
+Write-Host 'LOOM is ready. Start with: pwsh -File .\studio.ps1 start'
 Write-Host 'Then open http://127.0.0.1:3031/ . No AI account or API key is needed for modelling.'

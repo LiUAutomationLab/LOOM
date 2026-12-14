@@ -1,4 +1,4 @@
-"""Read the feature registry (docs/feature_registry/features.json, written by tools/build_feature_registry.py): one record for everything a person can use in MT Studio.
+"""Read the feature registry (docs/feature_registry/features.json, written by tools/build_feature_registry.py): one record for everything a person can use in LOOM.
 
     search('zoom to selection')           the records that match, best first, any kind
     search('angle', kinds=('behaviour',)) only the behaviours
@@ -133,7 +133,7 @@ def where(row: dict) -> str:
     if kind == 'model':
         return f"Model {row['name']} in the {row['source'].split('/')[0]} ({row['source']})"
     if kind == 'parity':
-        return (row.get('detail') or {}).get('mt_where') or 'Not in MT Studio yet'
+        return (row.get('detail') or {}).get('mt_where') or 'Not in LOOM yet'
     if kind == 'command':
         return f"Command {row['name']} (the command layer: the app and the agents)"
     if kind == 'tool':

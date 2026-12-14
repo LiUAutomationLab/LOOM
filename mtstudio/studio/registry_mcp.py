@@ -9,7 +9,7 @@ What an outside assistant gets (read-only; nothing here edits a model):
 
 Still open from the original plan: one resource per record (registry://features/{id}) and skills as resources. Keep in mind:
   * Records hold nothing private except the names of the user's own models (kind `model`); the Studio answers MCP only from this computer.
-  * parity records describe MT Studio's answer to another product's commands and hold no text of that product (clean room); keep it so.
+  * parity records describe LOOM's answer to another product's commands and hold no text of that product (clean room); keep it so.
   * feature_registry.load reads the newest copy, so an outside assistant reads today's app.
 See docs/harness/MCP_SETUP.md.
 """

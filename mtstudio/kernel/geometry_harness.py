@@ -259,7 +259,7 @@ def kbl(meshes):
             cables.setdefault(w['cable'], w)
     for cable, w in sorted(cables.items()):
         out.append(f'	<General_wire id="General_wire_{safe(cable)}">')
-        for tag, value in (('Part_number', cable), ('Company_name', 'MT Studio'), ('Version', '1'), ('Abbreviation', cable), ('Description', f'Cable {cable}')):
+        for tag, value in (('Part_number', cable), ('Company_name', 'LOOM'), ('Version', '1'), ('Abbreviation', cable), ('Description', f'Cable {cable}')):
             text(tag, value, 2)
         amount('Outside_diameter', mm, w['od'] * 1000, f'Outside_diameter_{safe(cable)}', 2)
         out.append(f'		<Cover_colour id="Cover_colour_{safe(cable)}">')
@@ -273,7 +273,7 @@ def kbl(meshes):
             housings.setdefault(c['part'] or c['housing'], c)
     for part, c in sorted(housings.items()):   # one housing part for each connector type
         out.append(f'	<Connector_housing id="Connector_housing_{safe(part)}">')
-        for tag, value in (('Part_number', part), ('Company_name', 'MT Studio'), ('Version', '1'), ('Abbreviation', c['housing']), ('Description', f"Connector {c['housing']}, {c['pins']} pins")):
+        for tag, value in (('Part_number', part), ('Company_name', 'LOOM'), ('Version', '1'), ('Abbreviation', c['housing']), ('Description', f"Connector {c['housing']}, {c['pins']} pins")):
             text(tag, value, 2)
         text('Housing_type', f"{c['pins']} pins", 2)
         out.append('	</Connector_housing>')
@@ -287,7 +287,7 @@ def kbl(meshes):
                 out.append('	</Contact_point>')
     for h, m in sorted(models.items()):
         out.append(f'	<Harness id="Harness_{safe(h)}">')
-        for tag, value in (('Part_number', h), ('Company_name', 'MT Studio'), ('Version', '1'), ('Abbreviation', h), ('Description', f'Harness {h}'), ('Car_classification_level_2', '/NULL'),
+        for tag, value in (('Part_number', h), ('Company_name', 'LOOM'), ('Version', '1'), ('Abbreviation', h), ('Description', f'Harness {h}'), ('Car_classification_level_2', '/NULL'),
                            ('Model_year', '/NULL'), ('Content', 'harness complete set')):
             text(tag, value, 2)
         for k, w in enumerate(m['wires']):
@@ -398,7 +398,7 @@ def vec(meshes):
 
     mm, mm2 = 'id_unit_mm', 'id_unit_mm2'
     tag('VecVersion', '1.1.3')
-    tag('GeneratingSystemName', 'MT Studio')
+    tag('GeneratingSystemName', 'LOOM')
     tag('DateOfCreation', datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000+00:00'))
     tag('GeneratingSystemVersion', '1')
     cables = {}
@@ -409,11 +409,11 @@ def vec(meshes):
     for cable, w in sorted(cables.items()):   # a part master for each cable type: the wire as a single element with its insulation
         c, doc = safe(cable), f'id_docu_ver_wire_{safe(cable)}'
         open_('DocumentVersion', doc, 1, ' xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"')
-        tag('CompanyName', 'MT Studio', 2)
+        tag('CompanyName', 'LOOM', 2)
         tag('DocumentNumber', cable, 2)
         tag('DocumentType', 'PartMaster', 2)
         tag('DocumentVersion', '1', 2)
-        tag('CreatingSystem', 'MT Studio', 2)
+        tag('CreatingSystem', 'LOOM', 2)
         tag('ReferencedPart', f'id_part_ver_wire_{c}', 2)
         open_('Specification', f'id_insulation_spec_{c}', 2, ' xsi:type="ns2:InsulationSpecification"')
         tag('Identification', f'Insulation {cable}', 3)
@@ -446,11 +446,11 @@ def vec(meshes):
     for part, c in sorted(housings.items()):   # a part master for each connector housing: one slot with a cavity for each pin
         p = safe(part)
         open_('DocumentVersion', f'id_docu_ver_housing_{p}', 1, ' xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"')
-        tag('CompanyName', 'MT Studio', 2)
+        tag('CompanyName', 'LOOM', 2)
         tag('DocumentNumber', part, 2)
         tag('DocumentType', 'PartMaster', 2)
         tag('DocumentVersion', '1', 2)
-        tag('CreatingSystem', 'MT Studio', 2)
+        tag('CreatingSystem', 'LOOM', 2)
         tag('ReferencedPart', f'id_part_ver_housing_{p}', 2)
         open_('Specification', f'id_housing_spec_{p}', 2, ' xsi:type="ns2:ConnectorHousingSpecification"')
         tag('Identification', c['housing'], 3)
@@ -467,11 +467,11 @@ def vec(meshes):
         k = safe(h)
         open_('DocumentVersion', f'id_docu_ver_harness_{k}', 1, ' xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"')
         text('Description', f'Harness {h}', f'id_desc_{k}', 2)
-        tag('CompanyName', 'MT Studio', 2)
+        tag('CompanyName', 'LOOM', 2)
         tag('DocumentNumber', h, 2)
         tag('DocumentType', 'HarnessDescription', 2)
         tag('DocumentVersion', '1', 2)
-        tag('CreatingSystem', 'MT Studio', 2)
+        tag('CreatingSystem', 'LOOM', 2)
         open_('Specification', f'id_composition_spec_{k}', 2, ' xsi:type="ns2:CompositionSpecification"')
         tag('Identification', 'Components', 3)
         for n, w in enumerate(m['wires']):
@@ -587,14 +587,14 @@ def vec(meshes):
         close('DocumentVersion')
     for cable in sorted(cables):
         open_('PartVersion', f'id_part_ver_wire_{safe(cable)}', 1)
-        tag('CompanyName', 'MT Studio', 2)
+        tag('CompanyName', 'LOOM', 2)
         tag('PartNumber', cable, 2)
         tag('PartVersion', '1', 2)
         tag('PrimaryPartType', 'Wire', 2)
         close('PartVersion')
     for part in sorted(housings):
         open_('PartVersion', f'id_part_ver_housing_{safe(part)}', 1)
-        tag('CompanyName', 'MT Studio', 2)
+        tag('CompanyName', 'LOOM', 2)
         tag('PartNumber', part, 2)
         tag('PartVersion', '1', 2)
         tag('PrimaryPartType', 'ConnectorHousing', 2)

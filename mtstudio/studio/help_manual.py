@@ -1,4 +1,4 @@
-"""The whole MT Studio manual as one text, for the helper's "model with the manual" mode (Preferences > Assistant > Helper answers).
+"""The whole LOOM manual as one text, for the helper's "model with the manual" mode (Preferences > Assistant > Helper answers).
 
 The normal helper looks facts up and lets a small model pick among them (help_agent.py). This mode is the other design: the model is given everything the
 app knows about itself at once (every ribbon button with its place and key, every setting, every library class, the FAQ, the tutorials and the MT grammar)
@@ -11,9 +11,9 @@ import re
 from functools import lru_cache
 
 KINDS = ('ribbon', 'setting', 'behaviour', 'class')   # what a person can use (help_agent.FOR_PEOPLE); 'command'/'tool' rows are the agents' layer
-HEAD = ('You are the helper inside MT Studio, a parametric CAD application where every feature is a line of MT code. Below is the complete MT Studio '
+HEAD = ('You are the helper inside LOOM, a parametric CAD application where every feature is a line of MT code. Below is the complete LOOM '
         'manual. Answer only from it. Name the real button and where it is (workspace > tab > group > button, and its key). If the manual does not '
-        'cover the question, say you do not know; never invent menus, dialogs or fields. Questions about anything other than MT Studio: say it is outside '
+        'cover the question, say you do not know; never invent menus, dialogs or fields. Questions about anything other than LOOM: say it is outside '
         'what you can help with. Keep answers short: a sentence or a few steps.')
 
 
@@ -56,7 +56,7 @@ def tokens() -> int:
 
 
 MODES = ('bare', 'manual', 'graph')   # 'graph': help_graph.py walks the app's knowledge graph   # Preferences > Assistant > Helper answers: 'app' (the normal helper) never comes here
-BARE = 'You are the help assistant inside MT Studio, a parametric CAD application. Answer the user\'s question briefly.'
+BARE = 'You are the help assistant inside LOOM, a parametric CAD application. Answer the user\'s question briefly.'
 
 
 def context_for(mode: str) -> int:

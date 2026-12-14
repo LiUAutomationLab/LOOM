@@ -1,10 +1,10 @@
-"""The hardware tables MT Studio ships, as documents, and the check that code and documents still agree (docs/architecture/MT_DOCUMENTS.md §15).
+"""The hardware tables LOOM ships, as documents, and the check that code and documents still agree (docs/architecture/MT_DOCUMENTS.md §15).
 
 The hole wizard and the fasteners hold standard dimensions as constants (`mtstudio/kernel/geometry_hardware.py`): clearance holes, socket head cap
 screws, hex bolts, hex nuts, plain washers. A constant has no citation, no revision and nobody to review it. This module writes each table as an MT
 document in the shared `Standards` collection, with typed columns (`Fine [mm]`), so the values can be looked up (`doc.lookup`), cited, and reviewed
 against a licensed copy of the standard by a person. Until then every transcribed row says `review extracted`: nobody has checked it against the
-original. The values chosen by MT Studio itself (tap drills, counterbore and countersink sizes) are a separate, internal document with no review state.
+original. The values chosen by LOOM itself (tap drills, counterbore and countersink sizes) are a separate, internal document with no review state.
 
     python -m mtstudio.tooling.hardware_documents write [--root model_library] [--force]     write the documents (never over an existing one without --force)
     python -m mtstudio.tooling.hardware_documents audit [--root model_library]               compare the code's constants with the documents' cells
@@ -19,7 +19,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-RIGHTS = ('Values only, transcribed for MT Studio. The text of the standard is not held here; check each row against your licensed copy and mark it reviewed.')
+RIGHTS = ('Values only, transcribed for LOOM. The text of the standard is not held here; check each row against your licensed copy and mark it reviewed.')
 
 
 def _specs() -> list[dict]:
@@ -29,7 +29,7 @@ def _specs() -> list[dict]:
     return [
         {'folder': 'ISO-273', 'name': 'ISO273', 'id': 'ISO 273', 'title': 'Clearance holes for bolts and screws', 'origin': 'external', 'review': 'extracted',
          'table': 'Clearance hole diameters, fine and medium series', 'columns': ['Size', 'Fine [mm]', 'Medium [mm]'],
-         'rows': [(s, hw.HOLES[s][3], hw.HOLES[s][4]) for s in sizes], 'note': "MT Studio's hole wizard calls the fine series 'close' and the medium series 'normal'."},
+         'rows': [(s, hw.HOLES[s][3], hw.HOLES[s][4]) for s in sizes], 'note': "LOOM's hole wizard calls the fine series 'close' and the medium series 'normal'."},
         {'folder': 'ISO-4762', 'name': 'ISO4762', 'id': 'ISO 4762', 'title': 'Hexagon socket head cap screws', 'origin': 'external', 'review': 'extracted',
          'table': 'Head diameter, head height and socket width', 'columns': ['Size', 'Head diameter dk [mm]', 'Head height k [mm]', 'Socket width s [mm]'],
          'rows': [(s, *hw.SCREWS[s]) for s in sizes]},
@@ -40,11 +40,11 @@ def _specs() -> list[dict]:
         {'folder': 'ISO-7089', 'name': 'ISO7089', 'id': 'ISO 7089', 'title': 'Plain washers, normal series, product grade A', 'origin': 'external', 'review': 'extracted',
          'table': 'Inside diameter, outside diameter and thickness', 'columns': ['Size', 'Inside diameter d1 [mm]', 'Outside diameter d2 [mm]', 'Thickness h [mm]'],
          'rows': [(s, *hw.WASHERS[s]) for s in sizes]},
-        {'folder': 'MTS-HOLES', 'name': 'MTSHoles', 'id': 'MTS-HOLES', 'title': 'Hole wizard sizes of MT Studio', 'origin': 'internal', 'review': None,
+        {'folder': 'MTS-HOLES', 'name': 'MTSHoles', 'id': 'MTS-HOLES', 'title': 'Hole wizard sizes of LOOM', 'origin': 'internal', 'review': None,
          'table': 'Thread size, pitch, tap drill, counterbore and countersink sizes',
          'columns': ['Size', 'Nominal diameter [mm]', 'Pitch [mm]', 'Tap drill [mm]', 'Counterbore diameter [mm]', 'Counterbore depth [mm]', 'Countersink diameter [mm]'],
          'rows': [(s, hw.HOLES[s][0], hw.HOLES[s][1], hw.HOLES[s][2], hw.HOLES[s][5], hw.HOLES[s][6], hw.HOLES[s][7]) for s in sizes],
-         'note': 'Pitches are the ISO 261 coarse pitches. The tap drills, counterbore and countersink sizes are the values MT Studio chose for its hole wizard; they are not taken from one standard.'},
+         'note': 'Pitches are the ISO 261 coarse pitches. The tap drills, counterbore and countersink sizes are the values LOOM chose for its hole wizard; they are not taken from one standard.'},
     ]
 
 
@@ -56,14 +56,14 @@ def render(spec: dict, today: str | None = None) -> str:
     """One table document, as MT source."""
     today = today or date.today().isoformat()
     external = spec['origin'] == 'external'
-    intro = ('These values were transcribed into MT Studio by its developers and drive the hole wizard and the fasteners. The text of the standard is not held here. '
+    intro = ('These values were transcribed into LOOM by its developers and drive the hole wizard and the fasteners. The text of the standard is not held here. '
              'Check each row against your licensed copy of the standard and mark it reviewed.') if external else \
-        'These are the values the hole wizard of MT Studio uses.'
+        'These are the values the hole wizard of LOOM uses.'
     tail = f" review {spec['review']}" if spec['review'] else ''
     lines = ['MT ' + spec['name'] + ' {', '  descriptor {', '    role Document;', f"    id {_mt(spec['id'])};", f"    title {_mt(spec['title'])};", '    revision "snapshot";', '    status draft;',
              f'    date {_mt(today)};', '    profile norm;', '    genre specification;' if external else '    genre description;', f"    origin {spec['origin']};",
              *([f'    rights {_mt(RIGHTS)};'] if external else []), '  }',
-             f"  naturalLanguage {{ summary {_mt(spec['title'] + ': the values MT Studio uses, as a typed table.')}; }}", '  document {', '    section "1 Values used by MT Studio" {',
+             f"  naturalLanguage {{ summary {_mt(spec['title'] + ': the values LOOM uses, as a typed table.')}; }}", '  document {', '    section "1 Values used by LOOM" {',
              f'      paragraph {_mt(intro)};', f"      table T-1 {_mt(spec['table'])} {{", '        columns ' + ', '.join(_mt(column) for column in spec['columns']) + ';']
     for size, *values in spec['rows']:
         lines.append(f'        row {_mt(size)}, ' + ', '.join(f'{value:g}' for value in values) + f'{tail};')

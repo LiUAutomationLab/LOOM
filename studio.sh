@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start, stop and update MT Studio on macOS (and Linux). One file, one word for what you want:
+# Start, stop and update LOOM on macOS (and Linux). One file, one word for what you want:
 #
 #   ./studio.sh                      start it (same as: ./studio.sh start)
 #   ./studio.sh start --background   start it with no terminal of its own (the log is output/studio-<port>.log)

@@ -480,7 +480,7 @@ def _read_shape(path, unit):
             raise ValueError(f'{path.name} is not a readable IGES file')
         reader.TransferRoots()
         shape_ = reader.OneShape()
-    elif fmt == 'xbf':          # MT Studio's native document: every part of it, as one compound
+    elif fmt == 'xbf':          # LOOM's native document: every part of it, as one compound
         from OCP.BRep import BRep_Builder
         from OCP.TopoDS import TopoDS_Compound
         from mtstudio.kernel.geometry_exchange_tools import read_document

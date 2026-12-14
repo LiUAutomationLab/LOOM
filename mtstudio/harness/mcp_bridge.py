@@ -52,12 +52,12 @@ class Bridge:
                 self._post({'jsonrpc': '2.0', 'method': 'notifications/initialized'})
                 status, reply, headers = self._post(message)
         except (OSError, ValueError) as error:
-            return self._error(message, f'MT Studio is not answering at {self.url}: {error}. Is it running?')
+            return self._error(message, f'LOOM is not answering at {self.url}: {error}. Is it running?')
         session = headers.get('Mcp-Session-Id') or headers.get('mcp-session-id')
         if session:
             self.session = session
         if reply is None and status >= 400:
-            return self._error(message, f'MT Studio answered HTTP {status}.')
+            return self._error(message, f'LOOM answered HTTP {status}.')
         return reply
 
     @staticmethod

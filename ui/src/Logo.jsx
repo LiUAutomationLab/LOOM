@@ -1,6 +1,6 @@
 import React from 'react';
 
-// The MT Studio mark: three circles and one arrow, in green. There are three readings (A pull request, B triangle with
+// The LOOM mark: three circles and one arrow, in green. There are three readings (A pull request, B triangle with
 // the arrow out, C merge up); one is picked at random per page load (index.html picks it and sets window.__mtLogo, so the
 // favicon and the in-page mark agree). The geometry is on a 24 grid; the favicon script in index.html repeats the same
 // shapes, so change both together. Strokes are a little heavier at small sizes so the fine lines survive in the top bar.

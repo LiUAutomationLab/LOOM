@@ -1,6 +1,6 @@
 """The open model as a graph of its own, read like the app's pages (docs/harness/19: "the user's model, built while the agent works").
 
-The library graph (help_graph) is the same for everyone: what MT Studio and its classes can do. This one is about one model: what is in
+The library graph (help_graph) is the same for everyone: what LOOM and its classes can do. This one is about one model: what is in
 front of the person or the agent. It is not stored; it is read from the model's source and one build, and kept by the source's hash, so it
 is always the model as it is now, saved or not.
 

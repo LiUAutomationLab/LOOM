@@ -345,7 +345,7 @@ export function Symbols({ mood }) {
 
 export default function Mascot({ mood = 'idle', size = 56, follow = true, label, className = '', variant = 'clayCurls', persona: personaId = 'oscar', yaw, pitch, animate = true, fallback = null }) {
   const canvasRef = useRef(null), instRef = useRef(null), persona = personaOf(personaId);
-  label = label || `${persona.name}, one of the MT Studio helpers`;
+  label = label || `${persona.name}, one of the LOOM helpers`;
   const [failed, setFailed] = useState(() => Boolean(gl().failed));
   const style = VARIANTS[variant] || VARIANTS.toon;
   const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

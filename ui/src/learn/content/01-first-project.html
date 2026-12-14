@@ -7,7 +7,7 @@
 </ul></div>
 <div class="lead-box">
   <p><strong>Time:</strong> 60 minutes.</p>
-  <p><strong>You start from:</strong> nothing but MT Studio (tutorial 0 showed you around).</p>
+  <p><strong>You start from:</strong> nothing but LOOM (tutorial 0 showed you around).</p>
 </div>
 
 <h3 class="sec">One round section</h3>
@@ -15,16 +15,16 @@
 <li id="project"><div>
   <h3><span class="tag build">Build</span>Create a project</h3>
   <p><button type="button" data-act="new-project">New project…</button></p>
-  <p>Or choose <b class="ui">File</b> → <b class="ui">New project</b>. Name it <code>FuselageTutorial</code>. Project names use letters, digits and underscores only. MT Studio creates the folder <code>model_library/User Library/FuselageTutorial</code>.</p>
+  <p>Or choose <b class="ui">File</b> → <b class="ui">New project</b>. Name it <code>FuselageTutorial</code>. Project names use letters, digits and underscores only. LOOM creates the folder <code>model_library/User Library/FuselageTutorial</code>.</p>
   <p class="note">Use exactly this name: the checkpoints of every tutorial load into <code>FuselageTutorial</code>, so you can always catch up.</p>
 </div></li>
 
 <li id="file"><div>
   <h3><span class="tag build">Build</span>Create your first MT file</h3>
-  <p>After the project, MT Studio opens <b class="ui">New MT file</b> with <strong>Destination</strong> set to the new project. Set <strong>Filename</strong> to <code>MyFuselage.mt</code> and replace the MT source in the dialog with this starter:</p>
+  <p>After the project, LOOM opens <b class="ui">New MT file</b> with <strong>Destination</strong> set to the new project. Set <strong>Filename</strong> to <code>MyFuselage.mt</code> and replace the MT source in the dialog with this starter:</p>
 <pre><code>MT MyFuselage {
   descriptor { usage Template; }
-  naturalLanguage { summary "My fuselage, built step by step in the MT Studio fuselage tutorials."; }
+  naturalLanguage { summary "My fuselage, built step by step in the LOOM fuselage tutorials."; }
   methodSignature {
     value Length radius source configuration.radius;
     output Point centrePoint source algorithm.centre.point;
@@ -41,7 +41,7 @@
 }</code></pre>
   <p>The file name and the name after <code>MT</code> must match. Click <b class="ui">Create MT file</b>. The file opens; in 3D there is one point at the origin.</p>
   <p>Read the starter block by block. <code>methodSignature</code> is the class's promise to the outside: one value that can be configured, <code>radius</code>, and one output, <code>centrePoint</code>, taken from the port <code>point</code> of a module called <code>centre</code>. <code>configuration</code> gives <code>radius</code> a range and a default. The <code>algorithm</code> makes one module: a point called <code>centre</code> at the origin, from the Standard Library class <code>Geometry.Points.PointXYZ</code>.</p>
-  <p class="note">A class must deliver at least one output, and every output it promises must be made by the algorithm. MT Studio refuses to create or save a file that breaks either rule.</p>
+  <p class="note">A class must deliver at least one output, and every output it promises must be made by the algorithm. LOOM refuses to create or save a file that breaks either rule.</p>
 </div></li>
 
 <li id="plane"><div>
@@ -55,7 +55,7 @@
     plane.nx = 1;
     plane.ny = 0;
     plane.nz = 0;</code></pre>
-  <p>MT Studio evaluates while you type. The line <code>plane.point = centre.point;</code> is a connection: the output <code>point</code> of <code>centre</code> feeds the input <code>point</code> of <code>plane</code>. In the node modeller it is drawn as a wire.</p>
+  <p>LOOM evaluates while you type. The line <code>plane.point = centre.point;</code> is a connection: the output <code>point</code> of <code>centre</code> feeds the input <code>point</code> of <code>plane</code>. In the node modeller it is drawn as a wire.</p>
 </div></li>
 
 <li id="circle"><div>
@@ -88,8 +88,8 @@
 </div></li>
 
 <li id="errors"><div>
-  <h3><span class="tag break">Break it</span>Read MT Studio's errors</h3>
-  <p>Make each of these mistakes in the code, read the message, then undo it (Ctrl+Z in the editor). MT Studio shows the message in a red line under the top bar and in the empty 3D view. It starts with <em>Unresolved inputs:</em> and the file's full path, <code>User Library/FuselageTutorial/MyFuselage.mt</code>; the tables in these tutorials show the part that matters, from the file name on.</p>
+  <h3><span class="tag break">Break it</span>Read LOOM's errors</h3>
+  <p>Make each of these mistakes in the code, read the message, then undo it (Ctrl+Z in the editor). LOOM shows the message in a red line under the top bar and in the empty 3D view. It starts with <em>Unresolved inputs:</em> and the file's full path, <code>User Library/FuselageTutorial/MyFuselage.mt</code>; the tables in these tutorials show the part that matters, from the file name on.</p>
   <div class="tablewrap"><table>
     <thead><tr><th>Mistake</th><th>Message</th><th>Kind</th></tr></thead>
     <tbody>
@@ -121,5 +121,5 @@
 </ol>
 
 <h3 class="sec">Checkpoint</h3>
-<p>The project exactly as it should be at the end of this tutorial: <code>MyFuselage.mt</code> with one round section. Load it to catch up, or to start the next tutorial fresh. It replaces your <code>MyFuselage.mt</code>; MT Studio keeps a backup of the file it replaces in <code>output/backups</code>.</p>
+<p>The project exactly as it should be at the end of this tutorial: <code>MyFuselage.mt</code> with one round section. Load it to catch up, or to start the next tutorial fresh. It replaces your <code>MyFuselage.mt</code>; LOOM keeps a backup of the file it replaces in <code>output/backups</code>.</p>
 <p><button type="button" data-act="checkpoint" data-id="t1">Load the tutorial 1 checkpoint</button></p>

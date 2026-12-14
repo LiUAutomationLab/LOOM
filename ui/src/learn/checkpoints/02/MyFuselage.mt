@@ -1,6 +1,6 @@
 MT MyFuselage {
   descriptor { usage Template; }
-  naturalLanguage { summary "My fuselage, built step by step in the MT Studio fuselage tutorials."; }
+  naturalLanguage { summary "My fuselage, built step by step in the LOOM fuselage tutorials."; }
   methodSignature {
     value Length length source configuration.length;
     value Length radius source configuration.radius;

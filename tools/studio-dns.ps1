@@ -1,13 +1,13 @@
 <#
 .SYNOPSIS
-  Remove the legacy Windows DNS rule for MT Studio's named addresses.
+  Remove the legacy Windows DNS rule for LOOM's named addresses.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File tools\studio-dns.ps1 -Action Remove
 #>
 param([ValidateSet('Remove')][string]$Action = '')
 $ErrorActionPreference = 'Stop'
-$comment = 'MT Studio names (*.localhost)'
+$comment = 'LOOM names (*.localhost)'
 
 function Test-Admin {
     ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -26,7 +26,7 @@ $rules = @(Get-DnsClientNrptRule -ErrorAction SilentlyContinue | Where-Object { 
 if ($rules.Count) {
     $rules | Remove-DnsClientNrptRule -Force
     Clear-DnsClientCache
-    Write-Host 'Removed the legacy MT Studio DNS rule.'
+    Write-Host 'Removed the legacy LOOM DNS rule.'
 } else {
-    Write-Host 'There is no legacy MT Studio DNS rule.'
+    Write-Host 'There is no legacy LOOM DNS rule.'
 }

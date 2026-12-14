@@ -1,7 +1,7 @@
 """The cells of the first worksheet of an Excel file, as rows of text, for bend tables kept in Excel (design tools audit SM-001, round 3,
 2026-12-09). SolidWorks ships its bend tables as .xls and shops keep theirs in Excel, so a table need not be saved as CSV first.
 
-Both formats are read with the standard library only (no spreadsheet package is installed with MT Studio):
+Both formats are read with the standard library only (no spreadsheet package is installed with LOOM):
   .xlsx  a zip of XML parts: the workbook names its first sheet, the sheet holds numbers and indexes into the shared strings;
   .xls   Excel 97-2003 (BIFF8) inside an OLE2 compound file: the Workbook stream's records give the shared strings (SST, CONTINUE) and the
          first worksheet's cells (NUMBER, RK, MULRK, LABELSST, LABEL, a FORMULA's cached number).

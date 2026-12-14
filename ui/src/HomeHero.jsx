@@ -210,7 +210,7 @@ export default function HomeHero({ onNewFile }) {
     ...STEPS.slice(0, 3).map((step, index) => ({ text: step.code, shown: scene.activeIndex >= index, hot: scene.activeIndex === index })),
   ];
   const typed = showcase ? live.lines.slice(-VISIBLE_LINES) : [];
-  return <section className={`home-hero ${ready ? 'ready' : ''}`} ref={host} aria-label="MT Studio">
+  return <section className={`home-hero ${ready ? 'ready' : ''}`} ref={host} aria-label="LOOM">
     <div className="hero-copy">
       <h1>Parametric CAD, <span>written as text.</span></h1>
       <p>Every feature is a line you can read, edit and replay. Change a number and the whole model follows.</p>
@@ -220,7 +220,7 @@ export default function HomeHero({ onNewFile }) {
     </div>
     <div className="hero-stage">
       {isFilm ? <div className="hero-window hero-window-film">
-        <div className="hw-bar"><Logo size={14} /><b>MT Studio</b><FilmPicker entries={entries} current={current} choice={choice} onPick={pickFilm} />
+        <div className="hw-bar"><Logo size={14} /><b>LOOM</b><FilmPicker entries={entries} current={current} choice={choice} onPick={pickFilm} />
           <span className="hw-lens" aria-hidden="true">{['Nodes', '3D', 'Code', 'Graph', 'Split'].map(name => <i key={name} className={name === '3D' ? 'on' : ''}>{name}</i>)}</span></div>
         {current.kind === 'pack' ? <PackFilm film={films[current.id]} time={time} paused={!playing} onToggle={() => setPlaying(value => !value)} />
           : <HeroFilm film={films[current.id]} time={time} paused={!playing} onToggle={() => setPlaying(value => !value)} />}
@@ -244,7 +244,7 @@ export default function HomeHero({ onNewFile }) {
           </div>
         </div>}
       </div> : <div className="hero-window" role="img" aria-label={`An animated preview: the MT code of ${current.title} is typed out step by step and the model appears as each step lands.`}>
-        <div className="hw-bar"><Logo size={14} /><b>MT Studio</b>{entries.some(row => !row.plate) ? <FilmPicker entries={entries} current={current} choice={choice} onPick={pickFilm} /> : <span className="hw-tab">{current.title}.mt</span>}</div>
+        <div className="hw-bar"><Logo size={14} /><b>LOOM</b>{entries.some(row => !row.plate) ? <FilmPicker entries={entries} current={current} choice={choice} onPick={pickFilm} /> : <span className="hw-tab">{current.title}.mt</span>}</div>
         {!showcase && <div className="hw-ribbon">{STEPS.map((step, index) => { const Icon = ICONS[step.id]; return <span key={step.id} className={`hw-tool ${scene.activeIndex === index ? 'on' : ''}`}><Icon size={14} /><small>{step.label}</small></span>; })}</div>}
         <div className="hw-body">
           <aside className={`hw-code ${showcase ? 'typed' : ''}`} aria-hidden="true">

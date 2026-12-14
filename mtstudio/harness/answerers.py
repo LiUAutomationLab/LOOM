@@ -43,10 +43,10 @@ APP_NAME = (r'what does (?:the )?(?:setting |button )?(?P<name>.+?)(?: on the [\
 NAMED_THING = (r'^where (?:do i find|is) the (?P<name>.+?) (?:button|setting|command|tool)\??$',
                r'^what does the (?P<name>.+?) (?:button|command|tool) do\??$',
                r'^how do i use (?:the )?(?P<name>.+?) on (?:a|an|the) \w+\??$')
-CAN_DO = re.compile(r'^(?:can|does|is) (?:mt studio|it|the app)(?: do this:| do| have| support| let me)? (?P<what>.+)$', re.I)
+CAN_DO = re.compile(r'^(?:can|does|is) (?:loom|it|the app)(?: do this:| do| have| support| let me)? (?P<what>.+)$', re.I)
 WHICH_DOES = re.compile(r'^(?:(?:which|what) (?P<kind>command|button|tool|setting)(?: does| is| for| will)?(?: this| that| it)?:?|is there an? (?P<kind2>setting|command|button) for(?: this)?:?) (?P<what>.+)$', re.I)
 WHERE_NAMED = re.compile(r'^where (?:do i find|is|can i find|are) (?:the )?(?P<name>[^?]+?)(?: (?:button|command))?\??$', re.I)
-CAN_FILLER = frozenset('mt studio this that with what the and for can does have support'.split())
+CAN_FILLER = frozenset('loom this that with what the and for can does have support'.split())
 
 
 def _name_words(name: str) -> list[str]:
@@ -174,7 +174,7 @@ class LookupAnswerer:
         return self._reply(text, [{'kind': 'feature', 'ref': row['id'], 'title': row['name']}], via='app.feature')
 
     def _no_such_thing(self, question: str) -> dict | None:
-        """A button, setting or command asked for by name that MT Studio does not have ("Where do I find the Holo glue button?"). Every word of the name must be in
+        """A button, setting or command asked for by name that LOOM does not have ("Where do I find the Holo glue button?"). Every word of the name must be in
         the name of one record (any kind, classes included) or it does not exist; before this, the nearest name that shared a word ("Glue parts") was given."""
         for pattern in NAMED_THING:
             found = re.search(pattern, question, re.I)
@@ -194,10 +194,10 @@ class LookupAnswerer:
             if any(wanted and wanted <= words for wanted in candidates):
                 return None
         near = [row['name'] for row in feature_registry.search(name, limit=3)]
-        return self._reply(f'MT Studio has no {name}.' + (f' The nearest: {", ".join(near)}.' if near else ''), refused=True, via='app.feature')
+        return self._reply(f'LOOM has no {name}.' + (f' The nearest: {", ".join(near)}.' if near else ''), refused=True, via='app.feature')
 
     def _can_it(self, question: str) -> dict | None:
-        """"Can MT Studio do X?" for X still on the list of what is open: say how far it is (not yet, partly) from the survey's own status, instead of describing the
+        """"Can LOOM do X?" for X still on the list of what is open: say how far it is (not yet, partly) from the survey's own status, instead of describing the
         nearest thing that exists as if X were done. Only a close match counts: most of the question's words must be in the gap's name."""
         found = CAN_DO.search(question)
         if not found:

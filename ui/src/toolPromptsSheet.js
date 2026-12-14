@@ -18,7 +18,7 @@ const INSETS = { startInset: START_INSET, endInset: END_INSET };
 // Audit SM-017/SM-018 (2026-12-08): a feature's own K-factor; a relief sized by a ratio of the thickness
 const RELIEF_RATIO = 'Optional: sizes the notch from the thickness, as SolidWorks: ratio x thickness wide, running that far past the bend (0.05 to 2). A width or depth typed above still wins.';
 const OWN_K = "Optional: this feature's own K-factor (0 to 1) for its bends, in place of the sheet's bend method. Empty keeps the sheet's.";
-// Audit SM-001 round 3 (2026-12-09): a bend table may be a CSV or an Excel file; one example ships with MT Studio
+// Audit SM-001 round 3 (2026-12-09): a bend table may be a CSV or an Excel file; one example ships with LOOM
 const BEND_TABLE_FILES = 'A CSV or Excel file (.xlsx, .xls) in Specs/bend_tables, User Library first, named without its extension: thickness, radius, angle and allowance (or deduction) per row. Try "Mild steel DIN 6935 example", the one that ships, and copy it for your own.';
 const OWN_TABLE = `Optional: a shop bend table for this feature's bends only. ${BEND_TABLE_FILES}`;
 const RELIEFS = { relief: RELIEF, reliefWidth: RELIEF_WIDTH, reliefDepth: RELIEF_DEPTH, reliefRatio: RELIEF_RATIO };

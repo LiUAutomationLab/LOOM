@@ -28,7 +28,7 @@ export default function usePopoutWindows() {
     try { popup = window.open('', `mt-studio-${id}`, 'popup,width=1100,height=780,resizable=yes,scrollbars=yes'); }
     catch { return false; }
     if (!popup || popup.closed) return false;
-    popup.document.title = `${title} - MT Studio`;
+    popup.document.title = `${title} - LOOM`;
     popup.document.head.innerHTML = '<meta name="viewport" content="width=device-width, initial-scale=1">';
     document.querySelectorAll('link[rel="stylesheet"], style').forEach(sheet => {
       const copy = sheet.cloneNode(true);

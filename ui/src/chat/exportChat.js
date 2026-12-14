@@ -8,7 +8,7 @@ const when = date => date.toISOString().slice(0, 16).replace('T', ' ');
 const toolsOf = turn => [...new Set((turn.steps || turn.trace || []).map(step => step.label).filter(Boolean))];
 
 export function chatMarkdown({ title, model, turns, date = new Date() }) {
-  const lines = [`# ${title || 'Conversation'}`, '', `MT Studio chat${model ? ` about ${model}` : ''} · ${when(date)}`, ''];
+  const lines = [`# ${title || 'Conversation'}`, '', `LOOM chat${model ? ` about ${model}` : ''} · ${when(date)}`, ''];
   turns.forEach((turn, index) => {
     lines.push(`## ${index + 1}. ${turn.question}`, '');
     (turn.pictures || []).forEach((url, i) => lines.push(`![Attached picture ${i + 1}](${url})`, ''));
@@ -54,7 +54,7 @@ export function chatPage({ title, model, turns, date = new Date(), render = () =
   footer { margin-top: 6px; color: var(--dim); font-size: 12px; }
 </style></head>
 <body><main>
-<header><h1>${escape(title || 'Conversation')}</h1><p>MT Studio chat${model ? ` about ${escape(model)}` : ''} · ${when(date)}</p></header>
+<header><h1>${escape(title || 'Conversation')}</h1><p>LOOM chat${model ? ` about ${escape(model)}` : ''} · ${when(date)}</p></header>
 ${body}
 </main></body></html>
 `;

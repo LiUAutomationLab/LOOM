@@ -71,7 +71,7 @@ export default function ChatModelSettings({ onError }) {
 
   const overridden = effective?.origin === 'environment';
   return <DialogCard title="Chat model" remember="pref-Chat model" className="pref-section chat-model">
-    <p className="dialog-hint">The assistant explains the open model using a language model that runs in Ollama, or Claude from Anthropic as an add-on. Everything else in MT Studio works without one.</p>
+    <p className="dialog-hint">The assistant explains the open model using a language model that runs in Ollama, or Claude from Anthropic as an add-on. Everything else in LOOM works without one.</p>
     {effective && <p className="chat-model-now" role="status">Now: <strong>{effective.provider ? `${effective.model} on ${placeText(effective)}` : 'no model (library tools only)'}</strong>. {ORIGIN_NOTE[effective.origin ?? '']}</p>}
     {overridden && <p className="chat-model-warn" role="alert"><TriangleAlert size={14} /> {ORIGIN_NOTE.environment}</p>}
 

@@ -44,7 +44,7 @@ def save_reference(library, source, stream, length, original_name):
     library = Path(library).resolve()
     suffix = Path(original_name or '').suffix.lower()
     if suffix not in SUFFIXES:
-        raise ValueError(f'MT Studio does not read {suffix or "files without an extension"} files here')
+        raise ValueError(f'LOOM does not read {suffix or "files without an extension"} files here')
     if length <= 0 or length > MAX_BYTES:
         raise ValueError('The file is empty or larger than 300 MB')
     folder = reference_folder(library, source)

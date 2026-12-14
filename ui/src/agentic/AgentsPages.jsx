@@ -209,7 +209,7 @@ export function Missions({ projects, project, setProject, Picker }) {
   </div>;
 }
 
-// Agents: every assistant MT Studio runs, defined in one place (harness/agents.py): its job, the model it uses now and why, what it may do,
+// Agents: every assistant LOOM runs, defined in one place (harness/agents.py): its job, the model it uses now and why, what it may do,
 // its limits, and how that model did on the agent benchmarks. The model is chosen here; the same settings are under Preferences > Assistant.
 const ACCESS_TEXT = { read: 'reads the model and the project', propose: 'proposes changes you apply', act: 'changes files', reach: 'reaches the web or MCP servers' };
 

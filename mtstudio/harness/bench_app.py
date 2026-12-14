@@ -15,7 +15,7 @@ Kinds (each is a separate number in the report):
     set_does    What does the setting <name> do?          the answer reuses the setting's own help text
     set_task    Is there a setting for this: <help text>  the answer names the setting
     behaviour   the question a behaviour entry was written for (keys, gestures, what a click does)
-    gap         Can MT Studio <something still open>?     the answer says how far it is (not yet, partly) instead of describing it as done
+    gap         Can LOOM <something still open>?     the answer says how far it is (not yet, partly) instead of describing it as done
     refuse      Where do I find <a button that does not exist>?   the answer says it does not know
 """
 from __future__ import annotations
@@ -113,8 +113,8 @@ def generate(*, seed: int = 0, refusals: int = 60, path: Path = REGISTRY) -> lis
     for row in (row for row in rows if row['kind'] == 'gap'):
         want = re.sub(r'\*\*', '', row['name'])
         want = _sentence(want)
-        done = row['status'].lower().startswith(('done', 'yes', 'built', 'had it'))   # "Had it": MT Studio had this before the survey asked
-        cases.append(case(f'gap:{row["id"]}', 'gap', f'Can MT Studio do this: {want[0].lower() + want[1:]}?',
+        done = row['status'].lower().startswith(('done', 'yes', 'built', 'had it'))   # "Had it": LOOM had this before the survey asked
+        cases.append(case(f'gap:{row["id"]}', 'gap', f'Can LOOM do this: {want[0].lower() + want[1:]}?',
                           [{'answers': True}, {'not_mentions': ['Not yet:', 'is still open']}] if done else [{'mentions_any': _status_words(row['status'])}],   # done: the verdict, not a detail ("... do not yet")
                           'generated'))
     made, used = 0, set()

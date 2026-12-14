@@ -146,4 +146,4 @@ if [[ -n "$extras" ]]; then
     fi
 fi
 
-printf '\nSetup complete. Start MT Studio with ./studio.sh start\n'
+printf '\nSetup complete. Start LOOM with ./studio.sh start\n'

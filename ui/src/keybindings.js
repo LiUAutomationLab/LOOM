@@ -125,7 +125,7 @@ export function exportBindings(overrides) {
 export function parseBindings(text, commands) {
   let data;
   try { data = JSON.parse(text); } catch { throw new Error('That is not a valid shortcuts file (not JSON)'); }
-  if (data?.app !== 'mt-studio' || data?.kind !== 'shortcuts' || typeof data.bindings !== 'object' || !data.bindings) throw new Error('That file is not an MT Studio shortcuts file');
+  if (data?.app !== 'mt-studio' || data?.kind !== 'shortcuts' || typeof data.bindings !== 'object' || !data.bindings) throw new Error('That file is not an LOOM shortcuts file');
   const known = new Set(commands.map(command => command.id)), out = {};
   for (const [id, keys] of Object.entries(data.bindings)) {
     if (!known.has(id) || !Array.isArray(keys)) continue;

@@ -5,7 +5,7 @@ import { gitCommands, gitProblems, newProjectUrl, remoteIsOwn, remoteUrl } from 
 
 // "Before you log out": keep your work by pushing this folder to your own GitLab repository. Three buttons do the three
 // steps (point the folder at your repository, save a commit, push); the same commands are listed underneath to copy into
-// a terminal. Signing in is left to Git's own window: no password or token is typed into MT Studio.
+// a terminal. Signing in is left to Git's own window: no password or token is typed into LOOM.
 export default function GitPage({ progress, onProgress, notify }) {
   const form = progress.git;
   const setForm = change => onProgress({ ...progress, git: { ...form, ...change } });
@@ -26,7 +26,7 @@ export default function GitPage({ progress, onProgress, notify }) {
   return <div className="learn-git">
     <p className="learn-eyebrow">Before you log out</p>
     <h2>Keep your work on GitLab</h2>
-    <p className="learn-lede">You cloned MT Studio onto this computer. On a lab computer that folder can be gone when you log out. Push it to your own GitLab repository and your models are safe, and you can clone them again anywhere.</p>
+    <p className="learn-lede">You cloned LOOM onto this computer. On a lab computer that folder can be gone when you log out. Push it to your own GitLab repository and your models are safe, and you can clone them again anywhere.</p>
 
     <section className="learn-git-status" aria-live="polite">
       <header><GitBranch size={14} /><b>This folder</b><button type="button" className="learn-icon" title="Check again" aria-label="Check again" onClick={refresh}><RefreshCw size={13} /></button></header>
@@ -57,7 +57,7 @@ export default function GitPage({ progress, onProgress, notify }) {
           {own ? <><Check size={14} />Already set</> : <><Link2 size={14} />{busy === 'remote' ? 'Setting…' : 'Use my repository'}</>}</button></li>
 
       <li><h3>Save your changes as a commit</h3>
-        <p>First save the models you have open in MT Studio (Ctrl+S). Then describe what you did:</p>
+        <p>First save the models you have open in LOOM (Ctrl+S). Then describe what you did:</p>
         <div className="learn-git-form"><label className="wide"><span>Commit message</span><input value={message} maxLength={200} onChange={event => setMessage(event.target.value)} /></label></div>
         {ready && state.changed > 0 && <details className="learn-git-files"><summary>{state.changed} changed file{state.changed === 1 ? '' : 's'}</summary><ul>{state.changed_files.map(name => <li key={name}><code>{name}</code></li>)}{state.changed > state.changed_files.length ? <li>and {state.changed - state.changed_files.length} more</li> : null}</ul></details>}
         <button type="button" className={`button ${ready && state.changed ? 'primary' : ''}`} disabled={!ready || Boolean(busy) || !state.changed} onClick={() => run('commit', '/api/git/commit', { message })}>
@@ -73,7 +73,7 @@ export default function GitPage({ progress, onProgress, notify }) {
 
     <section className="learn-git-commands">
       <h3>The same thing in a terminal</h3>
-      <p>Open PowerShell in your MT Studio folder and run these in order. The buttons above do exactly this, except that they push your branch as <code>main</code> without renaming it.</p>
+      <p>Open PowerShell in your LOOM folder and run these in order. The buttons above do exactly this, except that they push your branch as <code>main</code> without renaming it.</p>
       <ol>{gitCommands(problems.length ? { ...form, user: form.user || 'YOUR_USERNAME', project: form.project || 'my-MT' } : form, message).map(row => <li key={row.id}>
         <span>{row.title}</span>
         <div className="learn-git-command"><code>{row.command}</code><button type="button" className="learn-icon" title="Copy" aria-label={`Copy: ${row.command}`} onClick={() => copy(row.id, row.command)}>{copied === row.id ? <Check size={13} /> : <Copy size={13} />}</button></div></li>)}</ol>

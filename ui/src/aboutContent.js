@@ -1,4 +1,4 @@
-// The words of the About dialog's Research tab: who makes MT Studio and which of the group's research has shaped it.
+// The words of the About dialog's Research tab: who makes LOOM and which of the group's research has shaped it.
 // Only what the repository itself records is claimed here (the papers are cited in commandMap.js, forming/FormingDialog.jsx and packagingLca.js);
 // when a new study shapes a feature, add it to RESEARCH and name the ribbon tab it landed in, so the dialog and the ribbon cannot drift apart.
 import { COMMAND_TABS, WORKSPACES, workspaceOf } from './commandMap.js';
@@ -9,11 +9,11 @@ export const GROUP = {
   university: 'Linköping University',
 };
 
-export const DEVELOPED_AT = `MT Studio is developed in the Division of ${GROUP.division}, Department of ${GROUP.department}, ${GROUP.university}.`;
+export const DEVELOPED_AT = `LOOM is developed in the Division of ${GROUP.division}, Department of ${GROUP.department}, ${GROUP.university}.`;
 
 export const PRODUCT_REALISATION = [
   'Product realisation is the whole path from an idea to a product that can be made and used: the concept and its geometry, how it is analysed and tuned, how it is produced, and what it costs the environment.',
-  'The division teaches and researches that path. MT Studio is where its methods meet students: a design is a text they can read, change and re-run, so the same model can go from a sketch to a simulation, a search for a better design, or a production check without being redrawn.',
+  'The division teaches and researches that path. LOOM is where its methods meet students: a design is a text they can read, change and re-run, so the same model can go from a sketch to a simulation, a search for a better design, or a production check without being redrawn.',
 ];
 
 // `tab` is the ribbon tab (commandMap.js) where the work can be tried; `model` is the example model that goes with it.
@@ -69,7 +69,7 @@ export const GROUP_RESEARCH = [
     title: 'Agentic extraction of engineering knowledge',
     people: 'Oscar Ikechukwu and Mehdi Tarkian',
     source: 'Ikechukwu, Tarkian, Nambiar, Jonsson and Brax, Applied Artificial Intelligence (2026)',
-    study: 'An architecture of AI agents that reads engineering documentation from any domain and turns it into structured, checkable knowledge, the same idea behind the knowledge graph and the assistant in MT Studio.',
+    study: 'An architecture of AI agents that reads engineering documentation from any domain and turns it into structured, checkable knowledge, the same idea behind the knowledge graph and the assistant in LOOM.',
     doi: '10.1080/08839514.2026.2712892',
   },
   {

@@ -178,7 +178,7 @@ export function configurationDiff(configuration, parameters = [], modules = []) 
   return out;
 }
 
-// The rows to show and where they live: the file's own table when it has one, else rows kept in this browser by an older MT Studio
+// The rows to show and where they live: the file's own table when it has one, else rows kept in this browser by an older LOOM
 // (shown so they are not lost; the next change writes them into the file).
 export function tableSource(document, legacyRows = [], legacyRules = []) {
   const rows = document?.configurations, rules = document?.configuration_rules;

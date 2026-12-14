@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import './mascot.css';
 
-// Oscar, MT Studio's helper: a calm, heavy-lidded man with a wide egg-shaped head and ears, a short tight cap of hair, thick
+// Oscar, LOOM's helper: a calm, heavy-lidded man with a wide egg-shaped head and ears, a short tight cap of hair, thick
 // sloped brows, small almond eyes, a big rounded nose and a full, dark, dense curly beard over a shirt collar in the workspace
 // colour. Form comes from soft overlays (warm light from the top left, a core shadow on the right, shadows under the cap and
 // brows, lit curls) rather than from filters, so it stays cheap at 30-40 px.
@@ -74,7 +74,7 @@ const hair = (cls, cap) => <g className={cls}>
   {(cap ? CAP_BUMPS.map(([cx, cy]) => [cx, cy, 2.4]) : SCALLOPS).map(([cx, cy, r]) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} />)}
 </g>;
 
-export default function Mascot({ mood = 'idle', size = 56, follow = true, label = 'Oscar, one of the MT Studio helpers', className = '' }) {
+export default function Mascot({ mood = 'idle', size = 56, follow = true, label = 'Oscar, one of the LOOM helpers', className = '' }) {
   const root = useRef(null);
   const id = `emti${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const [blink, setBlink] = useState(false);

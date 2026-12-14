@@ -1,4 +1,4 @@
-<p class="learn-lede">You build a small plate the way a designer works at the screen: sketch it, give the sketch named dimensions, extrude it, round the corners and drill a hole. You type almost no code. MT Studio writes the MT text for every action, and by the end you can read all of it.</p>
+<p class="learn-lede">You build a small plate the way a designer works at the screen: sketch it, give the sketch named dimensions, extrude it, round the corners and drill a hole. You type almost no code. LOOM writes the MT text for every action, and by the end you can read all of it.</p>
 
 <div class="focus"><strong>Configuration focus</strong><ul>
   <li>A <strong>named value</strong> typed in a dimension or value box, <code>width = 100 mm</code>, creates a parameter and binds the box to it. A part built by hand comes out configurable without a line of code.</li>
@@ -7,7 +7,7 @@
 </ul></div>
 <div class="lead-box">
   <p><strong>Time:</strong> 60 minutes.</p>
-  <p><strong>You start from:</strong> nothing but MT Studio. This tutorial uses its own project, <code>ManualPart</code>, and does not need the fuselage. Tutorial 1 helps with the views, but you can do this one first.</p>
+  <p><strong>You start from:</strong> nothing but LOOM. This tutorial uses its own project, <code>ManualPart</code>, and does not need the fuselage. Tutorial 1 helps with the views, but you can do this one first.</p>
 </div>
 
 <h3 class="sec">A plate, drawn by hand</h3>
@@ -15,7 +15,7 @@
 <li id="project"><div>
   <h3><span class="tag build">Build</span>A project and a starter file</h3>
   <p><button type="button" data-act="new-project">New project…</button></p>
-  <p>Name the project <code>ManualPart</code>. MT Studio then opens <b class="ui">New MT file</b> with <strong>Destination</strong> set to it. Set <strong>Filename</strong> to <code>Plate.mt</code>. The MT source box already holds this starter (if yours shows something else, replace it with this):</p>
+  <p>Name the project <code>ManualPart</code>. LOOM then opens <b class="ui">New MT file</b> with <strong>Destination</strong> set to it. Set <strong>Filename</strong> to <code>Plate.mt</code>. The MT source box already holds this starter (if yours shows something else, replace it with this):</p>
 <pre><code>MT Plate {
   descriptor { usage Template; }
   naturalLanguage { summary "A plate drawn by hand: a sketch, named dimensions, an extrusion, rounded corners and holes."; }
@@ -57,11 +57,11 @@
 </div></li>
 
 <li id="code"><div>
-  <h3><span class="tag look">Look</span>What MT Studio wrote</h3>
+  <h3><span class="tag look">Look</span>What LOOM wrote</h3>
   <p><button type="button" data-act="view" data-view="source">Show Code</button></p>
   <p>You typed none of this. Find each line:</p>
   <div class="tablewrap"><table>
-    <thead><tr><th>What you did</th><th>What MT Studio wrote</th></tr></thead>
+    <thead><tr><th>What you did</th><th>What LOOM wrote</th></tr></thead>
     <tbody>
       <tr><td>Chose the Top plane</td><td><code>module Geometry.Planes.StandardPlane plane_xy;</code> and <code>plane_xy.orientation = "XY";</code></td></tr>
       <tr><td>Drew the rectangle</td><td>a <code>Geometry.Sketches.Sketch sketch1</code> whose <code>entities</code> list has the points, four <code>line</code> entries, and <code>horizontal</code> and <code>vertical</code> constraints</td></tr>
@@ -173,7 +173,7 @@
   <h3><span class="tag build">Build</span>Make a class of the finish</h3>
   <p>This step is optional and is not part of the checkpoint. The fillet and the hole are a finishing job that any plate could use, so move them into a class of their own. A class is a file in your project that other models can use as one module.</p>
   <p>In the <b class="ui">Browser</b> in the 3D view, open <b class="ui">Features</b>. Click <code>rounded</code>, then hold <kbd>Ctrl</kbd> and click <code>drilled</code>. Both rows are highlighted (<kbd>Shift</kbd>-click takes a whole range). Right-click one of them and choose <b class="ui">Create MT class from 2 modules…</b>. The dialog lists what will move. Type the name <code>Finish</code> and click <b class="ui">Create class</b>.</p>
-  <p><span class="tag check">Check</span><b class="ui">Features</b> now lists <code>sketch1</code>, <code>plate</code> and <code>finish</code>. The model is exactly the same: still three bodies, and <code>drilled</code> is still 59 167.9 mm³. Nothing is created unless the model comes out identical; if it would change, MT Studio undoes the step and says why.</p>
+  <p><span class="tag check">Check</span><b class="ui">Features</b> now lists <code>sketch1</code>, <code>plate</code> and <code>finish</code>. The model is exactly the same: still three bodies, and <code>drilled</code> is still 59 167.9 mm³. Nothing is created unless the model comes out identical; if it would change, LOOM undoes the step and says why.</p>
   <p>Open <b class="ui">Code</b>. The two modules are gone and one instance stands in their place, with the model's outputs reading from it:</p>
 <pre><code>module ManualPart.library.Finish finish;
 finish.plate_solid = plate.solid;
@@ -182,7 +182,7 @@ finish.inset = inputs.inset;
 finish.thickness = inputs.thickness;
 finish.hole = inputs.hole;</code></pre>
   <p>The class itself is a new file, <code>User Library/ManualPart/library/Finish.mt</code>. What the two modules read from outside became its inputs: <code>plate_solid</code> (the plate they work on) and your parameters, which keep their names and defaults. What the rest of the model read from them became its outputs, <code>rounded</code> and <code>drilled</code>. Press <kbd>Ctrl</kbd>+<kbd>S</kbd> and wait for the <em>MT file saved</em> notice to keep both files.</p>
-  <p class="note">It moves plain <code>module</code> statements with their values. If the modules you pick read something that comes from a module you left out, and that module reads them back, the choice would loop, and MT Studio asks you to add it or leave one out.</p>
+  <p class="note">It moves plain <code>module</code> statements with their values. If the modules you pick read something that comes from a module you left out, and that module reads them back, the choice would loop, and LOOM asks you to add it or leave one out.</p>
 </div></li>
 
 <li id="own"><div>
@@ -198,6 +198,6 @@ finish.hole = inputs.hole;</code></pre>
 </ol>
 
 <h3 class="sec">Checkpoint</h3>
-<p>The project exactly as it should be at the end of this tutorial: <code>Plate.mt</code> with the sketch, the plate, the rounded corners and the hole. It replaces your <code>Plate.mt</code>; MT Studio keeps a backup of the file it replaces in <code>output/backups</code>.</p>
+<p>The project exactly as it should be at the end of this tutorial: <code>Plate.mt</code> with the sketch, the plate, the rounded corners and the hole. It replaces your <code>Plate.mt</code>; LOOM keeps a backup of the file it replaces in <code>output/backups</code>.</p>
 <p><button type="button" data-act="checkpoint" data-id="t7">Load the tutorial 7 checkpoint</button></p>
 <p>Before you log out: <button type="button" data-act="git">Keep your work on GitLab</button></p>

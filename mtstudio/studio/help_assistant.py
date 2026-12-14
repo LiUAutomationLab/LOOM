@@ -7,9 +7,9 @@ goes through them:
      explanation for, a fault in the app itself (Report it), a misspelt word, a change to the open model with a value in it (the Chat panel's job), a
      question too vague to search, a follow-up with nothing before it, a class or command the library knows does not exist.
   2. The brief: who the helper is, what it is for and what it is not, how it answers (look first, answer from what it read, say plainly when something
-     does not exist, ask when it cannot tell, hand changes to the Chat panel), the map of MT Studio (help_graph.scope: what there is, by place), where
+     does not exist, ask when it cannot tell, hand changes to the Chat panel), the map of LOOM (help_graph.scope: what there is, by place), where
      the person is right now (workspace, view, the last error on screen), and the talk so far, so "it" in a follow-up means something.
-  3. Notes the harness adds to the question: a name in it that MT Studio has nothing called ("the Turbo Fillet tool"), so the model is told the fact
+  3. Notes the harness adds to the question: a name in it that LOOM has nothing called ("the Turbo Fillet tool"), so the model is told the fact
      rather than left to find out (a small model finds Fillet and answers as if it were it).
   4. Tools: search and open (the knowledge graph), and the two replies that are not text: ask_user (a short question with choices) and send_to_chat.
   5. Checks on the answer before it is shown: every place it names is a real one, and an answer about the app rests on a page it opened; once each,
@@ -40,19 +40,19 @@ TOOLS = help_graph.TOOLS + [
                                       'parameters': {'type': 'object', 'properties': {'why': {'type': 'string', 'description': 'what the Chat panel should do'}}, 'required': ['why']}}},
 ]
 
-BRIEF = """You are {name}, the helper in the corner of MT Studio, a parametric CAD application where every feature is a line of MT code. You help people use MT Studio and write MT: where things are, how to do something, what a button, setting or class is, what an error means.
+BRIEF = """You are {name}, the helper in the corner of LOOM, a parametric CAD application where every feature is a line of MT code. You help people use LOOM and write MT: where things are, how to do something, what a button, setting or class is, what an error means.
 
-What you can do: read MT Studio's own pages (every ribbon button with its place, every Preferences setting, the class library, the tutorials, the FAQ, the MT language) with search and open. What you cannot do: see or change the person's model. A question about their own model (change it, measure it, why is it heavy, why does it look wrong) goes to the Chat panel with send_to_chat.
+What you can do: read LOOM's own pages (every ribbon button with its place, every Preferences setting, the class library, the tutorials, the FAQ, the MT language) with search and open. What you cannot do: see or change the person's model. A question about their own model (change it, measure it, why is it heavy, why does it look wrong) goes to the Chat panel with send_to_chat.
 
 How you answer:
 - Look before you answer. Search, then open the page that answers it (a name in a list is not enough). Answer from what the pages say, never from memory.
 - Name the button and its place exactly as the page gives it, like **Fillet** (Design > Solid > Modify), with its key if it has one, then the steps the page describes.
-- When MT Studio has no such thing, say so plainly first ("MT Studio does not have a Turbo Fillet tool."), then name the nearest real thing you found.
-- When the question is too vague to look up ("it doesn't work", one word that could mean several things), use ask_user with two or three choices. When you looked and found nothing like it, do not ask: say MT Studio does not have it.
-- A question that is not about MT Studio or MT (the weather, a poem, a joke, sport): say in one sentence that you only help with MT Studio and MT. Do not search.
+- When LOOM has no such thing, say so plainly first ("LOOM does not have a Turbo Fillet tool."), then name the nearest real thing you found.
+- When the question is too vague to look up ("it doesn't work", one word that could mean several things), use ask_user with two or three choices. When you looked and found nothing like it, do not ask: say LOOM does not have it.
+- A question that is not about LOOM or MT (the weather, a poem, a joke, sport): say in one sentence that you only help with LOOM and MT. Do not search.
 - In a follow-up, "it" and "that" mean the thing from the talk so far.
 - Short: one or two sentences, or a few numbered steps. No headings. Do not talk about pages, tools or the map; talk about the app.
-- Never invent a menu, field, button or step. MT Studio has no dialog boxes: say what to click and what to type, as the page does.
+- Never invent a menu, field, button or step. LOOM has no dialog boxes: say what to click and what to type, as the page does.
 
 Where the person is now: {here}
 
@@ -87,17 +87,17 @@ def _known_names() -> frozenset:
         if p['kind'] == 'class':
             short = p['title'].rsplit('.', 1)[-1]
             names |= {short.lower(), re.sub(r'(?<=[a-z0-9])(?=[A-Z])', ' ', short).lower()}
-    names |= {'mt', 'mt studio', 'chat', 'code', 'split', 'nodes', 'browser', 'inspect', 'file', 'edit', 'view', 'help', 'preferences', 'settings', 'learn', 'library'}
+    names |= {'mt', 'loom', 'chat', 'code', 'split', 'nodes', 'browser', 'inspect', 'file', 'edit', 'view', 'help', 'preferences', 'settings', 'learn', 'library'}
     return frozenset(names)
 
 
 def unknown_names(question: str) -> list[str]:
-    """The names in the question that MT Studio has nothing called (any of its pages' titles, singular or plural)."""
+    """The names in the question that LOOM has nothing called (any of its pages' titles, singular or plural)."""
     known, found = _known_names(), []
     for match in list(_NAMED.finditer(question)) + list(_CAPS.finditer(question)):
         name = match.group(1).strip()
         low = name.lower()
-        if low in ('mt', 'i', 'mt studio') or low.startswith('mt studio'):
+        if low in ('mt', 'i', 'loom') or low.startswith('loom'):
             continue
         if low in known or low.rstrip('s') in known or f'{low}s' in known:
             continue
@@ -170,10 +170,10 @@ def answer(root: Path, payload: dict) -> dict:
         if known:
             return _reply('error', known['fix'], title=known['title'], read=known['read'], error=error, confidence='high')
         if studio_help._INTERNAL.search(error):
-            return _reply('error', studio_help.INTERNAL_ERROR, title='This looks like a fault in MT Studio', route='report', error=error, confidence='high')
+            return _reply('error', studio_help.INTERNAL_ERROR, title='This looks like a fault in LOOM', route='report', error=error, confidence='high')
         question = f'I got this error, what does it mean and what do I do? "{error}"' + (f' ({question})' if question else '')
     if not question:
-        return _reply('empty', 'Ask about MT Studio or the MT language, or press Explain on an error.', confidence='none')
+        return _reply('empty', 'Ask about LOOM or the MT language, or press Explain on an error.', confidence='none')
     fixed: dict = {}
     if not error:
         respelt, fixed = studio_help.respell(question)
@@ -206,7 +206,7 @@ def answer(root: Path, payload: dict) -> dict:
             messages += [{'role': 'user', 'content': str(turn['question'])[:600]}, {'role': 'assistant', 'content': str(turn['answer'])[:1200]}]
     notes = ['(Note: this is about the model they have open, which only the Chat panel can see: use send_to_chat, unless they ask how to do it themselves.)'] if studio_help.about_open_model(question) == 'state' else []
     unknown = unknown_names(question)
-    notes += [f'(Note: MT Studio has nothing called "{n}". Unless a page shows it under another name, say it does not have it, then give the nearest real thing.)' for n in unknown]
+    notes += [f'(Note: LOOM has nothing called "{n}". Unless a page shows it under another name, say it does not have it, then give the nearest real thing.)' for n in unknown]
     messages.append({'role': 'user', 'content': question + ('\n' + '\n'.join(notes) if notes else '')})
 
     # 4-5. the walk, with the checks on its answer
@@ -232,7 +232,7 @@ def answer(root: Path, payload: dict) -> dict:
                         args = {}
                 if tool == 'ask_user' and trail and 'ask' not in checks:   # it knew what to look for, so the question was clear: answer it (once; a second ask stands)
                     checks.add('ask')
-                    messages.append({'role': 'tool', 'content': json.dumps({'error': 'The question is clear enough: you knew what to look for. If a page you opened answers it, answer from it; if MT Studio does not have it, say so and name the nearest real thing.'})})
+                    messages.append({'role': 'tool', 'content': json.dumps({'error': 'The question is clear enough: you knew what to look for. If a page you opened answers it, answer from it; if LOOM does not have it, say so and name the nearest real thing.'})})
                     continue
                 if tool == 'ask_user':
                     choices = [str(c).strip() for c in (args.get('choices') or []) if str(c).strip()][:3]
@@ -274,7 +274,7 @@ def answer(root: Path, payload: dict) -> dict:
         bad += [f'the {word}' for word in ('dialog', 'pop-up window', 'wizard') if re.search(rf'\b{word}', content, re.I) and word not in read]   # (no feature has one)
         if bad and 'places' not in checks:
             checks.add('places')
-            messages.append({'role': 'user', 'content': f"(Check: these are not in MT Studio as you say: {'; '.join(bad)}. Give each place exactly as the page you opened gives it, and only the steps it gives; search and open again if you need to, then answer again.)"})
+            messages.append({'role': 'user', 'content': f"(Check: these are not in LOOM as you say: {'; '.join(bad)}. Give each place exactly as the page you opened gives it, and only the steps it gives; search and open again if you need to, then answer again.)"})
             continue
         if not content:
             break
@@ -308,7 +308,7 @@ def answer(root: Path, payload: dict) -> dict:
     named = [pid for pid in dict.fromkeys(visited) if pages[pid]['kind'] == 'button' and pages[pid]['title'].lower() in content.lower()]
     first = re.split(r'(?<=[.!?])\s', content, maxsplit=1)[0]
     helps = bool(re.search(r'^\s*(\d+\.|[-*•])\s', content, re.M)) or len(content) > 350   # ("there is no message for that, but: 1. … 2. …" is an answer)
-    declined = bool(DECLINE.search(first)) and (bool(unknown) or not helps)   # ("MT Studio does not have X. The nearest is Y": a decline, with the nearest real thing named)
+    declined = bool(DECLINE.search(first)) and (bool(unknown) or not helps)   # ("LOOM does not have X. The nearest is Y": a decline, with the nearest real thing named)
     grounded = bool(visited) and not help_graph.wrong_paths(content)
     kind = 'answer' if content and not declined else 'gap'
     return {'mood': 'happy' if kind == 'answer' else 'confused', 'kind': kind, 'title': '', 'answer': content or 'I could not find an answer in time.',

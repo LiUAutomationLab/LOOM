@@ -7,7 +7,7 @@
 </ul></div>
 <div class="lead-box">
   <p><strong>Time:</strong> 40 minutes.</p>
-  <p><strong>You start from:</strong> nothing but MT Studio. This tutorial uses its own project, <code>MouldTutorial</code>. The Plastic tab is in the <b class="ui">Design</b> workspace.</p>
+  <p><strong>You start from:</strong> nothing but LOOM. This tutorial uses its own project, <code>MouldTutorial</code>. The Plastic tab is in the <b class="ui">Design</b> workspace.</p>
   <p>If you want to skip ahead, this loads the finished file:</p>
   <p><button type="button" data-act="checkpoint" data-id="t13">Load the tutorial 13 checkpoint</button></p>
 </div>
@@ -19,7 +19,7 @@
   <p><button type="button" data-act="new-project">New project…</button></p>
   <p>Name the project <code>MouldTutorial</code>. In <b class="ui">New MT file</b> set <strong>Filename</strong> to <code>MouldedTray.mt</code> and create it. Open the file, select everything in the code panel (Ctrl+A) and paste this over it:</p>
 <!--file:MouldedTray1.mt-->
-  <p>Save with Ctrl+S. The status bar reports one closed solid of 80 × 50 × 25 mm with a volume of 19 592 mm³: a 100 000 mm³ block with a 76 × 46 × 23 mm cavity taken out, open at the top. The tray is made of ABS Plastic, which is what tells MT Studio it is a moulded part.</p>
+  <p>Save with Ctrl+S. The status bar reports one closed solid of 80 × 50 × 25 mm with a volume of 19 592 mm³: a 100 000 mm³ block with a 76 × 46 × 23 mm cavity taken out, open at the top. The tray is made of ABS Plastic, which is what tells LOOM it is a moulded part.</p>
 </div></li>
 
 <li id="check"><div>
@@ -42,7 +42,7 @@ tray,draft,warn,8 face(s) parallel to the pull direction have no draft</code></p
 tray,undercut,ok,every face can leave the mould along the pull direction
 tray,sink,warn,16 of 176 samples are over 1.5 times the typical wall of 2.00 mm (the most is 4.00 mm at 41 24 4): a boss or rib joining a wall sinks there
 tray,draft,warn,2 face(s) parallel to the pull direction have no draft</code></pre>
-  <p>Eight faces became two, and the boss shows up as a thick place: 4 mm of plastic under it against a 2 mm wall, which would sink on the outside of the floor. The rule of thumb is 1.5 times the wall at most; the pack key is <code>junction_ratio</code>. The thickest wall is now 4.00 mm, under the boss: the floor is 2 mm and the boss leaves 2 mm below its 10 mm hole. The two faces that still have no draft are the boss's outside and its hole, round faces along the pull direction. A mould maker would ask for a taper on both. MT Studio's boss does not model one yet, so the check keeps telling you.</p>
+  <p>Eight faces became two, and the boss shows up as a thick place: 4 mm of plastic under it against a 2 mm wall, which would sink on the outside of the floor. The rule of thumb is 1.5 times the wall at most; the pack key is <code>junction_ratio</code>. The thickest wall is now 4.00 mm, under the boss: the floor is 2 mm and the boss leaves 2 mm below its 10 mm hole. The two faces that still have no draft are the boss's outside and its hole, round faces along the pull direction. A mould maker would ask for a taper on both. LOOM's boss does not model one yet, so the check keeps telling you.</p>
 </div></li>
 
 <li id="shop"><div>

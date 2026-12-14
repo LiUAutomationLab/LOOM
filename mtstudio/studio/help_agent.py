@@ -1,6 +1,6 @@
 """The help bot's step loop: a light model does small, checkable steps, and the lookups the app already has do the knowing.
 
-The corner helper answers questions about MT Studio and the MT language (where is it, how do I, what is, which one): read only, and quick. Building or
+The corner helper answers questions about LOOM and the MT language (where is it, how do I, what is, which one): read only, and quick. Building or
 changing the open model is the Chat panel's job (a big model with the design tools); the helper hands those over. So the helper is not a model that
 answers from memory: it is a loop that
 
@@ -29,7 +29,7 @@ SECONDS = 12.0          # the whole loop's budget (a warm 3B model takes well un
 FOR_PEOPLE = ('ribbon', 'setting', 'behaviour', 'class')   # what a person can use; 'command' and 'tool' records are the agents' command layer (parameter.add)
 CORE_TABS = ('Solid', 'Sketch', 'Surface', 'Reference', 'Insert', 'Assemble')   # a button on one of these is the general one (Shell, not the Plastic tab's Shell)
 MT_WORDS = re.compile(r'\b(mt|class|classes|module|modules|method|methods|parameter|parameters|type|types|loop|list|lists|syntax|code|declare|configuration|methodsignature|algorithm|binding|expression|collection)\b', re.I)
-JUDGE = ('You pick the facts that answer a question about MT Studio, a CAD program. You get the question and numbered facts (buttons, settings, '
+JUDGE = ('You pick the facts that answer a question about LOOM, a CAD program. You get the question and numbered facts (buttons, settings, '
          'classes, help passages). Reply with JSON only: {"pick": [the numbers of the facts that answer it, best first, at most 2], "search": "<3 to 6 '
          'other words to look for, only when no fact answers it>"}. Pick a fact only when it says how to do what is asked, where it is, or what the '
          'thing asked about is. A fact about something else that shares a word is not an answer. Do not answer the question yourself.')
@@ -133,7 +133,7 @@ NAMING = re.compile(r'\b(wizard|button|tool|tab|command|feature|mode|panel|menu|
 def _named_words(question: str) -> set:
     """The words that name the thing asked about and that the app never uses: a capitalised name (Fluxor, Turbo, the AI of "AI render"), words before
     "wizard/button/tool/tab", and any word no help, button or class has (quantum, hyperboloid, poem). The answer must contain them, or the thing is not
-    in MT Studio: the loop gave "Hole wizard" for "the Quantum Mesh Wizard" and "Laser kerf DXF" for "the Laser Etch wizard"."""
+    in LOOM: the loop gave "Hole wizard" for "the Quantum Mesh Wizard" and "Laser kerf DXF" for "the Laser Etch wizard"."""
     from mtstudio.studio import studio_help
     counts = studio_help._spelling()[0]
     words = re.findall(r"[A-Za-z][A-Za-z0-9-]*", question)
@@ -155,7 +155,7 @@ def _app_names_lower() -> list:
     return [name for name in studio_help._whole_names()]
 
 
-GENERIC = frozenset('mt studio make made use used using how what where which part parts model models thing things way create add get do does file '
+GENERIC = frozenset('loom make made use used using how what where which part parts model models thing things way create add get do does file '
                     'design work one new want need show help like'.split())
 
 
@@ -261,11 +261,11 @@ def _names(fact: dict, named: set) -> bool:
 
 
 def _not_in_app(question: str, named: set, nearest: dict) -> dict:
-    """MT Studio has no such thing: say so, with the nearest real one (not as the answer)."""
+    """LOOM has no such thing: say so, with the nearest real one (not as the answer)."""
     asked = re.search(r'(?:the |a |an )?((?:[A-Za-z0-9-]+ ){0,3}(?:%s)(?: [A-Za-z0-9-]+)?)' % '|'.join(re.escape(word) for word in sorted(named, key=len, reverse=True)), question, re.I)
     thing = asked.group(1).strip() if asked else ' '.join(sorted(named))
     where = '' if nearest['kind'] == 'passage' else f' ({nearest["where"]})'
-    return {'mood': 'confused', 'kind': 'gap', 'title': 'There is no such thing in MT Studio', 'answer': f'MT Studio has no {thing}. The nearest it has: {nearest["name"]}{where}.',
+    return {'mood': 'confused', 'kind': 'gap', 'title': 'There is no such thing in LOOM', 'answer': f'LOOM has no {thing}. The nearest it has: {nearest["name"]}{where}.',
             'sources': [{'kind': 'feature' if nearest['kind'] != 'passage' else 'help', 'ref': nearest['id'], 'title': nearest['name']}], 'question': question,
             'confidence': 'none', 'can_reword': False, 'by_agent': True}
 
@@ -292,7 +292,7 @@ def _say(fact: dict) -> str:
     if fact.get('status') not in ('', 'built', None):
         lead = str(fact['status']).split(':', 1)[0].lower()
         if lead.startswith(('planned', 'gap', 'open', 'todo')):
-            return f'{name} is not in MT Studio yet ({fact["status"]}).'
+            return f'{name} is not in LOOM yet ({fact["status"]}).'
     if fact['kind'] == 'ribbon':
         text = f'Use **{name}**: {where}. {summary}'
     elif fact['kind'] == 'setting':

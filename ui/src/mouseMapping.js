@@ -18,7 +18,7 @@ export const gestureLabel = key => key.split('+').map(part => part[0].toUpperCas
 
 // id, label, the plain-button actions and the exceptions. `wheel` says what the wheel does ('zoom', or 'pad': a touchpad pans with two fingers).
 export const PRESETS = [
-  { id: 'default', label: 'MT Studio (left drag orbits)', map: { left: 'orbit', middle: 'zoom', right: 'pan' } },
+  { id: 'default', label: 'LOOM (left drag orbits)', map: { left: 'orbit', middle: 'zoom', right: 'pan' } },
   { id: 'fusion', label: 'Fusion (middle pans, right orbits)', map: { left: 'none', middle: 'pan', right: 'orbit' } },
   { id: 'blender', label: 'Blender (middle orbits)', map: { left: 'none', middle: 'orbit', right: 'none', 'ctrl+middle': 'zoom' } },
   { id: 'touchpad', label: 'Touchpad (two-finger pans)', map: { left: 'orbit', middle: 'pan', right: 'pan' }, wheel: 'pad' },

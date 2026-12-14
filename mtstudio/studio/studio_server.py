@@ -1,4 +1,4 @@
-"""File-backed MT Studio: the library, its projects, models, documents and the engine commands."""
+"""File-backed LOOM: the library, its projects, models, documents and the engine commands."""
 from __future__ import annotations
 from mtstudio.paths import REPO_ROOT
 
@@ -1126,7 +1126,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             try:
                 from mtstudio.studio import view_mirror
                 if self.headers.get('X-MT-Transport') != 'shared-workspace-v1':
-                    raise ValueError('Only the MT Studio window reports its view')
+                    raise ValueError('Only the LOOM window reports its view')
                 self.json_response(view_mirror.report_window(self.read_json()))
             except ValueError as error:
                 self.json_response({'error': str(error)}, status=HTTPStatus.BAD_REQUEST)
@@ -1134,7 +1134,7 @@ class StudioHandler(BaseHTTPRequestHandler):
         if route == '/api/knowledge/project-enabled':   # turn the assistant on (or off) for a project: a person's decision, from the Studio window
             try:
                 if self.headers.get('X-MT-Transport') != 'shared-workspace-v1':
-                    raise ValueError('The assistant is only turned on for a project from the MT Studio window')
+                    raise ValueError('The assistant is only turned on for a project from the LOOM window')
                 payload = self.read_json()
                 knowledge_index(self.library_root).set_project_enabled(str(payload.get('project') or ''), bool(payload.get('enabled')))
                 self.json_response({'projects': knowledge_index(self.library_root).projects()})
@@ -1145,7 +1145,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             try:
                 from mtstudio.studio import studio_plugins
                 if self.headers.get('X-MT-Transport') != 'shared-workspace-v1':
-                    raise ValueError('Plugins are only switched from the MT Studio window')
+                    raise ValueError('Plugins are only switched from the LOOM window')
                 payload = self.read_json()
                 plugin_id = str(payload.get('id') or '')
                 if route == '/api/plugins/check': result = studio_plugins.check(self.library_root, plugin_id)
@@ -1161,7 +1161,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             try:
                 from mtstudio.studio import studio_mcp
                 if self.headers.get('X-MT-Transport') != 'shared-workspace-v1':
-                    raise ValueError('This setting is only changed from the MT Studio window')
+                    raise ValueError('This setting is only changed from the LOOM window')
                 self.json_response(studio_mcp.save_settings(self.library_root, self.read_json(), self.server.server_port))
             except ValueError as error:
                 self.json_response({'error': str(error)}, HTTPStatus.BAD_REQUEST)
@@ -1190,7 +1190,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             try:
                 from mtstudio.studio import studio_p6
                 if self.headers.get('X-MT-Transport') != 'shared-workspace-v1':
-                    raise ValueError('These commands are only accepted from the MT Studio window')
+                    raise ValueError('These commands are only accepted from the LOOM window')
                 self.json_response(studio_p6.handle_post(self.library_root, route, self.read_json()))
             except KeyError:
                 self.json_response({'error': 'Unknown endpoint'}, HTTPStatus.NOT_FOUND)
@@ -1210,7 +1210,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             try:
                 from mtstudio.studio import reference_upload
                 if self.headers.get('X-MT-Transport') != 'shared-workspace-v1':   # it writes into a project: only the Studio page itself
-                    raise ValueError('Files are only accepted from the MT Studio window')
+                    raise ValueError('Files are only accepted from the LOOM window')
                 self.json_response(reference_upload.save_reference(self.library_root, unquote(self.headers.get('X-Source-Path', '')), self.rfile,
                                                                    int(self.headers.get('Content-Length', '0')), unquote(self.headers.get('X-File-Name', ''))))
             except (ValueError, OSError) as error:
@@ -1226,7 +1226,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             payload = self.read_json()
             if route in {'/api/chat/model', '/api/chat/model/test'}:
                 if self.headers.get('X-MT-Transport') != 'shared-workspace-v1':   # these repoint the chat and agent model at an address: only the Studio page itself, not another site
-                    raise ValueError('The chat model can only be changed from the MT Studio window')
+                    raise ValueError('The chat model can only be changed from the LOOM window')
                 from mtstudio.studio.chat import model as chat_model
                 if route.endswith('/test') and payload.get('provider') == 'anthropic': result = chat_model.test_claude(self.library_root, payload.get('model'), payload.get('api_key'))
                 elif route.endswith('/test'): result = chat_model.test_connection(payload.get('base_url'), payload.get('model'), bool(payload.get('ping')))
@@ -1241,14 +1241,14 @@ class StudioHandler(BaseHTTPRequestHandler):
             elif route.startswith('/api/git/'):
                 from mtstudio.studio import studio_git
                 if self.headers.get('X-MT-Transport') != 'shared-workspace-v1':   # only the Studio page itself: another site cannot send this header
-                    raise ValueError('Git commands are only accepted from the MT Studio window')
+                    raise ValueError('Git commands are only accepted from the LOOM window')
                 if route.endswith('/remote'): result = studio_git.set_remote(ROOT, payload.get('url'))
                 elif route.endswith('/commit'): result = studio_git.commit(ROOT, payload.get('message'))
                 else: result = studio_git.push(ROOT)
             elif route.startswith('/api/feedback/') or route in ('/api/help/answer', '/api/help/outcome', '/api/help/model'):
                 from mtstudio.studio import studio_feedback as feedback, studio_help as help_bot
                 if self.headers.get('X-MT-Transport') != 'shared-workspace-v1':   # only the Studio page itself: another site cannot send this header
-                    raise ValueError('Help and feedback are only accepted from the MT Studio window')
+                    raise ValueError('Help and feedback are only accepted from the LOOM window')
                 name = route.rsplit('/', 1)[-1]
                 if route == '/api/help/answer': result = help_bot.answer(self.library_root, payload)
                 elif route == '/api/help/model':   # the helper's model was switched: unload the last one (help_manual.switch)
@@ -1269,7 +1269,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             elif route.startswith('/api/versions/') or route in {'/api/diagrams/save', '/api/agentic/model-diagram'}:
                 from mtstudio.studio import studio_agent_runs, studio_diagrams, studio_versions as versions
                 if self.headers.get('X-MT-Transport') != 'shared-workspace-v1':   # only the Studio page itself: another site cannot send this header
-                    raise ValueError('Version commands are only accepted from the MT Studio window')
+                    raise ValueError('Version commands are only accepted from the LOOM window')
                 project = payload.get('project')
                 if route.endswith('/start'): result = versions.start(self.library_root, project)
                 elif route.endswith('/checkpoint'):   # saved under the person's own name (Preferences > General > Your name), as agents save under theirs
@@ -1283,12 +1283,12 @@ class StudioHandler(BaseHTTPRequestHandler):
             elif route.startswith('/api/docs/'):
                 from mtstudio.studio import studio_documents as documents
                 if self.headers.get('X-MT-Transport') != 'shared-workspace-v1':   # only the Studio page itself: another site cannot send this header
-                    raise ValueError('Documents are only changed from the MT Studio window')
+                    raise ValueError('Documents are only changed from the LOOM window')
                 result = documents.POST[route](self.library_root, payload)
             elif route.startswith('/api/harness/'):
                 from mtstudio.studio import studio_harness as harness
                 if self.headers.get('X-MT-Transport') != 'shared-workspace-v1':   # only the Studio page itself: another site cannot send this header
-                    raise ValueError('The brief is only changed from the MT Studio window')
+                    raise ValueError('The brief is only changed from the LOOM window')
                 project = payload.get('project')
                 if route == '/api/harness/brief/save': result = harness.save(self.library_root, project, payload.get('brief'))
                 elif route in ('/api/harness/project-agents/save', '/api/harness/project-agents/remove'):   # a person writes an agent for the project
@@ -1336,7 +1336,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             elif route == '/api/help/speak':   # Oscar's voice: the answer's prose as WAV audio, from Ollama's speech endpoint
                 from mtstudio.studio import studio_voice
                 if self.headers.get('X-MT-Transport') != 'shared-workspace-v1':   # only the Studio page itself: another site cannot send this header
-                    raise ValueError('Speech is only accepted from the MT Studio window')
+                    raise ValueError('Speech is only accepted from the LOOM window')
                 audio = studio_voice.speak(payload.get('text'), payload.get('url') or None, payload.get('model') or None, payload.get('voice') or None, payload.get('engine') or 'phonon')
                 self.send_response(HTTPStatus.OK)
                 self.send_header('Content-Type', 'audio/wav')

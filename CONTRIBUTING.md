@@ -1,6 +1,6 @@
-# Contributing to MT Studio
+# Contributing to LOOM
 
-Thank you for helping. MT Studio is a teaching and research tool, so a good change is one a student can
+Thank you for helping. LOOM is a teaching and research tool, so a good change is one a student can
 understand from the MT files and the tests, not only one that works.
 
 ## The one rule

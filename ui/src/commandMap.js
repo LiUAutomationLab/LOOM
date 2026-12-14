@@ -1111,7 +1111,7 @@ export const COMMAND_TABS = [
   // add a file to the open model as one feature sit apart, so nobody has to know which of nine buttons takes their file.
   { id: 'exchange', label: 'Exchange', panels: [
     { label: 'Files', commands: [
-      { label: 'Import', icon: 'Upload', action: 'app:import', tip: 'Bring in any file from this computer: a STEP part or assembly (each part exact, joints kept), IGES, BREP, XBF, an STL, OBJ or glTF mesh, or a point cloud. Pick it or drop it; MT Studio sends it to the right import.', use: 'Use it to bring any CAD, mesh or point-cloud file from this computer into MT Studio as a new project.' },
+      { label: 'Import', icon: 'Upload', action: 'app:import', tip: 'Bring in any file from this computer: a STEP part or assembly (each part exact, joints kept), IGES, BREP, XBF, an STL, OBJ or glTF mesh, or a point cloud. Pick it or drop it; LOOM sends it to the right import.', use: 'Use it to bring any CAD, mesh or point-cloud file from this computer into LOOM as a new project.' },
       { label: 'Export', icon: 'Download', action: 'app:export', tip: 'Download the model, or only the selected parts, as STEP, STL, IGES, glTF, VRML, BREP or XBF; STL in the unit you choose.', use: 'Use it to save the model or the selected parts in the format another program reads.' },
       { label: 'Drawing', icon: 'Printer', action: 'export:pdf', tip: 'Download an ISO drawing sheet as PDF: standard views, border and zones, title block and scale. For a full drawing with dimensions, use Documents > Drawing.' },
       { label: 'Bill (CSV)', icon: 'FileSpreadsheet', action: 'export:bom', tip: 'Download the bill of materials as a CSV file for a spreadsheet: part, size, volume, material, mass.' },
@@ -1120,7 +1120,7 @@ export const COMMAND_TABS = [
       { label: 'STEP as a feature', icon: 'FileInput', class: 'Geometry.Import.ImportStep', tip: 'Add a STEP file kept in the model library to this model as one feature: type its path (User Library/Parts/bracket.step), then check its unit. You get the part as a plain body, no feature history, ready for holes and fillets.' },
       { label: 'IGES as a feature', icon: 'FileInput', class: 'Geometry.Import.ImportIges', tip: 'A solid from an IGES file in the model library, added to this model; surface models are sewn closed.' },
       { label: 'BREP as a feature', icon: 'FileInput', class: 'Geometry.Import.ImportBrep', tip: 'Type the path of a .brep file kept in the model library, then check its unit. You get the solid in it as a plain body, ready for holes, fillets and cuts.' },
-      { label: 'XBF as a feature', icon: 'FileInput', class: 'Geometry.Import.ImportDocument', tip: 'The parts of an MT Studio native document (.xbf) in the model library, added to this model.' },
+      { label: 'XBF as a feature', icon: 'FileInput', class: 'Geometry.Import.ImportDocument', tip: 'The parts of an LOOM native document (.xbf) in the model library, added to this model.' },
       { label: 'Surfaces', icon: 'FileInput', class: 'Geometry.Surfaces.ImportSurfaceFile', tip: 'The faces of an IGES, BREP or STEP file in the model library as a surface.' },
       { label: 'Mesh', icon: 'Triangle', class: 'Geometry.Surfaces.InsertMesh', tip: 'Browse for an STL, OBJ or glTF file in the model library, then say its unit; you get the mesh shown as it is (Convert mesh makes it a solid).' },
       { label: 'Point cloud', icon: 'Scan', class: 'Geometry.Surfaces.InsertPointCloud', tip: 'Fit a surface through a point cloud file in the model library.' },
@@ -1296,7 +1296,7 @@ export const COMMAND_TABS = [
       { label: 'Missions', icon: 'Rocket', action: 'agentic:missions', tip: 'Every ask to an agent and the runs it started, as a tree: variants side by side, continued and handed-over runs under the run they continued.', use: 'Review the history of agent requests and their resulting runs, including variants and continued executions.' },
     ] },
     { label: 'Assistants', commands: [
-      { label: 'Agents', icon: 'Bot', action: 'agentic:agents', tip: 'Every assistant MT Studio runs: its job, the model it uses and why, what it may do, its limits, and how that model did on the agent benchmarks. Choose the models here.', use: 'Use it to see or change which model each assistant uses, and to spot a model nobody has measured.' },
+      { label: 'Agents', icon: 'Bot', action: 'agentic:agents', tip: 'Every assistant LOOM runs: its job, the model it uses and why, what it may do, its limits, and how that model did on the agent benchmarks. Choose the models here.', use: 'Use it to see or change which model each assistant uses, and to spot a model nobody has measured.' },
       { label: 'Skills', icon: 'Sparkles', action: 'agentic:skills', tip: 'The skills a design agent uses, read from their files, with evals that build every worked example and check it; and the built-in skills of the chat assistant.', use: 'Review the capabilities and built-in examples an agent uses, or check how it performs on benchmarks.' },
       { label: 'Models', icon: 'Plug', action: 'agentic:models', tip: 'The model agent runs use, the bigger ones a stuck run is handed to, and how each model did on the agent benchmarks.', use: 'Check which model runs a stuck agent task, or compare how different models perform on agent benchmarks.' },
     ] },
@@ -1358,12 +1358,12 @@ export const COMMAND_TABS = [
   ] },
   { id: 'ag_feedback', label: 'Feedback', panels: [
     { label: 'Open', commands: [
-      { label: 'Feedback', icon: 'Bug', action: 'feedback', tip: 'Problems, ideas and unanswered help questions: where they go, sending them, and collecting the ones others sent.', use: 'Open it to see, send or collect feedback about MT Studio.' },
+      { label: 'Feedback', icon: 'Bug', action: 'feedback', tip: 'Problems, ideas and unanswered help questions: where they go, sending them, and collecting the ones others sent.', use: 'Open it to see, send or collect feedback about LOOM.' },
     ] },
     { label: 'Report', commands: [
-      { label: 'Problem', icon: 'Bug', action: 'help:report', tip: 'Report a problem. Recent steps and errors can be attached; nothing is shared until you send it.', use: 'Send a bug report with recent steps and errors when MT Studio behaves incorrectly.' },
-      { label: 'Idea', icon: 'Lightbulb', action: 'help:idea', tip: 'Suggest an improvement to MT Studio; it is kept with the model and the step you were on.', use: 'Use it to suggest an improvement to MT Studio, keeping the suggestion with the model and the step you were on.' },
-      { label: 'Ask the helper', icon: 'Sparkles', action: 'help:open', tip: 'Quick help about MT Studio and the MT language, from the helper in the corner (Oscar, or whoever you chose).', use: 'Use it to ask questions about MT Studio or the MT language, rather than reporting a problem or suggesting an improvement.' },
+      { label: 'Problem', icon: 'Bug', action: 'help:report', tip: 'Report a problem. Recent steps and errors can be attached; nothing is shared until you send it.', use: 'Send a bug report with recent steps and errors when LOOM behaves incorrectly.' },
+      { label: 'Idea', icon: 'Lightbulb', action: 'help:idea', tip: 'Suggest an improvement to LOOM; it is kept with the model and the step you were on.', use: 'Use it to suggest an improvement to LOOM, keeping the suggestion with the model and the step you were on.' },
+      { label: 'Ask the helper', icon: 'Sparkles', action: 'help:open', tip: 'Quick help about LOOM and the MT language, from the helper in the corner (Oscar, or whoever you chose).', use: 'Use it to ask questions about LOOM or the MT language, rather than reporting a problem or suggesting an improvement.' },
     ] },
     { label: 'Share', commands: [
       { label: 'Send', icon: 'Share2', action: 'feedback:share', tip: 'Send the listed reports to the folder or address set under Where reports go.', use: 'Use it to send reports directly to a configured folder or address, instead of downloading them as a JSON file.' },
@@ -1662,7 +1662,7 @@ export const WORKSPACES = [
   { id: 'explore', label: 'Explore', tabs: ['explore'] },
   { id: 'documents', label: 'Documents', tabs: ['doc_library', 'doc_read', 'doc_write', 'doc_requirements', 'drawing', 'ag_diagrams', 'doc_presentations'] },
   { id: 'exchange', label: 'Exchange', tabs: ['exchange'] },
-  { id: 'learn', label: 'Learn', tabs: ['learn', 'ag_feedback'] },   // Feedback is about MT Studio itself: it opens in a window (FeedbackWindow.jsx)
+  { id: 'learn', label: 'Learn', tabs: ['learn', 'ag_feedback'] },   // Feedback is about LOOM itself: it opens in a window (FeedbackWindow.jsx)
   { id: 'lighting', label: 'Lighting', tabs: ['light_scene'] },
   { id: 'simulation', label: 'Simulation', tabs: ['sim_statics', 'sim_flight', 'sim_motion', 'sim_forming'] },
   { id: 'production', label: 'Production', tabs: ['prod_packaging', 'prod_decals'] },

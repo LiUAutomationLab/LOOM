@@ -5,7 +5,7 @@ import { api } from './model.js';
 import { DEVELOPED_AT, GROUP_RESEARCH, NEXT, PRODUCT_REALISATION, RESEARCH, whereIs } from './aboutContent.js';
 import './aboutDialog.css';
 
-// About MT Studio, the research behind it and how to contribute: one dialog, three tabs, reached from the Start screen, the File menu and the command palette.
+// About LOOM, the research behind it and how to contribute: one dialog, three tabs, reached from the Start screen, the File menu and the command palette.
 // The text mirrors CONTRIBUTING.md in the repository; change both together.
 const REPOSITORY = 'https://gitlab.liu.se/mehta77/cadagent';
 const PEOPLE = ['Mehdi Tarkian', 'Oscar Ikechukwu', 'Aref Aghaee Hakkak', 'Hamideh Pourrasoul Ouzi'];
@@ -48,7 +48,7 @@ function Research({ onOpen }) {
       <h5>{item.title}</h5>
       <p className="about-source">{item.source}</p>
       <p>{item.study}</p>
-      <p><b>In MT Studio.</b> {item.inApp}</p>
+      <p><b>In LOOM.</b> {item.inApp}</p>
       <p className="about-where">{whereIs(item.tab) && <span>{whereIs(item.tab)}</span>}{item.model && <button type="button" className="about-link" onClick={() => onOpen(item.model)}>Open {item.model.split('/').pop().replace(/\.mt$/, '')}</button>}</p>
     </section>)}
     {GROUP_RESEARCH.map(item => <section className="about-study" key={item.id} aria-label={item.title}>
@@ -90,7 +90,7 @@ function Contributing() {
 }
 
 const TABS = [['about', 'About'], ['research', 'Research'], ['contributing', 'Contributing']];
-const TITLES = { about: 'About MT Studio', research: 'Research behind MT Studio', contributing: 'Contributing' };
+const TITLES = { about: 'About LOOM', research: 'Research behind LOOM', contributing: 'Contributing' };
 
 export default function AboutDialog({ tab: startTab = 'about', onClose, onOpenModel }) {
   const [tab, setTab] = useState(startTab), [info, setInfo] = useState(null);

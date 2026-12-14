@@ -95,7 +95,7 @@ test('S bar ring: default commands per mode, customisable, geometry of the slice
   assert.deepEqual(barIds('sketch', toggleInBar(mine, 'sketch', 'sketch:line')), [...DEFAULT_BAR.sketch.slice(1), 'sketch:offset']);
   assert.equal(sliceAt(0, -60, 8), 0); assert.equal(sliceAt(60, 0, 8), 2); assert.equal(sliceAt(0, 60, 8), 4); assert.equal(sliceAt(-60, 0, 8), 6); assert.equal(sliceAt(3, 4, 8), -1);
   const right = slicePosition(2, 8, 100); assert.ok(Math.abs(right.x - 100) < 1e-9 && Math.abs(right.y) < 1e-9);
-  assert.equal(gesturesOn({ 'nav.mapping': 'default' }), false, 'right pans in MT Studio\'s own mapping');
+  assert.equal(gesturesOn({ 'nav.mapping': 'default' }), false, 'right pans in LOOM\'s own mapping');
   assert.equal(gesturesOn({ 'nav.mapping': 'solidworks' }), true);
   assert.equal(gesturesOn({ 'nav.mapping': 'solidworks', 'nav.gestureMenu': false }), false);
 });

@@ -22,15 +22,15 @@ import urllib.request
 
 from mtstudio.harness import mt_tools, app_tools, doc_tools, knowledge_tools, tools  # noqa: F401  (importing registers the tools)
 
-SYSTEM = """You answer questions about the MT language and the MT Studio app for people learning to design.
+SYSTEM = """You answer questions about the MT language and the LOOM app for people learning to design.
 
 Rules:
 1. Facts about MT classes (their inputs, types, units, defaults, outputs), about commands and where they are in the app, and about how the language works come ONLY from tool results. Never from memory.
-2. Use mt_describe_class before saying what a class takes or gives. Use mt_find_class when you do not know the class name. Use app_where_in_ribbon for where a command is, app_how_to for how to do something in the app and what MT or MT Studio is, and mt_grammar for how the language works.
+2. Use mt_describe_class before saying what a class takes or gives. Use mt_find_class when you do not know the class name. Use app_where_in_ribbon for where a command is, app_how_to for how to do something in the app and what MT or LOOM is, and mt_grammar for how the language works.
 3. MT code you show must come from mt_find_usage, or be checked with mt_check first. Put MT code in a ```mt block.
 4. If the tools find nothing relevant, or you cannot answer from their results, reply with exactly NOT_FOUND and nothing else. Do not guess and do not invent names.
 5. Be brief: a few sentences. Use the full class name, for example Geometry.Solids.Box."""
-DOC_SYSTEM = """You answer questions about the project's documents (specifications, standards, manuals, reports, mail) in MT Studio.
+DOC_SYSTEM = """You answer questions about the project's documents (specifications, standards, manuals, reports, mail) in LOOM.
 
 Rules:
 1. What a document says comes ONLY from tool results. Never from memory, and never a number you were not given by a tool.

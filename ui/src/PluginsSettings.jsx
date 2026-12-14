@@ -99,7 +99,7 @@ export default function PluginsSettings({ onError }) {
       {plugin && <section className="plugin-box plugin-detail" aria-label={`${plugin.name} details`}>
         <div className="plugin-box-head"><span>{plugin.name}</span><span className={`plugin-status ${plugin.status}`}>{STATUS[plugin.status]}</span></div>
         <div className="plugin-detail-body">
-          {plugin.status === 'broken' ? <><p className="dialog-hint">This folder is not a plugin MT Studio can read:</p><ul className="plugin-problems">{(plugin.problems || []).map(text => <li key={text}>{text}</li>)}</ul></>
+          {plugin.status === 'broken' ? <><p className="dialog-hint">This folder is not a plugin LOOM can read:</p><ul className="plugin-problems">{(plugin.problems || []).map(text => <li key={text}>{text}</li>)}</ul></>
             : <>
               <p>{plugin.description}</p>
               <p className="plugin-needs">Adds {(plugin.needs || []).map(need => <span key={need} className="plugin-chip" title={data.needs?.[need] || ''}>{NEED_SHORT[need] || need}</span>)}</p>

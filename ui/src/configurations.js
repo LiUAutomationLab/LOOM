@@ -1,4 +1,4 @@
-// Saved parameter sets ("configurations") an older MT Studio kept in browser storage: read so they are not lost (the table now lives in the MT
+// Saved parameter sets ("configurations") an older LOOM kept in browser storage: read so they are not lost (the table now lives in the MT
 // file, configuration.save; ParametersDialog moves these rows into the file on the next change). snapshotValues and sweepRowText are still used.
 import { formatSize, formatVolume } from './format.js';
 const KEY = 'mt-studio.configs.v1:';

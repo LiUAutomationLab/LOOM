@@ -1,4 +1,4 @@
-<p class="learn-lede">You drill a plate the way a machinist plans it: six holes on a bolt circle, each spot drilled first, and one reamed pin hole in the middle that stops short of the back. Then you ask MT Studio for what the shop needs: a hole table, a check of the rules of thumb, and the G-code.</p>
+<p class="learn-lede">You drill a plate the way a machinist plans it: six holes on a bolt circle, each spot drilled first, and one reamed pin hole in the middle that stops short of the back. Then you ask LOOM for what the shop needs: a hole table, a check of the rules of thumb, and the G-code.</p>
 
 <div class="focus"><strong>Configuration focus</strong><ul>
   <li><strong>A pattern is one module.</strong> <code>BoltCircle</code> makes the points and <code>IsoHoleSeries</code> cuts every hole in one pass, so six holes or sixty are two modules, not a line per hole.</li>
@@ -7,7 +7,7 @@
 </ul></div>
 <div class="lead-box">
   <p><strong>Time:</strong> 45 minutes.</p>
-  <p><strong>You start from:</strong> nothing but MT Studio. This tutorial uses its own project, <code>DrillingTutorial</code>. The Drilling tab is in the <b class="ui">Design</b> workspace.</p>
+  <p><strong>You start from:</strong> nothing but LOOM. This tutorial uses its own project, <code>DrillingTutorial</code>. The Drilling tab is in the <b class="ui">Design</b> workspace.</p>
   <p>If you want to skip ahead, this loads the finished file:</p>
   <p><button type="button" data-act="checkpoint" data-id="t9">Load the tutorial 9 checkpoint</button></p>
 </div>
@@ -60,7 +60,7 @@
 T2 M6 (drill 6.6 mm: not in the tool library)
 T3 M6 (drill 7.7 mm: not in the tool library)
 T4 M6 (reamer 8 mm H7: not in the tool library)</code></pre>
-  <p>The spot drill dimples all six bolt holes (<code>G81 … Z11.010</code>: 0.99 mm into the face), the 6.6 mm drill goes through (<code>Z-1.980</code>: 12 mm of plate plus 0.3 diameters of breakthrough), the pin hole is drilled 9 mm deep to <code>Z3.000</code>, and the reamer finishes it with a <code>G85</code> cycle. Holes are visited nearest first. <b class="ui">Tool list</b> lists the same four tools. They are marked <em>not in the tool library</em> because you have not told MT Studio your tool numbers: a <code>tools.json</code> file in <code>User Library/Specs</code> sets the number, length offset and spindle limit of each tool by its name.</p>
+  <p>The spot drill dimples all six bolt holes (<code>G81 … Z11.010</code>: 0.99 mm into the face), the 6.6 mm drill goes through (<code>Z-1.980</code>: 12 mm of plate plus 0.3 diameters of breakthrough), the pin hole is drilled 9 mm deep to <code>Z3.000</code>, and the reamer finishes it with a <code>G85</code> cycle. Holes are visited nearest first. <b class="ui">Tool list</b> lists the same four tools. They are marked <em>not in the tool library</em> because you have not told LOOM your tool numbers: a <code>tools.json</code> file in <code>User Library/Specs</code> sets the number, length offset and spindle limit of each tool by its name.</p>
   <p><span class="tag look">Look</span>The speeds and feeds come from the machining pack by material and are a starting point: check them for your machine.</p>
 </div></li>
 

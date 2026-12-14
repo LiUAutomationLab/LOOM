@@ -3,7 +3,7 @@ import { Bug, X } from 'lucide-react';
 import FeedbackTab from './FeedbackTab.jsx';
 import './agentic.css';
 
-// Feedback (bug reports, ideas, unanswered help questions, where they go, the teacher's inbox and digest) is about MT Studio itself, not
+// Feedback (bug reports, ideas, unanswered help questions, where they go, the teacher's inbox and digest) is about LOOM itself, not
 // about agents, so it lives in Learn: its ribbon tab opens this window (`feedback:<command>`, actions.js). The page itself is unchanged.
 export default function FeedbackWindow() {
   const [open, setOpen] = useState(false), [command, setCommand] = useState(null), [message, setMessage] = useState(''), [problems, setProblemList] = useState([]);

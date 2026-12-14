@@ -318,7 +318,7 @@ def import_bundle(root: Path, package) -> dict:
     elif isinstance(package, dict) and package.get('format') == BUNDLE_FORMAT and 'id' in package:
         reports = [package]
     else:
-        raise ValueError('That is not an MT Studio feedback file.')
+        raise ValueError('That is not an LOOM feedback file.')
     added = 0
     for report in reports[:5000]:
         if not isinstance(report, dict) or not ID.fullmatch(str(report.get('id', ''))) or report.get('kind') not in KINDS:
@@ -399,7 +399,7 @@ def digest(root: Path) -> dict:
     ranked = sorted(groups.values(), key=lambda group: (-(len(group['reports']) * 5 + group['seen']), group['title'] or ''))
     for group in ranked:
         group['score'] = len(group['reports']) * 5 + group['seen']
-    lines = [f'# MT Studio feedback digest', '', f'Written {_now()}. Ranked by reports (x5) plus times seen in the app.', '']
+    lines = [f'# LOOM feedback digest', '', f'Written {_now()}. Ranked by reports (x5) plus times seen in the app.', '']
     for title, rows in (('Problems', [g for g in ranked if g['kind'] not in {'gap', 'idea'}]), ('Unanswered help questions', [g for g in ranked if g['kind'] == 'gap']),
                         ('Ideas', [g for g in ranked if g['kind'] == 'idea'])):
         lines += [f'## {title}', '']

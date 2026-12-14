@@ -30,7 +30,7 @@ KERNEL_OPS = {
     'importBrep': ({'path': 'String', 'unit': 'String', 'bodies': 'String'}, {'solid': 'Solid'}, _routing('path', 'unit', 'bodies'),
                    _call(M, 'op_import_shape', ('brep',)), 'Reads an Open CASCADE BREP file from the model library as a solid'),
     'importDocument': ({'path': 'String', 'unit': 'String', 'bodies': 'String'}, {'solid': 'Solid'}, _routing('path', 'unit', 'bodies'),
-                       _call(M, 'op_import_shape', ('xbf',)), 'Reads the parts of an MT Studio native document (.xbf, Open CASCADE XCAF) from the model library'),
+                       _call(M, 'op_import_shape', ('xbf',)), 'Reads the parts of an LOOM native document (.xbf, Open CASCADE XCAF) from the model library'),
     'importSurfaceFile': ({'path': 'String', 'unit': 'String'}, {'surface': 'Surface'}, _routing('path', 'unit'), _call(M, 'op_import_surface'),
                           'Reads the faces of an IGES, BREP or STEP file from the model library as a surface (for surface models that do not close)'),
     'divideFaces': ({'solid': 'Solid', 'mode': 'String', 'splits': 'Integer'}, {'solid': 'Solid'}, _routing('solid', 'mode', 'splits'), _call(X, 'op_divide_faces'),

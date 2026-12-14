@@ -91,7 +91,7 @@ export default function StartScreen({ walkthrough = null, onLearn, onOpen, onRes
   const drafts = useMemo(() => listDrafts(), [version]);
   const featured = FEATURED.filter(([path]) => exists(path));
   return <main className="start-screen" aria-label="Start">
-    {onAbout && <button type="button" className={`icon-button start-about ${onClose ? 'with-close' : ''}`} title="About MT Studio: what it is, who makes it, the research behind it" aria-label="About MT Studio" onClick={onAbout}><Info size={16} /></button>}
+    {onAbout && <button type="button" className={`icon-button start-about ${onClose ? 'with-close' : ''}`} title="About LOOM: what it is, who makes it, the research behind it" aria-label="About LOOM" onClick={onAbout}><Info size={16} /></button>}
     {onClose && <button type="button" className="icon-button start-close" title="Back to the model (Esc)" aria-label="Back to the model" onClick={onClose}><X size={16} /></button>}
     <Walkthrough walk={walkthrough} onLearn={onLearn} />
     <HomeHero onNewFile={onNewFile} />

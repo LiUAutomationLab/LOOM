@@ -78,13 +78,13 @@ ERRORS = [
     (r'Choose where reports go first|webhook must be an https|folder .* does not exist', 'Sharing of reports is not set up yet',
      'Open Agentic, Feedback, and under Where reports go pick a folder that syncs (OneDrive or Teams) or an https web address. Reports stay on this computer until then.', 'Feedback'),
     (r'is not valid JSON', 'A settings or data file was edited by hand and broke',
-     'Fix the missing comma or quote at the place named, or delete the file so MT Studio writes a fresh one.', None),
+     'Fix the missing comma or quote at the place named, or delete the file so LOOM writes a fresh one.', None),
     (r'Unknown endpoint|Studio is out of date', 'The page and the server are different versions',
      'Stop the Studio server, start it again, then reload the page.', None),
     (r'Failed to fetch|NetworkError|Cannot reach Studio', 'The Studio server is not answering',
      'Check that the server window is still running. Start it again if it stopped, then reload.', None),
     (r'model connection failed|did not answer', 'The chat model is not reachable',
-     'Check that Ollama (or the configured service) is running and that the address and model name in Preferences, Assistant are right. MT Studio still works without it.', None),
+     'Check that Ollama (or the configured service) is running and that the address and model name in Preferences, Assistant are right. LOOM still works without it.', None),
     (r'Open CASCADE|install requirements\.txt', 'Solid modelling is not installed in this Python',
      'Start the server with the project\'s virtual environment (.venv), which has Open CASCADE. The system Python does not.', None),
     (r'A run is already in progress', 'An optimisation is already running',
@@ -97,10 +97,10 @@ ERRORS = [
 
 FAQ = [
     # The basics: what things are, and where to start
-    ('What is MT?', 'MT is the modelling language MT Studio uses. A model is a text file ending in .mt that describes how something is built: its parameters, its points, planes, curves and solids, and how each feeds the next. Change a number and the whole model follows. Tutorial 0 shows you around.', 'Tutorial 0: tour'),
-    ('What is MT Studio?', 'MT Studio is the program you are in: a parametric CAD tool where every feature is a line of MT text you can read, edit and replay. You can work with the ribbon and the 3D view, or in the Code view; both change the same file.', 'Tutorial 0: tour'),
+    ('What is MT?', 'MT is the modelling language LOOM uses. A model is a text file ending in .mt that describes how something is built: its parameters, its points, planes, curves and solids, and how each feeds the next. Change a number and the whole model follows. Tutorial 0 shows you around.', 'Tutorial 0: tour'),
+    ('What is LOOM?', 'LOOM is the program you are in: a parametric CAD tool where every feature is a line of MT text you can read, edit and replay. You can work with the ribbon and the 3D view, or in the Code view; both change the same file.', 'Tutorial 0: tour'),
     ('What is a .mt file?', 'A .mt file is one model written in the MT language. It lists its parameters (methodSignature and configuration) and the steps that build the geometry. Save it with File, Save; the model rebuilds from the text.', 'Tutorial 1: first project'),
-    ('What can you do? Hello, how can you help?', 'I answer questions about MT Studio and the MT language from the tutorials and the FAQ, explain errors (press Explain on one), and let you report a problem or suggest an idea. For questions about your own model, use the Chat panel.', None),
+    ('What can you do? Hello, how can you help?', 'I answer questions about LOOM and the MT language from the tutorials and the FAQ, explain errors (press Explain on one), and let you report a problem or suggest an idea. For questions about your own model, use the Chat panel.', None),
     ('Where do I start? I am new, what should I do first?', 'Open Learn and follow Tutorial 0, the tour, then Tutorial 1, which builds your first model step by step. To try something right away, choose File, New project.', 'Tutorial 0: tour'),
     ('What is a class, a module and a parameter in MT?', 'A class is a reusable definition, such as Geometry.Solids.Box. A module is one use of a class inside your model, for example module Geometry.Solids.Box base; A parameter is a value you can configure, like a radius or a length, with an allowed range and a default.', 'Tutorial 4: own classes'),
     ('How do I make a new part or a new model?', 'Make a project once with File, New project, then File, New MT file inside it. Build the part on the Solid tab: draw a sketch and Extrude it, or start from a solid such as Box. Tutorial 1 does this step by step.', 'Tutorial 1: first project'),
@@ -113,7 +113,7 @@ FAQ = [
     ('How do I save my model?', 'Press Ctrl+S, or the save button above the editor. A save checks and compiles the file first, so an invalid model is not written.', 'Tutorial 0: tour'),
     ('How do I undo a change?', 'Ctrl+Z undoes, Ctrl+Y redoes. Also asked as: can I undo a mistake, undo my mistake, take back my last change, go back a step. If the project keeps a version history, Agentic, Versions also lets you open any older version as a draft.', 'Versions'),
     ('Where are my files kept?', 'In model_library/User Library/<project>. Each model is a plain .mt text file you can read, diff and share.', 'Tutorial 1: first project'),
-    ('What is the difference between the Standard Library and the User Library?', 'The Standard Library holds the shared building blocks (methods) that come with MT Studio. The User Library holds your own projects. You build on the first and keep your work in the second.', 'Tutorial 4: own classes'),
+    ('What is the difference between the Standard Library and the User Library?', 'The Standard Library holds the shared building blocks (methods) that come with LOOM. The User Library holds your own projects. You build on the first and keep your work in the second.', 'Tutorial 4: own classes'),
     ('Is my work saved automatically?', 'A recovery draft of unsaved edits is kept in the browser a moment after each edit, so closing a tab by accident does not lose them. It is not a save: press Ctrl+S to write the file.', 'Tutorial 0: tour'),
     ('How do I find a command quickly?', 'Press Ctrl+K to open command search, type part of the name, and press Enter. The Shortcuts page (Manage, Shortcuts) lists every key.', 'Tutorial 0: tour'),
     ('What do 3D, Code, Split, Nodes and Graph show?', 'The view switch in the middle of the top bar, in that order (Alt+1 to Alt+5). 3D is the model. Code is its MT text. Split shows Code and 3D side by side. Nodes draws the same text as a graph you can edit. Graph is the knowledge graph of how the library connects.', 'Tutorial 0: tour'),
@@ -149,9 +149,9 @@ FAQ = [
     ('How do I push my work to GitLab?', 'Open Learn, GitLab. Set your repository address once, then Save (commit) and Push.', 'Learn: GitLab'),
     ('How do I draw a diagram of my model?', 'Open Agentic, Diagrams, and choose This model for a flowchart of how the parameters and objects connect. You can also write your own Mermaid diagram and save it into the project.', 'Diagrams'),
     ('How do I report a bug or suggest an idea?', 'Open the help bot in the corner and choose Report a problem or Suggest an idea. The report is saved on this computer and can be shared to the folder or address your teacher set up.', 'Feedback'),
-    ('What does the helper record about me?', 'Nothing unless you turn on Record errors to improve MT Studio, and then only counts of errors and signs of trouble, never what you type or your models. A bug report includes your recent steps only if you leave that box ticked.', 'Feedback'),
-    ('What is the Chat panel and how is it different from Oscar?', 'The Chat panel on the right works on your open model: it explains it and can propose changes you preview and approve. The helper bot answers quick questions about MT Studio and the MT language and files bug reports.', None),
-    ('Does MT Studio need an AI model to work?', 'No. Modelling, saving, versions and these help answers work without one. A model adds open-ended chat answers.', None),
+    ('What does the helper record about me?', 'Nothing unless you turn on Record errors to improve LOOM, and then only counts of errors and signs of trouble, never what you type or your models. A bug report includes your recent steps only if you leave that box ticked.', 'Feedback'),
+    ('What is the Chat panel and how is it different from Oscar?', 'The Chat panel on the right works on your open model: it explains it and can propose changes you preview and approve. The helper bot answers quick questions about LOOM and the MT language and files bug reports.', None),
+    ('Does LOOM need an AI model to work?', 'No. Modelling, saving, versions and these help answers work without one. A model adds open-ended chat answers.', None),
     # Design (process tabs): drilling, pipes and cables
     ('How do I make a hole in a plate or any other part?', 'On the Solid tab press Hole (key H) for a plain hole of any diameter through a solid, or Hole wizard for standard sizes (M1.6 to M64): simple, counterbore, counterdrill, countersink or tapped, at one point or several (Positions), with a fit and a depth. Click the face, then set the diameter and depth in the Inspect panel. Tutorial 9 drills a plate step by step.', 'Solid tab, Tutorial 9: drilling a plate'),
     ('How do I get a hole table, a hole check or G-code for a drilled part?', 'Make the holes with Hole wizard, Tapped hole or a hole series, then open the Drilling tab in the Design workspace and press Hole table, Hole check, G-code, Excellon or Tool list in Check and output. Each hole keeps a record of where it starts, which way it goes and the operations that make it (spot, drill, ream, tap), and all of those outputs are read from the records.', 'Tutorial 9: drilling a plate'),
@@ -185,11 +185,11 @@ FAQ = [
 
 
 # What is ...? The words a newcomer meets first. Each is written as a definition, so a question like "what is a hole" gets one, not a how-to that happens to
-# mention holes. Where MT Studio has a command for the thing, the entry names it.
+# mention holes. Where LOOM has a command for the thing, the entry names it.
 DEFINITIONS = [
-    ("What is a hole?", "A hole is material taken out of a part: a cylinder cut through it or down into it. In MT Studio, Hole (key H on the Solid tab) cuts a plain hole of any diameter through a solid, and Hole wizard makes simple, counterbore, countersink or tapped holes by standard size. Holes made with the wizard keep a record for the hole table, the hole check and the G-code.", "Tutorial 9: drilling a plate"),
-    ("What is a plate?", "A plate is a flat part of the same thickness all over, much wider and longer than it is thick: a sheet of metal, a base, a bracket blank. In MT Studio you build one by sketching its outline and extruding it, then add holes and rounded corners. Tutorial 7 builds a plate by hand.", "Tutorial 7: part by hand"),
-    ("What is a thread?", "A thread is the helical ridge on a screw or bolt, or cut inside a tapped hole or nut, that lets two parts screw together. MT Studio makes ISO metric, Unified inch and pipe threads; a threaded rod or a tapped hole takes a standard size.", ""),
+    ("What is a hole?", "A hole is material taken out of a part: a cylinder cut through it or down into it. In LOOM, Hole (key H on the Solid tab) cuts a plain hole of any diameter through a solid, and Hole wizard makes simple, counterbore, countersink or tapped holes by standard size. Holes made with the wizard keep a record for the hole table, the hole check and the G-code.", "Tutorial 9: drilling a plate"),
+    ("What is a plate?", "A plate is a flat part of the same thickness all over, much wider and longer than it is thick: a sheet of metal, a base, a bracket blank. In LOOM you build one by sketching its outline and extruding it, then add holes and rounded corners. Tutorial 7 builds a plate by hand.", "Tutorial 7: part by hand"),
+    ("What is a thread?", "A thread is the helical ridge on a screw or bolt, or cut inside a tapped hole or nut, that lets two parts screw together. LOOM makes ISO metric, Unified inch and pipe threads; a threaded rod or a tapped hole takes a standard size.", ""),
     ("What is a tapped hole?", "A tapped hole has a thread cut inside it, so a screw or bolt can be screwed in. Make one with Hole wizard or Tapped hole on the Drilling tab: it is drilled to the tap size and threaded, and the hole check looks at how much thread a blind tapped hole engages.", "Tutorial 9: drilling a plate"),
     ("What is a counterbore?", "A counterbore is a flat-bottomed wider step cut at the mouth of a hole, so a bolt head or nut sits below the surface. Hole wizard makes counterbore holes by standard size.", ""),
     ("What is a countersink?", "A countersink is a cone-shaped widening at the mouth of a hole, so a flat-head screw sits flush with the surface. Hole wizard makes countersink holes by standard size.", ""),
@@ -201,7 +201,7 @@ DEFINITIONS = [
     ("What is a fillet?", "A fillet rounds off an edge with a curved surface of a chosen radius: on an outside edge it softens a sharp corner, on an inside edge it strengthens it.", ""),
     ("What is a chamfer?", "A chamfer cuts an edge off at an angle, leaving a flat sloped face instead of a sharp corner.", ""),
     ("What is a constraint?", "A constraint is a rule that locks part of a sketch: two lines stay parallel, a line stays horizontal, a circle stays tangent to a line. Constraints together with dimensions fully define a sketch, so it changes in a predictable way when a number changes.", ""),
-    ("What is a dimension?", "A dimension is a number that sizes something: a length, a diameter, an angle. In MT Studio a sketch dimension can follow a parameter, so changing the parameter changes the model.", ""),
+    ("What is a dimension?", "A dimension is a number that sizes something: a length, a diameter, an angle. In LOOM a sketch dimension can follow a parameter, so changing the parameter changes the model.", ""),
     ("What is a body?", "A body is one solid piece of geometry. A model can have several bodies, listed under Bodies in the Browser: a part with a hole through it is still one body, while two parts that only touch are two.", ""),
     ("What is a face?", "A face is one flat or curved surface of a solid, such as the top of a box. You pick a face to put a sketch or a hole on.", ""),
     ("What is an edge?", "An edge is the line where two faces of a solid meet, such as the rim of a box top.", ""),
@@ -210,9 +210,9 @@ DEFINITIONS = [
     ("What is an assembly?", "An assembly is several parts put together, with joints that say how they fit or move. Build one on the Assemble tab.", ""),
     ("What is a tolerance?", "A tolerance is how far a size is allowed to vary from its nominal value, for example 10 mm plus or minus 0.1. A fit such as H7 is a standard tolerance for a hole.", ""),
     ("What is a section view?", "A section view cuts the model open along a plane so you can see inside it. See how to make one in the question about section views.", ""),
-    ("What is a bill of materials?", "A bill of materials, or BOM, is the list of the parts a product is made of, with quantities, materials and sizes, and sometimes cost. In MT Studio you can export it as a CSV file from the File menu.", ""),
+    ("What is a bill of materials?", "A bill of materials, or BOM, is the list of the parts a product is made of, with quantities, materials and sizes, and sometimes cost. In LOOM you can export it as a CSV file from the File menu.", ""),
     ("What is a flat pattern?", "A flat pattern is a sheet-metal part unfolded into one flat piece, the shape to cut out before it is bent. The Sheet tab in the Design workspace makes one for a sheet-metal part (Flat, Flat pattern), and Make exports it.", ""),
-    ("What is G-code?", "G-code is the text program a CNC machine follows to move its tools. MT Studio writes drilling G-code for the holes of a part, from the Drilling tab.", ""),
+    ("What is G-code?", "G-code is the text program a CNC machine follows to move its tools. LOOM writes drilling G-code for the holes of a part, from the Drilling tab.", ""),
     ("What is a STEP file?", "STEP is a neutral file format for 3D solids that almost every CAD program can open. Export one from the File menu, Export STEP.", ""),
     ("What is an STL file?", "STL is a file format that describes a surface as many small triangles, mostly used for 3D printing. Export one from the File menu, Export STL.", ""),
     ("What is the Inspect panel?", "Inspect is the panel on the right. It shows the values of what you selected, such as a model's parameters, and lets you change them.", ""),

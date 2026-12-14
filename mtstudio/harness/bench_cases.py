@@ -86,7 +86,7 @@ def written() -> list[dict]:
     """What a newcomer asks, and what must be declined. Verified by hand against the app and the library."""
     return [
         case('w:what-is-mt', 'newcomer', 'what is mt', [{'answers': True}, {'mentions_any': ['language', 'modelling', 'modeling']}, {'mentions_any': ['.mt file', 'model']}]),
-        case('w:what-is-studio', 'newcomer', 'what is MT Studio', [{'answers': True}, {'mentions_any': ['CAD', 'program', 'tool']}]),
+        case('w:what-is-studio', 'newcomer', 'what is LOOM', [{'answers': True}, {'mentions_any': ['CAD', 'program', 'tool']}]),
         case('w:hello', 'newcomer', 'hello', [{'answers': True}]),
         case('w:start', 'newcomer', 'where do I start', [{'answers': True}, {'mentions_any': ['tutorial', 'Learn', 'New project']}]),
         case('w:box', 'where', 'how do I make a box', [{'answers': True}, {'mentions_all': ['Box', 'B']}, {'mentions_any': ['no button', 'shortcut']}]),

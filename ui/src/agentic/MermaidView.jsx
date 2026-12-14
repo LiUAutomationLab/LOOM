@@ -32,7 +32,7 @@ export default function MermaidView({ text, className = '', onError }) {
         let message = String(failure?.message || failure).split('\n').slice(0, 4).join('\n');
         if (/dynamically imported module|Importing a module script failed|error loading dynamically/i.test(message)) {   // the app was rebuilt while this page was open
           loading = null;
-          message = 'MT Studio was updated while this page was open. Reload the page to draw diagrams.';
+          message = 'LOOM was updated while this page was open. Reload the page to draw diagrams.';
         }
         if (!cancelled) { setError(message); onError?.(message); }
       }

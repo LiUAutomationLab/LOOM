@@ -565,7 +565,7 @@ def _axis_word(direction) -> str:
     return next((axis for axis, way in zip('xyz', direction) if abs(way) > 0.99), 'slanted')
 
 
-RULES = ('You build a 3D part in MT Studio one step at a time, like writing code one function call at a time. '
+RULES = ('You build a 3D part in LOOM one step at a time, like writing code one function call at a time. '
          'World axes: x to the right, y to the back, z up; so front is -y, back +y, left -x, right +x, top +z. Lengths are millimetres, angles degrees. '
          'Once the part exists its faces and edges have names (base.top, base.edge(top, front)): point at them by name, or place a point on a face in words. '
          'A point is {"x": .., "y": .., "z": ..} in mm. A reference (a solid, a plane, a profile) is the name of something that exists; '

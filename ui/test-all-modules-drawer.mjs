@@ -145,7 +145,7 @@ test('All modules: with the Learn panel open the drawer rests beside it, and the
     await page.locator('.ribbon-all').waitFor();
     await page.locator('.learn-toggle').click();
     await page.locator('.learn-panel').waitFor();
-    await page.locator('.learn-panel').getByText('A tour of MT Studio').first().click();
+    await page.locator('.learn-panel').getByText('A tour of LOOM').first().click();
     const button = page.locator('.learn-panel').getByRole('button', { name: 'Show All modules' });
     await button.scrollIntoViewIfNeeded();
     // the tour says how to find the drawer, and its button opens it

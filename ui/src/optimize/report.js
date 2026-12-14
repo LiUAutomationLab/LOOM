@@ -66,7 +66,7 @@ table{border-collapse:collapse;margin:6px 0 12px;font-size:12.5px;font-variant-n
 .wide{overflow-x:auto}.meta,.note{color:#5a666b;font-size:12.5px}.bar{display:inline-block;height:10px;background:#2a78d6;border-radius:2px;min-width:2px}td:has(.bar){width:180px;text-align:left}svg{width:100%;max-width:640px;height:auto;display:block}svg text{font-size:11px;fill:#5a666b}code{font-size:12px}
 @media print{body{padding:0}h2{break-after:avoid}table,svg{break-inside:avoid}}</style></head><body>
 <h1>${esc(study.name)}</h1>
-<p class="meta">Model: ${esc(modelName)} · Run ${esc(run.id)} · Report written ${esc(now.toISOString().slice(0, 16).replace('T', ' '))} UTC · MT Studio Optimise</p>
+<p class="meta">Model: ${esc(modelName)} · Run ${esc(run.id)} · Report written ${esc(now.toISOString().slice(0, 16).replace('T', ' '))} UTC · LOOM Optimise</p>
 <div class="wide">${sections.join('\n')}</div>
 <p class="note">Status words: ${Object.values(CLASS_LABEL).map(esc).join(', ')}. The full design table is available as CSV from Results → Export CSV.</p>
 </body></html>`;

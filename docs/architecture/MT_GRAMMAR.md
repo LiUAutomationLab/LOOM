@@ -90,7 +90,7 @@ Declarations are checked, never built.
 | `Document` | no geometry: a `document { ... }` block of sections, paragraphs and tables |
 | `Declaration`, `Interface` | library class declarations, checked and never built |
 
-MT Studio writes `role Part;` or `role Assembly;` when a model is made from those templates, shows the kind in the Browser, and
+LOOM writes `role Part;` or `role Assembly;` when a model is made from those templates, shows the kind in the Browser, and
 reads it as the kind when it is there; without one the kind is read from the modules (joints, mates, ground and components make an assembly).
 It is a statement of intent, not a rule the build enforces.
 

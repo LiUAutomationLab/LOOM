@@ -170,7 +170,7 @@ def build_document(shapes, title, storage=None):
 
 
 def export_document(shapes, title, binary=True):
-    """The parts as an OCAF document file (BinXCAF .xbf or XmlXCAF .xml): MT Studio's native assembly file, read back with read_document."""
+    """The parts as an OCAF document file (BinXCAF .xbf or XmlXCAF .xml): LOOM's native assembly file, read back with read_document."""
     import os
     import tempfile
     from OCP.PCDM import PCDM_StoreStatus
@@ -318,7 +318,7 @@ def annotate_part(main, shape_tool, part, mesh, shape, group, pmi=True):
         attributes.SetString(TCollection_ExtendedString('mt_note'), TCollection_ExtendedString(str(note)))
         import datetime
         tool = XCAFDoc_DocumentTool.NotesTool_s(main)
-        made = tool.CreateComment(TCollection_ExtendedString('MT Studio'), TCollection_ExtendedString(datetime.datetime.now().isoformat(timespec='seconds')),
+        made = tool.CreateComment(TCollection_ExtendedString('LOOM'), TCollection_ExtendedString(datetime.datetime.now().isoformat(timespec='seconds')),
                                   TCollection_ExtendedString(str(note)))
         tool.AddNote(made.Label(), part)
     if pmi:      # each kind of PMI on its own: one that cannot be written leaves the others
@@ -456,7 +456,7 @@ def model_notes(main, part, mesh, attributes):
     stamp = TCollection_ExtendedString(datetime.datetime.now().isoformat(timespec='seconds'))
     for number, note in enumerate(notes, 1):
         attributes.SetString(TCollection_ExtendedString(f'mt_pmi_note_{number}'), TCollection_ExtendedString(note))
-        tool.AddNote(tool.CreateComment(TCollection_ExtendedString('MT Studio'), stamp, TCollection_ExtendedString(note)).Label(), part)
+        tool.AddNote(tool.CreateComment(TCollection_ExtendedString('LOOM'), stamp, TCollection_ExtendedString(note)).Label(), part)
     return notes
 
 

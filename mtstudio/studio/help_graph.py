@@ -1,7 +1,7 @@
-"""MT Studio as a knowledge graph the helper's model walks (Preferences > Assistant > Helper answers: "Model + knowledge graph").
+"""LOOM as a knowledge graph the helper's model walks (Preferences > Assistant > Helper answers: "Model + knowledge graph").
 
 The other designs either look the answer up for the model and let it pick (the normal helper, help_agent.py) or hand it everything at once (help_manual.py).
-Here the model is given a map of what MT Studio has (workspaces, tabs and groups, Preferences pages, tutorials, the class library's families, the MT
+Here the model is given a map of what LOOM has (workspaces, tabs and groups, Preferences pages, tutorials, the class library's families, the MT
 language) and tools to move through it:
 
     search(words)   the pages that match, by meaning and by words
@@ -79,7 +79,7 @@ def graph() -> dict:
             continue
         tab, block = row.get('tab') or 'General', row.get('block') or ''
         pp = f'prefs:{_slug(tab)}'
-        page('prefs', 'preferences', 'Preferences', 'Preferences (the gear at the top right, or File > Preferences): every setting of MT Studio.', 'Preferences')
+        page('prefs', 'preferences', 'Preferences', 'Preferences (the gear at the top right, or File > Preferences): every setting of LOOM.', 'Preferences')
         page(pp, 'preferences page', tab, f'The {tab} page of Preferences.', f'Preferences > {tab}')
         link('prefs', 'has page', pp, 'in')
         page(row['id'], 'setting', row['name'], re.sub(r'\s+', ' ', str(row.get('summary') or '')), f'Preferences > {tab} > {block} > {row["name"]}')
@@ -187,9 +187,9 @@ def _with_synonyms(query: str) -> set:
 
 
 def scope() -> str:
-    """The map the model starts from: what MT Studio has, by place, with the page ids to open (~4K tokens)."""
+    """The map the model starts from: what LOOM has, by place, with the page ids to open (~4K tokens)."""
     pages = graph()
-    lines = ['MT STUDIO MAP (open a page by its id; search finds pages by words)']
+    lines = ['LOOM MAP (open a page by its id; search finds pages by words)']
     for ws in sorted((p for p in pages.values() if p['kind'] == 'workspace'), key=lambda p: p['title']):
         lines.append(f"\n{ws['title']} workspace [{ws['id']}]")
         for tab in sorted((pages[t] for rel, t in ws['links'] if rel == 'has tab'), key=lambda page: page['title']):
@@ -314,17 +314,17 @@ def open_page(pid: str, root: Path | None = None) -> dict:
 
 
 TOOLS = [
-    {'type': 'function', 'function': {'name': 'search', 'description': 'Find pages of the MT Studio knowledge graph by words or meaning (buttons, settings, classes, tutorial steps, FAQ answers, MT language).',
+    {'type': 'function', 'function': {'name': 'search', 'description': 'Find pages of the LOOM knowledge graph by words or meaning (buttons, settings, classes, tutorial steps, FAQ answers, MT language).',
                                       'parameters': {'type': 'object', 'properties': {'words': {'type': 'string', 'description': 'what to look for'}}, 'required': ['words']}}},
     {'type': 'function', 'function': {'name': 'open', 'description': 'Read one page: what it is, where it is in the app, and its links (group, buttons beside it, class it inserts, tutorial steps and FAQ that use it).',
                                       'parameters': {'type': 'object', 'properties': {'page': {'type': 'string', 'description': 'a page id from the map or from search'}}, 'required': ['page']}}},
 ]
-SYSTEM = ('You are the helper inside MT Studio, a parametric CAD application where every feature is a line of MT code. You answer questions about using '
-          'MT Studio and writing MT. You know MT Studio only through its knowledge graph: start from the map below, use search and open to find the pages '
+SYSTEM = ('You are the helper inside LOOM, a parametric CAD application where every feature is a line of MT code. You answer questions about using '
+          'LOOM and writing MT. You know LOOM only through its knowledge graph: start from the map below, use search and open to find the pages '
           'that answer the question (open the page itself, not just its name in a list), then answer from what you read. Name the real button and its '
           'place exactly as the page gives it (workspace > tab > group > button, and its key), and the steps the page describes. If the pages do not cover '
-          'the question, say that MT Studio does not have it or that you do not know, and name the nearest thing you found. A question that is not about '
-          'MT Studio or MT: say it is outside what you help with, without searching. Keep the answer short: a sentence or a few steps. Never invent menus, '
+          'the question, say that LOOM does not have it or that you do not know, and name the nearest thing you found. A question that is not about '
+          'LOOM or MT: say it is outside what you help with, without searching. Keep the answer short: a sentence or a few steps. Never invent menus, '
           'dialogs, fields or steps.\n\n')
 
 
@@ -454,9 +454,9 @@ def answer(root: Path, question: str, helper: dict | None, history: list | None 
             continue
         content = re.sub(r'<think>.*?</think>', '', message.get('content') or '', flags=re.S).strip()
         bad = _unknown_places(content)
-        if bad and not checked:   # once: say which places are not in MT Studio and let it look again
+        if bad and not checked:   # once: say which places are not in LOOM and let it look again
             checked = True
-            messages.append({'role': 'user', 'content': f"These places are not in MT Studio: {'; '.join(bad)}. Use only places from pages you opened (search and open again if needed), then answer."})
+            messages.append({'role': 'user', 'content': f"These places are not in LOOM: {'; '.join(bad)}. Use only places from pages you opened (search and open again if needed), then answer."})
             continue
         break
     pages = graph()

@@ -2,7 +2,7 @@ MT MTSHoles {
   descriptor {
     role Document;
     id "MTS-HOLES";
-    title "Hole wizard sizes of MT Studio";
+    title "Hole wizard sizes of LOOM";
     revision "snapshot";
     status draft;
     date "2026-11-12";
@@ -10,10 +10,10 @@ MT MTSHoles {
     genre description;
     origin internal;
   }
-  naturalLanguage { summary "Hole wizard sizes of MT Studio: the values MT Studio uses, as a typed table."; }
+  naturalLanguage { summary "Hole wizard sizes of LOOM: the values LOOM uses, as a typed table."; }
   document {
-    section "1 Values used by MT Studio" {
-      paragraph "These are the values the hole wizard of MT Studio uses.";
+    section "1 Values used by LOOM" {
+      paragraph "These are the values the hole wizard of LOOM uses.";
       table T-1 "Thread size, pitch, tap drill, counterbore and countersink sizes" {
         columns "Size", "Nominal diameter [mm]", "Pitch [mm]", "Tap drill [mm]", "Counterbore diameter [mm]", "Counterbore depth [mm]", "Countersink diameter [mm]";
         row "M3", 3, 0.5, 2.5, 6.5, 3.4, 6.7;
@@ -26,7 +26,7 @@ MT MTSHoles {
         row "M16", 16, 2, 14, 26, 16.6, 33;
         row "M20", 20, 2.5, 17.5, 33, 20.8, 40;
       }
-      note "Pitches are the ISO 261 coarse pitches. The tap drills, counterbore and countersink sizes are the values MT Studio chose for its hole wizard; they are not taken from one standard.";
+      note "Pitches are the ISO 261 coarse pitches. The tap drills, counterbore and countersink sizes are the values LOOM chose for its hole wizard; they are not taken from one standard.";
     }
   }
 }

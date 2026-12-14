@@ -1,12 +1,12 @@
-<h1 align="center">MT Studio</h1>
+<h1 align="center">LOOM</h1>
 <p align="center"><b>Parametric CAD written as text.</b><br>
 Edit the MT source, the node graph or the 3D model: every view writes back to the same <code>.mt</code> file.</p>
 
-<p align="center"><img src="docs/images/toolbox-3d.png" alt="MT Studio in dark mode showing the parametric ToolBox: browser tree, 3D model and parameter inspector" width="100%"></p>
+<p align="center"><img src="docs/images/toolbox-3d.png" alt="LOOM in dark mode showing the parametric ToolBox: browser tree, 3D model and parameter inspector" width="100%"></p>
 
 ## Overview
 
-MT Studio is a local modelling application with an MT source editor, node modeller, interactive 3D preview and
+LOOM is a local modelling application with an MT source editor, node modeller, interactive 3D preview and
 knowledge-graph viewer. **The `.mt` files are the durable model**; geometry and SQLite indexes are derived data.
 
 - **One model, many views.** The text, the node graph, the 3D view and the knowledge graph read and edit the same source.
@@ -76,6 +76,6 @@ Other models to open: [Bicycle](<model_library/User Library/Bicycle/Bicycle.mt>)
 - [Architecture and MT guide](docs/architecture/ARCHITECTURE_AND_MT_GUIDE.md): the MT language
 - [CONTRIBUTING](CONTRIBUTING.md): work on a branch, keep the MT files as the source of truth, run the tests
 
-MT Studio comes out of research and teaching at Linköping University (Mehdi Tarkian, Oscar Ikechukwu, Aref Aghaee
+LOOM comes out of research and teaching at Linköping University (Mehdi Tarkian, Oscar Ikechukwu, Aref Aghaee
 Hakkak and Hamideh Pourrasoul Ouzi). This is a development release; see the
 [current scope](docs/USER_GUIDE.md#current-scope) for what is not yet verified.

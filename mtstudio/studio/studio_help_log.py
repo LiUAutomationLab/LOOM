@@ -7,7 +7,7 @@ The page sends one small event per thing that happens to an answer (`record`):
   ran          the person pressed the button the answer named within two minutes: the best sign it helped, with no click needed
   guide_done   a "Do it with me" list was finished;        show          "Show me" was pressed
 Each event carries the answer's id (made by the page), the title and the record ids: never the person's model, files or what they typed elsewhere. The
-question itself is kept only when "Record errors to improve MT Studio" is on (the page sends it then, and only then). Events stay in
+question itself is kept only when "Record errors to improve LOOM" is on (the page sends it then, and only then). Events stay in
 <library>/../output/help/turns.jsonl; nothing is sent anywhere.
 
 `digest` reads them back: how often answers were followed, what was asked and not answered, which answers did not help, which records answer most.
@@ -103,5 +103,5 @@ def digest(root: Path, top: int = 15) -> dict:
         'answers_that_did_not_help': [{'title': shown(events).get('title'), 'question': shown(events).get('question', ''), 'sources': shown(events).get('sources', [])}
                                       for events in unhelpful][:top],
         'records_answering_most': [{'ref': ref, 'times': count} for ref, count in sources.most_common(top)],
-        'note': 'Questions appear only for answers given while "Record errors to improve MT Studio" was on.',
+        'note': 'Questions appear only for answers given while "Record errors to improve LOOM" was on.',
     }

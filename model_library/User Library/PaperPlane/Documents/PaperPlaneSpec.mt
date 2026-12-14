@@ -10,7 +10,7 @@ MT PaperPlaneSpec {
     genre specification;
     phase "A-requirements";
     origin internal;
-    issuer "MT Studio";
+    issuer "LOOM";
   }
   about { object PaperPlane; level type; }
   naturalLanguage { summary "What the A4 paper dart must achieve: its size, its mass and how it is made."; }

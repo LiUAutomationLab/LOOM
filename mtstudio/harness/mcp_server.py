@@ -1,4 +1,4 @@
-"""MT Studio as an MCP server: an outside agent (Claude Desktop, Claude Code, another tool) reads the project's documents through the same tools Studio's own chat uses.
+"""LOOM as an MCP server: an outside agent (Claude Desktop, Claude Code, another tool) reads the project's documents through the same tools Studio's own chat uses.
 
     .venv\\Scripts\\python -m mtstudio.harness.mcp_server --library-root model_library --project Plate
 
@@ -19,9 +19,9 @@ Every answer is the tool's own envelope (data, sources, error, hint) as JSON tex
 
 Registering it with Claude Desktop or Claude Code (in the client's MCP settings):
 
-    {"mcpServers": {"mt-studio-documents": {"command": "<MT Studio folder>\\\\.venv\\\\Scripts\\\\python.exe",
-                                            "args": ["-m", "mtstudio.harness.mcp_server", "--library-root", "<MT Studio folder>\\\\model_library", "--project", "Plate"],
-                                            "cwd": "<MT Studio folder>"}}}
+    {"mcpServers": {"mt-studio-documents": {"command": "<LOOM folder>\\\\.venv\\\\Scripts\\\\python.exe",
+                                            "args": ["-m", "mtstudio.harness.mcp_server", "--library-root", "<LOOM folder>\\\\model_library", "--project", "Plate"],
+                                            "cwd": "<LOOM folder>"}}}
 
 Deliberately not here: HTTP transports, resources and prompts, sampling, OAuth (as in the client). Add them when a client needs them.
 """
@@ -108,7 +108,7 @@ class DocumentServer:
                 asked = params.get('protocolVersion') if isinstance(params, dict) else None
                 return self._result(identifier, {'protocolVersion': asked if asked in SUPPORTED else PROTOCOL, 'capabilities': {'tools': {'listChanged': False}},
                                                  'serverInfo': {'name': 'mt-studio-documents', 'version': VERSION},
-                                                 'instructions': 'The documents of an MT Studio project: standards, specifications, tables and mail, each unit with a reference you can cite. '
+                                                 'instructions': 'The documents of an LOOM project: standards, specifications, tables and mail, each unit with a reference you can cite. '
                                                                  'Start with doc_overview or doc_find; read a table with doc_lookup (it refuses rather than guess between rows).'})
             if method == 'ping':
                 return self._result(identifier, {})
@@ -165,13 +165,13 @@ class DocumentServer:
                 sink.flush()
 
 
-STUDIO_INSTRUCTIONS = ('MT Studio, a parametric CAD app whose models are written in the MT language. Find a model with studio_projects, read it with studio_read_mt, '
+STUDIO_INSTRUCTIONS = ('LOOM, a parametric CAD app whose models are written in the MT language. Find a model with studio_projects, read it with studio_read_mt, '
                        'see it with studio_build and studio_screenshot. To change it: draft_open the model, then draft_state, draft_set_parameter, draft_set_input, '
                        'draft_insert or draft_apply (the commands the Studio buttons run; the compiler checks every step and nothing is saved), check with studio_build, '
                        'studio_screenshot or draft_verify, and hand it in with studio_submit. A person then reviews it in Studio (Agents > Proposals) and decides. '
                        'Look library classes up with mt_find_class and mt_describe_class, and Studio features with app_feature.')
 RESOURCES = {   # read-only text an outside assistant may read as context: the feature registry's map and what it still lacks
-    'registry://map': ('Capability map', 'What MT Studio can do, grouped (the feature registry).', 'docs/feature_registry/CAPABILITY_MAP.md'),
+    'registry://map': ('Capability map', 'What LOOM can do, grouped (the feature registry).', 'docs/feature_registry/CAPABILITY_MAP.md'),
     'registry://coverage': ('Registry coverage', 'What the feature records still lack.', 'docs/feature_registry/COVERAGE.md'),
 }
 REPO = Path(__file__).resolve().parents[2]
@@ -355,7 +355,7 @@ class HttpSessions:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description='Serve the documents of an MT Studio project over the Model Context Protocol (standard input and output).')
+    parser = argparse.ArgumentParser(description='Serve the documents of an LOOM project over the Model Context Protocol (standard input and output).')
     parser.add_argument('--library-root', type=Path, default=Path(__file__).resolve().parents[2] / 'model_library')
     parser.add_argument('--project', default=None, help='the project whose documents are served (default: the shared Standards only)')
     parser.add_argument('--project-file', type=Path, default=None, help='a file holding the project name, read before every request, so a person can switch project without restarting the client')

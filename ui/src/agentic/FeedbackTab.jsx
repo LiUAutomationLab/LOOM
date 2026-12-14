@@ -27,7 +27,7 @@ function Destination({ config, onSaved, setNotice, setProblems }) {
     {kind === 'webhook' && <label>https address that accepts JSON<input value={draft.destination.target} onChange={event => setDraft({ ...draft, destination: { kind, target: event.target.value } })} placeholder="https://prod-00.westeurope.logic.azure.com/workflows/…" /></label>}
     {kind !== 'none' && <label className="fb-inline"><input type="checkbox" checked={draft.auto_share} onChange={event => setDraft({ ...draft, auto_share: event.target.checked })} /> Send each new report automatically</label>}
     <label>Collect from (for whoever reads the reports)<input value={draft.inbox} onChange={event => setDraft({ ...draft, inbox: event.target.value })} placeholder="The shared folder the students' reports arrive in" /></label>
-    <p className="ag-muted">A folder in OneDrive or Teams uploads by itself. A web address can be a Teams or Power Automate workflow, a form backend or a script. Nothing here needs a password inside MT Studio.</p>
+    <p className="ag-muted">A folder in OneDrive or Teams uploads by itself. A web address can be a Teams or Power Automate workflow, a form backend or a script. Nothing here needs a password inside LOOM.</p>
     <div className="hb-row"><button type="submit" className="button">Save</button></div>
   </form>;
 }
@@ -72,7 +72,7 @@ export default function FeedbackTab({ setNotice, setProblems, command }) {
     const file = event.target.files?.[0]; event.target.value = '';
     if (!file) return;
     try { await post('/api/feedback/import', { bundle: JSON.parse(await file.text()) }, result => `Imported ${result.added} report${result.added === 1 ? '' : 's'} (${result.skipped} already here).`); }
-    catch { setProblems(['That file is not an MT Studio feedback file.']); }
+    catch { setProblems(['That file is not an LOOM feedback file.']); }
   };
   const rows = data?.reports || [];
   const [drafting, setDrafting] = useState(false), [draftNote, setDraftNote] = useState('');

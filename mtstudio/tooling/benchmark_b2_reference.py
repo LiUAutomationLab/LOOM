@@ -124,7 +124,7 @@ def export_mt(library, case, spec):
                     for p in dependency_paths}
     record = {'schema': SCHEMA, 'benchmark': 'B2', 'case_id': case['id'],
               'parameters': case['parameters'], 'input_receipt': receipt, 'units': spec['units'],
-              'producer': {'kind': 'mt', 'runtime': 'MT Studio / Open CASCADE',
+              'producer': {'kind': 'mt', 'runtime': 'LOOM / Open CASCADE',
                            'backend': wire['meshes'][0]['backend'], 'captured_at': datetime.now(timezone.utc).isoformat()},
               'source': {'root': relative, 'root_sha256': hashlib.sha256(source.encode('utf8')).hexdigest(),
                          'dependency_sha256': dependencies}, 'geometry': geometry}

@@ -1,4 +1,4 @@
-"""The assistants MT Studio runs, each defined in one place: its job, the model it uses and where that choice comes from, what it may do, its limits,
+"""The assistants LOOM runs, each defined in one place: its job, the model it uses and where that choice comes from, what it may do, its limits,
 and how its model did on the agent benchmarks.
 
 Before this, a model was chosen in four places (the Chat's model menu, free-text boxes under Preferences > Assistant, the Models page that only
@@ -25,7 +25,7 @@ AGENTS = [
      'limits': '12 edit steps and 10 minutes by default; a stuck run can go to a bigger model', 'benchmarked': True},
     {'id': 'reader', 'label': 'Drawing reader', 'job': 'Reads a drawing, hand sketch or photo into a part spec that is checked before anything is built.',
      'setting': 'assistant.readerModel', 'access': ['read'], 'skills': 'The part spec format', 'limits': 'Readings per drawing: Preferences > Assistant', 'benchmarked': False},
-    {'id': 'helper', 'label': 'Helper in the corner', 'job': 'Answers short questions about MT Studio and the MT language from the app\'s own knowledge, and routes you to a tutorial.',
+    {'id': 'helper', 'label': 'Helper in the corner', 'job': 'Answers short questions about LOOM and the MT language from the app\'s own knowledge, and routes you to a tutorial.',
      'setting': 'assistant.helperModel', 'access': ['read'], 'skills': 'The app\'s help, error catalogue and tutorials', 'limits': 'Short answers; too small to edit models', 'benchmarked': False},
 ]
 

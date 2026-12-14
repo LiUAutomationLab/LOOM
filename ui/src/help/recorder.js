@@ -3,7 +3,7 @@
 // - The trail of recent steps stays in this page's memory only (the last 60: actions, workspace changes, errors) and leaves
 //   it only inside a report you choose to save, where you see it first.
 // - Signals are counts of errors and friction (the same error twice, an undo right after a command). They are sent to this
-//   computer's feedback folder only when "Record errors to improve MT Studio" is on in Preferences, Assistant.
+//   computer's feedback folder only when "Record errors to improve LOOM" is on in Preferences, Assistant.
 // - Never recorded: what you type, model text, file contents, chat questions.
 import { getSetting } from '../settings.js';
 

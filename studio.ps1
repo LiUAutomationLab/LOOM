@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Start, stop and update MT Studio on Windows. One file, one word for what you want:
+  Start, stop and update LOOM on Windows. One file, one word for what you want:
 
     .\studio.ps1                     start it (same as: .\studio.ps1 start)
     .\studio.ps1 start -Background   start it with no window of its own (the log is output\studio-<port>.log)

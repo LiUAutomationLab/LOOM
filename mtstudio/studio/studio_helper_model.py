@@ -1,6 +1,6 @@
 """The model the corner helper answers with: a small one, chosen for speed, separate from the Chat panel's model.
 
-The Chat panel works on the open model and may use a big model. The helper answers short questions about MT Studio and the MT language, from
+The Chat panel works on the open model and may use a big model. The helper answers short questions about LOOM and the MT language, from
 passages and library facts it has already found, so a small model is enough and a big one is slow for no gain. Preferences > Assistant >
 Helper model names one. Empty means automatic: the smallest model installed in Ollama that can use tools. If there is none, the Chat
 model is used, and if there is none of those the helper answers from the search alone, as it always could.

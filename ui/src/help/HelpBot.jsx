@@ -23,7 +23,7 @@ export function downloadJson(name, value) {
   window.setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-let appCommit = '';   // which build of MT Studio a report came from
+let appCommit = '';   // which build of LOOM a report came from
 api('/api/about').then(info => { appCommit = [info.branch, info.commit].filter(Boolean).join('@'); }).catch(() => {});
 
 function context() {
@@ -37,7 +37,7 @@ function autoTitle(kind, error) {
   const firstLine = (error || lastError() || '').split('\n')[0].trim();
   if (firstLine) return firstLine.slice(0, 120);
   const here = context();
-  return (kind === 'idea' ? 'An idea from ' : 'A problem in ') + (here.workspace || 'MT Studio') + (here.view ? ` / ${here.view}` : '');
+  return (kind === 'idea' ? 'An idea from ' : 'A problem in ') + (here.workspace || 'LOOM') + (here.view ? ` / ${here.view}` : '');
 }
 
 function ReportForm({ kind: initialKind, error, onDone, onCancel, getSource }) {
@@ -123,7 +123,7 @@ const clearOfButtons = place => {
   return next;
 };
 
-/** The helper in the corner: quick answers about MT Studio and MT, explanations of errors, and bug reports and ideas. */
+/** The helper in the corner: quick answers about LOOM and MT, explanations of errors, and bug reports and ideas. */
 // How the helper answers (Preferences > Assistant > Helper answers), and with which model when it is a model alone or with the manual: for comparing designs.
 // Switching the model unloads the last one from the GPU (help_manual.switch), unless the Chat or the normal helper uses it.
 function AnswerModes() {
@@ -495,7 +495,7 @@ export default function HelpBot({ getSource }) {
           <Mascot persona={id} mood="idle" size={38} follow={false} animate={false} /><span>{PERSONAS[id].name}</span></button>)}
       </div>}
       <div className="hb-list" ref={listRef}>
-        {!items.length && !form && <p className="hb-hello">Ask me about MT Studio or .mt. For your model, use the Chat panel.</p>}
+        {!items.length && !form && <p className="hb-hello">Ask me about LOOM or .mt. For your model, use the Chat panel.</p>}
         {items.map(row => <article key={row.id} className="hb-item">
           {(row.question || row.error) && <p className="hb-q">{row.error && !row.question ? <><span className="hb-tag">Error</span>{row.error.split('\n')[0]}</> : row.question}</p>}
           {row.result?.spelling && <p className="hb-fine hb-spelling">Read {Object.entries(row.result.spelling).map(([typed, read]) => `“${typed}” as “${read}”`).join(', ')}</p>}
@@ -535,13 +535,13 @@ export default function HelpBot({ getSource }) {
       </div>
       {!form && <div className="hb-dock">
         <form className="hb-ask" onSubmit={event => { event.preventDefault(); if (question.trim()) { ask({ text: question.trim() }); setQuestion(''); } }}>
-          <input value={question} onChange={event => setQuestion(event.target.value)} placeholder="Ask about MT Studio…" aria-label={`Ask ${NAME}`} />
+          <input value={question} onChange={event => setQuestion(event.target.value)} placeholder="Ask about LOOM…" aria-label={`Ask ${NAME}`} />
           <button type="submit" className="hb-send" aria-label="Ask" title="Ask (Enter)" disabled={!question.trim()}><Send size={12} /></button></form>
         <div className="hb-chips">
           {error && <button type="button" onClick={() => ask({ error })}>Explain error</button>}
           <button type="button" title="Report a problem" onClick={() => { setForm({ kind: 'bug' }); setMood('reporting'); }}><Bug size={12} /> Report</button>
           <button type="button" title="Suggest an idea" onClick={() => { setForm({ kind: 'idea' }); setMood('reporting'); }}><Lightbulb size={12} /> Idea</button>
-          <label className="hb-rec" title="Record errors to improve MT Studio (counts only, never what you type)"><input type="checkbox" checked={recording} onChange={event => { updateSetting('assistant.recording', event.target.checked); setTick(n => n + 1); }} /> Record errors</label>
+          <label className="hb-rec" title="Record errors to improve LOOM (counts only, never what you type)"><input type="checkbox" checked={recording} onChange={event => { updateSetting('assistant.recording', event.target.checked); setTick(n => n + 1); }} /> Record errors</label>
         </div>
       </div>}
     </section>}

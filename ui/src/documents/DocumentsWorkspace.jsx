@@ -470,7 +470,7 @@ function Applies({ unit, doc, project }) {
 function UnitPanel({ unit, path, onReview, verdict, doc, project, refresh, setNotice }) {
   if (!unit) return <p className="dc-muted dc-pad">Choose a line on the paper to see where it came from.</p>;
   const citedByHand = !!doc?.native && !doc.native.missing && unit.locator?.page != null && !unit.review && !/\.(docx|xlsx|csv|html?)$/i.test(doc.native.file);   // a place cited by hand in a file the program cannot search (a PDF)
-  const rows = [['Anchor', unit.native_anchor ? unit.anchor : `${unit.anchor} (given by MT Studio)`], ['Kind', unit.kind], ['Statement', unit.statementType], ['Modality', unit.modality],
+  const rows = [['Anchor', unit.native_anchor ? unit.anchor : `${unit.anchor} (given by LOOM)`], ['Kind', unit.kind], ['Statement', unit.statementType], ['Modality', unit.modality],
     ['Section', (unit.path || []).join(' / ')], ['In the MT file', `line ${unit.locator?.mt_line}`],
     ['In the raw file', Object.entries(unit.locator || {}).filter(([key]) => key !== 'mt_line').map(([key, value]) => `${key} ${value}`).join(', ')],
     ...(citedByHand ? [['Confidence', 'typed by a person from the file'], ['Review', 'not machine-checked: the stored file is not read by the program']]

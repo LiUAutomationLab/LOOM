@@ -96,7 +96,7 @@ export default function MascotFlat({ mood = 'idle', size = 56, label, className 
     big: <path d="M17 38 Q14 76 40 80 Q66 76 63 38 Q62 54 52 57 Q40 52 28 57 Q18 54 17 38 Z" fill={beard} />,
   }[look.beard] || null;
 
-  return <span ref={root} className={`e3 e3-flat e3-${shown} e3-${persona.id} ${className}`} style={{ width: size, height: size * 1.2 }} role="img" aria-label={label || `${persona.name}, one of the MT Studio helpers`}>
+  return <span ref={root} className={`e3 e3-flat e3-${shown} e3-${persona.id} ${className}`} style={{ width: size, height: size * 1.2 }} role="img" aria-label={label || `${persona.name}, one of the LOOM helpers`}>
     <svg viewBox="0 0 80 96" width={size} height={size * 1.2} aria-hidden="true" style={{ overflow: 'visible', display: 'block' }}>
       {behind}
       <path d="M4 96 Q4 76 24 72 L56 72 Q76 76 76 96 Z" fill={shirt} />

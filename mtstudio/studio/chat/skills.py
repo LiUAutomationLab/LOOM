@@ -1,4 +1,4 @@
-"""Read-only skills available to the MT Studio chat supervisor.
+"""Read-only skills available to the LOOM chat supervisor.
 
 Contracts describe what the model may request. ``StudioSkills.execute`` checks
 those contracts and runs the corresponding deterministic library query. Skills

@@ -5,7 +5,7 @@
 // Other browsers have no handle: the file is opened as a copy in User Library, as before.
 //
 // What is linked: the model file picked or dropped, under the library path it opened as. Nothing is linked when the copy had to be renamed (its text
-// no longer matches the original). A save writes the saved text to the original unless the original changed outside MT Studio since it was linked or
+// no longer matches the original). A save writes the saved text to the original unless the original changed outside LOOM since it was linked or
 // last written: then it is left alone and the link is dropped (a different program's work is never overwritten).
 //
 // The handles are kept in the browser's IndexedDB, so the link survives a reload; the permission is asked again when needed.
@@ -87,7 +87,7 @@ export async function writeBack(path, text) {
 export function writtenNotice(result) {
   if (result.status === 'written') return `MT file saved, and the original ${result.name} updated.`;
   if (result.status === 'denied') return `MT file saved. The original ${result.name} was not updated: the browser did not allow writing to it (Save again to be asked).`;
-  if (result.status === 'changed') return `MT file saved. The original ${result.name} was changed outside MT Studio since it was opened, so it was left as it is and is no longer linked. Open it again with File > Open to link it afresh.`;
+  if (result.status === 'changed') return `MT file saved. The original ${result.name} was changed outside LOOM since it was opened, so it was left as it is and is no longer linked. Open it again with File > Open to link it afresh.`;
   if (result.status === 'failed') return `MT file saved. The original ${result.name} could not be written: ${result.message}`;
   return '';
 }

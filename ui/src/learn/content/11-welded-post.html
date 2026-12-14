@@ -1,4 +1,4 @@
-<p class="learn-lede">You stand a square steel post on a base plate and weld it all round. Then you ask MT Studio for the shop's paperwork: what to cut, how to cut it from stock, how much weld there is, and whether the welds are in proportion to the metal they hold.</p>
+<p class="learn-lede">You stand a square steel post on a base plate and weld it all round. Then you ask LOOM for the shop's paperwork: what to cut, how to cut it from stock, how much weld there is, and whether the welds are in proportion to the metal they hold.</p>
 
 <div class="focus"><strong>Configuration focus</strong><ul>
   <li><strong>A member is a centre line plus a section.</strong> <code>StructuralMember</code> takes a line and an SHS section and cuts the stock to length; the stock name, <code>SHS 40 x 40 x 3</code>, is what the cut list reads.</li>
@@ -7,7 +7,7 @@
 </ul></div>
 <div class="lead-box">
   <p><strong>Time:</strong> 40 minutes.</p>
-  <p><strong>You start from:</strong> nothing but MT Studio. This tutorial uses its own project, <code>WeldTutorial</code>. The Weldments tab is in the <b class="ui">Design</b> workspace.</p>
+  <p><strong>You start from:</strong> nothing but LOOM. This tutorial uses its own project, <code>WeldTutorial</code>. The Weldments tab is in the <b class="ui">Design</b> workspace.</p>
   <p>If you want to skip ahead, this loads the finished file:</p>
   <p><button type="button" data-act="checkpoint" data-id="t11">Load the tutorial 11 checkpoint</button></p>
 </div>
@@ -44,7 +44,7 @@
 welds 0,length,ok,40 mm long
 plate x post 0,joint,ok,a bead touches both
 plate x post 0,capacity,ok,"the beads touching both can carry about 48.9 kN in shear (144 MPa on the throat): compare it with your load, this is not a strength check"</code></pre>
-  <p>The size row compares the leg with the two parts the bead touches. A 6 mm plate asks for a leg of at least 3 mm, and a leg should not be bigger than the metal it holds, which is the 3 mm wall of the post. Both limits are 3 mm here, so 3 mm is exactly right. The length row wants a bead of at least 40 mm (or four times its leg). The joint row says the plate and the post touch and a bead touches both: nothing is left unwelded. The capacity row adds up what the beads touching that joint can carry in shear: 0.707 × the leg × the length × 144 MPa (0.3 of a 480 MPa weld metal) for each bead, 12.2 kN for each of the four, 48.9 kN in all. It is a number to compare with a load you know, not a strength check: MT Studio does not know your loads.</p>
+  <p>The size row compares the leg with the two parts the bead touches. A 6 mm plate asks for a leg of at least 3 mm, and a leg should not be bigger than the metal it holds, which is the 3 mm wall of the post. Both limits are 3 mm here, so 3 mm is exactly right. The length row wants a bead of at least 40 mm (or four times its leg). The joint row says the plate and the post touch and a bead touches both: nothing is left unwelded. The capacity row adds up what the beads touching that joint can carry in shear: 0.707 × the leg × the length × 144 MPa (0.3 of a 480 MPa weld metal) for each bead, 12.2 kN for each of the four, 48.9 kN in all. It is a number to compare with a load you know, not a strength check: LOOM does not know your loads.</p>
   <p><span class="tag look">Look</span>The rules are an AWS-style rule of thumb in the <code>weld_rules.json</code> spec pack. A shop that works to other numbers puts its own <code>weld_rules.json</code> in <code>User Library/Specs</code>. This is a check of the weld's proportions, not of its strength.</p>
 </div></li>
 

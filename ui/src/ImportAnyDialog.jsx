@@ -10,7 +10,7 @@ export default function ImportAnyDialog({ onClose, onStepDone, onFileDone }) {
   const [file, setFile] = useState(null), [error, setError] = useState(''), [over, setOver] = useState(false);
   const take = picked => {
     if (!picked) return;
-    if (!importKind(picked.name)) { setError(`${picked.name} is not a file MT Studio reads. Choose STEP, IGES, BREP, XBF, STL, OBJ, glTF or a point cloud.`); return; }
+    if (!importKind(picked.name)) { setError(`${picked.name} is not a file LOOM reads. Choose STEP, IGES, BREP, XBF, STL, OBJ, glTF or a point cloud.`); return; }
     setError(''); setFile(picked);
   };
   if (file && importKind(file.name) === 'step') return <ImportStepDialog file={file} onClose={onClose} onDone={onStepDone} />;

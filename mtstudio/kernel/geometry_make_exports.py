@@ -231,7 +231,7 @@ def export_3mf(meshes):
         items.append(f'  <item objectid="{number + 1}"/>')
     materials = '\n'.join(f'   <base name="colour {i + 1}" displaycolor="{c}FF"/>' for i, c in enumerate(colours))
     model = ('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n'
-             ' <metadata name="Application">MT Studio</metadata>\n <resources>\n  <basematerials id="1">\n' + materials + '\n  </basematerials>\n'
+             ' <metadata name="Application">LOOM</metadata>\n <resources>\n  <basematerials id="1">\n' + materials + '\n  </basematerials>\n'
              + '\n'.join(objects) + '\n </resources>\n <build>\n' + '\n'.join(items) + '\n </build>\n</model>\n')
     out = io.BytesIO()
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as package:
@@ -434,7 +434,7 @@ def cam_gcode(meshes, opts=None):
     pairs, _ = _shapes(meshes)
     if not pairs:
         raise ValueError('The model has no solids to mill')
-    out = ['%', '(MT Studio 2.5D milling)', f'(tool {opts["tool"]:g} mm, stepover {opts["stepover"]:g}, stepdown {opts["stepdown"]:g} mm, feed {opts["feed"]:g}, plunge {opts["plunge"]:g})',
+    out = ['%', '(LOOM 2.5D milling)', f'(tool {opts["tool"]:g} mm, stepover {opts["stepover"]:g}, stepdown {opts["stepdown"]:g} mm, feed {opts["feed"]:g}, plunge {opts["plunge"]:g})',
            'G21 G90 G17', 'G0 Z5.000']
     safe = 5.0
     for index, (mesh, shape) in enumerate(pairs):
@@ -585,7 +585,7 @@ def design_library(root, as_json=False):
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as package:
         for name, path in files:
             package.write(path, name)
-        package.writestr('README.txt', 'MT Studio design library: unzip into model_library (User Library and materials.json) of another MT Studio.\n')
+        package.writestr('README.txt', 'LOOM design library: unzip into model_library (User Library and materials.json) of another LOOM.\n')
     return out.getvalue()
 
 

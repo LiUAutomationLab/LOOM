@@ -10,12 +10,12 @@ MT ISO7089 {
     documentType "Documents.Types.Standards.DimensionalStandard";
     genre specification;
     origin external;
-    rights "Values only, transcribed for MT Studio. The text of the standard is not held here; check each row against your licensed copy and mark it reviewed.";
+    rights "Values only, transcribed for LOOM. The text of the standard is not held here; check each row against your licensed copy and mark it reviewed.";
   }
-  naturalLanguage { summary "Plain washers, normal series, product grade A: the values MT Studio uses, as a typed table."; }
+  naturalLanguage { summary "Plain washers, normal series, product grade A: the values LOOM uses, as a typed table."; }
   document {
-    section "1 Values used by MT Studio" {
-      paragraph "These values were transcribed into MT Studio by its developers and drive the hole wizard and the fasteners. The text of the standard is not held here. Check each row against your licensed copy of the standard and mark it reviewed.";
+    section "1 Values used by LOOM" {
+      paragraph "These values were transcribed into LOOM by its developers and drive the hole wizard and the fasteners. The text of the standard is not held here. Check each row against your licensed copy of the standard and mark it reviewed.";
       table T-1 "Inside diameter, outside diameter and thickness" {
         columns "Size", "Inside diameter d1 [mm]", "Outside diameter d2 [mm]", "Thickness h [mm]";
         row "M3", 3.2, 7, 0.5 review extracted;

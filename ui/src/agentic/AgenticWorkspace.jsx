@@ -11,7 +11,7 @@ import ProjectPage from './ProjectPage.jsx';
 import AutomationsPage from './AutomationsPage.jsx';
 import { useActive } from '../Slots.jsx';
 
-// The Agentic workspace: the harness around MT Studio's agents. The chat beside it is one way in; this screen is where runs,
+// The Agentic workspace: the harness around LOOM's agents. The chat beside it is one way in; this screen is where runs,
 // proposals, versions, diagrams, skills and models are looked after. Tabs not built yet are shown and labelled Soon, with
 // what they will do, so the plan is visible to everyone working on it.
 export const AGENTIC_TABS = [
@@ -20,7 +20,7 @@ export const AGENTIC_TABS = [
   { id: 'proposals', label: 'Proposals', icon: Inbox, text: 'Ask an agent to change a model: it works on a draft with the Studio\'s own commands, measures itself against the Brief, and comes back with a proposal: what it did, the requirements before and after, and the checks made. Only you apply or reject it.' },
   { id: 'versions', label: 'Versions', icon: History, text: 'A version history for each project: checkpoints, branches, and diffs that read as model changes.' },
   { id: 'skills', label: 'Skills & agents', icon: Sparkles, partial: true, text: 'The skills a design agent picks up, read from their files with their worked examples, and evals that build every example and check it; then the built-in skills of the chat assistant. Writing agents as files and sharing skills is coming.' },
-  { id: 'agents', label: 'Agents', icon: Bot, text: 'Every assistant MT Studio runs, each defined in one place: its job, the model it uses and why, what it may do, its limits, and how that model did on the agent benchmarks.' },
+  { id: 'agents', label: 'Agents', icon: Bot, text: 'Every assistant LOOM runs, each defined in one place: its job, the model it uses and why, what it may do, its limits, and how that model did on the agent benchmarks.' },
   { id: 'project', label: 'Project memory', icon: BookOpen, text: 'What every assistant knows about this project: your instructions and remembered facts, the Brief and your rules. The Chat and agent runs read it before they propose; the rules are enforced on every change.' },
   { id: 'automations', label: 'Automations', icon: Zap, text: 'What the harness does on its own when something happens in a project: first, checking a saved model against the Brief in the background.' },
   { id: 'models', label: 'Models', icon: Bot, text: 'The model agent runs use, the bigger ones a stuck run is handed to, the chat model, and how each model did on the agent benchmarks.' },

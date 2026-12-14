@@ -22,7 +22,7 @@ const turns = [{ question: 'How heavy is it?', reply: 'It weighs **3.70 kg**.', 
 
 test('Markdown holds every question, answer, picture and the tools used', () => {
   const text = chatMarkdown({ title: 'Chess weight', model: 'ChessSet', turns, date: new Date(Date.UTC(2026, 11, 6, 18, 0)) });
-  assert.match(text, /^# Chess weight\n\nMT Studio chat about ChessSet/);
+  assert.match(text, /^# Chess weight\n\nLOOM chat about ChessSet/);
   assert.match(text, /## 1\. How heavy is it\?\n\n!\[Attached picture 1\]\(data:image\/png;base64,AAAA\)\n\nIt weighs \*\*3\.70 kg\*\*\./);
   assert.match(text, /\*Used: Measure the model · 45\.3 s\*/);
   assert.match(text, /\*Saved to memory: the board is walnut\*/);

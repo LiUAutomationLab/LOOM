@@ -104,7 +104,7 @@ _UNIT_LOCK = __import__('threading').RLock()
 
 class step_units:
     """Open CASCADE converts between its internal length unit and the file's. The model is in metres, so while a STEP file is read or written the
-    internal unit is metres (`xstep.cascade.unit`) and, on writing, the file says millimetres (`write.step.unit`): a file from MT Studio then
+    internal unit is metres (`xstep.cascade.unit`) and, on writing, the file says millimetres (`write.step.unit`): a file from LOOM then
     reads true in any other CAD program (before, it carried metre numbers under a millimetre label, 1000 times too small elsewhere).
     Both settings are global, so they are held under a lock and put back to Open CASCADE's own millimetre default afterwards."""
 
@@ -254,7 +254,7 @@ def laid_on_face(shape, point):
 
 def stl_unit(options):
     """The unit an STL download is written in: millimetres unless asked (`unit` m, cm, in or ft). An STL has no unit field, and slicers and
-    other CAD programs read its numbers as millimetres; MT Studio's own model is in metres, so a 50 mm part used to arrive 0.05 mm long."""
+    other CAD programs read its numbers as millimetres; LOOM's own model is in metres, so a 50 mm part used to arrive 0.05 mm long."""
     from mtstudio.language.mt_lexicon import LENGTH_UNITS
     unit = str((options or {}).get('unit') or 'mm').strip().lower()
     if unit not in LENGTH_UNITS:

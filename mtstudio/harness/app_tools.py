@@ -21,6 +21,6 @@ def _how_to(context, question, limit):
                   [source(_kind(row['source']), f'{row["source"]}#{row["title"]}', row['title']) for row in passages])
 
 
-register(Tool('app.how_to', 'How to use the app', 'Search what the app already teaches: the FAQ, the Learn tutorials, the MT guide and solved reports. Use this for how-do-I questions and for what MT and MT Studio are. Quote what it returns; do not add steps it does not contain.',
+register(Tool('app.how_to', 'How to use the app', 'Search what the app already teaches: the FAQ, the Learn tutorials, the MT guide and solved reports. Use this for how-do-I questions and for what MT and LOOM are. Quote what it returns; do not add steps it does not contain.',
               (Param('question', 'string', 'The question, in the user\'s words'), Param('limit', 'integer', 'How many passages', False, default=3)), _how_to,
               returns='{passages: [{title, text, where}]}'))

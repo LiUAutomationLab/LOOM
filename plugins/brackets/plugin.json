@@ -3,7 +3,7 @@
   "name": "Brackets",
   "version": "1.0.0",
   "description": "An L-shaped angle bracket class, a button to insert it, a command that places one bracket at each end of a plate, and a skill for agents.",
-  "author": "MT Studio",
+  "author": "LOOM",
   "needs": ["library.classes", "ribbon", "model.edit", "agent.skills"],
   "classes": "classes",
   "skills": "skills",

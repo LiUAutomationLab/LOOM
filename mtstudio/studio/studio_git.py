@@ -52,7 +52,7 @@ def status(root: Path) -> dict:
         return {'available': False, 'repository': False, 'message': 'Git is not installed on this computer.'}
     inside = _git(root, 'rev-parse', '--show-toplevel')
     if inside.returncode != 0:
-        return {'available': True, 'repository': False, 'message': 'This MT Studio folder is not a Git repository (it was not cloned).'}
+        return {'available': True, 'repository': False, 'message': 'This LOOM folder is not a Git repository (it was not cloned).'}
     remote = _git(root, 'config', '--get', 'remote.origin.url')   # the address as it was set, before any url.*.insteadOf rewriting
     changes = [line for line in _text(_git(root, 'status', '--porcelain')).splitlines() if line.strip()]
     last = _git(root, 'log', '-1', '--format=%h%x09%s%x09%cr')

@@ -84,7 +84,7 @@ test('profiles: export keeps profile-scoped settings only; import drops unknown 
   const hostile = JSON.stringify({ app: 'mt-studio', kind: 'profile', values: { 'appearance.theme': 'neon', 'graphics.fps': true, 'bogus': 1, 'design.units': 'ft' } });
   assert.deepEqual(parseProfile(hostile).values, { 'design.units': 'ft' });
   assert.throws(() => parseProfile('nope'), /not a valid profile/);
-  assert.throws(() => parseProfile('{"app":"other"}'), /not an MT Studio profile/);
+  assert.throws(() => parseProfile('{"app":"other"}'), /not an LOOM profile/);
   const storage = fakeStorage();
   saveProfile('A', values, storage); saveProfile(' A ', { ...values, 'design.units': 'cm' }, storage); saveProfile('', values, storage);
   assert.deepEqual(readProfiles(storage).map(row => [row.name, row.values['design.units']]), [['A', 'cm']]);
@@ -141,7 +141,7 @@ test('Shortcuts page helpers: filter by name, id or key; export and import survi
   const messy = JSON.stringify({ app: 'mt-studio', kind: 'shortcuts', bindings: { a: ['ctrl+x', 'ctrl+x', '???+'], zzz: ['Q'], b: 'F' } });
   assert.deepEqual(parseBindings(messy, commands), { a: ['Ctrl+X'] });
   assert.throws(() => parseBindings('nope', commands), /not a valid shortcuts/);
-  assert.throws(() => parseBindings('{"app":"x"}', commands), /not an MT Studio shortcuts/);
+  assert.throws(() => parseBindings('{"app":"x"}', commands), /not an LOOM shortcuts/);
 });
 
 test('command registry: unique ids, Esc is not rebindable, default chords never clash', () => {

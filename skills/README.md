@@ -110,7 +110,7 @@ Narrowest first: personal, project, course, Standard. Built today:
 
 - **Project**: `model_library/User Library/<project>/harness/skills/<name>/`, versioned with the project. A project skill overrides the
   Standard skill of the same name.
-- **Standard**: `skills/<name>/` here, shipped with MT Studio.
+- **Standard**: `skills/<name>/` here, shipped with LOOM.
 
 A skill moves outward (project to Standard) only after its examples pass their evals. Personal and course scopes slot in the same way.
 

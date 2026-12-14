@@ -1,4 +1,4 @@
-# MT Studio: architecture and MT modeling guide
+# LOOM: architecture and MT modeling guide
 
 This document describes the **MT-only copy in this repository**, not the older,
 larger CadAgent application from which some modules and library files came. It

@@ -1,4 +1,4 @@
-# MT Studio user guide
+# LOOM user guide
 
 The [README](../README.md) covers installation and the first exercise. This guide holds the rest: running and updating
 Studios, the examples, a tour of the interface, files and libraries, the optional AI chat and voice, and troubleshooting.
@@ -51,7 +51,7 @@ Stop the server and check you are on `main` (`git status`, `git branch --show-cu
 Git reports changes to supplied files, keep them with a local commit or stash before pulling:
 
 ```powershell
-git stash push --include-untracked -m "Student work before MT Studio update"
+git stash push --include-untracked -m "Student work before LOOM update"
 git pull --ff-only origin main
 git stash pop
 powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
@@ -123,7 +123,7 @@ at the left of the ribbon chooses which tools the ribbon offers; the model and t
 - **Sketching**: the chip at the top left shows the degrees of freedom left; Enter finishes the sketch.
 - **Typing MT by hand**: a mistyped section name, port, keyword or unit is answered with what it should have been.
 
-**Ctrl+K** searches every command, **?** lists the keyboard shortcuts, and **File → About MT Studio** shows the version.
+**Ctrl+K** searches every command, **?** lists the keyboard shortcuts, and **File → About LOOM** shows the version.
 
 ### Pictures for slides and reports
 

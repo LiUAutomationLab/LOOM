@@ -1,15 +1,15 @@
-<p class="learn-lede">You open a finished fuselage and explore it in every view MT Studio has: you turn it, measure it, change it, read its MT source and look up the classes it is made of. Nothing is built or saved yet.</p>
+<p class="learn-lede">You open a finished fuselage and explore it in every view LOOM has: you turn it, measure it, change it, read its MT source and look up the classes it is made of. Nothing is built or saved yet.</p>
 
 <div class="focus"><strong>Configuration focus</strong><ul>
   <li>The fuselage you open is a <strong>parameterized product</strong>: six numbers in its <code>configuration</code> block describe a whole family of fuselages.</li>
-  <li><strong>Configuring</strong> it means choosing values for those parameters within their allowed ranges. MT Studio writes your choice into the MT text, and every view follows.</li>
+  <li><strong>Configuring</strong> it means choosing values for those parameters within their allowed ranges. LOOM writes your choice into the MT text, and every view follows.</li>
   <li>The geometry is the result of the configuration. This series teaches you to build such configurable models yourself.</li>
 </ul></div>
 <div class="lead-box">
   <p><strong>Time:</strong> 30–45 minutes.</p>
-  <p><strong>You start from:</strong> MT Studio, running. Nothing to build yet: you explore a finished model.</p>
+  <p><strong>You start from:</strong> LOOM, running. Nothing to build yet: you explore a finished model.</p>
 </div>
-<p class="note">One idea to keep in mind for the whole series: <strong>the <code>.mt</code> file is the model</strong>. Every view in MT Studio is a view of that text, and every change you make in a view changes the text. Saving writes the text to disk.</p>
+<p class="note">One idea to keep in mind for the whole series: <strong>the <code>.mt</code> file is the model</strong>. Every view in LOOM is a view of that text, and every change you make in a view changes the text. Saving writes the text to disk.</p>
 
 <h3 class="sec">The tour</h3>
 <ol class="steps">
@@ -38,7 +38,7 @@
   <p>Drag with the left mouse button to turn the model, scroll to zoom, and press <b class="ui">Fit geometry in view</b> (the first button under the model) when you lose it. The cube in the corner shows the axes: <strong>X</strong> runs along the fuselage, <strong>Z</strong> is up.</p>
   <p>The <b class="ui">Browser</b> is the panel at the top left of the 3D view. Its sections (Document Settings, Parameters, Named Views, Origin, Reference, Bodies, Features) start closed each time a model opens: click <strong>Bodies</strong> to open it. (Clicking the word <b class="ui">Browser</b> in the panel's title folds the whole panel away, and clicking it again brings it back.) Under <strong>Bodies</strong> you see what the model delivers: <code>sections</code>, <code>solid</code> and <code>skin</code>. Point at <code>solid</code> and click its eye to hide it, and do the same for <code>skin</code>. You now see what the solid is made from: four round sections.</p>
   <p>Show <code>solid</code> and <code>skin</code> again.</p>
-  <p><span class="tag check">Check</span>The side panel opens on <b class="ui">Chat</b>; click the <b class="ui">Inspect</b> tab beside it. In <b class="ui">Inspect</b>, choose <code>solid</code> under <strong>Object</strong>. The solid lights up, and the panel shows where it comes from: the line of MT that makes it, with a button <strong>Open producing MT · line 62</strong>. Scroll to the bottom of the panel: <em>total volume 25.908976 m³</em>. The status bar says <em>closed solid</em>. This is how you read the result of any solid in MT Studio.</p>
+  <p><span class="tag check">Check</span>The side panel opens on <b class="ui">Chat</b>; click the <b class="ui">Inspect</b> tab beside it. In <b class="ui">Inspect</b>, choose <code>solid</code> under <strong>Object</strong>. The solid lights up, and the panel shows where it comes from: the line of MT that makes it, with a button <strong>Open producing MT · line 62</strong>. Scroll to the bottom of the panel: <em>total volume 25.908976 m³</em>. The status bar says <em>closed solid</em>. This is how you read the result of any solid in LOOM.</p>
   <p>Set <strong>Object</strong> back to <em>All geometry</em>.</p>
 </div></li>
 
@@ -46,7 +46,7 @@
   <h3><span class="tag look">Look</span>One change, every view</h3>
   <p>With <em>All geometry</em> chosen, <b class="ui">Inspect</b> lists the model's <strong>Dimensions</strong>: every parameter with its unit, its allowed range and its current value. Find <code>tailUpsweep</code> (how high the tail section sits), type <code>1.5</code> and press Enter.</p>
   <p>The tail moves up in 3D. The status bar now says <code>Modified</code>: the MT text in the editor no longer matches the saved file. The volume at the bottom of the panel has not changed (the tail moved, it did not grow), but the size in the status bar has.</p>
-  <p>Try a value outside the range, such as <code>9</code>: the range next to the field is <em>-5 … 5 m</em>, and MT Studio answers <em>tailUpsweep must be within its MT domain</em>. The model does not change.</p>
+  <p>Try a value outside the range, such as <code>9</code>: the range next to the field is <em>-5 … 5 m</em>, and LOOM answers <em>tailUpsweep must be within its MT domain</em>. The model does not change.</p>
 </div></li>
 
 <li id="source"><div>
@@ -83,7 +83,7 @@
 <li id="library"><div>
   <h3><span class="tag look">Look</span>The Standard Library</h3>
   <p>Open the <b class="ui">Model Library</b> (the books in the top bar) and type <code>Circle</code> in <strong>Search library</strong>. The tree shrinks to the matching classes.</p>
-  <p>Point at <code>CircleProfile</code> and click its <code>&lt;/&gt;</code> button (<em>View CircleProfile MT source</em>). Its MT source opens in a new tab: what it makes (a circular profile), which inputs it needs (a centre point, a plane, a radius) and the range the radius may have. <code>implementation Primitive</code> means MT Studio's geometry kernel does the work behind this short file. You will use this class in tutorial 1.</p>
+  <p>Point at <code>CircleProfile</code> and click its <code>&lt;/&gt;</code> button (<em>View CircleProfile MT source</em>). Its MT source opens in a new tab: what it makes (a circular profile), which inputs it needs (a centre point, a plane, a radius) and the range the radius may have. <code>implementation Primitive</code> means LOOM's geometry kernel does the work behind this short file. You will use this class in tutorial 1.</p>
   <p>Close that tab (the × on it), clear the search box and hide the library again.</p>
   <p>The ribbon reaches the same library in a second way. <button type="button" data-act="all-modules">Show All modules</button></p>
   <p>The <b class="ui">All modules</b> button, beside <b class="ui">Search commands</b> at the right end of the ribbon, slides a drawer in from the right edge with every module in the library: the groups (Points, Planes, Solids and so on) as small tabs, and a button for each module. Type in <strong>Filter modules</strong> (try <code>plate</code>) to search every group at once. Clicking a module closes the drawer and opens the same <em>Insert</em> panel as the ribbon's own buttons. Close the drawer with <kbd>Esc</kbd>, its <b class="ui">×</b>, or by clicking <b class="ui">All modules</b> again. Close it now.</p>

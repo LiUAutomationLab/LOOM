@@ -521,12 +521,12 @@ def start(port: int | None, host: str, background: bool, open_it: bool | None, r
         if not up:
             say(f"The Studio did not answer within 90 s. Run it in a window to see why ({how('start')}, without background); the log is {log}.")
             return 1
-        say(f'MT Studio is running in the background: {url}')
+        say(f'LOOM is running in the background: {url}')
         say(f"Stop it with:  {how('stop', port=port)}")
         if open_it:
             open_page(url)
         return 0
-    say(f'Starting MT Studio at {url}   (Ctrl+C stops it)')
+    say(f'Starting LOOM at {url}   (Ctrl+C stops it)')
     if open_it:
         threading.Thread(target=lambda: (wait_for_studio(port) and open_page(url)), daemon=True).start()
     try:

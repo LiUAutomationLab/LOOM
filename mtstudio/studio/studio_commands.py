@@ -2281,7 +2281,7 @@ def _measure(root: Path, relative: str, trial: str, entry: dict, shapes: bool = 
 def variant_source(root: Path, source: str, variant: dict) -> str:
     """The model's text as one variant makes it. {'configuration': name} is a configuration saved in the file, built as Apply makes it: its
     values, the features it suppresses, its materials and appearances. Otherwise {'values': {parameter: text}} sets those defaults only (a
-    swept value, or a configuration an older MT Studio kept in the browser). Raises ValueError for a name or value the model does not have."""
+    swept value, or a configuration an older LOOM kept in the browser). Raises ValueError for a name or value the model does not have."""
     name = variant.get('configuration')
     if name:
         from mtstudio.studio.studio_configurations import KEY, apply_configuration, configurations_of

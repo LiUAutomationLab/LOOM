@@ -1,4 +1,4 @@
-"""Plugins: a folder that adds ribbon buttons, MT library classes, commands and agent skills to MT Studio, without running any code of its own.
+"""Plugins: a folder that adds ribbon buttons, MT library classes, commands and agent skills to LOOM, without running any code of its own.
 
     plugins/<folder>/
         plugin.json          the manifest (below)

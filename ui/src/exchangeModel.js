@@ -8,7 +8,7 @@ export const IMPORT_ACCEPT = [...STEP_SUFFIXES, ...FILE_SUFFIXES].join(',');
 
 const suffix = name => (/(\.[^.\\/]+)$/.exec(String(name || '').toLowerCase()) || [])[1] || '';
 
-// 'step' (the assembly import: splits parts, keeps joints), 'file' (one project whose class reads it), or null (not a file MT Studio reads)
+// 'step' (the assembly import: splits parts, keeps joints), 'file' (one project whose class reads it), or null (not a file LOOM reads)
 export function importKind(name) {
   const end = suffix(name);
   return STEP_SUFFIXES.includes(end) ? 'step' : FILE_SUFFIXES.includes(end) ? 'file' : null;

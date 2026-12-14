@@ -34,7 +34,7 @@ BRANCH = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,40}(?:/[A-Za-z0-9][A-Za-z0-9._
 FIELD = '\x1f'
 WORKING = 'working'
 EMPTY = 'none'
-USER_NAME, USER_EMAIL = 'MT Studio user', 'mt-studio@localhost'
+USER_NAME, USER_EMAIL = 'LOOM user', 'mt-studio@localhost'
 
 
 # One git command sequence at a time per project. `git status` takes .git/index.lock for a moment, and a save's checkpoint that

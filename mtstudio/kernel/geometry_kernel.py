@@ -3023,7 +3023,7 @@ def op_import_step(raw):
     digest = hashlib.sha256(step_file(path).read_bytes()).hexdigest()[:16]   # an edited file must not reuse a cached solid
     unit = str(raw.get('unit') or 'file').strip().lower()
     if unit not in ('m', 'mm', 'file'):
-        raise ValueError('unit must be file (the file says its own unit: any CAD program, and MT Studio), mm or m (the file numbers are millimetres or metres whatever it says, for a file that says it wrongly)')
+        raise ValueError('unit must be file (the file says its own unit: any CAD program, and LOOM), mm or m (the file numbers are millimetres or metres whatever it says, for a file that says it wrongly)')
     bodies = str(raw.get('bodies') or 'one').strip().lower()
     if bodies not in ('one', 'all'):
         raise ValueError('bodies must be one (the file holds one solid) or all (keep every solid in the file, as a multi-body part)')

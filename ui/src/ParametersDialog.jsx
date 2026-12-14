@@ -24,7 +24,7 @@ export default function ParametersDialog({ path, parameters, tools, onClose, onE
   const [driving, setDriving] = useState({});
   const [seeThrough, setSeeThrough] = useState(false);   // Drag parts and Pick in view need the 3D view under the dialog: it docks to the side and lets clicks through
   const [ruleDraft, setRuleDraft] = useState(''), [previewing, setPreviewing] = useState(null), [lit, setLit] = useState(null);
-  // The configuration table and its rules are kept in the MT file (configuration.save); rows an older MT Studio kept in this browser are shown until
+  // The configuration table and its rules are kept in the MT file (configuration.save); rows an older LOOM kept in this browser are shown until
   // the next change writes them into the file.
   const legacy = useMemo(() => ({ rows: readConfigurations(path), rules: readRules(path) }), [path]);
   const table = useMemo(() => tableSource(tools.document, legacy.rows, legacy.rules), [tools.document, legacy]);
@@ -221,7 +221,7 @@ function CompareConfigurations({ configs, tools, busy, guarded }) {
   </section>;
 }
 
-// Where the table is kept: in the file (it travels with it), or still in this browser from an older MT Studio.
+// Where the table is kept: in the file (it travels with it), or still in this browser from an older LOOM.
 function StorageNote({ inFile, count }) {
   if (inFile) return <p className="dialog-hint">Kept in the MT file: saving the model saves them, and they travel with it.</p>;
   return count ? <p className="dialog-hint">These were kept in this browser only. The next change writes them into the MT file.</p> : null;

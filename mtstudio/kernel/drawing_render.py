@@ -154,7 +154,7 @@ def render_pdf(sheet):
         None,   # the content stream, written below
         '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
         '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
-        f'<< /Title {title} /Producer (MT Studio drawing sheet) >>',
+        f'<< /Title {title} /Producer (LOOM drawing sheet) >>',
     ]
     pdf = bytearray(b'%PDF-1.4\n%\xe2\xe3\xcf\xd3\n')
     offsets = []

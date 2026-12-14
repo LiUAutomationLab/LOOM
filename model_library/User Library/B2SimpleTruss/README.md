@@ -1,6 +1,6 @@
 # B2SimpleTruss
 
-Independent executable B2 benchmark. Open B2SimpleTruss.mt in MT Studio.
+Independent executable B2 benchmark. Open B2SimpleTruss.mt in LOOM.
 
 Current composition: high-level modelling report and Grasshopper blueprint. The root constructs a Standard Library LineAlongX and supplies it to Truss. Truss composes DivideLine, DispatchPattern, MovePoints, Interleave, three Polylines and SpheresAtPoints. Open Truss in Node → Modelling view; inspect a card to edit its actual binding or formula. Implementation details remain accessible in the shared MT definitions.
 

@@ -50,8 +50,8 @@ import MyFuselageWithFramesMapped from './checkpoints/project/MyFuselageWithFram
 import MyFuselageWithTwoFrames from './checkpoints/project/t5/MyFuselageWithFrame.mt?raw';   // MyFuselageWithFrame.mt as tutorial 5 leaves it
 
 export const SERIES = {
-  eyebrow: 'MT Studio · tutorials',
-  title: 'Learn MT Studio',
+  eyebrow: 'LOOM · tutorials',
+  title: 'Learn LOOM',
   lede: 'The fuselage course starts with a tour of a finished model and builds your own fuselage, from one round section to a full structure of frames and stringers, teaching the views, the files and the MT language. Each workshop makes one part with one set of tools: sketching, drilling, pipes, welding, sheet metal, moulding.',
 };
 
@@ -68,7 +68,7 @@ const WORKSHOPS = { t7: 'Sketch', t8: 'Sketch', t9: 'Drilling', t10: 'Pipes', t1
 const shelved = item => (WORKSHOPS[item.id] ? { ...item, shelf: 'workshop', topic: WORKSHOPS[item.id] } : { ...item, shelf: 'course' });
 
 export const TUTORIALS = [
-  page('t0', 0, 'A tour of MT Studio', 'Explore the finished SimpleFuselage: views, parameters, the library.', '30–45 min', tour),
+  page('t0', 0, 'A tour of LOOM', 'Explore the finished SimpleFuselage: views, parameters, the library.', '30–45 min', tour),
   page('t1', 1, 'Your first project', 'A project, an MT file and one round section; saving, errors, the node graph.', '60 min', firstProject),
   page('t2', 2, 'Sections from lists', 'Four sections from three lists in a loop, checked and configurable.', '60 min', sectionsFromLists),
   page('t3', 3, 'Skin and a solid', 'A lofted skin and one solid; what the 3D view shows and why.', '60 min', skinAndSolid),

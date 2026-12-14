@@ -164,7 +164,7 @@ export default function PackFilm({ film, time, paused, onToggle }) {
     <div className="pack-code" aria-hidden="true">
       {code.lines.slice(-8).map((line, index) => <div key={index} className={`pack-line${line.hot ? ' hot' : ''}`}><code>{line.text}{line.typing && <b className="film-cursor" />}</code></div>)}
     </div>
-    <div className="film-title" style={{ opacity: titleOpacity }}><b>{film?.title}</b><small>Designed in MT Studio</small></div>
+    <div className="film-title" style={{ opacity: titleOpacity }}><b>{film?.title}</b><small>Designed in LOOM</small></div>
     {time > PACK.boxFrom + 0.4 && time < PACK.end - 0.6 && <div className="pack-caption">
       {code.section && <span className="pack-section">{code.section}</span>}<span>{code.caption}</span>{code.file && <span className="pack-from">{code.file}</span>}
     </div>}

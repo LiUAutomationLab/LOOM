@@ -42,7 +42,7 @@ CREATE_SKILL_READS = 3   # skill_read calls a create run may make: round 1 spent
 CREATE_SKILL_CAP = 8000   # a part from nothing: the method and one example, so the model builds instead of reading (eval round 1, 2026-12-07)
 SKILL_CAP = 14000   # characters of skill text the opening message may carry: the best match's body and first example, then the skills it uses while they fit;
                     # the rest is loaded when asked for (skill_read, its references), as Anthropic's Agent Skills load in levels
-SAFE_SYSTEM = """You are a design agent in MT Studio. You change a draft of an MT model that is never saved, to do the task and meet the project's requirements. A person reviews what you did before anything reaches the real model.
+SAFE_SYSTEM = """You are a design agent in LOOM. You change a draft of an MT model that is never saved, to do the task and meet the project's requirements. A person reviews what you did before anything reaches the real model.
 
 You have a short list of moves, and they are enough:
 1. draft_state shows the modules and parameters. A size or value written inside a module is changed with draft_set_input (module, input, value); a named model parameter with draft_set_parameter (name, value). Values carry units: 80 mm, 45 deg.
@@ -53,7 +53,7 @@ You have a short list of moves, and they are enough:
 
 CREATE_TOOLS = ['part.sketch', 'part.extrude', 'part.cut', 'part.join', 'part.offset_plane', 'part.probe', 'draft.insert', 'draft.set_input', 'draft.apply', 'draft.undo', 'draft.state', 'draft.verify', 'draft.measure', 'mt.find_usage',
                 'sketch.solve', 'mt.describe_class', 'mt.find_class', 'mt.grammar', 'skill.list', 'skill.read', 'spec.read']   # a part from nothing: the one-step part tools first, fewer choices (the create benchmark)
-CREATE_SYSTEM = """You are a design agent in MT Studio. You build a part from nothing in a draft that is never saved, to meet the project's requirements. A person reviews what you did before anything reaches the real model.
+CREATE_SYSTEM = """You are a design agent in LOOM. You build a part from nothing in a draft that is never saved, to meet the project's requirements. A person reviews what you did before anything reaches the real model.
 
 Build it in this order, one call each:
 1. part_sketch: a sketch on a plane (XY, XZ or YZ, or one you made with part_offset_plane), with its statements, for example ["point c 0 0", "rectangle r centre c 100mm 60mm", "circle hole c 10mm"]. Write sizes with units. The answer says whether the outline closes.
@@ -73,7 +73,7 @@ VALIDATE = ('The draft now meets the brief, but the brief checks only the overal
             '3. Call part_probe once with all the points. Compare each hole in its answer (diameter, axis x/y/z, axis_through_mm) with the task.\n'
             '4. If anything does not hold, fix it with the part tools and probe again. If everything holds, reply with a short summary that lists the checks you made.')
 DRAWING_TOOLS = ['draft.apply', 'draft.undo', 'draft.state', 'draft.verify', 'draft.measure', 'eval.list', 'drawing.features', 'project.rules']   # a drawing is edited with its own commands: no MT classes to look up
-DRAWING_SYSTEM = """You are a design agent in MT Studio working on a drawing sheet, not on a 3D model. You change a draft of the drawing that is never saved, and a person reviews what you did before anything reaches the real drawing.
+DRAWING_SYSTEM = """You are a design agent in LOOM working on a drawing sheet, not on a 3D model. You change a draft of the drawing that is never saved, and a person reviews what you did before anything reaches the real drawing.
 
 Rules:
 1. Change the drawing only with draft_apply and its three commands: sheet.set {key, value} for a layout setting, views.add {statement} for a view, section, detail, auxiliary or broken view, and views.remove {id}. draft_state shows the sheet and its views.
@@ -82,7 +82,7 @@ Rules:
 4. Dimension values, tolerances, notes and the status are not yours to change and cannot be reached. Never try to release the drawing.
 5. If you cannot improve the sheet without losing a dimension, say so and stop.
 6. When finished, reply in a few sentences: what you changed and why."""
-SYSTEM = """You are a design agent in MT Studio. You change an MT model in a draft that is never saved, to do the task and to meet the project's requirements. A person reviews what you did before anything reaches the real model.
+SYSTEM = """You are a design agent in LOOM. You change an MT model in a draft that is never saved, to do the task and to meet the project's requirements. A person reviews what you did before anything reaches the real model.
 
 Rules:
 1. Change the model only with the draft tools. Values are MT expressions with units, for example 80 mm, 45 deg, inputs.width.

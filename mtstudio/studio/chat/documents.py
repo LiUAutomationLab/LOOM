@@ -1,4 +1,4 @@
-"""Document skills for the MT Studio chat (docs/architecture/MT_DOCUMENTS.md §9, §16).
+"""Document skills for the LOOM chat (docs/architecture/MT_DOCUMENTS.md §9, §16).
 
 The chat already reads the open model and the library. In the Documents workspace, and whenever a question is about a standard, a specification, a table or an email, it also
 reads the project's documents, through the same tools the helper bot and the agent runs use (harness/doc_tools.py), so there is one layer of document tools and one set of

@@ -61,7 +61,7 @@ test('without WebGL every helper still has a face: Oscar his own flat drawing, t
       assert.equal(await launcher.locator(id === 'oscar' ? '.emti' : `.e3-flat.e3-${id}`).count(), 1, `${id} has a flat drawing`);
       const box = await launcher.locator('svg').first().boundingBox();
       assert.ok(box && box.width > 20 && box.height > 20, `${id} is visible`);
-      assert.equal(await launcher.locator('[role="img"]').getAttribute('aria-label'), `${NAMES[index]}, one of the MT Studio helpers`);
+      assert.equal(await launcher.locator('[role="img"]').getAttribute('aria-label'), `${NAMES[index]}, one of the LOOM helpers`);
       if (process.env.SHOTS) await page.locator('.hb-people').screenshot({ path: `${process.env.SHOTS}/flat-${id}.png` }).catch(() => {});
     }
     // the little drawings in the picker are the flat ones too

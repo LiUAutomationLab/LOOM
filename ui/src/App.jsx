@@ -754,8 +754,8 @@ export default function App() {
     { id: 'learn', label: 'Tutorials', group: 'Learn', keywords: 'learn tutorial lesson fuselage course help', run: () => setLearnPage('home') },
     { id: 'learn-git', label: 'Keep your work on GitLab', group: 'Learn', keywords: 'git gitlab push commit repository save log out', run: () => setLearnPage('git') },
     { id: 'parameters', label: 'Parameters, sweep and configurations…', group: '3D view', keywords: 'parameter sweep configuration table dimensions', run: () => { setStartOpen(false); showThree(); window.setTimeout(() => window.dispatchEvent(new CustomEvent('mt-open-parameters')), 80); } },
-    { id: 'about', label: 'About MT Studio', group: 'Help', keywords: 'version build credits licence', run: () => setAboutTab('about') },
-    { id: 'research', label: 'Research behind MT Studio', group: 'Help', keywords: 'about product realisation PRO IEI Linköping dieless folding packaging papers digital twin computer vision optimisation agentic documentation lighting', run: () => setAboutTab('research') },
+    { id: 'about', label: 'About LOOM', group: 'Help', keywords: 'version build credits licence', run: () => setAboutTab('about') },
+    { id: 'research', label: 'Research behind LOOM', group: 'Help', keywords: 'about product realisation PRO IEI Linköping dieless folding packaging papers digital twin computer vision optimisation agentic documentation lighting', run: () => setAboutTab('research') },
     { id: 'contributing', label: 'Contributing', group: 'Help', keywords: 'contribute develop merge request tests report bug', run: () => setAboutTab('contributing') },
     { id: 'helper-toggle', label: settings['assistant.helpBot'] === false ? 'Show the helper bot' : 'Hide the helper bot', group: 'Help', keywords: 'helper bot assistant oscar aref mehdi hamideh mascot corner turn on off show hide toggle', run: () => runAction('setting:assistant.helpBot') },
     { id: 'preferences', label: 'Preferences…', group: 'Help', keywords: 'settings options configure', run: () => setPrefs({}) },
@@ -794,7 +794,7 @@ export default function App() {
         <DocumentTabs tabs={openTabs} active={startOpen ? '' : sourcePath} dirty={dirtyPaths} preview={previewPath} onKeep={keepTab} onSelect={path => { setSourcePath(path); setStartOpen(false); }} onClose={closeTab} onNew={() => setStartOpen(true)} />
     </div>
     <header className="topbar">
-      <div className="brand" title="MT Studio" aria-label="MT Studio"><Logo size={22} /><span className="brand-name"><b className="brand-mt">MT</b> Studio</span></div>
+      <div className="brand" title="LOOM" aria-label="LOOM"><Logo size={22} /><span className="brand-name"><b className="brand-mt">MT</b> Studio</span></div>
       <span className="topbar-sep" aria-hidden="true" />
       <div className="new-menu-wrap file-menu-wrap"><button className="file-menu-button" aria-haspopup="menu" aria-expanded={newMenu} onClick={() => setNewMenu(value => !value)}>File</button>
         {newMenu && <div className="new-menu file-menu" role="menu">
@@ -817,7 +817,7 @@ export default function App() {
           <button role="menuitem" onClick={() => { setNewMenu(false); setShortcutsOpen(true); }}><Keyboard size={15} />Keyboard shortcuts<kbd>?</kbd></button>
           <hr />
           <button role="menuitem" onClick={() => { setNewMenu(false); setAboutTab('contributing'); }}><GitPullRequest size={15} />Contributing</button>
-          <button role="menuitem" onClick={() => { setNewMenu(false); setAboutTab('about'); }}><Info size={15} />About MT Studio</button></div>}</div>
+          <button role="menuitem" onClick={() => { setNewMenu(false); setAboutTab('about'); }}><Info size={15} />About LOOM</button></div>}</div>
       <div className="icon-group">
       <button className={`icon-button start-home ${startOpen ? 'active' : ''}`} title={startOpen ? 'Back to the model' : 'Start'} aria-label="Start" aria-pressed={startOpen} onClick={() => setStartOpen(value => !value)}><Home size={17} /></button>
       <button className={`icon-button library-toggle ${!collapsed ? 'active' : ''}`} title={collapsed ? 'Show Model Library' : 'Hide Model Library'} aria-label="Model Library" aria-pressed={!collapsed} onClick={toggleLibrary}><Library size={17} /></button>

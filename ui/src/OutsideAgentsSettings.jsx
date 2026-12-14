@@ -3,12 +3,12 @@ import { Check, Copy, Info, Loader2 } from 'lucide-react';
 import { api } from './model.js';
 import DialogCard from './DialogCard.jsx';
 
-// Preferences > Extend > Outside agents: whether agents outside MT Studio (Claude Code, Claude Desktop, other MCP clients on this computer) may
+// Preferences > Extend > Outside agents: whether agents outside LOOM (Claude Code, Claude Desktop, other MCP clients on this computer) may
 // reach this Studio over MCP, and how far. The choice is kept by the server beside the library (output/mcp/settings.json, outside_agent.py) and
 // read again on every request, so it takes effect at once: it is saved when changed, not with the dialog's OK. Only this window can change it.
 const LEVELS = [['off', 'Off'], ['read', 'Look only'], ['propose', 'Propose changes']];
 const EXPLAIN = {
-  off: 'Off: no outside agent can connect. MT Studio answers every request with a refusal.',
+  off: 'Off: no outside agent can connect. LOOM answers every request with a refusal.',
   read: 'Look only: an agent may list the projects, read models, the library and the feature registry, build and take pictures. It cannot hand anything in.',
   propose: 'Propose changes: an agent may open a draft, change it with the Studio\'s commands and hand it in. Nothing is saved until you press Apply in Agents > Proposals. Signing, publishing and web access are never offered.',
 };

@@ -233,7 +233,7 @@ def _where(context, query, limit):
 
 def _feature(context, query, kind, limit):
     from mtstudio.studio import feature_registry
-    kinds = None if kind in {'', 'any'} else (('gap', 'todo') if kind == 'open' else (kind,))   # parity: SolidCraft's commands and how MT Studio answers each
+    kinds = None if kind in {'', 'any'} else (('gap', 'todo') if kind == 'open' else (kind,))   # parity: SolidCraft's commands and how LOOM answers each
     rows = feature_registry.search(query, kinds=kinds, limit=limit)
     return result({'query': query, 'matches': rows, 'note': '' if rows else 'Nothing in the feature registry matches. Try other words, or kind any.'},
                   [source('feature', row['id'], row['name']) for row in rows])
@@ -260,9 +260,9 @@ def register_tools():
                   (Param('query', 'string', 'A command name, a class name, or what it does'), Param('limit', 'integer', 'How many locations', False, default=3)), _where,
                   returns='{locations: [{workspace, tab, panel, label, class, key, button}]}'))
 
-    register(Tool('app.feature', 'Find a feature', 'Look a feature of MT Studio up in the feature registry: a ribbon button, a setting, a key or gesture, a command, an agent tool, a library class, or what is still open (kind open). Gives where to find it, its keys and how far it is built. Use this for "does MT Studio have X", "how do I do X with the keyboard" and "what is missing".',
+    register(Tool('app.feature', 'Find a feature', 'Look a feature of LOOM up in the feature registry: a ribbon button, a setting, a key or gesture, a command, an agent tool, a library class, or what is still open (kind open). Gives where to find it, its keys and how far it is built. Use this for "does LOOM have X", "how do I do X with the keyboard" and "what is missing".',
                   (Param('query', 'string', 'What the feature does or is called, in a few words'),
-                   Param('kind', 'string', 'any, ribbon, setting, behaviour, command, tool, class, open (the plans), or parity (a SolidCraft command and how MT Studio does it)', False, enum=('any', 'ribbon', 'setting', 'behaviour', 'command', 'tool', 'class', 'open', 'parity'), default='any'),
+                   Param('kind', 'string', 'any, ribbon, setting, behaviour, command, tool, class, open (the plans), or parity (a SolidCraft command and how LOOM does it)', False, enum=('any', 'ribbon', 'setting', 'behaviour', 'command', 'tool', 'class', 'open', 'parity'), default='any'),
                    Param('limit', 'integer', 'How many matches', False, default=5)), _feature,
                   returns='{matches: [{id, kind, name, where, keys, status, summary}]}'))
 

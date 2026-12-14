@@ -146,7 +146,7 @@ export default function HeroFilm({ film, time, paused, onToggle }) {
     <Panel side="left" lines={code.left} />
     <Panel side="right" lines={code.right} />
     <div className="film-title" style={{ opacity: titleOpacity }}>
-      <b>{intro ? film?.title : 'Every line, a part.'}</b><small>{intro ? 'Designed in MT Studio' : 'Written as text. Built as a solid.'}</small>
+      <b>{intro ? film?.title : 'Every line, a part.'}</b><small>{intro ? 'Designed in LOOM' : 'Written as text. Built as a solid.'}</small>
     </div>
     <span className="film-label">{active >= 0 && time < FILM.end - 0.8 ? steps[active]?.label : ''}</span>
   </div>;
