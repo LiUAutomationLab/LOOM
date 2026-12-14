@@ -1,0 +1,18 @@
+{
+  "skill": "solid-fillet-edges",
+  "tasks": [
+    {
+      "id": "block-rounded-top",
+      "prompt": "A 60 x 40 x 20 mm block with the four edges round its top face rounded to 4 mm.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          47361.0,
+          1.0
+        ]
+      },
+      "why": "48000 - (1 - pi/4)*16 * (2*52 + 2*32) for the straight runs - the four corner blends (about 61) = 47361 mm3, within 1 %"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+knowledge Geometry.Operations.FilletLaw {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose edges are rounded";
+  input radii "radii spread from edge start to end: two make a taper, more a swell or waist";
+  input shape "blend cross-section: rational is a true circular arc";
+  input selector "which edges: a comma-separated union such as all, straight, circular, holes or top";
+  input at "points near the edges to treat; only the edge nearest each point is used";
+  input positions "where along each edge each radius holds, 0 at start to 1 at end";
+  aliases { "radius law"; "law fillet"; "fillet swell"; }
+  works "the radius follows the radii list from start to end of each edge";
+  returns "changed";
+  shows { kind modify; why "a finishing feature: it removes a little volume but is not a cut"; }
+}

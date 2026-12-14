@@ -1,0 +1,20 @@
+knowledge Geometry.Hardware.ThreadOnFace {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid with the round face";
+  input at "a point on the cylinder face to thread";
+  input size "auto takes the standard size that fits the face, or name one such as M10";
+  input pitch "thread pitch: coarse, fine or a pitch in mm";
+  input form "thread form: standard, trapezoidal, acme or buttress";
+  input starts "number of thread starts; above 1 makes a multi-start thread";
+  input length "thread length; 0 threads the whole face from its end";
+  input offset "how far in from the face end the thread starts";
+  input reverse "starts the thread from the other end";
+  input hand "thread hand: right, left or both";
+  input detail "cosmetic records the thread only; modeled cuts the real helix";
+  input upToAt "a pick on a flat face; the thread runs until it reaches that face";
+  input easeOut "length over which the last turns of a modeled thread fade out";
+  aliases { "thread on face"; "cosmetic thread"; "add thread"; "thread a shaft"; }
+  works "puts a thread on the round face picked at: external on a shaft, internal in a bore";
+  returns "changed";
+  shows { kind cut; why "removes material (no volume effect is stated or measured)"; }
+}

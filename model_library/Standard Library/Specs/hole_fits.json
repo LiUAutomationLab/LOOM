@@ -1,0 +1,127 @@
+{
+ "normal": {
+  "kind": "clearance",
+  "note": "Clearance hole, medium series (ISO 273): the hole wizard table."
+ },
+ "close": {
+  "kind": "clearance",
+  "note": "Clearance hole, close series (ISO 273)."
+ },
+ "H7": {
+  "kind": "reamed",
+  "grade": "IT7",
+  "note": "Reamed hole H7: the hole is the nominal size to nominal + IT7 (ISO 286-1). Modeled at the middle of the band.",
+  "bands": {
+   "3": [
+    10,
+    0.1
+   ],
+   "6": [
+    12,
+    0.2
+   ],
+   "10": [
+    15,
+    0.3
+   ],
+   "18": [
+    18,
+    0.4
+   ],
+   "30": [
+    21,
+    0.5
+   ],
+   "50": [
+    25,
+    0.8
+   ],
+   "80": [
+    30,
+    1.0
+   ],
+   "120": [
+    35,
+    1.5
+   ]
+  }
+ },
+ "H8": {
+  "kind": "reamed",
+  "grade": "IT8",
+  "note": "Reamed hole H8 (ISO 286-1), modeled at the middle of the band.",
+  "bands": {
+   "3": [
+    14,
+    0.1
+   ],
+   "6": [
+    18,
+    0.2
+   ],
+   "10": [
+    22,
+    0.3
+   ],
+   "18": [
+    27,
+    0.4
+   ],
+   "30": [
+    33,
+    0.5
+   ],
+   "50": [
+    39,
+    0.8
+   ],
+   "80": [
+    46,
+    1.0
+   ],
+   "120": [
+    54,
+    1.5
+   ]
+  }
+ },
+ "H9": {
+  "kind": "reamed",
+  "grade": "IT9",
+  "note": "Reamed hole H9 (ISO 286-1), modeled at the middle of the band.",
+  "bands": {
+   "3": [
+    25,
+    0.1
+   ],
+   "6": [
+    30,
+    0.2
+   ],
+   "10": [
+    36,
+    0.3
+   ],
+   "18": [
+    43,
+    0.4
+   ],
+   "30": [
+    52,
+    0.5
+   ],
+   "50": [
+    62,
+    0.8
+   ],
+   "80": [
+    74,
+    1.0
+   ],
+   "120": [
+    87,
+    1.5
+   ]
+  }
+ }
+}

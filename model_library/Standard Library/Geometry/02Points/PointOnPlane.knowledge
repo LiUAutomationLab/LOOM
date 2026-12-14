@@ -1,0 +1,9 @@
+knowledge Geometry.Points.PointOnPlane {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input plane "the plane the point lies on";
+  input point "a point dropped square onto the plane; the plane origin if left out";
+  input u "how far to slide along the plane's u axis";
+  input v "how far to slide along the plane's v axis";
+  aliases { "point on plane"; "project point to plane"; }
+  works "drops a point square onto a plane, then slides it u and v along the plane sketch axes";
+}

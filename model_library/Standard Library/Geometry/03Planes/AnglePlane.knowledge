@@ -1,0 +1,11 @@
+knowledge Geometry.Planes.AnglePlane {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input plane "the plane to tilt from";
+  input axis "which sketch axis of that plane the tilt is about: U, V, or a hinge line";
+  input angle "how far to tilt, by the right-hand rule about the axis";
+  input hinge "the line the plane turns about when axis is hinge";
+  input pivot "a point the tilted plane passes through";
+  needs "axis=hinge: hinge";
+  aliases { "angled plane"; "plane at angle"; "tilted plane"; "inclined plane"; }
+  works "turns a plane about its own U or V axis, or about a given hinge line, by the angle";
+}

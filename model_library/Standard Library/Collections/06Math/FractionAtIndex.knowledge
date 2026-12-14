@@ -1,0 +1,7 @@
+knowledge Collections.Math.FractionAtIndex {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input item "the integer numerator, such as an index";
+  input context "the shared integer it is divided by";
+  aliases { "fraction of index"; "index over count"; }
+  works "divides one integer item by the shared integer context, for use inside a Map";
+}

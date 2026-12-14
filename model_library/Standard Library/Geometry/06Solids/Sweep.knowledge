@@ -1,0 +1,24 @@
+knowledge Geometry.Solids.Sweep {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input endScale "size of the section at the end relative to the start; 1 keeps it";
+  input endTwist "angle the section turns steadily over the whole path";
+  input fit "rails fit: scale grows the section evenly, stretch only across the rails";
+  input guide "a list of one curve beside the path that sets which way the section faces";
+  input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
+  input orientation "follow turns the profile with the path; parallel keeps its direction";
+  input path "the open path the profile is swept along";
+  input pathAt "picks on edges of pathSolid that give the path, chained end to end";
+  input pathSolid "the solid whose edges are picked to give the path";
+  input profile "the closed profile that is swept";
+  input rails "one or two curves beside the path that size and turn the section";
+  input targets "the bodies the result is fused with, cut from or intersected with, picked in 3D";
+  input twist "angle the section spins about the path at its start";
+  input wall "above zero makes a hollow section, the outline offset inward";
+  input mergeTangent "merge the swept faces that meet smoothly on one surface into one (Merge tangent faces)";
+  input startTangency "path tangent turns the profile square to the path at its start; none keeps the plane it is drawn in";
+  input endTangency "path tangent ends the sweep square to the path; none leaves the end in the section's plane";
+  needs "pathAt: pathSolid";
+  aliases { "sweep"; "sweep along path"; "sweep profile"; "swept boss"; }
+  works "moves the profile to the path start, square to it, and carries it along the open path";
+  notFor "a round pipe on a polyline: use PipeAlongCurve";
+}

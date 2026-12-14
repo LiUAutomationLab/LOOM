@@ -1,0 +1,15 @@
+knowledge Geometry.Operations.ChamferEdgesAngle {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid to chamfer";
+  input distance "chamfer distance along the first face at the edge";
+  input angle "angle the bevel makes with that face; 45 is symmetric";
+  input selector "which edges to chamfer, such as all, straight, circular or holes";
+  input at "points near the edges to chamfer";
+  input except "points on edges to leave out when all or a selector is used";
+  input flip "measures the distance and angle from the other face of each edge";
+  aliases { "angle chamfer"; "chamfer distance angle"; "bevel at an angle"; }
+  works "a distance along the first face and an angle to that face";
+  notFor "an equal 45 degree chamfer: use ChamferEdges";
+  returns "changed";
+  shows { kind modify; why "a finishing feature: it removes a little volume but is not a cut"; }
+}

@@ -1,0 +1,7 @@
+knowledge Collections.Math.SinusoidalFactor {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input fraction "the position along the cycle, as a fraction, that the sine acts on";
+  input variation "the strength of the sinusoidal variation added to the factor";
+  aliases { "sine wave factor"; "sinusoidal variation"; }
+  works "gives 1 plus variation times the sine of the fraction over one full cycle";
+}

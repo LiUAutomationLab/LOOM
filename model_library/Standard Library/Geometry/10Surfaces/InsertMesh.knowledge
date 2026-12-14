@@ -1,0 +1,11 @@
+knowledge Geometry.Surfaces.InsertMesh {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input creaseAngle "edges bending more than this are shaded sharp; 0 shades smooth everywhere";
+  input origin "file keeps position; centre moves the box middle to the origin, base its bottom middle";
+  input path "the mesh file inside the model library (STL, OBJ, glTF, GLB, PLY or 3MF)";
+  input unit "what the numbers in the file are";
+  input upAxis "Y turns a Y-up file so its up becomes Z";
+  aliases { "insert mesh"; "import stl"; "mesh file"; "import obj"; }
+  works "shows a mesh file from the model library as triangles";
+  returns "new";
+}

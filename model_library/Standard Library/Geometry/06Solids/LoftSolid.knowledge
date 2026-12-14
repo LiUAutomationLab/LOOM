@@ -1,0 +1,7 @@
+knowledge Geometry.Solids.LoftSolid {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input profiles "the circle profiles the loft passes through, in order, 2 to 64";
+  aliases { "loft circles"; "loft round sections"; "bottle loft"; "tapered tube loft"; }
+  works "through circle profiles in the order given, straight sides between sections and flat caps";
+  notFor "non-round outlines: use LoftSketches";
+}

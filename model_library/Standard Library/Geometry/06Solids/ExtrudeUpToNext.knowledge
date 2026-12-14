@@ -1,0 +1,13 @@
+knowledge Geometry.Solids.ExtrudeUpToNext {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input plane "the plane the profile lies on; it grows along the normal";
+  input profile "the closed profile that is extruded";
+  input reverse "true grows it the other way along the normal";
+  input solid "the solid whose next face ends the extrusion and which it joins";
+  input operation "join fuses it with the solid, new keeps it separate, cut or intersect act on the targets";
+  input targets "the bodies a cut or intersect acts on (a join also fuses them)";
+  input offset "how far past the face met the extrusion ends; negative stops short";
+  aliases { "up to next"; "extrude to next"; "boss up to next"; }
+  works "along the profile plane normal until the next face of the solid, joined to it";
+  returns "changed";
+}

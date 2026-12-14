@@ -1,0 +1,14 @@
+knowledge Geometry.Joints.ContactSet {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "optional, the older form: a part that joins the set; comes out unchanged";
+  input solids "the parts that may not pass through each other, clicked or picked in the Browser";
+  input enabled "true checks the set on every build; false keeps it but checks nothing";
+  input clearance "parts closer than this count as touching";
+  aliases { "contact set"; "collision detection"; "interference check"; }
+  works "checks on every build that the listed parts do not overlap, and passes solid through unchanged";
+  returns "changed";
+  effects "volume same, bodies same";
+  input name "the name of the contact set";
+  leaves "not a mate: parts that may not pass through each other while joints move";
+  frames "the parts";
+}

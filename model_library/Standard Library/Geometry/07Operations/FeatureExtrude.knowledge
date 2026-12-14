@@ -1,0 +1,17 @@
+knowledge Geometry.Operations.FeatureExtrude {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid the prism is added to or cut from";
+  input profile "the closed outline that is extruded";
+  input plane "the plane the profile lies in; the prism runs along its normal";
+  input operation "add grows the solid; cut removes from it";
+  input extent "face stops at the face at; through goes through everything; distance goes that far";
+  input target "the solid that holds the stop face when it is not solid";
+  input at "a point on the face the prism stops at";
+  input distance "how far the prism goes when extent is distance";
+  input draft "angle the sides lean inward";
+  input reverse "turns the prism the other way along the normal";
+  aliases { "feature extrude"; "extrude up to face"; "drafted extrude"; }
+  works "adds or cuts a straight prism along the plane normal, to a distance or up to a face";
+  notFor "a curved path: use FeatureSweep";
+  returns "changed";
+}

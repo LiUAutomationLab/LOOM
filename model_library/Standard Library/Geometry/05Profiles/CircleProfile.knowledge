@@ -1,0 +1,8 @@
+knowledge Geometry.Profiles.CircleProfile {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input radius "the radius of the circle";
+  input centerPoint "the point at the centre of the circle";
+  input plane "the plane the circle lies on";
+  aliases { "circle profile"; "circular profile"; "circle on plane"; }
+  works "makes a closed circle of a radius centred at a point on a plane";
+}

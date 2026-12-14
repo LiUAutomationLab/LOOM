@@ -1,11 +1,8 @@
 MT OffsetTriangles {
   descriptor { usage Template; }
-  naturalLanguage { summary "Construct a native triangular face between each paired point and a vertically offset copy of the second. Address rows are retained as iteration provenance."; }
+  naturalLanguage { summary "Construct a native triangular face between each paired point and a vertically offset copy of the second. Address rows are retained as iteration provenance."; useWhen "Use it to build triangular panels between paired points and their vertical offsets, such as for a faceted surface."; }
   methodSignature {
-    input List<Point> first source configuration.first;
-    input List<Point> second source configuration.second;
-    input List<List<Integer>> addresses source configuration.addresses;
-    input Length offset source configuration.offset;
+    values configuration;
     output List<Surface> panels source algorithm.panels;
   }
   configuration {

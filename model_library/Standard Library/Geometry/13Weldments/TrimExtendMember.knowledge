@@ -1,0 +1,9 @@
+knowledge Geometry.Weldments.TrimExtendMember {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input end "which end of the member moves: start, end or nearest the plane";
+  input member "the structural member whose end is trimmed or extended";
+  input plane "the plane the member end is taken to";
+  aliases { "trim extend member"; "trim member to plane"; "extend member"; }
+  works "cuts back or runs on a member end to a plane, square or at the plane angle";
+  returns "changed";
+}

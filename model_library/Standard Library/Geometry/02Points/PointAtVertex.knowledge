@@ -1,0 +1,7 @@
+knowledge Geometry.Points.PointAtVertex {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose corner is named";
+  input at "a point picked near the corner";
+  aliases { "vertex point"; "corner point"; "point at corner"; }
+  works "snaps to the solid corner nearest the pick and follows it when the part changes";
+}

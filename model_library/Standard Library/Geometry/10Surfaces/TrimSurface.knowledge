@@ -1,0 +1,15 @@
+knowledge Geometry.Surfaces.TrimSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input curves "curves used as the tool, pushed along the plane or surface normal";
+  input extendTool "how far the tool's edges are grown first when it falls short";
+  input keep "point picking the piece to keep, nearest it";
+  input more "further points whose nearby pieces are also kept";
+  input mutual "also trims the tool by the surface and sews the kept sides into one shell";
+  input plane "a plane used as the tool";
+  input surface "the surface that is cut";
+  input tool "the surface that cuts; leave unset when using a plane or curves";
+  input toolKeep "point picking the tool piece kept when mutual is on";
+  aliases { "trim surface"; "surface trim"; "split surface"; }
+  works "cuts a surface where the tool crosses it and keeps the piece nearest the keep point";
+  returns "new";
+}

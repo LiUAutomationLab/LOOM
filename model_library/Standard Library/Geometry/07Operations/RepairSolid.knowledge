@@ -1,0 +1,8 @@
+knowledge Geometry.Operations.RepairSolid {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the invalid solid to repair";
+  input tolerance "the largest gap that may be closed";
+  aliases { "repair solid"; "heal"; "fix import"; }
+  works "closes small gaps, fixes orientation and tolerances of an invalid solid";
+  returns "changed";
+}

@@ -1,0 +1,13 @@
+knowledge Geometry.Operations.AssignMaterial {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that gets the material";
+  input material "name of the engineering material, such as Steel or Aluminium 6061";
+  input density "density in kg/m3 for this part only; 0 keeps the material's own";
+  input colour "colour as #rrggbb or a name for this part only; empty keeps the material's";
+  input opacity "1 is solid, toward 0 is see-through";
+  input finish "how the surface looks in the photo-real render: a paint, chrome, brushed or anodised metal, or a wood, marble or granite texture; empty works it out from the material";
+  aliases { "assign material"; "set material"; "material density"; "steel part"; }
+  notFor "a list of solids: use AssignMaterialItem";
+  returns "changed";
+  effects "volume same, bodies same";
+}

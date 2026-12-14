@@ -4,10 +4,7 @@ MT B2SimpleTruss {
   }
   naturalLanguage { summary "Independent B2 benchmark: explicit baseline and reusable truss; eight runs means sixteen subdivisions and seventeen joints."; }
   methodSignature {
-    input Integer runCount source configuration.runCount;
-    input Length length source configuration.length;
-    input Length height source configuration.height;
-    input Length jointRadius source configuration.jointRadius;
+    values configuration;
     output List<Curve> beams source algorithm.truss.beams;
     output List<Solid> joints source algorithm.truss.joints;
     output List<Point> jointCenters source algorithm.truss.jointCenters;
@@ -24,10 +21,10 @@ MT B2SimpleTruss {
     module Geometry.Curves.LineAlongX baseline;
     module B2SimpleTruss.library.Truss truss;
 
-    baseline.length = configuration.length;
+    baseline.length = inputs.length;
     truss.baseline = algorithm.baseline.line;
-    truss.runCount = configuration.runCount;
-    truss.height = configuration.height;
-    truss.jointRadius = configuration.jointRadius;
+    truss.runCount = inputs.runCount;
+    truss.height = inputs.height;
+    truss.jointRadius = inputs.jointRadius;
   }
 }

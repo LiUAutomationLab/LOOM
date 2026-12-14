@@ -1,0 +1,8 @@
+knowledge Geometry.Planes.PlaneThroughEdges {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose two straight edges the plane passes through";
+  input at "two points, one on each edge, away from the corners";
+  input lines "two lines to put the plane through instead of edges";
+  aliases { "plane through edges"; "plane through two lines"; }
+  works "makes the plane through two straight edges or lines that lie in one plane; skew ones are refused";
+}

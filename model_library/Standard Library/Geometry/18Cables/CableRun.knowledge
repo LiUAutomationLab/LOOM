@@ -1,0 +1,16 @@
+knowledge Geometry.Cables.CableRun {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input route "the curve or polyline the cable is laid along";
+  input radius "the bend radius used; 0 means the cable type's minimum";
+  input cableType "the cable type name from the cable pack, setting diameter, colour, mass and bend radius";
+  input motion "static for a fixed cable, dynamic for one that moves with a joint";
+  input outsideDiameter "the cable's outside diameter; 0 uses the diameter of the cable type";
+  input slack "extra cable length for strain relief and movement";
+  input label "the wire's signal name";
+  input color "colour that overrides the cable type's colour";
+  input material "the material given to the cable solid";
+  aliases { "cable run"; "cable along route"; "wire along path"; "cable"; }
+  works "a round cable on a fixed route or polyline, sized by its cable type";
+  notFor "smooth curve between ports: use SplineCable";
+  input colour "display colour of the part; empty uses the default";
+}

@@ -1,0 +1,12 @@
+knowledge Geometry.Surfaces.ExtendSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input extendNeighbours "also extends the neighbouring faces";
+  input length "how far each edge is grown";
+  input mode "natural continues the curvature; tangent runs straight on along the edge direction";
+  input near "points picking the edges to extend; none extends every edge";
+  input surface "the surface to grow past its edge";
+  input upTo "a plane each extension runs out to; length is then not used";
+  aliases { "extend surface"; "lengthen surface"; "grow surface"; }
+  works "grows a surface past the edge nearest each point by a length, continuing its shape";
+  returns "new";
+}

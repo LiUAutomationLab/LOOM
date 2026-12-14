@@ -1,0 +1,17 @@
+knowledge Geometry.Joints.MateFaces {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part that moves";
+  input fromPoint "a point on the part's face; the nearest face is used";
+  input parent "the solid the part is mated to";
+  input toPoint "a point on the parent's face; the nearest face is used";
+  input kind "mate puts faces against each other; align makes them flush";
+  input offset "gap between the faces for mate, or how far the part's face stands out for align";
+  input angle "spin of the part about the face normal through the picked point";
+  aliases { "mate faces"; "face to face"; "flush faces"; }
+  works "moves the part so a picked flat face lies against (mate) or flush with (align) a picked face of the parent";
+  returns "new";
+  effects "volume same, bodies same";
+  leaves "a turn about the face normal and a slide in the face, unless angle and the picked points fix them";
+  frames "picks: a point on a flat face of the part and of the parent";
+  notFor "round faces: use Constrain concentric";
+}

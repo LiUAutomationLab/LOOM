@@ -127,3 +127,41 @@ test('a native solid can be selected independently from its axis and skeleton',(
   assert(info.wall.hoverObjectIds.includes('wall.solid'));
   assert(info.wall.hoverObjectIds.includes('wall.axis'));
 });
+
+test('items one project-class instance makes hover together; standard operations and one-part classes hover alone', () => {
+  const mesh = (index, chain) => ({ id: `out.screen[${index}]`, label: `screen ${index}`,
+    provenance: { generated_index: index, producer_method_instance_id: 'make_output', output_port: 'screen' },
+    mt_call_chain: [...chain, { instance_path: 'make_output', source_path: 'User Library/Phone/Phone.mt' }] });
+  const own = { instance_path: 'make_output.screenFace', source_path: 'User Library/Phone/library/ScreenFace.mt' };
+  const slab = { instance_path: 'make_output.coverGlass', source_path: 'User Library/Phone/library/Slab.mt' };
+  const std = { instance_path: 'make_output.cut', source_path: 'Standard Library/Geometry/08Boolean/BooleanDifference.mt' };
+  const geometry = { wireframe: { meshes: [mesh(0, [{ instance_path: 'x' }, own]), mesh(1, [own]), mesh(2, [slab]), mesh(3, [std]), mesh(4, [std])] } };
+  const info = geometrySelection(geometry, { objects: [], methods: [] }, {});
+  assert.deepEqual(info['out.screen[0]'].hoverObjectIds, ['out.screen[0]', 'out.screen[1]']);
+  assert.deepEqual(info['out.screen[1]'].hoverObjectIds, ['out.screen[0]', 'out.screen[1]']);
+  assert.deepEqual(info['out.screen[2]'].hoverObjectIds, ['out.screen[2]']);
+  assert.deepEqual(info['out.screen[3]'].hoverObjectIds, ['out.screen[3]']);
+});
+
+// P1: the 3D view takes its model from the /edit reply and no longer asks /evaluate for the same text, so the /edit reply carries the
+// parameter origins (studio_library_workspace._parameter_origins). Through the delta they come beside the records ('extra'); a pick's
+// 'driven by' rows (configurationDependencies) and its record row (parameterOrigin) must read them from the model the view shows.
+test('a body picked after an edit still names the parameters that drive it and its record row', async () => {
+  const { hydrateWorkspace, createDelta, heldReplies } = await import('./src/workspaceTransport.js');
+  const { acceptedSourcePreview } = await import('./src/previewOutputs.js');
+  const provenance = row => ({ generated_index: row, producer_method_instance_id: 'map', output_port: 'profiles', element_type: 'Solid' });
+  const solid = (id, row) => ({ id, vertices: [[0, 0, 0]], triangles: [[0, 0, 0]], provenance: provenance(row) });
+  const delta = createDelta(), source = 'MT text after the edit';
+  const reply = (gen, meshes, extra) => ({ mt_transport: 'shared-workspace-v1', refs: [[['geometry', 'wireframe'], ['wireframe']]],
+    value: { entry: { source_path: 'M.mt' }, source, recipe: { objects: [], methods: [] }, wireframe: { meshes }, geometry: { parameters: [] } },
+    delta: { gen, lists: [{ path: ['wireframe', 'meshes'], fps: ['f0', 'f1'], ...(extra ? { extra } : {}) }] } });
+  hydrateWorkspace(reply(1, [solid('out.profiles[0]', 0), solid('out.profiles[1]', 1)]), delta, heldReplies(delta));     // the model before
+  const origins = { 1: { configuration_dependencies: ['stations', 'radius'], parameter_origin: { parameter: 'stations', row: 1 } } };
+  const edit = hydrateWorkspace(reply(2, [null, null], origins), delta, heldReplies(delta));                           // the /edit reply: both solids held
+  const shown = acceptedSourcePreview({ workspace: edit, sourcePath: 'M.mt', source, geometry: edit.geometry, recipe: edit.recipe });
+  assert.ok(shown, 'the view takes the /edit reply as its model');
+  const info = geometrySelection({ ...edit.geometry, wireframe: shown.wireframe }, edit.recipe, {});
+  assert.deepEqual(info['out.profiles[1]'].configurationDependencies, ['stations', 'radius']);
+  assert.deepEqual(info['out.profiles[1]'].parameterOrigin, { parameter: 'stations', row: 1 });
+  assert.equal(info['out.profiles[0]'].parameterOrigin, undefined);
+});

@@ -1,0 +1,13 @@
+knowledge Geometry.SheetMetal.Hopper {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input at "the centre of the bottom rectangle";
+  input bottomLength "the length of the bottom opening";
+  input bottomWidth "the width of the bottom opening";
+  input topLength "the length of the top opening";
+  input topWidth "the width of the top opening";
+  input height "the height from bottom to top, measured outside";
+  input thickness "the sheet thickness";
+  input kFactor "where the neutral line lies, as a fraction of the thickness from the inside";
+  aliases { "hopper"; "rectangular transition"; "duct transition"; }
+  works "a transition from the bottom rectangle at the point to the top rectangle height above it";
+}

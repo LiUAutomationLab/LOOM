@@ -1,0 +1,17 @@
+knowledge Geometry.Decals.SurfaceDecal {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose face carries the decal";
+  input at "a point on the face; the decal is centred on the face nearest it";
+  input artwork "text written text:SALE 20%, or an image library path such as User Library/Brand/logo.svg";
+  input width "the printed width of the decal";
+  input height "the printed height; 0 keeps the artwork's own proportions";
+  input rotation "how far the decal is turned on the face";
+  input opacity "how solid the decal is, 0 to 1";
+  input color "the text colour (images keep their own)";
+  input reference "on makes it an unprinted canvas to model over instead";
+  aliases { "decal"; "logo"; "sticker"; "printed label"; }
+  works "records printed artwork on a face; body, volume and mass do not change";
+  notFor "photo to model over: use FaceCanvas";
+  returns "changed";
+  effects "volume same, bodies same";
+}

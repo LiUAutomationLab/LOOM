@@ -1,0 +1,23 @@
+knowledge Geometry.Joints.Constrain {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part that moves to satisfy the mate";
+  input fromPoint "a point picked on a face or edge of the part";
+  input fromEntity "whether fromPoint is on a face or an edge of the part";
+  input parent "the solid the part is mated to";
+  input toPoint "a point picked on a face or edge of the parent";
+  input toEntity "whether toPoint is on a face or an edge of the parent";
+  input kind "mate type: coincident, distance, angle, parallel, perpendicular, tangent or concentric";
+  input distance "the gap for a distance mate";
+  input angle "the angle between the faces or axes for an angle mate";
+  input flip "puts coincident faces flush instead of against each other";
+  input axisEnds "picks that choose the way round when both picks are round, instead of flip";
+  aliases { "mate"; "constraint"; "constrain"; "assembly mate"; }
+  works "applies one mate between a picked face or edge on the part and one on the parent by the smallest move of the part";
+  returns "changed";
+  effects "volume same, bodies same";
+  notFor "several mates solved together: use MateSet";
+  leaves "what the earlier mates and this one leave: one condition (coincident, distance, angle, parallel, perpendicular, tangent, concentric) per module";
+  frames "picks: a point on a face or edge of the part and of the parent, as the solids are drawn now";
+  notFor "picking a round hole or shaft at the seam line every cylinder has (angle 0): a straight edge is snapped, not the circle; pick the rim a quarter turn away, or use a named frame (JointOrigin)";
+  notFor "several mates on one part that must all hold together: use MateSet";
+}

@@ -1,0 +1,6 @@
+knowledge Collections.Inputs.AngleInput {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input value "the configurable angle passed to the composition";
+  aliases { "angle parameter"; "angle input"; "exposed angle"; }
+  works "passes one angle value through unchanged as a named input of a composition";
+}

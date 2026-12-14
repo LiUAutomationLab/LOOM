@@ -1,0 +1,8 @@
+knowledge Geometry.Surfaces.PlanarFace {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input profile "the closed profile that becomes a flat face";
+  aliases { "planar face"; "flat surface"; "planar surface"; "fill flat profile"; }
+  works "fills a closed flat profile with a plane face";
+  notFor "a curved patch: use BilinearPatch";
+  returns "new";
+}

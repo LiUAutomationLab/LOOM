@@ -1,0 +1,35 @@
+/* The Motion panel: the Flight panel's card (flight.css) with a run switch, a load plot and a table of joint loads. */
+.motion-modes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+.motion-modes button { padding: 5px 8px; border: 1px solid var(--sc-border); border-radius: 6px; background: var(--sc-panel); color: var(--sc-text); font-size: 12px; cursor: pointer; }
+.motion-modes button.active { border-color: var(--sc-accent); background: color-mix(in srgb, var(--sc-accent) 14%, var(--sc-panel)); }
+.motion-player select { width: 100%; margin-top: 3px; }
+.motion-plot .still { fill: none; stroke: var(--sc-dim); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.motion-plot .cursor { stroke: var(--sc-text); stroke-width: 1; opacity: 0.5; }
+.motion-loads { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.motion-loads th { text-align: left; font-weight: 600; color: var(--sc-dim); padding: 2px 4px; border-bottom: 1px solid var(--sc-rule); }
+.motion-loads td { padding: 2px 4px; font-family: ui-monospace, Consolas, monospace; }
+.motion-loads td:first-child { font-family: inherit; }
+.motion-loads tr.driven td { font-weight: 600; }
+.motion-joints { font-size: 11.5px; }
+.motion-joints summary { cursor: pointer; color: var(--sc-dim); }
+.motion-joints ul { margin: 4px 0; padding-left: 16px; }
+.motion-joints li { margin: 1px 0; }
+.motion-joints h4 { margin: 6px 0 1px; font-size: 11px; font-weight: 600; color: var(--sc-dim); }
+.motion-joints p { margin: 2px 0; font-weight: normal; }
+.motion-joints small { display: block; color: var(--sc-dim); }
+.motion-step { padding: 0; border: 0; background: none; color: var(--sc-accent); font: inherit; cursor: pointer; }
+.motion-step:hover { text-decoration: underline; }
+.motion-guessed { color: var(--sc-warn-ink); }
+.motion-clashes { display: grid; gap: 6px; font-size: 11.5px; }
+.motion-clashes .clash-run { display: flex; gap: 6px; align-items: end; }
+.motion-clashes .clash-run label { flex: 1; }
+.motion-clashes progress { width: 100%; height: 6px; }
+.motion-clashes details { border-top: 1px solid var(--sc-rule); padding-top: 3px; }
+.motion-clashes summary { cursor: pointer; }
+.motion-clashes summary .bad { color: var(--sc-warn-ink); }
+.motion-clashes ul { margin: 3px 0; padding-left: 14px; }
+.motion-clashes li { margin: 2px 0; }
+.motion-clashes .pose { font-family: ui-monospace, Consolas, monospace; }
+.motion-clashes .clear { color: var(--sc-dim); }
+.motion-clashes .unbuilt { color: var(--sc-warn-ink); }
+.motion-clashes .verdict { margin: 0; }

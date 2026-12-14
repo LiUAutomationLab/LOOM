@@ -1,0 +1,17 @@
+knowledge Geometry.Operations.Lip {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part whose flat face gets the wall";
+  input x "x of the lower-left corner of the outer rectangle on the face";
+  input y "y of the lower-left corner of the outer rectangle on the face";
+  input z "z of the face the wall stands on";
+  input sizeX "outer size of the rectangle along X";
+  input sizeY "outer size of the rectangle along Y";
+  input wall "thickness of the wall";
+  input height "how far the wall stands up from the face";
+  input side "inside keeps the wall within the rectangle; outside puts it outside";
+  aliases { "lip"; "tongue"; "raised rim"; }
+  works "a thin rectangular wall standing up (+Z) from a flat face";
+  notFor "a rim of any outline: use LipOnRim";
+  returns "changed";
+  effects "volume up";
+}

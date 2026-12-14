@@ -1,0 +1,19 @@
+knowledge Geometry.Solids.Cylinder {
+  returns "new";
+  effects "volume positive, bodies one";
+  works "along its axis line; or from a click (axisAt) on axisSolid: a round face, a circular edge or a straight edge";
+  notFor "axisAt without axisSolid: give axisSolid, the body the point is on; or use CylinderAt with base, direction X/Y/Z and height";
+  input axis "the line the cylinder runs along, from its start to its end";
+  input radius "the radius";
+  input diameter "the diameter, used instead of radius when above zero";
+  input axisSolid "the body the axisAt point is on";
+  input axisAt "a point on a face or edge of axisSolid the axis starts from";
+  input height "the length along the axis from axisAt";
+  atMostOne "axis, axisAt";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
+  input targets "the bodies the result is fused with, cut from or intersected with, picked in 3D";
+  needs "axisAt: axisSolid";
+  aliases { "rod"; "pin"; "round bar"; "disc"; "shaft"; "short round neck"; }
+  notFor "a start height given as startOffset (that is the extrude's input): a cylinder starts where its axis line starts, so draw the axis from the start height; or use CylinderAt with base, direction and height";
+}

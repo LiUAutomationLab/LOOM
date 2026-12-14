@@ -1,0 +1,12 @@
+knowledge Geometry.Operations.JunctionBlend {
+  source "written with the class by Claude, 2026-11-30; not reviewed by a person";
+  input target "the body the others are joined to; the result keeps its material";
+  input tool "a body joined to the target";
+  input tools "more bodies joined to the target";
+  input radius "the radius of the blend along every seam, or where no pick is near";
+  input at "points on or near the seam where the radius is given";
+  input radii "the radius at each point in at, in the same order";
+  needs "at: radii";
+  works "the seams are the section edges of one fuse of the target and the tools; each seam corner takes a distance-weighted radius from the picks and every edge runs linearly between its corners";
+  aliases { "fillet the junction"; "blend where tubes meet"; "union and fillet"; "variable fillet at a joint"; "weld blend"; }
+}

@@ -1,0 +1,8 @@
+knowledge Geometry.Operations.SplitSolid {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that is split";
+  input plane "the plane that splits it; the part on the normal side comes first";
+  aliases { "split solid"; "split body"; "cut in two"; }
+  works "splits with a plane into the part above then the part below";
+  notFor "keeping only one side: use TrimByPlane";
+}

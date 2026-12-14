@@ -1,0 +1,7 @@
+knowledge Collections.Math.MultiplyInteger {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input left "the first integer factor";
+  input right "the second integer factor";
+  aliases { "multiply integers"; "integer product"; }
+  works "multiplies two integers and gives an integer";
+}

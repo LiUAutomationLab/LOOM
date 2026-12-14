@@ -1,0 +1,8 @@
+knowledge Geometry.Points.PointThroughPlanes {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input planeA "the first of the three planes the point is shared by";
+  input planeB "the second of the three planes";
+  input planeC "the third of the three planes";
+  aliases { "three plane intersection"; "point from three planes"; "datum point"; }
+  works "finds the one point three planes share; parallel or co-axial planes are refused";
+}

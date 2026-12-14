@@ -1,0 +1,9 @@
+knowledge Geometry.Planes.PlaneThroughPointNormal {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input nx "x component of the plane normal";
+  input ny "y component of the plane normal";
+  input nz "z component of the plane normal";
+  input point "the point the plane passes through";
+  aliases { "point normal plane"; "plane from normal"; }
+  works "makes a plane through a point square to a given normal direction";
+}

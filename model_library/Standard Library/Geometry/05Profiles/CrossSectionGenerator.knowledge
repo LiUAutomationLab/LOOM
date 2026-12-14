@@ -1,0 +1,11 @@
+knowledge Geometry.Profiles.CrossSectionGenerator {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input scaleX "scale factor applied to the profile in x";
+  input scaleY "scale factor applied to the profile in y";
+  input offsetX "x shift of the profile on the plane";
+  input offsetY "y shift of the profile on the plane";
+  input offsetZ "z shift of the profile on the plane";
+  input rotation "how far the profile is turned on the plane";
+  input profile "the closed profile to position and scale";
+  input plane "the plane the profile is placed on";
+}

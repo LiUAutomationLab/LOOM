@@ -1,0 +1,52 @@
+/* Featured: one row of small accent cards that holds more than fits. The mouse near either end scrolls it, a soft light
+   in each card's colour follows the pointer, hovering reveals a card's facts, and the cards fan in once on first view. */
+.fs-strip { position: relative; max-width: 1080px; margin: 0 auto 8px; }
+.fs-track { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 10px 2px 14px; cursor: grab;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l, 64px), #000 calc(100% - var(--fade-r, 64px)), transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l, 64px), #000 calc(100% - var(--fade-r, 64px)), transparent 100%); }
+.fs-track::-webkit-scrollbar { display: none; }
+.fs-track:active { cursor: grabbing; }
+.fs-strip.at-start .fs-track { --fade-l: 0px; }
+.fs-strip.at-end .fs-track { --fade-r: 0px; }
+.fs-track > div { flex: 0 0 176px; }
+
+.fs-card { --mx: -999px; --my: -999px;
+  position: relative; display: flex; flex-direction: column; gap: 2px; width: 100%; height: 100%; padding: 0 0 11px; overflow: hidden; text-align: left; cursor: pointer; font: inherit;
+  border: 1px solid var(--sc-border, #3f4552); border-radius: 12px; color: var(--sc-text, #dee2e8);
+  /* the spotlight: a soft wash of the card's colour under the pointer */
+  background: radial-gradient(170px circle at var(--mx) var(--my), color-mix(in srgb, var(--accent) 20%, transparent), transparent 70%), var(--sc-panel, #272b34);
+  opacity: 0; transform: translateY(36px) rotate(calc(var(--i) * 1.6deg - 4deg)) scale(.94);
+  transition: opacity .55s ease calc(min(var(--i), 8) * 60ms), transform .75s cubic-bezier(.2, .8, .2, 1) calc(min(var(--i), 8) * 60ms), border-color .2s; }
+/* the border lights where the pointer is nearest */
+.fs-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
+  background: radial-gradient(130px circle at var(--mx) var(--my), var(--accent), transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.fs-strip.is-in .fs-card { opacity: 1; transform: none; }
+.fs-strip.is-in .fs-card:hover { transform: translateY(-3px); transition: opacity .55s, transform .2s ease-out, border-color .2s; border-color: color-mix(in srgb, var(--accent) 45%, var(--sc-border, #3f4552)); }
+.fs-card::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--accent); opacity: .85; z-index: 1; }
+
+.fs-thumb { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 10; overflow: hidden; margin-bottom: 6px; color: var(--sc-faint, #6b7280);
+  background: radial-gradient(85% 85% at 50% 45%, color-mix(in srgb, var(--accent) 16%, var(--sc-panel, #272b34)), var(--sc-bar, #1d2027)); }
+.fs-thumb img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; transition: transform .5s cubic-bezier(.2, .7, .2, 1); }
+.fs-card:hover .fs-thumb img { transform: scale(1.07); }
+.fs-tag { align-self: flex-start; margin: 0 10px 2px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.fs-card strong { padding: 0 10px; font-size: 13px; font-weight: 600; }
+.fs-card small { padding: 0 10px; font-size: 11.5px; line-height: 1.35; color: var(--sc-dim, #949ba8); }
+
+/* hover reveal: the facts and an Open action slide up in place of the one-line description, so the card keeps its size */
+.fs-swap { display: grid; }
+.fs-swap > * { grid-area: 1 / 1; transition: opacity .25s ease, transform .3s cubic-bezier(.2, .7, .2, 1); }
+.fs-more { display: grid; gap: 3px; align-content: start; padding: 0 10px; font-size: 11px; color: var(--sc-text, #dee2e8); opacity: 0; transform: translateY(8px); }
+.fs-card:hover .fs-swap small, .fs-card:focus-visible .fs-swap small { opacity: 0; transform: translateY(-8px); }
+.fs-card:hover .fs-more, .fs-card:focus-visible .fs-more { opacity: 1; transform: none; }
+.fs-open { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-weight: 600; }
+.fs-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (hover: none) { .fs-track { cursor: auto; } .fs-card::after { display: none; } }
+@media (max-width: 560px) { .fs-track > div { flex-basis: 150px; } }
+@media (prefers-reduced-motion: reduce) {
+  .fs-card, .fs-strip.is-in .fs-card, .fs-strip.is-in .fs-card:hover { opacity: 1; transform: none; transition: border-color .2s; }
+  .fs-thumb img, .fs-card:hover .fs-thumb img { transform: none; transition: none; }
+  .fs-swap > * { transition: none; }
+}

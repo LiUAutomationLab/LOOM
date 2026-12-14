@@ -1,0 +1,11 @@
+knowledge Geometry.Planes.PlaneFromFace {
+  returns "new";
+  works "on the flat face of solid at the point";
+  input solid "the body the face is on";
+  input at "a point on the flat face";
+  input offset "how far off the face along its normal";
+  input flip "true: the normal points into the body";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input origin "where the sketch origin goes: the model origin projected onto the face, or the picked point";
+  aliases { "plane from face"; "sketch on face"; "face plane"; }
+}

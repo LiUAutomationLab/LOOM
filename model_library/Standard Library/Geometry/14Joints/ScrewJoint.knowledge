@@ -1,0 +1,20 @@
+knowledge Geometry.Joints.ScrewJoint {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part, as drawn, that turns and advances along the axis";
+  input axis "the line the part turns about and advances along";
+  input angle "how far the part has turned";
+  input pitch "distance advanced along the axis per full turn";
+  input hand "right advances toward the axis end for a positive turn; left backs off";
+  input angleMin "lower stop of the angle";
+  input angleMax "upper stop of the angle";
+  input axisSolid "the solid you click to take the axis from; the part itself when not given";
+  input axisAt "clicks that give the axis: a round face, circular edge or straight edge";
+  aliases { "screw joint"; "helical joint"; "lead screw"; }
+  works "turns the part about an axis line and advances it pitch per turn along it";
+  returns "changed";
+  effects "volume same, bodies same";
+  shows { section mate; why "couples the motion of two parts"; }
+  leaves "one motion: a turn about the axis line that advances pitch per turn";
+  frames "in place: the part as drawn, the axis a line or a picked round face";
+  notFor "a nut fixed in place: use RigidJoint";
+}

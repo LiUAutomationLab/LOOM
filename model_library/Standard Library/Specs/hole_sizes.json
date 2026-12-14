@@ -1,0 +1,309 @@
+{
+ "M1.6": {
+  "nominal": 1.6,
+  "pitch": 0.35,
+  "tap drill": 1.25,
+  "clearance close": 1.7,
+  "clearance normal": 1.8,
+  "counterbore diameter": 3.5,
+  "counterbore depth": 1.9,
+  "countersink diameter": 3.7,
+  "system": "metric",
+  "note": "Added 2026-12-08 (PF-006): ISO 261 coarse pitch, tap drill = d - P, clearance ISO 273 fine / medium, counterbore DIN 974-1 for ISO 4762 (depth k + 0.6-0.8), countersink 90 deg ISO 15065. Check against the licensed tables."
+ },
+ "M2": {
+  "nominal": 2,
+  "pitch": 0.4,
+  "tap drill": 1.6,
+  "clearance close": 2.2,
+  "clearance normal": 2.4,
+  "counterbore diameter": 4.4,
+  "counterbore depth": 2.3,
+  "countersink diameter": 4.6,
+  "system": "metric",
+  "note": "Added 2026-12-08 (PF-006): ISO 261 coarse pitch, tap drill = d - P, clearance ISO 273 fine / medium, counterbore DIN 974-1 for ISO 4762 (depth k + 0.6-0.8), countersink 90 deg ISO 15065. Check against the licensed tables."
+ },
+ "M2.5": {
+  "nominal": 2.5,
+  "pitch": 0.45,
+  "tap drill": 2.05,
+  "clearance close": 2.7,
+  "clearance normal": 2.9,
+  "counterbore diameter": 5.5,
+  "counterbore depth": 2.9,
+  "countersink diameter": 5.7,
+  "system": "metric",
+  "note": "Added 2026-12-08 (PF-006): ISO 261 coarse pitch, tap drill = d - P, clearance ISO 273 fine / medium, counterbore DIN 974-1 for ISO 4762 (depth k + 0.6-0.8), countersink 90 deg ISO 15065. Check against the licensed tables."
+ },
+ "M3": {
+  "nominal": 3,
+  "pitch": 0.5,
+  "tap drill": 2.5,
+  "clearance close": 3.2,
+  "clearance normal": 3.4,
+  "counterbore diameter": 6.5,
+  "counterbore depth": 3.4,
+  "countersink diameter": 6.7,
+  "system": "metric"
+ },
+ "M4": {
+  "nominal": 4,
+  "pitch": 0.7,
+  "tap drill": 3.3,
+  "clearance close": 4.3,
+  "clearance normal": 4.5,
+  "counterbore diameter": 8.0,
+  "counterbore depth": 4.4,
+  "countersink diameter": 9.0,
+  "system": "metric"
+ },
+ "M5": {
+  "nominal": 5,
+  "pitch": 0.8,
+  "tap drill": 4.2,
+  "clearance close": 5.3,
+  "clearance normal": 5.5,
+  "counterbore diameter": 9.5,
+  "counterbore depth": 5.4,
+  "countersink diameter": 11.2,
+  "system": "metric"
+ },
+ "M6": {
+  "nominal": 6,
+  "pitch": 1.0,
+  "tap drill": 5.0,
+  "clearance close": 6.4,
+  "clearance normal": 6.6,
+  "counterbore diameter": 11.0,
+  "counterbore depth": 6.5,
+  "countersink diameter": 13.5,
+  "system": "metric"
+ },
+ "M8": {
+  "nominal": 8,
+  "pitch": 1.25,
+  "tap drill": 6.8,
+  "clearance close": 8.4,
+  "clearance normal": 9.0,
+  "counterbore diameter": 15.0,
+  "counterbore depth": 8.6,
+  "countersink diameter": 17.9,
+  "system": "metric"
+ },
+ "M10": {
+  "nominal": 10,
+  "pitch": 1.5,
+  "tap drill": 8.5,
+  "clearance close": 10.5,
+  "clearance normal": 11.0,
+  "counterbore diameter": 18.0,
+  "counterbore depth": 10.6,
+  "countersink diameter": 22.4,
+  "system": "metric"
+ },
+ "M12": {
+  "nominal": 12,
+  "pitch": 1.75,
+  "tap drill": 10.2,
+  "clearance close": 13.0,
+  "clearance normal": 13.5,
+  "counterbore diameter": 20.0,
+  "counterbore depth": 12.6,
+  "countersink diameter": 26.9,
+  "system": "metric"
+ },
+ "M14": {
+  "nominal": 14,
+  "pitch": 2.0,
+  "tap drill": 12.0,
+  "clearance close": 15.0,
+  "clearance normal": 15.5,
+  "counterbore diameter": 24.0,
+  "counterbore depth": 14.6,
+  "countersink diameter": 30.8,
+  "system": "metric",
+  "note": "Added 2026-12-08 (PF-006): ISO 261 coarse pitch, tap drill = d - P, clearance ISO 273 fine / medium, counterbore DIN 974-1 for ISO 4762 (depth k + 0.6-0.8), countersink 90 deg about 2 x d beyond ISO 10642. Check against the licensed tables."
+ },
+ "M16": {
+  "nominal": 16,
+  "pitch": 2.0,
+  "tap drill": 14.0,
+  "clearance close": 17.0,
+  "clearance normal": 17.5,
+  "counterbore diameter": 26.0,
+  "counterbore depth": 16.6,
+  "countersink diameter": 33.0,
+  "system": "metric"
+ },
+ "M18": {
+  "nominal": 18,
+  "pitch": 2.5,
+  "tap drill": 15.5,
+  "clearance close": 19.0,
+  "clearance normal": 20.0,
+  "counterbore diameter": 30.0,
+  "counterbore depth": 18.6,
+  "countersink diameter": 36.0,
+  "system": "metric",
+  "note": "Added 2026-12-08 (PF-006): ISO 261 coarse pitch, tap drill = d - P, clearance ISO 273 fine / medium, counterbore DIN 974-1 for ISO 4762 (depth k + 0.6-0.8), countersink 90 deg about 2 x d beyond ISO 10642. Check against the licensed tables."
+ },
+ "M20": {
+  "nominal": 20,
+  "pitch": 2.5,
+  "tap drill": 17.5,
+  "clearance close": 21.0,
+  "clearance normal": 22.0,
+  "counterbore diameter": 33.0,
+  "counterbore depth": 20.8,
+  "countersink diameter": 40.0,
+  "system": "metric"
+ },
+ "M22": {
+  "nominal": 22,
+  "pitch": 2.5,
+  "tap drill": 19.5,
+  "clearance close": 23.0,
+  "clearance normal": 24.0,
+  "counterbore diameter": 36.0,
+  "counterbore depth": 22.8,
+  "countersink diameter": 44.0,
+  "system": "metric",
+  "note": "Added 2026-12-08 (PF-006): ISO 261 coarse pitch, tap drill = d - P, clearance ISO 273 fine / medium, counterbore DIN 974-1 for ISO 4762 (depth k + 0.6-0.8), countersink 90 deg about 2 x d beyond ISO 10642. Check against the licensed tables."
+ },
+ "M24": {
+  "nominal": 24,
+  "pitch": 3.0,
+  "tap drill": 21.0,
+  "clearance close": 25.0,
+  "clearance normal": 26.0,
+  "counterbore diameter": 40.0,
+  "counterbore depth": 24.8,
+  "countersink diameter": 48.0,
+  "system": "metric",
+  "note": "Added 2026-12-08 (PF-006): ISO 261 coarse pitch, tap drill = d - P, clearance ISO 273 fine / medium, counterbore DIN 974-1 for ISO 4762 (depth k + 0.6-0.8), countersink 90 deg about 2 x d beyond ISO 10642. Check against the licensed tables."
+ },
+ "M27": {
+  "nominal": 27,
+  "pitch": 3.0,
+  "tap drill": 24.0,
+  "clearance close": 28.0,
+  "clearance normal": 30.0,
+  "counterbore diameter": 46.0,
+  "counterbore depth": 27.8,
+  "countersink diameter": 54.0,
+  "system": "metric",
+  "note": "Added 2026-12-08 (PF-006): ISO 261 coarse pitch, tap drill = d - P, clearance ISO 273 fine / medium, counterbore DIN 974-1 for ISO 4762 (depth k + 0.6-0.8), countersink 90 deg about 2 x d beyond ISO 10642. Check against the licensed tables."
+ },
+ "M30": {
+  "nominal": 30,
+  "pitch": 3.5,
+  "tap drill": 26.5,
+  "clearance close": 31.0,
+  "clearance normal": 33.0,
+  "counterbore diameter": 50.0,
+  "counterbore depth": 30.8,
+  "countersink diameter": 60.0,
+  "system": "metric",
+  "note": "Added 2026-12-08 (PF-006): ISO 261 coarse pitch, tap drill = d - P, clearance ISO 273 fine / medium, counterbore DIN 974-1 for ISO 4762 (depth k + 0.6-0.8), countersink 90 deg about 2 x d beyond ISO 10642. Check against the licensed tables."
+ },
+ "M33": {
+  "nominal": 33,
+  "pitch": 3.5,
+  "tap drill": 29.5,
+  "clearance close": 34.0,
+  "clearance normal": 36.0,
+  "counterbore diameter": 54.0,
+  "counterbore depth": 33.8,
+  "countersink diameter": 66.0,
+  "system": "metric",
+  "note": "Added 2026-12-08 (PF-006): ISO 261 coarse pitch, tap drill = d - P, clearance ISO 273 fine / medium, counterbore DIN 974-1 for ISO 4762 (depth k + 0.6-0.8), countersink 90 deg about 2 x d beyond ISO 10642. Check against the licensed tables."
+ },
+ "M36": {
+  "nominal": 36,
+  "pitch": 4.0,
+  "tap drill": 32.0,
+  "clearance close": 37.0,
+  "clearance normal": 39.0,
+  "counterbore diameter": 58.0,
+  "counterbore depth": 36.8,
+  "countersink diameter": 72.0,
+  "system": "metric",
+  "note": "Added 2026-12-08 (PF-006): ISO 261 coarse pitch, tap drill = d - P, clearance ISO 273 fine / medium, counterbore DIN 974-1 for ISO 4762 (depth k + 0.6-0.8), countersink 90 deg about 2 x d beyond ISO 10642. Check against the licensed tables."
+ },
+ "M42": {
+  "nominal": 42,
+  "pitch": 4.5,
+  "tap drill": 37.5,
+  "clearance close": 43.0,
+  "clearance normal": 45.0,
+  "counterbore diameter": 69.0,
+  "counterbore depth": 42.8,
+  "countersink diameter": 84.0,
+  "system": "metric",
+  "note": "Added 2026-12-08 (PF-006): ISO 261 coarse pitch, tap drill = d - P, clearance ISO 273 fine / medium, counterbore DIN 974-1 for ISO 4762 (depth k + 0.6-0.8), countersink 90 deg about 2 x d beyond ISO 10642. Check against the licensed tables."
+ },
+ "M48": {
+  "nominal": 48,
+  "pitch": 5.0,
+  "tap drill": 43.0,
+  "clearance close": 50.0,
+  "clearance normal": 52.0,
+  "counterbore diameter": 78.0,
+  "counterbore depth": 48.8,
+  "countersink diameter": 96.0,
+  "system": "metric",
+  "note": "Added 2026-12-08 (PF-006): ISO 261 coarse pitch, tap drill = d - P, clearance ISO 273 fine / medium, counterbore DIN 974-1 for ISO 4762 (depth k + 0.6-0.8), countersink 90 deg about 2 x d beyond ISO 10642. Check against the licensed tables."
+ },
+ "M56": {
+  "nominal": 56,
+  "pitch": 5.5,
+  "tap drill": 50.5,
+  "clearance close": 58.0,
+  "clearance normal": 62.0,
+  "counterbore diameter": 90.0,
+  "counterbore depth": 56.8,
+  "countersink diameter": 112.0,
+  "system": "metric",
+  "note": "Added 2026-12-08 (PF-006): ISO 261 coarse pitch, tap drill = d - P, clearance ISO 273 fine / medium, counterbore DIN 974-1 for ISO 4762 (depth k + 0.6-0.8), countersink 90 deg about 2 x d beyond ISO 10642. Check against the licensed tables."
+ },
+ "M64": {
+  "nominal": 64,
+  "pitch": 6.0,
+  "tap drill": 58.0,
+  "clearance close": 66.0,
+  "clearance normal": 70.0,
+  "counterbore diameter": 103.0,
+  "counterbore depth": 64.8,
+  "countersink diameter": 128.0,
+  "system": "metric",
+  "note": "Added 2026-12-08 (PF-006): ISO 261 coarse pitch, tap drill = d - P, clearance ISO 273 fine / medium, counterbore DIN 974-1 for ISO 4762 (depth k + 0.6-0.8), countersink 90 deg about 2 x d beyond ISO 10642. Check against the licensed tables."
+ },
+ "1/4": {
+  "system": "inch",
+  "note": "UNC: the hole numbers are worked out from the ASME fastener tables in geometry_hardware.INCH (tap drill = major - pitch, clearance = narrow washer bore, ...)."
+ },
+ "5/16": {
+  "system": "inch",
+  "note": "UNC: the hole numbers are worked out from the ASME fastener tables in geometry_hardware.INCH (tap drill = major - pitch, clearance = narrow washer bore, ...)."
+ },
+ "3/8": {
+  "system": "inch",
+  "note": "UNC: the hole numbers are worked out from the ASME fastener tables in geometry_hardware.INCH (tap drill = major - pitch, clearance = narrow washer bore, ...)."
+ },
+ "7/16": {
+  "system": "inch",
+  "note": "UNC: the hole numbers are worked out from the ASME fastener tables in geometry_hardware.INCH (tap drill = major - pitch, clearance = narrow washer bore, ...)."
+ },
+ "1/2": {
+  "system": "inch",
+  "note": "UNC: the hole numbers are worked out from the ASME fastener tables in geometry_hardware.INCH (tap drill = major - pitch, clearance = narrow washer bore, ...)."
+ },
+ "5/8": {
+  "system": "inch",
+  "note": "UNC: the hole numbers are worked out from the ASME fastener tables in geometry_hardware.INCH (tap drill = major - pitch, clearance = narrow washer bore, ...)."
+ },
+ "3/4": {
+  "system": "inch",
+  "note": "UNC: the hole numbers are worked out from the ASME fastener tables in geometry_hardware.INCH (tap drill = major - pitch, clearance = narrow washer bore, ...)."
+ }
+}

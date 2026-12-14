@@ -1,0 +1,9 @@
+knowledge Geometry.Points.WeaveGrid {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input points "the grid of points, as a list of rows";
+  input normals "the unit normals matching each point";
+  input offset "how far each point is displaced along its normal";
+  input phase "which checkerboard phase is displaced first";
+  aliases { "weave grid"; "woven pattern"; "checkerboard displacement"; }
+  works "pushes grid points up and down along their normals in a checkerboard to make two crossing thread families";
+}

@@ -1,0 +1,7 @@
+knowledge Geometry.Points.PointOnCurve {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input curve "the curve the point lies on";
+  input fraction "how far along the curve's length, 0 at the start and 1 at the end";
+  aliases { "point on curve"; "point along path"; "point at fraction"; }
+  works "places a point a fraction of the way along a curve by length, 0 at the start and 1 at the end";
+}

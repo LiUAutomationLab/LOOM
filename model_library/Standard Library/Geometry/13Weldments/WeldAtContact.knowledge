@@ -1,0 +1,13 @@
+knowledge Geometry.Weldments.WeldAtContact {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input avoid "bodies the beads must not cut into; beads that would are left out";
+  input material "material of the weld beads";
+  input process "welding process, such as MAG, MIG, TIG, MMA or Laser";
+  input size "weld leg size";
+  input solidA "the first of the two touching solids";
+  input solidB "the second of the two touching solids";
+  aliases { "weld at contact"; "weld where touching"; "weld tube to plate"; }
+  works "fillet beads round every free edge of the flat contact between two solids";
+  input colour "display colour of the part; empty uses the default";
+  shows { kind add; why "a weld adds material"; }
+}

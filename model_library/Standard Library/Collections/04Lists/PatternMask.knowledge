@@ -1,0 +1,7 @@
+knowledge Collections.Lists.PatternMask {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input count "the exact number of items in the resulting list";
+  input pattern "the short true/false pattern that is repeated to fill count items";
+  aliases { "repeating mask"; "skip pattern"; "on off pattern"; }
+  works "repeats the short true or false pattern until the list has exactly count items";
+}

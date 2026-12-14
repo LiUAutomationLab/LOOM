@@ -1,0 +1,11 @@
+knowledge Geometry.Weldments.BentTube {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input diameter "outside diameter of the tube";
+  input material "material of the part, kept for the cut list";
+  input points "the polyline the tube follows, with a bend at each interior point";
+  input radius "bend radius at each interior point; at least the tube radius";
+  input wall "tube wall thickness; 0 makes a solid rod";
+  aliases { "bent tube"; "bent pipe"; "tube bender"; "handrail tube"; }
+  works "sweeps a round tube along the polyline with one bend radius at every interior point";
+  input colour "display colour of the part; empty uses the default";
+}

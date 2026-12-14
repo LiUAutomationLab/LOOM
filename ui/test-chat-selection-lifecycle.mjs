@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { openByName, startStudio, chatIsReady, chatReply, chatAction } from './test-helpers.mjs';
 
-const base = process.env.STUDIO_URL || 'http://127.0.0.1:3032/';
+const studio = await startStudio();
+const base = studio.base;
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   headless: true,
@@ -11,15 +13,15 @@ try {
   const page = await browser.newPage({ viewport: { width: 1590, height: 900 } });
   page.setDefaultTimeout(60_000);
   await page.goto(base);
-  await page.getByRole('button', { name: 'StraightWall', exact: true }).click();
+  await openByName(page, 'StraightWall');
   await page.getByRole('tab', { name: 'Chat' }).click();
-  await page.waitForFunction(() => !document.querySelector('.chat-actions button')?.disabled);
+  await page.waitForFunction(chatIsReady);
 
   await page.getByRole('textbox', { name: 'Chat message' }).fill(
     'Can we use RectangleProfile2 instead of some other geometry in this model?');
-  const response = page.waitForResponse(value => value.url().endsWith('/api/chat/message'));
+  const response = page.waitForResponse(value => value.url().endsWith('/api/chat/message/stream'));
   await page.getByRole('button', { name: 'Send message' }).click();
-  const answer = await (await response).json();
+  const answer = await chatReply(await response);
   assert(answer.observations.some(item => item.skill === 'clarify_geometry'));
   await page.getByTitle('Finish geometry selection').waitFor();
 
@@ -40,4 +42,5 @@ try {
   console.log('Geometry review starts and ends explicitly; ordinary 3D clicks do not re-enter chat selection.');
 } finally {
   await browser.close();
+  studio.stop();
 }

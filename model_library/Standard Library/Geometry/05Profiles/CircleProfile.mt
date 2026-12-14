@@ -1,7 +1,7 @@
 MT CircleProfile {
   descriptor { implementation Primitive; }
   naturalLanguage {
-    summary "Creates a circular closed profile centered at an input point on an input plane.";
+    summary "Creates a circular closed profile centered at an input point on an input plane."; useWhen "Use it to create a simple circular closed profile centered at a point on a plane.";
     concepts {
       Geometry.ClosedProfile;
     }
@@ -10,7 +10,7 @@ MT CircleProfile {
   methodSignature {
     input Point centerPoint cardinality [1, 1];
     input Plane plane cardinality [1, 1];
-    input Length radius source configuration.radius;
+    value Length radius source configuration.radius;
     output Profile profile;
   }
 

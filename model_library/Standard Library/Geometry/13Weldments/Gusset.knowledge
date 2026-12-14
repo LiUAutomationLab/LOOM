@@ -1,0 +1,13 @@
+knowledge Geometry.Weldments.Gusset {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input alongA "a point out along the first member from the corner";
+  input alongB "a point out along the second member from the corner";
+  input clip "how much the right-angle corner is cut off along both legs";
+  input corner "the point where the two members meet";
+  input material "material of the part, kept for the cut list";
+  input thickness "plate thickness, centred on the plane of the three points";
+  aliases { "gusset"; "gusset plate"; "corner plate"; "triangular plate"; }
+  works "a triangular plate through three points, centred on their plane";
+  notFor "placing by clicking two faces: use GussetAtFaces";
+  input colour "display colour of the part; empty uses the default";
+}

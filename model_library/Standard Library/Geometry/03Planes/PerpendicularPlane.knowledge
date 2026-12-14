@@ -1,0 +1,10 @@
+knowledge Geometry.Planes.PerpendicularPlane {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input axis "the line the plane is square to";
+  input plane "a plane whose normal gives the axis the new plane is square to";
+  input point "the point on the axis the plane passes through";
+  input axisSolid "the solid whose hole or shaft axis the plane is square to";
+  input axisAt "a point picked on the hole or shaft of that solid";
+  aliases { "perpendicular plane"; "normal to curve plane"; "plane square to axis"; }
+  works "makes the plane square to a line or axis through a point on it";
+}

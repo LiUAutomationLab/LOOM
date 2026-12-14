@@ -1,0 +1,10 @@
+knowledge Geometry.Points.PointAtEdgePlane {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that owns the edge";
+  input at "a point picked on the edge";
+  input plane "the plane the edge pierces";
+  input extend "lets the edge run on past its ends to reach the plane";
+  aliases { "edge plane intersection"; "point where edge meets plane"; }
+  works "finds where an edge crosses a plane, optionally extending the edge past its ends";
+  notFor "an edge crossing a solid face: use PointAtEdgeFace";
+}

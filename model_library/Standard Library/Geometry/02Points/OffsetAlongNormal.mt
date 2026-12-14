@@ -1,10 +1,8 @@
 MT OffsetAlongNormal {
   descriptor { usage Template; }
-  naturalLanguage { summary "Move a point by a signed distance along an explicitly supplied unit direction."; }
+  naturalLanguage { summary "Move a point by a signed distance along an explicitly supplied unit direction."; useWhen "Use it to move a point by a signed distance along a specific unit direction you supply."; }
   methodSignature {
-    input Point point source configuration.point;
-    input List<Real> normal source configuration.normal;
-    input Length distance source configuration.distance;
+    values configuration;
     output Point point source algorithm.moved.point;
   }
   configuration {

@@ -1,0 +1,10 @@
+knowledge Geometry.Operations.CoreCavity {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part the mould is made for";
+  input plane "the parting plane; its normal is the pull direction";
+  input margin "how far the mould block extends clear of the part on every side";
+  aliases { "core and cavity"; "mould halves"; "mold halves"; "tooling split"; }
+  works "a block margin round the part split by the parting plane into core and cavity";
+  returns "new";
+  shows { kind cut; why "removes material (no volume effect is stated or measured)"; }
+}

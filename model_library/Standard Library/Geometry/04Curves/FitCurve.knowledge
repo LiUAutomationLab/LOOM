@@ -1,0 +1,8 @@
+knowledge Geometry.Curves.FitCurve {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input points "the measured points the curve is fitted through";
+  input tolerance "how far the curve may stray from the points";
+  aliases { "fit curve"; "curve from points"; "fit spline"; }
+  works "fits a smooth B-spline within tolerance of measured points";
+  returns "new";
+}

@@ -1,0 +1,8 @@
+knowledge Geometry.Assembly.BodyCount {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part whose separate solid bodies are counted";
+  aliases { "body count"; "count bodies"; "number of bodies"; }
+  works "counts separate solid bodies of a part and passes the part through unchanged";
+  returns "changed";
+  effects "volume same, bodies same";
+}

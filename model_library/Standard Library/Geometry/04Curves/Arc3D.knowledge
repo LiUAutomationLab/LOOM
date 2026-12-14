@@ -1,0 +1,9 @@
+knowledge Geometry.Curves.Arc3D {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input start "the point where the arc begins";
+  input middle "a point the arc passes through between start and end";
+  input end "the point where the arc ends";
+  aliases { "3 point arc"; "three point arc"; "arc through points"; }
+  works "the exact circular arc from start through middle to end in the plane the points fix";
+  returns "new";
+}

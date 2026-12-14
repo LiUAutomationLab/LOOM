@@ -1,0 +1,9 @@
+knowledge Geometry.Operations.LayOnFace {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that is turned onto a face";
+  input at "a point on the flat face that goes down on the build plate";
+  aliases { "lay on face"; "place on build plate"; "print orientation"; }
+  works "turns the solid so the picked face lies on the XY plane; shape unchanged";
+  returns "changed";
+  effects "volume same, bodies same";
+}

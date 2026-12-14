@@ -1,0 +1,376 @@
+MT ScWheel {
+  descriptor { version "0.2"; usage Template; }
+  naturalLanguage { summary "A scooter wheel with its axle along y through (cx, 0, cz). Tyre: a hollow torus with a ring of tread blocks and a valve. Rim: a revolved U-section. Axle: a steel shaft with two bearings, two washers and two nuts. motor = 1 builds a hub motor in it (two housing covers with eight screws each, a stator, twenty magnets, a cable gland); motor = 0 builds a hub with five cast spokes. brake = 1 adds a drilled brake disc on a carrier with six bolts. detail 1 trims the repeats."; }
+  methodSignature {
+    values configuration;
+    output List<Solid> parts source algorithm.parts;
+  }
+  configuration {
+    parameter Length cx default 0 m;
+    parameter Length cz default 0.108 m;
+    parameter Length radius domain [0.03 m,0.4 m] default 0.108 m;
+    parameter Length tyreWidth domain [0.01 m,0.2 m] default 0.054 m;
+    parameter Integer motor domain [0,1] default 0;
+    parameter Integer brake domain [0,1] default 0;
+    parameter Integer detail domain [1,3] default 3;
+  }
+  algorithm {
+    let List<Solid> parts = [];
+    let Length a = inputs.radius - inputs.tyreWidth;
+    let Integer treadCount = if inputs.detail >= 3 then 36 else 12;
+    module Geometry.Points.PointXYZ hubA;
+    hubA.x = inputs.cx;
+    hubA.y = 0 m;
+    hubA.z = inputs.cz;
+    module Geometry.Points.PointXYZ hubB;
+    hubB.x = inputs.cx;
+    hubB.y = 1 m;
+    hubB.z = inputs.cz;
+    module Geometry.Curves.TwoPointLine hubAxis; hubAxis.startPoint = hubA.point; hubAxis.endPoint = hubB.point;
+    module Geometry.Points.PointXYZ zero;
+    zero.x = 0 m;
+    zero.y = 0 m;
+    zero.z = 0 m;
+
+    // ---- tyre: a hollow torus with tread blocks and a valve
+    module Geometry.Solids.Torus tyreOuter;
+    tyreOuter.center = hubA.point;
+    tyreOuter.nx = 0;
+    tyreOuter.ny = 1;
+    tyreOuter.nz = 0;
+    tyreOuter.majorRadius = inputs.radius - inputs.tyreWidth / 2;
+    tyreOuter.minorRadius = inputs.tyreWidth / 2;
+    module Geometry.Solids.Torus tyreCavity;
+    tyreCavity.center = hubA.point;
+    tyreCavity.nx = 0;
+    tyreCavity.ny = 1;
+    tyreCavity.nz = 0;
+    tyreCavity.majorRadius = inputs.radius - inputs.tyreWidth / 2;
+    tyreCavity.minorRadius = inputs.tyreWidth / 2 - 0.004 m;
+    module Geometry.Boolean.BooleanDifference tyreShell;
+    tyreShell.target = tyreOuter.solid;
+    tyreShell.tool = tyreCavity.solid;
+    module Geometry.Operations.AssignMaterial tyre; tyre.solid = tyreShell.solid; tyre.material = "Rubber";
+    append tyre.solid to parts;
+    module FoldingScooter.library.ScStrut treadSeed;
+    treadSeed.x1 = inputs.cx + inputs.radius - 0.0032 m;
+    treadSeed.y1 = 0 m - inputs.tyreWidth * 0.3;
+    treadSeed.z1 = inputs.cz;
+    treadSeed.x2 = inputs.cx + inputs.radius - 0.0032 m;
+    treadSeed.y2 = inputs.tyreWidth * 0.3;
+    treadSeed.z2 = inputs.cz;
+    treadSeed.radius = 0.0035 m;
+    treadSeed.material = "Rubber";
+    module Geometry.Operations.CircularPattern tread;
+    tread.solid = treadSeed.solid;
+    tread.axis = hubAxis.line;
+    tread.count = treadCount;
+    for each piece in tread.solids { append piece to parts; }
+    module FoldingScooter.library.ScRod valve;
+    valve.x1 = inputs.cx + (a + 0.002 m) * cos(25 deg);
+    valve.y1 = 0.016 m;
+    valve.z1 = inputs.cz + (a + 0.002 m) * sin(25 deg);
+    valve.x2 = inputs.cx + (a - 0.014 m) * cos(25 deg);
+    valve.y2 = 0.016 m;
+    valve.z2 = inputs.cz + (a - 0.014 m) * sin(25 deg);
+    valve.radius = 0.003 m;
+    valve.edge = 0.0005 m;
+    valve.material = "Brass";
+    append valve.solid to parts;
+
+    // ---- rim: a revolved U-section, one solid
+    module Geometry.Points.PointXYZ r1;
+    r1.x = inputs.cx;
+    r1.y = 0 m - 0.022 m;
+    r1.z = inputs.cz + a - 0.008 m;
+    module Geometry.Points.PointXYZ r2;
+    r2.x = inputs.cx;
+    r2.y = 0 m - 0.022 m;
+    r2.z = inputs.cz + a + 0.0075 m;
+    module Geometry.Points.PointXYZ r3;
+    r3.x = inputs.cx;
+    r3.y = 0 m - 0.019 m;
+    r3.z = inputs.cz + a + 0.0075 m;
+    module Geometry.Points.PointXYZ r4;
+    r4.x = inputs.cx;
+    r4.y = 0 m - 0.019 m;
+    r4.z = inputs.cz + a - 0.004 m;
+    module Geometry.Points.PointXYZ r5;
+    r5.x = inputs.cx;
+    r5.y = 0.019 m;
+    r5.z = inputs.cz + a - 0.004 m;
+    module Geometry.Points.PointXYZ r6;
+    r6.x = inputs.cx;
+    r6.y = 0.019 m;
+    r6.z = inputs.cz + a + 0.0075 m;
+    module Geometry.Points.PointXYZ r7;
+    r7.x = inputs.cx;
+    r7.y = 0.022 m;
+    r7.z = inputs.cz + a + 0.0075 m;
+    module Geometry.Points.PointXYZ r8;
+    r8.x = inputs.cx;
+    r8.y = 0.022 m;
+    r8.z = inputs.cz + a - 0.008 m;
+    module Geometry.Profiles.ClosedPolygonProfile rimSection;
+    rimSection.points = [r1.point, r2.point, r3.point, r4.point, r5.point, r6.point, r7.point, r8.point];
+    module Geometry.Solids.RevolveProfile rimBody;
+    rimBody.profile = rimSection.profile;
+    rimBody.axis = hubAxis.line;
+    rimBody.angle = 360 deg;
+    module Geometry.Operations.AssignMaterial rim; rim.solid = rimBody.solid; rim.material = "Aluminium 6061";
+    append rim.solid to parts;
+
+    // ---- axle, two washers, two nuts, two bearings
+    module FoldingScooter.library.ScRod axle;
+    axle.x1 = inputs.cx;
+    axle.y1 = 0 m - 0.082 m;
+    axle.z1 = inputs.cz;
+    axle.x2 = inputs.cx;
+    axle.y2 = 0.082 m;
+    axle.z2 = inputs.cz;
+    axle.radius = 0.004 m;
+    axle.edge = 0.0008 m;
+    axle.material = "Steel";
+    append axle.solid to parts;
+    module FoldingScooter.library.ScWasher washer; washer.diameter = 0.008 m;
+    module FoldingScooter.library.ScNut nut; nut.diameter = 0.008 m;
+    module Geometry.Assembly.MateSolid washerL;
+    washerL.solid = washer.solid;
+    washerL.fromPoint = zero.point;
+    washerL.fromNx = 0;
+    washerL.fromNy = 0;
+    washerL.fromNz = 1;
+    washerL.toPoint = hubA.point;
+    washerL.toNx = 0;
+    washerL.toNy = 0 - 1;
+    washerL.toNz = 0;
+    washerL.offset = 0.069 m;
+    module Geometry.Assembly.MateSolid washerR;
+    washerR.solid = washer.solid;
+    washerR.fromPoint = zero.point;
+    washerR.fromNx = 0;
+    washerR.fromNy = 0;
+    washerR.fromNz = 1;
+    washerR.toPoint = hubA.point;
+    washerR.toNx = 0;
+    washerR.toNy = 1;
+    washerR.toNz = 0;
+    washerR.offset = 0.069 m;
+    module Geometry.Assembly.MateSolid nutL;
+    nutL.solid = nut.solid;
+    nutL.fromPoint = zero.point;
+    nutL.fromNx = 0;
+    nutL.fromNy = 0;
+    nutL.fromNz = 1;
+    nutL.toPoint = hubA.point;
+    nutL.toNx = 0;
+    nutL.toNy = 0 - 1;
+    nutL.toNz = 0;
+    nutL.offset = 0.0706 m;
+    module Geometry.Assembly.MateSolid nutR;
+    nutR.solid = nut.solid;
+    nutR.fromPoint = zero.point;
+    nutR.fromNx = 0;
+    nutR.fromNy = 0;
+    nutR.fromNz = 1;
+    nutR.toPoint = hubA.point;
+    nutR.toNx = 0;
+    nutR.toNy = 1;
+    nutR.toNz = 0;
+    nutR.offset = 0.0706 m;
+    append washerL.solid to parts;
+    append washerR.solid to parts;
+    append nutL.solid to parts;
+    append nutR.solid to parts;
+    module FoldingScooter.library.Bearing bearing;
+    bearing.bore = 0.008 m;
+    bearing.outer = 0.022 m;
+    bearing.width = 0.007 m;
+    module Geometry.Points.PointXYZ bearingA;
+    bearingA.x = inputs.cx;
+    bearingA.y = 0 m - 0.026 m;
+    bearingA.z = inputs.cz;
+    module Geometry.Points.PointXYZ bearingB;
+    bearingB.x = inputs.cx;
+    bearingB.y = 0.026 m;
+    bearingB.z = inputs.cz;
+    module Geometry.Assembly.MateSolids bearingL;
+    bearingL.solids = bearing.parts;
+    bearingL.fromPoint = zero.point;
+    bearingL.fromNx = 0;
+    bearingL.fromNy = 0;
+    bearingL.fromNz = 1;
+    bearingL.toPoint = bearingA.point;
+    bearingL.toNx = 0;
+    bearingL.toNy = 1;
+    bearingL.toNz = 0;
+    module Geometry.Assembly.MateSolids bearingR;
+    bearingR.solids = bearing.parts;
+    bearingR.fromPoint = zero.point;
+    bearingR.fromNx = 0;
+    bearingR.fromNy = 0;
+    bearingR.fromNz = 1;
+    bearingR.toPoint = bearingB.point;
+    bearingR.toNx = 0;
+    bearingR.toNy = 1;
+    bearingR.toNz = 0;
+    for each piece in bearingL.mated { append piece to parts; }
+    for each piece in bearingR.mated { append piece to parts; }
+
+    // ---- hub motor: housing covers, stator, magnets, cable gland, cover screws
+    if inputs.motor == 1 {
+      module FoldingScooter.library.ScStrut coverL;
+      coverL.x1 = inputs.cx;
+      coverL.y1 = 0 m - 0.03 m;
+      coverL.z1 = inputs.cz;
+      coverL.x2 = inputs.cx;
+      coverL.y2 = 0 m - 0.028 m;
+      coverL.z2 = inputs.cz;
+      coverL.radius = a + 0.002 m;
+      coverL.material = "Aluminium 6061";
+      module FoldingScooter.library.ScStrut coverR;
+      coverR.x1 = inputs.cx;
+      coverR.y1 = 0.028 m;
+      coverR.z1 = inputs.cz;
+      coverR.x2 = inputs.cx;
+      coverR.y2 = 0.03 m;
+      coverR.z2 = inputs.cz;
+      coverR.radius = a + 0.002 m;
+      coverR.material = "Aluminium 6061";
+      module FoldingScooter.library.ScStrut stator;
+      stator.x1 = inputs.cx;
+      stator.y1 = 0 m - 0.02 m;
+      stator.z1 = inputs.cz;
+      stator.x2 = inputs.cx;
+      stator.y2 = 0.02 m;
+      stator.z2 = inputs.cz;
+      stator.radius = a - 0.014 m;
+      stator.material = "Steel";
+      module FoldingScooter.library.ScStrut shellCore;
+      shellCore.x1 = inputs.cx;
+      shellCore.y1 = 0 m - 0.028 m;
+      shellCore.z1 = inputs.cz;
+      shellCore.x2 = inputs.cx;
+      shellCore.y2 = 0.028 m;
+      shellCore.z2 = inputs.cz;
+      shellCore.radius = a - 0.001 m;
+      shellCore.material = "Steel";
+      append coverL.solid to parts;
+      append coverR.solid to parts;
+      append stator.solid to parts;
+      append shellCore.solid to parts;
+      module FoldingScooter.library.ScStrut magnetSeed;
+      magnetSeed.x1 = inputs.cx + a - 0.0075 m;
+      magnetSeed.y1 = 0 m - 0.018 m;
+      magnetSeed.z1 = inputs.cz;
+      magnetSeed.x2 = inputs.cx + a - 0.0075 m;
+      magnetSeed.y2 = 0.018 m;
+      magnetSeed.z2 = inputs.cz;
+      magnetSeed.radius = 0.0035 m;
+      magnetSeed.material = "Steel";
+      module Geometry.Operations.CircularPattern magnets;
+      magnets.solid = magnetSeed.solid;
+      magnets.axis = hubAxis.line;
+      magnets.count = if inputs.detail >= 3 then 20 else 6;
+      for each piece in magnets.solids { append piece to parts; }
+      module FoldingScooter.library.ScStrut gland;
+      gland.x1 = inputs.cx;
+      gland.y1 = 0.082 m;
+      gland.z1 = inputs.cz + 0.0045 m;
+      gland.x2 = inputs.cx;
+      gland.y2 = 0.104 m;
+      gland.z2 = inputs.cz + 0.0045 m;
+      gland.radius = 0.0035 m;
+      gland.material = "Rubber";
+      append gland.solid to parts;
+      module FoldingScooter.library.ScScrew coverScrew; coverScrew.diameter = 0.004 m; coverScrew.length = 0.012 m;
+      module Geometry.Points.PointXYZ screwSpotL;
+      screwSpotL.x = inputs.cx + (a - 0.007 m) * cos(22.5 deg);
+      screwSpotL.y = 0 m - 0.03 m;
+      screwSpotL.z = inputs.cz + (a - 0.007 m) * sin(22.5 deg);
+      module Geometry.Points.PointXYZ screwSpotR;
+      screwSpotR.x = inputs.cx + (a - 0.007 m) * cos(22.5 deg);
+      screwSpotR.y = 0.03 m;
+      screwSpotR.z = inputs.cz + (a - 0.007 m) * sin(22.5 deg);
+      module Geometry.Assembly.MateSolid screwL;
+      screwL.solid = coverScrew.solid;
+      screwL.fromPoint = zero.point;
+      screwL.fromNx = 0;
+      screwL.fromNy = 0;
+      screwL.fromNz = 1;
+      screwL.toPoint = screwSpotL.point;
+      screwL.toNx = 0;
+      screwL.toNy = 0 - 1;
+      screwL.toNz = 0;
+      module Geometry.Assembly.MateSolid screwR;
+      screwR.solid = coverScrew.solid;
+      screwR.fromPoint = zero.point;
+      screwR.fromNx = 0;
+      screwR.fromNy = 0;
+      screwR.fromNz = 1;
+      screwR.toPoint = screwSpotR.point;
+      screwR.toNx = 0;
+      screwR.toNy = 1;
+      screwR.toNz = 0;
+      module Geometry.Operations.CircularPattern screwsL;
+      screwsL.solid = screwL.solid;
+      screwsL.axis = hubAxis.line;
+      screwsL.count = 8;
+      module Geometry.Operations.CircularPattern screwsR;
+      screwsR.solid = screwR.solid;
+      screwsR.axis = hubAxis.line;
+      screwsR.count = 8;
+      for each piece in screwsL.solids { append piece to parts; }
+      for each piece in screwsR.solids { append piece to parts; }
+    }
+
+    // ---- no motor: a cast hub with five spokes
+    if inputs.motor == 0 {
+      module FoldingScooter.library.ScStrut hub;
+      hub.x1 = inputs.cx;
+      hub.y1 = 0 m - 0.02 m;
+      hub.z1 = inputs.cz;
+      hub.x2 = inputs.cx;
+      hub.y2 = 0.02 m;
+      hub.z2 = inputs.cz;
+      hub.radius = 0.016 m;
+      hub.material = "Aluminium 6061";
+      append hub.solid to parts;
+      module FoldingScooter.library.ScTaper spokeSeed;
+      spokeSeed.x1 = inputs.cx + 0.014 m;
+      spokeSeed.y1 = 0 m;
+      spokeSeed.z1 = inputs.cz;
+      spokeSeed.x2 = inputs.cx + a - 0.004 m;
+      spokeSeed.y2 = 0 m;
+      spokeSeed.z2 = inputs.cz;
+      spokeSeed.radius1 = 0.008 m;
+      spokeSeed.radius2 = 0.005 m;
+      spokeSeed.material = "Aluminium 6061";
+      module Geometry.Operations.CircularPattern spokes;
+      spokes.solid = spokeSeed.solid;
+      spokes.axis = hubAxis.line;
+      spokes.count = 5;
+      for each piece in spokes.solids { append piece to parts; }
+    }
+
+    // ---- brake disc on the right-hand side: a drilled ring on a carrier with six bolts (class BrakeDisc), mated onto the hub
+    if inputs.brake == 1 {
+      module FoldingScooter.library.BrakeDisc disc; disc.radius = a - 0.004 m;
+      module Geometry.Points.PointXYZ discSpot;
+      discSpot.x = inputs.cx;
+      discSpot.y = 0.032 m;
+      discSpot.z = inputs.cz;
+      module Geometry.Assembly.MateSolids discPlaced;
+      discPlaced.solids = disc.parts;
+      discPlaced.fromPoint = zero.point;
+      discPlaced.fromNx = 0;
+      discPlaced.fromNy = 0;
+      discPlaced.fromNz = 1;
+      discPlaced.toPoint = discSpot.point;
+      discPlaced.toNx = 0;
+      discPlaced.toNy = 1;
+      discPlaced.toNz = 0;
+      for each piece in discPlaced.mated { append piece to parts; }
+    }
+  }
+}

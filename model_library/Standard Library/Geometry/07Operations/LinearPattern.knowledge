@@ -1,0 +1,11 @@
+knowledge Geometry.Operations.LinearPattern {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that is copied";
+  input dx "x of the step between neighbouring copies";
+  input dy "y of the step between neighbouring copies";
+  input dz "z of the step between neighbouring copies";
+  input count "number of copies, the original included";
+  input skip "copy numbers to leave out; the original is 0 and cannot be skipped";
+  notFor "a row of pockets or holes cut into a part on its own: give the copies to BooleanDifference as its tools list, one cut for all";
+  aliases { "linear pattern"; "linear array"; "row of copies"; }
+}

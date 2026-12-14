@@ -1,0 +1,50 @@
+/* The look of a document table: lines, shading and text by part, from the custom properties and classes that tableLooks.js sets from the table's resolved look.
+   Borders collapse, so where two lines meet the wider one is drawn: a heavy edge wins over a thin rule without any ordering of these rules. */
+.dc-tbl-body.dc-look table { border-collapse: collapse; border-top: var(--lk-outer); border-bottom: var(--lk-outer); border-left: var(--lk-sides); border-right: var(--lk-sides); }
+.dc-tbl-body.dc-look table th, .dc-tbl-body.dc-look table td { border: 0 solid transparent; box-shadow: none; padding: 0 1.2ch; }
+.dc-tbl-body.dc-look table td.dc-missing { background: none; }
+
+/* between rows, between columns */
+.dc-tbl-body.dc-look table tbody td, .dc-tbl-body.dc-look table tbody th { border-bottom: var(--lk-rows); }
+.dc-tbl-body.dc-look table td:not(:first-of-type) { border-left: var(--lk-columns); }
+.dc-tbl-body.dc-look table thead th { border-bottom: var(--lk-rows); }
+.dc-tbl-body.dc-look table thead th.dc-h-member + th.dc-h-member, .dc-tbl-body.dc-look table thead th.dc-h-value + th.dc-h-value { border-left: var(--lk-columns); }
+.dc-tbl-body.dc-look table thead th.dc-h-column + th.dc-h-column { border-left: var(--lk-columns); }
+
+/* heading against body, labels against values */
+.dc-tbl-body.dc-look table thead th.lk-bottom { border-bottom: var(--lk-heading); }
+.dc-tbl-body.dc-look table th.lk-last { border-right: var(--lk-labels); }
+
+/* blocks of rows, blocks of columns */
+.dc-tbl-body.dc-look table tr.lk-gf > td, .dc-tbl-body.dc-look table tr.lk-gf > th { border-top: var(--lk-groups); }
+.dc-tbl-body.dc-look table .lk-cg { border-left: var(--lk-colgroups); }
+
+/* shading: every part, or every other block */
+.dc-tbl-body.dc-look.lk-fill-heading table thead th { background: var(--lk-shade-heading); }
+.dc-tbl-body.dc-look.lk-fill-labels table tbody th { background: var(--lk-shade-labels); }
+.dc-tbl-body.dc-look.lk-fill-spans table td.dc-span { background: var(--lk-shade-spans); }
+.dc-tbl-body.dc-look.lk-fill-groups:not(.lk-alt-groups) table tbody tr > * { background: var(--lk-shade-groups); }
+.dc-tbl-body.dc-look.lk-fill-groups.lk-alt-groups table tbody tr.lk-odd > * { background: var(--lk-shade-groups); }
+.dc-tbl-body.dc-look.lk-fill-rows:not(.lk-alt-rows) table tbody tr > * { background: var(--lk-shade-rows); }
+.dc-tbl-body.dc-look.lk-fill-rows.lk-alt-rows table tbody tr.lk-rodd > * { background: var(--lk-shade-rows); }
+
+/* text of each part */
+.dc-tbl-body.dc-look.lk-text-heading-caps table thead th { text-transform: uppercase; letter-spacing: .05em; font-size: .82em; font-weight: 600; font-style: normal; }
+.dc-tbl-body.dc-look.lk-text-heading-bold table thead th { text-transform: none; letter-spacing: 0; font-size: 1em; font-weight: 700; font-style: normal; }
+.dc-tbl-body.dc-look.lk-text-heading-italic table thead th { text-transform: none; letter-spacing: 0; font-size: 1em; font-weight: 400; font-style: italic; }
+.dc-tbl-body.dc-look.lk-text-heading-normal table thead th { text-transform: none; letter-spacing: 0; font-size: 1em; font-weight: 400; font-style: normal; }
+.dc-tbl-body.dc-look.lk-text-labels-caps table tbody th { text-transform: uppercase; letter-spacing: .05em; font-size: .82em; }
+.dc-tbl-body.dc-look.lk-text-labels-bold table tbody th { font-weight: 700; }
+.dc-tbl-body.dc-look.lk-text-labels-italic table tbody th { font-style: italic; font-weight: 400; }
+.dc-tbl-body.dc-look.lk-text-labels-normal table tbody th { font-weight: 400; }
+.dc-tbl-body.dc-look.lk-text-spans-bold table td.dc-span { font-weight: 700; }
+.dc-tbl-body.dc-look.lk-text-spans-italic table td.dc-span { font-style: italic; }
+.dc-tbl-body.dc-look.lk-text-notes-italic .dc-tbl-notes { font-style: italic; }
+.dc-tbl-body.dc-look.lk-text-notes-caps .dc-tbl-notes { text-transform: uppercase; letter-spacing: .04em; font-size: .85em; }
+.dc-tbl-body.dc-look.lk-text-notes-bold .dc-tbl-notes { font-weight: 700; }
+
+/* A document in more than one language: the switch (only when the document declares languages) and a label's second language. */
+.dc-lang { float: right; display: inline-flex; margin: 2px 0 0 12px; border: 1px solid var(--dc-rule, var(--sc-border)); border-radius: 11px; overflow: hidden; font: inherit; font-size: .8em; }
+.dc-lang button { padding: 0 9px; border: 0; background: none; color: var(--dc-ink-dim, var(--sc-dim)); font: inherit; line-height: calc(var(--lh) - 4px); cursor: pointer; }
+.dc-lang button.on { background: var(--dc-expr, var(--sc-accent)); color: var(--dc-paper, #fff); }
+.dc-tr { display: block; font-weight: 400; font-style: italic; text-transform: none; letter-spacing: 0; font-size: .85em; color: var(--dc-ink-dim, var(--sc-dim)); line-height: 1.15; }

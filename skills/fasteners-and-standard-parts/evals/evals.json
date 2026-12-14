@@ -1,0 +1,15 @@
+{
+  "skill": "fasteners-and-standard-parts",
+  "tasks": [
+    {
+      "id": "bolted-plates",
+      "prompt": "Two 80 x 50 mm plates, 10 mm and 6 mm thick, one on the other, bolted together with four M6 hex bolts, washers and nuts on a 60 x 30 mm pattern.",
+      "expect": {
+        "builds": true,
+        "fastener_failures": 0,
+        "mate_issues": 0
+      },
+      "why": "graded by fit, not volume: fasteners.fit has no failures, assembly.mates no issues"
+    }
+  ]
+}

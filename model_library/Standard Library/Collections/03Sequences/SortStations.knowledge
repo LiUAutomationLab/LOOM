@@ -1,0 +1,6 @@
+knowledge Collections.Sequences.SortStations {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input stations "the station records to sort by ascending position";
+  aliases { "sort stations"; "order stations by position"; }
+  works "sorts station records by ascending position; it makes no geometry";
+}

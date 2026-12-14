@@ -1,0 +1,115 @@
+<p class="learn-lede">Your one section becomes four: nose, cabin front, cabin aft and tail. Three lists say where each one is, and one loop makes them all.</p>
+
+<div class="focus"><strong>Configuration focus</strong><ul>
+  <li><strong>Parameterize a product family:</strong> six parameters with units and domains describe every fuselage you can configure.</li>
+  <li><strong>Relations between parameters:</strong> a derived value (<code>noseRadius = 0.25 · radius</code>) and a design rule (<code>check</code> nose + tail &lt; length) that refuses invalid configurations.</li>
+  <li><strong>Automation:</strong> three lists and one loop generate all sections from the parameters, instead of four hand-written copies.</li>
+</ul></div>
+<div class="lead-box">
+  <p><strong>Time:</strong> 60 minutes.</p>
+  <p><strong>You start from:</strong> your <code>MyFuselage.mt</code> from tutorial 1 (one round section), or its checkpoint:</p>
+  <p><button type="button" data-act="checkpoint" data-id="t1">Load the tutorial 1 checkpoint</button></p>
+</div>
+
+<h3 class="sec">Four sections from three lists</h3>
+<ol class="steps">
+<li id="params"><div>
+  <h3><span class="tag build">Build</span>Six parameters</h3>
+  <p><button type="button" data-act="open" data-path="User Library/FuselageTutorial/MyFuselage.mt" data-view="split">Open MyFuselage in Split</button></p>
+  <p>A fuselage is described by six numbers: its length, the cabin radius, how long the nose and tail tapers are, the tail's radius and how high the tail sits. Replace <code>methodSignature</code> and <code>configuration</code> with:</p>
+<pre><code>  methodSignature {
+    value Length length source configuration.length;
+    value Length radius source configuration.radius;
+    value Length noseLength source configuration.noseLength;
+    value Length tailLength source configuration.tailLength;
+    value Length tailRadius source configuration.tailRadius;
+    value Length tailUpsweep source configuration.tailUpsweep;
+    output List&lt;Profile&gt; sections source algorithm.sections;
+  }
+  configuration {
+    parameter Length length domain [1 m, 100 m] default 12 m;
+    parameter Length radius domain [0.1 m, 10 m] default 1 m;
+    parameter Length noseLength domain [0.1 m, 50 m] default 2.5 m;
+    parameter Length tailLength domain [0.1 m, 50 m] default 4 m;
+    parameter Length tailRadius domain [0.01 m, 10 m] default 0.2 m;
+    parameter Length tailUpsweep domain [-5 m, 5 m] default 0.6 m;
+  }</code></pre>
+  <p>The output changes too: instead of one point and one section, the model will deliver a <em>list</em> of sections. <code>List&lt;Profile&gt;</code> is a list type; a CircleProfile's output is a Profile.</p>
+  <p><span class="tag look">Look</span>Expect an error now; it is not a mistake. The red line says <em>Missing source producer for sections</em>: the new signature promises a list, <code>sections</code>, that the algorithm does not make yet. The 3D view is empty and saving is refused. The message disappears in step 3, when the loop makes <code>sections</code>.</p>
+</div></li>
+
+<li id="lists"><div>
+  <h3><span class="tag build">Build</span>Three lists</h3>
+  <p>Start the <code>algorithm</code> with one check and three lists: click at the end of the line <code>algorithm {</code> and paste. Each list has one entry per section, nose first: where it is along X, its radius, and the height of its centre.</p>
+<pre><code>
+    // The cabin needs some length left between the nose and the tail.
+    check inputs.noseLength + inputs.tailLength &lt; inputs.length;
+    let Length noseRadius = 0.25 * inputs.radius;
+
+    // The four sections, nose first: where each is along X, its radius,
+    // and the height of its centre.
+    let List&lt;Length&gt; positions = [0 m, inputs.noseLength, inputs.length - inputs.tailLength, inputs.length];
+    let List&lt;Length&gt; radii = [noseRadius, inputs.radius, inputs.radius, inputs.tailRadius];
+    let List&lt;Length&gt; heights = [0 m, 0 m, 0 m, inputs.tailUpsweep];</code></pre>
+  <p><code>check</code> stops the model with an error if its condition is false: here, a nose and tail longer than the whole fuselage. <code>let</code> names a value; <code>noseRadius</code> is not a parameter but a quarter of the cabin radius. The lists mix numbers typed in (<code>0 m</code>) and parameters (<code>inputs.noseLength</code>); all entries are Lengths.</p>
+</div></li>
+
+<li id="loop"><div>
+  <h3><span class="tag build">Build</span>One section becomes four</h3>
+  <p>Your section code from tutorial 1 becomes the body of a loop. Replace everything from <code>module Geometry.Points.PointXYZ centre;</code> to the last <code>ring</code> line with:</p>
+<pre><code>
+    // Each section: a centre, the plane across X through it, and a circle.
+    let List&lt;Profile&gt; sections = [];
+    for each i in range(4) {
+      module Geometry.Points.PointXYZ centre;
+      centre.x = positions[i];
+      centre.z = heights[i];
+      module Geometry.Planes.PlaneThroughPointNormal plane;
+      plane.point = centre.point;
+      plane.nx = 1;
+      plane.ny = 0;
+      plane.nz = 0;
+
+      module Geometry.Profiles.CircleProfile ring;
+      ring.centerPoint = centre.point;
+      ring.plane = plane.plane;
+      ring.radius = radii[i];
+
+      append ring.profile to sections;
+    }</code></pre>
+  <p>Three things changed: the centre takes its x and z from the lists (<code>positions[i]</code>, <code>heights[i]</code>; lists count from 0), the circle takes its radius from <code>radii[i]</code>, and each pass adds its circle to a list with <code>append</code>.</p>
+  <p><code>for each i in range(4)</code> repeats the block with i = 0, 1, 2, 3. A <code>module</code> inside the loop is made once per pass: four centres, four planes, four circles. The list is made empty before the loop and filled inside it.</p>
+  <p><span class="tag check">Check</span>3D shows four circles along X: a small one at the nose, two large ones, and a small one at the tail that sits 0.6 m higher. Press <b class="ui">Fit geometry in view</b> if you only see one. Save.</p>
+</div></li>
+
+<li id="nodes"><div>
+  <h3><span class="tag look">Look</span>Loops in the node modeller</h3>
+  <p><button type="button" data-act="view" data-view="recipe">Show Nodes</button></p>
+  <p>The loop is one box, <strong>For each i</strong>. It lists what it reads (<code>positions</code>, <code>heights</code>, <code>radii</code>) and what it fills (<code>sections</code>). The modules made inside the loop are not boxes of their own: click <b class="ui">Open body</b> to see the point, the plane and the circle of one pass, and <b class="ui">Back one level</b> to return. Open <strong>Scripted expressions</strong> above the graph: the check, the lists and the loop are listed as statements.</p>
+</div></li>
+
+<li id="try"><div>
+  <h3><span class="tag look">Look</span>Configure it</h3>
+  <p><button type="button" data-act="view" data-view="split">Show Split</button></p>
+  <p>All six parameters are in <b class="ui">Inspect</b> under <strong>Dimensions</strong> (choose <em>All geometry</em> under <strong>Object</strong>). Change <code>tailUpsweep</code>, <code>noseLength</code> and <code>radius</code>. Each time, watch the sections move in 3D and the <code>default</code> of that parameter change in the code.</p>
+  <p>Undo back to the defaults.</p>
+</div></li>
+
+<li id="errors"><div>
+  <h3><span class="tag break">Break it</span>Three new errors</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Mistake</th><th>Message</th><th>Kind</th></tr></thead>
+    <tbody>
+      <tr><td><code>positions = [0, inputs.noseLength, …]</code> (the first entry without <code>m</code>)</td><td><em>MyFuselage.mt:28: List elements require the same declared type</em></td><td>mixed types: a number among lengths</td></tr>
+      <tr><td>set <code>noseLength</code> to 9 in Inspect</td><td><em>MyFuselage.mt:23: MT compute check failed: condition</em></td><td>your own design rule: 9 + 4 is not less than 12</td></tr>
+      <tr><td><code>for each i in range(5)</code></td><td>a message ending in <em>MyFuselage.mt:35: MT compute index out of range</em></td><td>the fifth pass asks for <code>positions[4]</code>, which does not exist</td></tr>
+    </tbody>
+  </table></div>
+  <p>The second one matters most. Every value 9 is inside the domain of <code>noseLength</code> (0.1 … 50 m), so the field accepts it; it is the <em>combination</em> with the tail and the length that is impossible. A domain guards one parameter; a <code>check</code> guards a relation between several.</p>
+  <p>A value typed in Inspect that breaks a rule is not applied: the message appears under the field and the model stays as it was. Type 2.5 back into the field. Undo the two mistakes you made in the code.</p>
+</div></li>
+</ol>
+
+<h3 class="sec">Checkpoint</h3>
+<p>The project as it should be now: <code>MyFuselage.mt</code> with four sections from three lists.</p>
+<p><button type="button" data-act="checkpoint" data-id="t2">Load the tutorial 2 checkpoint</button></p>

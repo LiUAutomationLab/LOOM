@@ -2,18 +2,9 @@ MT RectangleProfile2 {
   descriptor {
     version "0.4"; usage Template;
   }
-  naturalLanguage { summary "A reusable four-point, four-line rectangle on a local input plane."; concepts { Geometry.ClosedProfile; } }
+  naturalLanguage { summary "A reusable four-point, four-line rectangle on a local input plane."; useWhen "Use it to create a rectangle defined by length, width, and height dimensions on a specific plane."; concepts { Geometry.ClosedProfile; } }
   methodSignature {
-    input PlaneSelection plane source configuration.plane;
-    input Length lx source configuration.lx;
-    input Length ly source configuration.ly;
-    input Length lz source configuration.lz;
-    input Length ox source configuration.ox;
-    input Length oy source configuration.oy;
-    input Length oz source configuration.oz;
-    input Ratio cx source configuration.cx;
-    input Ratio cy source configuration.cy;
-    input Ratio cz source configuration.cz;
+    values configuration;
     output Profile profile source declarations.profile;
     output Point baseLeft source algorithm.baseLeft.point;
     output Point baseRight source algorithm.baseRight.point;
@@ -72,14 +63,14 @@ MT RectangleProfile2 {
     topLeft.x = configuration.ox + planeCoordinates(configuration.plane, declarations.profile.centreU - declarations.profile.xSize / 2, declarations.profile.centreV + declarations.profile.ySize / 2)[0];
     topLeft.y = configuration.oy + planeCoordinates(configuration.plane, declarations.profile.centreU - declarations.profile.xSize / 2, declarations.profile.centreV + declarations.profile.ySize / 2)[1];
     topLeft.z = configuration.oz + planeCoordinates(configuration.plane, declarations.profile.centreU - declarations.profile.xSize / 2, declarations.profile.centreV + declarations.profile.ySize / 2)[2];
-    bottomEdge.startPoint = baseLeft.point;
-    bottomEdge.endPoint = baseRight.point;
-    rightEdge.startPoint = baseRight.point;
-    rightEdge.endPoint = topRight.point;
-    topEdge.startPoint = topRight.point;
-    topEdge.endPoint = topLeft.point;
-    leftEdge.startPoint = topLeft.point;
-    leftEdge.endPoint = baseLeft.point;
+    bottomEdge.startPoint = algorithm.baseLeft.point;
+    bottomEdge.endPoint = algorithm.baseRight.point;
+    rightEdge.startPoint = algorithm.baseRight.point;
+    rightEdge.endPoint = algorithm.topRight.point;
+    topEdge.startPoint = algorithm.topRight.point;
+    topEdge.endPoint = algorithm.topLeft.point;
+    leftEdge.startPoint = algorithm.topLeft.point;
+    leftEdge.endPoint = algorithm.baseLeft.point;
   }
 
   constraints {

@@ -1,0 +1,15 @@
+knowledge Geometry.Operations.MoveFace {
+  source "input meanings drafted by Claude from the class summary, 2026-12-08 (Audit PF-049); not reviewed by a person";
+  input solid "the solid whose faces move";
+  input at "points on the faces to move: the faces of one hole, pocket or boss, or one flat face";
+  input mode "translate moves the faces by dx, dy, dz; rotate turns them about the axis";
+  input dx "how far to move along X (translate)";
+  input dy "how far to move along Y (translate)";
+  input dz "how far to move along Z (translate)";
+  input axis "the line the faces turn about (rotate)";
+  input angle "how far the faces turn about the axis (rotate)";
+  aliases { "translate face"; "rotate face"; "move hole"; }
+  works "moves or turns picked faces, or a feature made of them, and the solid follows";
+  notFor "moving faces along their own normals: use OffsetFace";
+  returns "changed";
+}

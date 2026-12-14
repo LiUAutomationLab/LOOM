@@ -1,0 +1,9 @@
+knowledge Geometry.Points.MovePoints {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input points "the list of points to move";
+  input dx "displacement in x applied to every point";
+  input dy "displacement in y applied to every point";
+  input dz "displacement in z applied to every point";
+  aliases { "move points"; "shift points"; "translate points"; }
+  works "adds the same dx, dy, dz to every point of the list";
+}

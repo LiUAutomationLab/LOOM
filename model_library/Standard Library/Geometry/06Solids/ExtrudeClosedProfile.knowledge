@@ -1,0 +1,16 @@
+knowledge Geometry.Solids.ExtrudeClosedProfile {
+  returns "new";
+  effects "volume positive, bodies one";
+  works "along the profile plane's normal (XY: +Z, XZ: -Y, YZ: +X) by distance; reverse turns it";
+  notFor "a profile drawn on a plane that is not the plane given: give the sketch's own plane (sketch.plane)";
+  aliases { "pull a sketch into a solid"; "extrude"; "pad"; "boss"; }
+  input profile "the closed outline to extrude";
+  input plane "the plane the profile is drawn on; the solid goes along its normal";
+  input distance "how far along the plane normal (negative: the other way)";
+  input startOffset "how far off the plane the solid starts";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input fromPlane "a list of one plane the extrusion starts from instead of the profile plane";
+  input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
+  input reverse "true extrudes opposite to the plane normal";
+  input targets "the bodies the result is fused with, cut from or intersected with, picked in 3D";
+}

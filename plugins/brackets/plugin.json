@@ -1,0 +1,40 @@
+{
+  "id": "mt.brackets",
+  "name": "Brackets",
+  "version": "1.0.0",
+  "description": "An L-shaped angle bracket class, a button to insert it, a command that places one bracket at each end of a plate, and a skill for agents.",
+  "author": "MT Studio",
+  "needs": ["library.classes", "ribbon", "model.edit", "agent.skills"],
+  "classes": "classes",
+  "skills": "skills",
+  "ribbon": [
+    {
+      "tab": "Brackets",
+      "workspace": "design",
+      "panel": "Create",
+      "buttons": [
+        {"label": "L bracket", "class": "Plugins.Brackets.LBracket", "icon": "CornerDownRight", "tip": "An L-shaped angle bracket: base and upright plate in one module."},
+        {"label": "Bracket pair", "command": "bracket-pair", "icon": "Copy", "tip": "Two L brackets of the same size, a distance apart along X."}
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "id": "bracket-pair",
+      "label": "Bracket pair",
+      "description": "Insert two L brackets of the same size, the second a distance along X from the first.",
+      "inputs": [
+        {"name": "name", "description": "Name for the pair (the two modules are <name>A and <name>B)", "default": "bracket"},
+        {"name": "span", "description": "Distance along X from the first bracket's corner to the second's", "default": "200 mm"},
+        {"name": "leg", "description": "Leg length of both brackets", "default": "60 mm"}
+      ],
+      "steps": [
+        {"command": "module.insert", "params": {"class": "Plugins.Brackets.LBracket", "name": "{name}A", "bindings": {"leg": "{leg}"}, "expose": true}},
+        {"command": "module.insert", "params": {"class": "Plugins.Brackets.LBracket", "name": "{name}B", "bindings": {"leg": "{leg}", "x": "{span}"}, "expose": true}}
+      ]
+    }
+  ],
+  "checks": [
+    {"model": "checks/OneBracket.mt", "expect": {"solids": 1}}
+  ]
+}

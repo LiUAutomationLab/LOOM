@@ -1,0 +1,24 @@
+knowledge Geometry.Assembly.MateSolids {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input fromPoint "a point on a face, hole or edge of the part";
+  input fromNx "x of the part frame's axis direction";
+  input fromNy "y of the part frame's axis direction";
+  input fromNz "z of the part frame's axis direction";
+  input toPoint "a point on the matching face, hole or edge of the parent";
+  input toNx "x of the parent frame's axis direction";
+  input toNy "y of the parent frame's axis direction";
+  input toNz "z of the parent frame's axis direction";
+  input angle "spin about the shared axis";
+  input offset "slide along the shared axis";
+  input parent "the solid the part is placed on; it stays";
+  input fromEntity "what fromPoint was picked on: point, face or edge, which snaps the part frame onto it";
+  input toEntity "what toPoint was picked on: point, face or edge, which snaps the parent frame onto it";
+  input relation "coincident puts origin on origin; others only turn or only place the part";
+  input flip "puts two flat faces against each other";
+  input axisEnds "picks that choose the way round when both picks are round, instead of flip";
+  input fromSolid "the part of the list the frame is found on, else the part nearest the click";
+  input solids "the parts that all move together onto the parent";
+  aliases { "mate parts list"; "mate sub-assembly"; }
+  works "mates every solid of a list to the same parent frame";
+  notFor "a single part: use MateSolid";
+}

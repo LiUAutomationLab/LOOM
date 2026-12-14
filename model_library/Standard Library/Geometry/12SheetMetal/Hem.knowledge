@@ -1,0 +1,18 @@
+knowledge Geometry.SheetMetal.Hem {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input at "points on the edges to fold back, picked on the face the hem folds over";
+  input length "the length of the return";
+  input gap "the gap left between the two layers";
+  input startInset "how far the hem stops short of the edge start";
+  input endInset "how far the hem stops short of the edge end";
+  input relief "the relief notched beside an inset hem";
+  input reliefWidth "the width of the relief";
+  input reliefDepth "the depth of the relief";
+  input style "the hem style: open, closed, teardrop or rolled";
+  input radius "the bend radius of the hem";
+  input rollAngle "how far a rolled hem turns";
+  aliases { "hem"; "closed hem"; "fold back edge"; "teardrop hem"; }
+  works "folds the sheet edge nearest the point 180 degrees back over the picked face";
+  returns "changed";
+}

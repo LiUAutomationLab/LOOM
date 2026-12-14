@@ -1,0 +1,9 @@
+knowledge Geometry.Pipes.RouteStation {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input route "the route the station is measured along";
+  input distance "how far along the route's straights the point lies";
+  input angle "the angle round the route at which the branch direction points; 0 is up";
+  aliases { "route station"; "point along route"; "station on pipe"; }
+  works "the point a distance along a route, with a branch direction turned by angle";
+  shows { section feature; kind layout; why "places other features: layout, not a reference point"; }
+}

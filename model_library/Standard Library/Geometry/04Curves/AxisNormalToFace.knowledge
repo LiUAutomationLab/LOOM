@@ -1,0 +1,9 @@
+knowledge Geometry.Curves.AxisNormalToFace {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose face the axis stands on";
+  input at "the point on the face where the axis starts, square to the face";
+  input length "how long the axis is";
+  aliases { "normal axis"; "axis normal to face"; "perpendicular axis"; }
+  works "stands an axis out of a face at a picked point along its outward normal";
+  returns "new";
+}

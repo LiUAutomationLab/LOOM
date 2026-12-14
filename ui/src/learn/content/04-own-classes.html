@@ -1,0 +1,121 @@
+<p class="learn-lede">Your fuselage becomes a set of small classes that use each other. With them you build the first piece of structure: a hollow ring frame that follows the skin wherever you put it.</p>
+
+<div class="focus"><strong>Configuration focus</strong><ul>
+  <li><strong>Components with interfaces:</strong> a class of your own is used exactly like a Standard Library class: a <code>module</code> line, values in, outputs out.</li>
+  <li><strong>Configure one product from another:</strong> the frame is configured by the fuselage's outputs (<code>positions</code>, <code>radii</code>, <code>heights</code>), so the two cannot disagree.</li>
+  <li><strong>Domains protect every user of a class:</strong> a rule written once in the class is checked wherever the class is used.</li>
+</ul></div>
+<div class="lead-box">
+  <p><strong>Time:</strong> 90 minutes.</p>
+  <p><strong>You start from:</strong> your complete <code>MyFuselage.mt</code> (tutorial 3), or its checkpoint:</p>
+  <p><button type="button" data-act="checkpoint" data-id="t3">Load the tutorial 3 checkpoint</button></p>
+</div>
+<p>Everything you built so far lives in one file, <code>MyFuselage.mt</code>. It works, but look at what is inside it. The loop body builds one round section from three modules: that is one idea, <em>a round section</em>, spelled out in detail inside the fuselage. And the fuselage knows its sections only at four stations: nothing can tell you how big the skin is at, say, 6 m.</p>
+<p>The next goal is a <strong>frame</strong>: a ring that fits inside the skin at any station. A frame needs both things: round sections, and the size of the skin at its own station. Copying the section code into a second file would give you two copies to keep in step. Instead, you split the work into small classes, each with one job:</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>File</th><th>Job</th><th>Used by</th></tr></thead>
+  <tbody>
+    <tr><td><code>RoundSection.mt</code></td><td>one round section: the loop body of MyFuselage, as a class</td><td>MyFuselage, RingFrame</td></tr>
+    <tr><td><code>SkinAt.mt</code></td><td>the radius and centre height of the skin at any station</td><td>RingFrame</td></tr>
+    <tr><td><code>RingFrame.mt</code></td><td>a hollow ring frame</td><td>MyFuselageWithFrame</td></tr>
+    <tr><td><code>MyFuselageWithFrame.mt</code></td><td>your fuselage and one frame, together</td><td>(you open it)</td></tr>
+  </tbody>
+</table></div>
+<p>From here on, each new class is a new file in your project. To make one: <b class="ui">File</b> → <b class="ui">New MT file</b>, <strong>Destination</strong> <code>FuselageTutorial</code>, the file name given in the step, and the source from the code box (use <b class="ui">Copy</b>). The file name and the name after <code>MT</code> must match.</p>
+<p><button type="button" data-act="new-file">New MT file…</button></p>
+<p class="warn"><strong>Class names must be unique in the whole library.</strong> If two projects both have, say, a <code>Frame.mt</code>, MT Studio can mix them up, and models in other projects stop working. The names in this series are used nowhere else. Before you create a class of your own, type its name into <strong>Search library</strong> in the Model Library to check that it is free.</p>
+
+<h3 class="sec">A class of your own</h3>
+<ol class="steps">
+<li id="round"><div>
+  <h3><span class="tag build">Build</span>RoundSection: one section as a class</h3>
+  <p>The point, plane and circle inside your section loop always go together. Give them a name. Create <code>RoundSection.mt</code>:</p>
+<!--file:RoundSection.mt-->
+  <p>It is the body of your loop, with the three things that differ from pass to pass turned into values: <code>x</code>, <code>radius</code> and <code>height</code>. It opens as a model of its own: one circle of radius 1 m at x = 6 m. A class with defaults can always be looked at alone, which is the easiest way to test it.</p>
+</div></li>
+
+<li id="tidy"><div>
+  <h3><span class="tag build">Build</span>Use it in MyFuselage</h3>
+  <p><button type="button" data-act="open" data-path="User Library/FuselageTutorial/MyFuselage.mt" data-view="split">Open MyFuselage in Split</button></p>
+  <p>Replace the whole section loop (from the comment <code>// Each section…</code> to its closing <code>}</code>) with:</p>
+<pre><code>    // Each section is one RoundSection.
+    let List&lt;Profile&gt; sections = [];
+    for each i in range(4) {
+      module FuselageTutorial.RoundSection section;
+      section.x = positions[i];
+      section.radius = radii[i];
+      section.height = heights[i];
+      append section.profile to sections;
+    }</code></pre>
+  <p>A class in your own project is named <code>Project.Class</code>, here <code>FuselageTutorial.RoundSection</code>, just as <code>Geometry.Profiles.CircleProfile</code> names a class in the Standard Library.</p>
+  <p><span class="tag check">Check</span>Nothing may change: the solid is the same, and <b class="ui">Inspect</b> still reports <em>total volume 25.908976 m³</em>. Changing how a model is written without changing what it makes is called refactoring, and a number that must stay the same is how you know you did it right. Save.</p>
+</div></li>
+
+<li id="skinat"><div>
+  <h3><span class="tag build">Build</span>SkinAt: read the skin anywhere</h3>
+  <p>A frame can sit anywhere along the fuselage, not only at one of the four sections. So you need the radius and the centre height of the skin at <em>any</em> station. Create <code>SkinAt.mt</code>:</p>
+<!--file:SkinAt.mt-->
+  <p>Read the algorithm in three parts.</p>
+  <ul>
+    <li><strong>Which segment?</strong> <code>count(list)</code> is the number of entries. The loop walks over the inner sections and, with <code>if</code>, notes each one that lies before the station; the number of notes is the segment the station is in. At 6 m one inner section (2.5 m) is passed, so the station is in segment 1, the cabin.</li>
+    <li><strong>How far along it?</strong> <code>fraction</code> runs from 0 at the segment's start to 1 at its end. The skin is straight between two sections, so radius and height follow the same straight line.</li>
+    <li><strong>Something to look at.</strong> A class that only computes numbers shows nothing in 3D. The last part draws the top line of the skin and a marker on it, purely so that you can see where SkinAt looked.</li>
+  </ul>
+  <p>The lists arrive as values with defaults (the standard fuselage), so SkinAt can be opened and tested alone, like RoundSection.</p>
+  <p><span class="tag check">Check</span>In 3D the marker sits on the top line at x = 6 m. Change <code>station</code> in <b class="ui">Inspect</b> to <code>10</code>: the marker moves onto the tail slope, lower down. Halfway along the tail the radius is 0.6 m and the centre is 0.3 m up, so the top of the skin is at 0.9 m. Set it back to 6.</p>
+  <p><span class="tag break">Break it</span>Set <code>station</code> to <code>13</code>. Under the field: <em>SkinAt.mt:23: MT compute check failed: condition</em>. Line 23 is <code>check inputs.station &lt;= inputs.positions[last];</code>: there is no skin behind the tail. The value is not applied; type 6 back into the field.</p>
+</div></li>
+</ol>
+
+<h3 class="sec">A hollow frame</h3>
+<ol class="steps">
+<li id="ring"><div>
+  <h3><span class="tag build">Build</span>RingFrame: a body with a bore cut out</h3>
+  <p>A frame is a ring: on the outside it follows the skin, on the inside it is open. You make it the way a machinist would: take a short piece of the fuselage body, and cut a slightly smaller body out of its middle. Create <code>RingFrame.mt</code>:</p>
+<!--file:RingFrame.mt-->
+  <ul>
+    <li>The loop runs twice: for the front of the frame (<code>side</code> = −0.5) and its back (+0.5). Each pass asks <code>SkinAt</code> for the skin there and makes two <code>RoundSection</code>s: one on the skin, one <code>depth</code> smaller.</li>
+    <li><code>body</code> is the solid between the two outer circles: a slice of fuselage, <code>thickness</code> long.</li>
+    <li><code>bore</code> is the solid between the two inner circles. It reaches twice as far forward and back as the body, so the cut goes clearly through. A tool that ends exactly on the face it should break through is a classic cause of failed cuts.</li>
+    <li><code>BooleanDifference</code> removes the bore from the body. What is left is the ring.</li>
+  </ul>
+  <p>Your classes now use each other: RingFrame uses SkinAt and RoundSection.</p>
+  <p><span class="tag check">Check</span>3D shows a thin ring at x = 6 m. Choose <code>solid</code> under <strong>Object</strong> in <b class="ui">Inspect</b> and read the volume at the bottom: <em>0.019302 m³</em>. Check it by hand: a ring with outer radius 1 m, inner radius 0.92 m and thickness 0.04 m holds π · (1² − 0.92²) · 0.04 = 0.0193 m³.</p>
+</div></li>
+
+<li id="follows"><div>
+  <h3><span class="tag look">Look</span>The frame follows the skin</h3>
+  <p>Change <code>station</code> to <code>1.25</code>, halfway up the nose. The ring is smaller, and its outside is no longer a cylinder but a slice of cone: it leans with the skin. That is what SkinAt bought you. Its volume is now 0.011762 m³. Set the station back to 6.</p>
+</div></li>
+
+<li id="breakring"><div>
+  <h3><span class="tag break">Break it</span>What a cut can refuse</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Mistake</th><th>Message</th></tr></thead>
+    <tbody>
+      <tr><td>swap the last two lines: <code>ring.target = bore.solid;</code> and <code>ring.tool = body.solid;</code></td><td><em>RingFrame.mt:59: Boolean difference produced 2 separate solids where one solid is needed: set bodies = &quot;keep all&quot; to keep them as a multi-body part (a later Boolean union whose tool bridges them makes one solid again), or change the cut so it leaves one piece</em>: cutting the short body out of the long bore leaves its two ends</td></tr>
+      <tr><td><code>outer.radius = face.radius - inputs.depth;</code></td><td><em>RingFrame.mt:59: Boolean difference produced no solid (the result is empty)</em>: the body is now no bigger than the bore, so nothing is left</td></tr>
+      <tr><td>set <code>depth</code> to 1 in Inspect</td><td><em>RingFrame.mt:26: RingFrame.mt:48: make_output.each_k[0].inner.radius: outside the declared MT domain limit</em></td></tr>
+      <tr><td>set <code>station</code> to 11.99 in Inspect</td><td><em>RingFrame.mt:26: RingFrame.mt:30: SkinAt.mt:23: MT compute check failed: condition</em></td></tr>
+    </tbody>
+  </table></div>
+  <p>For the last two the message appears under the field in Inspect, and the value is not applied. They are <strong>chains</strong>: read them from left to right as "in the loop on line 26, at the module on line 48, …". The end of the chain is where the rule was broken, and it is not in the file you were editing. A depth of 1 m asks for an inner circle of radius 0: <code>RoundSection</code> itself refuses that, through the domain you gave its <code>radius</code>. A station of 11.99 m puts the back of the bore behind the tail: <code>SkinAt</code> refuses that.</p>
+  <p class="note">You wrote neither rule in RingFrame. A domain or a check written once inside a class protects every model that uses the class.</p>
+  <p>Undo the two mistakes in the code, type the old values back into the fields, and save.</p>
+</div></li>
+
+<li id="together"><div>
+  <h3><span class="tag build">Build</span>Put the frame in the fuselage</h3>
+  <p>Create <code>MyFuselageWithFrame.mt</code>:</p>
+<!--file:MyFuselageWithFrame.mt-->
+  <p>Two modules: your whole fuselage, and one frame. The three lines <code>frame.positions = fuselage.positions;</code> and so on are the reason you made <code>positions</code>, <code>radii</code> and <code>heights</code> outputs in tutorial 3: the frame is configured from what the fuselage delivers. <code>MyFuselage</code> gets no bindings at all, so it uses its defaults.</p>
+  <p><span class="tag look">Look</span>3D shows the fuselage with a narrow band round it at x = 6 m. That band is the frame: its outside is the skin, so the two surfaces lie on top of each other. In the <b class="ui">Browser</b>, open <strong>Bodies</strong> and hide <code>fuselage</code> with its eye. There is the ring itself. Move it with <code>station</code> in <b class="ui">Inspect</b>: 3, 9, 11. It always fits the skin.</p>
+  <p><button type="button" data-act="view" data-view="recipe">Show Nodes</button></p>
+  <p>In the node modeller the model is two boxes, <code>fuselage</code> and <code>frame</code>, between the class inputs and outputs. Three wires run from the fuselage to the frame: the section lists. Everything else is inside the classes.</p>
+  <p>Click the <code>frame</code> box. Three buttons appear: <b class="ui">Open MT source · line 18</b> jumps to the statement that makes this module, <b class="ui">Edit instance bindings</b> shows its bindings as a form, and <b class="ui">Open MT definition</b> opens <code>RingFrame</code> itself. A class is one click away from every place it is used. Save.</p>
+</div></li>
+</ol>
+
+<h3 class="sec">Checkpoint</h3>
+<p>The project as it should be now: <code>RoundSection</code>, <code>SkinAt</code>, <code>RingFrame</code>, <code>MyFuselageWithFrame</code>, and <code>MyFuselage</code> using RoundSection.</p>
+<p><button type="button" data-act="checkpoint" data-id="t4">Load the tutorial 4 checkpoint</button></p>

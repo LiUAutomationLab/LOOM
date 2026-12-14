@@ -1,0 +1,10 @@
+knowledge Geometry.Sketches.ReferenceSketch {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input plane "the plane the sketch is drawn on";
+  input entities "the sketch statements as written out, including project, silhouette, intersect, include, face and spun";
+  input dimensions "lengths used by the statements, entries #0, #1 ... in order";
+  input angles "angles used by the statements, entries @0, @1 ... in order";
+  input references "the solids the project, silhouette, intersect, include, face and spun statements read, numbered 0, 1 ";
+  aliases { "reference sketch"; "project geometry"; "sketch with references"; "silhouette sketch"; }
+  works "a constrained sketch that brings in edges of solids (project, silhouette, intersect, face) and updates when they change";
+}

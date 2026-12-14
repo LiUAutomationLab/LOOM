@@ -1,8 +1,19 @@
 # Model Library
 
 `Standard Library` contains shared MT definitions grouped by domain:
-Collections, Geometry, Engineering, Analysis, Optimization, and Production. `User Library`
-contains one folder per user project. The GUI mirrors these Windows folders.
+Collections, Geometry, Materials, Engineering, Analysis, Optimization, Production,
+Robotics, Mechatronics, Systems and Documents, plus `Specs` (JSON rule tables, not
+classes). `User Library` contains one folder per user project. The GUI mirrors these
+Windows folders.
+
+The collection classes are grouped the same way: Inputs, Outputs, Sequences (Range,
+Series, stations), Lists (including Count and CountItems), Maps (Map, LegacyMap),
+Math, Comparison, Logic and Grids, so `Collections.Sequences.Range` and
+`Collections.Maps.Map`.
+
+The geometry classes are grouped by what they make: Interfaces, Points, Planes, Curves, Profiles, Solids, Operations, Boolean,
+Assembly, Surfaces, Sketches, SheetMetal (flanges, hem, miter flange, jog, rip, vent, slot, tab, flat pattern), Weldments and Joints
+(rigid, revolute, slider, cylindrical). Their numeric prefixes are not part of the class names (`Geometry.SheetMetal.BaseFlange`).
 
 Start with `User Library/B2SimpleTruss/B2SimpleTruss.mt`. B1–B5 are the active
 benchmark projects included in the User Library. User definitions retain
@@ -22,10 +33,9 @@ defines `house.Components.RibFrame`.
 
 The app scans `.mt` files to build its passive method catalog. It does not copy
 standard classes into projects just because a project references them. A new
-project starts with an empty `library` subfolder. New MT file and Import CPACS
-create a matching project folder by default; an existing project can be chosen
+project starts with an empty `library` subfolder. New MT file creates a matching
+project folder by default; an existing project can be chosen
 explicitly. They place project models at the project root; reusable classes and 3D-created
 groups are written to `library`. For example,
 `User Library/MyProject/library/WingRibs.mt` is referenced as
-`MyProject.library.WingRibs`. Imported CPACS wireframes use standard point and
-line methods.
+`MyProject.library.WingRibs`.

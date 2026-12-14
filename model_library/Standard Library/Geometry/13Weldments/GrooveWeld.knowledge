@@ -1,0 +1,15 @@
+knowledge Geometry.Weldments.GrooveWeld {
+  source "written with the class, design tools audit WD-002, 2026-12-08";
+  input path "the seam: a line along the plates' top face where they butt";
+  input solid "one of the two plates";
+  input face "a click on the plates' top face beside the seam: the side the groove opens to";
+  input depth "how deep the groove runs; 0 is the whole plate thickness";
+  input angle "included angle of the V; 0 is a square groove";
+  input rootGap "gap between the plates at the root of the groove";
+  input reinforcement "height of the cap above the face";
+  input process "welding process";
+  input material "material of the weld";
+  aliases { "groove weld"; "butt weld"; "V weld"; "full penetration weld"; }
+  works "a single-V or square groove section run along the seam between two butted plates";
+  notFor "corner and tee joints: use WeldBead or WeldBeadAtFaces";
+}

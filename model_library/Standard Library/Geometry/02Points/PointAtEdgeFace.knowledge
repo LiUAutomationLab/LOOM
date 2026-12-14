@@ -1,0 +1,9 @@
+knowledge Geometry.Points.PointAtEdgeFace {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that owns the edge";
+  input at "a point picked on the edge";
+  input target "the other solid whose face is pierced; unset means the same solid";
+  input targetAt "a point picked on the face being pierced";
+  aliases { "edge face intersection"; "pierce point"; "edge through face"; }
+  works "finds where an edge of one solid crosses a face of another (or the same) solid, nearest the edge pick";
+}

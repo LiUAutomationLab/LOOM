@@ -1,0 +1,9 @@
+knowledge Geometry.Joints.MotionTrace {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input points "the points the traced assembly point visited while the joint moved";
+  aliases { "motion trace"; "trace path"; "trajectory"; }
+  works "joins the points an assembly point visited while a joint moved into a polyline";
+  input name "the name of the trace";
+  leaves "not a mate: the path a point took while a joint moved";
+  frames "the traced points";
+}

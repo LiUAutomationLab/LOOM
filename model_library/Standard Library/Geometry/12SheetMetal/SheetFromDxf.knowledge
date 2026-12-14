@@ -1,0 +1,12 @@
+knowledge Geometry.SheetMetal.SheetFromDxf {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input path "the DXF drawing file in the model library";
+  input plane "the plane the drawing is laid on, from its origin";
+  input scale "metres per drawing unit";
+  input thickness "the sheet thickness";
+  input bendRadius "the inside bend radius";
+  input kFactor "where the neutral line lies, as a fraction of the thickness from the inside";
+  input rule "the name of a shop rule that gives thickness, bend radius and K-factor";
+  aliases { "sheet from dxf"; "dxf to sheet metal"; "import dxf"; }
+  works "lays the DXF outline on the plane and thickens it into a base flange, inner loops as holes";
+}

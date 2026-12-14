@@ -1,0 +1,13 @@
+knowledge Geometry.Curves.FairedCurve {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input startPoint "where the curve begins";
+  input endPoint "where the curve ends";
+  input plane "the plane the curve lies in";
+  input startAngle "the angle between the chord and the curve at the start";
+  input endAngle "the angle between the chord and the curve at the end";
+  input height "the batten thickness";
+  input style "minimal limits curvature change; batten follows batten bending";
+  aliases { "faired curve"; "batten curve"; "fair line"; }
+  works "draws the curve a flexible batten takes between two points with set end angles in a plane";
+  returns "new";
+}

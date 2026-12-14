@@ -1,0 +1,12 @@
+knowledge Geometry.Points.BoltCircle {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input centerX "x of the circle centre";
+  input centerY "y of the circle centre";
+  input centerZ "z of the circle centre, the face the holes go into";
+  input radius "the radius of the circle the points lie on";
+  input count "how many points are spaced evenly round the circle";
+  input startAngle "the angle of the first point from the X axis";
+  aliases { "bolt circle"; "pitch circle"; "circular hole pattern"; "points on a circle"; }
+  works "spaces points evenly round a circle in a horizontal plane (constant Z), the first at the start angle from +X";
+  notFor "points in a straight row: use LinePoints";
+}

@@ -1,0 +1,8 @@
+knowledge Geometry.Surfaces.SmoothLoftSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input profiles "the circles the smooth surface passes through, in order";
+  aliases { "smooth loft surface"; "smooth loft"; }
+  works "a smooth open loft surface through two or more circles in order";
+  notFor "a ruled loft: use LoftSurface";
+  returns "new";
+}

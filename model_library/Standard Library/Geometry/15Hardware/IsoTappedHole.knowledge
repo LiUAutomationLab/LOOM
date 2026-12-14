@@ -1,0 +1,18 @@
+knowledge Geometry.Hardware.IsoTappedHole {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid to drill";
+  input at "a point on the face to tap; the face nearest it is used";
+  input size "thread size, such as M6, 1/4 or G1/4";
+  input pitch "thread pitch: coarse, fine or a pitch in mm";
+  input depth "hole depth; 0 goes through";
+  input point "drill point on the bottom of a blind hole: flat, 118 or 135";
+  input spot "spot drill point angle drilled first: none, 90 or 120";
+  input tolerance "thread tolerance class, 6H or 6G";
+  input hand "thread hand, right or left";
+  input detail "cosmetic or modeled thread; modeled also cuts the helical groove";
+  aliases { "tapped hole"; "threaded hole"; "tap hole"; }
+  works "cuts a threaded hole into the face nearest the point along its normal";
+  notFor "many holes: use IsoTappedHoleSeries";
+  returns "changed";
+  effects "volume down";
+}

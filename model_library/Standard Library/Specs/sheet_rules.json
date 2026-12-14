@@ -1,0 +1,161 @@
+{
+ "Mild steel 1.0 mm": {
+  "material": "Steel",
+  "thickness": 1.0,
+  "bendRadius": 1.0,
+  "kFactor": 0.44,
+  "minBendRatio": 1.0
+ },
+ "Mild steel 1.5 mm": {
+  "material": "Steel",
+  "thickness": 1.5,
+  "bendRadius": 1.5,
+  "kFactor": 0.44,
+  "minBendRatio": 1.0
+ },
+ "Mild steel 2.0 mm": {
+  "material": "Steel",
+  "thickness": 2.0,
+  "bendRadius": 2.0,
+  "kFactor": 0.44,
+  "minBendRatio": 1.0
+ },
+ "Mild steel 3.0 mm": {
+  "material": "Steel",
+  "thickness": 3.0,
+  "bendRadius": 3.0,
+  "kFactor": 0.44,
+  "minBendRatio": 1.0
+ },
+ "Mild steel 4.0 mm": {
+  "material": "Steel",
+  "thickness": 4.0,
+  "bendRadius": 4.0,
+  "kFactor": 0.44,
+  "minBendRatio": 1.0
+ },
+ "Mild steel 6.0 mm": {
+  "material": "Steel",
+  "thickness": 6.0,
+  "bendRadius": 6.0,
+  "kFactor": 0.44,
+  "minBendRatio": 1.0
+ },
+ "Stainless 1.0 mm": {
+  "material": "Stainless Steel",
+  "thickness": 1.0,
+  "bendRadius": 1.0,
+  "kFactor": 0.45,
+  "minBendRatio": 1.0
+ },
+ "Stainless 1.5 mm": {
+  "material": "Stainless Steel",
+  "thickness": 1.5,
+  "bendRadius": 1.5,
+  "kFactor": 0.45,
+  "minBendRatio": 1.0
+ },
+ "Stainless 2.0 mm": {
+  "material": "Stainless Steel",
+  "thickness": 2.0,
+  "bendRadius": 2.0,
+  "kFactor": 0.45,
+  "minBendRatio": 1.0
+ },
+ "Stainless 3.0 mm": {
+  "material": "Stainless Steel",
+  "thickness": 3.0,
+  "bendRadius": 3.0,
+  "kFactor": 0.45,
+  "minBendRatio": 1.0
+ },
+ "Aluminium 1.0 mm": {
+  "material": "Aluminium 6061",
+  "thickness": 1.0,
+  "bendRadius": 1.0,
+  "kFactor": 0.4,
+  "minBendRatio": 1.0
+ },
+ "Aluminium 1.5 mm": {
+  "material": "Aluminium 6061",
+  "thickness": 1.5,
+  "bendRadius": 1.5,
+  "kFactor": 0.4,
+  "minBendRatio": 1.0
+ },
+ "Aluminium 2.0 mm": {
+  "material": "Aluminium 6061",
+  "thickness": 2.0,
+  "bendRadius": 2.0,
+  "kFactor": 0.4,
+  "minBendRatio": 1.0
+ },
+ "Aluminium 3.0 mm": {
+  "material": "Aluminium 6061",
+  "thickness": 3.0,
+  "bendRadius": 3.0,
+  "kFactor": 0.4,
+  "minBendRatio": 1.0
+ },
+ "Mild steel 18 ga": {
+  "material": "Steel",
+  "thickness": 1.214,
+  "bendRadius": 1.6,
+  "kFactor": 0.44,
+  "minBendRatio": 1.0,
+  "gauge": "18 ga",
+  "radii": [
+   1.6,
+   3.2
+  ]
+ },
+ "Mild steel 16 ga": {
+  "material": "Steel",
+  "thickness": 1.519,
+  "bendRadius": 1.6,
+  "kFactor": 0.44,
+  "minBendRatio": 1.0,
+  "gauge": "16 ga",
+  "radii": [
+   1.6,
+   3.2
+  ]
+ },
+ "Mild steel 14 ga": {
+  "material": "Steel",
+  "thickness": 1.897,
+  "bendRadius": 2.4,
+  "kFactor": 0.44,
+  "minBendRatio": 1.0,
+  "gauge": "14 ga",
+  "radii": [
+   2.4,
+   3.2,
+   4.8
+  ]
+ },
+ "Mild steel 12 ga": {
+  "material": "Steel",
+  "thickness": 2.657,
+  "bendRadius": 3.2,
+  "kFactor": 0.44,
+  "minBendRatio": 1.0,
+  "gauge": "12 ga",
+  "radii": [
+   3.2,
+   4.8
+  ]
+ },
+ "Mild steel 10 ga": {
+  "material": "Steel",
+  "thickness": 3.416,
+  "bendRadius": 4.8,
+  "kFactor": 0.44,
+  "minBendRatio": 1.0,
+  "gauge": "10 ga",
+  "radii": [
+   4.8,
+   6.4
+  ]
+ }
+}

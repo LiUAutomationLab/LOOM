@@ -1,0 +1,6 @@
+knowledge Geometry.Solids.ExtrudedProfile {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input distance "extrusion length normal to the plane";
+  input plane "the reference plane the profile lies on";
+  input profile "the closed profile that is extruded";
+}

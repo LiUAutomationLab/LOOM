@@ -1,0 +1,10 @@
+knowledge Geometry.Operations.FilletFullRound {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose strip is rounded";
+  input at "a point on the flat strip between two parallel side faces";
+  aliases { "full round fillet"; "full round"; "half round edge"; }
+  works "rounds a flat strip between two parallel faces into one half-round";
+  returns "changed";
+  effects "volume down";
+  shows { kind modify; why "a finishing feature: it removes a little volume but is not a cut"; }
+}

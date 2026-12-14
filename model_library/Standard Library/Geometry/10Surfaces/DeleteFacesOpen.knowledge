@@ -1,0 +1,9 @@
+knowledge Geometry.Surfaces.DeleteFacesOpen {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input at "points on the faces to delete, picked in the 3D view";
+  input selector "names the faces to take off the solid";
+  input solid "the solid the faces are removed from, leaving an open skin";
+  aliases { "delete face"; "remove faces"; "open skin"; }
+  works "removes the picked faces of a solid without healing, leaving an open skin";
+  returns "new";
+}

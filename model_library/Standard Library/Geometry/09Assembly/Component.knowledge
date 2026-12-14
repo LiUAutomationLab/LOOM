@@ -1,0 +1,20 @@
+knowledge Geometry.Assembly.Component {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solids "the parts built in the component's own coordinates";
+  input name "the component name stored on each part";
+  input units "the unit the component was drawn in";
+  input origin "the component's origin in its own coordinates";
+  input nx "x part of the direction of the component's own axis";
+  input ny "y part of the direction of the component's own axis";
+  input nz "z part of the direction of the component's own axis";
+  input at "where the component's origin is placed in the assembly";
+  input atNx "x part of the axis direction the component takes in the assembly";
+  input atNy "y part of the axis direction the component takes in the assembly";
+  input atNz "z part of the axis direction the component takes in the assembly";
+  input angle "the turn of the component about its axis in the assembly";
+  input parent "the component this one sits in; empty means top level";
+  input grounded "whether the component is fixed so mates cannot move it";
+  aliases { "component"; "sub-assembly"; "subassembly"; "make component"; }
+  works "names parts as one component with its own origin and units, and places it rigidly in the assembly";
+  shows { section component; kind add; why "a standard part: it goes into an assembly as a component"; }
+}

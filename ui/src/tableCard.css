@@ -1,0 +1,3 @@
+/* the card of a table chosen on the knowledge map: a few lines of MT, over the map */
+.kg-table-card { position: absolute; z-index: 20; right: 10px; top: 54px; width: min(460px, calc(100% - 20px)); max-height: calc(100% - 100px); overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--cd7e1e0); border-radius: 6px; background: var(--cffffff); color: var(--c334b50); font-size: 11px; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
+.kg-table-card pre { margin: 0; padding: 8px; border-radius: 4px; background: rgba(127, 127, 127, .1); font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; font-size: 11px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }

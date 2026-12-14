@@ -1,0 +1,22 @@
+knowledge Geometry.Joints.MateSet {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input ground "the part that stays where it is (part 0)";
+  input parts "the parts that move (part 1, 2, ...)";
+  input kinds "mate type of each mate, such as coincident or distance";
+  input fromParts "which moving part each mate starts on, default 1";
+  input fromPoints "the point picked on the part for each mate";
+  input fromEntities "face or edge for each fromPoints pick";
+  input toParts "which part each mate joins to, default 0 the ground";
+  input toPoints "the point picked on the target part for each mate";
+  input toEntities "face or edge for each toPoints pick";
+  input distances "the gap for each mate, one item per mate";
+  input angles "the angle for each mate, one item per mate";
+  input flips "whether each mate is flipped, one item per mate";
+  aliases { "mate set"; "solve mates together"; "assembly solver"; }
+  works "solves several mates between several parts at once, keeping the ground part where it is";
+  returns "new";
+  shows { section mate; why "couples the motion of two parts"; }
+  leaves "what the mates leave together: freedom counts the motions no mate holds (0: fully fixed)";
+  frames "picks per mate: fromPoints / toPoints on faces or edges, solved at once for every moving part";
+  notFor "picking a round hole or shaft at the seam line every cylinder has (angle 0): a straight edge is snapped, not the circle; pick the rim a quarter turn away, or use a named frame (JointOrigin)";
+}

@@ -1,0 +1,8 @@
+knowledge Geometry.SheetMetal.FlatPattern {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the folded sheet-metal part to lay flat";
+  aliases { "flat pattern"; "unfold to flat"; "blank"; "development"; }
+  works "lays the folded part flat in the plane of its base flange, with the holes and cuts made in its flanges and across its bends";
+  notFor "cutting across bends and refolding: use Unfold";
+  returns "changed";
+}

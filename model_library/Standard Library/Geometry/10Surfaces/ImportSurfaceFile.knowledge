@@ -1,0 +1,8 @@
+knowledge Geometry.Surfaces.ImportSurfaceFile {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input path "the IGES, BREP or STEP file inside the model library";
+  input unit "file trusts the unit the file declares; others say what the numbers are";
+  aliases { "import surface"; "iges import"; "import iges"; }
+  works "reads the faces of an IGES, BREP or STEP file in the model library as one sewn surface";
+  returns "new";
+}

@@ -1,0 +1,8 @@
+knowledge Geometry.Profiles.ClosedPolygonProfile {
+  returns "new";
+  works "the points in order, all on one plane, not closed by repeating the first";
+  notFor "the first point listed again at the end: list each corner once; the profile closes itself";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input points "the polygon corners in order, each vertex given once";
+  aliases { "closed polygon"; "polygon profile"; "polyline outline"; }
+}

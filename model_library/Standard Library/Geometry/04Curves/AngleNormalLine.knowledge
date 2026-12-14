@@ -1,0 +1,8 @@
+knowledge Geometry.Curves.AngleNormalLine {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input length "the length of the line from its start point";
+  input angle "the angle between the new line and the reference line, in the plane";
+  input startPoint "where the new line begins";
+  input referenceLine "the line the angle is measured from";
+  input referencePlane "the plane the new line lies in";
+}

@@ -1,0 +1,6 @@
+knowledge Geometry.Profiles.CircularSections {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input stations "the list of stations, one circular profile made for each";
+  aliases { "circular sections"; "sections from stations"; }
+  works "makes one circle profile for each station of a list, in order";
+}

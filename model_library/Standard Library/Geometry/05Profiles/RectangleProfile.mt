@@ -1,7 +1,7 @@
 MT RectangleProfile {
   descriptor { implementation Primitive; }
   naturalLanguage {
-    summary "Creates a rectangular closed profile anchored at an input point on an input plane.";
+    summary "Creates a rectangular closed profile anchored at an input point on an input plane."; useWhen "Use it to create a standard rectangular profile anchored at a specific point on a plane.";
     concepts {
       Geometry.ClosedProfile;
     }
@@ -10,8 +10,7 @@ MT RectangleProfile {
   methodSignature {
     input Point anchorPoint cardinality [1, 1];
     input Plane plane cardinality [1, 1];
-    input Length width source configuration.width;
-    input Length height source configuration.height;
+    values configuration;
     output Profile profile;
   }
 

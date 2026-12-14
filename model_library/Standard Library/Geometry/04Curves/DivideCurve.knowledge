@@ -1,0 +1,8 @@
+knowledge Geometry.Curves.DivideCurve {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input curve "the curve to divide into equal-length pieces";
+  input count "the number of pieces; the result has one more point";
+  aliases { "divide curve"; "points along curve"; "equal spacing on curve"; }
+  works "places points equal lengths apart along any curve, both ends included";
+  returns "new";
+}

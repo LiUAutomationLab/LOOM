@@ -1,0 +1,19 @@
+knowledge Geometry.Cables.SplineCable {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input startPort "the port the cable leaves, along that port's direction";
+  input endPort "the port the cable arrives at";
+  input via "the waypoints the spline passes through between the ports";
+  input cableType "the cable type name from the cable pack, setting diameter, colour, mass and bend radius";
+  input motion "static for a fixed cable, dynamic for one that moves with a joint";
+  input outsideDiameter "the cable's outside diameter; 0 uses the diameter of the cable type";
+  input startStub "the straight length kept at the start port before the curve begins";
+  input endStub "the straight length kept at the end port before the curve ends";
+  input slack "extra cable length for strain relief and movement";
+  input label "the wire's signal name";
+  input color "colour that overrides the cable type's colour";
+  input material "the material given to the cable solid";
+  aliases { "spline cable"; "flexible cable"; "cable between ports"; }
+  works "a cable on a smooth cubic spline between two ports through via points";
+  notFor "cable on a polyline route: use CableRun";
+  input colour "display colour of the part; empty uses the default";
+}

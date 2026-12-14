@@ -1,0 +1,9 @@
+knowledge Geometry.Planes.PlaneAlongPath {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input path "the curve the plane is placed along";
+  input measure "whether position is a distance or a fraction of the path length";
+  input distance "how far along the path the plane sits, when measure is distance";
+  input fraction "fraction of path length, 0 at start and 1 at end, when measure is fraction";
+  aliases { "plane along path"; "plane on curve"; "station plane"; }
+  works "makes the plane square to a path at a distance or fraction along it, its normal the path direction";
+}

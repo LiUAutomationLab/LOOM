@@ -1,0 +1,51 @@
+# What tools/publish-to-group.ps1 leaves out of the snapshot it pushes to
+# https://gitlab.liu.se/oscik35/project_mt.git, branch experimentation, which others download.
+# Your own repo (origin) keeps everything; this list only shapes the published copy.
+#
+# One git glob pathspec per line ("**" crosses folders, "*" does not). Lines starting with # are comments;
+# lines starting with ! bring back paths that an earlier line left out.
+# Check what a change here does with:  powershell -File tools/publish-to-group.ps1   (a dry run; nothing is sent)
+
+# Test material that is not ours to share: the SOLIDWORKS practice problems (Dassault's teaching material, "cannot be reproduced
+# nor incorporated"), kept in origin for the benches and never in a published snapshot (2026-12-07)
+Testing/**
+
+# Private to the owner: all documentation, the Python tests and the helper scripts (since 2026-11-18)
+docs/**
+tests/**
+tools/**
+
+# ...except what the published app and its README need. A line starting with ! brings a path back.
+# The README's pictures and the pages it links to
+!docs/images/**
+!docs/README.md
+!docs/USER_GUIDE.md
+!docs/harness/README.md
+# The MT guides the helper and the agent tools read (mtstudio/harness/mt_tools.py DOCS, studio_help.py, studio_help_knowledge.py)
+!docs/architecture/ARCHITECTURE_AND_MT_GUIDE.md
+!docs/architecture/MT_GRAMMAR.md
+!docs/architecture/MT_DOCUMENT_GRAMMAR.md
+!docs/architecture/MT_HARDWARE.md
+!docs/architecture/MT_SKETCH_LANGUAGE.md
+# The scripts File > Import STEP runs (mtstudio/studio/step_import.py)
+!tools/step_parts.py
+!tools/step_fasteners.py
+!tools/step_fastener_names.py
+!tools/step_fastener_classes.py
+!tools/step_details.py
+!tools/step_to_mt_batch.py
+!tools/step_to_mt.py
+!tools/studio-dns.ps1
+!tools/step_assembly_mt.py
+
+# Scratch models in the user library
+model_library/User Library/big/**
+model_library/User Library/new/**
+model_library/User Library/NewModel/**
+
+# The wing beam models (WingBeamAssy, WingBeamAssyCopy, WingBeamAssyMT, WingBeamStepOnly): kept private (2026-11-18)
+model_library/User Library/WingBeam*/**
+
+# Editor and OS clutter
+.vscode/**
+**/.DS_Store

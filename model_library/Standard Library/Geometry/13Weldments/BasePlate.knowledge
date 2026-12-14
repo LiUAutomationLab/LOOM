@@ -1,0 +1,13 @@
+knowledge Geometry.Weldments.BasePlate {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input at "point picking the end face of the member that gets the plate";
+  input holeDiameter "diameter of a bolt hole in each corner; 0 leaves it plain";
+  input holeInset "how far the holes sit in from the plate edges; 0 means 1.5 hole diameters";
+  input overhang "how far the plate extends past the end outline on every side";
+  input solid "the member the plate is joined to";
+  input thickness "plate thickness";
+  aliases { "base plate"; "column foot plate"; "foot plate"; "anchor plate"; }
+  works "adds a plate outside the end face nearest at, joined to the member";
+  returns "changed";
+  effects "volume up";
+}

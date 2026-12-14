@@ -1,0 +1,20 @@
+knowledge Geometry.Weldments.IntermittentWeldAtFaces {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input alwaysStop "when on, any body within 20 mm of the seam in the corner stops it";
+  input avoid "bodies, such as gussets in the corner, that shorten or stop the weld where they stand";
+  input faceA "a point on the first flat face, such as a column's side";
+  input faceB "a point on the second flat face, such as the plate the column stands on";
+  input other "the body with the second face, when it is a different body from solid";
+  input seam "a point on the seam edge where the parts meet, instead of or beside faces";
+  input solid "the body with the first face or the seam edge";
+  input material "material of the weld bead";
+  input process "welding process, such as MAG, MIG, TIG, MMA or Laser";
+  input size "weld leg size";
+  input count "number of beads; 0 fits as many as the seam takes";
+  input pitch "distance from the start of one bead to the start of the next";
+  input segment "length of each bead";
+  aliases { "intermittent weld at faces"; "stitch weld between faces"; "chain weld"; }
+  works "intermittent fillet beads along the line where two clicked flat faces meet";
+  input colour "display colour of the part; empty uses the default";
+  shows { kind add; why "a weld adds material"; }
+}

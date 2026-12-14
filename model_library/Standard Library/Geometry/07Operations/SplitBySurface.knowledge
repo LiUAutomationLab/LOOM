@@ -1,0 +1,12 @@
+knowledge Geometry.Operations.SplitBySurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that is split";
+  input surfaces "surfaces that reach right across the part and split it";
+  input paths "open lines swept both ways along the plane normal through the part";
+  input plane "the plane whose normal the paths are swept along";
+  input keepAt "a point on each piece to keep; empty keeps them all";
+  aliases { "split by surface"; "split with surface"; "splitter"; }
+  works "cuts the solid into pieces with surfaces or lines that cross it";
+  notFor "a flat cut into two: use SplitSolid";
+  returns "changed";
+}

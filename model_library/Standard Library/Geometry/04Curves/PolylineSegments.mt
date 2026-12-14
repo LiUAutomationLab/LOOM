@@ -2,10 +2,9 @@ MT PolylineSegments {
   descriptor {
     version "0.13"; usage Template;
   }
-  naturalLanguage { summary "Ordered straight segments between neighboring points. Closure is an explicit Boolean input."; }
+  naturalLanguage { summary "Ordered straight segments between neighboring points. Closure is an explicit Boolean input."; useWhen "Use it to get individual line objects from a list of points, for a single line use TwoPointLine."; }
   methodSignature {
-    input List<Point> points source configuration.points;
-    input Boolean closed source configuration.closed;
+    values configuration;
     output List<Line> lines source algorithm.connected.lines;
   }
   configuration {
@@ -19,8 +18,8 @@ MT PolylineSegments {
 
     neighbors.items = inputs.points;
     neighbors.closed = inputs.closed;
-    connected.startPoints = neighbors.first;
-    connected.endPoints = neighbors.second;
+    connected.startPoints = algorithm.neighbors.first;
+    connected.endPoints = algorithm.neighbors.second;
   }
 
 }

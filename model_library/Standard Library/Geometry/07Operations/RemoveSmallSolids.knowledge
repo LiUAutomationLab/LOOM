@@ -1,0 +1,9 @@
+knowledge Geometry.Operations.RemoveSmallSolids {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part the tiny solids are removed from";
+  input minimumSize "solids smaller than this size cubed are removed";
+  aliases { "remove small solids"; "remove crumbs"; "clean slivers"; }
+  works "drops every solid smaller than minimumSize cubed";
+  returns "changed";
+  shows { kind cut; why "removes material (no volume effect is stated or measured)"; }
+}

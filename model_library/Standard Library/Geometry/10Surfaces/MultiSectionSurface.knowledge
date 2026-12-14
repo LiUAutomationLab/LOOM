@@ -1,0 +1,7 @@
+knowledge Geometry.Surfaces.MultiSectionSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input startProfile "the section profile where the surface begins";
+  input endProfile "the section profile where the surface ends";
+  input guideA "the first guide curve the surface follows";
+  input guideB "the second guide curve the surface follows";
+}

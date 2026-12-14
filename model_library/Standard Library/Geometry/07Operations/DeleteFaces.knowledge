@@ -1,0 +1,10 @@
+knowledge Geometry.Operations.DeleteFaces {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose faces are removed";
+  input selector "which faces: a comma-separated union such as all, planar, top or normal:+z";
+  input at "points near the faces to remove; the face nearest each point is used";
+  aliases { "delete face"; "defeature"; "remove feature faces"; }
+  works "removes faces and lets neighbouring faces grow to close the gap";
+  notFor "removing a whole body: use RemoveBody";
+  returns "changed";
+}

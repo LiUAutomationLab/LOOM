@@ -1,0 +1,12 @@
+knowledge Geometry.Hardware.IsoWasher {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input size "the standard thread size, such as M6";
+  input axis "the line the washer starts on and extends along";
+  input material "the material of the part, Steel by default";
+  input axisSolid "the solid you click to take the axis from, used together with axisAt";
+  input axisAt "clicks on axisSolid that give the axis: a hole rim, round face or straight edge";
+  aliases { "washer"; "plain washer"; "ISO 7089"; }
+  works "a plain washer on the start of the axis, extending along it";
+  input colour "display colour of the part; empty uses the default";
+  shows { section component; kind add; why "a standard part: it goes into an assembly as a component"; }
+}

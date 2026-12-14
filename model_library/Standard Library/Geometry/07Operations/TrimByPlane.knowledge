@@ -1,0 +1,10 @@
+knowledge Geometry.Operations.TrimByPlane {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that is trimmed";
+  input plane "the plane the solid is cut at";
+  input keep "above keeps the side the plane's normal points to; below keeps the other side";
+  aliases { "trim by plane"; "half model"; "cut away one side"; }
+  works "keeps the side of the plane its normal points to, or below";
+  notFor "keeping both sides: use SplitSolid";
+  returns "changed";
+}

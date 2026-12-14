@@ -1,0 +1,15 @@
+knowledge Geometry.Solids.ExtrudeToFace {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input at "a point on the face to stop at, picked in the 3D view";
+  input offset "distance past the face (positive) or short of it (negative)";
+  input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
+  input plane "the plane the profile lies on";
+  input profile "the closed profile that is extruded";
+  input solid "the part that holds the face to stop at";
+  input targets "the bodies the result is fused with, cut from or intersected with, picked in 3D";
+  input offsetMode "translate slides the face along the extrusion; offset moves it along its own normals";
+  input flipOffset "true turns the offset the other way";
+  aliases { "up to surface"; "extrude to face"; "extrude up to face"; }
+  works "along the profile plane normal up to the picked face of the solid, flat or curved";
+  returns "changed";
+}

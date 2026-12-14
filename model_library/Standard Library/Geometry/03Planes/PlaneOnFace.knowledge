@@ -1,0 +1,19 @@
+knowledge Geometry.Planes.PlaneOnFace {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input x "x of the point the plane passes through";
+  input y "y of the point the plane passes through";
+  input z "z of the point the plane passes through";
+  input nx "x component of the plane normal";
+  input ny "y component of the plane normal";
+  input nz "z component of the plane normal";
+  input directionFrom "where the normal comes from: typed numbers, a plane's normal, or a line or edge";
+  input plane "the plane whose normal is used when directionFrom is plane normal";
+  input axis "the line whose direction is the normal when directionFrom is line or edge";
+  input axisSolid "the solid carrying the straight edge or round face that gives the direction";
+  input axisAt "a point picked on that edge or round face";
+  input reverse "turns the normal the other way";
+  needs "directionFrom=plane normal: plane";
+  aliases { "plane from point and normal"; "plane by numbers"; }
+  works "makes a plane through typed x, y, z with a typed or picked normal direction; it does not follow a face";
+  notFor "a plane that follows a face of a solid: use PlaneFromFace";
+}

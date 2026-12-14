@@ -1,0 +1,202 @@
+"""The Studio's side of the Documents workspace: the register, one document, search, import, review, write, and the Brief link.
+
+Every change here is made by a person from the Studio window (the server checks the Studio's own header). Agents will reach the
+reading functions through their own tools later; they never mark a unit reviewed, release a document or agree to a requirement.
+"""
+from __future__ import annotations
+
+import base64
+import binascii
+from pathlib import Path
+
+from mtstudio.documents import cite_file as cite_file_module
+from mtstudio.documents import applicability, packs, bind, compare, evidence, importer, library, links, lookup, requirements, search
+from mtstudio.documents.adapters import registry
+from mtstudio.harness import doc_tools
+
+
+def listing(root: Path, project: str | None) -> dict:
+    return library.listing(root, project or None)
+
+
+def read(root: Path, path: str) -> dict:
+    return library.read(root, path)
+
+
+def find(root: Path, query: str, project: str | None, kind: str | None) -> dict:
+    return search.search(root, query, project=project or None, kind=kind or None)
+
+
+def links_of(root: Path, path: str, anchor: str | None) -> dict:
+    """What a document or one of its units points at, and what points at it; the resolver's answer for the Links tab."""
+    library.safe_path(root, path)
+    index = links.index_for(root, library.project_of(path))
+    anchor = anchor or None
+    return {'path': path, 'anchor': anchor, 'outgoing': [doc_tools._brief_link(row) for row in index.outgoing(path, anchor)],
+            'backlinks': [doc_tools._brief_link(row) for row in index.backlinks(path, anchor)], 'issues': index.issues(path)}
+
+
+def conflicts(root: Path, path: str | None, project: str | None) -> dict:
+    index = links.index_for(root, library.project_of(path) if path else (project or None))
+    ref = index.docs[path]['ref'] if path and path in index.docs else None
+    report = compare.conflicts(index, ref=ref)
+    shown = report['conflicts'][:CONFLICT_LIMIT]   # a large library has thousands of possible pairs; the worst come first
+    return {'path': path, 'statements': report['statements'], 'count': len(report['conflicts']), 'conflicts': [{k: row[k] for k in ('kind', 'possible', 'quantity', 'message')} | {'a': row['a'], 'b': row['b']} for row in shown]}
+
+
+CONFLICT_LIMIT = 200
+
+
+def lookup_table(root: Path, ref: str, where: dict | None, column: str | None, project: str | None) -> dict:
+    """A lookup in a table, for the Library's look-up panel; the same function the doc.lookup tool calls."""
+    index = links.index_for(root, project or None)
+    try:
+        return lookup.lookup(index, ref, where or {}, column or None)
+    except lookup.LookupError_ as error:
+        raise ValueError(str(error)) from error
+
+
+def knowledge_tables(root: Path, project: str | None) -> dict:
+    """The tables of the library as entries of the knowledge graph, and which models use them (table level; the cells are not nodes)."""
+    from mtstudio.documents import table_links
+    return table_links.knowledge(links.index_for(root, project or None))
+
+
+def table_card_of(root: Path, path: str, anchor: str, project: str | None) -> dict:
+    """The card of one table, for the knowledge graph's inspector; the same text as the doc.table_card tool."""
+    from mtstudio.documents import table_card
+    library.safe_path(root, path)
+    index = links.index_for(root, project or library.project_of(path))
+    doc = index.docs.get(path)
+    if doc is None:
+        raise ValueError(f'{path} is not a document of this library.')
+    return {'card': table_card.card(index, f'{doc["ref"]}#{anchor}')}
+
+
+def table_graph_of(root: Path, path: str, anchor: str, detail: str | None, project: str | None) -> dict:
+    """The graph of one table (nodes and edges derived from its MT source), for the structure view; the same function as the doc.table_graph tool."""
+    from mtstudio.documents import table_graph
+    library.safe_path(root, path)
+    index = links.index_for(root, project or library.project_of(path))
+    doc = index.docs.get(path)
+    if doc is None:
+        raise ValueError(f'{path} is not a document of this library.')
+    return table_graph.table_graph(index, f'{doc["ref"]}#{anchor}', detail or 'values')
+
+
+def applicable(root: Path, path: str, anchor: str | None, project: str | None) -> dict:
+    """Which units of a document apply (or whether one does), judged by the harness; the same function as the doc.applicable tool."""
+    library.safe_path(root, path)
+    index = links.index_for(root, project or library.project_of(path))
+    if path not in index.docs:
+        raise ValueError(f'{path} cannot be read.')
+    return applicability.report(root, index, path, anchor or None)
+
+
+def answer_applies(root: Path, payload: dict) -> dict:
+    """A person answers a sentence condition (yes or no); recorded in the project's evidence ledger."""
+    row = applicability.answer(root, payload.get('project'), payload.get('document') or '', payload.get('anchor') or '', payload.get('number') or 0, payload.get('answer') or '', payload.get('by'))
+    return {'ledger': row['id'], 'answer': row['value']}
+
+
+def closure_of(root: Path, path: str | None, project: str | None) -> dict:
+    """What a document requires (with `path`), and the wanted documents of the library either way."""
+    index = links.index_for(root, project or (library.project_of(path) if path else None))
+    out = {'wanted': index.wanted()}
+    if path:
+        library.safe_path(root, path)
+        if path not in index.docs:
+            raise ValueError(f'{path} cannot be read.')
+        out['closure'] = index.closure(path)
+    return out
+
+
+def models_of(root: Path, project: str) -> dict:
+    """The models of a project with their parameters and current values: what a cited value can be bound to."""
+    index = links.index_for(root, project)
+    rows = []
+    for model in index.models:
+        names = links._element_names(root, model)
+        values = library.model_parameters(root, model)
+        rows.append({'model': model, 'name': Path(model).stem, 'parameters': [{'name': name, 'value': values.get(name, {}).get('value'), 'unit': values.get(name, {}).get('unit', '')}
+                                                                               for name, row in names.items() if row['kind'] == 'parameter']})
+    return {'project': project, 'models': [row for row in rows if row['parameters']]}
+
+
+def countersign(root: Path, payload: dict) -> dict:
+    """A second person signs off a review (not the reviewer, and only while the unit is unchanged)."""
+    row = evidence.countersign(root, payload.get('project') or library.project_of(payload.get('path') or ''), payload.get('path') or '', payload.get('anchor') or '', payload.get('by') or '')
+    return {'ledger': row['id'], 'signed_off_by': row['provenance']['by']}
+
+
+def compile_pack(root: Path, payload: dict) -> dict:
+    """A person compiles the reviewed rows of a table into a spec pack the geometry reads."""
+    return packs.compile_and_write(root, payload.get('ref') or '', allow_unreviewed=bool(payload.get('allow_unreviewed')), require_signoff=bool(payload.get('require_signoff')), allow_conditional=bool(payload.get('allow_conditional')), project=payload.get('project'))
+
+
+def bind_value(root: Path, payload: dict) -> dict:
+    """A person binds a cited cell to a parameter: the same function as the doc.bind tool, without the proposal mark."""
+    return bind.bind(root, payload.get('project'), payload.get('ref') or '', payload.get('element') or '', proposed=False, by=payload.get('by'))
+
+
+def adapters() -> dict:
+    return {'adapters': registry.catalog()}
+
+
+def import_file(root: Path, payload: dict) -> dict:
+    try:
+        data = base64.b64decode(payload.get('content_base64') or '', validate=True)
+    except (binascii.Error, ValueError) as error:
+        raise ValueError('The file content is not valid base64.') from error
+    project = payload.get('project') or None
+    if payload.get('shared'):
+        project = None
+    return importer.import_file(root, payload.get('filename') or '', data, project=project, origin=payload.get('origin') or 'external')
+
+
+def save(root: Path, payload: dict) -> dict:
+    return library.write_source(root, payload.get('path'), payload.get('source'), expected_hash=payload.get('content_hash'))
+
+
+def review(root: Path, payload: dict) -> dict:
+    """One line, or with an `anchor` a whole unit (a table and all its waiting rows). Either is recorded in the project's evidence ledger when a project is named."""
+    project = payload.get('project') or library.project_of(payload.get('path') or '')
+    if payload.get('anchor'):
+        return evidence.review_unit(root, project, payload.get('path'), payload['anchor'], payload.get('state'), payload.get('by'))
+    return evidence.review_line(root, project, payload.get('path'), payload.get('line'), payload.get('state'), payload.get('by'))
+
+
+def new_document(root: Path, payload: dict) -> dict:
+    """A new document in `<project>/Documents/`: the specification template, or with `source` that text (File > New MT file > Document,
+    whose starter the person may have edited in the dialog)."""
+    if payload.get('source') is not None:
+        return library.new_document_from_source(root, payload.get('project'), payload.get('name'), payload['source'])
+    return library.new_specification(root, payload.get('project'), payload.get('name'), subject=payload.get('subject') or None)
+
+
+def check(root: Path, payload: dict) -> dict:
+    return requirements.check(root, payload.get('path'))
+
+
+def to_brief(root: Path, payload: dict) -> dict:
+    return requirements.import_to_brief(root, payload.get('path'))
+
+
+def publish(root: Path, payload: dict) -> dict:
+    return requirements.publish(root, payload.get('path'))
+
+
+def attach(root: Path, payload: dict) -> dict:
+    """A record of a document that stays where it is: its address and what it is, with no copy (docs/architecture/MT_DOCUMENTS.md §14.3)."""
+    return importer.attach_link(root, None if payload.get('shared') else (payload.get('project') or None), uri=payload.get('uri') or '', title=payload.get('title') or '',
+                                system=payload.get('system') or '', origin=payload.get('origin') or 'external', identifier=payload.get('id') or '', revision=payload.get('revision') or 'snapshot',
+                                rights=payload.get('rights') or '')
+
+
+def cite_file(root: Path, payload: dict) -> dict:
+    """A person cites a place in the stored file (a page and the line printed there): the unit is written with its locator."""
+    return cite_file_module.cite(root, payload.get('path'), payload.get('page'), payload.get('quote'), kind=payload.get('kind') or 'paragraph', expected_hash=payload.get('content_hash'))
+
+
+POST = {'/api/docs/cite-file': cite_file, '/api/docs/import': import_file, '/api/docs/save': save, '/api/docs/review': review, '/api/docs/new': new_document,
+        '/api/docs/check': check, '/api/docs/to-brief': to_brief, '/api/docs/publish': publish, '/api/docs/attach': attach, '/api/docs/bind': bind_value, '/api/docs/applies-answer': answer_applies, '/api/docs/compile-pack': compile_pack, '/api/docs/countersign': countersign}

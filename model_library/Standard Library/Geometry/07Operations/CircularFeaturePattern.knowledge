@@ -1,0 +1,18 @@
+knowledge Geometry.Operations.CircularFeaturePattern {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input feature "the result of a cut, hole, boss or fillet that is copied";
+  input axis "the line the copies are spread round";
+  input count "number of copies in all, the feature itself included";
+  input angle "total angle the copies are spread over; 360 puts equal steps all round";
+  input skip "copy numbers to leave out; the feature itself is 0 and stays";
+  input axisSolid "the solid you click to take the axis from; the feature's body when not given";
+  input axisAt "clicks that give the axis: a round face, circular edge or straight edge";
+  input spacing "equal spreads the instances over angle; instance makes angle the step between them";
+  input count2 "instances the other way round, the feature counted as one; 1 for none";
+  input angle2 "the second direction's angle; 0 uses the first direction's step";
+  aliases { "circular feature pattern"; "ring of holes"; "polar feature pattern"; "bolt circle holes"; }
+  works "repeats a feature on its own body about an axis";
+  notFor "copies of a whole separate solid: use CircularPattern";
+  returns "changed";
+  shows { kind pattern; why "copies features or solids in a pattern"; }
+}

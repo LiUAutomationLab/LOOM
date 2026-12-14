@@ -1,0 +1,15 @@
+knowledge Geometry.Pipes.PipeFittings {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input route "the route the fitted pipeline follows";
+  input bendCount "how many bends the route has, as Pipe route gives it";
+  input outsideDiameter "the pipe outside diameter";
+  input wall "the pipe wall thickness";
+  input radius "the elbow bend radius";
+  input standard "the pipe standard whose tables give the size, for example EN 10255 medium";
+  input size "the nominal pipe size in that standard, for example DN50";
+  input material "the pipe material";
+  input line "the line tag put on the parts";
+  aliases { "pipe fittings"; "pipe spool"; "elbows and straights"; "fitted pipeline"; }
+  works "splits a route into straight pieces and elbows, each a separate part";
+  input colour "display colour of the part; empty uses the default";
+}

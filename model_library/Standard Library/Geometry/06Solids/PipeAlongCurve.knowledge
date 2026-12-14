@@ -1,0 +1,11 @@
+knowledge Geometry.Solids.PipeAlongCurve {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input diameter "pipe diameter, used instead of radius when above zero";
+  input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
+  input path "the open polyline the pipe is swept along";
+  input radius "outer radius of the pipe; smaller than the shortest bend radius";
+  input targets "the bodies the result is fused with, cut from or intersected with, picked in 3D";
+  input wall "wall thickness; above zero makes the pipe hollow";
+  aliases { "pipe along path"; "bent tube"; "hose"; "cable"; "handlebar"; }
+  works "sweeps a circle along an open polyline, rounding the corners, with flat end caps";
+}

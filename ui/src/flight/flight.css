@@ -1,0 +1,15 @@
+/* The Flight panel: the fold player's card (forming.css) with a side-view plot and a few facts. */
+.flight-player { width: min(310px, calc(100vw - 32px)); max-height: calc(100vh - 230px); display: flex; flex-direction: column; }
+.flight-player .fold-body { min-height: 0; overflow-y: auto; grid-auto-rows: max-content; }
+.flight-plot { display: block; width: 100%; height: auto; aspect-ratio: 276 / 96; box-sizing: border-box; border: 1px solid var(--sc-border); border-radius: 8px; background: color-mix(in srgb, var(--sc-text) 3%, var(--sc-panel)); }
+.flight-plot .ground { stroke: var(--sc-rule); stroke-width: 1; }
+.flight-plot .path { fill: none; stroke: var(--sc-accent); stroke-width: 1.6; stroke-linejoin: round; }
+.flight-plot .plane { fill: var(--sc-text); }
+.flight-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 0; }
+.flight-facts div { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; }
+.flight-facts dt { color: var(--sc-dim); }
+.flight-facts dd { margin: 0; font: 11.5px ui-monospace, Consolas, monospace; }
+.flight-verdict { margin: 0; font-size: 11.5px; line-height: 1.4; color: var(--sc-dim); }
+.flight-verdict b { color: var(--sc-text); }
+.flight-error { margin: 0; font-size: 12px; line-height: 1.4; }
+.fold-body label.flight-check { display: flex; align-items: center; gap: 7px; }

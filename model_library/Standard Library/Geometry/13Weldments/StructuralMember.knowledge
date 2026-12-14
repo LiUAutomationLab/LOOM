@@ -1,0 +1,24 @@
+knowledge Geometry.Weldments.StructuralMember {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input anchor "section point placed on the line: centre, centroid, or a box corner or side middle";
+  input corner "joint where two members end at one point: miter, butt, butt2 or none";
+  input curves "extra members along open curves, numbered after the lines; the section follows without twisting";
+  input gap "space left between joined members for the weld";
+  input kerf "saw kerf for the cut plan";
+  input material "material of the part, kept for the cut list";
+  input mirror "flips the section side for side (horizontal) or up for down (vertical)";
+  input paths "the lines the members run along, one member per line, centred on the line";
+  input rotation "turns the section about the member's axis";
+  input stockLength "bar length the member is cut from, for the cut plan";
+  input tee "joint where a member ends on the side of another: square or cope";
+  input flange "flange thickness of channel, I and T sections; 0 means the same as wall";
+  input height "section height side, pointing up (world Z; X for a vertical member)";
+  input profile "section type: SHS, RHS, CHS, angle, channel, I, T or flat";
+  input size "standard section name that sets the whole section; empty uses profile, width, height, wall";
+  input wall "web or tube wall thickness; 0 makes SHS, RHS and CHS solid";
+  input width "section width; the outside diameter for CHS";
+  aliases { "structural member"; "weldment profile"; "steel frame"; "SHS tube frame"; "structural steel"; }
+  works "one length of a standard section along each line in paths, centred on the line, with joined corners";
+  notFor "section you drew: use CustomStructuralMember";
+  input colour "display colour of the part; empty uses the default";
+}

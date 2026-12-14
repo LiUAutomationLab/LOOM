@@ -1,0 +1,12 @@
+knowledge Geometry.Solids.BoundingSolid {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input kind "aligned lines the box up with the model axes; oriented fits it tightly to the part";
+  input margin "extra space added on every side of the box";
+  input margins "six margins (-x, +x, -y, +y, -z, +z along the box axes), one per side";
+  input solid "the solid the box goes round";
+  input solids "more bodies the same box goes round";
+  aliases { "bounding box"; "stock size"; "raw stock"; "oriented bounding box"; }
+  works "wraps the solid in its smallest box, aligned to the model axes or oriented to fit the part";
+  returns "changed";
+  shows { kind add; why "adds material (no volume effect is stated or measured)"; }
+}

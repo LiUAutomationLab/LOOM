@@ -1,0 +1,13 @@
+knowledge Geometry.Points.LinePoints {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input startX "x of the first point";
+  input startY "y of the first point";
+  input startZ "z of the first point";
+  input stepX "x distance from each point to the next";
+  input stepY "y distance from each point to the next";
+  input stepZ "z distance from each point to the next";
+  input count "how many points in the row";
+  aliases { "row of points"; "linear point pattern"; "points along a line"; "line of holes"; }
+  works "steps from the first point by the same X, Y, Z step each time, count points in all";
+  notFor "points round a circle: use BoltCircle";
+}

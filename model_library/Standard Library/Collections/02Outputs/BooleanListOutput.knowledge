@@ -1,0 +1,6 @@
+knowledge Collections.Outputs.BooleanListOutput {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input value "the ordered true/false list published unchanged";
+  aliases { "boolean list result"; "publish flags list"; }
+  works "passes an ordered Boolean list through unchanged as a named output";
+}

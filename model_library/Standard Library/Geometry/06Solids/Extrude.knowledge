@@ -1,0 +1,42 @@
+knowledge Geometry.Solids.Extrude {
+  source "input meanings written with the class, Audit PF-001 2026-12-08; not reviewed by a person";
+  input profile "the closed profile that is extruded";
+  input plane "the plane the profile lies on; Direction 1 runs along its normal";
+  input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
+  input targets "the bodies the result is fused with, cut from or intersected with, picked in 3D; through all and up to next reach through them";
+  input from "where the extrusion starts: the sketch plane, an offset from it, or another plane";
+  input fromOffset "how far off the sketch plane the extrusion starts, along its normal (from offset)";
+  input fromPlane "the plane the extrusion starts on (from plane)";
+  input reverse "true turns Direction 1 the other way along the normal";
+  input end "how Direction 1 ends: blind, through all, up to next, up to vertex, up to face, offset from surface, up to body, up to plane or mid plane";
+  input distance "the depth of a blind end, or the whole thickness for mid plane";
+  input upTo "the body an end reads: the body to stop at, the body that holds the face; empty uses the targets";
+  input at "a point on the face to go up to";
+  input vertex "the vertex or point to go up to";
+  input toPlane "the plane to go up to";
+  input offset "past the face, vertex or plane (positive) or short of it (negative)";
+  input draft "draft angle of the Direction 1 side walls; positive narrows the solid as it grows";
+  input end2 "how Direction 2 ends, the other way; none for one direction only";
+  input distance2 "the depth of a blind end in Direction 2";
+  input at2 "a point on the face Direction 2 goes up to";
+  input vertex2 "the vertex Direction 2 goes up to";
+  input toPlane2 "the plane Direction 2 goes up to";
+  input offset2 "past the Direction 2 face, vertex or plane, or short of it";
+  input draft2 "draft angle of the Direction 2 side walls";
+  input thin "true makes the outline a thin wall instead of a filled solid";
+  input wall "the wall thickness of a thin extrude";
+  input wallSide "where the wall goes: inside the outline, centred, outside, or both";
+  input wall2 "the wall outside the outline when wallSide is both";
+  input offsetMode "offset from surface: translate slides the face, offset moves it along its own normals";
+  input flipOffset "true turns the offset from surface the other way";
+  input fromVertex "from vertex: the point the extrusion starts level with";
+  input fromAt "from surface: a point on the face it starts on";
+  input fromSolid "from surface: the body that holds the face (else the first target)";
+  input alongAxis "a line the extrusion runs along instead of the sketch normal";
+  input alongAt "a click on a straight edge or round face the extrusion runs along";
+  input alongSolid "the body alongAt clicks on (else the first target)";
+  input contours "points in the sketch regions to extrude (Selected contours); empty extrudes the whole sketch";
+  aliases { "extrude"; "boss extrude"; "extruded boss"; "extruded cut"; "cut extrude"; "pocket"; "through all"; "up to next"; "up to face"; "thin extrude"; "drafted extrude"; }
+  works "along the profile plane normal, each direction to its own end, with optional draft per direction and a thin wall";
+  returns "new";
+}

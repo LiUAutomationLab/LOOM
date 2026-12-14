@@ -1,0 +1,11 @@
+knowledge Geometry.Operations.RotateSolid {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that is turned";
+  input axis "the line the solid is turned about, right-hand rule along its direction";
+  input angle "how far the solid is turned about the axis";
+  input axisSolid "the solid you click to take the axis from; the solid itself when not given";
+  input axisAt "clicks that give the axis: a round face, circular edge or straight edge";
+  aliases { "turn"; "rotate"; "tilt"; "turn by an angle"; "rotated cutter"; }
+  works "turns the solid about the axis line by angle, right-hand rule";
+  notFor "copies in a ring: use CircularPattern";
+}

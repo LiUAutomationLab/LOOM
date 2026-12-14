@@ -1,0 +1,11 @@
+knowledge Geometry.Operations.OffsetFace {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose faces move";
+  input at "points on the faces to move";
+  input distance "how far the faces move along their outward normals; negative removes material";
+  input heal "false thickens each picked flat face on its own instead of extending neighbours";
+  aliases { "offset face"; "push face"; "move face"; }
+  works "moves the picked faces along their outward normals; others stay";
+  notFor "growing every face: use OffsetSolid";
+  returns "changed";
+}

@@ -1,0 +1,49 @@
+/* Model loading: the model's last picture (or a box drawing itself) above a node-card with the real stage and a thin bar.
+   Motion is opacity and transform only, so it keeps moving while the browser is busy parsing a large model. */
+.library-model-workspace { position: relative; }
+.model-loading { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 16px;
+  background: var(--sc-panel); color: var(--sc-text); transition: opacity .35s ease; }
+/* a sketch opened while the model is still drawing: the sketch needs none of it, so the card does not cover the sketch (sketch pass 3) */
+.library-model-workspace:has(.sketch-editor) > .model-loading { display: none; }
+.model-loading.leaving { opacity: 0; pointer-events: none; }
+.model-loading.compact { position: static; height: 100%; min-height: 240px; gap: 14px; background: transparent; }
+.ml-stage { display: flex; align-items: center; justify-content: center; width: min(560px, 100%); height: min(46vh, 340px); }
+.model-loading.compact .ml-stage { height: 120px; }
+.ml-snapshot { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 12px; opacity: .55; filter: blur(5px) saturate(.7);
+  -webkit-mask-image: radial-gradient(closest-side, #000 40%, transparent); mask-image: radial-gradient(closest-side, #000 40%, transparent);   /* no hard edge where the picture's own background differs from the panel */
+  animation: ml-breathe 2.6s ease-in-out infinite; }
+.ml-box { width: 112px; height: 124px; overflow: visible; animation: ml-appear .25s .2s both; }   /* a picture that loads at once never flashes the box */
+@keyframes ml-appear { from { opacity: 0; } to { opacity: 1; } }
+.model-loading.compact .ml-box { width: 78px; height: 86px; }
+.ml-box path { fill: none; stroke: var(--sc-accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ml-box path.base { opacity: .18; }
+.ml-box path.draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ml-draw 2.8s ease-in-out infinite; animation-delay: calc(var(--i) * .2s); }
+.ml-box path.hidden-edge { stroke: var(--sc-faint); stroke-width: 1.4; }
+.ml-card { display: grid; gap: 9px; width: min(360px, 100%); box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--sc-border); border-radius: 10px;
+  background: var(--sc-bar); box-shadow: 0 1px 2px rgba(15, 20, 30, .06); }
+.model-loading.compact .ml-card { border: 0; background: transparent; box-shadow: none; padding: 0; }
+.ml-name { overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.ml-bar { position: relative; height: 4px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--sc-accent) 16%, transparent); }
+.ml-bar i { position: absolute; inset: 0; border-radius: 2px; background: var(--sc-accent); transform: scaleX(0); transform-origin: left; transition: transform .45s ease-out; }
+.ml-bar.sweeping i { width: 32%; transform: none; transition: none; animation: ml-sweep 1.5s cubic-bezier(.45, .05, .55, .95) infinite; }
+.ml-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; color: var(--sc-dim); font-size: 12px; }
+.ml-line b { color: var(--sc-text); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ml-line small { flex: none; color: var(--sc-faint); font-variant-numeric: tabular-nums; }
+.ml-error { margin: 0; color: #c24141; font-size: 12px; overflow-wrap: anywhere; }
+.model-loading.failed .ml-snapshot, .model-loading.failed .ml-box path.draw { animation: none; stroke-dashoffset: 0; opacity: .35; }
+@keyframes ml-breathe { 0%, 100% { opacity: .42; transform: scale(1); } 50% { opacity: .62; transform: scale(1.012); } }
+@keyframes ml-draw { 0% { stroke-dashoffset: 1; opacity: 1; } 45%, 78% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes ml-sweep { from { transform: translateX(-100%); } to { transform: translateX(320%); } }
+@media (prefers-reduced-motion: reduce) {
+  .model-loading, .ml-bar i { transition: none; }
+  .ml-snapshot { animation: none; }
+  .ml-box { animation: none; }
+  .ml-box path.draw { animation: none; stroke-dashoffset: 0; }
+  .ml-bar.sweeping i { animation: none; width: 100%; opacity: .35; }
+}
+
+/* the build counter above the bar took the page's own size while everything else in the card is 12 px: one size for the lines, the title alone is larger */
+.ml-card .build-progress { margin-left: 0; font-size: 12px; line-height: 1.4; color: var(--sc-dim); }
+.ml-card .build-progress-count { opacity: 1; color: var(--sc-text); }
+.ml-card .build-progress-cancel { font-size: 12px; line-height: 1.3; }
+.ml-line small { font-size: 12px; }      /* the elapsed time was the browser's smaller default, 10 px, beside 12 px text */

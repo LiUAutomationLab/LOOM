@@ -1,7 +1,7 @@
 MT Parameterization {
   descriptor { implementation Primitive; }
   naturalLanguage {
-    summary "Evaluates a supplied curve at a normalized parameter and exposes the resulting point.";
+    summary "Evaluates a supplied curve at a normalized parameter and exposes the resulting point."; useWhen "Use it to find the exact point on a curve at a specific normalized parameter value.";
     concepts {
       Geometry.Curve;
       Geometry.Point3D;
@@ -10,7 +10,7 @@ MT Parameterization {
 
   methodSignature {
     input Curve curve cardinality [1, 1];
-    input Ratio ratio source configuration.parameter;
+    value Ratio ratio source configuration.parameter;
     output Point point;
   }
 

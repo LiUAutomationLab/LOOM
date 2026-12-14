@@ -1,0 +1,34 @@
+/* The node page's cards in the same language as the Optimise and MT body nodes: a tinted header with the name and a kind pill, padded rows
+   with their type as a pill, and ports sitting on the card's edge so wires meet the card. Tone: methods teal, parameters amber. */
+.recipe-node { --tone: var(--sc-dim); width: 236px; padding: 0; border: 1px solid var(--sc-border); border-radius: 10px; background: var(--sc-panel); color: var(--sc-text);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .28); transition: border-color .15s, transform .15s; }
+.recipe-node.method, .recipe-node.constructed { --tone: var(--sc-accent); }
+.recipe-node.parameter { --tone: var(--sc-folder, #e0a63a); width: 200px; }
+.recipe-node.method, .recipe-node.constructed, .recipe-node.parameter { background: var(--sc-panel); border-color: var(--sc-border); border-left-color: var(--sc-border); }
+.recipe-node:hover { border-color: color-mix(in srgb, var(--tone) 65%, transparent); transform: translateY(-1px); }
+.react-flow__node.selected > .recipe-node, .recipe-node.selected { outline: none; border-color: var(--tone); box-shadow: 0 0 0 2px color-mix(in srgb, var(--tone) 38%, transparent), 0 2px 10px rgba(0, 0, 0, .28); }
+.recipe-node-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid color-mix(in srgb, var(--tone) 26%, transparent); border-radius: 9px 9px 0 0;
+  background: color-mix(in srgb, var(--tone) 15%, var(--sc-panel)); }
+.recipe-node .recipe-node-head .node-label { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; color: var(--sc-text); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.recipe-node .recipe-node-head .node-type { flex: none; max-width: 110px; margin: 0; padding: 1px 7px; overflow: hidden; border-radius: 6px; font-size: 10.5px; font-weight: 400; line-height: 1.4; letter-spacing: 0;
+  text-overflow: ellipsis; text-transform: none; white-space: nowrap; background: color-mix(in srgb, var(--tone) 18%, transparent); color: color-mix(in srgb, var(--tone) 70%, var(--sc-text)); }
+.recipe-node-body { padding: 6px 0 8px; }
+.recipe-node-body:empty { display: none; }
+.recipe-node .node-meta, .recipe-node .node-runtime-status { margin: 2px 12px; color: var(--sc-dim); font: 11px/1.5 var(--code-font); font-variant-numeric: tabular-nums; }
+.recipe-node .node-port-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 2px 8px; min-height: 26px; margin: 0; padding: 3px 12px; border: 0; background: none; flex-wrap: wrap; }
+.recipe-node .node-port-row span { color: var(--sc-text); font-family: var(--node-font); font-size: 13px; font-weight: 400; }
+.recipe-node .node-port-row small { padding: 1px 7px; border-radius: 6px; background: color-mix(in srgb, var(--sc-text) 8%, transparent); color: var(--sc-dim); font: 11px/1.4 var(--code-font); font-variant-numeric: tabular-nums; }
+.recipe-node .output-port-row { background: color-mix(in srgb, var(--tone) 8%, transparent); }
+.recipe-node .typed-handle { width: 11px; height: 11px; border: 2px solid var(--sc-panel); background: var(--node-port); }
+.recipe-node .input-handle, .recipe-node .value-input-handle { left: -6.5px; }
+.recipe-node .value-input-handle { background: var(--sc-folder, #e0a63a); }
+.recipe-node .output-handle { right: -6.5px; background: var(--tone); }
+.recipe-node:hover .typed-handle { transform: translate(0, -50%) scale(1.2); }
+.recipe-node .component-expand { margin: 0 12px; }
+.react-flow__edge-textbg { fill: var(--sc-panel); fill-opacity: .92; }
+.react-flow__edge-text { fill: var(--sc-dim); font-size: 11px; }
+/* The class's public outputs: a bar over the graph, with the focus picker under it instead of on top of it */
+.class-public-ports { padding: 6px 12px; border-bottom: 1px solid var(--sc-rule); background: color-mix(in srgb, var(--sc-accent) 10%, var(--sc-panel)); color: var(--sc-dim); font-size: 12px; }
+.class-public-ports + .graph-focus { top: 42px; }
+.graph-focus select { height: 30px; padding: 0 8px; border: 1px solid var(--sc-border); border-radius: 7px; background: var(--sc-bar); color: var(--sc-text); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .recipe-node { transition: none; } .recipe-node:hover { transform: none; } .recipe-node:hover .typed-handle { transform: translate(0, -50%); } }

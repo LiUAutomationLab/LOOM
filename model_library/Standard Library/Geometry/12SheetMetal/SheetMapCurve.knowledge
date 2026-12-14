@@ -1,0 +1,8 @@
+knowledge Geometry.SheetMetal.SheetMapCurve {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input curve "the curve to carry across";
+  input direction "to folded wraps a flat curve onto the part; to flat lays it out flat";
+  aliases { "map curve"; "curve to flat"; "wrap curve"; }
+  works "carries a curve between the flat pattern and the folded part, either way";
+}

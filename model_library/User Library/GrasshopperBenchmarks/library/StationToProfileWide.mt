@@ -4,7 +4,7 @@ MT StationToProfileWide {
   }
   naturalLanguage { summary "Alternate typed geometry adapter for the Configure method selector: scale a Station radius in MT."; }
   methodSignature {
-    input Station item source configuration.item;
+    value Station item source configuration.item;
     output Profile result source algorithm.section.profile;
   }
   configuration {

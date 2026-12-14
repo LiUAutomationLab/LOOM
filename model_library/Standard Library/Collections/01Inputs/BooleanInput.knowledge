@@ -1,0 +1,6 @@
+knowledge Collections.Inputs.BooleanInput {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input value "the configurable true or false passed to the composition";
+  aliases { "boolean parameter"; "on off switch"; "true false input"; }
+  works "passes one true or false value through unchanged as a named input of a composition";
+}

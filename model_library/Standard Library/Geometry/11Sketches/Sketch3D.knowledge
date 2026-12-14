@@ -1,0 +1,6 @@
+knowledge Geometry.Sketches.Sketch3D {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input entities "the point, line, arc and spline statements, joined end to end in the order written";
+  aliases { "3d sketch"; "3d path"; "space curve"; }
+  works "joins points, lines, arcs and splines end to end into one path through space";
+}

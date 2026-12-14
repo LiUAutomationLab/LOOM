@@ -1,0 +1,59 @@
+MT MyFuselageStructure {
+  descriptor { usage Template; }
+  naturalLanguage { summary "My fuselage with hollow ring frames from the nose to the tail and stringers around it, in two for each loops. Both follow the fuselage's section lists. The frames next to the wing are twice as thick."; }
+  methodSignature {
+    value Length length source configuration.length;
+    value Length radius source configuration.radius;
+    value Length noseLength source configuration.noseLength;
+    value Length tailLength source configuration.tailLength;
+    value Length tailRadius source configuration.tailRadius;
+    value Length tailUpsweep source configuration.tailUpsweep;
+    value Integer frameCount source configuration.frameCount;
+    value Integer stringerCount source configuration.stringerCount;
+    output Solid fuselage source algorithm.fuselage.solid;
+    output List<Solid> frames source algorithm.frames;
+  }
+  configuration {
+    parameter Length length domain [1 m, 100 m] default 12 m;
+    parameter Length radius domain [0.1 m, 10 m] default 1 m;
+    parameter Length noseLength domain [0.1 m, 50 m] default 2.5 m;
+    parameter Length tailLength domain [0.1 m, 50 m] default 4 m;
+    parameter Length tailRadius domain [0.01 m, 10 m] default 0.2 m;
+    parameter Length tailUpsweep domain [-5 m, 5 m] default 0.6 m;
+    parameter Integer frameCount domain [1, 60] default 15;
+    parameter Integer stringerCount domain [1, 64] default 12;
+  }
+  algorithm {
+    module FuselageTutorial.MyFuselage fuselage;
+    fuselage.length = inputs.length;
+    fuselage.radius = inputs.radius;
+    fuselage.noseLength = inputs.noseLength;
+    fuselage.tailLength = inputs.tailLength;
+    fuselage.tailRadius = inputs.tailRadius;
+    fuselage.tailUpsweep = inputs.tailUpsweep;
+
+    // Structural sizes kept in the MT, so the configuration stays at eight controls.
+    let Length frameThickness = 0.04 m;
+    let Length frameDepth = 0.08 m;
+    let Length stringerSize = 0.02 m;
+    let Length wingStation = inputs.length * 0.45;
+
+    // Frames: hollow rings at equal gaps from the nose to the tail; the
+    // two frames closest to the wing station are twice as thick.
+    let Length frameSpacing = inputs.length / (inputs.frameCount + 1);
+    check 4 * frameThickness < frameSpacing;
+    let List<Solid> frames = [];
+    for each frameIndex in range(inputs.frameCount) {
+      let Length station = (frameIndex + 1) * frameSpacing;
+      let Length distance = station - wingStation;
+      module FuselageTutorial.RingFrame frame;
+      frame.positions = fuselage.positions;
+      frame.radii = fuselage.radii;
+      frame.heights = fuselage.heights;
+      frame.station = station;
+      frame.depth = frameDepth;
+      frame.thickness = (if distance > -frameSpacing then (if distance < frameSpacing then 2 * frameThickness else frameThickness) else frameThickness);
+      append frame.solid to frames;
+    }
+  }
+}

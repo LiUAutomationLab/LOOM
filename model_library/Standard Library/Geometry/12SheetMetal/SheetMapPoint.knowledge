@@ -1,0 +1,8 @@
+knowledge Geometry.SheetMetal.SheetMapPoint {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input point "the point to carry across";
+  input direction "to folded places a flat point on the part; to flat does the opposite";
+  aliases { "map point"; "point to flat"; "point to folded"; }
+  works "carries a point between the flat pattern and the folded part, either way";
+}

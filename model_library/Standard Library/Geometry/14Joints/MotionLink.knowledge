@@ -1,0 +1,14 @@
+knowledge Geometry.Joints.MotionLink {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input driverAngle "the driving angle; bind it to the driving joint's parameter";
+  input driverLength "the driving length; bind it to the driving parameter";
+  input ratio "multiplier applied to the driver value";
+  input perRadian "length per radian of driver angle, such as a pitch radius";
+  input offsetAngle "constant added to the linked angle";
+  input offsetLength "constant added to the linked length";
+  aliases { "motion link"; "joint link"; "coupled joints"; }
+  works "computes a follower angle or length from a driver value by a ratio and offset";
+  shows { section mate; why "couples the motion of two parts"; }
+  leaves "not a mate: ties one joint value to another";
+  frames "joint values, no frames";
+}

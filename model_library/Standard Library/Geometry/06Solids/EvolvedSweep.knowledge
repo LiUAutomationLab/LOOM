@@ -1,0 +1,7 @@
+knowledge Geometry.Solids.EvolvedSweep {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input points "the closed outline in one plane, anticlockwise seen from the side the profile rises toward";
+  input profile "closed section outline: x is distance out from the outline (negative inward), z is height up";
+  aliases { "evolved sweep"; "evolved"; "profile round an outline"; "rim along an outline"; }
+  works "carries the profile round a closed outline in one plane, inside corners sharp and outside corners rounded";
+}

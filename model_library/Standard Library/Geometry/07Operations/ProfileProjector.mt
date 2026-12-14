@@ -1,7 +1,7 @@
 MT ProfileProjector {
   descriptor { implementation Primitive; }
   naturalLanguage {
-    summary "Projects a closed profile onto a supplied target surface.";
+    summary "Projects a closed profile onto a supplied target surface."; useWhen "Use it to project a closed profile onto a target surface, for example to create a sketch on a curved face.";
     concepts {
       Geometry.ClosedProfile;
       Geometry.Surface;
@@ -12,7 +12,7 @@ MT ProfileProjector {
     input Profile profile cardinality [1, 1];
     input Plane sourcePlane cardinality [1, 1];
     input Surface targetSurface cardinality [1, 1];
-    input ProjectionDirection direction source configuration.direction;
+    value ProjectionDirection direction source configuration.direction;
     output Profile projectedProfile;
   }
 

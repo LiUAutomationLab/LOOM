@@ -1,0 +1,13 @@
+knowledge Geometry.SheetMetal.ClosedCorner {
+  source "written with the class, design tools audit SM-009, 2026-12-09";
+  input sheet "the sheet-metal part whose flanges meet at the corner";
+  input at "pairs of clicks: on the flange to extend, then on the flange it meets";
+  input kind "how the flanges meet: butt (mitred), overlap (the first covers the second's end) or underlap (the second covers the first's)";
+  input gap "the gap left between the flanges; empty takes the sheet rule's flange gap (0.1 mm)";
+  input ratio "for overlap and underlap: how far the covering flange runs across the other's thickness, 0 to 1";
+  aliases { "closed corner"; "close corner"; "corner closure"; "overlap corner"; "butt corner"; }
+  works "runs two flanges of separate features into the corner where they meet and cuts them apart, butt, overlap or underlap";
+  notFor "flanges of one Edge flange: set its corner to closed";
+  returns "changed";
+  effects "volume up, bodies one";
+}

@@ -1,0 +1,19 @@
+knowledge Geometry.Hardware.FastenerInHole {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part that holds the hole";
+  input at "a point on the hole's round wall, used to find the hole axis";
+  input opening "a point at the hole opening where the head goes";
+  input flip "turns the fastener round";
+  input standOff "how far out of the hole along its axis the fastener is moved so its head bears on what it clamps: the thickness of that washer or bracket";
+  input part "fastener kind: screw, bolt, nut or washer";
+  input size "the fastener size, such as M6";
+  input length "the fastener length";
+  input material "the fastener material";
+  input detail "cosmetic or modeled thread detail";
+  input pitch "thread pitch: coarse, fine or a pitch in mm";
+  input torque "tightening torque as text, such as 5 Nm";
+  aliases { "fastener in hole"; "screw in hole"; "bolt in hole"; "insert fastener"; }
+  works "seats an ISO fastener in a hole: head on the opening, shank along the hole axis";
+  input colour "display colour of the part; empty uses the default";
+  shows { section component; kind add; why "a standard part: it goes into an assembly as a component"; }
+}

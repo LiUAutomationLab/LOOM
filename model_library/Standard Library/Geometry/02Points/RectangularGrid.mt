@@ -1,12 +1,10 @@
 MT RectangularGrid {
   descriptor { usage Template; }
-  naturalLanguage { summary "Construct an ordered point grid. Rows and columns count points, not cells; row advances X and column advances Y."; }
+  naturalLanguage { summary "A grid of points in rows and columns with a step in each direction: hole patterns, supports and fixtures. all is the same points in one list, row by row, ready for a hole or fastener series (its at)."; useWhen "Use it to create a rectangular array of points for hole patterns or fixtures, for a single row of points use LinePoints."; }
   methodSignature {
-    input Integer rows source configuration.rows;
-    input Integer columns source configuration.columns;
-    input Length stepX source configuration.stepX;
-    input Length stepY source configuration.stepY;
+    values configuration;
     output List<List<Point>> points source algorithm.points;
+    output List<Point> all source algorithm.all;
   }
   configuration {
     parameter Integer rows domain [2,32] default 4;
@@ -16,6 +14,7 @@ MT RectangularGrid {
   }
   algorithm {
     let List<List<Point>> points = [];
+    let List<Point> all = [];   // tool guide TG-116 (2026-12-09): one flat list, what a hole series takes
     for each row in range(inputs.rows) {
       let List<Point> rowPoints = [];
       for each column in range(inputs.columns) {
@@ -24,6 +23,7 @@ MT RectangularGrid {
         point.y = column * inputs.stepY;
         point.z = 0 m;
         append point.point to rowPoints;
+        append point.point to all;
       }
       append rowPoints to points;
     }

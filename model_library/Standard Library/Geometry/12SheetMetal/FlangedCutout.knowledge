@@ -1,0 +1,14 @@
+knowledge Geometry.SheetMetal.FlangedCutout {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input profile "the closed outline of the opening";
+  input plane "the plane the outline is drawn on, over the base";
+  input height "the height of the flange round the opening";
+  input angle "how far the flange is turned; 90 is upright";
+  input bendRadius "the bend radius; 0 takes the sheet's";
+  input flip "stands the flange up on the other side";
+  aliases { "flanged cutout"; "collared opening"; "flanged opening"; }
+  works "cuts the profile through the sheet along the plane normal and stands a flange round the rim";
+  notFor "a round opening: use FlangedHole";
+  shows { kind cut; why "removes material (no volume effect is stated or measured)"; }
+}

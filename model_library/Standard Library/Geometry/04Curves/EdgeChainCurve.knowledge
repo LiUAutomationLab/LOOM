@@ -1,0 +1,8 @@
+knowledge Geometry.Curves.EdgeChainCurve {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose edges are joined into one curve";
+  input at "points on the edges to join, which must meet end to end";
+  aliases { "edge chain curve"; "curve from edges"; "extract edges"; }
+  works "joins the solid edges nearest the picked points into one curve";
+  returns "new";
+}

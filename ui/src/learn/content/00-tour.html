@@ -1,0 +1,105 @@
+<p class="learn-lede">You open a finished fuselage and explore it in every view MT Studio has: you turn it, measure it, change it, read its MT source and look up the classes it is made of. Nothing is built or saved yet.</p>
+
+<div class="focus"><strong>Configuration focus</strong><ul>
+  <li>The fuselage you open is a <strong>parameterized product</strong>: six numbers in its <code>configuration</code> block describe a whole family of fuselages.</li>
+  <li><strong>Configuring</strong> it means choosing values for those parameters within their allowed ranges. MT Studio writes your choice into the MT text, and every view follows.</li>
+  <li>The geometry is the result of the configuration. This series teaches you to build such configurable models yourself.</li>
+</ul></div>
+<div class="lead-box">
+  <p><strong>Time:</strong> 30–45 minutes.</p>
+  <p><strong>You start from:</strong> MT Studio, running. Nothing to build yet: you explore a finished model.</p>
+</div>
+<p class="note">One idea to keep in mind for the whole series: <strong>the <code>.mt</code> file is the model</strong>. Every view in MT Studio is a view of that text, and every change you make in a view changes the text. Saving writes the text to disk.</p>
+
+<h3 class="sec">The tour</h3>
+<ol class="steps">
+<li id="screen"><div>
+  <h3>Open the model and look around</h3>
+  <p><button type="button" data-act="open" data-path="User Library/SimpleFuselage/SimpleFuselage.mt">Open SimpleFuselage</button></p>
+  <p>You can also open it yourself: the <b class="ui">Model Library</b> button in the top bar (the books), then <strong>User → SimpleFuselage → SimpleFuselage</strong>. A single click on a model in the library opens it in an <em>italic preview tab</em> that the next click replaces, so browsing does not fill the row of model tabs above the top bar; double-click the model (or its tab), or change it, to keep the tab.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Where</th><th>What it is</th></tr></thead>
+    <tbody>
+      <tr><td>Top bar, left</td><td><b class="ui">File</b> (new project, new MT file, save, export), Start, Model Library, then undo, redo and save for the open model.</td></tr>
+      <tr><td>Top bar, centre</td><td>The views of the model: <b class="ui">3D</b>, <b class="ui">Code</b>, <b class="ui">Split</b> (Code and 3D side by side), <b class="ui">Nodes</b> and <b class="ui">Graph</b> (<kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>Alt</kbd>+<kbd>5</kbd>, in that order). Right-click a view button (all but Split) to pop that view out into its own window; right-click it again to dock it. <kbd>Ctrl</kbd>+<kbd>K</kbd> and <em>pop out</em> finds the same commands.</td></tr>
+      <tr><td>Top bar, right</td><td><b class="ui">Search commands</b> (the magnifier, or <kbd>Ctrl</kbd>+<kbd>K</kbd>), theme, Learn, Preferences and <b class="ui">Keyboard shortcuts</b> (<kbd>?</kbd>: every key, in the groups General, View, Window and the ribbon's tools; the keys for the model tabs and panels are under Window). The last button, at the far right, shows or hides the side panel on the right (Chat, Inspect and the other panels); it is green while the panel is open. <kbd>Ctrl</kbd>+<kbd>K</kbd> has <em>Show the side panel</em> and <em>Show the Model Library</em> too (<kbd>Alt</kbd>+<kbd>I</kbd> and <kbd>Alt</kbd>+<kbd>L</kbd>).</td></tr>
+      <tr><td>Model tabs</td><td>The thin first row, above the top bar: one tab per open model, and <b class="ui">+</b> to open or start another. Its close button shows when you point at the tab; <kbd>Ctrl</kbd>+<kbd>K</kbd> also has <em>Close tab</em>, <em>Next model tab</em>, <em>Previous model tab</em> and <em>Go to tab</em>, and the keys are <kbd>Alt</kbd>+<kbd>W</kbd>, <kbd>Alt</kbd>+<kbd>PageDown</kbd> and <kbd>Alt</kbd>+<kbd>PageUp</kbd>. The ribbon of the open model sits under the top bar.</td></tr>
+      <tr><td>Ribbon</td><td>Commands, grouped by <strong>workspace</strong> (the big button on its left: Design, Review, Learn and more). A workspace only changes which commands are offered; the model stays put. At the right end, <b class="ui">Search commands</b> (<kbd>Ctrl</kbd>+<kbd>K</kbd>) finds any command by name, and <b class="ui">All modules</b> opens the whole library in a drawer from the right edge (see <em>The Standard Library</em> below).</td></tr>
+      <tr><td>Right panel</td><td><b class="ui">Chat</b> (optional assistant), <b class="ui">Inspect</b> (selection, parameters, measurements; with nothing selected, its top card shows the class summary), <b class="ui">Problems</b> (every error and warning of the model in one list, with fixes) and <b class="ui">History</b> (earlier snapshots of the file, which you can compare and restore). Keys: <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> Chat, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd> Inspect, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> Problems, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> History. The arrow on the open tab pops that panel out into its own window; <kbd>Ctrl</kbd>+<kbd>K</kbd> has <em>Pop out the side panel</em> for all of it.</td></tr>
+      <tr><td>Over the 3D view</td><td>A trail of where you are, <strong>project › model › selected feature</strong>; click a step to jump to a neighbour (another model of the project, another feature). Beside it, the <b class="ui">Browser</b>, and below, the history strip.</td></tr>
+      <tr><td>Status bar (bottom)</td><td>The model's name and path, <code>Saved</code> or <code>Modified</code>, the count of errors and warnings (click it to open <b class="ui">Problems</b>), and what the model contains.</td></tr>
+    </tbody>
+  </table></div>
+</div></li>
+
+<li id="view3d"><div>
+  <h3><span class="tag look">Look</span>The 3D view</h3>
+  <p><button type="button" data-act="view" data-view="three">Show 3D</button></p>
+  <p>Drag with the left mouse button to turn the model, scroll to zoom, and press <b class="ui">Fit geometry in view</b> (the first button under the model) when you lose it. The cube in the corner shows the axes: <strong>X</strong> runs along the fuselage, <strong>Z</strong> is up.</p>
+  <p>The <b class="ui">Browser</b> is the panel at the top left of the 3D view. Its sections (Document Settings, Parameters, Named Views, Origin, Reference, Bodies, Features) start closed each time a model opens: click <strong>Bodies</strong> to open it. (Clicking the word <b class="ui">Browser</b> in the panel's title folds the whole panel away, and clicking it again brings it back.) Under <strong>Bodies</strong> you see what the model delivers: <code>sections</code>, <code>solid</code> and <code>skin</code>. Point at <code>solid</code> and click its eye to hide it, and do the same for <code>skin</code>. You now see what the solid is made from: four round sections.</p>
+  <p>Show <code>solid</code> and <code>skin</code> again.</p>
+  <p><span class="tag check">Check</span>The side panel opens on <b class="ui">Chat</b>; click the <b class="ui">Inspect</b> tab beside it. In <b class="ui">Inspect</b>, choose <code>solid</code> under <strong>Object</strong>. The solid lights up, and the panel shows where it comes from: the line of MT that makes it, with a button <strong>Open producing MT · line 62</strong>. Scroll to the bottom of the panel: <em>total volume 25.908976 m³</em>. The status bar says <em>closed solid</em>. This is how you read the result of any solid in MT Studio.</p>
+  <p>Set <strong>Object</strong> back to <em>All geometry</em>.</p>
+</div></li>
+
+<li id="configure"><div>
+  <h3><span class="tag look">Look</span>One change, every view</h3>
+  <p>With <em>All geometry</em> chosen, <b class="ui">Inspect</b> lists the model's <strong>Dimensions</strong>: every parameter with its unit, its allowed range and its current value. Find <code>tailUpsweep</code> (how high the tail section sits), type <code>1.5</code> and press Enter.</p>
+  <p>The tail moves up in 3D. The status bar now says <code>Modified</code>: the MT text in the editor no longer matches the saved file. The volume at the bottom of the panel has not changed (the tail moved, it did not grow), but the size in the status bar has.</p>
+  <p>Try a value outside the range, such as <code>9</code>: the range next to the field is <em>-5 … 5 m</em>, and MT Studio answers <em>tailUpsweep must be within its MT domain</em>. The model does not change.</p>
+</div></li>
+
+<li id="source"><div>
+  <h3><span class="tag look">Look</span>The change is in the text</h3>
+  <p><button type="button" data-act="view" data-view="source">Show Code</button></p>
+  <p>Find <code>tailUpsweep</code> in <code>configuration</code>: the line now reads <code>parameter Length tailUpsweep domain [-5 m, 5 m] default 1.5 m;</code>. The Inspect panel did not keep the value somewhere else: it rewrote this line of the MT text, and every view redraws from the text.</p>
+  <p>Scroll to the <code>algorithm</code> block and find three lines that start with <code>let List&lt;Length&gt;</code>: positions, radii and heights. They are the heart of SimpleFuselage: three lists, and a loop that turns each entry into a section.</p>
+  <p><span class="tag check">Check</span>Find <code>tailUpsweep</code> in those lists: it is the last entry in <code>heights</code>. That is the path of your change: the field in Inspect → the <code>default</code> in <code>configuration</code> → <code>inputs.tailUpsweep</code> in <code>heights</code> → the centre of the tail section → the geometry in 3D.</p>
+  <p>Now press <b class="ui">Undo</b> (the curved arrow in the top bar) until the status bar says <code>Saved</code> again. Watch the line in the editor change back.</p>
+  <p class="warn">Do not save changes to the supplied examples or the Standard Library. Your own work goes in your own project, from tutorial 1 on.</p>
+</div></li>
+
+<li id="split"><div>
+  <h3><span class="tag look">Look</span>Text and geometry side by side</h3>
+  <p><button type="button" data-act="view" data-view="split">Show Split</button></p>
+  <p><b class="ui">Split</b> puts Code and 3D next to each other, which is the most useful layout while you build. Click the <code>solid</code> in 3D: the editor jumps to the line that makes it. With a second screen you can instead pop a view out into its own window with the small arrow on its button.</p>
+</div></li>
+
+<li id="nodes"><div>
+  <h3><span class="tag look">Look</span>The node modeller</h3>
+  <p><button type="button" data-act="view" data-view="recipe">Show Nodes</button></p>
+  <p>The same text, drawn as a graph. Read it from left to right:</p>
+  <ul>
+    <li><strong>Declared class inputs</strong>: the six parameters.</li>
+    <li><strong>For each i</strong>: the loop. Inside it you see the lists it reads (<code>positions</code>, <code>heights</code>, <code>radii</code>) and the list it fills (<code>sections</code>). <b class="ui">Open body</b> shows the modules made on every pass: a point, a plane and a circle.</li>
+    <li><code>skin</code> and <code>volume</code>: two <em>modules</em>, each an instance of a Standard Library class (<code>LoftSurface</code>, <code>LoftSolid</code>). The class name is the small label, the module's own name is in bold.</li>
+    <li><strong>Declared class outputs</strong>: what the model delivers.</li>
+  </ul>
+  <p>A wire is a line of MT: the wire from the loop to <code>volume</code> is <code>volume.profiles = sections;</code>.</p>
+  <p>Above the graph, open <strong>Scripted expressions</strong>: the check, the lists and the loop are listed as statements. Then switch from <b class="ui">Modelling view</b> to <b class="ui">Implementation view</b>: the same modules, opened up, with every input and the MT expression it is bound to. Use it to check what a model actually does; go back to <b class="ui">Modelling view</b> to edit.</p>
+  <p>The node modeller has its own <b class="ui">Configure</b> tab (next to <b class="ui">Node</b>): the same six parameters as in Inspect, as a full page.</p>
+</div></li>
+
+<li id="library"><div>
+  <h3><span class="tag look">Look</span>The Standard Library</h3>
+  <p>Open the <b class="ui">Model Library</b> (the books in the top bar) and type <code>Circle</code> in <strong>Search library</strong>. The tree shrinks to the matching classes.</p>
+  <p>Point at <code>CircleProfile</code> and click its <code>&lt;/&gt;</code> button (<em>View CircleProfile MT source</em>). Its MT source opens in a new tab: what it makes (a circular profile), which inputs it needs (a centre point, a plane, a radius) and the range the radius may have. <code>implementation Primitive</code> means MT Studio's geometry kernel does the work behind this short file. You will use this class in tutorial 1.</p>
+  <p>Close that tab (the × on it), clear the search box and hide the library again.</p>
+  <p>The ribbon reaches the same library in a second way. <button type="button" data-act="all-modules">Show All modules</button></p>
+  <p>The <b class="ui">All modules</b> button, beside <b class="ui">Search commands</b> at the right end of the ribbon, slides a drawer in from the right edge with every module in the library: the groups (Points, Planes, Solids and so on) as small tabs, and a button for each module. Type in <strong>Filter modules</strong> (try <code>plate</code>) to search every group at once. Clicking a module closes the drawer and opens the same <em>Insert</em> panel as the ribbon's own buttons. Close the drawer with <kbd>Esc</kbd>, its <b class="ui">×</b>, or by clicking <b class="ui">All modules</b> again. Close it now.</p>
+</div></li>
+
+<li id="graph"><div>
+  <h3>The knowledge graph</h3>
+  <p><button type="button" data-act="view" data-view="knowledge">Show Graph</button></p>
+  <p><b class="ui">Graph</b> shows what a file is made of and what it depends on. It opens on <b class="ui">Current MT</b>: SimpleFuselage as one box with its sections (Method signature, Configuration, Algorithm) and a count on each; the <strong>+</strong> on a section expands it. <b class="ui">All</b> shows the whole library instead: one box per project and Standard Library group, joined by lines for which uses which. You will come back to it in tutorial 6; look at it once so you know it is there, then go back to <b class="ui">3D</b>.</p>
+</div></li>
+</ol>
+
+<h3 class="sec">Check yourself</h3>
+<ul>
+  <li>Which view would you use to see the volume of a solid? To change the cabin radius? To find the line where the solid is made? To see which expression a module input is bound to?</li>
+  <li>What does <code>Modified</code> in the status bar mean, and how do you get rid of it without saving?</li>
+  <li>You changed a parameter in Inspect. Where in the MT text did that change end up?</li>
+  <li>Where do you find out which inputs <code>CircleProfile</code> needs?</li>
+</ul>

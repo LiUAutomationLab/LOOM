@@ -1,0 +1,12 @@
+knowledge Geometry.Operations.PatternOnPath {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that is copied, sitting at the start of the path";
+  input path "the open curve the copies are laid along";
+  input count "number of copies, the original included";
+  input spacing "distance between copies along the path; 0 spreads them over the whole path";
+  input orientation "follow turns each copy with the path; identical only slides it";
+  input flip "lays the copies from the path's other end";
+  aliases { "pattern on path"; "curve driven pattern"; "copies along a curve"; }
+  works "copies of a whole solid along an open path";
+  notFor "a hole or cut on one body: use PathFeaturePattern";
+}

@@ -1,0 +1,11 @@
+knowledge Geometry.Operations.Indent {
+  source "written with the class by Claude, 2026-11-30; not reviewed by a person";
+  input target "the part the tool is pressed into";
+  input tool "the body whose shape is pressed in";
+  input mode "cut (a pocket) or form (a pocket with a wall round it)";
+  input thickness "form: the thickness of the wall round the pocket";
+  input clearance "the gap left between the tool and the pocket";
+  aliases { "indent"; "dent"; "press shape into"; }
+  works "the tool's shape pressed into the target as a pocket, or a formed wall in form mode";
+  returns "changed";
+}

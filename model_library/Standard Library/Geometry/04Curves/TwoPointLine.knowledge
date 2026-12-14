@@ -1,0 +1,8 @@
+knowledge Geometry.Curves.TwoPointLine {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input startPoint "where the line begins";
+  input endPoint "where the line ends";
+  aliases { "two point line"; "line between points"; "straight line"; }
+  works "a straight line from startPoint to endPoint";
+  returns "new";
+}

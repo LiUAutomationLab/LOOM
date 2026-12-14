@@ -2,12 +2,9 @@ MT LineAlongX {
   descriptor {
     version "0.13"; usage Template;
   }
-  naturalLanguage { summary "Reusable straight baseline constructor along world X, composed entirely from PointXYZ and TwoPointLine."; }
+  naturalLanguage { summary "Reusable straight baseline constructor along world X, composed entirely from PointXYZ and TwoPointLine."; useWhen "Use it to create a straight line parallel to the world X-axis from a specific origin and length."; }
   methodSignature {
-    input Length originX source configuration.originX;
-    input Length originY source configuration.originY;
-    input Length originZ source configuration.originZ;
-    input Length length source configuration.length;
+    values configuration;
     output Line line source algorithm.baseline.line;
   }
   configuration {
@@ -28,8 +25,8 @@ MT LineAlongX {
     end.x = inputs.originX + inputs.length;
     end.y = inputs.originY;
     end.z = inputs.originZ;
-    baseline.startPoint = start.point;
-    baseline.endPoint = end.point;
+    baseline.startPoint = algorithm.start.point;
+    baseline.endPoint = algorithm.end.point;
   }
 }
 

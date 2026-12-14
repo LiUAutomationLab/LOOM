@@ -1,0 +1,12 @@
+knowledge Geometry.Operations.ScaleSolids {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solids "the bodies scaled together, kept separate";
+  input factor "uniform scale factor; it multiplies the per-axis factors";
+  input factorX "scale factor along X";
+  input factorY "scale factor along Y";
+  input factorZ "scale factor along Z";
+  input about "the common pivot; empty uses the centre of the bounding box of all bodies";
+  aliases { "scale bodies"; "scale several"; }
+  works "scales several bodies about one pivot, keeping them separate";
+  notFor "a single solid: use ScaleSolid";
+}

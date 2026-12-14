@@ -1,0 +1,5 @@
+/* History replay feature by feature (featureReplay.js): the feature on screen, the ones not built yet, the speed choice. */
+.history-chip.replaying { border-color: var(--sc-accent, #2f7f8f); background: var(--sc-accent, #2f7f8f); color: #fff; }
+.history-chip.rolled-back { opacity: .45; border-style: dashed; }
+.history-speed { flex: 0 0 auto; height: 22px; font-size: 11px; padding: 0 2px; border-radius: 4px; border: 1px solid var(--sc-border, #ccd6d9); background: transparent; color: inherit; }
+.history-timeline.replaying { box-shadow: 0 0 0 2px var(--sc-accent, #2f7f8f), 0 4px 14px rgba(0, 0, 0, .22); }

@@ -1,0 +1,19 @@
+knowledge Geometry.SheetMetal.Vent {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input at "the centre of the grid of openings on the base sheet";
+  input rows "how many rows of openings";
+  input columns "how many columns of openings";
+  input pitchU "the spacing between columns along the first axis";
+  input pitchV "the spacing between rows across it";
+  input slotLength "the length of each opening";
+  input slotWidth "the width of each opening, or the diameter of a round hole";
+  input shape "the opening shape: slot, rect or round";
+  input angle "turns the openings from the base plane's first axis";
+  input outline "points of an outline the openings are fitted within";
+  input margin "the distance kept inside the outline";
+  input fill "fills the outline with openings";
+  aliases { "vent"; "vent pattern"; "grille"; "ventilation holes"; }
+  works "cuts a grid of openings through the base flange centred on the point";
+  returns "changed";
+}

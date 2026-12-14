@@ -1,0 +1,7 @@
+/* ---- the context toolbar: the relations that fit the selection, in a small bar just over it (SolidWorks puts them beside the selection) */
+.sk-context-bar { position: absolute; z-index: var(--sk-z-toolbar); display: flex; gap: 2px; padding: 3px; border-radius: var(--sk-radius-m); background: var(--sc-panel); border: 1px solid var(--sc-border); box-shadow: var(--sk-shadow-1); }
+/* audit SK-018 (2026-12-08): 28 px buttons (the glyphs were tiny), each with its name as a tooltip; Dimension and Construction after a divider */
+.sk-context-bar button { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--sk-radius-s); background: transparent; color: var(--sc-text); font: 600 var(--sk-font-l) var(--code-font, ui-monospace, monospace); cursor: pointer; }
+.sk-context-bar button:hover { background: var(--sc-accent-soft); color: var(--sc-selected-ink); }
+.sk-context-bar button.on { color: var(--sc-accent); }
+.sk-context-sep { width: 1px; margin: 4px 2px; background: var(--sc-border); }

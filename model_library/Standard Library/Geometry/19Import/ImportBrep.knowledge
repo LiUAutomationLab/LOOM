@@ -1,0 +1,9 @@
+knowledge Geometry.Import.ImportBrep {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input bodies "one needs a single solid; all keeps every solid together";
+  input path "the .brep file inside the model library";
+  input unit "unit of the numbers in the file";
+  aliases { "import brep"; "brep file"; "open brep"; }
+  works "reads an exact solid from a .brep file inside the model library";
+  notFor "a STEP file: use ImportStep";
+}

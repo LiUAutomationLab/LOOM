@@ -1,0 +1,13 @@
+knowledge Geometry.SheetMetal.Louver {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input at "the point on the base flange where the louver opening is";
+  input length "the length of the opening";
+  input width "the width of the opening";
+  input angle "how far the tab is lifted, 5 to 60 degrees";
+  input slit "the width of the slit beside the tab";
+  input rotation "turns the louver about the sheet normal";
+  aliases { "louver"; "louvre"; "vent louver"; "hinged vent"; }
+  works "an opening with a tab hinged along one long side, lifted toward the base normal side";
+  returns "changed";
+}

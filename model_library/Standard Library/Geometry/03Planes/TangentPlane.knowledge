@@ -1,0 +1,12 @@
+knowledge Geometry.Planes.TangentPlane {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose face the plane touches";
+  input at "a point picked on the face where the plane touches";
+  input flip "points the normal into the material instead of out";
+  input angle "turns the picked point this far round a round face's axis first";
+  input reference "a plane that fixes the sketch direction on the face";
+  input referenceLine "a line that fixes the sketch direction on the face";
+  aliases { "tangent plane"; "plane tangent to cylinder"; "sketch on curved face"; }
+  works "makes the plane touching a flat or curved face at the pick, its normal the face outward normal";
+  notFor "a flat face only: use PlaneFromFace";
+}

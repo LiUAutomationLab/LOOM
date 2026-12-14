@@ -1,0 +1,36 @@
+import React, { useState } from 'react';
+import { X } from 'lucide-react';
+import { FILE_SUFFIXES } from './exchangeModel.js';
+
+// Import a mesh (STL, OBJ, glTF), a point cloud, or an IGES / BREP model: the file is sent as it is and the Studio makes a project whose class
+// reads it (mtstudio/studio/file_import.py). A watertight mesh and a closed IGES model come in as solids; the others as surfaces.
+export default function ImportFileDialog({ onClose, onDone, file: given = null }) {   // given: the file Exchange > Import was handed
+  const [file, setFile] = useState(given), [unit, setUnit] = useState('mm'), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const submit = event => {
+    event.preventDefault();
+    if (!file) return;
+    setError(''); setBusy(true);
+    const request = new XMLHttpRequest();
+    request.open('POST', '/api/library/import/file');
+    request.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
+    request.setRequestHeader('X-Unit', unit);
+    request.onerror = () => { setError('The file could not be sent'); setBusy(false); };
+    request.onload = () => {
+      let reply = {};
+      try { reply = JSON.parse(request.responseText); } catch { /* not JSON */ }
+      if (request.status !== 200 || !reply.source_path) { setError(reply.error || 'The file was refused'); setBusy(false); return; }
+      onDone(reply);
+    };
+    request.send(file);
+  };
+  return <div className="modal-backdrop"><form className="modal" role="dialog" aria-modal="true" aria-labelledby="import-file-title" onSubmit={submit}>
+    <div className="modal-heading"><h2 id="import-file-title">Import a file</h2><button type="button" className="icon-button" title="Close" disabled={busy} onClick={onClose}><X size={16} /></button></div>
+    <div className="modal-body">
+      <p>A mesh (STL, OBJ, glTF, GLB), a point cloud (x y z per line) an IGES or BREP model, or an MT Studio native document (.xbf). It is kept in a new project and opened as a model: a closed mesh or model as a solid, anything else as a surface. Use Import STEP for STEP files.</p>
+      {given ? <p className="field"><span>File</span> <b>{given.name}</b></p> : <label className="field"><span>File</span><input type="file" accept={FILE_SUFFIXES.join(',')} aria-label="File to import" required disabled={busy} onChange={event => setFile(event.target.files?.[0] || null)} /></label>}
+      <label className="field"><span>Numbers in the file are</span><select aria-label="Unit of the file" value={unit} disabled={busy} onChange={event => setUnit(event.target.value)}><option value="mm">millimetres</option><option value="cm">centimetres</option><option value="m">metres</option><option value="in">inches</option><option value="ft">feet</option></select></label>
+      {error && <p role="alert" className="three-group-error">{error}</p>}
+    </div>
+    <div className="modal-actions"><button type="button" className="button" disabled={busy} onClick={onClose}>Cancel</button><button className="button primary" disabled={busy || !file}>{busy ? 'Importing…' : 'Import'}</button></div>
+  </form></div>;
+}

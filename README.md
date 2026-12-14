@@ -1,280 +1,81 @@
-# LOOM
+<h1 align="center">MT Studio</h1>
+<p align="center"><b>Parametric CAD written as text.</b><br>
+Edit the MT source, the node graph or the 3D model: every view writes back to the same <code>.mt</code> file.</p>
 
-![LOOM — Language for Object-Oriented Modelling](ui/public/loom-logo.svg)
+<p align="center"><img src="docs/images/toolbox-3d.png" alt="MT Studio in dark mode showing the parametric ToolBox: browser tree, 3D model and parameter inspector" width="100%"></p>
 
-LOOM (**Language for Object-Oriented Modelling**) is a local modelling application with an MT source editor, Node
-modeller, interactive 3D preview and knowledge-graph viewer. **The `.mt` files
-are the durable model**: node edits and parameter changes update the MT draft;
-Save writes that source to disk. Geometry and SQLite indexes are derived data.
+## Overview
 
-**MT still means Modelling Template, and the file extension remains `.mt`.**
-LOOM is the new application name; existing MT models and library references
-keep their names and format.
+MT Studio is a local modelling application with an MT source editor, node modeller, interactive 3D preview and
+knowledge-graph viewer. **The `.mt` files are the durable model**; geometry and SQLite indexes are derived data.
 
-## Versions and branches
+- **One model, many views.** The text, the node graph, the 3D view and the knowledge graph read and edit the same source.
+- **Real solids.** An Open CASCADE kernel builds booleans, fillets, sweeps, lofts, sheet metal, welds and assemblies, and exports STEP, STL, BOM, DXF and drawings.
+- **Parametric by construction.** A parameter is a line in the file with a domain and a unit; change it and the model rebuilds.
+- **Set up your way.** Preferences (the gear at the top right, or Ctrl+,) holds the look, layout, graphics, lighting, navigation, shortcuts, the assistant, plugins and outside agents. Save a setup as a profile and take it to another computer ([Preferences in the user guide](docs/USER_GUIDE.md#preferences)).
+- **Teaches itself.** A Learn panel (the graduation-cap button) with guided tutorials, each with a checkpoint file you can load.
+- **A Chat beside the model.** Ask about the open model, change it, or attach a drawing (PDF or picture) and say "build this". Every change comes back as a checked, measured proposal you apply or not. It runs on a local Ollama model (switch it from the model chip under the message box) or Claude, once you pick one in Preferences → Assistant.
+- **Agents with a leash.** An optional helper and [design harness](docs/harness/README.md): an agent proposes, a tool verifies, a person decides.
 
-Experimental development continues on `TMKU01-Experiment-Branch`.
-Main now includes the experimental modelling and agent workflows at `0.2.0`.
-Main releases use plain versions; experimental snapshots use versions such as
-`0.2.0-experiment.2`. Read [VERSION](VERSION) for this checkout's
-exact version; the header shows the running version.
-See [the versioning workflow](VERSIONING.md) and [changelog](CHANGELOG.md).
+You do not need CAD experience, an AI subscription or an API key to use the modelling application.
 
-This is a teaching and development tool. You do not need Rhino, Grasshopper,
-an AI subscription or an API key to use the modelling application.
+<table>
+<tr>
+<td width="50%"><img src="docs/images/truss-split.png" alt="Code and 3D side by side: B2SimpleTruss"><br><sub><b>The text is the model.</b> Select a line and the 3D object follows, and back.</sub></td>
+<td width="50%"><img src="docs/images/truss-nodes.png" alt="Node modeller for B2SimpleTruss"><br><sub><b>The node canvas is a projection of the source</b>, not a second file.</sub></td>
+</tr>
+</table>
 
-Student learning material now uses the bundled MT projects and the
-[first modelling exercise](#your-first-modelling-exercise) below. The former
-standalone tutorial notebooks and Word tutorial are no longer included.
+## Get started
 
-## Student quick start (Windows)
+You need **Git** (with access to this GitHub repository if it is private), **64-bit Python 3.12**, **Node.js 24** with `npm`
+(macOS: 22.12 or newer) and a browser with WebGL.
 
-### 1. Install prerequisites
-
-- **Git**, with access to this GitLab project. If cloning is denied, ask your
-  teacher for project access; use your own university/GitLab credentials.
-- **64-bit Python 3.12**, available as `python` in PowerShell.
-- **Node.js 24**, including `npm`, available in PowerShell.
-- A current browser with WebGL support, such as Edge, Chrome or Firefox.
-
-Python 3.12 and Node.js 24 are the versions used for local release verification.
-Installation needs internet access and enough space for the native geometry
-kernel and JavaScript dependencies. Restart PowerShell after installing tools.
-
-Check that the commands are available:
+**Windows**
 
 ```powershell
-git --version
-python --version
-node --version
-npm --version
-```
-
-### 2. Clone the main branch and install
-
-Run these commands in the folder where you want to keep the application:
-
-```powershell
-git clone --branch main https://gitlab.liu.se/mehta77/cadagent.git
-cd cadagent
+git clone --branch main https://github.com/LiUAutomationLab/LOOM.git
+cd LOOM
 powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\studio.ps1 start
 ```
 
-`setup.ps1` creates a project-local `.venv`, installs the pinned Python chat
-and Open CASCADE geometry dependencies, runs `npm ci` in `ui`, and builds the
-frontend. It stops and reports an error if a step fails. The execution-policy
-setting above applies only to that PowerShell process.
+**macOS / Linux**
 
-Setup also prepares local AI chat: it reuses an installed Ollama, or downloads
-the official Windows standalone runtime into your local application-data folder.
-It starts Ollama, downloads `qwen3:8b` if missing, creates the
-`cadagent-qwen3:8b` alias with a 32K context window, and tests an actual model
-response before saving the connection in `.env`. The runtime archive checksum
-is verified. Allow several GB of disk space and time for the first download;
-model speed and memory requirements depend on your hardware.
-
-For a smaller model, pass `-OllamaModel cadagent-qwen3:4b` (16K context).
-Use `-SkipLocalAI` to skip AI installation. Existing cloud/provider and remote
-Ollama settings are retained; pass `-UseLocalAI` to explicitly switch to local
-Ollama. The alternative script `".\setup2 2.ps1"` forwards to this same setup
-and accepts the same options.
-
-### 3. Start LOOM
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\start-studio.ps1
+```bash
+./setup-mac.sh
+./studio.sh start
 ```
 
-Keep this terminal open and visit **http://127.0.0.1:3031/** in your browser.
-Press **Ctrl+C** in the terminal to stop the server. For later sessions, only
-the start command is needed; setup is for installation and updates.
-On Windows, the start script also starts the installed Ollama runtime when
-local chat is configured. It does not download software or models at launch;
-if local AI cannot start, modelling still opens with a warning.
+Setup creates a project-local `.venv`, installs the Python and geometry dependencies and the optional app features (Motion,
+mesh tools, PDF drawings, Oscar's voice), and builds the interface. Add `-Extras` (macOS: `--extras`) for Claude as the chat
+model and pytest; `-SkipModels` (`--skip-models`) leaves the optional features out. Then open
+**http://127.0.0.1:3031/**. Keep the terminal open; **Ctrl+C** stops the Studio. Next time only the start command is needed.
 
-The application runs on your computer and binds to localhost by default.
-After dependencies are installed, modelling works without an internet connection.
-An optional external AI provider requires its own connection and credentials.
+To get the latest version: `studio.ps1 update` (macOS: `./studio.sh update`) pulls, rebuilds and restarts, then reload
+the page with Ctrl+F5. The restarted Studio runs without a window; `studio.ps1 stop` stops it. More options, updating by hand and troubleshooting are in the [user guide](docs/USER_GUIDE.md).
 
 ## Your first modelling exercise
 
-The [wing tutorials](tutorials/loom-wing/index.html) teach MT composition, KG evidence and the
-LangGraph chat workflow through four lessons (0–3), with downloadable project checkpoints.
-With LOOM running, open [the local wing handouts](http://127.0.0.1:3031/tutorials/loom-wing/).
-Agent activity now reports actual model invocations, routing, tool arguments and evidence;
-the solid-construction workflow records preview, draft application and confirmed Save separately.
+1. Open **User Library → B2SimpleTruss → B2SimpleTruss.mt** and look at the MT source, Node modeller and 3D result.
+2. The side panel opens on the Chat; click the **Inspect** tab beside it, change a parameter such as height or run count,
+   and watch the source and geometry update. (Or ask the Chat: "make the truss 0.5 m taller".)
+3. Save to keep the change.
+4. For coursework, use **New project** with a unique name such as `Student_Alex`, then **New MT file** in that project.
+   Keep your own work there so updates to the supplied examples never overwrite it, and back it up before updating.
 
-The [wing and agent series](tutorials/loom-wing-agent/index.html) continues through
-model-assisted edits, external-model feedback and model-size comparisons.
-The [fuselage series](tutorials/loom-fuselage/index.html) covers sections, skins,
-solids and structural members.
+Other models to open: [Bicycle](<model_library/User Library/Bicycle/Bicycle.mt>),
+[KernelShowcase](<model_library/User Library/KernelShowcase/KernelShowcase.mt>),
+[CokeBottle](<model_library/User Library/CokeBottle/CokeBottle.mt>) and more in the
+[user guide](docs/USER_GUIDE.md#examples-to-explore).
 
-1. Open **User Library → B2SimpleTruss → B2SimpleTruss.mt**.
-2. Inspect the MT source, Node modeller and 3D result. Open a module's MT
-   definition to see the reusable implementation behind it.
-3. In **Configure**, change a parameter such as height or run count. Apply
-   the change to the MT draft, then inspect the source and regenerated geometry.
-4. Save if you want to persist the change. Unsaved draft edits are not a saved
-   project; undo/redo belongs to the current editor session.
-5. For coursework, use **New project** with a unique name such as
-   `Student_Alex`, then **New MT file** and select that project as its
-   destination. Keep reusable classes in the project's `library` folder.
+## Documentation
 
-Use your own project for coursework so updates to the supplied examples do not
-overwrite or conflict with your experiments. Back up your project folder before
-updating the application. A model can depend on other MT files: include its
-project library and any explicitly referenced user projects in a backup.
+- [User guide](docs/USER_GUIDE.md): running and updating, examples, the interface, AI chat, troubleshooting
+- [Documentation index](docs/README.md): architecture, kernel, benchmarks, harness, history
+- [Architecture and MT guide](docs/architecture/ARCHITECTURE_AND_MT_GUIDE.md): the MT language
+- [CONTRIBUTING](CONTRIBUTING.md): work on a branch, keep the MT files as the source of truth, run the tests
 
-### Examples to explore
-
-| Project / MT file | What to explore |
-|---|---|
-| [B2SimpleTruss](<model_library/User Library/B2SimpleTruss/B2SimpleTruss.mt>) | Line division, alternating joints, beam polylines and native spheres. Recommended first example. |
-| [B3SlopedRoof](<model_library/User Library/B3SlopedRoof/B3SlopedRoof.mt>) | Repeated B2 trusses, parameter variation and ordered nested results. |
-| [B4DiagonalPanels](<model_library/User Library/B4DiagonalPanels/B4DiagonalPanels.mt>) | Grid topology and native planar faces. |
-| [B5WovenCurves](<model_library/User Library/B5WovenCurves/B5WovenCurves.mt>) | Surface sampling, normals and interpolated woven curves. |
-| [B1VariableThicknessPipe](<model_library/User Library/GrasshopperBenchmarks/B1VariableThicknessPipe.mt>) | Ordered circular stations and a native open ruled loft. |
-| [SplineWing](<model_library/User Library/SplineWing/SplineWing.mt>) | Left swept half-wing with root/tip chord and spline tangency controls, explicit caps, and a native ClosedSurfaceSolid volume. [Controls and limits](<model_library/User Library/SplineWing/README.md>). |
-| [WingWithRib](<model_library/User Library/SplineWing/WingWithRib.mt>) | Solid rib cut from the saved wing between two MT-authored planes; station/thickness controls and source-persisted 3D visibility. |
-| [WingWithRibs](<model_library/User Library/SplineWing/WingWithRibs.mt>) | One shared wing, ordered interior stations and `Collections.Loop` instantiating solid ribs. Configure rib count, thickness and the wing controls. |
-| [WingWithRibsScripted](<model_library/User Library/SplineWing/WingWithRibsScripted.mt>) | The same ribbed wing with station placement, direct Rib instances and result collection scripted in an MT `for each` algorithm. |
-| [WingTutorial](<model_library/User Library/WingTutorial/RibbedWing.mt>) | Wing/rib classes used in the agent tutorials, including reviewed model edits and geometry feedback. |
-| [SimpleFuselage](<model_library/User Library/SimpleFuselage/SimpleFuselage.mt>) | Circular sections, capped skin and reusable structural methods. |
-
-B1–B5 remain the five active reference benchmarks. The wing and fuselage
-projects support the bundled lessons. Main's earlier removal of legacy aircraft
-configurators, SaddleRoof and archived examples is preserved in this merge.
-
-## Updating an existing installation
-
-Stop the server with Ctrl+C. In the repository folder:
-
-```powershell
-git status
-git branch --show-current
-```
-
-The student installation should be on `main`. Back up coursework first. If Git
-reports changes to supplied files, preserve them with a local commit or stash
-before pulling. Do not discard them just to make an update work.
-
-For a clean checkout on `main`:
-
-```powershell
-git pull --ff-only origin main
-powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\start-studio.ps1
-```
-
-If you need to temporarily set aside uncommitted work, including new files:
-
-```powershell
-git stash push --include-untracked -m "Student work before LOOM update"
-git pull --ff-only origin main
-git stash pop
-```
-
-Then run setup and start as above. If a pull or stash reports conflicts, stop
-and ask your teacher for help. Avoid `reset --hard`, forced pulls and deleting
-your work. Ignored local settings and runtime data are not included in the stash.
-
-## Files, libraries and local data
-
-```text
-model_library/
-  Standard Library/             Shared reusable MT definitions
-    Collections/               Lists, math, logic, inputs and outputs
-    Geometry/                  Points, curves, profiles, surfaces and solids
-    Engineering/               Domain definitions
-    Analysis/                  Domain definitions (not all executable)
-    Optimization/
-    Production/
-  User Library/
-    B2SimpleTruss/              Supplied example project
-    Student_Alex/              Your project
-      MyModel.mt
-      library/                 Your reusable MT classes
-    WingTutorial/              Supplied wing and agent teaching models
-output/                        Generated indexes, history and runtime data
-```
-
-Numeric folder prefixes are omitted from MT class names: for example,
-`Geometry/02Points/PointXYZ.mt` is referenced as `Geometry.Points.PointXYZ`.
-Current executable MTs declare their public ports in `methodSignature`, defaults
-in `configuration`, and direct module calls/bindings/procedural code in one
-`algorithm` body. The node canvas is a projection of MT source, not a second
-model file. Diagram annotations may be saved in that source.
-
-`.venv`, `ui/node_modules`, `ui/dist`, `.env` and `output` are local and ignored
-by Git. Another student must run setup; these folders are not distributed with
-the repository. SQLite knowledge indexes are rebuildable; chat history is local
-runtime data, so retain it separately if you want to keep it.
-
-## Optional AI chat
-
-Windows setup configures local Ollama chat automatically, without an API key.
-Weights are downloaded during setup, not included in the repository. To repair
-only the local model connection without reinstalling Python or rebuilding the UI:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\setup-ollama.ps1
-```
-
-This reuses installed models, restores a missing model alias, and checks model
-inference before updating `.env`. It preserves unrelated settings and makes
-a local `.env.before-ollama` backup before the first configuration change.
-For installation details see the [official Ollama Windows documentation](https://docs.ollama.com/windows).
-
-With an Ollama connection, use **Ollama model** at the top of Chat to switch
-between installed models. **Refresh Ollama models** updates the list after you
-install or remove models in Ollama. The browser remembers your choice for later
-sessions; it takes effect on the next message and preserves the conversation.
-Each new AI reply records which model answered. LOOM checks that a selected
-model is still installed and supports tool calling before sending the request.
-Choosing a model does not change `.env` or other users' selections.
-
-Deterministic **Library tools** also work without a model. For other connections,
-use `.env.example` as a reference and edit your own `.env`, then refresh the
-page. Supported adapters include OpenAI, Ollama and compatible endpoints.
-Never commit `.env` or API keys. A cloud provider receives the context sent by
-the chat workflow; only configure one when appropriate for your coursework.
-
-## Troubleshooting
-
-| Symptom | Action |
-|---|---|
-| GitLab clone denied | Check project access and authenticate with your own account. |
-| `python` opens the Microsoft Store or is missing | Install Python 3.12, make it available on PATH, and reopen PowerShell. |
-| `npm.ps1 cannot be loaded` | Use the documented `powershell -ExecutionPolicy Bypass -File .\setup.ps1` command, or use `npm.cmd` for manual npm commands. |
-| Dependency download fails | Check internet/proxy access and the first failing setup step; rerun setup after resolving it. |
-| `No module named OCP` / native geometry unavailable | Rerun setup; start with the repository's `.venv`, not a different Python installation. |
-| UI build missing or stale interface | Rerun setup, restart Studio and refresh the browser. |
-| Ollama not responding / configured model missing | On Windows run `powershell -ExecutionPolicy Bypass -File .\setup-ollama.ps1`, then refresh the page. Check `output/ollama-server.stderr.log` for startup failures. |
-| Port 3031 already in use | Stop your earlier server or run `powershell -ExecutionPolicy Bypass -File .\start-studio.ps1 -Port 3033` and open `http://127.0.0.1:3033/`. |
-| A larger model takes time to update | Start with small division counts and increase them gradually; native geometry evaluation costs grow with the number of objects. |
-
-When reporting a problem, include `git rev-parse --short HEAD`, the model name,
-steps to reproduce and the relevant terminal error. Include a minimal MT example
-if possible, and remove credentials or private data from attachments.
-
-## Current scope and further reading
-
-This is a development release. The complete historical regression suite is not
-green; see the [student release verification record](STUDENT_RELEASE_VERIFICATION.md)
-for the verified setup/examples and unresolved checks.
-
-Native geometry support is operation-specific. A class being listed in a
-library does not establish that its geometry executes. Numerical Rhino/GH
-equivalence is still pending actual reference captures; local checks do not
-constitute Grasshopper acceptance. General trimming, fused structural joints
-and the complete UVA workshop workflow are not implemented.
-
-- [B2 reference acceptance and pending Rhino capture](B2_REFERENCE_ACCEPTANCE.md)
-- [B3–B5 implementation and limitations](B3_B5_IMPLEMENTATION.md)
-- [Historical saddle roof implementation report](SADDLE_ROOF_IMPLEMENTATION.md)
-- [Canonical MT structure](MT_LIBRARY_STRUCTURE_CONTRACT.md)
-- [Unified algorithm implementation](MT_UNIFIED_ALGORITHM.md)
-- [Architecture and MT guide](ARCHITECTURE_AND_MT_GUIDE.md)
-
-Older audit/proposal documents record development history; use current MT files
-and implementation reports when they differ from an earlier proposal.
+MT Studio comes out of research and teaching at Linköping University (Mehdi Tarkian, Oscar Ikechukwu, Aref Aghaee
+Hakkak and Hamideh Pourrasoul Ouzi). This is a development release; see the
+[current scope](docs/USER_GUIDE.md#current-scope) for what is not yet verified.

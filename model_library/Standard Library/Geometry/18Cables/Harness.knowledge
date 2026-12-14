@@ -1,0 +1,14 @@
+knowledge Geometry.Cables.Harness {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input nodes "the positions of the harness nodes (connectors, clips, branch points)";
+  input nodeNames "the names of the nodes, in the same order as nodes";
+  input segments "the bundles between nodes, each written FROM>TO";
+  input wires "the wires, each written label|FROM|TO|cable type, optionally |colour";
+  input slack "extra length added to every wire";
+  input covering "the covering around the bundles; it adds 1 mm to the bundle diameter";
+  input boardAngles "the angles for laying the harness out flat on the nailboard";
+  input connectors "the connector assigned to each node";
+  aliases { "wiring harness"; "harness"; "wire list"; "cable harness"; }
+  works "every segment of a harness from nodes, segments and wires as bundle solids";
+  input name "name of the harness, kept on every bundle";
+}

@@ -1,0 +1,13 @@
+knowledge Geometry.Operations.ExtrudeCutThroughAll {
+  returns "changed";
+  effects "volume down, bodies same";
+  works "the profile cut all the way through along its plane's normal";
+  notFor "a profile that crosses the whole part: the cut splits the part: keep the profile inside the part's outline, or cut to a depth with ExtrudeCut";
+  input solid "the body to cut through";
+  input profile "the closed outline of the cut";
+  input direction "which side of the plane the cut goes: forward along the normal, backward, or both";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input plane "the plane the profile lies in, where the cut starts";
+  input scopeAt "a point on each body the cut acts on; empty cuts all bodies";
+  aliases { "through all"; "cut through all"; "cut all the way through"; }
+}

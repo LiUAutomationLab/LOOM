@@ -1,0 +1,15 @@
+knowledge Geometry.Operations.Emboss {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part the shape is raised from";
+  input profile "the closed outline that is raised, lying in the plane of the face";
+  input plane "the plane of the face; its normal points out of the part";
+  input height "how far the shape stands proud of the face";
+  input follow "true lays the shape onto a curved face instead of a flat one, following its shape";
+  input wrap "true wraps the outline round a cylinder face at true lengths; plane must touch it";
+  input reach "how far below the plane, into the part, the curved face is followed";
+  aliases { "emboss"; "raised text"; "raised logo"; "stand proud"; }
+  works "raises the profile out of the face along the plane normal";
+  notFor "cutting the profile in: use Engrave";
+  returns "changed";
+  effects "volume up";
+}

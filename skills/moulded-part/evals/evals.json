@@ -1,0 +1,19 @@
+{
+  "skill": "moulded-part",
+  "tasks": [
+    {
+      "id": "open-box",
+      "prompt": "A moulded open-top box 100 x 60 x 30 mm with 2 mm walls and a 2 mm floor, no draft.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          29472.0,
+          0.5
+        ],
+        "tree_issues": 0
+      },
+      "why": "100*60*30 - 96*56*28 = 180000 - 150528 = 29472 mm3"
+    }
+  ]
+}

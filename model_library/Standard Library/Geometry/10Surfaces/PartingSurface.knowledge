@@ -1,0 +1,11 @@
+knowledge Geometry.Surfaces.PartingSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the moulded part";
+  input plane "the parting plane; the parting line is where it cuts the part";
+  input mode "runoff offsets the line outward along the plane; draft sweeps it along the plane's normal";
+  input angle "tilt of the runoff surface, or taper of the draft wall";
+  input length "how far the surface runs out from the parting line";
+  aliases { "parting surface"; "parting line"; "runoff surface"; }
+  works "a surface from the line where the parting plane cuts the part";
+  returns "new";
+}

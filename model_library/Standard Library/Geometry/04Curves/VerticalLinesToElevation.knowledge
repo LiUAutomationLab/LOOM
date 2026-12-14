@@ -1,0 +1,8 @@
+knowledge Geometry.Curves.VerticalLinesToElevation {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input nodes "the points the vertical lines drop from";
+  input groundZ "the common ground elevation every line ends at";
+  aliases { "vertical lines"; "drop lines"; "lines to ground"; }
+  works "drops vertical lines from each point down to a common elevation";
+  returns "new";
+}

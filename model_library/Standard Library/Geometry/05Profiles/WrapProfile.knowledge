@@ -1,0 +1,7 @@
+knowledge Geometry.Profiles.WrapProfile {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose cylinder face the profile wraps round";
+  input profile "the closed flat profile to prepare for wrapping";
+  aliases { "wrap profile"; "wrap sketch"; "wrap onto cylinder"; }
+  works "pre-shrinks a profile on a plane touching a cylinder so it lands at true length when projected round the face";
+}

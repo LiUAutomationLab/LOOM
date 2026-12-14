@@ -1,0 +1,42 @@
+{
+ "default": {
+  "note": "Twist drill in mild steel; reamer and tap speeds are lower.",
+  "drill_speed": 30,
+  "feed_per_rev": 0.04,
+  "feed_per_rev_large": 0.0045,
+  "ream_speed": 12,
+  "ream_feed": 0.15,
+  "tap_speed": 10,
+  "cut_speed": 20
+ },
+ "Aluminium": {
+  "note": "Aluminium alloys: faster.",
+  "drill_speed": 90,
+  "feed_per_rev": 0.08,
+  "feed_per_rev_large": 0.008,
+  "ream_speed": 40,
+  "ream_feed": 0.25,
+  "tap_speed": 25,
+  "cut_speed": 60
+ },
+ "Stainless": {
+  "note": "Stainless steel: slower.",
+  "drill_speed": 12,
+  "feed_per_rev": 0.03,
+  "feed_per_rev_large": 0.0035,
+  "ream_speed": 6,
+  "ream_feed": 0.1,
+  "tap_speed": 5,
+  "cut_speed": 10
+ },
+ "Nylon": {
+  "note": "Plastics: fast and light.",
+  "drill_speed": 60,
+  "feed_per_rev": 0.1,
+  "feed_per_rev_large": 0.01,
+  "ream_speed": 40,
+  "ream_feed": 0.2,
+  "tap_speed": 20,
+  "cut_speed": 40
+ }
+}

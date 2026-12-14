@@ -1,0 +1,9 @@
+knowledge Geometry.Import.ImportStep {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input bodies "one needs exactly one solid; all keeps every solid together as one multi-body part";
+  input path "the STEP file inside the model library; absolute paths are refused";
+  input unit "file trusts the unit the file declares; others say what the numbers are";
+  input upAxis "y turns a Y-up file so its Y becomes Z";
+  aliases { "import step"; "step file"; "stp file"; "open step"; }
+  works "reads a .step file inside the model library as a plain body without feature history";
+}

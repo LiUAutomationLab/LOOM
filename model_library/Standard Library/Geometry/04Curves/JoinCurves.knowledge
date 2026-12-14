@@ -1,0 +1,7 @@
+knowledge Geometry.Curves.JoinCurves {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input curves "the curves to join, in order, each starting where the previous ends";
+  aliases { "join curves"; "merge curves"; "composite curve"; }
+  works "joins curves that meet end to end, in order, into one B-spline";
+  returns "new";
+}

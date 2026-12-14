@@ -1,0 +1,27 @@
+knowledge Geometry.Solids.CylinderAt {
+  returns "new";
+  effects "volume positive, bodies one";
+  works "from the base centre along direction X, Y or Z (or a vector, or out of a picked face), height long; negative height goes the other way";
+  notFor "a hole along X or Y: this is the class for it: base at the hole's centre on the outside face, direction X or Y, height through the part plus 2 mm, operation cut with targets [the part]";
+  input base "the centre of the start circle";
+  input direction "the way it runs: X, Y, Z, a vector (dx, dy, dz) or out of a picked face";
+  input dx "the direction vector X part (direction vector)";
+  input dy "the direction vector Y part";
+  input dz "the direction vector Z part";
+  input height "the length along the direction from base (negative: the other way)";
+  input solid "the body whose face it stands on (direction face)";
+  input at "a point on that face (direction face)";
+  input edgeAt "two points on straight edges of the face";
+  input edgeDistances "how far in from each of those edges";
+  input targets "the bodies a join, cut or intersect acts on";
+  needs "direction=face: solid, at";
+  anyNonzero "direction=vector: dx, dy, dz";
+  needs "edgeDistances: edgeAt";
+  needs "edgeAt: edgeDistances, at";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input diameter "cylinder diameter, used instead of radius when above zero";
+  input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
+  input radius "cylinder radius, used when diameter is 0";
+  needs "direction=face: solid, at";
+  aliases { "cylinder at a point"; "peg"; "pin"; "cylinder on a face"; }
+}

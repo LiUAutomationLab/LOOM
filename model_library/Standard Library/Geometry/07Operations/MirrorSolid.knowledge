@@ -1,0 +1,14 @@
+knowledge Geometry.Operations.MirrorSolid {
+  returns "new";
+  effects "volume changes";
+  works "across a plane; the result is only the mirror image, apart from the original, unless keepOriginal is true (both halves in one solid)";
+  aliases { "copy to the other side"; "symmetric copy"; "mirror"; }
+  input solid "the body to mirror";
+  input point "a point on the mirror plane";
+  input plane "the mirror plane, instead of point and normal";
+  input nx "the mirror plane normal X part";
+  input ny "the normal Y part";
+  input nz "the normal Z part";
+  input keepOriginal "true: the result is the body and its mirror image in one solid";
+  needs "always: plane | point";
+}

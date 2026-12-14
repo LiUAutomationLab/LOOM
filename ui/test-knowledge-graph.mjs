@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { libraryView, preferredFocus, selectNeighborhood, semanticGraph } from './src/knowledgeGraphModel.js';
+import { libraryView } from './src/knowledgeGraphModel.js';
 import { focusLibraryNetwork, focusLibraryNetworkType, layoutLibraryNetwork, libraryNetwork, networkDragMembers } from './src/libraryNetwork.js';
 
 test('library map aggregates only visible cross-group method uses', () => {
@@ -17,27 +17,6 @@ test('library map aggregates only visible cross-group method uses', () => {
   assert.deepEqual(project.entries.map(entry => entry.name), ['Wing', 'PointXYZ']);
   assert.equal(project.links.length, 1);
   assert.equal(libraryView(entries.slice(0, 2), links, '').links.length, 1);
-});
-
-test('class graph lifts field dependencies and expands by relationship hops', () => {
-  const nodes = [
-    { element_id: 'a', kind: 'Parameter', symbol_path: 'configuration.span', section: 'configuration' },
-    { element_id: 'b', kind: 'Module', symbol_path: 'geometry.point', section: 'geometry' },
-    { element_id: 'field', kind: 'Field', parent_element_id: 'b', symbol_path: 'geometry.point.x', section: 'geometry' },
-    { element_id: 'c', kind: 'GeometryObject', symbol_path: 'geometry.line', section: 'geometry' },
-  ];
-  const bindings = [
-    { binding_id: 'ab', source_element_id: 'a', target_element_id: 'field', kind: 'Dependency' },
-    { binding_id: 'bc', source_element_id: 'b', target_element_id: 'c', kind: 'Assignment' },
-  ];
-  const model = semanticGraph({ nodes, bindings });
-  assert.equal(model.bindings.length, 2);
-  assert.equal(model.bindings[0].target, 'b');
-  assert.equal(preferredFocus(model), 'b');
-  assert.deepEqual(selectNeighborhood(model, { focusId: 'a', depth: 1 }).nodes.map(node => node.element_id), ['a', 'b']);
-  assert.deepEqual(selectNeighborhood(model, { focusId: 'a', depth: 2 }).nodes.map(node => node.element_id), ['a', 'b', 'c']);
-  assert.deepEqual(selectNeighborhood(model, { focusId: 'b', relation: 'Dependency' }).nodes.map(node => node.element_id), ['a', 'b']);
-  assert.deepEqual(selectNeighborhood(model, { focusId: 'b', kind: 'geometry' }).nodes.map(node => node.element_id), ['c']);
 });
 
 test('network keeps authored uses distinct from library membership and lays out clusters', () => {

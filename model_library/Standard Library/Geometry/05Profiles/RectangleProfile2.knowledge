@@ -1,0 +1,15 @@
+knowledge Geometry.Profiles.RectangleProfile2 {
+  returns "new";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input plane "which standard plane the rectangle lies on";
+  input lx "the rectangle size along x";
+  input ly "the rectangle size along y";
+  input lz "the rectangle size along z";
+  input ox "x of the anchor point";
+  input oy "y of the anchor point";
+  input oz "z of the anchor point";
+  input cx "where the anchor sits across the x size; 0.5 is the middle";
+  input cy "where the anchor sits across the y size; 0.5 is the middle";
+  input cz "where the anchor sits across the z size; 0.5 is the middle";
+  aliases { "rectangle profile"; "four line rectangle"; }
+}

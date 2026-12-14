@@ -1,0 +1,16 @@
+knowledge Geometry.Operations.CutToFace {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that is cut";
+  input profile "the closed outline that is cut into the solid";
+  input plane "the plane the profile lies in, where the cut starts";
+  input at "a point on the face the cut stops on";
+  input offset "positive cuts past the stop face, negative stops short of it";
+  input scopeAt "a point on each body the cut acts on; empty cuts all bodies";
+  input offsetMode "translate slides the face along the extrusion; offset moves it along its own normals";
+  input flipOffset "true turns the offset the other way";
+  aliases { "cut up to face"; "pocket to face"; "cut to surface"; }
+  works "cuts from the profile plane until it stops on the picked face";
+  notFor "a depth you type: use ExtrudeCut";
+  returns "changed";
+  effects "volume down";
+}

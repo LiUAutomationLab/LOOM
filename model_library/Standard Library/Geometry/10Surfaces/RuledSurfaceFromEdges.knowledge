@@ -1,0 +1,17 @@
+knowledge Geometry.Surfaces.RuledSurfaceFromEdges {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input angle "tilt from the tangent toward the normal when mode is angle";
+  input at "points picking the solid's edges to stand the surface off";
+  input corner "closing a convex corner between strips: none, mitre or round";
+  input distance "how far the surface stands off each edge";
+  input dx "x of the direction when mode is direction";
+  input dy "y of the direction when mode is direction";
+  input dz "z of the direction when mode is direction";
+  input face "a point on the face the surface is measured from; unset takes the first";
+  input flip "turns the surface the other way";
+  input mode "normal square to the face, tangent, angle tilted, or direction along dx dy dz";
+  input solid "the solid whose edges the surface stands off";
+  aliases { "ruled surface from edges"; "flange skin"; "mould runoff"; }
+  works "stands a ruled surface off edges of a solid";
+  returns "new";
+}

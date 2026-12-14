@@ -1,21 +1,20 @@
 MT PlanarQuadPlate {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "Solid plate on four coplanar corner points A, B, C, D given in order. The plate normal follows the right-hand rule A to B to C (counter-clockwise seen from the normal side) and the plate is extruded one thickness along it. The normal is the cross product of the diagonals AC and BD; a check refuses corners that lie further than tolerance from one plane."; }
+  naturalLanguage { summary "Solid plate on four coplanar corner points A, B, C, D given in order. The plate normal follows the right-hand rule A to B to C (counter-clockwise seen from the normal side) and the plate is extruded one thickness along it. The normal is the cross product of the diagonals AC and BD; a check refuses corners that lie further than tolerance from one plane."; useWhen "Use it to create a solid plate from four specific coplanar corner points and a thickness."; }
   methodSignature {
-    input Length ax source configuration.ax;
-    input Length ay source configuration.ay;
-    input Length az source configuration.az;
-    input Length bx source configuration.bx;
-    input Length by source configuration.by;
-    input Length bz source configuration.bz;
-    input Length cx source configuration.cx;
-    input Length cy source configuration.cy;
-    input Length cz source configuration.cz;
-    input Length dx source configuration.dx;
-    input Length dy source configuration.dy;
-    input Length dz source configuration.dz;
-    input Length thickness source configuration.thickness;
-    input Length tolerance source configuration.tolerance;
+    value Length ax source configuration.ax;
+    value Length ay source configuration.ay;
+    value Length az source configuration.az;
+    value Length bx source configuration.bx;
+    value Length by source configuration.by;
+    value Length bz source configuration.bz;
+    value Length cx source configuration.cx;
+    value Length cy source configuration.cy;
+    value Length cz source configuration.cz;
+    value Length dx source configuration.dx;
+    value Length dy source configuration.dy;
+    value Length dz source configuration.dz;
+    values configuration;
     output Solid solid source algorithm.plate.solid;
     output List<Point> corners source algorithm.corners;
     output Real nx source algorithm.nx;
@@ -65,7 +64,10 @@ MT PlanarQuadPlate {
     module Geometry.Planes.PlaneThroughPointNormal platePlane;
     module Geometry.Solids.ExtrudeClosedProfile plate;
     outline.points = corners;
-    platePlane.point = a.point; platePlane.nx = nx; platePlane.ny = ny; platePlane.nz = nz;
+    platePlane.point = a.point;
+    platePlane.nx = nx;
+    platePlane.ny = ny;
+    platePlane.nz = nz;
     plate.profile = outline.profile; plate.plane = platePlane.plane; plate.distance = inputs.thickness;
   }
 }

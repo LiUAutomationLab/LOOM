@@ -1,0 +1,19 @@
+knowledge Geometry.Solids.PlanarQuadPlate {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input ax "x of corner A";
+  input ay "y of corner A";
+  input az "z of corner A";
+  input bx "x of corner B";
+  input by "y of corner B";
+  input bz "z of corner B";
+  input cx "x of corner C";
+  input cy "y of corner C";
+  input cz "z of corner C";
+  input dx "x of corner D";
+  input dy "y of corner D";
+  input dz "z of corner D";
+  input thickness "plate thickness, extruded along the normal from A to B to C";
+  input tolerance "how far corners may lie from one plane before the check refuses";
+  aliases { "plate from four corners"; "quad plate"; "four point plate"; }
+  works "on four coplanar corners A, B, C, D, thickened along the normal of A to B to C";
+}

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { chatIsReady, chatReply, chatAction } from './test-helpers.mjs';
 
 const base = process.env.STUDIO_URL || 'http://127.0.0.1:3033/';
 const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -14,15 +15,15 @@ try {
   await page.getByRole('button', { name: 'RibFrameRectangles', exact: true }).click();
   await page.getByRole('button', { name: '3D', exact: true }).click();
   await page.getByRole('tab', { name: 'Chat' }).click();
-  await page.waitForFunction(() => !document.querySelector('.chat-actions button')?.disabled);
+  await page.waitForFunction(chatIsReady);
 
   await page.getByRole('textbox', { name: 'Chat message' }).fill('There is an MT class called ds. Can you use this in other places in this MT project?');
   await page.getByRole('button', { name: 'Send message' }).waitFor({ state: 'visible' });
   assert.equal(await page.getByRole('button', { name: 'Send message' }).isEnabled(), true);
-  const response = page.waitForResponse(value => value.url().endsWith('/api/chat/message'), { timeout: 240_000 });
+  const response = page.waitForResponse(value => value.url().endsWith('/api/chat/message/stream'), { timeout: 240_000 });
   await page.getByRole('button', { name: 'Send message' }).click();
   const result = await response;
-  const body = await result.json();
+  const body = await chatReply(result);
   assert.equal(result.status(), 200, JSON.stringify(body));
   assert.equal(body.mode, 'library_tools');
   assert.ok(body.reply?.trim(), 'The supervisor returned an empty reply');
@@ -30,10 +31,10 @@ try {
   assert.equal(body.observations.at(-1).result.candidate_count, 5);
   await page.locator('.chat-answer').waitFor();
   await page.getByRole('textbox', { name: 'Chat message' }).fill('What does this MT model represent? Answer in one sentence.');
-  const modelResponse = page.waitForResponse(value => value.url().endsWith('/api/chat/message'), { timeout: 240_000 });
+  const modelResponse = page.waitForResponse(value => value.url().endsWith('/api/chat/message/stream'), { timeout: 240_000 });
   await page.getByRole('button', { name: 'Send message' }).click();
   const modelResult = await modelResponse;
-  const modelBody = await modelResult.json();
+  const modelBody = await chatReply(modelResult);
   assert.equal(modelResult.status(), 200, JSON.stringify(modelBody));
   assert.equal(modelBody.mode, 'model');
   assert.ok(modelBody.reply?.trim(), 'The model returned an empty reply');

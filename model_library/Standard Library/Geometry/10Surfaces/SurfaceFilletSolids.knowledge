@@ -1,0 +1,12 @@
+knowledge Geometry.Surfaces.SurfaceFilletSolids {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input atA "a point on the face of solid A, outside solid B";
+  input atB "a point on the face of solid B, outside solid A";
+  input radius "radius of the rolling ball";
+  input solidA "the first solid";
+  input solidB "the second solid, which crosses the first";
+  input trim "both joins the solids with the fillet, first adds it to A, none only the fillet";
+  aliases { "fillet between solids"; "fillet two solids"; "solid surface fillet"; }
+  works "rolls a ball of the radius where a face of solid A crosses a face of solid B";
+  returns "changed";
+}

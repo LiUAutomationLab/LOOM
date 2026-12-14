@@ -2,10 +2,7 @@ MT Truss {
   descriptor { version "0.15"; usage Template; }
   naturalLanguage { summary "B2 truss: declared MT components connected through readable algorithm bindings. Open MovePoints to inspect the ordered point loop."; }
   methodSignature {
-    input Line baseline source configuration.baseline;
-    input Integer runCount source configuration.runCount;
-    input Length height source configuration.height;
-    input Length jointRadius source configuration.jointRadius;
+    values configuration;
     output List<Curve> beams source algorithm.beams.items;
     output List<Solid> joints source algorithm.jointSpheres.solids;
     output List<Point> jointCenters source algorithm.web.results;

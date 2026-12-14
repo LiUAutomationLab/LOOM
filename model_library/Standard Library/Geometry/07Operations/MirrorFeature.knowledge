@@ -1,0 +1,9 @@
+knowledge Geometry.Operations.MirrorFeature {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input feature "the result of a hole, cut, boss or fillet that is mirrored";
+  input plane "the plane the feature is mirrored across";
+  aliases { "mirror feature"; "mirror a hole"; }
+  works "makes the same feature again on the other side of the plane, on its own body";
+  notFor "several features: use MirrorFeatures";
+  returns "changed";
+}

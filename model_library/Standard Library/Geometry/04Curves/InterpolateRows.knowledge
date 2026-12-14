@@ -1,0 +1,7 @@
+knowledge Geometry.Curves.InterpolateRows {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input rows "the ordered rows of points; one curve is made through each row";
+  aliases { "interpolate rows"; "curves through rows"; }
+  works "builds one curve through each ordered row of points";
+  returns "new";
+}

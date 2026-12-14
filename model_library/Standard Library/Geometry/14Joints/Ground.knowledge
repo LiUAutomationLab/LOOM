@@ -1,0 +1,9 @@
+knowledge Geometry.Joints.Ground {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solids "all parts of the assembly, including the grounded one";
+  input grounded "the part to fix, as the joints posed it";
+  aliases { "ground"; "fix part"; "grounded part"; }
+  works "moves every part of the list back by the moves the grounded part was given, so that part stays where drawn";
+  leaves "not a mate: holds one part where it is drawn so the joints move the others";
+  frames "the grounded part and the list of all parts";
+}

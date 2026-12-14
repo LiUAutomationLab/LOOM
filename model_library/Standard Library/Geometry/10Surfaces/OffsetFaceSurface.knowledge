@@ -1,0 +1,11 @@
+knowledge Geometry.Surfaces.OffsetFaceSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input at "points on the faces to offset, picked in the 3D view";
+  input chain "also offsets every face joined to them across a tangent edge";
+  input distance "how far the face is offset along its outward normal";
+  input solid "the solid whose face is copied";
+  input tolerance "offset tolerance; 0 is as fine as Open CASCADE goes";
+  aliases { "offset face surface"; "offset a face"; "copy face offset"; }
+  works "copies one face of a solid at a distance along its normal";
+  returns "new";
+}

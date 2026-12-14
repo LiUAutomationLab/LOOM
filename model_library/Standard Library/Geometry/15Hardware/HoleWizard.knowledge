@@ -1,0 +1,31 @@
+knowledge Geometry.Hardware.HoleWizard {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose face gets the hole";
+  input size "the metric hole size, M3 to M20, that sets the diameters from the standard tables";
+  input kind "hole type: simple clearance, counterbore, countersink or tapped";
+  input fit "clearance fit normal or close, or a reamed fit such as H7";
+  input point "drill point on the bottom of a blind hole: flat, 118 or 135";
+  input spot "spot drill point angle drilled first: none, 90 or 120";
+  input plated "yes puts the hole in its own plated Excellon file";
+  input slotLength "end-to-end slot length of the hole width; 0 makes a round hole";
+  input slotAngle "direction the slot runs, measured from the face's X direction";
+  input depth "hole depth into the material; 0 goes right through";
+  input diameter "bore diameter that replaces the table value when not 0";
+  input head "the screw head the counterbore is sized for: socket, button, low head or hex";
+  input headGap "how much deeper the head sinks";
+  input cboreDiameter "counterbore diameter that replaces the table value when not 0";
+  input cboreDepth "counterbore depth that replaces the table value when not 0";
+  input csinkDiameter "countersink diameter that replaces the table value when not 0";
+  input csinkAngle "countersink angle that replaces the table value; 0 means 90 degrees";
+  input upToAt "a pick on a flat face; the hole is drilled until it reaches it";
+  input easeOut "standard or short drills a blind tapped hole past the thread by its runout";
+  input at "a point on the face to drill; the face nearest it is used";
+  input edgeAt "two picks on straight edges of the face the hole is measured in from";
+  input edgeDistances "two lengths: how far in from each picked edge the hole sits";
+  input pipeThread "a pipe thread instead of the size: NPT, R (BSPT taper) or G (BSPP parallel), e.g. NPT 1/4";
+  aliases { "hole wizard"; "counterbore hole"; "countersink hole"; "clearance hole"; "hole"; }
+  works "drills a metric hole into the flat face nearest at along its normal";
+  notFor "many identical holes: use IsoHoleSeries";
+  returns "changed";
+  effects "volume down";
+}

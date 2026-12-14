@@ -2,12 +2,9 @@ MT MovePoints {
   descriptor {
     version "0.13"; usage Template;
   }
-  naturalLanguage { summary "Translate every ordered point by one explicitly shared displacement, through actual PointOffset MT instances."; }
+  naturalLanguage { summary "Translate every ordered point by one explicitly shared displacement, through actual PointOffset MT instances."; useWhen "Use it to shift a list of points by the same dx, dy, dz values."; }
   methodSignature {
-    input List<Point> points source configuration.points;
-    input Length dx source configuration.dx;
-    input Length dy source configuration.dy;
-    input Length dz source configuration.dz;
+    values configuration;
     output List<Point> points source algorithm.moved;
   }
   configuration {

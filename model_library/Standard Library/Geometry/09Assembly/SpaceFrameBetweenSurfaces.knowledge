@@ -1,0 +1,10 @@
+knowledge Geometry.Assembly.SpaceFrameBetweenSurfaces {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input upperSurface "the surface carrying the top grid";
+  input lowerSurface "the surface carrying the bottom grid";
+  input uDivisions "the number of cells across the surfaces in u";
+  input vDivisions "the number of cells across the surfaces in v";
+  aliases { "space frame axes"; "space frame between surfaces"; }
+  works "gives the member axis lines of a square-pyramid frame between two surfaces, without solids";
+  notFor "members as solids: use SolidSpaceFrame";
+}

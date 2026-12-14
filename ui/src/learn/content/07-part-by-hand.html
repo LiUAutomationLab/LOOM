@@ -1,0 +1,203 @@
+<p class="learn-lede">You build a small plate the way a designer works at the screen: sketch it, give the sketch named dimensions, extrude it, round the corners and drill a hole. You type almost no code. MT Studio writes the MT text for every action, and by the end you can read all of it.</p>
+
+<div class="focus"><strong>Configuration focus</strong><ul>
+  <li>A <strong>named value</strong> typed in a dimension or value box, <code>width = 100 mm</code>, creates a parameter and binds the box to it. A part built by hand comes out configurable without a line of code.</li>
+  <li>A <strong>selector</strong> chooses edges by rule (<code>parallel-z</code>: the vertical ones) instead of by pointing, so the rule still holds when the size changes.</li>
+  <li>Every action writes a few readable lines. You check the lines as well as the picture.</li>
+</ul></div>
+<div class="lead-box">
+  <p><strong>Time:</strong> 60 minutes.</p>
+  <p><strong>You start from:</strong> nothing but MT Studio. This tutorial uses its own project, <code>ManualPart</code>, and does not need the fuselage. Tutorial 1 helps with the views, but you can do this one first.</p>
+</div>
+
+<h3 class="sec">A plate, drawn by hand</h3>
+<ol class="steps">
+<li id="project"><div>
+  <h3><span class="tag build">Build</span>A project and a starter file</h3>
+  <p><button type="button" data-act="new-project">New project…</button></p>
+  <p>Name the project <code>ManualPart</code>. MT Studio then opens <b class="ui">New MT file</b> with <strong>Destination</strong> set to it. Set <strong>Filename</strong> to <code>Plate.mt</code>. The MT source box already holds this starter (if yours shows something else, replace it with this):</p>
+<pre><code>MT Plate {
+  descriptor { usage Template; }
+  naturalLanguage { summary "A plate drawn by hand: a sketch, named dimensions, an extrusion, rounded corners and holes."; }
+  methodSignature {
+    output Point origin source algorithm.origin.point;
+  }
+  configuration { }
+  algorithm {
+    module Geometry.Points.PointXYZ origin;
+    origin.x = 0 m;
+    origin.y = 0 m;
+    origin.z = 0 m;
+  }
+}</code></pre>
+  <p>Click <b class="ui">Create MT file</b>. The only thing in the model is a point at the origin. A class must deliver at least one output, so the starter has one; everything else in this tutorial is made with the buttons.</p>
+</div></li>
+
+<li id="sketch"><div>
+  <h3><span class="tag build">Build</span>A rectangle on the Top plane</h3>
+  <p>In the <b class="ui">Browser</b> at the top left of the 3D view, open the <b class="ui">Origin</b> section. It lists the point <code>O</code>, the axes <code>X</code>, <code>Y</code>, <code>Z</code> and the three planes. Click the small <b class="ui">sketch</b> button beside <b class="ui">XY</b> (the Top plane); clicking the name only selects the plane. The view turns to look straight down, the sketch tools open, and a small chip at the top left of the sketch reads <em>Sketch · XY plane</em>. The origin is marked <code>O</code>.</p>
+  <p>Choose the <b class="ui">Rectangle</b> tool in the <b class="ui">Draw</b> group. Click once on <code>O</code>, then once up and to the right. The corner you clicked on <code>O</code> is attached to it, so the rectangle cannot slide away. The small chip at the top left of the sketch reads <code>Sketch · XY plane</code> and <code>2 degrees free</code>: the width and the depth. The line of help along the bottom edge tells you what the next click does.</p>
+  <p class="note">The older way still works: <b class="ui">New sketch</b> in the <b class="ui">Sketch</b> tab asks <em>Sketch on which plane?</em> and you choose <b class="ui">Top</b> (XY).</p>
+  <p class="note">If the ribbon is too narrow to show every tool, scroll it sideways: the <b class="ui">Constrain</b> group is at the right end.</p>
+</div></li>
+
+<li id="dims"><div>
+  <h3><span class="tag build">Build</span>Named dimensions</h3>
+  <p>Choose <b class="ui">Dimension</b> in the <b class="ui">Constrain</b> group and click the <strong>top edge</strong> of the rectangle. A small box opens with <b class="ui">Horizontal</b>, <b class="ui">Vertical</b> and <b class="ui">Aligned</b> and a value. Replace the value with</p>
+<pre><code>width = 100 mm</code></pre>
+  <p>and press Enter. The label <code>width = 100 mm</code> appears and the chip says <code>1 degree free</code>. Now click the <strong>right edge</strong> and enter</p>
+<pre><code>depth = 60 mm</code></pre>
+  <p>The chip says <code>Fully defined</code> (it turns green) and the rectangle turns white: nothing in the sketch can move any more. Typing <code>name = value</code> did two things at once: it fixed the size, and it created a parameter with that name and default, bound to the dimension.</p>
+  <p><span class="tag check">Check</span>Look at <b class="ui">Inspect</b> on the right: <code>width</code> and <code>depth</code> are already there, with 100 and 60 mm. Click a line or a corner of the sketch and the same column shows that shape's own numbers and every rule on it, each with a remove button.</p>
+</div></li>
+
+<li id="finish"><div>
+  <h3><span class="tag build">Build</span>Finish the sketch</h3>
+  <p>Click the round green <b class="ui">check</b> button at the top right of the sketch (or press <kbd>Ctrl+Enter</kbd>, or <kbd>Enter</kbd> when the <b class="ui">Select</b> tool is active, or use <b class="ui">Finish</b> in the <b class="ui">Sketch</b> tab). The cross beside it cancels the sketch instead. The view turns to the isometric view. The finished sketch is <em>not</em> drawn in the model: construction geometry (sketches, profiles, curves, lines, planes and points) is hidden by default, and only the origin shows. Switch it on with the <b class="ui">Construction</b> button (the shapes icon in the view tools at the bottom of the 3D view) or the eye on the sketch's row in the <b class="ui">Browser</b>; once a feature such as Extrude uses the sketch, the body stands for it; <b class="ui">Preferences</b> &gt; <b class="ui">Design</b> &gt; <b class="ui">Sketching</b> &gt; <b class="ui">When a sketch ends</b> can keep the view where it is, or send it back to where it was before the sketch. The strip under the 3D view reads <em>profile · 1 item</em>. Save with <b class="ui">Ctrl+S</b>; wait for the toast <em>MT file saved</em> before you open the code, because the file is written a moment after the sketch closes.</p>
+</div></li>
+
+<li id="code"><div>
+  <h3><span class="tag look">Look</span>What MT Studio wrote</h3>
+  <p><button type="button" data-act="view" data-view="source">Show Code</button></p>
+  <p>You typed none of this. Find each line:</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>What you did</th><th>What MT Studio wrote</th></tr></thead>
+    <tbody>
+      <tr><td>Chose the Top plane</td><td><code>module Geometry.Planes.StandardPlane plane_xy;</code> and <code>plane_xy.orientation = "XY";</code></td></tr>
+      <tr><td>Drew the rectangle</td><td>a <code>Geometry.Sketches.Sketch sketch1</code> whose <code>entities</code> list has the points, four <code>line</code> entries, and <code>horizontal</code> and <code>vertical</code> constraints</td></tr>
+      <tr><td>Started the rectangle on <code>O</code></td><td>two of the lines start and end at <code>O</code>, the sketch origin, so the position needs no constraint</td></tr>
+      <tr><td>Typed <code>width = 100 mm</code></td><td><code>parameter Length width default 100 mm;</code> in <code>configuration</code>, <code>value Length width source configuration.width;</code> in <code>methodSignature</code>, and <code>inputs.width</code> in <code>sketch1.dimensions</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>The numbers in the point entries, such as <code>"point p3 0.1 0.06"</code>, are only the starting guess for the sketch solver. The size comes from <code>sketch1.dimensions</code>, which is why changing <code>width</code> will move everything.</p>
+</div></li>
+
+<li id="extrude"><div>
+  <h3><span class="tag build">Build</span>Extrude the sketch</h3>
+  <p>Open the <b class="ui">Model</b> tab and click <b class="ui">Extrude</b>. In the panel <b class="ui">Insert Extrude Closed Profile</b>, which opens to the right of the Browser at the left of the 3D view, <strong>profile</strong> and <strong>plane</strong> are already filled in with <code>sketch1.profile</code> and <code>sketch1.plane</code>. Fill in:</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Field</th><th>Enter</th></tr></thead>
+    <tbody>
+      <tr><td>name</td><td><code>plate</code></td></tr>
+      <tr><td>distance</td><td><code>thickness = 10 mm</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>Leave <b class="ui">Show in the 3D view</b> ticked and click <b class="ui">Insert</b>. A plate appears.</p>
+  <p><span class="tag check">Check</span>Inspect reports a valid closed solid with 6 faces and a volume of 0.000060 m³: 100 × 60 × 10 mm. The new lines are four statements about <code>plate</code>, ending with <code>plate.distance = inputs.thickness;</code>, and a new output <code>output Solid plate</code>.</p>
+</div></li>
+
+<li id="fillet"><div>
+  <h3><span class="tag build">Build</span>Round the corners with a selector</h3>
+  <p>Click <b class="ui">Fillet</b> in the <b class="ui">Modify</b> group. <strong>solid</strong> is already <code>plate.solid</code>. Fill in:</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Field</th><th>Enter</th></tr></thead>
+    <tbody>
+      <tr><td>name</td><td><code>rounded</code></td></tr>
+      <tr><td>radius</td><td><code>corner = 8 mm</code></td></tr>
+      <tr><td>selector</td><td><code>"parallel-z"</code> (with the quotes: it is text)</td></tr>
+    </tbody>
+  </table></div>
+  <p>Tick <b class="ui">Show in the 3D view</b> and click <b class="ui">Insert</b>. The selector says which edges to round. The words are <code>all</code>, <code>straight</code>, <code>circular</code>, <code>parallel-x</code>, <code>parallel-y</code>, <code>parallel-z</code>, <code>top</code> and <code>bottom</code>, and you can join several with commas. <code>parallel-z</code> means the four vertical edges, wherever the plate is and however large.</p>
+  <p><span class="tag check">Check</span>The corners of the new body are round. Its volume is 59 450.6 mm³ against 60 000.0 mm³ for the plate: the four corners lost a little material. The plate is still there, inside the new body; the eye beside a body in the Browser card of the 3D view hides it.</p>
+</div></li>
+
+<li id="hole"><div>
+  <h3><span class="tag build">Build</span>Drill a hole</h3>
+  <p>Click <b class="ui">Hole</b> in the <b class="ui">Modify</b> group. <strong>solid</strong> is <code>rounded.solid</code>. The hole starts at the point x, y, z on the top face and goes <strong>depth</strong> deep, so a depth larger than the plate makes a through hole. Fill in:</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Field</th><th>Enter</th></tr></thead>
+    <tbody>
+      <tr><td>name</td><td><code>drilled</code></td></tr>
+      <tr><td>x</td><td><code>inset = 15 mm</code></td></tr>
+      <tr><td>y</td><td><code>inputs.inset</code></td></tr>
+      <tr><td>z</td><td><code>inputs.thickness</code></td></tr>
+      <tr><td>diameter</td><td><code>hole = 6 mm</code></td></tr>
+      <tr><td>depth</td><td><code>2 * inputs.thickness</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>Tick <b class="ui">Show in the 3D view</b> and click <b class="ui">Insert</b>. The name <code>inset</code> is created in the x box and used again in y: <code>inputs.inset</code> means "the parameter you already have". The top face is at <code>z = thickness</code>, so changing the thickness moves the hole's start with it.</p>
+  <p><span class="tag check">Check</span>The volume of <code>drilled</code> is 59 167.9 mm³, 282.7 mm³ less than <code>rounded</code>: that is π · 3² · 10, a 6 mm hole through 10 mm. Save.</p>
+</div></li>
+
+<li id="configure"><div>
+  <h3><span class="tag look">Look</span>One change, everything follows</h3>
+  <p><b class="ui">Inspect</b> now lists six parameters: <code>width</code>, <code>depth</code>, <code>thickness</code>, <code>corner</code>, <code>inset</code> and <code>hole</code>. Every one of them was created by typing <code>name = value</code> in a dialog. Change <code>width</code> to <code>150</code>. The status bar shows the size, <code>150.00 × 60.00 × 10.00 mm</code>; the sketch, the plate, the rounded corners and the hole are all rebuilt, and the plate's volume is 90 000 mm³.</p>
+  <p>Nothing was redrawn: the sketch was dimensioned with <code>inputs.width</code>, so the dimension changed, and every later step took the new body. Set <code>width</code> back to <code>100</code> before you go on.</p>
+</div></li>
+
+<li id="break"><div>
+  <h3><span class="tag break">Break it</span>A radius the plate cannot take</h3>
+  <p>In Inspect, set <code>corner</code> to <code>40</code>. A red message appears under the field:</p>
+  <p><em>User Library/ManualPart/Plate.mt:55: Fillet failed: size 40 mm is too large for an edge, or an edge (for example a cylinder seam) cannot be treated</em></p>
+  <p>The value is not applied and the 3D view keeps the last good model. The size is the 40 mm you typed, in the unit of the file. Line 55 is the statement <code>module Geometry.Operations.FilletEdges rounded;</code>, which is the step that refused (check the number in the Code view; it is 55 if your file matches the checkpoint). Set <code>corner</code> back to <code>8</code>.</p>
+  <p class="note">This is the same kind of answer as in the fuselage tutorials: the message names the file, the line and the reason. The dialogs wrote the lines; the engine checks them like any others.</p>
+</div></li>
+
+<li id="read"><div>
+  <h3><span class="tag look">Look</span>Read the whole file</h3>
+  <p>This is your file, as the buttons wrote it. Read it from top to bottom and name the action behind each block:</p>
+<!--file:Plate.mt-->
+  <p>About 65 lines, made with a handful of dialogs, and every size is a named parameter. Compare it with how tutorial 1 to 3 build a part by typing: the result is the same kind of file.</p>
+</div></li>
+
+<li id="copies"><div>
+  <h3><span class="tag build">Build</span>Copies: mirror and a row</h3>
+  <p>This step is optional and is not part of the checkpoint. It shows the two dialogs for making copies of a body. In the <b class="ui">Model</b> tab, the <b class="ui">Arrange</b> group holds <b class="ui">Mirror</b>, <b class="ui">Linear pattern</b> and <b class="ui">Circular pattern</b>.</p>
+  <p>Click <b class="ui">Mirror</b>. The panel <b class="ui">Insert Mirror Solid</b> fills <strong>solid</strong> with the last body, <code>drilled.solid</code>, and <strong>point</strong> with <code>origin.point</code>. The mirror plane goes through that point and is square to the direction (<strong>nx</strong>, <strong>ny</strong>, <strong>nz</strong>). The defaults, 0, 1, 0, would mirror across the XZ plane, so set the direction to point along X:</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Field</th><th>Enter</th></tr></thead>
+    <tbody>
+      <tr><td>name</td><td><code>mirrored</code></td></tr>
+      <tr><td>nx</td><td><code>1</code></td></tr>
+      <tr><td>ny</td><td><code>0</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>Tick <b class="ui">Show in the 3D view</b> and click <b class="ui">Insert</b>. A second plate, with its hole, appears on the other side of the YZ plane. <span class="tag check">Check</span>The status bar reads <code>200.00 × 60.00 × 10.00 mm</code>, and <code>mirrored</code> has the volume of <code>drilled</code>, 59 167.9 mm³: a mirror copy has the same material.</p>
+  <p>Click <b class="ui">Linear pattern</b>. It repeats a body at a fixed step. <strong>solid</strong> is now <code>mirrored.solid</code>. Fill in:</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Field</th><th>Enter</th></tr></thead>
+    <tbody>
+      <tr><td>name</td><td><code>row</code></td></tr>
+      <tr><td>dx</td><td><code>0 mm</code> (the default is 0.1 m, which would also slide every copy 100 mm along X)</td></tr>
+      <tr><td>dy</td><td><code>inputs.depth + 20 mm</code></td></tr>
+      <tr><td>count</td><td><code>3</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>Click <b class="ui">Insert</b>. This dialog has no <em>Show in the 3D view</em> box, because the result is a <em>list</em> of solids, and nothing new appears yet. Open <b class="ui">Code</b> and add one line to the <code>methodSignature</code>, below the other outputs:</p>
+<pre><code>output List&lt;Solid&gt; row source algorithm.row.solids;</code></pre>
+  <p><span class="tag check">Check</span>Back in <b class="ui">3D</b> the Browser lists <code>row 0</code>, <code>row 1</code> and <code>row 2</code>, each 59 167.9 mm³, spaced 80 mm apart in Y. The first copy sits exactly where <code>mirrored</code> is. Because <code>dy</code> is written with <code>inputs.depth</code>, a deeper plate spaces the row further apart.</p>
+  <p class="note"><b class="ui">Circular pattern</b> has the same shape: <strong>solid</strong>, <strong>count</strong> and an <strong>axis</strong>, which must be a <em>Line</em>. A line has to exist first, for example a <code>TwoPointLine</code> from <code>origin.point</code> to a second point straight above it.</p>
+</div></li>
+
+<li id="class"><div>
+  <h3><span class="tag build">Build</span>Make a class of the finish</h3>
+  <p>This step is optional and is not part of the checkpoint. The fillet and the hole are a finishing job that any plate could use, so move them into a class of their own. A class is a file in your project that other models can use as one module.</p>
+  <p>In the <b class="ui">Browser</b> in the 3D view, open <b class="ui">Features</b>. Click <code>rounded</code>, then hold <kbd>Ctrl</kbd> and click <code>drilled</code>. Both rows are highlighted (<kbd>Shift</kbd>-click takes a whole range). Right-click one of them and choose <b class="ui">Create MT class from 2 modules…</b>. The dialog lists what will move. Type the name <code>Finish</code> and click <b class="ui">Create class</b>.</p>
+  <p><span class="tag check">Check</span><b class="ui">Features</b> now lists <code>sketch1</code>, <code>plate</code> and <code>finish</code>. The model is exactly the same: still three bodies, and <code>drilled</code> is still 59 167.9 mm³. Nothing is created unless the model comes out identical; if it would change, MT Studio undoes the step and says why.</p>
+  <p>Open <b class="ui">Code</b>. The two modules are gone and one instance stands in their place, with the model's outputs reading from it:</p>
+<pre><code>module ManualPart.library.Finish finish;
+finish.plate_solid = plate.solid;
+finish.corner = inputs.corner;
+finish.inset = inputs.inset;
+finish.thickness = inputs.thickness;
+finish.hole = inputs.hole;</code></pre>
+  <p>The class itself is a new file, <code>User Library/ManualPart/library/Finish.mt</code>. What the two modules read from outside became its inputs: <code>plate_solid</code> (the plate they work on) and your parameters, which keep their names and defaults. What the rest of the model read from them became its outputs, <code>rounded</code> and <code>drilled</code>. Press <kbd>Ctrl</kbd>+<kbd>S</kbd> and wait for the <em>MT file saved</em> notice to keep both files.</p>
+  <p class="note">It moves plain <code>module</code> statements with their values. If the modules you pick read something that comes from a module you left out, and that module reads them back, the choice would loop, and MT Studio asks you to add it or leave one out.</p>
+</div></li>
+
+<li id="own"><div>
+  <h3><span class="tag build">Build</span>Changes of your own</h3>
+  <p>Pick one or more. Check each in 3D and in the volumes.</p>
+  <ul>
+    <li><strong>Move the hole to the far side.</strong> In the Code view change <code>drilled.x = inputs.inset;</code> to <code>drilled.x = inputs.width - inputs.inset;</code>. The hole now follows the width; the volume does not change.</li>
+    <li><strong>Round the top edges too.</strong> Change the selector to <code>"parallel-z,top"</code>. The volume of <code>rounded</code> drops to 55 398.4 mm³.</li>
+    <li><strong>A second hole.</strong> Click <b class="ui">Hole</b> again: name <code>drilled2</code>, solid <code>drilled.solid</code>, x <code>inputs.width - inputs.inset</code>, y <code>inputs.inset</code>, z <code>inputs.thickness</code>, diameter <code>inputs.hole</code>, depth <code>2 * inputs.thickness</code>, and tick <b class="ui">Show in the 3D view</b>. Its volume is 58 885.1 mm³: one more 6 mm hole, about 283 mm³ less.</li>
+  </ul>
+  <p>Tutorial 4 teaches the same ideas by writing your own classes. <button type="button" data-act="tutorial" data-id="t4">Open tutorial 4</button></p>
+</div></li>
+</ol>
+
+<h3 class="sec">Checkpoint</h3>
+<p>The project exactly as it should be at the end of this tutorial: <code>Plate.mt</code> with the sketch, the plate, the rounded corners and the hole. It replaces your <code>Plate.mt</code>; MT Studio keeps a backup of the file it replaces in <code>output/backups</code>.</p>
+<p><button type="button" data-act="checkpoint" data-id="t7">Load the tutorial 7 checkpoint</button></p>
+<p>Before you log out: <button type="button" data-act="git">Keep your work on GitLab</button></p>

@@ -1,0 +1,4 @@
+knowledge Geometry.Assembly.GeometryAssembly {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input members "the solids grouped into the assembly, geometry unchanged";
+}

@@ -1,0 +1,31 @@
+knowledge Geometry.Joints.BallJoint {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part that is moved by the joint";
+  input solids "all bodies of a multi-body part, moved together instead of solid";
+  input fromPoint "a point on the part giving its frame origin, in its own coordinates";
+  input fromNx "x of the part frame's axis direction";
+  input fromNy "y of the part frame's axis direction";
+  input fromNz "z of the part frame's axis direction";
+  input toPoint "a point on the parent where the part's frame is placed";
+  input toNx "x of the parent frame's axis direction";
+  input toNy "y of the parent frame's axis direction";
+  input toNz "z of the parent frame's axis direction";
+  input parent "the solid the part is jointed to";
+  input fromEntity "what fromPoint was picked on: point, face or edge, which snaps the part frame onto it";
+  input toEntity "what toPoint was picked on: point, face or edge, which snaps the parent frame onto it";
+  input relation "coincident puts origin on origin; others only turn or only place the part";
+  input flip "turns the parent axis round, for faces put against each other";
+  input axisEnds "picks that choose the way round when both picks are round, instead of flip";
+  input tilt "how far the part's axis leans off the parent's axis; may not exceed coneAngle";
+  input heading "direction of the lean, an angle about the axis; 0 is the parent plane's x direction";
+  input spin "turn about the part's own axis";
+  input coneAngle "the joint's cone: the largest tilt allowed";
+  input spinMin "lower stop of the spin";
+  input spinMax "upper stop of the spin";
+  aliases { "ball joint"; "spherical joint"; "ball and socket"; }
+  works "puts the part frame on the parent frame and lets it tilt and spin about the shared origin";
+  returns "new";
+  effects "volume same, bodies same";
+  leaves "a turn about the shared centre in any direction: tilt toward heading within coneAngle, spin within its limits";
+  frames "point frames: fromPoint (+ axis) on the part in its own coordinates onto toPoint (+ axis) on the parent; best when toPoint is a frame the parent gives (a Point output such as glass.lip); or picks: fromEntity / toEntity face or edge snap onto what was picked";
+}

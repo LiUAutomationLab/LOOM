@@ -33,3 +33,11 @@ test('unchanged beam batches do not need a buffer update when only joint radius 
   const positions=geometry.attributes.position;updatePositions(geometry,[0,0,0,2,0,0]);
   assert.equal(geometry.attributes.position,positions);
 });
+
+test('a body whose vertices were rewritten in place has its GPU copy dropped, one that did not change keeps it (pass 17b: a pin kept drawing where it was)',()=>{
+  const scene=new THREE.Scene(),meshes=new Map();reconcileMeshes(scene,meshes,[face('a'),face('b')]);
+  let a=0,b=0;meshes.get('a').geometry.addEventListener('dispose',()=>a++);meshes.get('b').geometry.addEventListener('dispose',()=>b++);
+  reconcileMeshes(scene,meshes,[face('a',3),face('b')]);
+  assert.equal(a,1);assert.equal(b,0);
+  assert.equal(meshes.get('a').geometry.attributes.position.getY(0),3);
+});

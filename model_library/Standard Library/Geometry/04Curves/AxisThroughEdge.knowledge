@@ -1,0 +1,8 @@
+knowledge Geometry.Curves.AxisThroughEdge {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that owns the edge";
+  input at "a point on the edge to take the axis from";
+  aliases { "axis through edge"; "edge axis"; "hole rim axis"; }
+  works "gives the axis of a straight or circular edge of a solid";
+  returns "new";
+}

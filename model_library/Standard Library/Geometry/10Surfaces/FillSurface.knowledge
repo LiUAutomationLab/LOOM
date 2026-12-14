@@ -1,0 +1,13 @@
+knowledge Geometry.Surfaces.FillSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input adjacent "surfaces beside the boundary curves, for tangent or curvature continuity";
+  input boundary "the corner points of the boundary in order, closed back to the first";
+  input continuities "continuity of each curve (C0, G1 or G2), one per curve";
+  input crown "height the middle of the patch is raised along its normal";
+  input curves "boundary curves meeting end to end in a loop, used instead of boundary";
+  input through "extra points the surface is pulled through, to shape a dome or dish";
+  aliases { "fill surface"; "filled surface"; "patch surface"; }
+  works "fills a closed boundary of straight edges given by its corners";
+  notFor "a boundary of curved edges: use SurfaceFiller";
+  returns "new";
+}

@@ -1,0 +1,9 @@
+knowledge Collections.Sequences.LinearStations {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input count "the number of stations spaced equally along the length";
+  input length "the total distance the equally spaced stations cover";
+  input radius "the base radius that the sinusoidal variation is applied to";
+  input variation "how strongly the radius varies sinusoidally around the base radius";
+  aliases { "stations along a length"; "radius stations"; "equally spaced stations"; }
+  works "places count stations evenly from 0 to length, each with a radius varied sinusoidally around the base radius";
+}

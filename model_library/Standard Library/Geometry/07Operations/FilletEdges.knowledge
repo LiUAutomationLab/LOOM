@@ -1,0 +1,21 @@
+knowledge Geometry.Operations.FilletEdges {
+  returns "changed";
+  effects "volume changes, bodies same";
+  notFor "a radius as large as the face next to the edge: use a radius smaller than half the thinnest wall at that edge";
+  input solid "the body whose edges are rounded";
+  input radius "the round radius, smaller than the faces beside the edge";
+  input selector "which edges: all, straight, circular, holes, convex, concave, parallel-x/y/z, top, bottom (comma-separated)";
+  input at "points on the edges to round, instead of selector";
+  input except "points on edges to leave sharp";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input continuity "how smoothly the round meets the faces, G1 being tangent";
+  input corner "how the round is blended where edges meet at a corner";
+  input tangentChain "true rounds a tangent chain of edges together";
+  input keepFeatures "solids of features kept while rounding";
+  input keepCuts "solids of cuts kept while rounding";
+  input chordWidth "the blend's width straight across; 0 uses radius";
+  input profile "circular (the default) or conic: a conic cross-section between the lines a round of that radius would touch";
+  input rho "how full a conic profile is: 0.5 a parabola, less flatter, more fuller (0.414 is the circle at a right angle)";
+  aliases { "round the edges"; "fillet"; "rounded edges"; "soften the edges"; }
+  notFor "an edge point worked out by hand on a curved or turned body: give a point the part names on that edge, or one the error lists as the nearest edges' points";
+}

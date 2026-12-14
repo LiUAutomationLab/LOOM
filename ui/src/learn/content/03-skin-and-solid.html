@@ -1,0 +1,91 @@
+<p class="learn-lede">Four circles become a fuselage: a skin through the sections, then one solid you can measure. You also learn why something you built may not appear in 3D.</p>
+
+<div class="focus"><strong>Configuration focus</strong><ul>
+  <li><strong>Deliverables:</strong> the outputs in <code>methodSignature</code> decide what a configured product delivers to the 3D view and to other models.</li>
+  <li><strong>Design for reuse:</strong> you choose to output the section lists, because the frames configured later will need them.</li>
+  <li><strong>Valid is not the same as right:</strong> the kernel checks that a solid closes, not that it is the one you meant.</li>
+</ul></div>
+<div class="lead-box">
+  <p><strong>Time:</strong> 60 minutes.</p>
+  <p><strong>You start from:</strong> your <code>MyFuselage.mt</code> with four sections (tutorial 2), or its checkpoint:</p>
+  <p><button type="button" data-act="checkpoint" data-id="t2">Load the tutorial 2 checkpoint</button></p>
+</div>
+
+<h3 class="sec">From sections to a solid</h3>
+<ol class="steps">
+<li id="skin"><div>
+  <h3><span class="tag build">Build</span>The skin: a surface through the sections</h3>
+  <p><button type="button" data-act="open" data-path="User Library/FuselageTutorial/MyFuselage.mt" data-view="split">Open MyFuselage in Split</button></p>
+  <p>Click at the end of the line with the closing <code>}</code> of the section loop (still inside <code>algorithm</code>) and paste:</p>
+<pre><code>
+
+    // Skin: an open surface through the sections, nose to tail.
+    module Geometry.Surfaces.LoftSurface skin;
+    skin.profiles = sections;</code></pre>
+  <p><code>LoftSurface</code> joins each section to the next with straight lines, in the order of the list. One statement takes the whole list: add a fifth section to the lists and the loop, and the skin follows without a change here.</p>
+  <p><span class="tag look">Look</span>Now look at 3D. Nothing new is there: still four circles.</p>
+  <p>This is expected. The 3D view draws only what the class <em>outputs</em>: the lines in <code>methodSignature</code> that start with <code>output</code>. Right now that is <code>sections</code>, the circles. The module <code>skin</code> runs, but nothing outside the class can see its result, not even the 3D view. To make it visible, promise it as an output. In <code>methodSignature</code>, click at the end of the <code>output List&lt;Profile&gt; sections …</code> line and paste:</p>
+<pre><code>
+    output Surface skin source algorithm.skin.surface;</code></pre>
+  <p><span class="tag check">Check</span>3D shows the skin: a nose cone, a cylinder and a tail cone, open at both ends. Turn the model and look in through the nose.</p>
+</div></li>
+
+<li id="solid"><div>
+  <h3><span class="tag build">Build</span>One solid</h3>
+  <p>A skin has an area but no volume. <code>LoftSolid</code> goes through the same sections and closes both ends with a flat cap. Click at the end of the line <code>skin.profiles = sections;</code> and paste:</p>
+<pre><code>
+
+    // Solid: the same sections, filled and closed at both ends.
+    module Geometry.Solids.LoftSolid volume;
+    volume.profiles = sections;</code></pre>
+  <p>Then make the output block of <code>methodSignature</code> read:</p>
+<pre><code>    output Solid solid source algorithm.volume.solid;
+    output Surface skin source algorithm.skin.surface;
+    output List&lt;Profile&gt; sections source algorithm.sections;
+    output List&lt;Length&gt; positions source algorithm.positions;
+    output List&lt;Length&gt; radii source algorithm.radii;
+    output List&lt;Length&gt; heights source algorithm.heights;</code></pre>
+  <p>Outputs are the class's public result: what the 3D view draws, and what any other file that uses <code>MyFuselage</code> can connect to.</p>
+  <ul>
+    <li><code>solid</code>: the result.</li>
+    <li><code>skin</code> and <code>sections</code>: what the solid is made from, kept so you can look at them.</li>
+    <li><code>positions</code>, <code>radii</code>, <code>heights</code>: where the sections are. They draw nothing, but the frames you build later need them to know where the skin is.</li>
+  </ul>
+  <p>Save.</p>
+</div></li>
+
+<li id="measure"><div>
+  <h3><span class="tag check">Check</span>Read the result</h3>
+  <p>In <b class="ui">Inspect</b>, choose <code>solid</code> under <strong>Object</strong> and scroll to the bottom: <em>total volume 25.908976 m³</em>. The status bar says <em>closed solid</em>. The numbers are the same as SimpleFuselage's in tutorial 0, because it is now the same model.</p>
+  <p><span class="tag look">Look</span>In the <b class="ui">Browser</b> at the top left of the 3D view, open <strong>Bodies</strong> and hide <code>solid</code> with its eye: the open skin is underneath. Hide <code>skin</code> too: the four sections. Show them all again.</p>
+</div></li>
+
+<li id="break"><div>
+  <h3><span class="tag break">Break it</span>Refused, and quietly wrong</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Mistake</th><th>What happens</th></tr></thead>
+    <tbody>
+      <tr><td><code>volume.profiles = [sections[0]];</code></td><td><em>MyFuselage.mt:62: LoftSolid requires 2..64 ordered circular profiles</em>: one section is not a body</td></tr>
+      <tr><td><code>volume.profiles = positions;</code></td><td><em>MyFuselage.mt:62: List&lt;Length&gt; cannot bind to List&lt;Profile&gt; input profiles</em>: the right kind of list, the wrong kind of thing in it</td></tr>
+      <tr><td>second entry of <code>positions</code> set to <code>0 m</code></td><td><em>MyFuselage.mt:58: LoftSurface needs distinct consecutive section centers</em>: two sections in the same place leave nothing to join</td></tr>
+      <tr><td><code>volume.profiles = [sections[0], sections[2], sections[1], sections[3]];</code></td><td><strong>no message</strong>. A solid appears, but it folds back through itself, and its volume is 6.05 m³ instead of 25.9 m³</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">The first three are refused with a message, which is better than a wrong solid. The last one is the dangerous kind: the kernel made a valid closed solid from what you asked for, and what you asked for was wrong. Only you can catch that, by looking at the model and by checking a number you can estimate. A cylinder of radius 1 m and length 12 m holds 37.7 m³; a fuselage that tapers at both ends must hold clearly less, and 25.9 m³ is plausible. 6 m³ is not.</p>
+  <p>Undo each mistake.</p>
+</div></li>
+
+<li id="panels"><div>
+  <h3><span class="tag look">Look</span>Inputs, outputs and summary</h3>
+  <p>Your class's inputs and outputs, as another file will see them, are in the <b class="ui">Browser</b>: <strong>Parameters</strong> are the inputs, <strong>Bodies</strong> the outputs. Click an empty spot in the 3D view so nothing is selected: the top card of <b class="ui">Inspect</b> shows the summary you wrote in <code>naturalLanguage</code>. Update that summary in the code so it describes the model, for example:</p>
+<pre><code>  naturalLanguage { summary "A simple fuselage: four round sections from three lists, a lofted skin and one solid."; }</code></pre>
+  <p>Save.</p>
+</div></li>
+</ol>
+
+<h3 class="sec">Checkpoint</h3>
+<p>The complete <code>MyFuselage.mt</code>: four sections, a skin and one solid.</p>
+<p><button type="button" data-act="checkpoint" data-id="t3">Load the tutorial 3 checkpoint</button></p>
+
+<h3 class="sec">What comes next</h3>
+<p>You can now build a body from scratch. Tutorials 4 to 6 add the structure inside it: your own classes, frames and stringers. If your body is not round, tutorial 8 lofts frames you draw yourself instead of circles: <button type="button" data-act="tutorial" data-id="t8">Open tutorial 8</button>. Before you log out: <button type="button" data-act="git">Keep your work on GitLab</button></p>

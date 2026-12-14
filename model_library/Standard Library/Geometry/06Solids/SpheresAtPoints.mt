@@ -2,10 +2,9 @@ MT SpheresAtPoints {
   descriptor {
     version "0.13"; usage Template;
   }
-  naturalLanguage { summary "Actual native Sphere MT calls at ordered centers, with one explicitly shared physical radius."; }
+  naturalLanguage { summary "Actual native Sphere MT calls at ordered centers, with one explicitly shared physical radius."; useWhen "Use it to create multiple spheres at a list of points, all sharing one radius."; }
   methodSignature {
-    input List<Point> centers source configuration.centers;
-    input Length radius source configuration.radius;
+    values configuration;
     output List<Solid> solids source algorithm.solids;
   }
   configuration {

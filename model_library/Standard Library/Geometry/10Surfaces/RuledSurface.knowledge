@@ -1,0 +1,8 @@
+knowledge Geometry.Surfaces.RuledSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input curveA "the first curve; straight lines run from it to curveB";
+  input curveB "the second curve, matched point for point to curveA";
+  aliases { "ruled surface"; "loft between curves"; "straight line loft"; }
+  works "joins matching points of two curves with straight lines";
+  returns "new";
+}

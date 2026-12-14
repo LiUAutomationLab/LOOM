@@ -1,0 +1,7 @@
+knowledge Geometry.Points.IndexToPoint {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input item "the integer index of the point along the sequence";
+  input spacing "the distance between consecutive indexed points";
+  aliases { "index to point"; "point from index"; }
+  works "turns a whole number into a point at that many spacings along a fixed step";
+}

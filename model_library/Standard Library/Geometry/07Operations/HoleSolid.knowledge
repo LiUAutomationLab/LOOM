@@ -1,0 +1,15 @@
+knowledge Geometry.Operations.HoleSolid {
+  returns "changed";
+  effects "volume down, bodies same, holes more";
+  works "drills straight down (-Z) only, from the point x, y, z on the top face, depth deep";
+  notFor "a hole on a side face (along X or Y): use CylinderAt with direction X or Y and operation cut, or HoleAtPoints on that face";
+  notFor "its result cut from the solid it was given: its result is already the solid with the hole: use it as the part";
+  input solid "the body to drill; the result is this body with the hole";
+  input x "the hole centre along X";
+  input y "the hole centre along Y";
+  input z "the height of the top face where the hole starts: the hole goes down from here";
+  input diameter "the hole width";
+  input depth "how deep, from z downwards; more than the part for a through hole";
+  aliases { "drill hole"; "hole at xyz"; "hole from top"; }
+  source "aliases and facts drafted by Claude, 2026-12-05; not reviewed by a person";
+}

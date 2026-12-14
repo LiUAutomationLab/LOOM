@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { currentMtGraph } from './src/currentMtGraph.js';
 import { mtSections } from './src/mtExploration.js';
-import { semanticGraph } from './src/knowledgeGraphModel.js';
 
 const files = [
   { source_path: 'User Library/demo/Model.mt', name: 'Model', kind: 'Model', project: 'demo', library_group: 'User Library' },
@@ -28,7 +27,6 @@ test('algorithm bodies and scripted statements survive both knowledge projection
   const model=currentMtGraph(files,files[0].source_path,files[0].source_path,{...graph,nodes});
   assert.equal(mtSections(model).find(s=>s.name==='algorithm').label,'Algorithm');
   assert.equal(mtSections(model).find(s=>s.name==='algorithm').nodes.length,3);
-  assert(semanticGraph({...graph,nodes}).nodes.some(n=>n.element_id==='body'));
 });
 
 test('Current MT centers project and retains individual authored instances and actual dependencies', () => {

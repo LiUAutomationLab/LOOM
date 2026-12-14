@@ -1,0 +1,20 @@
+{
+  "skill": "model-editing",
+  "tasks": [
+    {
+      "id": "thicker-plate-bigger-holes-centre-hole",
+      "start": "examples/plate_before.mt",
+      "prompt": "Make the plate 12 mm thick, make both holes 8 mm in diameter, and add a third 8 mm hole through the centre of the plate.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          46190.4,
+          0.5
+        ],
+        "tree_issues": 0
+      },
+      "why": "80*50*12 - 3*pi*4^2*12 = 48000 - 1809.6 = 46190.4 mm3; from plate_before.mt (80 x 50 x 10, two 6 mm holes): the thickness and hole size are parameters, the new hole a feature"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+knowledge Geometry.Solids.Box {
+  returns "new";
+  effects "volume positive, bodies one";
+  works "axis-aligned: corner is the low x, y, z corner (anchor corner) and the box runs +X sizeX, +Y sizeY, +Z sizeZ";
+  notFor "a cutter that ends exactly at a face of the body: make a cutter 1 mm longer than the material at each open side, so the cut has no shared faces";
+  input corner "the low x, y, z corner (anchor corner), or the centre (anchor centre)";
+  input sizeX "the length along X from the corner (negative: the other way)";
+  input sizeY "the length along Y from the corner";
+  input sizeZ "the height along Z from the corner";
+  input targets "the bodies a join, cut or intersect acts on";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input anchor "whether corner is a corner of the box or its centre";
+  input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
+  aliases { "block"; "cube"; "rectangular bar"; "slab"; "brick"; "rectangular cutter for a notch"; }
+}

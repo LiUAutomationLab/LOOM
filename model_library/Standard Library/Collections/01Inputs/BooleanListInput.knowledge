@@ -1,0 +1,6 @@
+knowledge Collections.Inputs.BooleanListInput {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input value "the ordered list of true or false values passed to the composition";
+  aliases { "boolean list parameter"; "list of flags input"; }
+  works "passes an ordered list of true or false values through unchanged as a named input";
+}

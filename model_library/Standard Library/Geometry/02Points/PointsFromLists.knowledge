@@ -1,0 +1,8 @@
+knowledge Geometry.Points.PointsFromLists {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input xs "the x coordinates, one per point";
+  input ys "the y coordinates, one per point";
+  input zs "the z coordinates, one per point";
+  aliases { "points from lists"; "coordinate list"; "point table"; }
+  works "pairs the i-th x, y and z of three lists into one point each";
+}

@@ -1,0 +1,15 @@
+knowledge Geometry.Pipes.PipeReducer {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input at "the large end of the reducer, a point facing the way the pipe runs in";
+  input standard "the pipe standard whose tables give the size, for example EN 10255 medium";
+  input size "the nominal pipe size in that standard, for example DN50";
+  input outsideDiameter "the large-end outside diameter, used instead of standard and size";
+  input wall "the large-end wall thickness";
+  input material "the pipe material";
+  input smallDiameter "the outside diameter at the small end";
+  input smallWall "the wall thickness at the small end; 0 means the same wall";
+  input length "the cone length; 0 means three times the diameter difference";
+  aliases { "pipe reducer"; "concentric reducer"; "reducer"; }
+  works "a cone shell from the pipe size down to smallDiameter at the pipe end";
+  input colour "display colour of the part; empty uses the default";
+}

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { chromium } from 'playwright-core';
+import { startStudio, openByName, chatIsReady, chatReply, chatAction } from './test-helpers.mjs';
 
-const base = process.env.STUDIO_URL || 'http://127.0.0.1:3035/';
-const sourcePath = '../model_library/User Library/DescriptorReview/RibFrameRectangles.mt';
+const studio = await startStudio();
+const base = studio.base;
+const sourcePath = studio.library + '/User Library/DescriptorReview/RibFrameRectangles.mt';
 const saved = await fs.readFile(sourcePath, 'utf8');
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -13,14 +15,14 @@ try {
   const page = await browser.newPage({ viewport: { width: 1500, height: 900 } });
   page.setDefaultTimeout(90000);
   await page.goto(base);
-  await page.getByRole('button', { name: 'RibFrameRectangles', exact: true }).click();
+  await openByName(page, 'RibFrameRectangles');
   await page.getByRole('button', { name: '3D', exact: true }).click();
   await page.getByRole('tab', { name: 'Chat' }).click();
-  await page.waitForFunction(() => !document.querySelector('.chat-actions button')?.disabled);
+  await page.waitForFunction(chatIsReady);
   await page.getByRole('textbox', { name: 'Chat message' }).fill('Can you insert a RectangleProfile2 in front of Rib 7?');
-  const sent = page.waitForResponse(response => response.url().endsWith('/api/chat/message'));
+  const sent = page.waitForResponse(response => response.url().endsWith('/api/chat/message/stream'));
   await page.getByRole('button', { name: 'Send message' }).click();
-  const answer = await (await sent).json();
+  const answer = await chatReply(await sent);
   assert.equal(answer.observations.at(-1).skill, 'plan_construction');
   assert.equal(answer.observations.at(-1).result.suggestion.alias, 'rib7');
   assert.ok(!answer.reply.includes('ds_reuse'));
@@ -42,4 +44,5 @@ try {
     addedLines: plan.verification.added_lines, savedSourceUnchanged: true }));
 } finally {
   await browser.close();
+  studio.stop();
 }

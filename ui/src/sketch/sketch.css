@@ -1,0 +1,373 @@
+/* Sketch mode: a flat drawing surface over the 3D view. Solid panels in the node-card language, no blur. */
+.sketch-editor { position: absolute; inset: 0; z-index: var(--sk-z-editor); overflow: clip; background: var(--sc-panel); color: var(--sc-text); touch-action: none; user-select: none; cursor: crosshair; --sk-draw: var(--sc-text); --sk-tone: var(--sc-accent); }   /* --sk-free, --sk-bad and the other state colours: the theme block in styles.css (audit SK-038) */
+.sketch-editor:focus { outline: none; }   /* it takes the focus when it opens (letters go to its tools), not shown */
+.sketch-editor[data-tool="select"] { cursor: default; }
+.sketch-editor[data-grab="on"] { cursor: grab; }          /* over a point or line that a drag would move */
+.sketch-editor[data-dragging="on"] { cursor: grabbing; }
+.sketch-editor > svg { position: absolute; inset: 0; display: block; }   /* the drawing canvas only: it also caught the icons inside the bars (lucide svgs), stacking them in a corner, so the view bar looked empty and Cancel/Finish lost their icons */
+.sk-grid { stroke: var(--sk-grid); stroke-width: 1; }
+.sk-grid.major { stroke: var(--sk-grid-major); }   /* contrast per theme: styles.css (SK-086) */
+.sk-axis { stroke-width: 1.2; }
+.sk-axis.u { stroke: color-mix(in srgb, var(--sk-axis-u) 62%, transparent); }
+.sk-axis.v { stroke: color-mix(in srgb, var(--sk-axis-v) 62%, transparent); }
+.sk-silhouette { fill: none; stroke: color-mix(in srgb, var(--sc-text) 38%, transparent); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.sk-face-edges { fill: none; stroke: var(--sc-accent); stroke-width: 1.6; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.sk-underlay { fill: none; stroke: color-mix(in srgb, var(--sc-text) 20%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.sk-edge { fill: none; stroke: var(--sk-draw); stroke-width: 1.8; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.sk-edge.free { stroke: var(--sk-free); }
+.sk-edge.axis { stroke: var(--sk-origin); stroke-width: 1.3; stroke-dasharray: 10 3 2 3; }
+.sk-edge.selected { stroke: var(--sk-tone); stroke-width: 3; }
+.sk-edge.construction { stroke-width: 1.2; stroke-dasharray: 6 4; opacity: 0.75; }     /* helps the solver, not part of the profile */
+.sk-edge.derived { pointer-events: none; }     /* drawn by the solver: fillet arcs, the sides of a rectangle, slot or polygon written as one statement */
+.sk-preview { fill: none; stroke: var(--sk-tone); stroke-width: 1.4; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.sk-point { fill: var(--sk-draw); stroke: var(--sc-panel); stroke-width: 1; }
+.sk-point.free { fill: var(--sk-free); }
+.sk-point.origin { fill: var(--sk-origin); }
+.sk-point.selected { fill: var(--sk-tone); }
+.sk-snap { fill: none; stroke: var(--sk-tone); stroke-width: 1.5; }
+/* Alignment help: a dashed guide to the point the cursor lines up with, and the midpoint of a line. */
+.sk-guide { stroke: var(--sk-guide); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
+.sk-guide-end { fill: none; stroke: var(--sk-guide); stroke-width: 1.2; pointer-events: none; }
+.sk-mid { fill: none; stroke: var(--sk-guide); stroke-width: 1.4; pointer-events: none; }
+.sk-guide-label { fill: var(--sk-guide); font-size: var(--sk-font-s); pointer-events: none; }
+.sk-dim-line { fill: none; stroke: color-mix(in srgb, var(--sk-tone) 70%, transparent); stroke-width: 1; }
+.sk-dim rect { fill: color-mix(in srgb, var(--sk-tone) 18%, var(--sc-panel)); stroke: color-mix(in srgb, var(--sk-tone) 55%, transparent); }
+.sk-dim text { fill: var(--sc-text); font: 500 var(--sk-font-s) var(--code-font, ui-monospace, monospace); text-anchor: middle; }
+.sk-dim.selected rect { stroke: var(--sk-tone); stroke-width: 2; }
+.sk-dim.driven rect { fill: transparent; stroke-dasharray: 3 2; }
+.sk-dim.driven text { font-style: italic; }
+.sk-bar { position: absolute; display: flex; align-items: center; gap: 10px; padding: 7px 10px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-l); background: var(--sc-bar); font-size: var(--sk-font-m); cursor: default; }
+.sk-state { padding: 2px 8px; border-radius: var(--sk-radius-pill); background: color-mix(in srgb, var(--sc-text) 8%, transparent); font: 500 var(--sk-font-s) var(--code-font, ui-monospace, monospace); white-space: nowrap; }
+.sk-state.good { color: var(--sk-good); }
+.sk-state.open { color: var(--sk-free); }
+.sk-state.bad { color: var(--sk-bad); }
+.sk-bar .button { display: inline-flex; align-items: center; gap: 5px; }
+.sk-problem { border-color: color-mix(in srgb, var(--sk-bad) 60%, transparent); color: var(--sk-bad); }
+.sk-note { color: var(--sc-dim); }
+.sk-prompt { position: absolute; z-index: var(--sk-z-ask); display: grid; gap: 6px; width: 220px; padding: 8px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-l); background: var(--sc-bar); box-shadow: var(--sk-shadow-2); cursor: default; }
+.sk-prompt input:where(:not([type="checkbox"], [type="radio"])) { width: 100%; box-sizing: border-box; font: var(--sk-font-l) var(--code-font, ui-monospace, monospace); }
+.sk-prompt small { color: var(--sc-dim); font-size: var(--sk-font-s); }
+.sk-prompt .sk-prompt-line { display: flex; align-items: flex-start; gap: 6px; justify-content: space-between; }      /* audit SK-003: one line and a '?' for the typing help */
+.sk-prompt .sk-help-q { flex: none; margin-left: auto; width: 24px; height: 24px; padding: 0; border: 1px solid var(--sc-border); border-radius: 50%; background: transparent; color: var(--sc-dim); font-size: var(--sk-font-s); line-height: 22px; cursor: pointer; }
+.sk-prompt .sk-help-q[aria-expanded="true"], .sk-prompt .sk-help-q:hover { color: var(--sc-text, inherit); border-color: var(--sc-dim); }
+.sk-prompt .mf-eval-line { margin: 0; }
+.sk-prompt .mf-eval-line .module-word { padding: 1px 6px; font-size: var(--sk-font-s); }
+.sk-prompt .mf-eval.bad { color: var(--sk-bad); }
+.sk-kind { display: flex; gap: 3px; }
+.sk-kind button { flex: 1; min-height: 24px; padding: 3px 0; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-m); background: transparent; color: var(--sc-dim); font-size: var(--sk-font-s); }
+.sk-kind button.on { border-color: var(--sk-tone); background: color-mix(in srgb, var(--sk-tone) 16%, transparent); color: var(--sc-text); }
+.sk-chooser { display: grid; gap: 6px; }
+.sk-chooser button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-l); background: var(--sc-panel); color: var(--sc-text); text-align: left; font: inherit; cursor: pointer; }
+.sk-chooser button:hover, .sk-chooser button:focus-visible { border-color: var(--sc-accent); background: color-mix(in srgb, var(--sc-accent) 10%, var(--sc-panel)); }
+.sk-chooser small { margin-left: auto; color: var(--sc-dim); }
+.three-viewport.picking-face canvas { cursor: cell; }
+
+/* Section view panel on the 3D viewport */
+.three-section { position: absolute; top: 12px; left: 50%; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 6px 10px; transform: translateX(-50%); border: 1px solid var(--sc-border); border-radius: var(--sk-radius-l); background: var(--sc-bar); color: var(--sc-text); font-size: var(--sk-font-m); }
+.three-section button { padding: 3px 8px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-m); background: transparent; color: var(--sc-dim); font-size: var(--sk-font-m); }
+.three-section button.on, .three-section button[aria-pressed="true"] { border-color: var(--sc-accent); background: color-mix(in srgb, var(--sc-accent) 16%, transparent); color: var(--sc-text); }
+.three-section-axes { display: flex; gap: 3px; }
+.three-section input[type="range"] { width: 180px; accent-color: var(--sc-accent); }
+.sk-origin-label { fill: var(--sk-origin); font: 600 var(--sk-font-s) system-ui, sans-serif; pointer-events: none; }
+.sk-point.origin { stroke: var(--sk-origin); stroke-width: 1.5; stroke-opacity: .5; paint-order: stroke; }
+
+/* the properties panel: what is selected, and its numbers */
+.sk-props { position: absolute; right: 10px; bottom: 56px; width: 232px; max-height: calc(100% - 150px); overflow: auto; display: grid; gap: 5px; padding: 8px 10px 10px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-l); background: var(--sc-bar); font-size: var(--sk-font-m); cursor: default; }
+.sk-props h3 { margin: 0 0 2px; font-size: var(--sk-font-m); font-weight: 650; }
+.sk-props h4 { margin: 6px 0 0; font-size: var(--sk-font-s); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--sc-dim); }
+.sp-row { display: grid; grid-template-columns: 1fr 84px; align-items: center; gap: 8px; }
+.sp-row span { color: var(--sc-dim); }
+.sp-row output { text-align: right; font: var(--sk-font-m) var(--code-font, ui-monospace, monospace); }
+.sp-row input:not([type="checkbox"]) { width: 100%; box-sizing: border-box; padding: 3px 6px; text-align: right; font: var(--sk-font-m) var(--code-font, ui-monospace, monospace); }
+.sp-check input { justify-self: end; }
+.sp-none { margin: 2px 0 0; color: var(--sc-dim); font-size: var(--sk-font-s); }
+.sp-rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.sp-rules li { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 4px 2px 8px; border-radius: var(--sk-radius-m); background: color-mix(in srgb, var(--sc-dim) 10%, transparent); }
+.sp-rules button { display: inline-flex; place-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: 2px; border: 0; border-radius: var(--sk-radius-s); background: transparent; color: var(--sc-dim); cursor: pointer; }
+.sp-rules button:hover { color: var(--sc-text, inherit); background: color-mix(in srgb, var(--sc-dim) 20%, transparent); }
+
+/* docked in the right-hand column: the model summary steps aside while a sketch is open */
+.sk-props.docked { position: static; width: auto; max-height: none; overflow: visible; margin-bottom: 8px; background: color-mix(in srgb, var(--sc-bar) 70%, transparent); }
+.three-parameters:has(.sketch-slot .sk-props) > .pane-summary, .three-parameters:has(.sketch-slot .sk-props) > .three-object-selection { display: none; }
+
+/* a mark beside every rule: H, V, parallel, perpendicular, equal, midpoint, on-line */
+.sk-glyph { cursor: pointer; }
+.sk-glyph rect { fill: var(--sc-bar); stroke: var(--sc-border); stroke-width: 1; }
+.sk-glyph text { fill: var(--sc-dim); font: 600 var(--sk-font-s) var(--code-font, ui-monospace, monospace); text-anchor: middle; pointer-events: none; }
+.sk-glyph:hover rect, .sk-glyph.selected rect { stroke: var(--sk-accent); }
+.sk-glyph.selected text { fill: var(--sk-accent); }
+/* audit SK-013 (2026-12-08): relations drawn as small green icons (sketchRelationIcons.js), as SolidWorks draws them; the same icons in the
+   context bar, the menus, Properties and the Relations list. A count beside an icon in a small shape's chip. */
+.sk-glyph .sk-rel-icon { color: var(--sk-relation); }
+.sk-glyph.selected .sk-rel-icon, .sk-glyph:hover .sk-rel-icon { color: var(--sk-accent); }
+.sk-glyph text.sk-glyph-count { text-anchor: start; font-size: 9.5px; }   /* sized with the chip's drawn width (CHIP_ICON): not on the type scale */
+.sk-rel-svg { flex: none; display: inline-block; vertical-align: -3px; color: var(--sk-relation); }
+.sp-rule-name { display: inline-flex; align-items: center; gap: 5px; }
+.sk-chip-list .sk-rel-svg { margin-right: 2px; }
+.sp-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.sp-buttons .button { padding: 3px 8px; font-size: var(--sk-font-s); }
+.sk-variants { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-l); }
+.sk-variants button { white-space: nowrap; padding: 2px 8px; border: 0; border-radius: var(--sk-radius-m); background: transparent; color: var(--sc-dim); font: inherit; font-size: var(--sk-font-s); cursor: pointer; }
+.sk-variants button.on { background: color-mix(in srgb, var(--sk-accent) 22%, transparent); color: inherit; }
+
+/* The model tree stays on top of the sketch, and the sketch's own controls sit beside it instead of across it. */
+.three-viewport:has(.sketch-editor) > .browser-tree { z-index: var(--sk-z-ask); }
+/* Hand build item 2: while a shape is being drawn (a line chain, a rectangle's second corner...) the Browser and the status chip let clicks
+   through to the drawing, so a click near the top-left is a point and not a click swallowed by the panel. The Browser is faded meanwhile. */
+.three-viewport:has(.sketch-editor[data-drafting="on"]) > .browser-tree { pointer-events: none; opacity: .45; transition: opacity .12s; }
+.sk-chip { pointer-events: none; }
+.sk-chip { position: absolute; top: 10px; left: 10px; z-index: var(--sk-z-bar); display: inline-flex; align-items: center; gap: 10px; height: 30px; padding: 0 12px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-pill); background: color-mix(in srgb, var(--sk-tone) 12%, var(--sc-panel)); font-size: var(--sk-font-m); cursor: default; }
+.three-viewport:has(.browser-tree) .sk-chip { left: calc(var(--browser-width, 230px) + 22px); }
+.sk-chip strong { white-space: nowrap; font-weight: 600; }
+.sk-chip .sk-state.warn { color: var(--sk-warn); }
+/* SK-017 (2026-12-08): the tool's panel is docked at the left of the sketch view, under the status chip, as a PropertyManager: a narrow
+   column (title, ways as icon buttons in a grid, options, Construction). With the Browser open at the left it docks beside it, as the
+   status chip and the feature panel do (--browser-width is set on the view by BrowserTree); a Browser at the right or floating leaves it at
+   the edge. It replaces the chip at the top right whose long labels wrapped onto several rows and ran under the side panel. */
+.sk-tool-panel { position: absolute; top: 46px; left: 10px; z-index: var(--sk-z-bar); width: 136px; max-height: calc(100% - 110px); overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-l); background: color-mix(in srgb, var(--sk-tone) 8%, var(--sc-panel)); font-size: var(--sk-font-s); cursor: default; }
+.three-viewport:has(> .browser-tree:not(.browser-right):not(.browser-free)) .sk-tool-panel { left: calc(var(--browser-width, 230px) + 22px); }
+.sk-tool-panel .sk-tool-title { margin: 0 2px; font-size: var(--sk-font-s); font-weight: 650; }
+.sk-tool-panel .sk-ways { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 3px; border: 0; padding: 0; }
+.sk-tool-panel .sk-ways button { display: grid; place-items: center; min-height: 26px; padding: 2px 3px; overflow: hidden; text-overflow: ellipsis; font-size: var(--sk-font-s); }
+.sk-tool-panel .sk-way-icon { display: block; }
+.sk-tool-option { display: flex; align-items: center; gap: 5px; margin: 0 2px; white-space: nowrap; }
+.sk-tool-option input[type="number"] { width: 3.5em; }
+.sk-tool-construction { display: flex; align-items: center; gap: 5px; padding: 3px 6px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-m); background: none; color: inherit; font: inherit; cursor: pointer; }
+.sk-tool-construction.on { border-color: var(--sk-tone); color: var(--sk-tone); background: color-mix(in srgb, var(--sk-tone) 14%, transparent); }
+/* the problem and note bars start right of the panel, so a message does not lie over the tool's options */
+.sketch-editor:has(> .sk-tool-panel) > :is(.sk-problem, .sk-note) { left: 156px; max-width: min(620px, calc(100% - 166px)); }
+.three-viewport:has(> .browser-tree:not(.browser-right):not(.browser-free)) .sketch-editor:has(> .sk-tool-panel) > :is(.sk-problem, .sk-note) { left: calc(var(--browser-width, 230px) + 168px); max-width: min(620px, calc(100% - var(--browser-width, 230px) - 178px)); }
+.sketch-editor[data-crowded] > .sk-chip:not(.sk-palette-note) { top: 56px; }   /* no room beside the Cancel/Finish bar: the chip goes under it */
+.sketch-editor[data-crowded] > .sk-tool-panel { top: 92px; }
+.sk-problem, .sk-note { top: auto; bottom: 34px; left: 50%; transform: translateX(-50%); max-width: min(560px, calc(100% - 24px)); z-index: var(--sk-z-note); box-shadow: var(--sk-shadow-2); pointer-events: none; }   /* text only: a click on it lands on the drawing underneath (a line end placed there used to be lost) */
+.sk-note[data-high], .sk-problem[data-high] { top: 60px; bottom: auto; }   /* the pointer is near the bottom of the drawing: the note goes up out of its way (sketch pass 3) */
+.sp-open { margin: 2px 0 0; color: var(--sk-warn); font-size: var(--sk-font-s); line-height: 1.4; }
+.sp-redundant { color: var(--sk-bad); }      /* the over-defined colour of the drawing: the theme's token reaches the docked panel too (SK-038) */
+.sp-snap { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--sc-border, rgba(255, 255, 255, .1)); }
+
+.sk-linked { display: flex; align-items: flex-start; gap: 6px; font-size: var(--sk-font-s); color: var(--sc-dim); cursor: pointer; }
+.sk-linked input { margin-top: 2px; }
+
+/* Finish and Cancel: words and an icon, so neither is a mystery circle */
+.sk-pill { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px 0 11px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-pill); background: var(--sc-panel); color: var(--sc-text); font: inherit; font-size: var(--sk-font-m); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.sk-pill:hover:not(:disabled) { background: color-mix(in srgb, var(--sc-text) 12%, var(--sc-panel)); }
+.sk-pill.done { background: var(--sc-accent); border-color: var(--sc-accent); color: var(--sk-on-accent); }
+.sk-pill.done:hover:not(:disabled) { background: var(--sc-accent); filter: brightness(1.1); }
+.sk-pill.danger { background: var(--sk-danger); border-color: var(--sk-danger); color: var(--sk-on-danger); }
+.sk-pill.danger:hover:not(:disabled) { background: var(--sk-danger); filter: brightness(1.1); }
+.sk-pill:disabled { opacity: .55; cursor: default; }
+.sk-pill:focus-visible { outline: 2px solid var(--sc-accent); outline-offset: 2px; }
+.sk-confirm { position: absolute; z-index: var(--sk-z-dialog); top: 52px; right: 10px; width: 250px; display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-l); background: var(--sc-panel); box-shadow: var(--sk-shadow-3); font-size: var(--sk-font-m); }
+.sk-confirm span { color: var(--sc-dim); }
+.sk-confirm div { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+
+/* Dimensioning: the preview before a click, values typed while drawing, and the length kept after a drag. */
+.sk-ghost { opacity:.55; pointer-events:none; }
+.sk-ghost .sk-dim-line { stroke-dasharray:4 3; }
+.sk-ghost rect { stroke-dasharray:3 2; }
+.sk-drag-chip { position:absolute; padding:2px 7px; border-radius: var(--sk-radius-s); font: 500 var(--sk-font-s) var(--code-font, ui-monospace, monospace); background:color-mix(in srgb, var(--sk-tone) 22%, var(--sc-panel)); border:1px solid var(--sk-tone); color:var(--sc-text); pointer-events:none; z-index: var(--sk-z-float); }
+.sk-keep { display:flex; align-items:center; gap:8px; }
+/* the offers that ask (Keep N mm as a dimension? Make it a reference?) sit above the view toolbar and the note line, in the middle: with no place
+   of their own they were drawn at the drawing's top-left corner, under the Browser panel, where their buttons could not be clicked */
+.sk-bar.sk-keep { top: auto; bottom: 76px; left: 50%; transform: translateX(-50%); max-width: min(620px, calc(100% - 24px)); z-index: var(--sk-z-ask); box-shadow: var(--sk-shadow-2); }
+
+/* Finish and Cancel as one floating control: a quiet Cancel beside a filled Finish, each with its key */
+.sk-corner { position: absolute; top: 10px; right: 10px; z-index: var(--sk-z-bar); display: inline-flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-pill); background: var(--sc-panel); box-shadow: var(--sk-shadow-1); }
+.sk-corner .sk-pill { height: 30px; padding: 0 11px 0 10px; border: 0; border-radius: var(--sk-radius-l); background: transparent; color: var(--sc-dim, var(--sc-text)); font-size: var(--sk-font-m); font-weight: 600; gap: 6px; }
+.sk-corner .sk-pill:hover:not(:disabled) { background: color-mix(in srgb, var(--sc-text) 10%, transparent); color: var(--sc-text); }
+.sk-corner .sk-pill.done { background: var(--sc-accent); color: var(--sk-on-accent); padding-right: 9px; }
+.sk-corner .sk-pill.done:hover:not(:disabled) { background: var(--sc-accent); color: var(--sk-on-accent); filter: brightness(1.1); }
+.sk-corner .sk-pill kbd { margin-left: 2px; padding: 1px 5px; border-radius: var(--sk-radius-s); font: 600 var(--sk-font-s) var(--code-font, ui-monospace, monospace); background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; opacity: .8; }
+
+.sk-dim-leader { stroke-dasharray: 2 2; pointer-events: none; }
+
+/* a click that will land on a corner (square) or an edge (dot) of the body under the sketch (item 37) */
+.sk-body-snap { fill: none; stroke: var(--sk-origin); stroke-width: 1.6; pointer-events: none; }
+
+/* a point's Across and Up boxes edited as one position (SketchProperties PointFields); the wrapper only groups them for focus */
+.sp-pair { display: contents; }
+
+/* P3: the box a tool asks its values in, the constrainer and inspect panels, picked regions, canvases */
+.sk-ask { display: flex; flex-direction: column; gap: 6px; min-width: 230px; }
+.sk-ask-row { display: flex; flex-direction: column; gap: 2px; font-size: var(--sk-font-m); }
+.sk-ask-row input { font: inherit; padding: 3px 6px; }
+.sk-ask-lines { margin: 4px 0; padding-left: 18px; max-height: 220px; overflow: auto; font-size: var(--sk-font-m); }
+.sk-ask-buttons { display: flex; gap: 6px; justify-content: flex-end; }
+.sk-side-panel { position: absolute; right: 12px; top: 100px; width: 300px; max-height: 60%; overflow: auto; z-index: var(--sk-z-float); background: var(--sc-panel); color: var(--sc-text);
+  border: 1px solid color-mix(in srgb, var(--sc-text) 18%, transparent); border-radius: var(--sk-radius-l); padding: 8px 10px; font-size: var(--sk-font-m); box-shadow: var(--sk-shadow-2); cursor: default; user-select: text; }
+.sk-side-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.sk-side-list { list-style: none; margin: 0; padding: 0; }
+.sk-side-list li { display: flex; gap: 6px; align-items: center; padding: 2px 0; border-bottom: 1px solid color-mix(in srgb, var(--sc-text) 8%, transparent); }
+.sk-side-list li.warn .sk-side-text { color: var(--sk-warn); }
+.sk-side-list li.bad .sk-side-text { color: var(--sk-bad); font-weight: 600; }
+.sk-side-text { flex: 1; text-align: left; background: none; border: none; color: inherit; font: inherit; font-family: ui-monospace, monospace; cursor: pointer; padding: 1px 2px; }
+.sk-side-remove { min-height: 24px; background: none; border: 1px solid color-mix(in srgb, var(--sc-text) 20%, transparent); border-radius: var(--sk-radius-s); color: inherit; font-size: var(--sk-font-s); cursor: pointer; }
+.sk-side-empty { opacity: 0.7; }
+/* audit SK-015 (2026-12-08): the Relations list in words, with a status mark, filters, and the shapes of the row under the pointer lit */
+.sk-side-list .sk-side-text { font-family: inherit; }
+.sk-rel-filters { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 6px; }
+.sk-rel-filters button { min-height: 24px; padding: 2px 7px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-l); background: transparent; color: var(--sc-dim); font: inherit; font-size: var(--sk-font-s); cursor: pointer; }
+.sk-rel-filters button.on { background: color-mix(in srgb, var(--sk-accent) 22%, transparent); color: inherit; }
+.sk-rel-status { display: inline-flex; flex: none; color: var(--sk-relation); }
+.sk-rel-status.conflict { color: var(--sk-bad); }
+.sk-rel-status.redundant { color: var(--sk-warn); }
+.sk-rel-status.dangling { color: var(--sk-dangling); }   /* audit SK-077: a relation whose shape is gone */
+.sk-rel-hover path { fill: none; stroke: var(--sk-accent); stroke-width: 5; stroke-opacity: .45; stroke-linecap: round; }
+/* audit SK-016 (2026-12-08): the conflict card's choices, and the sketch a choice would give, dashed, while the pointer is on it */
+.sk-repair { flex-wrap: wrap; }
+.sk-repair-ghost path { fill: none; stroke: var(--sk-accent); stroke-width: 1.6; stroke-dasharray: 5 4; }
+.sk-rel-hover circle { fill: none; stroke: var(--sk-accent); stroke-width: 2.5; }
+.sk-inspect { margin: 0; display: grid; gap: 3px; }
+.sk-inspect div { display: grid; grid-template-columns: 130px 1fr; gap: 6px; }
+.sk-inspect dt { opacity: 0.7; }
+.sk-inspect dd { margin: 0; overflow-wrap: anywhere; }
+.sk-side-suggest { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.sk-inspect-mark { fill: none; stroke: var(--sk-bad); stroke-width: 2; pointer-events: none; }
+.sk-region { fill: color-mix(in srgb, var(--sk-tone) 18%, transparent); stroke: none; pointer-events: none; }
+.sk-canvas-image { pointer-events: none; }
+.sk-palette-note { left: auto; right: 12px; top: 44px; font-size: var(--sk-font-s); }
+.sk-slice { fill: none; stroke: var(--sk-guide); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
+
+/* ---- state colours, themed (the language of a sketch you can read at a glance)
+   blue: under-defined, still moves; the plain stroke: fully defined; red: in conflict (a rule repeats the others or cannot be met);
+   the accent: selected, thicker; a soft halo: what the pointer is over, so a click's pick is seen before it is made. */
+.sketch-editor { --sk-hover: color-mix(in srgb, var(--sc-accent) 55%, transparent); --sk-box: var(--sc-accent); }   /* blue, red and the rest per theme: styles.css (SK-038) */
+.sk-edge.conflict { stroke: var(--sk-bad); stroke-width: 2.4; }
+.sk-edge.selected.conflict { stroke: var(--sk-tone); }
+.sk-point.conflict { fill: var(--sk-bad); }
+.sk-edge.hover:not(.selected) { stroke-width: 3.2; filter: drop-shadow(0 0 3px var(--sk-hover)); }
+.sk-point.hover { stroke: var(--sk-hover); stroke-width: 5; paint-order: stroke; }
+.sk-marquee { fill: color-mix(in srgb, var(--sk-box) 12%, transparent); stroke: var(--sk-box); stroke-width: 1; }
+.sk-marquee.crossing { stroke-dasharray: 5 3; fill: color-mix(in srgb, var(--sk-box) 7%, transparent); }       /* window: solid, takes what is wholly inside; crossing: dashed, takes what it touches */
+
+.sk-dim-arrow { fill: color-mix(in srgb, var(--sk-tone) 85%, transparent); stroke: none; }
+.sk-ghost .sk-dim-arrow { opacity: .6; }
+.sk-dim.driven .sk-dim-arrow { fill: none; stroke: color-mix(in srgb, var(--sk-tone) 70%, transparent); stroke-width: 1; }
+
+/* ---- the pointer says what is under it, in every tool: the arrow (Select, Dimension, Trim, Extend, Fillet, Mirror and the relation tools) or the drawing cross
+   (the drawing tools) gains a small mark, as in SolidWorks: a square for a point, a line for a line, a circle for a circle or arc, a curve for a spline. */
+.sketch-editor[data-pointer="arrow"][data-hover="point"] { cursor: var(--sk-cursor-arrow-point, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M2 2 L2 17 L6.2 13.2 L9 19.6 L11.6 18.5 L8.9 12.2 L14.5 12.2 Z' fill='white' stroke='black' stroke-width='1.2' stroke-linejoin='round'/%3E%3Crect x='17' y='17' width='7' height='7' fill='none' stroke='%23d97706' stroke-width='2'/%3E%3C/svg%3E") 2 2, default); }
+.sketch-editor[data-pointer="arrow"][data-hover="line"] { cursor: var(--sk-cursor-arrow-line, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M2 2 L2 17 L6.2 13.2 L9 19.6 L11.6 18.5 L8.9 12.2 L14.5 12.2 Z' fill='white' stroke='black' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cpath d='M16 25 L25 16' stroke='%232563eb' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") 2 2, default); }
+.sketch-editor[data-pointer="arrow"][data-hover="round"] { cursor: var(--sk-cursor-arrow-round, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M2 2 L2 17 L6.2 13.2 L9 19.6 L11.6 18.5 L8.9 12.2 L14.5 12.2 Z' fill='white' stroke='black' stroke-width='1.2' stroke-linejoin='round'/%3E%3Ccircle cx='21' cy='21' r='4.2' fill='none' stroke='%232563eb' stroke-width='2'/%3E%3C/svg%3E") 2 2, default); }
+.sketch-editor[data-pointer="arrow"][data-hover="curve"] { cursor: var(--sk-cursor-arrow-curve, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M2 2 L2 17 L6.2 13.2 L9 19.6 L11.6 18.5 L8.9 12.2 L14.5 12.2 Z' fill='white' stroke='black' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cpath d='M15 24 Q20 13 26 22' fill='none' stroke='%232563eb' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") 2 2, default); }
+.sketch-editor[data-pointer="cross"][data-hover="point"] { cursor: var(--sk-cursor-cross-point, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M9 1.5 V16.5 M1.5 9 H16.5' stroke='white' stroke-width='3.4' stroke-linecap='round'/%3E%3Cpath d='M9 1.5 V16.5 M1.5 9 H16.5' stroke='black' stroke-width='1.3' stroke-linecap='round'/%3E%3Crect x='17' y='17' width='7' height='7' fill='none' stroke='%23d97706' stroke-width='2'/%3E%3C/svg%3E") 9 9, crosshair); }
+.sketch-editor[data-pointer="cross"][data-hover="line"] { cursor: var(--sk-cursor-cross-line, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M9 1.5 V16.5 M1.5 9 H16.5' stroke='white' stroke-width='3.4' stroke-linecap='round'/%3E%3Cpath d='M9 1.5 V16.5 M1.5 9 H16.5' stroke='black' stroke-width='1.3' stroke-linecap='round'/%3E%3Cpath d='M16 25 L25 16' stroke='%232563eb' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") 9 9, crosshair); }
+.sketch-editor[data-pointer="cross"][data-hover="round"] { cursor: var(--sk-cursor-cross-round, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M9 1.5 V16.5 M1.5 9 H16.5' stroke='white' stroke-width='3.4' stroke-linecap='round'/%3E%3Cpath d='M9 1.5 V16.5 M1.5 9 H16.5' stroke='black' stroke-width='1.3' stroke-linecap='round'/%3E%3Ccircle cx='21' cy='21' r='4.2' fill='none' stroke='%232563eb' stroke-width='2'/%3E%3C/svg%3E") 9 9, crosshair); }
+.sketch-editor[data-pointer="cross"][data-hover="curve"] { cursor: var(--sk-cursor-cross-curve, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M9 1.5 V16.5 M1.5 9 H16.5' stroke='white' stroke-width='3.4' stroke-linecap='round'/%3E%3Cpath d='M9 1.5 V16.5 M1.5 9 H16.5' stroke='black' stroke-width='1.3' stroke-linecap='round'/%3E%3Cpath d='M15 24 Q20 13 26 22' fill='none' stroke='%232563eb' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") 9 9, crosshair); }
+.sk-dim > g { cursor: var(--sk-cursor-dim, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M2 2 L2 17 L6.2 13.2 L9 19.6 L11.6 18.5 L8.9 12.2 L14.5 12.2 Z' fill='white' stroke='black' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cpath d='M15 21 H25 M15 18.5 V23.5 M25 18.5 V23.5' stroke='%2314876a' stroke-width='1.8' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") 2 2, default); }
+.sk-glyph { cursor: var(--sk-cursor-relation, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M2 2 L2 17 L6.2 13.2 L9 19.6 L11.6 18.5 L8.9 12.2 L14.5 12.2 Z' fill='white' stroke='black' stroke-width='1.2' stroke-linejoin='round'/%3E%3Ccircle cx='18.5' cy='21' r='3' fill='none' stroke='%237c3aed' stroke-width='1.8'/%3E%3Ccircle cx='23.5' cy='21' r='3' fill='none' stroke='%237c3aed' stroke-width='1.8'/%3E%3C/svg%3E") 2 2, default); }
+
+/* ---- inference while drawing: a badge beside the pointer names what it is on, and a mark shows where it will land */
+.sk-pointer rect { fill: color-mix(in srgb, var(--sc-panel) 92%, transparent); stroke: color-mix(in srgb, var(--sk-tone) 60%, transparent); }
+.sk-pointer text { fill: var(--sc-text); font: 500 var(--sk-font-s) var(--code-font, ui-monospace, monospace); }
+/* Audit SK-029 / SK-063: icon-only badge, words after a rest; Ctrl held shows "no relation" */
+.sk-pointer-icon { color: var(--sk-tone); }
+.sk-pointer-hint { fill: var(--sc-muted, var(--sc-dim)); }
+.sk-pointer.noauto rect { stroke: color-mix(in srgb, var(--sk-bad) 70%, transparent); }
+.sk-pointer.noauto .sk-pointer-icon { color: var(--sk-bad); }
+/* Audit SK-066: the line/arc switch is ready at the chain's last point */
+.sk-arc-cue path { fill: none; stroke: var(--sk-tone); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0.55; }
+.sk-arc-cue.near path { stroke-width: 2.2; opacity: 1; }
+.sk-onedge { fill: var(--sc-panel); stroke: var(--sk-tone); stroke-width: 1.6; pointer-events: none; }
+.sk-cross { fill: none; stroke: var(--sk-tone); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+
+/* ---- the right-click menu (SceneMenu rows, the same look as the Browser's and the 3D view's) sits above the sketch */
+.sk-context-menu { z-index: var(--sk-z-menu); min-width: 190px; }
+
+
+/* ---- fillet preview: the arc the corner would get while its radius is typed (dashed, with its two tangent points); a cross where the radius does not fit */
+.sk-fillet-ghost path { fill: none; stroke: var(--sk-tone); stroke-width: 2.2; stroke-dasharray: 5 3; stroke-linecap: round; }
+.sk-fillet-ghost circle { fill: var(--sc-panel); stroke: var(--sk-tone); stroke-width: 1.4; }
+.sk-fillet-bad { fill: none; stroke: var(--sk-bad); stroke-width: 2.2; stroke-linecap: round; }
+
+/* ---- the live readout beside the pointer while drawing: what a typed number would set */
+.sk-readout rect { fill: color-mix(in srgb, var(--sk-tone) 16%, var(--sc-panel)); stroke: color-mix(in srgb, var(--sk-tone) 55%, transparent); }
+.sk-readout text { fill: var(--sc-text); font: 500 var(--sk-font-s) var(--code-font, ui-monospace, monospace); }
+
+/* the heads-up view toolbar of the sketch (SolidWorks has one): fit, zoom to the selection, zoom to an area, previous view */
+.sk-viewbar { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: var(--sk-z-float); display: flex; gap: 2px; padding: 3px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-l); background: var(--sc-panel); box-shadow: var(--sk-shadow-1); }
+.sk-viewbar button { display: grid; place-items: center; width: 28px; height: 26px; padding: 0; border: 0; border-radius: var(--sk-radius-m); background: transparent; color: var(--sc-dim); cursor: pointer; }
+.sk-viewbar button:hover { background: var(--sc-hover); color: var(--sc-text); }
+.sk-ask-check { display: flex; gap: 6px; align-items: center; font-size: var(--sk-font-m); }
+/* a tick box keeps its own size: the value box's full-width inputs made it a large empty square beside a squeezed label (sketch pass 7, Offset) */
+.sk-prompt .sk-ask-check input[type="checkbox"] { width: auto; flex: none; margin: 0; }
+.sk-other-sketch { stroke: color-mix(in srgb, var(--sc-accent) 45%, transparent); stroke-dasharray: 5 3; }   /* the file's other sketches seen through the plane (pass 5) */
+/* pattern orbs (click to skip an instance) and the magnifier (SolidWorks gap round, 2026-11-21) */
+.sk-orb { cursor: pointer; }
+.sk-orb circle { fill: color-mix(in srgb, var(--sk-tone) 30%, transparent); stroke: var(--sk-tone); stroke-width: 1.5; }
+.sk-orb:hover circle { fill: color-mix(in srgb, var(--sk-tone) 55%, transparent); }
+.sk-orb.skipped circle { fill: transparent; stroke-dasharray: 3 2; }
+.sk-orb.skipped path { stroke: var(--sk-bad); stroke-width: 1.6; fill: none; }
+.sk-loupe { pointer-events: none; position: absolute; z-index: calc(var(--sk-z-float) + 1); border-radius: 50%; overflow: hidden; border: 2px solid var(--sk-tone); background: var(--sc-panel); box-shadow: var(--sk-shadow-1); }
+.sk-loupe.held { pointer-events: auto; }
+.sk-loupe-svg { display: block; }
+.sk-loupe-cross { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; background: linear-gradient(var(--sk-tone), var(--sk-tone)) center / 1px 100% no-repeat, linear-gradient(var(--sk-tone), var(--sk-tone)) center / 100% 1px no-repeat; }
+.sk-loupe-zoom { position: absolute; right: 18px; bottom: 6px; font-size: var(--sk-font-s); color: var(--sc-dim); }
+.sk-pick-row { display: flex; gap: 4px; }
+.sk-pick-row button { flex: 1; min-height: 24px; padding: 3px 4px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-m); background: transparent; color: var(--sc-dim); font-size: var(--sk-font-s); cursor: pointer; }
+.sk-pick-row button.on { border-color: var(--sk-tone); background: color-mix(in srgb, var(--sk-tone) 16%, transparent); color: var(--sc-text); }
+.sk-pick-status { color: var(--sk-tone); font-size: var(--sk-font-s); }
+/* A small shape's rule marks as one chip, and its list of rules (sketchChips.js) */
+.sk-glyph.chip { cursor: pointer; }
+.sk-chip-list { display: flex; flex-direction: column; gap: 2px; padding: 4px; min-width: 180px; }
+.sk-chip-list button { min-height: 24px; text-align: left; background: none; border: 1px solid transparent; border-radius: var(--sk-radius-s); padding: 3px 6px; color: inherit; font: inherit; cursor: pointer; }
+.sk-chip-list button:hover { border-color: var(--sc-border); }
+.sk-chip-list button.on { border-color: var(--sk-accent); color: var(--sk-accent); }
+.sk-chip-list b { display: inline-block; min-width: 1.6em; font-family: var(--code-font, ui-monospace, monospace); }
+/* SK-019 (2026-12-08): the real 3D view stands behind the drawing, normal to the plane at the same scale (sketchInView.js): the part shows shaded
+   through a wash of the panel colour, so the drawing still reads first. Turned off (Shaded part), the panel is solid as before. */
+.sketch-editor[data-shaded="on"] { background: color-mix(in srgb, var(--sc-panel) 55%, transparent); }
+/* Orbit: the mouse belongs to the 3D view, the drawing fades out (the 3D view draws the sketch on its plane); Cancel/Finish, the title, the view bar
+   and the Normal to note stay. */
+.sketch-editor > .sk-canvas { transition: opacity 0.25s; }
+.sketch-editor[data-orbit="on"] { background: transparent; pointer-events: none; transition: background 0.25s; }
+.sketch-editor[data-orbit="on"] > :not(.sk-viewbar):not(.sk-orbit-note):not(.sk-corner):not(.sk-confirm):not(.sk-chip) { opacity: 0; pointer-events: none; }
+.sketch-editor[data-orbit="on"] > .sk-chip.sk-palette-note { opacity: 0; pointer-events: none; }
+.sketch-editor[data-orbit="on"] > .sk-viewbar, .sketch-editor[data-orbit="on"] > .sk-orbit-note, .sketch-editor[data-orbit="on"] > .sk-corner, .sketch-editor[data-orbit="on"] > .sk-confirm, .sketch-editor[data-orbit="on"] > .sk-chip { pointer-events: auto; }
+.sk-viewbar button.on { background: color-mix(in srgb, var(--sc-accent) 18%, transparent); color: var(--sc-text); }
+.sk-orbit-note { left: 50%; bottom: 72px; transform: translateX(-50%); z-index: calc(var(--sk-z-float) + 1); white-space: nowrap; }
+.sk-orbit-note .sk-pill { height: 26px; }
+
+/* ---- design tools audit 2026-12-08: the scales the rules above use (SK-048), one focus ring (SK-049), the open ends (SK-037), the dangling
+   count (SK-077) and the Inspect findings list (SK-090). The colours are themed in styles.css (SK-038, SK-047). */
+:root {
+  --sk-font-s: 11px; --sk-font-m: 12px; --sk-font-l: 13px;                 /* small print, body, a value being typed */
+  --sk-radius-s: 4px; --sk-radius-m: 6px; --sk-radius-l: 10px; --sk-radius-pill: 999px;
+  --sk-z-float: 6; --sk-z-editor: 20; --sk-z-bar: 22; --sk-z-note: 23; --sk-z-ask: 24; --sk-z-dialog: 30; --sk-z-toolbar: 40; --sk-z-menu: 60;
+  --sk-shadow-1: 0 2px 10px rgba(0, 0, 0, .25); --sk-shadow-2: 0 6px 20px rgba(0, 0, 0, .35); --sk-shadow-3: 0 10px 28px rgba(0, 0, 0, .4);
+}
+.sketch-editor :is(button, input, select, textarea, [role="radio"], [tabindex="0"]):focus-visible,
+.sk-props :is(button, input, select):focus-visible, .sk-side-panel :is(button, input):focus-visible { outline: 2px solid var(--sc-accent); outline-offset: 2px; }
+.sk-open-end { fill: none; stroke: var(--sk-warn); stroke-width: 2; stroke-dasharray: 3 2; pointer-events: none; }
+.sk-state.dangling { color: var(--sk-dangling); }
+.sk-state.sk-filter { color: var(--sc-dim); }
+.sk-state.empty { color: var(--sc-dim); }
+.sk-inspect-findings { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.sk-inspect-findings li { display: flex; align-items: baseline; gap: 6px; font-size: var(--sk-font-s); color: var(--sc-dim); }
+.sk-inspect-findings .sk-pill { height: 24px; padding: 0 8px; font-size: var(--sk-font-s); }
+/* SK-042: the right-click menu's icon row for the selection (relations, Smart dimension, Construction), above its rows */
+.sk-context-menu .menu-icon-row { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px 2px 4px; margin-bottom: 4px; border-bottom: 1px solid var(--sc-border); }
+.sk-context-menu .menu-icon-row button { display: grid; place-items: center; width: 28px; min-width: 28px; height: 28px; padding: 0; border-radius: var(--sk-radius-s); }
+/* SK-088: the Relations list and Inspect docked in the right-hand column with Properties, not floating over the drawing */
+.sk-side-panel.docked { position: static; width: auto; max-height: none; margin-bottom: 8px; box-shadow: none; background: color-mix(in srgb, var(--sc-bar) 70%, transparent); }
+/* Audit SK-072: the snap strip in the view bar; an off snap is struck through and dimmed */
+.sk-snapstrip { display: flex; gap: 1px; margin-left: 4px; padding-left: 5px; border-left: 1px solid var(--sc-border); }
+.sk-viewbar .sk-snapstrip button { width: 24px; }
+.sk-viewbar .sk-snapstrip button.on { color: var(--sk-tone); }
+.sk-viewbar .sk-snapstrip button.off { opacity: 0.45; background: linear-gradient(to top right, transparent 47%, currentColor 48%, currentColor 52%, transparent 53%); }
+/* Audit SK-031: Construction switched on (tool panel or Shift+Q): the preview, the snap ring and the pointer badge take the construction colour */
+.sketch-editor[data-construction="on"] { --sk-tone: var(--sk-warn); }
+.sketch-editor[data-construction="on"] .sk-preview { stroke-dasharray: 6 4; }
+/* Audit SK-032: the Linear pattern box's fields and its direction arrows */
+.sk-pattern-fields { display: grid; gap: 4px; margin-bottom: 4px; }
+.sk-pattern-dir { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--sk-font-s); }
+.sk-pattern-dir > b { min-width: 72px; font-weight: 600; }
+.sk-pattern-field { display: flex; align-items: center; gap: 3px; }
+.sk-pattern-field input { width: 54px; }
+.sk-pattern-note { color: var(--sc-dim); }
+.sk-pattern-arrows path { fill: none; stroke: var(--sk-tone); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* Audit SK-036: model points woken by hovering (an edge's midpoint, a round edge's centre, a corner) */
+.sk-woken { fill: none; stroke: var(--sk-warn); stroke-width: 1.3; opacity: 0.85; }
+/* audit SK-069: the curvature comb on splines (teeth and the line along their tips) */
+.sk-comb line { stroke: var(--sk-relation); stroke-width: 0.8; opacity: 0.75; }
+.sk-comb path { fill: none; stroke: var(--sk-relation); stroke-width: 1.2; }

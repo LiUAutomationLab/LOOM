@@ -1,0 +1,8 @@
+knowledge Collections.Sequences.Range {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input start "the first integer in the list";
+  input step "the amount added between consecutive integers; zero repeats start";
+  input count "how many integers the list holds";
+  aliases { "integer range"; "arithmetic sequence"; "count of integers"; }
+  works "returns count integers starting at start, each step apart";
+}

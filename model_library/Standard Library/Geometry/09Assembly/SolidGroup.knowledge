@@ -1,0 +1,7 @@
+knowledge Geometry.Assembly.SolidGroup {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solids "the parts that each receive the shared assembly name";
+  input name "the assembly name stored on each part, listed in the bill of materials";
+  aliases { "solid group"; "group parts"; "name assembly"; }
+  works "sets the property Assembly = name on every part of the list and passes the list on";
+}

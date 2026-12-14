@@ -1,0 +1,20 @@
+knowledge Geometry.Pipes.PipeTee {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input at "the point on the header where the branch leaves";
+  input headerDx "x component of the header direction";
+  input headerDy "y component of the header direction";
+  input headerDz "z component of the header direction";
+  input branchDx "x component of the branch direction";
+  input branchDy "y component of the branch direction";
+  input branchDz "z component of the branch direction";
+  input outsideDiameter "the header outside diameter";
+  input wall "the header wall thickness";
+  input branchDiameter "the branch outside diameter; it cannot exceed the header";
+  input branchWall "the branch wall thickness";
+  input headerLength "the header length; 0 means three diameters";
+  input branchLength "the branch length; 0 means two diameters";
+  input material "the pipe material";
+  aliases { "pipe tee"; "tee fitting"; "tee"; }
+  works "a header through at with a branch leaving at about a right angle";
+  input colour "display colour of the part; empty uses the default";
+}

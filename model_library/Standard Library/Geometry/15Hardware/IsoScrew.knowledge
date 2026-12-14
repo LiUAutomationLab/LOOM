@@ -1,0 +1,16 @@
+knowledge Geometry.Hardware.IsoScrew {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input size "the standard thread size, such as M6";
+  input length "the shank length of the screw along the axis from its start";
+  input axis "the line the part starts on and runs along";
+  input material "the material of the part, Steel by default";
+  input detail "cosmetic draws a plain part with the thread recorded; modeled draws the real helical thread";
+  input pitch "thread pitch: coarse, fine or a pitch in mm";
+  input axisSolid "the solid you click to take the axis from, used together with axisAt";
+  input axisAt "clicks on axisSolid that give the axis: a hole rim, round face or straight edge";
+  aliases { "socket head cap screw"; "cap screw"; "allen screw"; "ISO 4762"; }
+  works "the head bears on the axis start and the shank runs along the axis";
+  notFor "hex head: use IsoHexBolt";
+  input colour "display colour of the part; empty uses the default";
+  shows { section component; kind add; why "a standard part: it goes into an assembly as a component"; }
+}

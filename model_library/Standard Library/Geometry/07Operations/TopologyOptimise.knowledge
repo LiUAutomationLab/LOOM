@@ -1,0 +1,16 @@
+knowledge Geometry.Operations.TopologyOptimise {
+  source "written with the class by Claude, 2026-11-30; not reviewed by a person";
+  input solid "the design space: the material may only be placed inside it";
+  input fixedAt "a point on each face that is held fixed";
+  input loadsAt "a point on each face that carries the load";
+  input fx "X of the load direction";
+  input fy "Y of the load direction";
+  input fz "Z of the load direction";
+  input fraction "the share of the design space kept, below 1";
+  input cells "how many cells along the longest side of the design space";
+  input iterations "how many optimisation steps at most";
+  input smooth "how many smoothing passes on the result";
+  works "SIMP on a voxel grid: 8-node bricks, a density filter, the optimality-criteria update; the kept cells are joined with manifold3d and smoothed (Taubin)";
+  aliases { "topology optimisation"; "generative design"; "lightweight a part"; "find the load path"; "SIMP"; }
+  shows { kind cut; why "removes material (no volume effect is stated or measured)"; }
+}

@@ -1,0 +1,28 @@
+/* The Analysis panel (Inspect, P5): floats beside the 3D view so the coloured part stays in sight. */
+.analysis-panel {
+  position: fixed; right: 16px; top: 132px; z-index: 60; width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 180px);
+  display: flex; flex-direction: column; background: var(--sc-panel, #fafbfc); color: var(--sc-text, #262a32); border: 1px solid var(--sc-border, #d0d4dc);
+  border-radius: 8px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18); font-size: 12px;
+}
+.analysis-heading { display: flex; align-items: center; gap: 6px; padding: 8px 8px 6px 10px; border-bottom: 1px solid var(--sc-border, #d0d4dc); }
+.analysis-heading select { flex: 1; font-weight: 600; }
+.analysis-options { display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 8px 10px; align-items: flex-end; border-bottom: 1px solid var(--sc-border, #d0d4dc); }
+.analysis-options label { display: flex; flex-direction: column; gap: 2px; }
+.analysis-options input[type='number'] { width: 70px; }
+.analysis-options input[type='text'] { width: 220px; }
+.analysis-vector { flex-direction: row !important; align-items: center; gap: 4px !important; }
+.analysis-vector input { width: 56px !important; }
+.analysis-directions { display: flex; flex-wrap: wrap; gap: 6px; border: 0; padding: 0; margin: 0; }
+.analysis-directions label, .analysis-check { flex-direction: row !important; align-items: center; gap: 4px !important; }
+.analysis-options .dialog-hint { flex-basis: 100%; margin: 0; }
+.analysis-body { overflow: auto; padding: 8px 10px 10px; }
+.analysis-summary td:first-child { white-space: nowrap; }
+.analysis-rows { overflow-x: auto; margin-top: 8px; }
+.analysis-rows td { white-space: nowrap; }
+.analysis-legend { margin: 0 0 8px; }
+.analysis-ramp { height: 10px; border-radius: 3px; }
+.analysis-ramp-labels { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; opacity: 0.85; }
+.analysis-classes { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.analysis-classes li { display: flex; align-items: center; gap: 5px; }
+.analysis-classes i { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+.analysis-digest pre { max-height: 240px; overflow: auto; font-size: 11px; white-space: pre-wrap; }

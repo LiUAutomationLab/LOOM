@@ -1,0 +1,7 @@
+knowledge Collections.Comparison.CompareLength {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input left "the first length in the comparison";
+  input right "the second length, compared against left";
+  aliases { "compare lengths"; "which length is longer"; "length comparison"; }
+  works "compares left with right as lengths and gives less, equal and greater flags";
+}

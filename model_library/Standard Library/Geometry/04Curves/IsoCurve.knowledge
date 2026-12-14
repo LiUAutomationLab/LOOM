@@ -1,0 +1,10 @@
+knowledge Geometry.Curves.IsoCurve {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose face carries the curve";
+  input at "a point that picks the nearest face";
+  input direction "which face parameter is held fixed, u or v";
+  input fraction "where across the face the curve lies, from 0 to 1";
+  aliases { "iso curve"; "isoparametric curve"; "iso line"; }
+  works "draws the iso-parametric curve across the solid face nearest a point";
+  returns "new";
+}

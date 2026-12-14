@@ -1,0 +1,8 @@
+knowledge Geometry.Surfaces.SectionSolid {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input plane "the plane that cuts the solid";
+  input solid "the solid that is cut";
+  aliases { "section face"; "cross section surface"; "plane section"; }
+  works "gives the face a plane cuts out of a solid";
+  returns "new";
+}

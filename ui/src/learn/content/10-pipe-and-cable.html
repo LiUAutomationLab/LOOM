@@ -1,0 +1,75 @@
+<p class="learn-lede">A pump and a tank sit 300 mm apart. You put a port on each where something joins it, run a tube between the two ports, and lay a signal cable over the top on a smooth curve. Then you ask MT Studio whether the pipe and the cable are really connected and bend no tighter than they may.</p>
+
+<div class="focus"><strong>Configuration focus</strong><ul>
+  <li><strong>A port is a value, not a picture.</strong> <code>PortAt</code> records on a part where something connects, which way it leaves, how big it is and what kind it is. <code>PortIn</code> reads it back as a <code>Port</code>. A route that starts on a port follows the part wherever the part is moved.</li>
+  <li><strong>Sizes come from a standard.</strong> <code>standard</code> and <code>size</code> ("EN 10305 tube", "15x1.5") give the outside diameter, the wall and the smallest bend; the file does not repeat them.</li>
+  <li><strong>The check is separate from the build.</strong> A route can be built and still be wrong: not on its ports, or bent tighter than the pipe or cable allows. The route check says which.</li>
+</ul></div>
+<div class="lead-box">
+  <p><strong>Time:</strong> 45 minutes.</p>
+  <p><strong>You start from:</strong> nothing but MT Studio. This tutorial uses its own project, <code>PipingTutorial</code>. The Pipes tab is in the <b class="ui">Design</b> workspace.</p>
+  <p>If you want to skip ahead, this loads the finished file:</p>
+  <p><button type="button" data-act="checkpoint" data-id="t10">Load the tutorial 10 checkpoint</button></p>
+</div>
+
+<h3 class="sec">A tube and a cable between two parts</h3>
+<ol class="steps">
+<li id="project"><div>
+  <h3><span class="tag build">Build</span>Two parts with a port each</h3>
+  <p><button type="button" data-act="new-project">New project…</button></p>
+  <p>Name the project <code>PipingTutorial</code>. In <b class="ui">New MT file</b> set <strong>Filename</strong> to <code>PumpAndTank.mt</code> and create it. Open the file, select everything in the code panel (Ctrl+A) and paste this over it:</p>
+<!--file:PumpAndTank1.mt-->
+  <p>Save with Ctrl+S. The model has two outputs, <code>pump</code> and <code>tank</code>, each a closed solid of 40 × 40 × 20 mm with a volume of 32 000 mm³. The only parameter is <code>distance</code>: how far apart they stand.</p>
+  <p><span class="tag look">Look</span>The port is not a solid. <code>outletAt</code> is a point that also carries a direction, here <code>1 0 0</code>: the way a pipe leaves the pump. <code>PortAt</code> stores it, with its name and size, on the pump.</p>
+</div></li>
+
+<li id="pipe"><div>
+  <h3><span class="tag build">Build</span>A tube from one port to the other</h3>
+  <p>Replace the file with this one. It reads the two ports back with <code>PortIn</code>, makes a route between them over a waypoint, and lays a tube on the route:</p>
+<!--file:PumpAndTank2.mt-->
+  <p>The route leaves the pump along its port direction, passes <code>aloft</code> and arrives on the tank's port. <code>standard</code> and <code>size</code> set the tube to 15 × 1.5 mm and its smallest bend. The tube appears with a volume of 19 591.57 mm³.</p>
+  <p><span class="tag look">Look</span>Move the waypoint (change <code>aloft.z</code> to 120 mm) and the whole tube follows. Nothing in the file says where the bends are: they are rounded where the route turns.</p>
+</div></li>
+
+<li id="check"><div>
+  <h3><span class="tag build">Build</span>Is it connected? The route check</h3>
+  <p>In the <b class="ui">Design</b> workspace open the <b class="ui">Pipes</b> tab. In <b class="ui">Check and output</b> press <b class="ui">Route check</b>. The browser downloads a CSV with a few rows for each run:</p>
+<pre><code>run,check,status,detail
+L-101,ends,ok,the start is on pump's port outlet
+L-101,ends,ok,the end is on tank's port inlet
+L-101,bends,ok,"3 bends, smallest radius 22.5 mm (minimum 22.5 mm)"
+L-101,clearance,ok,clear of the other parts by at least 2 mm</code></pre>
+  <p>The two <em>ends</em> rows say the tube really starts and ends on the ports, not near them. The <em>bends</em> row says it has 3 bends and the tightest is exactly the 22.5 mm that 15 × 1.5 tube allows (1.5 × its outside diameter). Press <b class="ui">Line list</b> too: one line, <code>L-101</code>, 308 mm long with 3 bends, from the <code>pipe.line = "L-101"</code> in the file.</p>
+</div></li>
+
+<li id="cable"><div>
+  <h3><span class="tag build">Build</span>A cable on a smooth curve</h3>
+  <p>Replace the file with the finished one. It adds a signal port on the top of each part, and a <code>SplineCable</code> between them over a second waypoint:</p>
+<!--file:PumpAndTank.mt-->
+  <p>A cable is not bent in arcs like a tube: it is one smooth curve through its waypoints. <code>cableType = "signal 4x0.25"</code> gives its 4.2 mm diameter and its smallest bend (6 diameters, 25.2 mm), because the cable is fixed. Press <b class="ui">Route check</b> again. The cable has its own rows:</p>
+<pre><code>SIG1,ends,ok,the start is on pump's port signal
+SIG1,ends,ok,the end is on tank's port signal
+SIG1,bends,ok,"smooth curve, tightest radius 27.2 mm (minimum 25.2 mm)"</code></pre>
+  <p>The curve is measured along its whole length, not at the waypoints, so the 27.2 mm is the tightest point of the real curve.</p>
+</div></li>
+
+<li id="move"><div>
+  <h3><span class="tag build">Build</span>Move the tank</h3>
+  <p>Set <code>distance</code> to 450 mm in the Inspect panel and save. The tube grows to 28 144.42 mm³ and the cable to 7 602.6 mm³; the route check still has every row <code>ok</code>. Both ports moved with the tank.</p>
+  <p>Now set it to 150 mm. The tank is close: the tube still checks out, but the cable fails, <em>the cable curve bends to 25.0 mm radius, below the minimum 25.2 mm</em>. The cable builds, because a cable can be drawn too tight; the check is what tells you. Put <code>distance</code> back to 300 mm.</p>
+</div></li>
+
+<li id="motion"><div>
+  <h3><span class="tag build">Build</span>A cable that moves</h3>
+  <p>Add <code>wire.motion = "dynamic";</code> after the cable type, for a cable that flexes with a joint. The minimum rises from 6 to 10 diameters and the check follows: <em>smooth curve, tightest radius 45.4 mm (minimum 42.0 mm)</em>. The same cable is held to a gentler bend when it moves. Remove the line.</p>
+</div></li>
+</ol>
+
+<h3 class="sec">When the engine refuses</h3>
+<ol class="steps">
+<li id="mistakes"><div>
+  <h3><span class="tag break">Break</span>Two mistakes the file refuses to build</h3>
+  <p>In the route, change <code>route.startPort = outlet.port;</code> to <code>route.startPort = outletAt.point;</code>. The red line says <em>Point cannot bind to Port input startPort</em>: a point that only carries a direction is not a port, because a port also knows its size and its kind. Put it back.</p>
+  <p>Delete the line <code>route.size = "15x1.5";</code>. The error lists what the standard offers: <em>EN 10305 tube has no size ''. Sizes: 6x1, 8x1, 10x1, 12x1.5, 15x1.5 …</em>. The list comes from the standard's data file, so a standard you add yourself appears here too. Put the line back.</p>
+</div></li>
+</ol>

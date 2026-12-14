@@ -1,0 +1,7 @@
+knowledge Geometry.Operations.ProfileProjector {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input direction "the way the profile is projected, such as normal to the profile";
+  input profile "the closed profile that is projected";
+  input sourcePlane "the plane the profile lies in";
+  input targetSurface "the surface the profile lands on";
+}

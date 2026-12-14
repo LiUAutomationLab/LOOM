@@ -1,0 +1,13 @@
+knowledge Geometry.Pipes.PipeCap {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input at "the pipe end, a point whose direction is the way the pipe runs into the cap";
+  input standard "the pipe standard whose tables give the size, for example EN 10255 medium";
+  input size "the nominal pipe size in that standard, for example DN50";
+  input outsideDiameter "the pipe outside diameter, used instead of standard and size";
+  input wall "the pipe wall thickness, used with outsideDiameter";
+  input material "the pipe material";
+  aliases { "pipe cap"; "end cap pipe"; "close pipe end"; }
+  works "a short pipe stub closed by a plate at the pipe end";
+  notFor "flanged end: use PipeFlange";
+  input colour "display colour of the part; empty uses the default";
+}

@@ -1,0 +1,14 @@
+knowledge Geometry.Assembly.ExplodeSolids {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solids "the parts that are moved away from the centre";
+  input centre "the explosion centre every part moves away from";
+  input factor "0 is the assembly as designed; 1 doubles each part's distance from the centre";
+  input direction "radial moves straight away from the centre; x, y or z moves along that axis only";
+  input shown "whether the exploded parts are shown";
+  input trail "whether the lines the parts travel are drawn";
+  input step "position of the whole list in an ordered explosion";
+  input progress "how far the ordered explosion has run";
+  aliases { "explode assembly"; "explode parts"; }
+  works "moves each part of a list away from one centre by the same factor";
+  notFor "a single part: use ExplodeSolid";
+}

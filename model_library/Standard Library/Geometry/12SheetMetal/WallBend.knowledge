@@ -1,0 +1,11 @@
+knowledge Geometry.SheetMetal.WallBend {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input wall "the separate flat plate that is joined to the sheet by the bend";
+  input at "a point on the sheet edge where the wall stands";
+  input bendRadius "the bend radius; 0 takes the sheet's";
+  input relief "the relief shape at the bend ends";
+  aliases { "wall bend"; "bend between walls"; "join wall with bend"; }
+  works "joins a flat wall plate to the sheet edge by a true bend";
+  shows { kind add; why "adds material (no volume effect is stated or measured)"; }
+}

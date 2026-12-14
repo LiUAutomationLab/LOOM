@@ -1,0 +1,11 @@
+/* The sketch's status line (SketchStatusBar.jsx): the tool's hint, its '?' and the coordinates. Moved from sketch.css (audit SK-046). */
+.sk-hint { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--sc-dim); text-overflow: ellipsis; white-space: nowrap; }
+.sk-coords { position: absolute; left: 12px; bottom: 10px; color: var(--sc-dim); font: var(--sk-font-s) var(--code-font, ui-monospace, monospace); pointer-events: none; }
+/* right: 84px leaves the helper's corner (about 70 px wide) free: it covered the end of the hint and the coordinates (sketch pass 7) */
+.sk-status-line { position: absolute; left: 12px; right: 84px; bottom: 8px; display: flex; justify-content: space-between; gap: 16px; color: var(--sc-dim); font-size: var(--sk-font-s); pointer-events: none; }
+.sk-status-line .sk-coords { position: static; font: var(--sk-font-s) var(--code-font, ui-monospace, monospace); white-space: nowrap; }
+.sk-status-line .sk-hint { min-width: 0; }
+/* SK-045, SK-050: the hint is short and may take two lines; its full words are behind the '?' at its end (the line itself lets clicks through) */
+.sk-status-line .sk-hint { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sk-hint-more { pointer-events: auto; display: inline-grid; place-items: center; width: 24px; height: 24px; margin-left: 4px; padding: 0; vertical-align: middle; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-pill); background: var(--sc-panel); color: var(--sc-dim); font-size: var(--sk-font-s); cursor: pointer; }
+.sk-hint-more:hover { color: var(--sc-text); }

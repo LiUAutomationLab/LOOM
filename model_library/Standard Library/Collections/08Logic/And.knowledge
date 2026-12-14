@@ -1,0 +1,7 @@
+knowledge Collections.Logic.And {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input left "the first true/false input";
+  input right "the second true/false input";
+  aliases { "logical and"; "both true"; "boolean and"; }
+  works "gives true only when left and right are both true";
+}

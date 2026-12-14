@@ -1,68 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import './recipeNodes.css';
 import { createPortal } from 'react-dom';
 import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, ReactFlowProvider, useEdgesState, useNodesState } from '@xyflow/react';
+
+// Wires are smooth horizontal S-curves, as in other node editors; they fan out of a socket instead of running together.
+const EDGE_DEFAULTS = { type: 'default', pathOptions: { curvature: 0.5 } };
 import { ChevronDown, ChevronRight, CircleDot, ClipboardPaste, Copy, Plus, RefreshCw, SlidersHorizontal, Trash2, Wrench, PackagePlus, X } from 'lucide-react';
 import { api, slug } from './model.js';
 import { MT_METHOD_DRAG } from './LibraryPanel.jsx';
 import { DockTabs, StructureList } from './WorkspaceDock.jsx';
 import { extractedClassPosition, nodeBounds } from './extractedClassLayout.js';
 import MTBodyGraph from './MTBodyGraph.jsx';
+import TypedConfiguration from './TypedConfiguration.jsx';
 import CollectionCallEditor from './CollectionCallEditor.jsx';
+import { geometryInputAccepts, geometryInputObjectType, portRules, valueTypesMatch } from './portRules.js';
 import { instanceOutputPorts, evaluatedOutputPorts, inputPortOptions, projectedEdgeKey, projectedOutputPort, recordPortConnection, withInputIds, valuePortOptions, bindValuePort, disconnectValuePort, remapValuePorts, withoutValueSources, computeCallsForInstance } from './componentPorts.js';
-const INPUT_OBJECT_TYPES = {
-  GeometryMember: 'GeometricAssembly',
-  Geometry: 'GeometricAssembly',
-  GeometryCollection: 'GeometricAssembly',
-  SolidCollection: 'GeometricRegion',
-  Solid: 'GeometricRegion',
-  Surface: 'Surface',
-  ClosedProfile: 'Profile',
-  Profile: 'Profile',
-  SplineCurve: 'Spline',
-  Curve: 'Curve',
-  Line3D: 'Line',
-  Line2D: 'Line',
-  Line: 'Line',
-  Circle: 'Circle',
-  Arc: 'Arc',
-  Plane: 'Plane',
-  Axis: 'Axis',
-  Point3D: 'Point',
-  Point: 'Point',
-  Direction3D: 'Direction',
-  Direction: 'Direction'
-};
-const INPUT_COMPATIBILITY = {
-  GeometryMember: ['GeometricAssembly', 'GeometricRegion', 'CrossSection', 'Profile', 'Surface', 'Curve', 'Line', 'Circle', 'Arc', 'Spline', 'Plane', 'Axis', 'Point', 'Direction'],
-  Geometry: ['GeometricAssembly'],
-  GeometryCollection: ['GeometricAssembly'],
-  SolidCollection: ['GeometricAssembly', 'GeometricRegion'],
-  Solid: ['GeometricRegion'],
-  Surface: ['Surface'],
-  ClosedProfile: ['CrossSection', 'Profile'],
-  Profile: ['CrossSection', 'Profile'],
-  SplineCurve: ['Spline', 'Curve'],
-  Curve: ['Curve', 'Line', 'Circle', 'Arc', 'Spline'],
-  Line3D: ['Line'],
-  Line2D: ['Line'],
-  Line: ['Line'],
-  Circle: ['Circle'],
-  Arc: ['Arc'],
-  Plane: ['Plane'],
-  Axis: ['Axis'],
-  Point3D: ['Point'],
-  Point: ['Point'],
-  Direction3D: ['Direction'],
-  Direction: ['Direction']
-};
-const VALUE_COMPATIBILITY = {
-  Length: ['Length'],
-  Angle: ['Angle'],
-  Ratio: ['Ratio'],
-  Integer: ['Integer'],
-  Boolean: ['Boolean'],
-  Real: ['Real', 'Integer', 'Ratio']
-};
+// Type rules are the server's (portRules.js, served with each workspace as port_rules).
 const SEMANTIC_ROLE_OPTIONS = ['StartSection', 'EndSection', 'LowerSection', 'UpperSection', 'RootSection', 'TipSection', 'ForwardSection', 'AftSection', 'BoundaryGuideA', 'BoundaryGuideB', 'LeadingGuide', 'TrailingGuide', 'PortBoundary', 'StarboardBoundary', 'AnchoredStartPoint', 'DrivenEndPoint'];
 function refreshParameterStatuses(recipe) {
   const bound = new Set((recipe.value_bindings || []).filter(item => item.status === 'Bound').flatMap(item => item.parameter_ids || [item.parameter_id]));
@@ -84,10 +37,11 @@ function RecipeNode({
   const parameter = data.kind === 'parameter';
   return <div data-instance-id={data.instanceId || ''} className={'recipe-node ' + data.kind + (constructed && !method ? ' constructed' : '') + (selected ? ' selected' : '')}>
       {!constructed && !parameter && <Handle id="object-input" type="target" position={Position.Left} />}
-      <div className="node-type">
-        {data.hidePrimaryOutput ? 'MT component' : method ? 'MT method' : parameter ? 'Design parameter' : constructed ? 'MT method · ' + data.type : data.type}
+      <div className="recipe-node-head">{/* a tinted header: the name, and what kind of node it is as a pill */}
+        <div className="node-label">{constructed && !method ? data.methodName : data.label}</div>
+        {(() => { const kind = data.hidePrimaryOutput ? 'MT component' : method ? 'MT method' : parameter ? 'Parameter' : constructed ? data.type : data.type; return <div className="node-type" title={constructed && !method ? 'MT method · ' + data.type : kind}>{kind}</div>; })()}
       </div>
-      <div className="node-label">{constructed && !method ? data.methodName : data.label}</div>
+      <div className="recipe-node-body">
       {data.hidePrimaryOutput && <div className="node-meta">{data.label}</div>}
       {data.runtimeStatus && <div className="node-runtime-status">{data.runtimeStatus}</div>}
       {data.onToggleExpand && <button className="component-expand nodrag" title={data.expanded ? 'Collapse ' + data.label : 'Expand ' + data.label} aria-pressed={data.expanded} onClick={event => { event.stopPropagation(); data.onToggleExpand(); }}>{data.expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}Internals</button>}
@@ -113,6 +67,7 @@ function RecipeNode({
         <span>{port.name}</span><small>{port.type}{port.unit ? ` ${port.unit}` : ''}{Array.isArray(port.result) ? ` · ${port.result.length} ordered` : typeof port.result === 'number' ? ` · ${port.result}` : port.evaluated ? ` · ${port.result?.kind || 'valid'}` : ''}</small>
         <Handle id={'export:' + port.name} type="source" position={Position.Right} className="typed-handle output-handle" />
       </div>)}
+      </div>
       {(method || parameter || !constructed) && <Handle id={method ? 'method-output' : parameter ? 'parameter-output' : 'object-output'} type="source" position={Position.Right} className={method || parameter ? 'typed-handle output-handle' : ''} />}
     </div>;
 }
@@ -361,8 +316,7 @@ function connectionResult(connection, recipe, catalog) {
         problem: (method?.mt_name || targetMethod.method_id) + ' has no ' + valuePort + ' value port.'
       };
     }
-    const accepted = VALUE_COMPATIBILITY[slot.type] || [slot.type];
-    if (!accepted.includes(sourceParameter.type)) {
+    if (!valueTypesMatch(sourceParameter.type, slot.type)) {
       return {
         problem: sourceParameter.type + ' cannot bind to ' + slot.type + ' value ' + valuePort + '.'
       };
@@ -404,8 +358,7 @@ function connectionResult(connection, recipe, catalog) {
     if (!slot) return {
       problem: (method?.mt_name || targetMethod.method_id) + ' has no ' + slotName + ' input port.'
     };
-    const accepted = INPUT_COMPATIBILITY[slot.type] || [slot.type];
-    if (!accepted.includes(sourceObject.type)) {
+    if (!geometryInputAccepts(slot.type).includes(sourceObject.type)) {
       return {
         problem: sourceObject.type + ' cannot connect to ' + slot.type + ' input ' + slotName + '.'
       };
@@ -582,9 +535,6 @@ function editableTarget(target) {
   return target?.isContentEditable || ['input', 'textarea', 'select'].includes(tag);
 }
 function NodeModeller({
-  bodyDiagramState,
-  onBodyDiagramChange,
-  diagramSurface,
   designId,
   componentId,
   setNotice,
@@ -598,6 +548,9 @@ function NodeModeller({
   detachedPanels,
   dockTarget,
   productPanel,
+  problemsPanel,
+  timelinePanel,
+  problemCounts,
   geometryRevision,
   geometryParameters = [],
   onParameterChange,
@@ -617,10 +570,10 @@ function NodeModeller({
   workingSource = '',
   onExtractionSaved,
   onSourceEdit,
-  onSourceDraft,
   bodyEditingLocked = false,
   onOpenMTDefinition,
-  onShowSource,
+  onHoverNode,
+  beside3d = null,
 }) {
   const definitionOnly = Boolean(workspacePreview?.definition_only);
   const classOutputs = workspacePreview?.entry?.method_signature?.outputs || [];
@@ -632,9 +585,7 @@ function NodeModeller({
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
-  const view = 'nodes';
-  const setView = next => { if (next === 'source') onShowSource?.(); };
-  const bodyDeleteRef = useRef(null);
+  const [view, setView] = useState('nodes');
   const [focusId, setFocusId] = useState('');
   const [expandedGroups, setExpandedGroups] = useState(() => new Set());
   const showInternals = expandedGroups.size > 0;
@@ -959,7 +910,7 @@ function NodeModeller({
         inputs[slot.name].push(objectId);
         newObjects.push({
           id: objectId,
-          type: INPUT_OBJECT_TYPES[slot.type] || slot.type,
+          type: geometryInputObjectType(slot.type),
           label: slot.name + ' ' + (index + 1),
           origin: 'Generated',
           required: false,
@@ -1125,7 +1076,7 @@ function NodeModeller({
         const used = new Set([...current.objects, ...current.methods, ...(current.parameters || [])].map(item => item.id));
         target = {
           id: freshId(ownerId + '_' + slug(method.mt_name) + '_object', used),
-          type: INPUT_OBJECT_TYPES[methodSignature(method).output.type] || method.kg1_types[0],
+          type: portRules()?.geometry_input_object?.[methodSignature(method).output.type] || method.kg1_types[0],
           label: method.mt_name + ' output',
           origin: 'Generated',
           required: false,
@@ -1399,7 +1350,7 @@ function NodeModeller({
       ...current,
       objects: [...current.objects, {
         id: objectId,
-        type: INPUT_OBJECT_TYPES[slot.type] || slot.type,
+        type: geometryInputObjectType(slot.type),
         label: slot.name + ' ' + count,
         origin: 'Generated',
         required: false,
@@ -1413,7 +1364,7 @@ function NodeModeller({
   const bindInput = (slotName, index, address) => {
     if (editingLocked) return;
     const slot = methodSignature(selectedMethod).geometry_inputs.find(row => row.name === slotName);
-    const option = inputPortOptions(recipe, catalog, INPUT_COMPATIBILITY[slot.type] || [slot.type], selectedInstance.id).find(row => row.value === address);
+    const option = inputPortOptions(recipe, catalog, geometryInputAccepts(slot.type), selectedInstance.id).find(row => row.value === address);
     const objectId = option?.objectId || address;
     const bound = selectedInstance.inputs[slotName] || [];
     if (bound.some((value, itemIndex) => value === objectId && itemIndex !== index)) {
@@ -1563,7 +1514,6 @@ function NodeModeller({
     }
   };
   const deleteSelection = useCallback(() => {
-    if (workspacePreview?.body_graph) { bodyDeleteRef.current?.(); return; }
     if (!recipe) return;
     const selectedEdgeIds = new Set(activeEdgeRef.current ? [activeEdgeRef.current] : selectionRef.current.edgeIds);
     const selectedNodeIds = new Set(selectionRef.current.nodeIds);
@@ -1642,7 +1592,7 @@ function NodeModeller({
     activeEdgeRef.current = null;
     setSelection(selectionRef.current);
     if (blocked.length) setProblems(blocked);
-  }, [recipe, selectedId, setProblems, catalog, workspacePreview?.body_graph]);
+  }, [recipe, selectedId, setProblems, catalog]);
   const copySelection = useCallback(() => {
     if (!recipe) return;
     const selectedIds = new Set(selectionRef.current.nodeIds);
@@ -1796,13 +1746,14 @@ function NodeModeller({
   return <main className="recipe-workspace">
       <div className="recipe-toolbar">
         {<strong className="toolbar-label">{workspacePreview.entry.name}</strong>}
+        {onSourceEdit && <button className="icon-button" title="Add legacy collection Map" disabled={editingLocked || definitionOnly || Boolean(workspacePreview.body_graph)} onClick={() => setCollectionEditor({ component: 'LegacyMap' })}><Plus size={15} /></button>}
         <button className="icon-button" title="Copy selected nodes (Ctrl+C)" onClick={copySelection} disabled={definitionOnly || !selection.nodeIds.length}>
           <Copy size={15} />
         </button>
         <button className="icon-button" title="Paste copied nodes (Ctrl+V)" onClick={pasteSelection} disabled={definitionOnly || editingLocked || !clipboardRef.current}>
           <ClipboardPaste size={15} />
         </button>
-        <button className="icon-button danger" title="Delete selected nodes or connectors" onClick={deleteSelection} disabled={(workspacePreview.body_graph ? bodyEditingLocked : definitionOnly || editingLocked) || !selection.nodeIds.length && !selection.edgeIds.length}>
+        <button className="icon-button danger" title="Delete selected nodes or connectors" onClick={deleteSelection} disabled={definitionOnly || editingLocked || !selection.nodeIds.length && !selection.edgeIds.length}>
           <Trash2 size={15} />
         </button>
         <button className="icon-button" onClick={autoLayout} disabled={busy || !recipe || Boolean(workspacePreview.body_graph)} title="Arrange geometry and parameter nodes">
@@ -1817,7 +1768,19 @@ function NodeModeller({
       </div>
       <div className={'recipe-layout'+(workspacePreview.body_graph && view==='nodes' && rightPanel==='inspector' && !dockTarget ? ' mt-body-wide':'')}>
         <section className="modeller-center">
-        {<section className="recipe-canvas" onContextMenuCapture={openContextMenu} onDragOver={event => {
+          <div className="model-view-tabs" role="tablist" aria-label="Modeller views">{[['nodes', 'Node'], ['configure', 'Configure'], ['source', 'Source']].map(([id, label]) => <button key={id} role="tab" aria-selected={view === id} className={view === id ? 'active' : ''} onClick={() => setView(id)}>{label}</button>)}</div>
+        {view === 'source' ? sourcePanel : view === 'configure' ? <div className="model-configuration">
+          <div className="configuration-heading"><h2>Parameters</h2>{false}</div>
+          {geometryParameters.filter(item=>!(workspacePreview.configuration_parameters || []).some(p=>p.name===item.source_symbol || p.name===item.label)).map(item => <label className="configuration-parameter" key={item.id}><span>{item.label}</span><input type={typeof item.default_value === 'number' ? 'number' : 'text'} step="any" aria-label={item.label} value={item.default_value ?? ''} disabled={item.editable === false || (workspacePreview.body_graph ? bodyEditingLocked : editingLocked)} onChange={event => onParameterChange(item.id, event.target.value === '' ? '' : Number(event.target.value))} /><small>{item.unit}</small></label>)}
+          {!!workspacePreview.configuration_parameters?.length && <TypedConfiguration parameters={workspacePreview.configuration_parameters} onEdit={onParameterEdit} locked={bodyEditingLocked} />}
+          {!workspacePreview.body_graph && <><h2>Method inputs</h2><table className="method-configuration"><thead><tr><th>Method</th><th>Input</th><th>Value / object</th></tr></thead><tbody>
+            {(recipe?.methods || []).flatMap(instance => [...Object.entries(instance.values || {}).map(([port, expression]) => {
+                const method = catalog?.methods.find(item => item.id === instance.method_id);
+                const slot = methodSignature(method)?.value_inputs.find(item => item.name === port);
+                return <tr key={`${instance.id}.${port}`}><td>{recipe.objects.find(item => item.id === instance.output_object_id)?.label || instance.id}</td><td>{port}{method?.composite && slot?.type === 'Length' ? ' (mm)' : ''}</td><td>{slot?.type === 'PlaneSelection' ? <select aria-label={`${instance.id}.${port}`} value={expression} onChange={event => updatePlane(instance.id, event.target.value)}>{['XY', 'XZ', 'YZ'].map(plane => <option key={plane}>{plane}</option>)}</select> : <input aria-label={`${instance.id}.${port}`} value={inputDisplay(method, slot, expression)} onChange={event => updateValue(instance.id, port, inputValue(method, slot, event.target.value))} />}</td></tr>;
+              }), ...Object.entries(instance.inputs || {}).map(([port, ids]) => <tr key={`${instance.id}.${port}`}><td>{instance.id}</td><td>{port}</td><td>{ids.join(', ')}</td></tr>)])}
+          </tbody></table></>}
+        </div> : <section className="recipe-canvas" onContextMenuCapture={openContextMenu} onDragOver={event => {
           if (event.dataTransfer.types.includes(MT_METHOD_DRAG)) {
             event.preventDefault();
             event.dataTransfer.dropEffect = 'copy';
@@ -1825,12 +1788,13 @@ function NodeModeller({
         }} onDrop={workspacePreview.body_graph ? undefined : dropMethod}>
           {!workspacePreview.body_graph && !!classOutputs.length && <div className="class-public-ports" title="Only these explicitly declared ports are exported by this MT class. Child instance outputs remain internal.">Class outputs: {classOutputs.map(port => `${port.name}: ${port.type}`).join(' · ')}</div>}
           {!workspacePreview.body_graph && <div className="graph-focus"><select aria-label="Graph focus" value={focusId} onChange={event => setFocusId(event.target.value)}><option value="">All geometry</option>{(recipe?.objects || []).filter(item => item.producer_method_instance_id).map(item => <option value={item.id} key={item.id}>{item.label}</option>)}</select>{!!recipe?.composites?.length && <button className="icon-button" title={showInternals ? 'Collapse composite internals' : 'Expand composite internals'} aria-pressed={showInternals} disabled={!showInternals && !focusId} onClick={() => showInternals ? setExpandedGroups(new Set()) : toggleGroup(focusId)}>{showInternals ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</button>}</div>}
-          {workspacePreview.body_graph ? <MTBodyGraph diagramState={bodyDiagramState} onDiagramChange={onBodyDiagramChange} surface={diagramSurface} onDraft={onSourceDraft} onDeleteReady={handler => { bodyDeleteRef.current = handler; }} onSelectionChange={value => setSelection({nodeIds:value.nodes.map(n=>n.id),edgeIds:value.edges.map(e=>e.id)})} selectedGeometry={['points','edges','curves','meshes'].flatMap(kind=>geometry?.wireframe?.[kind] || []).find(row=>row.id===selectedObjectId)} onParameterEdit={onParameterEdit} graph={workspacePreview.body_graph} source={workingSource} sourcePath={workspacePreview.entry.source_path} onSourceEdit={onSourceEdit} onDefinition={onOpenMTDefinition} signature={workspacePreview.entry.method_signature} parameters={geometryParameters} onParameterChange={onParameterChange} layoutPositions={initialPreviewLayout} onLayoutChange={onPreviewLayoutChange} locked={bodyEditingLocked} onSource={id => { onObjectSelect?.(id); setView('source'); }} /> : busy && !recipe ? <div className="recipe-empty">
+          {workspacePreview.body_graph ? <MTBodyGraph selectedGeometry={['points','edges','curves','meshes'].flatMap(kind=>geometry?.wireframe?.[kind] || []).find(row=>row.id===selectedObjectId)} onParameterEdit={onParameterEdit} graph={workspacePreview.body_graph} source={workingSource} sourcePath={workspacePreview.entry.source_path} onSourceEdit={onSourceEdit} onDefinition={onOpenMTDefinition} signature={workspacePreview.entry.method_signature} parameters={geometryParameters} onParameterChange={onParameterChange} layoutPositions={initialPreviewLayout} onLayoutChange={onPreviewLayoutChange} locked={bodyEditingLocked} onSource={id => { onObjectSelect?.(id); setView('source'); }}
+              catalog={workspacePreview.catalog} evaluation={workspacePreview} onHoverNode={onHoverNode} beside3d={beside3d} /> : busy && !recipe ? <div className="recipe-empty">
               <RefreshCw className="spin" size={22} />Loading node modeller...
             </div> : !recipe ? <div className="recipe-empty">
               <CircleDot size={24} />No geometry in this component.
             </div> : <ReactFlowProvider>
-              <ReactFlow key={layoutKey} nodes={displayNodes} onInit={instance => {
+              <ReactFlow defaultEdgeOptions={EDGE_DEFAULTS} key={layoutKey} nodes={displayNodes} onInit={instance => {
               flowRef.current = instance;
             }} edges={viewGraph.edges.map(item => ({
               ...item,
@@ -1856,8 +1820,8 @@ function NodeModeller({
         </section>}
         </section>
         {((panel) => dockTarget ? createPortal(panel, dockTarget) : panel)(<aside className="recipe-inspector">
-          <DockTabs value={rightPanel} onChange={onRightPanelChange} onPopout={onDockPopout} onPanelPopout={onPanelPopout} detachedPanels={detachedPanels} detached={Boolean(dockTarget)} />
-          {rightPanel === 'product' ? productPanel : rightPanel === 'structure' ? <StructureList groups={[{
+          <DockTabs value={rightPanel} onChange={onRightPanelChange} onPopout={onDockPopout} onPanelPopout={onPanelPopout} detachedPanels={detachedPanels} detached={Boolean(dockTarget)} problemCounts={problemCounts} />
+          {rightPanel === 'product' ? productPanel : rightPanel === 'problems' ? problemsPanel : rightPanel === 'timeline' ? timelinePanel : rightPanel === 'structure' ? <StructureList groups={[{
           label: 'Parameters',
           items: recipe?.parameters || []
         }, {
@@ -1993,8 +1957,8 @@ function NodeModeller({
                   {methodSignature(selectedMethod).geometry_inputs.map(slot => {
                 const bound = selectedInstance.inputs[slot.name] || [];
                 const canAdd = slot.maximum === null || bound.length < slot.maximum;
-                const compatible = recipe.objects.filter(item => item.id !== selectedObject.id && (INPUT_COMPATIBILITY[slot.type] || [slot.type]).includes(item.type));
-                const portOptions = inputPortOptions(recipe, catalog, INPUT_COMPATIBILITY[slot.type] || [slot.type], selectedInstance.id);
+                const compatible = recipe.objects.filter(item => item.id !== selectedObject.id && (geometryInputAccepts(slot.type)).includes(item.type));
+                const portOptions = inputPortOptions(recipe, catalog, geometryInputAccepts(slot.type), selectedInstance.id);
                 return <div className="input-slot" key={slot.name}>
                         <div className="input-slot-heading">
                           <strong>{slot.name}</strong>

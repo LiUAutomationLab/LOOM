@@ -1,0 +1,10 @@
+knowledge Geometry.Operations.AssignPlasticRule {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the moulded part the rule is assigned to";
+  input rule "name of the plastic rule, from the plastic_rules pack";
+  aliases { "plastic rule"; "moulding rule"; "mould rule"; }
+  works "names the plastic rule the part is judged by; geometry unchanged";
+  returns "changed";
+  effects "volume same, bodies same";
+  shows { kind material; why "sets what the body is made of or its rules, not its shape"; }
+}

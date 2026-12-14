@@ -1,0 +1,8 @@
+knowledge Geometry.Pipes.CursorTurn {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input cursor "the cursor to turn; its position stays";
+  input turn "which way the cursor turns: left or right about its up, or up or down";
+  input angle "how far the cursor turns, between 0 and 180 degrees";
+  aliases { "cursor turn"; "turn cursor"; }
+  works "turns the cursor left, right, up or down without moving it";
+}

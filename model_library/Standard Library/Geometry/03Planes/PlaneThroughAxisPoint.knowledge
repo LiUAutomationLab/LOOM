@@ -1,0 +1,10 @@
+knowledge Geometry.Planes.PlaneThroughAxisPoint {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input axis "the axis line the plane contains; its start is the plane origin";
+  input point "a point off the axis that the plane also passes through";
+  input solid "the solid the axis is taken from when axisSource is edge or round face";
+  input at "a point picked on the edge or round face that gives the axis";
+  input axisSource "where the axis comes from: a line, a solid's edge, or a round face";
+  aliases { "plane through axis and point"; "axis point plane"; }
+  works "makes the plane holding a line and a point off it";
+}

@@ -1,0 +1,15 @@
+knowledge Geometry.Surfaces.SectionLoftSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input closed "carries the loft on from the last section back to the first";
+  input crown "height the middle of the loft is raised along its normal";
+  input endContinuity "continuity with endSurface: G0, G1 or G2";
+  input endSurface "surface the loft continues smoothly from at the last section";
+  input guides "two or more curves that hold the sides of the loft";
+  input ruled "joins neighbouring sections with straight lines";
+  input sections "the section curves the loft passes through, in order";
+  input startContinuity "continuity with startSurface: G0, G1 or G2";
+  input startSurface "surface the loft continues smoothly from at the first section";
+  aliases { "loft surface"; "section loft"; "lofted surface"; }
+  works "lofts an open surface through section curves in the given order";
+  returns "new";
+}

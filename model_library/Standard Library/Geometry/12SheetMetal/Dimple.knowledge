@@ -1,0 +1,11 @@
+knowledge Geometry.SheetMetal.Dimple {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input at "the centre of the dimple on the base sheet";
+  input diameter "the diameter across the foot where the dimple leaves the sheet";
+  input height "how far the dimple stands above the sheet surface";
+  input topDiameter "the diameter across the flat top; 0 means 40% of the foot";
+  aliases { "dimple"; "conical dimple"; "emboss dimple"; }
+  works "presses a conical cup out of the base flange at the point, toward the base normal side";
+  returns "changed";
+}

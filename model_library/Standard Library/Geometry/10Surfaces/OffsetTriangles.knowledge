@@ -1,0 +1,10 @@
+knowledge Geometry.Surfaces.OffsetTriangles {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input addresses "rows of indices into the points, kept as iteration provenance";
+  input first "the first list of paired points";
+  input offset "vertical offset of the copy of the second point";
+  input second "the second list of paired points, offset vertically for the triangles";
+  aliases { "offset triangles"; "triangle panels"; }
+  works "builds a triangular face between each point pair and a vertical offset copy of the second";
+  returns "new";
+}

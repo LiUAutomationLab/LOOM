@@ -1,0 +1,8 @@
+knowledge Geometry.Curves.SectionCurve {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose skin the plane cuts";
+  input plane "the plane that cuts the solid; it must cut it";
+  aliases { "section curve"; "plane section curve"; "cut line"; }
+  works "gives the exact line a plane cuts on the skin of a solid";
+  returns "new";
+}

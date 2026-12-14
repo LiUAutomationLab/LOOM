@@ -1,8 +1,8 @@
 MT GridEdges {
   descriptor { usage Template; }
-  naturalLanguage { summary "Straight axes along rectangular grid neighbors. Row-direction members precede column-direction members; each undirected edge occurs once."; }
+  naturalLanguage { summary "Straight axes along rectangular grid neighbors. Row-direction members precede column-direction members; each undirected edge occurs once."; useWhen "Use it to create straight lines connecting adjacent points in a rectangular grid of points."; }
   methodSignature {
-    input List<List<Point>> grid source configuration.grid;
+    value List<List<Point>> grid source configuration.grid;
     output List<Line> lines source algorithm.all.items;
   }
   configuration { parameter List<List<Point>> grid required; }

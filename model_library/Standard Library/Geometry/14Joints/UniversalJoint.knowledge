@@ -1,0 +1,16 @@
+knowledge Geometry.Joints.UniversalJoint {
+  source "written with the class, audit AS-009 round 3, 2026-12-09";
+  input solid "the part that is moved by the joint";
+  input solids "all bodies of a multi-body part, moved together instead of solid";
+  input fromPoint "the centre of the joint on the part, in its own coordinates";
+  input toPoint "the centre of the joint on the parent";
+  input angle1 "turn about the parent plane's x direction";
+  input angle2 "turn about the cross piece's y direction, which turns with angle1";
+  input limit "the largest turn either way of each angle";
+  input parent "the solid the part is jointed to";
+  aliases { "universal joint"; "cardan joint"; "u-joint"; "hooke joint"; }
+  works "lets the part bend about two crossed axes through one centre, with no spin of its own";
+  leaves "two turns about crossed axes through the shared centre (angle1, angle2), each within limit; no spin";
+  frames "point frames: fromPoint (+ axis) on the part in its own coordinates onto toPoint (+ axis) on the parent; or picks: fromEntity / toEntity face or edge snap onto what was picked";
+  returns "new";
+}

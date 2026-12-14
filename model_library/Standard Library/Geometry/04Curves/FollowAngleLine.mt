@@ -1,7 +1,7 @@
 MT FollowAngleLine {
   descriptor { implementation Primitive; }
   naturalLanguage {
-    summary "Creates a line from an input point using a reference plane, length, and in-plane angle.";
+    summary "Creates a line from an input point using a reference plane, length, and in-plane angle."; useWhen "Use it to draw a line from a point at a specific angle within a reference plane.";
     concepts {
       Geometry.Line3D;
     }
@@ -10,8 +10,7 @@ MT FollowAngleLine {
   methodSignature {
     input Point startPoint cardinality [1, 1];
     input Plane referencePlane cardinality [1, 1];
-    input Length length source configuration.length;
-    input Angle angle source configuration.angle;
+    values configuration;
     output Line line;
   }
 

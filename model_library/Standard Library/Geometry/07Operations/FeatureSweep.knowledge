@@ -1,0 +1,11 @@
+knowledge Geometry.Operations.FeatureSweep {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid the swept shape is added to or cut from";
+  input profile "the closed outline drawn at the start of the path, square to it";
+  input path "the curve the profile is swept along";
+  input operation "add grows the solid; cut removes from it";
+  aliases { "feature sweep"; "sweep cut"; "sweep along path"; }
+  works "sweeps the profile along the path and adds or cuts it";
+  notFor "a straight prism: use FeatureExtrude";
+  returns "changed";
+}

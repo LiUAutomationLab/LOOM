@@ -1,0 +1,8 @@
+knowledge Geometry.Surfaces.SampleGrid {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input columns "number of samples along u, including both boundaries";
+  input rows "number of samples along v, including both boundaries";
+  input surface "the surface sampled on a normalized UV grid";
+  aliases { "sample grid"; "uv grid"; "surface sampling"; }
+  works "evaluates points and unit normals on a normalized UV grid";
+}

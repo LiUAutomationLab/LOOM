@@ -1,0 +1,10 @@
+knowledge Geometry.Operations.DivideFaces {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose faces are split";
+  input mode "closed splits along seams, continuity splits kinked splines, both does both";
+  input splits "number of extra pieces each closed face is split into";
+  aliases { "divide faces"; "split closed faces"; "split seams"; }
+  works "splits closed or spline faces into more pieces; shape unchanged";
+  returns "changed";
+  effects "volume same, bodies same";
+}

@@ -1,0 +1,15 @@
+knowledge Geometry.Solids.HollowTube {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input material "material of the tube";
+  input radius "outer radius of the tube";
+  input wall "wall thickness; must be smaller than the radius";
+  input x1 "x of the tube's start point";
+  input x2 "x of the tube's end point";
+  input y1 "y of the tube's start point";
+  input y2 "y of the tube's end point";
+  input z1 "z of the tube's start point";
+  input z2 "z of the tube's end point";
+  aliases { "hollow tube"; "pipe between points"; "tube with wall"; "round tube"; }
+  works "straight from (x1, y1, z1) to (x2, y2, z2) with a bore leaving the wall thickness";
+  input colour "display colour of the tube";
+}

@@ -1,0 +1,18 @@
+knowledge Geometry.Operations.Groove {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part whose flat face gets the channel";
+  input x "x of the lower-left corner of the outer rectangle on the face";
+  input y "y of the lower-left corner of the outer rectangle on the face";
+  input z "z of the face the channel is cut down from";
+  input sizeX "outer size of the rectangle along X";
+  input sizeY "outer size of the rectangle along Y";
+  input wall "width of the channel";
+  input depth "how deep the channel is cut";
+  input clearance "extra width added on each side of the wall so the mating Lip fits";
+  input side "inside keeps the channel within the rectangle; outside puts it outside";
+  aliases { "groove"; "tongue and groove slot"; "lid groove"; }
+  works "a thin rectangular channel cut down (-Z) into a flat face";
+  notFor "a channel on any rim outline: use LipOnRim";
+  returns "changed";
+  effects "volume down";
+}

@@ -1,11 +1,8 @@
 MT WeaveGrid {
   descriptor { usage Template; }
-  naturalLanguage { summary "Generate opposite checkerboard displacements along matched local normals, then transpose the second family for crossing threads."; }
+  naturalLanguage { summary "Generate opposite checkerboard displacements along matched local normals, then transpose the second family for crossing threads."; useWhen "Use it to displace a grid of points along normals to create a woven checkerboard pattern."; }
   methodSignature {
-    input List<List<Point>> points source configuration.points;
-    input List<List<List<Real>>> normals source configuration.normals;
-    input Length offset source configuration.offset;
-    input Integer phase source configuration.phase;
+    values configuration;
     output List<List<Point>> rowPoints source algorithm.firstRows;
     output List<List<Point>> columnPoints source algorithm.crossing.columns;
   }
@@ -44,6 +41,6 @@ MT WeaveGrid {
       append firstRow to firstRows;
       append secondRow to secondRows;
     }
-    crossing.rows = secondRows;
+    crossing.rows = algorithm.secondRows;
   }
 }

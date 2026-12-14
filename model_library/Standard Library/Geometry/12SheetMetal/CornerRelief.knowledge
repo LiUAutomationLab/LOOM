@@ -1,0 +1,11 @@
+knowledge Geometry.SheetMetal.CornerRelief {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input at "points at the corners where two flange bends meet";
+  input shape "the relief shape: rectangular, round or tear";
+  input size "how large the relief is beyond the bend zone";
+  aliases { "corner relief"; "relief cut"; "bend relief corner"; }
+  works "cuts a relief at each open corner where two flange bends meet";
+  notFor "cuts only on the flat blank: use CornerTrim";
+  shows { kind cut; why "removes material (no volume effect is stated or measured)"; }
+}

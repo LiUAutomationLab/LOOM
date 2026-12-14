@@ -1,0 +1,10 @@
+knowledge Geometry.Operations.OffsetSolid {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose every face is offset";
+  input distance "how far every face moves; positive grows the solid, negative shrinks it";
+  input corners "round keeps convex corners rounded; sharp extends faces until they meet";
+  aliases { "offset solid"; "thicken all round"; "grow solid"; }
+  works "offsets every face by distance, positive grows and negative shrinks";
+  notFor "moving only some faces: use OffsetFace";
+  returns "changed";
+}

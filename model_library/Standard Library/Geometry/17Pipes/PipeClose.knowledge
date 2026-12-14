@@ -1,0 +1,12 @@
+knowledge Geometry.Pipes.PipeClose {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input startPort "the port the pipe leaves along its direction";
+  input endPort "the port the pipe arrives at along its direction";
+  input radius "the bend radius at every corner; 0 takes the minimum of the standard and size";
+  input startStub "the straight length kept at the start before the first bend";
+  input endStub "the straight length kept at the end before the last bend";
+  input standard "the pipe standard whose tables give the size, for example EN 10255 medium";
+  input size "the nominal pipe size in that standard, for example DN50";
+  aliases { "pipe close"; "joggle route"; "close pipe gap"; }
+  works "a route closing a gap between two ports across their common perpendicular";
+}

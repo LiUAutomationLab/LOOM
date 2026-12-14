@@ -1,0 +1,14 @@
+knowledge Geometry.Operations.PathFeaturePattern {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input feature "the result of a cut, hole or boss that is repeated along the path";
+  input path "the open curve the copies are laid along";
+  input count "number of copies, the feature itself the first";
+  input spacing "distance between copies along the path; 0 spreads them over the whole path";
+  input orientation "follow turns each copy with the path; identical only slides it";
+  input flip "lays the copies from the path's other end";
+  aliases { "path feature pattern"; "holes along a curve"; "feature along path"; }
+  works "repeats a feature along an open path on its own body";
+  notFor "copies of a whole solid: use PatternOnPath";
+  returns "changed";
+  shows { kind pattern; why "copies features or solids in a pattern"; }
+}

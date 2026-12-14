@@ -1,0 +1,8 @@
+knowledge Geometry.Surfaces.PointCloudSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input points "the scattered measured points, at least four, not on one line";
+  input tolerance "how closely the fitted surface follows the points";
+  aliases { "point cloud surface"; "surface from points"; "fit surface"; }
+  works "fits a thin plate surface through scattered points, at least four not on one line";
+  returns "new";
+}

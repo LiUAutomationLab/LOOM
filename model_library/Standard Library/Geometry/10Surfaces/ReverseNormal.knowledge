@@ -1,0 +1,8 @@
+knowledge Geometry.Surfaces.ReverseNormal {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input at "points picking the only faces that are turned round";
+  input surface "the surface whose normal is reversed";
+  aliases { "reverse normal"; "flip normal"; "flip surface"; }
+  works "gives the same surface with its normal reversed";
+  returns "new";
+}

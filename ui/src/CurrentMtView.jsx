@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow } from '@xyflow/react';
-import { ArrowLeft, ArrowUpRight, Box, ChevronRight, CircleDot, EyeOff, FileCode2, Focus, Layers3, Minus, Plus, RotateCcw, Search, Wrench, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Box, ChevronRight, ChevronsDownUp, ChevronsUpDown, CircleDot, EyeOff, FileCode2, Focus, LayoutGrid, Layers3, Minus, Network, Plus, RotateCcw, Search, Shrink, Wrench, X } from 'lucide-react';
 import { api } from './model.js';
+import MtCode from './MtCode.jsx';
 import { currentMtGraph, INSTANCE_KINDS } from './currentMtGraph.js';
 import { mtExploration, mtNeighbors } from './mtExploration.js';
 import { aggregateMtGraph } from './mtAggregation.js';
@@ -15,7 +16,7 @@ function GraphNode({ data }) {
   return <><Handle type="target" position={Position.Top} />{aggregate
     ? data.expanded ? <Minus size={22} /> : <Plus size={22} />
     : <Icon size={data.kind === 'project' ? 29 : data.kind === 'file' ? 21 : 15} />}
-    <span className="kg-current-label">{data.label}</span>{aggregate && <small>{data.count}</small>}
+    <span className="kg-current-label">{data.label}{data.broken && <small className="kg-broken-tag">does not read</small>}</span>{aggregate && <small>{data.count}</small>}
     <Handle type="source" position={Position.Bottom} /></>;
 }
 
@@ -217,6 +218,33 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSel
       onSelectSymbol?.(node.element.symbol_path);
     }
   };
+  // Opening a section or group adds its items, which glide out from it for 520 ms and can end beyond the edge of the view.
+  // Once they stop moving, bring the group and its items into view: pan, and zoom out only if they do not fit. Nothing moves when
+  // they are all in view already. Positions are read from the drawn nodes (fitView skips nodes React Flow has not measured).
+  const frameOpened = id => {
+    if (revealFrame.current) window.clearTimeout(revealFrame.current);
+    let last = '', still = 0, tries = 0;
+    const settle = () => {
+      const shown = flow.current?.getNodes().filter(node => node.id === id || node.data?.parentId === id) || [];
+      const at = shown.map(node => `${Math.round(node.position.x)},${Math.round(node.position.y)}`).join(';');
+      still = at && at === last ? still + 1 : 0; last = at; tries += 1;
+      if (still >= 4) { bringIntoView(shown); return; }
+      if (tries < 40) revealFrame.current = window.setTimeout(settle, 120);
+    };
+    revealFrame.current = window.setTimeout(settle, 120);
+  };
+  const bringIntoView = shown => {
+    if (shown.length < 2 || !flow.current || !canvas.current) return;   // the group alone: nothing opened
+    const size = node => node.style?.width || node.data?.size || 38;
+    const left = Math.min(...shown.map(node => node.position.x)), right = Math.max(...shown.map(node => node.position.x + size(node)));
+    const top = Math.min(...shown.map(node => node.position.y)), bottom = Math.max(...shown.map(node => node.position.y + size(node)));
+    const { x, y, zoom: now } = flow.current.getViewport(), width = canvas.current.clientWidth, height = canvas.current.clientHeight;
+    const margin = 24 / now;
+    const inView = left - margin >= -x / now && right + margin <= (width - x) / now && top - margin >= -y / now && bottom + margin <= (height - y) / now;
+    if (inView) return;
+    const fit = Math.max(0.12, Math.min(now, width / ((right - left) * 1.2 + 48), height / ((bottom - top) * 1.2 + 48)));
+    flow.current.setCenter((left + right) / 2, (top + bottom) / 2, { zoom: fit, duration: 220 });
+  };
   const reveal = id => {
     if (revealFrame.current) window.clearTimeout(revealFrame.current);
     selectInstance(model.nodes.find(node => node.id === id));
@@ -234,13 +262,32 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSel
       categories: path ? [...new Set([...openCategories, path.category])] : openCategories,
       batches: path?.batch ? [...new Set([...openBatches, path.batch])] : openBatches,
       pinned: [id], hidden: hidden.filter(item => item !== id) }).nodes.find(node => node.id === id);
-    if (target) revealFrame.current = window.setTimeout(() => flow.current?.setCenter(
-      target.position.x, target.position.y, { zoom: 1.05, duration: 160 }), 360);
+    // Frame the node where it is drawn, once it stops moving: the force layout and its 520 ms glide move it away from the
+    // aggregate's position (centring on that left a searched rail off screen), and zooming in can open a nearby batch, which
+    // moves it again: so after framing it, look once more and frame it again if it moved (at most three times).
+    if (!target) return;
+    let last = '', still = 0, framed = 0, tries = 0;
+    const settle = () => {
+      const drawn = flow.current?.getNode(id), at = drawn ? `${Math.round(drawn.position.x)},${Math.round(drawn.position.y)}` : '';
+      still = at && at === last ? still + 1 : 0;
+      last = at; tries += 1;
+      if (still >= 4 && framed === 0 || still === 1 && framed > 0 && at !== framedAt) {
+        if (framed >= 3) return;
+        const size = drawn.data?.size || 38;   // centre on it: fitView skips a node React Flow has not measured, and these often are not
+        flow.current.setCenter(drawn.position.x + size / 2, drawn.position.y + size / 2, { zoom: 1.05, duration: 160 });
+        framed += 1; framedAt = at; still = 0;
+      } else if (framed > 0 && still >= 6) return;   // it stayed where it was framed
+      if (tries < 60) revealFrame.current = window.setTimeout(settle, 120);
+    };
+    let framedAt = '';
+    revealFrame.current = window.setTimeout(settle, 120);
   };
 
+  const brokenFiles = useMemo(() => new Set(entries.filter(entry => entry.parse_error).map(entry => `file:${entry.source_path}`)), [entries]);
   const drawing = useMemo(() => {
     const reviewSymbols = new Set(reviewSelectedSymbols);
     const nodes = displayed.map(node => {
+      const broken = node.kind === 'file' && brokenFiles.has(node.id);   // a file the reader refuses: marked, so an empty file view is explained
       const size = node.size || 38;
       const place = positions[node.id] || (mode === 'detail' && !focusOnly && !activePlan
         ? animatedCenters[node.id] || renderedCenters.current[node.parentId] || node.position : node.position);
@@ -249,8 +296,8 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSel
         initialWidth: size, initialHeight: size, style: { width: size, height: size },
         handles: [{ type: 'target', position: Position.Top, x: size / 2, y: 0, width: 1, height: 1 },
           { type: 'source', position: Position.Bottom, x: size / 2, y: size, width: 1, height: 1 }],
-        className: `kg-current-node kg-current-${node.kind}${node.expanded ? ' kg-current-expanded' : ''}${selected === node.id ? ' kg-current-selected' : ''}${node.element && reviewSymbols.has(node.element.symbol_path) ? ' kg-review-selected' : ''}${node.kind === 'instance' && node.element.construction_name ? ' kg-current-method' : ''}${node.element && focusSymbols.has(node.element.symbol_path) ? ` kg-plan-affected plan-${planFocus.effect}` : ''}`,
-        data: node, ariaLabel: `${node.kind === 'section' ? 'MT section' : node.kind === 'instance' ? node.element.kind : node.kind} ${node.label}` };
+        className: `kg-current-node kg-current-${node.kind}${node.expanded ? ' kg-current-expanded' : ''}${selected === node.id ? ' kg-current-selected' : ''}${node.element && reviewSymbols.has(node.element.symbol_path) ? ' kg-review-selected' : ''}${node.kind === 'instance' && node.element.construction_name ? ' kg-current-method' : ''}${node.element && focusSymbols.has(node.element.symbol_path) ? ` kg-plan-affected plan-${planFocus.effect}` : ''}${broken ? ' kg-broken' : ''}`,
+        data: broken ? { ...node, broken } : node, ariaLabel: `${node.kind === 'section' ? 'MT section' : node.kind === 'instance' ? node.element.kind : node.kind} ${node.label}${broken ? ' (does not read)' : ''}` };
     });
     const nodeById = new Map(nodes.map(node => [node.id, node]));
     const centerOfFlowNode = node => node ? {
@@ -326,7 +373,7 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSel
       }
     }
     return { nodes, edges };
-  }, [displayed, displayedEdges, positions, animatedCenters, mode, focusOnly, selected, selectedNode, entries,
+  }, [displayed, displayedEdges, positions, animatedCenters, mode, focusOnly, selected, selectedNode, entries, brokenFiles,
     zoom, activePlan, planFocus, reviewSelectedSymbols]);
 
   return <>
@@ -387,9 +434,10 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSel
                   else if (node.data.kind === 'section') {
                     setSelected(node.id);
                     if (openSections.includes(node.id)) collapseSection(node.id);
-                    else expandSection(node.data.section);
+                    else { expandSection(node.data.section); frameOpened(node.id); }
                   } else if (node.data.kind === 'aggregate') {
                     setSelected(node.id); setOriginalOnly(false);
+                    if (!openCategories.includes(node.id) && !openBatches.includes(node.id)) frameOpened(node.id);
                     if (node.id.startsWith('category:')) {
                       setOpenCategories(value => value.includes(node.id)
                         ? value.filter(item => item !== node.id) : [...value, node.id]);
@@ -415,13 +463,14 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSel
                 <Background gap={24} size={1} color="#dce6e3" /><Controls showInteractive={false} />
               </ReactFlow>}
         {loading && <span className="kg-current-loading" role="status">Loading MT instances...</span>}
+        {mode === 'detail' && activeEntry?.parse_error && <p className="kg-broken-note kg-current-broken" role="alert">This file does not read, so it has no instances to show: {activeEntry.parse_error}</p>}
         <div className="kg-network-legend">{mode === 'overview' ? <><span className="kg-legend-hub" /> Project <span className="kg-legend-type" /> MT file</>
           : <><span className="kg-legend-type" /> MT file <span className="kg-legend-hub" /> Section <span className="kg-legend-dot" /> Instance
             <span className="kg-legend-use" /> Dependency</>}</div>
         {menu && <div className="kg-current-menu" style={{ left: menu.x, top: menu.y }} role="menu">
           {menu.id.startsWith('section:') ? <>
-            <button role="menuitem" onClick={() => { expandSection(menu.id.slice(8)); setMenu(null); }}>Expand section</button>
-            <button role="menuitem" onClick={() => { collapseSection(menu.id); setMenu(null); }}>Collapse section</button>
+            <button role="menuitem" onClick={() => { expandSection(menu.id.slice(8)); setMenu(null); }}><ChevronsUpDown size={14} />Expand section</button>
+            <button role="menuitem" onClick={() => { collapseSection(menu.id); setMenu(null); }}><ChevronsDownUp size={14} />Collapse section</button>
           </> : menu.id.startsWith('category:') || menu.id.startsWith('batch:') ? <>
             <button role="menuitem" onClick={() => {
               if (menu.id.startsWith('category:')) {
@@ -432,7 +481,7 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSel
                 setActiveBatch(menu.id);
               }
               setMenu(null);
-            }}>Expand cluster</button>
+            }}><ChevronsUpDown size={14} />Expand cluster</button>
             <button role="menuitem" onClick={() => {
               if (menu.id.startsWith('category:')) {
                 setOpenCategories(value => value.filter(item => item !== menu.id));
@@ -442,12 +491,12 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSel
                 if (activeBatch === menu.id) setActiveBatch('');
               }
               setMenu(null);
-            }}>Collapse cluster</button>
+            }}><ChevronsDownUp size={14} />Collapse cluster</button>
           </> : menu.id.startsWith('instance:') ? <>
-            <button role="menuitem" onClick={() => { expandInstance(menu.id); setMenu(null); }}>Expand neighbors</button>
-            <button role="menuitem" onClick={() => { collapseInstance(menu.id); setMenu(null); }}>Collapse neighbors</button>
-            <button role="menuitem" onClick={() => hideInstance(menu.id)}>Hide instance</button>
-          </> : <button role="menuitem" onClick={() => { setMenu(null); setMode('overview'); }}>Project overview</button>}
+            <button role="menuitem" onClick={() => { expandInstance(menu.id); setMenu(null); }}><Network size={14} />Expand neighbors</button>
+            <button role="menuitem" onClick={() => { collapseInstance(menu.id); setMenu(null); }}><Shrink size={14} />Collapse neighbors</button>
+            <button role="menuitem" onClick={() => hideInstance(menu.id)}><EyeOff size={14} />Hide instance</button>
+          </> : <button role="menuitem" onClick={() => { setMenu(null); setMode('overview'); }}><LayoutGrid size={14} />Project overview</button>}
         </div>}
       </div>
       {(selectedNode || selectedEdge) && <aside className="kg-inspector" aria-label="MT instance details">
@@ -456,7 +505,7 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSel
           {selectedEdge.bindings?.map(binding => <p key={binding.binding_id}><code>{binding.target_slot}</code> ← {binding.expression_text}</p>)}</>
           : <><small>{selectedNode.kind === 'section' ? `MT section · ${selectedNode.count} instances` : selectedNode.element?.kind || selectedNode.kind}</small>
             {selectedNode.element && <><code>{selectedNode.element.symbol_path}</code>
-              {selectedNode.element.source_text && <details><summary>MT source</summary><pre style={{whiteSpace:'pre-wrap',maxHeight:240,overflow:'auto'}}>{selectedNode.element.source_text}</pre>{selectedNode.element.source_truncated && <small>Excerpt · open the MT file for the full body.</small>}</details>}
+              {selectedNode.element.source_text && <details><summary>MT source</summary><MtCode wrap className="mt-code-panel" text={selectedNode.element.source_text} />{selectedNode.element.source_truncated && <small>Excerpt · open the MT file for the full body.</small>}</details>}
               {selectedNode.element.construction_name && <p>Method: {selectedNode.element.construction_name}</p>}
               <div className="kg-current-actions">
                 <button onClick={() => expandInstance(selectedNode.id)}><ChevronRight size={14} /> Expand {direction === 'both' ? 'neighbors' : direction}</button>

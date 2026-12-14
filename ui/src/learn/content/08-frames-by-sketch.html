@@ -1,0 +1,107 @@
+<p class="learn-lede">The fuselage of tutorials 1 to 6 has round sections, and a round section is just a radius. A real fuselage is often not round: flat-sided, oval, a double bubble. Here you draw two frames as sketches, with constraints so that they stay centred and sized by named values, and loft a solid through them.</p>
+
+<div class="focus"><strong>Configuration focus</strong><ul>
+  <li>A <strong>constraint</strong> says how a drawing is held, not where it lies. <code>midpoint O l1</code> keeps the frame centred on the origin whatever its width, so a new width never shifts the frame sideways.</li>
+  <li>A <strong>named dimension</strong>, <code>width = 400 mm</code>, is a parameter. Two sketches on two planes are driven by the same few values.</li>
+  <li><strong>Lofting drawn sections:</strong> <code>LoftSketches</code> takes any closed outline, where <code>LoftSolid</code> (tutorial 3) takes circles.</li>
+</ul></div>
+<div class="lead-box">
+  <p><strong>Time:</strong> 45 minutes.</p>
+  <p><strong>You start from:</strong> nothing but MT Studio. This tutorial uses its own project, <code>FrameTutorial</code>. Tutorial 7 teaches the sketch tools in detail; read its sketch steps first if the buttons are new to you.</p>
+</div>
+
+<h3 class="sec">Two frames and a loft</h3>
+<ol class="steps">
+<li id="project"><div>
+  <h3><span class="tag build">Build</span>A project and a starter file</h3>
+  <p><button type="button" data-act="new-project">New project…</button></p>
+  <p>Name the project <code>FrameTutorial</code>. In <b class="ui">New MT file</b> set <strong>Filename</strong> to <code>FrameLoft.mt</code> and create it. The starter is one point at the origin, the same as in tutorial 7.</p>
+</div></li>
+
+<li id="frame"><div>
+  <h3><span class="tag build">Build</span>The first frame</h3>
+  <p>On the <b class="ui">Model</b> tab click <b class="ui">New sketch</b> and choose <b class="ui">YZ Side</b>. The view turns face-on to the plane: across is Y, up is Z, and the orange dot is the origin.</p>
+  <p>Pick <b class="ui">Rectangle</b> and click a corner left of the origin on the horizontal axis, then the opposite corner up and to the right, so that the origin sits about halfway along the bottom edge. The rectangle is drawn with its sides already horizontal and vertical. The chip at the top left of the sketch says <b class="ui">4 degrees free</b>: the position and size of the corners are still open.</p>
+  <p><span class="tag look">Look</span>Do not worry that the origin is only roughly in the middle. The next step makes it exact.</p>
+</div></li>
+
+<li id="centre"><div>
+  <h3><span class="tag build">Build</span>Centre it with Midpoint</h3>
+  <p>In the <b class="ui">Constrain</b> panel of the <b class="ui">Sketch</b> tab choose <b class="ui">Midpoint</b> (or press <kbd>M</kbd>). Click the origin, then the bottom line. The chip now says <b class="ui">2 degrees free</b>: the bottom edge is on the horizontal axis and centred on the origin.</p>
+  <p>MT Studio wrote one statement for it, <code>midpoint O l1</code>: the point <code>O</code> sits halfway along line <code>l1</code>. It is a new statement of the sketch language, together with <code>parallel</code>, <code>perpendicular</code> and <code>equal</code>.</p>
+</div></li>
+
+<li id="size"><div>
+  <h3><span class="tag build">Build</span>Size it with named values</h3>
+  <p>Choose <b class="ui">Dimension</b> (or press <kbd>D</kbd>). Click the bottom left corner, then the bottom right corner. In the box type <code>width = 400 mm</code> and press Enter. Naming it makes a parameter, <code>width</code>, and binds the dimension to it. The frame grows to 400 mm and stays centred.</p>
+  <p>Do the same on the right side: click the bottom right corner, then the top right corner, and type <code>height = 300 mm</code>. The chip says <b class="ui">Fully defined</b>. Click the round green <b class="ui">check</b> button at the top right of the sketch to finish it.</p>
+</div></li>
+
+<li id="plane"><div>
+  <h3><span class="tag build">Build</span>A plane at the far end</h3>
+  <p>In the <b class="ui">Planes</b> panel of the <b class="ui">Sketch</b> tab click <b class="ui">Offset plane</b>. The <strong>plane</strong> box already holds <code>sketch1.plane</code>, the plane your sketch is on. Set <strong>name</strong> to <code>far_plane</code> and <strong>distance</strong> to <code>length = 3 m</code>, and insert it. The plane is 3 m along the sketch's normal, which is the X axis: the length of the body.</p>
+</div></li>
+
+<li id="tip"><div>
+  <h3><span class="tag build">Build</span>The second frame</h3>
+  <p>Click <b class="ui">New sketch</b> again. The list now holds <b class="ui">far_plane</b>, marked <em>reference plane</em>. Choose it and repeat the drawing: a rectangle, <b class="ui">Midpoint</b> on the origin and the bottom line, and the two dimensions, this time <code>tipWidth = 200 mm</code> and <code>tipHeight = 150 mm</code>. Finish it with the check button.</p>
+</div></li>
+
+<li id="loft"><div>
+  <h3><span class="tag build">Build</span>Loft the frames</h3>
+  <p>Back on the <b class="ui">Model</b> tab click <b class="ui">Loft sketches</b> in the <b class="ui">Form</b> panel. Set <strong>name</strong> to <code>body</code> and type this in <strong>profiles</strong>:</p>
+<pre><code>[sketch1.profile, sketch2.profile]</code></pre>
+  <p>Insert it. The status bar reports one closed solid of 3000 × 400 × 300 mm and a volume of 209 829 101.56 mm³, about 0.21 m³ (210 litres). Press Ctrl+S to save: until you do, the changes are only a draft.</p>
+  <p><span class="tag look">Look</span>The exact volume of a straight-sided body through a 400 × 300 and a 200 × 150 rectangle, 3 m apart, is 210 000 000 mm³. The loft comes out 0.08% under that because the outlines are resampled to 64 points each, which rounds the corners very slightly. That is the price of lofting any shape, and <code>LoftSketches</code> says so in its description.</p>
+</div></li>
+
+<li id="read"><div>
+  <h3><span class="tag build">Build</span>Read what was written</h3>
+  <p>Open the <b class="ui">Code</b> view. The two sketches are lists of short statements, and the whole body depends on five parameters:</p>
+<pre><code>    sketch1.entities = [
+      "point p1 -0.2 0",
+      ...
+      "midpoint O l1",
+      "dim dx p1 p2 #0",
+      "dim dy p2 p3 #1"
+    ];
+    sketch1.dimensions = [
+      inputs.width,
+      inputs.height
+    ];
+    ...
+    module Geometry.Solids.LoftSketches body;
+    body.profiles = [sketch1.profile, sketch2.profile];</code></pre>
+  <p>The numbers inside the quotes are only starting guesses. The solver moves them as little as it can to satisfy the constraints and the dimensions, so changing a parameter moves the right edges and nothing else.</p>
+</div></li>
+
+<li id="configure"><div>
+  <h3><span class="tag build">Build</span>Change the shape</h3>
+  <p>In the Inspect panel set <code>width</code> to <code>500 mm</code>. The frame widens on both sides, because it is centred, and the volume becomes 247 241 210.94 mm³. Put it back, then set <code>length</code> to <code>5 m</code>: the body stretches to 349 715 169.27 mm³.</p>
+</div></li>
+
+<li id="mistakes"><div>
+  <h3><span class="tag look">Look</span>Two mistakes, and what they say</h3>
+  <ul>
+    <li>Give <strong>profiles</strong> one sketch only, <code>[sketch1.profile]</code>. The error is <em>LoftSketches requires 2..64 ordered profiles</em>: a loft needs at least two frames.</li>
+    <li>Give it the same sketch twice, <code>[sketch1.profile, sketch1.profile]</code>. The error is <em>LoftSketches needs distinct consecutive sections</em>: both frames are in the same place.</li>
+  </ul>
+  <p>Put the list back before you go on.</p>
+</div></li>
+
+<li id="own"><div>
+  <h3><span class="tag build">Build</span>Changes of your own</h3>
+  <ul>
+    <li><strong>A round nose.</strong> Delete the second sketch's rectangle and draw a circle instead, centred 75 mm above the origin with a radius of 75 mm. The body now goes from a rectangle to a circle, and its volume is 184 397 723.93 mm³. Circles and rectangles mix because every frame is resampled the same way.</li>
+    <li><strong>A third frame.</strong> Add a plane at 1.5 m, a third sketch on it that is wider than the first, and add it to the list: <code>[sketch1.profile, sketch3.profile, sketch2.profile]</code>. Frames are joined in the order you list them, so the body bulges in the middle.</li>
+    <li><strong>Make the frames equal.</strong> Draw a square and use <b class="ui">Equal</b> on two neighbouring sides so that one dimension is enough.</li>
+  </ul>
+  <p>Tutorial 3 lofts round sections for the same kind of body. <button type="button" data-act="tutorial" data-id="t3">Open tutorial 3</button></p>
+</div></li>
+</ol>
+
+<h3 class="sec">Checkpoint</h3>
+<p>The project exactly as it should be at the end of this tutorial: <code>FrameLoft.mt</code> with both sketches, the offset plane and the loft. It replaces your <code>FrameLoft.mt</code>; MT Studio keeps a backup of the file it replaces in <code>output/backups</code>.</p>
+<!--file:FrameLoft.mt-->
+<p><button type="button" data-act="checkpoint" data-id="t8">Load the tutorial 8 checkpoint</button></p>
+<p>Before you log out: <button type="button" data-act="git">Keep your work on GitLab</button></p>

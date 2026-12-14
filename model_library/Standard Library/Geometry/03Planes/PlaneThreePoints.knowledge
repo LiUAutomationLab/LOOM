@@ -1,0 +1,8 @@
+knowledge Geometry.Planes.PlaneThreePoints {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input first "the first point; it is the plane origin";
+  input second "the second point, in the right-hand order from the first";
+  input third "the third point, which with the others gives the normal direction";
+  aliases { "three point plane"; "plane through three points"; "3 point plane"; }
+  works "makes the plane through three points, normal by the right-hand rule first to second to third";
+}

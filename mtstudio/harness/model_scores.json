@@ -1,0 +1,16 @@
+{
+  "about": "Measured agent benchmark results, one row per model and benchmark. Copied from the runs written up in docs/harness/10-agent-runs-physics-and-sources.md; add a row when a benchmark is run again. The Models page of the Agentic workspace shows these.",
+  "benchmarks": {
+    "design_bench": {"label": "Design benchmark", "what": "Five small edits on a plate model: thinner, shorter, both, a trap, and one that cannot be done (must decline)", "doc": "docs/harness/10-agent-runs-physics-and-sources.md"},
+    "design_bench_real": {"label": "Real tasks", "what": "Seven tasks: welded frames under load, a drawing sheet, a cited hole, and three that cannot be done (must decline)", "doc": "docs/harness/10-agent-runs-physics-and-sources.md"}
+  },
+  "scores": [
+    {"model": "qwen3.8:27b", "bench": "design_bench", "passed": 5, "of": 5, "declined_all": true, "date": "2026-11-12", "note": "one or two edits per task, 14 to 30 s each"},
+    {"model": "llama3.1:8b", "bench": "design_bench", "passed": 4, "of": 5, "declined_all": true, "date": "2026-11-12", "note": "fails two requirements at once; the impossible task was caught by a guard"},
+    {"model": "llama3.2:3b", "bench": "design_bench", "passed": 1, "of": 5, "declined_all": true, "date": "2026-11-12", "note": "cannot drive the tools; keep it for answering questions"},
+    {"model": "qwen3.6:27b", "bench": "design_bench_real", "passed": 7, "of": 7, "declined_all": true, "date": "2026-11-13", "note": "slowest (14 min), never wrong"},
+    {"model": "qwen3.8:27b", "bench": "design_bench_real", "passed": 7, "of": 7, "declined_all": true, "date": "2026-11-13", "note": "fastest (5 min)"},
+    {"model": "qwen3:32b", "bench": "design_bench_real", "passed": 6, "of": 7, "declined_all": true, "date": "2026-11-13", "note": "breaks the mass limit on the plain frame task"},
+    {"model": "nemotron-3.5-lightning:30b", "bench": "design_bench_real", "passed": 5, "of": 7, "declined_all": true, "date": "2026-11-13", "note": "tries parameter edits where a module input is wanted"}
+  ]
+}

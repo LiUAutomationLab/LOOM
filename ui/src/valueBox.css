@@ -1,0 +1,37 @@
+/* The one value box (ValueBox.jsx, audit X-001 / SK-005 / SK-008, 2026-12-08): the sketch's boxes keep their .sk-prompt frame from sketch.css;
+   these are the parts they now share, and the compact box the 3D handle pill opens, which has no sketch.css round it. */
+.value-box .vb-head { display: flex; align-items: center; gap: 6px; min-height: 20px; }
+.value-box .vb-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; color: var(--sc-dim); }
+.value-box .vb-actions { display: flex; gap: 3px; margin-left: auto; flex: none; }
+.value-box .vb-actions button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--sc-border); border-radius: 5px; background: transparent; color: var(--sc-dim); cursor: pointer; }
+.value-box .vb-actions .vb-ok { color: var(--sc-accent, #3bb28f); }
+.value-box .vb-actions .vb-ok:hover { background: color-mix(in srgb, var(--sc-accent, #3bb28f) 18%, transparent); border-color: var(--sc-accent, #3bb28f); }
+.value-box .vb-actions .vb-cancel:hover { color: var(--sk-bad, #d0352f); border-color: var(--sk-bad, #d0352f); }
+.value-box .vb-actions button:focus-visible { outline: 2px solid var(--sc-accent, #3bb28f); outline-offset: 1px; }
+.value-box .sk-step-field { display: flex; align-items: stretch; gap: 3px; flex: 1; min-width: 0; }
+.value-box .sk-step-field input { flex: 1; min-width: 0; }
+.value-box .sk-step { display: flex; flex-direction: column; gap: 1px; }
+.value-box .sk-step button { flex: 1; width: 24px; min-height: 12px; padding: 0; border: 1px solid var(--sc-border); border-radius: 3px; background: var(--sc-panel); color: var(--sc-dim); font-size: 7px; line-height: 1; cursor: pointer; }
+.value-box .sk-step button:hover { color: var(--sc-text); border-color: var(--sc-text); }
+
+/* Horizontal | Vertical | Aligned as a small switch of icons (audit SK-004), with a focus ring for the arrow keys */
+.value-box .sk-kind-icons { align-self: flex-start; gap: 0; border: 1px solid var(--sc-border); border-radius: 6px; overflow: hidden; }
+.value-box .sk-kind-icons button { flex: none; display: grid; place-items: center; width: 28px; height: 22px; padding: 0; border: 0; border-radius: 0; color: var(--sc-dim); }
+.value-box .sk-kind-icons button + button { border-left: 1px solid var(--sc-border); }
+.value-box .sk-kind-icons button.on { border-color: var(--sc-border); background: color-mix(in srgb, var(--sk-tone, var(--sc-accent, #3bb28f)) 20%, transparent); color: var(--sc-text); }
+.value-box .sk-kind-icons button:focus-visible { outline: 2px solid var(--sc-accent, #3bb28f); outline-offset: -2px; }
+
+/* the 3D handle's box: one row over the pill, field + ✓ ✗ */
+.value-box.compact { position: absolute; z-index: 7; display: block; width: auto; padding: 3px; border: 1.5px solid var(--sc-accent, #3bb28f); border-radius: 12px; background: var(--sc-panel, #fff); color: var(--sc-text, #222); pointer-events: auto; }
+.value-box.compact .vb-row { display: flex; align-items: center; gap: 4px; }
+.value-box.compact input { width: 84px; height: 20px; padding: 0 6px; box-sizing: border-box; border: 0; border-radius: 8px; background: transparent; color: inherit; font: 600 12px var(--code-font, ui-monospace, monospace); outline: none; }
+.value-box.compact .vb-actions button { width: 20px; height: 18px; border-radius: 9px; }
+.value-box.compact.bad { border-color: var(--sk-bad, #d0352f); }
+
+/* Audit SK-023 (2026-12-08): ▲ ▼ as 24 px targets side by side (they were 18 x 10 px with a 7 px glyph), and the step they take shown beside
+   them; the 3D handle's one-row pill keeps the small stacked pair. A driven value (SK-022) is grey and cannot be typed. */
+.value-box:not(.compact) .sk-step { flex-direction: row; align-items: center; gap: 2px; }
+.value-box:not(.compact) .sk-step button { flex: none; width: 24px; height: 24px; min-height: 24px; font-size: 10px; border-radius: 5px; }
+.value-box .vb-step-size { flex: none; min-width: 18px; padding-left: 2px; color: var(--sc-dim); font-size: 10px; white-space: nowrap; }
+.value-box.compact .vb-step-size { display: none; }
+.value-box .sk-step-field.read-only input { color: var(--sc-dim); background: color-mix(in srgb, var(--sc-dim) 10%, transparent); font-style: italic; cursor: default; }

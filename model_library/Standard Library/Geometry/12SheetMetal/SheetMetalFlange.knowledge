@@ -1,0 +1,12 @@
+knowledge Geometry.SheetMetal.SheetMetalFlange {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input baseLength "outside length of the base leg";
+  input bendRadius "inside radius of the bend";
+  input flangeHeight "outside height of the upright flange";
+  input origin "the point the bent part is placed at";
+  input thickness "sheet thickness";
+  input width "width of the part, extruded along +Y";
+  aliases { "bent bracket"; "l bracket"; "angle bracket"; "bent plate"; }
+  works "a base leg and an upright flange joined by a bend, extruded along +Y by the width";
+  notFor "a full sheet-metal part with flat pattern rules: use BaseFlange";
+}

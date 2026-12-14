@@ -1,11 +1,8 @@
 MT SpaceFrameBetweenSurfaces {
   descriptor { usage Template; }
-  naturalLanguage { summary "Square-pyramidal space-frame axes. Upper nodes are UV grid vertices; lower nodes are lower-surface cell centres. Each lower node connects to its four upper cell corners. This is an explicit MT topology, not a LunchBox equivalence claim."; }
+  naturalLanguage { summary "The member axes of a square-pyramid space frame between two surfaces: top grid, bottom grid and the diagonal webs between them, for roofs and canopies."; useWhen "Use it to generate the member axes for a square-pyramid space frame between two surfaces, for roofs and canopies."; }
   methodSignature {
-    input Surface upperSurface source configuration.upperSurface;
-    input Surface lowerSurface source configuration.lowerSurface;
-    input Integer uDivisions source configuration.uDivisions;
-    input Integer vDivisions source configuration.vDivisions;
+    values configuration;
     output List<Line> upperLines source algorithm.upperEdges.lines;
     output List<Line> lowerLines source algorithm.lowerEdges.lines;
     output List<Line> webLines source algorithm.flatWeb.items;
@@ -45,6 +42,6 @@ MT SpaceFrameBetweenSurfaces {
       web.corner11 = upper.points[address[0]+1][address[1]+1];
       append web.lines to webGroups;
     }
-    flatWeb.rows = webGroups;
+    flatWeb.rows = algorithm.webGroups;
   }
 }

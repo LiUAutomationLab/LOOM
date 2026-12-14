@@ -1,0 +1,16 @@
+knowledge Geometry.Joints.RotateJoint {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solids "the parts this joint turns and passes to the next joint";
+  input carried "further parts carried along with the turn";
+  input axis "the line the parts are turned about";
+  input angle "how far the parts are turned about the axis";
+  input axisSolid "the solid you click to take the axis from; the solid itself when not given";
+  input axisAt "clicks that give the axis: a round face, circular edge or straight edge";
+  aliases { "revolute joint"; "hinge joint"; "joint chain"; }
+  works "turns the parts it carries about the axis and passes them on";
+  input angleMin "the joint's lower stop: an angle below it is an error that names the limit";
+  input angleMax "the joint's upper stop";
+  leaves "a turn about the axis line (angle), within angleMin..angleMax, for the parts it carries and passes on";
+  frames "in place: the parts stay where they are drawn and turn about an axis line (or a picked round face or edge)";
+  notFor "a part drawn at its own origin that must be put on another part: mate it with RevoluteJoint or OriginJoint kind revolute";
+}

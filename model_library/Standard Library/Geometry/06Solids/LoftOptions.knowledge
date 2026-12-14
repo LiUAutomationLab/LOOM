@@ -1,0 +1,24 @@
+knowledge Geometry.Solids.LoftOptions {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input compatible "lines up the start points of the sections so the skin does not twist";
+  input continuity "smoothness of the smooth skin: C0, C1 or C2";
+  input endDirection "direction the skin leaves the last section: normal, vector or none";
+  input endPoint "a point the loft closes to at its end, such as a nose or spire";
+  input endTangent "length the skin runs along the end direction before bending; 0 means none";
+  input endVector "a point whose coordinates are read as the end direction";
+  input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
+  input profiles "the closed profiles the loft passes through, in order";
+  input ruled "true makes flat sides between sections; otherwise a smooth skin";
+  input smoothing "tunes the smooth skin";
+  input startDirection "direction the skin leaves the first section: normal, vector or none";
+  input startPoint "a point the loft closes to at its start, such as a nose or spire";
+  input startTangent "length the skin runs along the start direction before bending; 0 means none";
+  input startVector "a point whose coordinates are read as the start direction";
+  input targets "the bodies the result is fused with, cut from or intersected with, picked in 3D";
+  input thin "make the loft a thin wall with its first and last sections open (Thin feature)";
+  input wall "thickness of the thin loft's wall";
+  input wallSide "where the thin wall goes: inside the skin, outside it, or both (centred)";
+  input centreline "a curve the sections are carried along, square to it (Centerline parameters)";
+  aliases { "loft with options"; "smooth loft"; "loft to a point"; "loft tangency"; }
+  works "through the profiles in order, ruled or smooth, optionally closing to a start or end point";
+}

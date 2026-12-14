@@ -1,0 +1,11 @@
+knowledge Geometry.Operations.TranslateSolid {
+  returns "changed";
+  effects "volume same, bodies same";
+  works "moves by dx, dy, dz without turning";
+  input solid "the body to move";
+  input dx "how far along X";
+  input dy "how far along Y";
+  input dz "how far along Z";
+  aliases { "translate"; "move by xyz"; "shift solid"; }
+  source "aliases and facts drafted by Claude, 2026-12-05; not reviewed by a person";
+}

@@ -1,0 +1,8 @@
+knowledge Geometry.Assembly.ComponentsFromBodies {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the multi-body part split into one component per body";
+  input name "the base name; components are named name 1, name 2 and so on";
+  aliases { "components from bodies"; "split bodies into parts"; "bodies to parts"; }
+  works "makes every separate body of a part a component of its own, named name 1, name 2 and so on";
+  shows { section component; kind add; why "a standard part: it goes into an assembly as a component"; }
+}

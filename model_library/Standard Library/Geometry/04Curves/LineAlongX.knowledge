@@ -1,0 +1,10 @@
+knowledge Geometry.Curves.LineAlongX {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input originX "the x position of the line's start point";
+  input originY "the y position of the line's start point";
+  input originZ "the z position of the line's start point";
+  input length "how long the line runs along world X";
+  aliases { "line along x"; "x axis line"; }
+  works "draws a straight line parallel to world X from an origin point";
+  returns "new";
+}

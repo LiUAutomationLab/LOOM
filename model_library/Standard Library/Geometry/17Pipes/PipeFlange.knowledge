@@ -1,0 +1,13 @@
+knowledge Geometry.Pipes.PipeFlange {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input at "the pipe end, a point whose direction is the way the pipe runs into the flange";
+  input standard "the pipe standard whose tables give the size, for example EN 10255 medium";
+  input size "the nominal pipe size in that standard, for example DN50";
+  input outsideDiameter "the pipe outside diameter for the neck, used instead of standard and size";
+  input wall "the pipe wall thickness for the neck";
+  input material "the flange material";
+  input flangeSize "the nominal size of the flange disc; bolt circle and holes come from it";
+  aliases { "pipe flange"; "weld neck flange"; "flange"; }
+  works "a weld-neck flange on a pipe end, along the direction the pipe runs into it";
+  input colour "display colour of the part; empty uses the default";
+}

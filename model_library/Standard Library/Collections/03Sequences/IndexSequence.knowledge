@@ -1,0 +1,6 @@
+knowledge Collections.Sequences.IndexSequence {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input count "how many indices to make: the list runs 0 up to count minus one";
+  aliases { "index list"; "zero based indices"; "count up from zero"; }
+  works "returns the integers 0 to count minus 1 in order";
+}

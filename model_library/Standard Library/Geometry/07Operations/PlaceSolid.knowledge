@@ -1,0 +1,18 @@
+knowledge Geometry.Operations.PlaceSolid {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part built at the origin that is placed";
+  input angle "turn about the vertical axis through the origin, or about axis when given";
+  input dx "x of the move applied after the turn";
+  input dy "y of the move applied after the turn";
+  input dz "z of the move applied after the turn";
+  input axis "the line to turn about instead of the vertical axis through the origin";
+  input axisSolid "the solid you click to take the axis from; the solid itself when not given";
+  input axisAt "clicks that give the axis: a round face, circular edge or straight edge";
+  aliases { "place part"; "position part"; "place in layout"; }
+  works "turns about the vertical axis through the origin, then moves by dx, dy, dz";
+  notFor "a list of parts: use PlaceSolids";
+  notFor "placing a component inserted in an assembly: write placeDx, placeDy, placeDz and placeAngle on the part's own module instead, one statement per component (this two-module form is still read in older files)";
+  returns "new";
+  input space "world moves along the world axes, local along the part own axes";
+  input moveGrounded "false leaves a grounded part where it is";
+}

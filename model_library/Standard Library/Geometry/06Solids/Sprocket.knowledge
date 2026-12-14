@@ -1,0 +1,15 @@
+knowledge Geometry.Solids.Sprocket {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input boreRadius "radius of the central bore";
+  input cx "x of the sprocket centre";
+  input cy "y of the sprocket centre";
+  input cz "z of the sprocket centre";
+  input material "material of the sprocket";
+  input rootRadius "radius at the tooth root valleys";
+  input teeth "number of teeth, 6 to 42";
+  input thickness "thickness, extruded in +Y";
+  input tipRadius "radius at the tooth tips";
+  aliases { "sprocket"; "gear"; "chainring"; "cog"; "toothed wheel"; }
+  works "in the XZ plane with its axis along Y, extruded in +Y by its thickness";
+  input colour "display colour of the sprocket";
+}

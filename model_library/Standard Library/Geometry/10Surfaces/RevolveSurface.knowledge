@@ -1,0 +1,15 @@
+knowledge Geometry.Surfaces.RevolveSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input angle "angle the curve turns through";
+  input angle2 "angle turned the other way when extent is two sides";
+  input axis "the axis line the curve turns about";
+  input axisAt "a click on axisSolid that takes the axis from a round face or an edge";
+  input axisSolid "the solid whose face or edge is clicked to give the axis";
+  input extent "one side, symmetric (half each way) or two sides";
+  input profile "the open curve that is turned about the axis";
+  needs "axisAt: axisSolid";
+  aliases { "revolve surface"; "revolved surface"; "surface of revolution"; }
+  works "turns an open curve about an axis by an angle";
+  notFor "a closed profile meant as a solid: use RevolveProfile";
+  returns "new";
+}

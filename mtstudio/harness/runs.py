@@ -1,0 +1,591 @@
+"""Agent runs as files: what was asked, what the agent did, what it measured, and what a person decided.
+
+One JSON file per run in `<project>/harness/runs/`, so a run is versioned with the project, can be read without the Studio, and
+survives a restart. A run moves through the lifecycle in `studio_agent_runs` (queued, running, checking, proposed, merged,
+rejected, failed, cancelled) and only a person can merge or reject it: `apply` and `reject` are the only ways out of `proposed`.
+
+A run holds the **edit script** (the commands the agent applied, in the Studio's own words), the verdicts before and after, the
+guards that were checked, a short trace of the agent's tool calls, and its budget and usage. Applying a run replays the script on
+the live file, so a model that changed meanwhile gets the agent's edits merged onto it, and steps that no longer apply refuse the
+whole apply instead of half-applying it.
+
+A change the Chat proposes is a run too (`kind` 'chat', made by `record_chat` when the turn ends), so every change an assistant offered is in one
+list (Agents > Proposals, Missions) whichever route made it. Its script is the Studio commands its text translated into; when the text could not be
+translated, the run keeps the proposed text, which applies only to the exact file it was made on. Applying it in the Chat puts it in the unsaved
+draft and marks the run merged (`mark_chat_applied`); a Chat change that failed can be continued by an agent run (resume).
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import secrets
+import tempfile
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from mtstudio.harness import brief as briefs
+
+RUN_ID = re.compile(r'r\d{8}-\d{6}-[0-9a-f]{3}')
+GROUP_ID = re.compile(r'g\d{8}-\d{6}-[0-9a-f]{3}')
+FOLDER = ('harness', 'runs')
+DEFAULT_BUDGET = {'steps': 12, 'seconds': 600}
+MAX_TASK = 2000
+MAX_SECONDS = 3600
+
+
+_LOCKS: dict[str, threading.RLock] = {}
+_GUARD = threading.Lock()
+
+
+def _lock(path: Path) -> threading.RLock:
+    """One lock per run file (by its resolved, case-folded path), so two writers, or a writer and the page polling, never overlap in this process."""
+    with _GUARD:
+        return _LOCKS.setdefault(str(Path(path).resolve()).lower(), threading.RLock())
+
+
+def _retry(action, tries: int = 60, pause: float = 0.01):
+    """Windows refuses to replace a file while another handle has it open, even briefly: wait a moment instead of failing a healthy run."""
+    for attempt in range(tries):
+        try:
+            return action()
+        except PermissionError:
+            if attempt == tries - 1:
+                raise
+            time.sleep(pause)
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec='seconds')
+
+
+def folder(root, project) -> Path:
+    return briefs.project_folder(Path(root), project).joinpath(*FOLDER)
+
+
+def _path(root, project, run_id) -> Path:
+    if not isinstance(run_id, str) or not RUN_ID.fullmatch(run_id):
+        raise ValueError('That is not a run id.')
+    return folder(root, project) / f'{run_id}.json'
+
+
+def _write(path: Path, run: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with _lock(path):
+        _write_locked(path, run)
+
+
+def _write_locked(path: Path, run: dict) -> None:
+    handle, name = tempfile.mkstemp(dir=path.parent, prefix='.run-', suffix='.tmp')
+    try:
+        with os.fdopen(handle, 'w', encoding='utf-8', newline='\n') as stream:
+            json.dump(run, stream, indent=2, ensure_ascii=False)
+            stream.write('\n')
+        _retry(lambda: os.replace(name, path))
+    except BaseException:
+        try:
+            os.unlink(name)
+        except OSError:
+            pass
+        raise
+
+
+def create(root, project: str, *, source_path: str, task: str, model: str, budget: dict | None = None, objective: dict | None = None, parent: str = '', seed: list | None = None,
+           group: str = '', variant: int = 0, angle: str = '', mode: str = '', attachments: list | None = None, spec: bool = False, agent: str = '') -> dict:
+    """A new run, queued. The model must be a .mt file inside the project. `attachments` are images inside the project (a drawing,
+    a hand sketch, a photo) that the agent is shown with the task, for a model that can see images. With `spec`, the agent builds the
+    project's part spec (harness/spec.json) feature by feature."""
+    folder_of_project = briefs.project_folder(Path(root), project)
+    target = (Path(root).resolve() / source_path).resolve() if isinstance(source_path, str) else None
+    if not target or not source_path.endswith('.mt') or folder_of_project not in target.parents or not target.is_file():
+        raise ValueError('Choose a .mt model of this project for the agent to work on.')
+    task = ' '.join(str(task or '').split())
+    if not task:
+        raise ValueError('Say what the agent should do.')
+    if len(task) > MAX_TASK:
+        raise ValueError(f'The task is longer than {MAX_TASK} characters.')
+    limits = {**DEFAULT_BUDGET, **{key: value for key, value in (budget or {}).items() if key in DEFAULT_BUDGET}}
+    if not (isinstance(limits['steps'], int) and 1 <= limits['steps'] <= 60) or not (isinstance(limits['seconds'], (int, float)) and 10 <= limits['seconds'] <= MAX_SECONDS):
+        raise ValueError(f'The budget is 1 to 60 edit steps and 10 to {MAX_SECONDS} seconds.')
+    shown = _attachments(folder_of_project, attachments)
+    from mtstudio.harness import objective as objectives
+    objective = objectives.clean(objective)   # refused now if it names an unknown measurement
+    run_id = f'r{datetime.now().strftime("%Y%m%d-%H%M%S")}-{secrets.token_hex(2)[:3]}'
+    run = {'id': run_id, 'project': project, 'source_path': source_path, 'task': task, 'model': model, 'status': 'queued', 'created': now(), 'updated': now(),
+           'budget': limits, 'objective': objective, 'bindings': [], 'sheet': None, 'recheck': None, 'continued_by': '', 'parent': parent if RUN_ID.fullmatch(parent or '') else '', 'seed': _seed(seed),
+           'group': group if GROUP_ID.fullmatch(group or '') else '', 'variant': int(variant) if GROUP_ID.fullmatch(group or '') else 0, 'angle': str(angle or '')[:300], 'mode': mode if mode in ('safe', 'create') else '', 'scratch': '', 'usage': {'edit_steps': 0, 'tool_calls': 0, 'seconds': 0.0}, 'message': 'Waiting to start', 'progress': 0.0,
+           'base_revision': '', 'base_hash': '', 'script': [], 'diff': None, 'before': None, 'after': None, 'guards': [], 'ok': False, 'summary': '', 'trace': [],
+           'history': [{'at': now(), 'event': 'created', 'by': 'person'}], 'applied': None, 'attachments': shown, 'spec': bool(spec), 'agent': str(agent or '')[:40]}
+    _write(_path(root, project, run_id), run)
+    return run
+
+
+def record_chat(root, project: str, *, source_path: str, task: str, model: str, result: dict, base_source: str, thread: str = '') -> dict:
+    """A change the Chat proposed, kept as a run: proposed when it passed its checks (a person applies or rejects it, in the Chat or on
+    Proposals), failed when it did not (an agent run can continue it). `result` is chat/edit.propose's; `base_source` the text it was made on."""
+    from mtstudio.harness.draft import fingerprint
+    from mtstudio.language.mt_source_document import content_hash
+    briefs.project_folder(Path(root), project)   # a User Library project, or refused
+    task = ' '.join(str(task or '').split())[:MAX_TASK] or (result.get('summary') or 'A change from the Chat')
+    run_id = f'r{datetime.now().strftime("%Y%m%d-%H%M%S")}-{secrets.token_hex(2)[:3]}'
+    ok = bool(result.get('ok'))
+    proposed = result.get('proposed_source') if ok else None
+    diff = None
+    if proposed:
+        from mtstudio.studio.studio_versions import semantic_diff
+        try:
+            diff = semantic_diff(Path(root), source_path, base_source, proposed)
+        except Exception:   # noqa: BLE001  (the run is kept without its model diff; the text diff is in the Chat card)
+            diff = None
+    problems = [str(text)[:500] for text in (result.get('problems') or [])[:6]]
+    run = {'id': run_id, 'kind': 'chat', 'thread': str(thread or '')[:64], 'project': project, 'source_path': source_path, 'task': task, 'model': str(model or '')[:120],
+           'status': 'queued', 'created': now(), 'updated': now(), 'budget': dict(DEFAULT_BUDGET), 'objective': None, 'bindings': [], 'sheet': None, 'recheck': None,
+           'continued_by': '', 'parent': '', 'seed': [], 'group': '', 'variant': 0, 'angle': '', 'mode': '', 'scratch': '', 'usage': {'edit_steps': len(result.get('script') or []), 'tool_calls': 0, 'seconds': 0.0},
+           'progress': 1.0, 'base_revision': fingerprint(base_source), 'base_hash': content_hash(base_source),
+           'script': list(result.get('script') or []) if result.get('replayable') else [], 'proposed_source': proposed, 'diff': diff,
+           'measures': {'before': result.get('before'), 'after': result.get('after')}, 'before': None, 'after': None,
+           'guards': list(result.get('guards') or []), 'ok': ok, 'summary': str(result.get('summary') or '')[:300], 'trace': [],
+           'history': [{'at': now(), 'event': 'created', 'by': 'person'}], 'applied': None, 'attachments': [], 'spec': False}
+    move(run, 'start')
+    move(run, 'propose')
+    if ok:
+        move(run, 'pass')
+        run['message'] = 'Proposed in the Chat'
+    else:
+        move(run, 'give_up', note=(problems[0] if problems else '')[:300])
+        run['message'] = 'Not proposed: ' + (problems[0] if problems else 'it did not pass its checks')[:300]
+        run['problems'] = problems
+    _write(_path(root, project, run_id), run)
+    return run
+
+
+# Runs a thread in this process works on outside jobs.MANAGER (the Chat's step agent): recover() must not mark them lost while they work.
+_LIVE: set = set()
+
+
+def hold(run_id: str) -> None:
+    with _GUARD:
+        _LIVE.add(run_id)
+
+
+def release(run_id: str) -> None:
+    with _GUARD:
+        _LIVE.discard(run_id)
+
+
+def start_step_build(root, project: str, *, source_path: str, task: str, model: str, base_source: str) -> dict:
+    """A part the Chat's step agent builds one class call at a time, kept as a run (kind 'step-build') from the moment it starts, so it is
+    listed on Proposals and Missions while it works and after. The thread that builds it holds it (hold/release); a Studio restart leaves
+    it failed, as with any run."""
+    from mtstudio.harness.draft import fingerprint
+    from mtstudio.language.mt_source_document import content_hash
+    briefs.project_folder(Path(root), project)
+    run_id = f'r{datetime.now().strftime("%Y%m%d-%H%M%S")}-{secrets.token_hex(2)[:3]}'
+    run = {'id': run_id, 'kind': 'step-build', 'thread': '', 'project': project, 'source_path': source_path, 'task': ' '.join(str(task or '').split())[:MAX_TASK] or 'A part from the Chat',
+           'model': str(model or '')[:120], 'status': 'queued', 'created': now(), 'updated': now(), 'budget': dict(DEFAULT_BUDGET), 'objective': None, 'bindings': [], 'sheet': None,
+           'recheck': None, 'continued_by': '', 'parent': '', 'seed': [], 'group': '', 'variant': 0, 'angle': '', 'mode': '', 'scratch': '', 'usage': {'edit_steps': 0, 'tool_calls': 0, 'seconds': 0.0},
+           'progress': 0.0, 'base_revision': fingerprint(base_source), 'base_hash': content_hash(base_source), 'script': [], 'proposed_source': None, 'diff': None,
+           'measures': None, 'before': None, 'after': None, 'guards': [], 'ok': False, 'summary': '', 'trace': [], 'message': 'Building the part step by step',
+           'history': [{'at': now(), 'event': 'created', 'by': 'person'}], 'applied': None, 'attachments': [], 'spec': False}
+    move(run, 'start')
+    hold(run_id)
+    _write(_path(root, project, run_id), run)
+    return run
+
+
+def finish_step_build(root, project: str, run_id: str, result: dict, *, seconds: float = 0.0, calls: int = 0) -> dict:
+    """The step agent ended: a built part is proposed (its text replaces the open file's draft, so it applies only to the file as it was);
+    anything else fails with the agent's words. The project's rules are checked as for any change (harness/guards.py)."""
+    import re as _re
+    with _lock(_path(root, project, run_id)):
+        run = read(root, project, run_id)
+        release(run_id)
+        source = (result or {}).get('source') or ''
+        run['usage'] = {'edit_steps': calls, 'tool_calls': calls, 'seconds': round(seconds, 1)}
+        run['progress'] = 1.0
+        if run['status'] != 'running':
+            return run
+        if source and (result or {}).get('status') in ('built', 'built_with_issues'):
+            from mtstudio.language.mt_source_document import read_source
+            try:
+                base = read_source(Path(root).resolve() / run['source_path'])
+            except OSError:
+                base = ''
+            head = _re.search(r'\bMT\s+([A-Za-z_]\w*)', base)
+            if head:   # the file keeps its class name, as the Chat card does when it puts the part in the draft
+                source = _re.sub(r'^(\s*MT\s+)[A-Za-z_]\w*', lambda m: m.group(1) + head.group(1), source, count=1, flags=_re.M)
+            from mtstudio.harness import guards
+            run['guards'] = guards.check_source(root, run['source_path'], base, source)
+            failed = guards.failures(run['guards'])
+            run['proposed_source'] = None if failed else source
+            move(run, 'propose')
+            if failed:
+                move(run, 'give_up', note=failed[0][:300])
+                run['message'] = 'Not proposed: ' + failed[0][:300]
+            else:
+                move(run, 'pass')
+                run['ok'] = True
+                run['message'] = 'Built step by step in the Chat' + (f": {result['message']}" if (result or {}).get('message') else '')
+                from mtstudio.studio.studio_versions import semantic_diff
+                try:
+                    run['diff'] = semantic_diff(Path(root), run['source_path'], base, source)
+                except Exception:   # noqa: BLE001
+                    run['diff'] = None
+        else:
+            stopped = (result or {}).get('status') in ('stopped', 'cancelled')
+            move(run, 'cancel' if stopped else 'error')
+            run['message'] = (result or {}).get('message') or ('Stopped' if stopped else 'The build did not finish')
+        return save(root, run)
+
+
+def mark_chat_applied(root, project: str, run_id: str, by: str, *, auto: bool = False) -> dict:
+    """A person put a Chat change in their unsaved draft (or chose to have the Chat do it): the run is merged. Saving the file stays theirs."""
+    with _lock(_path(root, project, run_id)):
+        run = read(root, project, run_id)
+        if run.get('kind') not in ('chat', 'step-build'):
+            raise ValueError('Only a Chat change is applied from the Chat; apply an agent run on Proposals.')
+        if run['status'] == 'merged':
+            return run
+        move(run, 'merge', by_person=True)
+        from mtstudio.harness import history
+        run['history_note'] = history.ensure(root, project)   # saving the draft is then recorded as a version
+        run['applied'] = {'by': (by or 'A person')[:80], 'at': now(), 'where': 'draft', 'auto': bool(auto), 'version': '', 'rebased': False}
+        run['message'] = 'Put in the unsaved draft from the Chat' + (' (applied automatically in that conversation)' if auto else '') + '; saving the file is up to you'
+        return save(root, run)
+
+
+IMAGE_TYPES = ('.png', '.jpg', '.jpeg', '.webp')
+MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES = 4, 8_000_000
+
+
+def _attachments(project_folder: Path, attachments) -> list[str]:
+    """The images a run shows its agent, as paths relative to the project: images only, inside the project, a few, not huge."""
+    shown = []
+    for item in attachments or []:
+        path = (project_folder / str(item)).resolve()
+        if project_folder.resolve() not in path.parents or path.suffix.lower() not in IMAGE_TYPES or not path.is_file():
+            raise ValueError(f'An attachment is an image file (png, jpg, webp) inside the project: {item}')
+        if path.stat().st_size > MAX_ATTACHMENT_BYTES:
+            raise ValueError(f'The image {item} is larger than {MAX_ATTACHMENT_BYTES // 1_000_000} MB.')
+        shown.append(path.relative_to(project_folder.resolve()).as_posix())
+    if len(shown) > MAX_ATTACHMENTS:
+        raise ValueError(f'A run shows at most {MAX_ATTACHMENTS} images.')
+    return shown
+
+
+def attachment_images(root, run: dict) -> list[str]:
+    """The run's images as base64, the form Ollama takes in a message's `images`."""
+    import base64
+    folder = briefs.project_folder(Path(root), run['project'])
+    return [base64.b64encode((folder / item).read_bytes()).decode('ascii') for item in run.get('attachments') or []]
+
+
+def _seed(seed) -> list:
+    """The steps a continued run starts from: the commands of an earlier run, kept as plain data."""
+    return [{'command': str(step['command']), 'params': step.get('params') or {}, 'summary': str(step.get('summary') or '')[:200]} for step in (seed or [])[:60] if isinstance(step, dict) and step.get('command')]
+
+
+RESUMABLE = {'failed', 'cancelled'}   # a run that stopped without a proposal: out of budget, cancelled, failed its checks or lost to a restart
+
+
+def resume_plan(root, project: str, run_id: str) -> dict:
+    """What a continued run starts from: the earlier run's task, model, objective and steps, if it stopped without a proposal and made some progress or none."""
+    earlier = read(root, project, run_id)
+    if earlier['status'] not in RESUMABLE:
+        raise ValueError(f'Only a run that stopped without a proposal can be continued; this one is {earlier["status"]}.')
+    return earlier
+
+
+def save(root, run: dict) -> dict:
+    run['updated'] = now()
+    _write(_path(root, run['project'], run['id']), run)
+    return run
+
+
+def read(root, project: str, run_id: str) -> dict:
+    path = _path(root, project, run_id)
+    with _lock(path):
+        if not path.is_file():
+            raise ValueError(f'There is no run {run_id}.')
+        return _retry(lambda: json.loads(path.read_text(encoding='utf-8')))
+
+
+def listing(root, project: str) -> list[dict]:
+    """Every run of the project, newest first, without the trace and script (read one to see them)."""
+    rows = []
+    for path in sorted(folder(root, project).glob('*.json'), reverse=True):
+        try:
+            with _lock(path):
+                run = _retry(lambda: json.loads(path.read_text(encoding='utf-8')))
+        except (OSError, ValueError):
+            continue
+        rows.append({key: run.get(key) for key in ('id', 'task', 'source_path', 'model', 'status', 'created', 'updated', 'message', 'progress', 'ok', 'budget', 'usage', 'summary', 'group', 'variant', 'parent', 'continued_by', 'angle', 'mode')}
+                    | {'steps': len(run.get('script') or []), 'guards': run.get('guards') or [], 'kind': run.get('kind') or 'agent', 'thread': run.get('thread') or '', 'agent': run.get('agent') or ''})
+    rows.sort(key=lambda row: row.get('variant') or 0)   # variants of one ask keep their order (1, 2, 3) within the newest-first list
+    rows.sort(key=lambda row: row.get('created') or '', reverse=True)
+    return rows
+
+
+def move(run: dict, event: str, *, by_person: bool = False, note: str = '') -> dict:
+    """Change the run's state through the lifecycle, which refuses anything that is not allowed from here."""
+    from mtstudio.studio import studio_agent_runs
+    run['status'] = studio_agent_runs.transition(run['status'], event, by_person=by_person)
+    run['history'].append({'at': now(), 'event': event, 'by': 'person' if by_person else 'agent', **({'note': note} if note else {})})
+    return run
+
+
+def _alive(run: dict) -> bool:
+    """Is a thread in this process still working on the run?"""
+    if run.get('id') in _LIVE:   # a thread outside the job manager is building it (start_step_build)
+        return True
+    from mtstudio.harness import jobs
+    try:
+        return jobs.MANAGER.get(run.get('job') or '').status not in jobs.FINAL
+    except ValueError:
+        return False
+
+
+def recover(root, project: str) -> int:
+    """Runs marked as working whose thread is gone (the Studio restarted) are marked failed, so nothing looks alive. A run whose job is still going is left alone."""
+    lost = 0
+    for path in folder(root, project).glob('*.json'):
+        with _lock(path):
+            try:
+                run = _retry(lambda: json.loads(path.read_text(encoding='utf-8')))
+            except (OSError, ValueError):
+                continue
+            if run.get('status') in {'queued', 'running', 'checking', 'waiting'} and not _alive(run):
+                run['status'], run['message'] = 'failed', 'The Studio restarted while this run was working.'
+                run['history'].append({'at': now(), 'event': 'lost', 'by': 'system'})
+                save(root, run)
+                lost += 1
+    return lost
+
+
+def cancel_queued(root, project: str, run_id: str) -> dict:
+    """A run that never started (its job was cancelled while queued) must not stay `queued` for ever: move it to cancelled."""
+    with _lock(_path(root, project, run_id)):
+        run = read(root, project, run_id)
+        if run['status'] == 'queued':
+            move(run, 'cancel')
+            run['message'] = 'Cancelled before it started'
+            save(root, run)
+        return run
+
+
+def apply(root, project: str, run_id: str, by: str) -> dict:
+    """A person accepts the proposal: replay its edit script on the live file, save, and record a version. All or nothing."""
+    with _lock(_path(root, project, run_id)):   # apply and reject cannot both succeed: whichever comes second sees the first one's result
+        done = _apply_locked(root, project, run_id, by)
+    drop_scratch(root, done)
+    if done.get('group'):   # one variant chosen: the others were measured on the same base and cannot both be right
+        from mtstudio.harness import variants
+        done['superseded'] = variants.supersede(root, project, done, by)
+        save(root, done)
+    return done
+
+
+def scratch(root, project: str, run_id: str) -> dict:
+    """Put a proposal's result in a scratch model next to the project's files, to explore in the whole Studio before deciding.
+
+    The steps are replayed on the model as it is now and written to `scratch/<Name>_try_<id>.mt` under a new name (so it does not clash with the real one). Nothing
+    changes in the real model; the copy is deleted when the proposal is applied or rejected, and a person can delete it any time like any other file."""
+    from mtstudio.harness.draft import Draft
+    from mtstudio.harness.drawing_draft import is_drawing_source
+    from mtstudio.language.mt_source_document import read_source
+    with _lock(_path(root, project, run_id)):
+        run = read(root, project, run_id)
+        if not (run['script'] or run.get('proposed_source')) or run['status'] not in {'proposed', 'failed', 'cancelled'}:
+            raise ValueError('A scratch copy is made from a proposal, or from the steps of a run that stopped.')
+        current = read_source(Path(root).resolve() / run['source_path'])
+        if is_drawing_source(current):
+            raise ValueError('A drawing is reviewed on its sheet: a scratch copy is for models.')
+        draft, failed = _result_on(root, run, current, Draft)
+        if failed:
+            raise ValueError(f'The model has changed since the agent worked and {len(failed)} step(s) no longer apply, so there is nothing to copy.')
+        header = re.search(r'^(\s*MT\s+)(\w+)', draft.source, re.M)
+        if not header:
+            raise ValueError('The model has no MT header to rename.')
+        name = f'{header.group(2)}_try_{run_id[-3:]}'
+        text = draft.source[:header.start(2)] + name + draft.source[header.end(2):]
+        target = briefs.project_folder(Path(root), project) / 'scratch' / f'{name}.mt'
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding='utf-8', newline='\n')
+        run['scratch'] = target.relative_to(Path(root).resolve()).as_posix()
+        save(root, run)
+    return run
+
+
+def _result_on(root, run: dict, current: str, cls):
+    """The run's result on the model as it is now: its edit script replayed, or for a Chat change that had no Studio commands, its proposed
+    text, which holds only on the very text it was made on. Returns the draft and the steps that no longer apply."""
+    if run.get('script') or not run.get('proposed_source'):
+        return cls.replay(root, run['source_path'], current, run['script'])
+    from mtstudio.language.mt_source_document import content_hash
+    draft = cls(root, run['source_path'], current)
+    if content_hash(current) != run.get('base_hash'):
+        return draft, [{'summary': 'The change written in the Chat', 'command': 'text',
+                        'error': 'it was made on another version of the file and has no steps that can be replayed on this one'}]
+    draft.source = run['proposed_source']
+    return draft, []
+
+
+def drop_scratch(root, run: dict) -> None:
+    """Delete a run's scratch copy, if it made one: the proposal has been decided."""
+    relative = run.get('scratch') or ''
+    if not relative:
+        return
+    target = (Path(root).resolve() / relative).resolve()
+    scratch_folder = (Path(root).resolve() / 'User Library' / run['project'] / 'scratch').resolve()
+    if scratch_folder in target.parents:   # only ever a file in this project's scratch folder
+        target.unlink(missing_ok=True)
+
+
+def freshness(root, run: dict) -> dict:
+    """Is the model still the one a proposed run was made on? A proposal's verdicts were measured on that base: if the file has changed, they are old."""
+    from mtstudio.language.mt_source_document import content_hash, read_source
+    if run.get('status') != 'proposed':
+        return {'stale': False}
+    try:
+        now = content_hash(read_source(Path(root).resolve() / run['source_path']))
+    except OSError:
+        return {'stale': True, 'base': str(run.get('base_hash'))[:7], 'now': 'missing'}
+    return {'stale': now != run.get('base_hash'), 'base': str(run.get('base_hash'))[:7], 'now': str(now)[:7]}
+
+
+def remeasure(root, project: str, run: dict, draft, drawing: bool) -> dict:
+    """Measure a run's steps on the model as it is now: the rebased draft against the brief and the run's objective, and the model itself as the baseline.
+
+    A requirement that passes on the model today must still pass with the steps on it, and a must that the run promised (it passed in the run's own `after`) must pass
+    now. The run's objective is judged the same way: improved over today's model, with the held measurements held. Returns the numbers either way."""
+    from mtstudio.harness import brief as briefs
+    from mtstudio.harness import objective as objectives
+    from mtstudio.harness import verification
+    from mtstudio.harness.drawing_draft import DrawingDraft
+    from mtstudio.harness.draft import Draft
+    baseline = (DrawingDraft if drawing else Draft)(root, run['source_path'], draft.base)
+    brief = briefs.read(root, project)['brief']
+    rows, problems = [], []
+    promised = {row['id']: row['verdict'] for row in (run.get('after') or {}).get('verdicts', [])}
+    if brief['requirements']:
+        then, now = verification.verify_brief(brief, baseline.context()), verification.verify_brief(brief, draft.context())
+        was = {row['id']: row['verdict'] for row in then['verdicts']}
+        for row in now['verdicts']:
+            rows.append({'id': row['id'], 'title': row['title'], 'priority': row['priority'], 'model_now': was.get(row['id']), 'with_steps': row['verdict'], 'run_said': promised.get(row['id']),
+                         'value': row.get('value'), 'unit': row.get('unit')})
+            if was.get(row['id']) == 'pass' and row['verdict'] != 'pass':
+                problems.append(f'{row["id"]} ({row["title"]}) passes on the model as it is now and is {row["verdict"]} with these steps on it.')
+            elif row['priority'] == 'must' and promised.get(row['id']) == 'pass' and row['verdict'] != 'pass':
+                problems.append(f'{row["id"]} ({row["title"]}) passed when the agent worked and is {row["verdict"]} now.')
+    goal = run.get('objective')
+    objective = []
+    if goal:
+        objective = objectives.check(goal, objectives.snapshot(goal, baseline.context()), objectives.snapshot(goal, draft.context()))
+        problems += [row['message'] for row in objective if row['level'] == 'fail']
+    return {'ok': not problems, 'rows': rows, 'objective': objective, 'problems': problems, 'at': now_text(), 'summary': 'Still holds on the model as it is now.' if not problems else ' '.join(problems[:3])}
+
+
+def now_text() -> str:
+    return now()
+
+
+def recheck(root, project: str, run_id: str) -> dict:
+    """Measure a proposed run on the model as it is now and keep the result with the run, so a person sees it beside Apply. Changes no model."""
+    with _lock(_path(root, project, run_id)):
+        from mtstudio.harness.draft import Draft
+        from mtstudio.harness.drawing_draft import DrawingDraft, is_drawing_source
+        from mtstudio.language.mt_source_document import read_source
+        run = read(root, project, run_id)
+        if run['status'] != 'proposed':
+            raise ValueError(f'Only a proposed run can be re-checked; this one is {run["status"]}.')
+        current = read_source(Path(root).resolve() / run['source_path'])
+        drawing = is_drawing_source(current)
+        draft, failed = _result_on(root, run, current, DrawingDraft if drawing else Draft)
+        if failed:
+            run['recheck'] = {'ok': False, 'rows': [], 'objective': [], 'at': now(), 'problems': [f'{row["summary"] or row["command"]}: {row["error"]}' for row in failed],
+                              'summary': f'{len(failed)} step(s) no longer apply to the model as it is now.'}
+        else:
+            run['recheck'] = remeasure(root, project, run, draft, drawing)
+        return save(root, run)
+
+
+def _apply_locked(root, project: str, run_id: str, by: str) -> dict:
+    from mtstudio.harness.draft import Draft, fingerprint
+    from mtstudio.harness.drawing_draft import DrawingDraft, is_drawing_source
+    from mtstudio.language.mt_source_document import content_hash, read_source
+    from mtstudio.studio.studio_source_editing import save_source
+    from mtstudio.studio.studio_versions import checkpoint_after_save
+    run = read(root, project, run_id)
+    if run['status'] != 'proposed':
+        raise ValueError(f'Only a proposed run can be applied; this one is {run["status"]}.')
+    from mtstudio.harness import history
+    run['history_note'] = history.ensure(root, project)   # the project as it is now becomes a version first, so the change can be undone
+    path = Path(root).resolve() / run['source_path']
+    current = read_source(path)
+    drawing = is_drawing_source(current)
+    draft, failed = _result_on(root, run, current, DrawingDraft if drawing else Draft)
+    if failed:
+        steps = '; '.join(f'{row["summary"] or row["command"]}: {row["error"]}' for row in failed[:3])
+        raise ValueError(f'The model has changed since the agent worked and {len(failed)} step(s) no longer apply, so nothing was changed. {steps}')
+    plans = run.get('bindings') or []
+    if draft.source == current and not plans:
+        raise ValueError('Applying these steps would not change the model: they are already in it.')
+    rebased = content_hash(current) != run['base_hash']
+    if rebased and draft.source != current:   # the verdicts the person approved were measured on the old base: measure the result that would actually be saved
+        measured = remeasure(root, project, run, draft, drawing)
+        run['recheck'] = measured
+        if not measured['ok']:
+            save(root, run)
+            raise ValueError('The model changed since the agent worked, and on the model as it is now this proposal no longer holds, so nothing was changed. ' + ' '.join(measured['problems'][:4]))
+    from mtstudio.harness import protected
+    rules = protected.read(root, project)
+    if rules and draft.source != current:   # a person may have added a rule since the agent started: the rebased result is held to it
+        found = protected.violations(draft.diff(), rules)
+        if found:
+            raise ValueError('The rules have changed since the agent worked, so nothing was changed. ' + protected.message(found))
+    if drawing:
+        from mtstudio.studio.studio_drawings import parse_drawing
+        if parse_drawing(current)['descriptor'].get('status') == 'released':
+            raise ValueError('The drawing has been released since the agent worked: a released drawing is changed by a person, as a new revision.')
+    from mtstudio.documents import bind as citations
+    for plan in plans:   # the planned citations are checked again against today's documents before anything is written
+        try:
+            citations.bind(root, project, plan['receipt'], plan['element'], proposed=False, dry=True, by=by)
+        except ValueError as error:
+            raise ValueError(f'The cited value for {plan["element"]} no longer holds, so nothing was changed: {error}') from error
+    for plan in plans:   # the citations first: they can be repeated without harm, so a failure here leaves the model untouched and the run still proposed
+        citations.bind(root, project, plan['receipt'], plan['element'], proposed=False, dry=False, by=by)
+    if draft.source != current:
+        if drawing:   # a drawing is saved by its own writer, which also refuses a release that does not pass the redraw test
+            from mtstudio.studio.studio_drawings import _hash, save_drawing
+            save_drawing(root, run['source_path'], draft.source, _hash(current))
+        else:
+            save_source(root, run['source_path'], draft.source, content_hash(current))
+    version = checkpoint_after_save(root, run['source_path']) if draft.source != current else ''
+    if draft.source != current:
+        try:   # applying is a save: the project's automations run as after any save
+            from mtstudio.harness import automations
+            automations.after_save(root, run['source_path'])
+        except Exception:   # noqa: BLE001
+            pass
+    move(run, 'merge', by_person=True)
+    run['applied'] = {'by': (by or 'A person')[:80], 'at': now(), 'version': version or '', 'rebased': rebased, 'revision': fingerprint(draft.source), 'bindings': [f"{plan['element']} <- {plan['receipt']}" for plan in plans]}
+    run['message'] = 'Applied to the model' + (f' and {len(plans)} cited value(s) recorded' if plans else '') + (' (the model had changed meanwhile; the edits were merged onto it)' if run['applied']['rebased'] else '')
+    return save(root, run)
+
+
+def reject(root, project: str, run_id: str, by: str, reason: str = '') -> dict:
+    with _lock(_path(root, project, run_id)):
+        run = read(root, project, run_id)
+        move(run, 'reject', by_person=True, note=(reason or '')[:300])
+        run['message'] = 'Rejected' + (f': {reason.strip()[:200]}' if reason.strip() else '')
+        run['applied'] = {'by': (by or 'A person')[:80], 'at': now(), 'rejected': True}
+        saved = save(root, run)
+    drop_scratch(root, saved)
+    return saved
+
+
+def stamp(started: float) -> float:
+    return round(time.monotonic() - started, 1)

@@ -2,10 +2,9 @@ MT ConnectPointPairs {
   descriptor {
     version "0.13"; usage Template;
   }
-  naturalLanguage { summary "One actual TwoPointLine per corresponding pair, with strict list matching."; }
+  naturalLanguage { summary "One actual TwoPointLine per corresponding pair, with strict list matching."; useWhen "Use it to create a list of straight lines connecting corresponding points from two separate lists."; }
   methodSignature {
-    input List<Point> startPoints source configuration.startPoints;
-    input List<Point> endPoints source configuration.endPoints;
+    values configuration;
     output List<Line> lines source algorithm.lines;
   }
   configuration {
@@ -21,13 +20,13 @@ MT ConnectPointPairs {
     paired.right = inputs.endPoints;
 
     let List<Line> lines = [];
-    for each index in range(paired.count) {
+    for each index in range(algorithm.paired.count) {
 
       module Geometry.Curves.TwoPointLine line;
 
 
-      line.startPoint = paired.first[index];
-      line.endPoint = paired.second[index];
+      line.startPoint = algorithm.paired.first[index];
+      line.endPoint = algorithm.paired.second[index];
 
       append line.line to lines;
     }

@@ -1,7 +1,7 @@
 MT AngleNormalLine {
   descriptor { implementation Primitive; }
   naturalLanguage {
-    summary "Creates a finite line from a start point at an angle to a reference line in a reference plane.";
+    summary "Creates a finite line from a start point at an angle to a reference line in a reference plane."; useWhen "Use it to draw a line at a specific angle to a reference line within a defined plane.";
     concepts {
       Geometry.Line3D;
     }
@@ -11,8 +11,8 @@ MT AngleNormalLine {
     input Point startPoint cardinality [1, 1];
     input Line referenceLine cardinality [1, 1];
     input Plane referencePlane cardinality [1, 1];
-    input Angle angle source configuration.angle;
-    input Length length source configuration.length;
+    value Angle angle source configuration.angle;
+    value Length length source configuration.length;
     output Line line;
   }
 

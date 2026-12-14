@@ -1,0 +1,20 @@
+/* Face makers (construction geometry part 3): the hover tag (A), the "made this face" mark on a Browser row and a history chip (B),
+   the Made by part of the picked-faces bar (B) and the Colour by feature legend (D). */
+.face-maker-tag { position: fixed; z-index: 60; pointer-events: none; display: flex; flex-direction: column; gap: 2px; max-width: 250px;
+  padding: 6px 9px; border-radius: 6px; border: 1px solid var(--sc-line, #353a45); background: var(--sc-panel, #1b1e24); color: var(--sc-text, #e6e8ec);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); font-size: 12px; line-height: 1.35; }
+.face-maker-tag strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.face-maker-tag span { color: var(--sc-dim, #9aa1ad); font-family: var(--code-font, ui-monospace, monospace); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.browser-row.browser-made-by { box-shadow: inset 0 0 0 1px #e8b84a; background: rgba(255, 209, 102, 0.18); }
+.history-strip .history-chip.made-by, .history-chip.made-by { border-color: #e8b84a; box-shadow: 0 0 0 1px #e8b84a; background: rgba(255, 209, 102, 0.22); }
+
+.selection-bar .sb-made-by { display: inline-flex; align-items: center; gap: 4px; margin-right: 2px; padding-left: 8px; border-left: 1px solid var(--sc-line, #c4d0d4); white-space: nowrap; font-size: 12px; }
+.selection-bar .sb-made-by i { width: 9px; height: 9px; border-radius: 2px; background: #e8b84a; }
+.selection-bar .sb-made-by b { font-weight: 600; }
+
+.feature-legend { position: absolute; right: 12px; bottom: 112px; z-index: 7; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; max-width: min(260px, calc(100% - 24px)); max-height: 40%; overflow-y: auto;
+  padding: 6px 9px; border-radius: 6px; border: 1px solid var(--sc-line, #c4d0d4); background: var(--sc-panel, rgba(27, 30, 36, 0.92)); font-size: 11px; }
+.feature-legend button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: inherit; padding: 0; cursor: pointer; font: inherit; }
+.feature-legend button:hover, .feature-legend button:focus-visible { text-decoration: underline; }
+.feature-legend i { width: 10px; height: 10px; border-radius: 2px; flex: none; }

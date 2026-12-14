@@ -1,0 +1,12 @@
+knowledge Geometry.Solids.ExtrudeToPoint {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input fromPlane "a list of one plane the extrusion starts on instead of the profile plane";
+  input offset "distance past the point (positive) or short of it (negative)";
+  input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
+  input plane "the plane the profile lies on";
+  input point "the vertex or point whose parallel plane ends the extrusion";
+  input profile "the closed profile that is extruded";
+  input targets "the bodies the result is fused with, cut from or intersected with, picked in 3D";
+  aliases { "up to vertex"; "extrude to point"; "extrude to vertex"; }
+  works "along the profile plane normal up to the plane through the point parallel to the profile plane";
+}

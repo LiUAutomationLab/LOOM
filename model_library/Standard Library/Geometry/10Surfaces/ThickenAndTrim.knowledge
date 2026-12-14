@@ -1,0 +1,15 @@
+knowledge Geometry.Surfaces.ThickenAndTrim {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input dx "x of the direction the surface is thickened and cut along";
+  input dy "y of the direction the surface is thickened and cut along";
+  input dz "z of the direction the surface is thickened and cut along";
+  input openings "closed profiles cut out of the plate, carried along the direction";
+  input outline "the closed profile; the plate keeps what is inside it";
+  input plane "the plane the outline and openings are drawn on, square to the direction";
+  input reach "how far the outline and openings are carried through the plate";
+  input surface "the skin that is thickened into a plate";
+  input thickness "plate thickness measured along the direction";
+  aliases { "thicken and trim"; "panel from skin"; "trimmed thicken"; }
+  works "thickens a surface along a direction, then cuts it to an outline";
+  returns "new";
+}

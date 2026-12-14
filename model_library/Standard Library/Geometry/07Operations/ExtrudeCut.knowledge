@@ -1,0 +1,14 @@
+knowledge Geometry.Operations.ExtrudeCut {
+  returns "changed";
+  effects "volume down, bodies same";
+  works "the profile pushed into the material along its plane's normal by distance";
+  input solid "the body to cut";
+  input profile "the closed outline of the cut";
+  input plane "the plane the profile is on";
+  input distance "how deep into the material along the plane normal";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input direction "one way cuts along the plane normal; both ways cuts the distance each way";
+  input reverse "true cuts against the plane's normal";
+  input scopeAt "a point on each body the cut acts on; empty cuts all bodies";
+  aliases { "extrude cut"; "cut extrude"; "pocket"; "cut a sketch"; }
+}

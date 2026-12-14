@@ -1,0 +1,10 @@
+knowledge Geometry.Curves.ExtendCurveToFace {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input curve "the curve to lengthen at one end";
+  input solid "the solid that owns the face to extend to";
+  input at "a point on the face the curve is extended to";
+  input near "a point near the curve end that is extended";
+  aliases { "extend curve to face"; "lengthen curve to face"; }
+  works "lengthens a curve at one end until it meets the picked face of a solid";
+  returns "new";
+}

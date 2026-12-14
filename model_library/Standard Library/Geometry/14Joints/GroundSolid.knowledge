@@ -1,0 +1,13 @@
+knowledge Geometry.Joints.GroundSolid {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part moved by the inverse of the grounded part's moves";
+  input grounded "the part that goes back to where it was drawn";
+  aliases { "ground solid"; "ground one part"; }
+  works "moves one solid by the inverse of the moves the grounded part was given";
+  returns "changed";
+  effects "volume same, bodies same";
+  notFor "grounding a whole list of parts: use Ground";
+  leaves "not a mate: puts one part back where the grounded part says";
+  frames "the part and the grounded part";
+  notFor "a base part that nothing moves: it needs no ground step, it is the parent of the mates";
+}

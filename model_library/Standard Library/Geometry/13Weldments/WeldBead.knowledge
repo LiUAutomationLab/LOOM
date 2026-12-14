@@ -1,0 +1,15 @@
+knowledge Geometry.Weldments.WeldBead {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input material "material of the weld bead";
+  input offset "how far along the line the bead starts, when segment is set";
+  input path "the line the bead runs along";
+  input process "welding process, such as MAG, MIG, TIG, MMA or Laser";
+  input segment "bead length; 0 runs the bead the whole line";
+  input sideA "a point on the first surface, giving the direction of one weld leg";
+  input sideB "a point on the second surface, giving the direction of the other leg";
+  input size "weld leg size";
+  aliases { "weld bead"; "fillet weld"; "weld along line"; }
+  works "a triangular fillet section run along a line path in the corner between two surfaces";
+  notFor "placing by clicking two faces: use WeldBeadAtFaces";
+  input colour "display colour of the part; empty uses the default";
+}

@@ -1,0 +1,11 @@
+knowledge Geometry.SheetMetal.StiffeningRib {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input path "the line the rib runs along on the base flange";
+  input height "how high the rib stands";
+  input width "the width of the flat top of the rib";
+  input run "the length of the sloping sides and ends; 0 means the height";
+  aliases { "stiffening rib"; "embossed rib"; "sheet rib"; }
+  works "a raised strip with sloping sides along the line in the base flange";
+  returns "changed";
+}

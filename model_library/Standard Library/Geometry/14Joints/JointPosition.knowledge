@@ -1,0 +1,10 @@
+knowledge Geometry.Joints.JointPosition {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input values "joint parameter values, each written as parameter = expression, such as crank = 30 deg";
+  input placements "stored placements of parts for the named position";
+  aliases { "joint position"; "named position"; "saved pose"; }
+  works "stores joint parameter values under a name so the assembly can be set back to them";
+  input name "the name of the position";
+  leaves "not a mate: a named set of joint values";
+  frames "parameter = expression";
+}

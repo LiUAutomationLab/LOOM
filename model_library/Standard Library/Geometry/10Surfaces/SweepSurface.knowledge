@@ -1,0 +1,13 @@
+knowledge Geometry.Surfaces.SweepSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input mode "corrected keeps the profile from twisting, frenet follows curvature, fixed keeps sections parallel";
+  input path "the curve the profile is swept along; leave unset when using pathAt";
+  input pathAt "points picking edges of solid, joined end to end, to sweep along";
+  input profile "the open curve that is swept";
+  input solid "the solid whose edges near pathAt give the path";
+  needs "pathAt: solid";
+  aliases { "sweep surface"; "swept surface"; "surface sweep"; }
+  works "sweeps an open curve along a path";
+  notFor "a closed profile meant as a solid: use Sweep";
+  returns "new";
+}

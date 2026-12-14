@@ -1,0 +1,45 @@
+import React, { useEffect, useState } from 'react';
+import { Check, Plus, Trash2 } from 'lucide-react';
+import { api } from '../model.js';
+
+// The project's standing instructions and the facts the assistant keeps ("Remember that ..."), shown and edited in the Chat's context panel.
+// Both go into the model's instructions for every conversation of the project. `version` changes when a turn remembered something.
+export default function ProjectNotes({ project, version, onError }) {
+  const [saved, setSaved] = useState(null), [instructions, setInstructions] = useState(''), [memory, setMemory] = useState([]);
+  const [newFact, setNewFact] = useState(''), [busy, setBusy] = useState(false), [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!project) return undefined;
+    const controller = new AbortController();
+    api('/api/chat/notes', { method: 'POST', signal: controller.signal, body: JSON.stringify({ project }) })
+      .then(value => { setSaved(value); setInstructions(value.instructions); setMemory(value.memory); })
+      .catch(failure => { if (failure.name !== 'AbortError') onError?.(failure.message); });
+    return () => controller.abort();
+  }, [project, version]);
+  const save = async (next = {}) => {
+    setBusy(true); setDone(false);
+    try {
+      const value = await api('/api/chat/notes/save', { method: 'POST', body: JSON.stringify({ project, instructions: next.instructions ?? instructions, memory: next.memory ?? memory }) });
+      setSaved(value); setInstructions(value.instructions); setMemory(value.memory); setDone(true);
+    } catch (failure) { onError?.(failure.message); } finally { setBusy(false); }
+  };
+  if (!project || !saved) return null;
+  const changed = instructions !== saved.instructions || JSON.stringify(memory) !== JSON.stringify(saved.memory);
+  const addFact = () => { const text = newFact.trim(); if (!text) return; const next = [...memory, { text }]; setNewFact(''); save({ memory: next }); };
+  return <div className="mtc-notes">
+    <h3>Instructions for {project}</h3>
+    <textarea aria-label={`Standing instructions for ${project}`} rows={3} maxLength={4000} value={instructions} placeholder="For example: give sizes in mm, name new parameters in camelCase, prefer S355 steel."
+      onChange={event => { setInstructions(event.target.value); setDone(false); }} />
+    <h3>Memory <span className="mtc-dim">{memory.length ? `${memory.length} fact${memory.length === 1 ? '' : 's'}` : ''}</span></h3>
+    {memory.length === 0 && <p className="chat-hint">Say “Remember that …” in the chat, or add a fact here. Every conversation in {project} uses them.</p>}
+    <ul className="mtc-facts">{memory.map((fact, index) => <li key={fact.id || index}>
+      <input aria-label={`Fact ${index + 1}`} value={fact.text} maxLength={300} onChange={event => { setMemory(current => current.map((item, i) => i === index ? { ...item, text: event.target.value } : item)); setDone(false); }} />
+      <button type="button" className="mtc-tool" title="Forget this" aria-label={`Forget: ${fact.text.slice(0, 40)}`} disabled={busy} onClick={() => save({ memory: memory.filter((_, i) => i !== index) })}><Trash2 size={13} /></button>
+    </li>)}</ul>
+    <div className="mtc-fact-add"><input aria-label="New fact to remember" placeholder="Add a fact" value={newFact} maxLength={300}
+      onChange={event => setNewFact(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addFact(); } }} />
+      <button type="button" className="mtc-tool" title="Remember this" aria-label="Remember this fact" disabled={busy || !newFact.trim()} onClick={addFact}><Plus size={14} /></button></div>
+    <div className="mtc-notes-foot">
+      {done && !changed && <span className="mtc-dim mtc-small"><Check size={12} aria-hidden="true" /> Saved</span>}
+      <button type="button" className="button" disabled={busy || !changed} onClick={() => save()}>Save</button></div>
+  </div>;
+}

@@ -1,0 +1,17 @@
+knowledge Geometry.Hardware.TurnedFastenersAt {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input xs "x of where each fastener starts";
+  input ys "y of where each fastener starts";
+  input zs "z of where each fastener starts";
+  input dxs "x component of the direction each fastener runs";
+  input dys "y component of the direction each fastener runs";
+  input dzs "z component of the direction each fastener runs";
+  input levels "stations along the axis from its start, one per outline point";
+  input radii "outer radius at each level; two stations at one level make a step";
+  input bore "diameter of a hole through the whole length; 0 means none";
+  input innerLevels "stations along the axis for the outline of a separate hollow";
+  input innerRadii "radius of the hollow at each inner level";
+  aliases { "turned fasteners at"; "rivets on curved skin"; "rivets each direction"; }
+  works "the same turned fastener at listed places, each with its own direction";
+  shows { section component; kind add; why "a standard part: it goes into an assembly as a component"; }
+}

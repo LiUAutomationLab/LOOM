@@ -1,0 +1,20 @@
+knowledge Geometry.Pipes.PipeRun {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input route "the route or polyline the pipe is laid on";
+  input outsideDiameter "the pipe outside diameter";
+  input wall "the wall thickness; 0 takes it from standard and size, and without them makes a solid rod";
+  input radius "the bend radius at every corner";
+  input radii "one bend radius per corner, instead of a single radius";
+  input material "the pipe material";
+  input line "the line tag recorded for the pipe";
+  input kind "whether the run is a pipe, tube or hose";
+  input minBendRadius "the smallest bend radius the route check allows; default is the outside diameter";
+  input minStraightRatio "the shortest straight between bends, in outside diameters";
+  input clampLength "the straight a bender needs at each end";
+  input standard "the pipe standard whose tables give the size, for example EN 10255 medium";
+  input size "the nominal pipe size in that standard, for example DN50";
+  aliases { "pipe run"; "pipe along route"; "tube along path"; "pipe"; }
+  works "a hollow pipe along a route with circular bends at every corner";
+  notFor "separate pieces and elbows: use PipeFittings";
+  input colour "display colour of the part; empty uses the default";
+}

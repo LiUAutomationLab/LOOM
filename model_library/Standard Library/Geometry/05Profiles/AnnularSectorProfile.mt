@@ -1,15 +1,8 @@
 MT AnnularSectorProfile {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "Closed planar polygon of a ring sector in the plane x = centerX: the outer arc from startAngle to endAngle, then the inner arc back. Angles are measured from +y towards +z. The sweep must be below 360 degrees so the polygon stays simple."; }
+  naturalLanguage { summary "Closed planar polygon of a ring sector in the plane x = centerX: the outer arc from startAngle to endAngle, then the inner arc back. Angles are measured from +y towards +z. The sweep must be below 360 degrees so the polygon stays simple."; useWhen "Use it to create a closed planar polygon for a ring sector with specific inner and outer radii."; }
   methodSignature {
-    input Length centerX source configuration.centerX;
-    input Length centerY source configuration.centerY;
-    input Length centerZ source configuration.centerZ;
-    input Length innerRadius source configuration.innerRadius;
-    input Length outerRadius source configuration.outerRadius;
-    input Angle startAngle source configuration.startAngle;
-    input Angle endAngle source configuration.endAngle;
-    input Integer segments source configuration.segments;
+    values configuration;
     output List<Point> points source algorithm.points;
     output ClosedProfile profile source algorithm.outline.profile;
   }
@@ -38,8 +31,12 @@ MT AnnularSectorProfile {
       let Real sn = sin(a);
       module Geometry.Points.PointXYZ outer;
       module Geometry.Points.PointXYZ inner;
-      outer.x = inputs.centerX; outer.y = inputs.centerY + inputs.outerRadius * c; outer.z = inputs.centerZ + inputs.outerRadius * sn;
-      inner.x = inputs.centerX; inner.y = inputs.centerY + inputs.innerRadius * c; inner.z = inputs.centerZ + inputs.innerRadius * sn;
+      outer.x = inputs.centerX;
+      outer.y = inputs.centerY + inputs.outerRadius * c;
+      outer.z = inputs.centerZ + inputs.outerRadius * sn;
+      inner.x = inputs.centerX;
+      inner.y = inputs.centerY + inputs.innerRadius * c;
+      inner.z = inputs.centerZ + inputs.innerRadius * sn;
       append outer.point to points;
       append inner.point to innerPoints;
     }

@@ -1,0 +1,14 @@
+knowledge Geometry.Boolean.BooleanDifference {
+  returns "changed";
+  effects "volume down, bodies same";
+  notFor "the tool is the target with the cut made already (from HoleSolid, HoleAtPoints, a cut): no difference is needed: the tool is the part with the hole";
+  notFor "a tool beside the body: the tool must pass into the target: check both boxes";
+  input target "the body to cut from (the part)";
+  input tool "the body cut away; it must overlap the target";
+  input tools "more bodies cut away";
+  needs "always: tool | tools";
+  distinct "target, tool | tools";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input bodies "whether the result is one solid or all remaining bodies are kept";
+  aliases { "cut away"; "subtract"; "remove material"; "cut a notch or slot with a cutter body"; }
+}

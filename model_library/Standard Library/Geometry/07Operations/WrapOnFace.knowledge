@@ -1,0 +1,11 @@
+knowledge Geometry.Operations.WrapOnFace {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose cylinder or cone face carries the shape";
+  input profile "the closed outline wrapped on the face, drawn on a plane touching it";
+  input at "a point on the round face";
+  input height "how far the shape stands proud or how deep it is cut, along the face normal";
+  input mode "emboss raises the shape; engrave cuts it into the face";
+  aliases { "wrap on face"; "wrap text on cylinder"; "wrap emboss"; }
+  works "wraps the profile round a cylinder or cone face at true lengths, raised or cut";
+  returns "changed";
+}

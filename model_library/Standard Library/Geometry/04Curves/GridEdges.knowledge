@@ -1,0 +1,7 @@
+knowledge Geometry.Curves.GridEdges {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input grid "the rows of points; lines join each point to its neighbours";
+  aliases { "grid edges"; "grid lines"; }
+  works "joins neighbouring points of a rectangular grid with straight lines, rows first";
+  returns "new";
+}

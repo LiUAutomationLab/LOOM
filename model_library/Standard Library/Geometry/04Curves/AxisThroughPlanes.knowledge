@@ -1,0 +1,9 @@
+knowledge Geometry.Curves.AxisThroughPlanes {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input planeA "the first plane; the line is centred near its origin";
+  input planeB "the second plane, which meets the first along the line";
+  input length "how long the axis line is";
+  aliases { "axis through planes"; "plane intersection line"; "two plane axis"; }
+  works "gives the line where two planes meet";
+  returns "new";
+}

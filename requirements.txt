@@ -1,4 +1,54 @@
-# Core MT editing and knowledge tools use the standard library.
-# Install these for the Chats tab and optional model supervisor.
+# Everything Studio needs, in one file. Install in the project's virtual environment (setup.ps1 does this for you).
+# Python 3.12. Every package the app imports is listed here with the version it is tested with.
+# Native surfaces and solids (Open CASCADE): needed for extrusions, lofts and every solid model.
+cadquery-ocp==8.0.1.1.0
+# Numerical work: optimisation, surrogate models and the forming study.
+numpy==2.5.4
+# The Chats tab and the model supervisor.
 langgraph==1.2.15
 langchain-openai==1.7.1
+# The Chat's Ollama models, through Ollama's own API (it takes the context size; the OpenAI-style /v1 does not).
+# It brings in the `ollama` package, which Studio never imports itself.
+langchain-ollama==1.2.0
+# Imported directly by the chat agent. The two packages above would bring it in anyway, but in whatever
+# version is newest that day; pinning it keeps every installation on the tested one.
+langchain-core==1.7.6
+# Not a Python package: the GitLab page in the Learn panel runs the `git` command, which setup already needs for cloning.
+
+# ---------------------------------------------------------------------------------------------------------------------------
+# Optional extras. pip reads none of the lines below (they are comments), so `pip install -r requirements.txt` installs only
+# what Studio needs. The setup scripts read them and try each one, say plainly if one cannot be installed, and carry on:
+# nothing in modelling depends on them.
+#
+# `# optional: <pip requirement>`  app features: setup installs these. Skip them with  setup.ps1 -SkipModels  (--skip-models).
+# `# extra: <pip requirement>`     opt-in: setup installs these only with  setup.ps1 -Extras  (./setup-mac.sh --extras).
+# `# ollama: <model>`              a model pulled with `ollama pull` when Ollama is installed (skipped with -SkipModels).
+#
+# optional: mujoco>=3.3,<5
+#     Simulation > Motion: rigid-body drop tests and joint sweeps (Google DeepMind, Apache 2.0; CPU, about 60 MB).
+# optional: scipy>=1.16,<2
+# optional: shapely>=2.1,<3
+# optional: manifold3d>=3,<4
+#     Inspect > Compare bodies (projected mesh footprints, closest vertices, mesh intersections), the mesh tools and
+#     topology optimisation.
+# optional: pymupdf>=1.24,<3
+#     PDF drawings: the Chat turns a dropped or named PDF into pictures of its first pages, and the create bench's drawing form
+#     (python -m mtstudio.harness.create_bench --form drawing) does the same for the practice-problem pages. AGPL-3.0 (Artifex):
+#     fine to install and use, but a product that ships Studio together with it must follow the AGPL. Without it the Chat
+#     still reads PNG, JPEG and WebP drawings.
+# optional: kokoro-onnx>=0.6.1,<1
+#     Oscar's Kokoro voice (MIT; the Kokoro-82M model is Apache 2.0). It also needs two voice files, about 120 MB, which setup
+#     downloads (or run:  python -m mtstudio.studio.studio_voice --install-kokoro ). Without it Oscar uses the Phonon voice
+#     (Apple Silicon) or this computer's own voice.
+#
+# extra: langchain-anthropic==1.7.10
+#     Claude (Anthropic) as the chat model, chosen in Preferences > Assistant with your own API key. Unlike Ollama it sends the
+#     chat, including the open model's structure, to Anthropic over the internet. Without it the chat uses Ollama or library tools.
+# extra: pytest==9.0.2
+#     For developers: runs the test suite (.venv\Scripts\python -m pytest tests). The tests are unittest classes, so
+#     .venv\Scripts\python -m unittest works without it. Run them with the project's Python: the system one has no Open CASCADE.
+#
+# ollama: phonon
+#     Oscar's Phonon voice (text to speech, about 113 MB). Needs Ollama 0.40.9 or later and, for now, Apple Silicon: on Windows
+#     and Linux Ollama answers "this model requires MLX support" and Oscar uses this computer's voice instead. Other tags:
+#     phonon:fr, phonon:de, phonon:es, phonon:pt, phonon:multilingual (the 40M models are non-commercial).

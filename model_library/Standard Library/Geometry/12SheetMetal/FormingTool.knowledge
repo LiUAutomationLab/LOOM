@@ -1,0 +1,13 @@
+knowledge Geometry.SheetMetal.FormingTool {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input at "the point on the base flange where the punch is pressed";
+  input shape "the punch shape: round, square, slot, dome or bead";
+  input size "the main size of the punch: diameter, side or length";
+  input width "the width of the slot or bead punch";
+  input height "how high the punch stands";
+  input rotation "turns the feature about the point";
+  aliases { "forming tool"; "punch"; "emboss"; "press a shape"; }
+  works "presses a round, square, slot, dome or bead punch into the base flange at the point";
+  returns "changed";
+}

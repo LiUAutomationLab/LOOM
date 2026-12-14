@@ -1,0 +1,25 @@
+knowledge Geometry.Solids.RevolveProfile {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input angle "angle the profile turns through, up to 360";
+  input angle2 "angle the profile also turns the other way";
+  input axis "the axis line the profile revolves about";
+  input axisAt "a pick on axisSolid that takes the axis from an edge or round face";
+  input axisSolid "the solid whose edge or face gives the axis";
+  input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
+  input profile "the closed planar profile that is revolved";
+  input symmetric "true turns half the angle each way from the profile";
+  input targets "the bodies the result is fused with, cut from or intersected with, picked in 3D";
+  input upTo "a vertex or point the profile turns until it reaches";
+  input upToFaceAt "a pick on a face of upToSolid the swept profile turns until it meets";
+  input upToPlane "a plane through the axis the profile turns until it lies in";
+  input upToSolid "the solid whose face is picked by upToFaceAt";
+  input thin "true turns a wall of the outline instead of the whole profile";
+  input wall "the wall thickness of a thin revolve";
+  input wallSide "where the thin wall goes: inside, centre, outside or both";
+  input wall2 "the outside wall when wallSide is both";
+  input upToOffset "how far past an up-to end the profile turns; negative stops short";
+  needs "axisAt: axisSolid";
+  needs "upToFaceAt: upToSolid";
+  aliases { "turned part"; "lathe"; "turn an outline about an axis"; "revolve"; "spin a profile"; }
+  works "turns the closed profile about the axis line by angle, the profile on one side of the axis";
+}

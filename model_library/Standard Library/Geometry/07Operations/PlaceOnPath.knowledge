@@ -1,0 +1,14 @@
+knowledge Geometry.Operations.PlaceOnPath {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid copied, sitting at the start of the path";
+  input path "the curve the copy is placed along";
+  input index "which copy this is, counted from 0";
+  input count "total number of copies along the path";
+  input spacing "distance between copies along the path; 0 spreads them over the whole path";
+  input orientation "follow turns the copy with the path; identical only slides it";
+  input flip "takes the path from its other end";
+  aliases { "place on path"; "one copy on path"; }
+  works "places copy index of count along the path";
+  notFor "all copies at once: use PatternOnPath";
+  shows { kind pattern; why "copies features or solids in a pattern"; }
+}

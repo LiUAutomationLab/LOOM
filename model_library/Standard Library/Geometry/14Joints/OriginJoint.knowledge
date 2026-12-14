@@ -1,0 +1,38 @@
+knowledge Geometry.Joints.OriginJoint {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part whose joint origin is moved onto the parent's";
+  input origin "name of the joint origin on the part";
+  input parent "the part carrying the target joint origin";
+  input parentOrigin "name of the joint origin on the parent";
+  input kind "motion left: rigid, revolute, slider, cylindrical, ball, planar or pinSlot";
+  input flip "turns the part's axis against the parent's";
+  input angle "the joint's current turn about the shared axis";
+  input angleMin "lower stop of the angle; a value outside is an error";
+  input angleMax "upper stop of the angle; a value outside is an error";
+  input offset "the joint's current slide along the shared axis";
+  input offsetMin "lower stop of the offset";
+  input offsetMax "upper stop of the offset";
+  input relation "parallel, perpendicular, pointOnPlane or pointOnLine instead of coincident";
+  input tilt "for a ball joint, how far the axis leans toward heading, within coneAngle";
+  input heading "for a ball joint, direction of the lean about the axis";
+  input spin "for a ball joint, turn about the part's own axis";
+  input coneAngle "for a ball joint, the largest tilt allowed";
+  input spinMin "lower stop of the ball joint spin";
+  input spinMax "upper stop of the ball joint spin";
+  input offsetX "for a planar joint, slide along the plane's x direction";
+  input offsetY "for a planar joint, slide along the plane's y direction";
+  input offsetXMin "lower stop of offsetX";
+  input offsetXMax "upper stop of offsetX";
+  input offsetYMin "lower stop of offsetY";
+  input offsetYMax "upper stop of offsetY";
+  input slotX "x of the slot direction for a pinSlot joint";
+  input slotY "y of the slot direction for a pinSlot joint";
+  input slotZ "z of the slot direction for a pinSlot joint";
+  aliases { "joint at origins"; "origin joint"; "snap origins"; }
+  works "puts the part joint origin onto the parent joint origin, then allows the motion of the kind";
+  returns "new";
+  effects "volume same, bodies same";
+  leaves "by kind: rigid none; revolute a turn; slider a slide; cylindrical both; ball, planar or pinSlot as their joints";
+  frames "named frames: the part's JointOrigin (origin) onto the parent's JointOrigin (parentOrigin); the frames move with their parts, so this is the most robust mate";
+  notFor "frames that are not on the parts yet: add them with JointOrigin first";
+}

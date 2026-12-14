@@ -1,0 +1,50 @@
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ChevronLeft, ChevronRight, Download, X } from 'lucide-react';
+import ChatMarkdown, { CopyText } from './ChatMarkdown.jsx';
+
+/** An answer (or an attached picture) opened wide in a pane beside the chat, over the 3D view, as Claude's artifacts and
+ *  ChatGPT's canvas do. The arrows step through the conversation's answers; Esc closes it. Nothing here changes the model. */
+export default function AnswerView({ anchor, turns, view, onView }) {
+  const [box, setBox] = useState(null);
+  useEffect(() => {   // sit to the left of the chat panel, as tall as it
+    const place = () => {
+      const rect = anchor.current?.getBoundingClientRect();
+      if (!rect || !rect.width) { setBox(null); return; }
+      const width = Math.max(320, Math.min(760, rect.left - 24));
+      setBox({ top: rect.top + 8, height: rect.height - 16, left: Math.max(8, rect.left - width - 8), width });
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    if (anchor.current) observer.observe(anchor.current);
+    window.addEventListener('resize', place);
+    const close = event => { if (event.key === 'Escape') onView(null); };
+    window.addEventListener('keydown', close);
+    return () => { observer.disconnect(); window.removeEventListener('resize', place); window.removeEventListener('keydown', close); };
+  }, [anchor, onView]);
+  if (!box || !view) return null;
+  const answered = turns.map((turn, index) => ({ turn, index })).filter(item => item.turn.reply);
+  const at = answered.findIndex(item => item.index === view.index), turn = turns[view.index];
+  const save = () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([`# ${turn.question}\n\n${turn.reply}\n`], { type: 'text/markdown' }));
+    link.download = 'answer.md'; link.click();
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+  return createPortal(<section className="mtc-side" style={box} role="dialog" aria-label={view.picture ? 'Picture' : 'Answer'}>
+    <header>
+      {view.picture ? <strong>Attached picture</strong> : <>
+        <button type="button" className="mtc-tool" title="Earlier answer" aria-label="Earlier answer" disabled={at <= 0} onClick={() => onView({ index: answered[at - 1].index })}><ChevronLeft size={16} /></button>
+        <span className="mtc-side-count">{at + 1} / {answered.length}</span>
+        <button type="button" className="mtc-tool" title="Later answer" aria-label="Later answer" disabled={at >= answered.length - 1} onClick={() => onView({ index: answered[at + 1].index })}><ChevronRight size={16} /></button>
+        <strong title={turn?.question}>{turn?.question}</strong>
+        {turn?.reply && <CopyText text={turn.reply} />}
+        {turn?.reply && <button type="button" className="chat-md-tool" title="Save as a Markdown file" onClick={save}><Download size={13} /><span>.md</span></button>}
+      </>}
+      <button type="button" className="mtc-tool" title="Close (Esc)" aria-label="Close" onClick={() => onView(null)}><X size={16} /></button>
+    </header>
+    <div className="mtc-side-body">
+      {view.picture ? <img src={view.picture} alt="Attached" /> : turn ? <ChatMarkdown text={turn.reply || ''} /> : null}
+    </div>
+  </section>, document.body);
+}

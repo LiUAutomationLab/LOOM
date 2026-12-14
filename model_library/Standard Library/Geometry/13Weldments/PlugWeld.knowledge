@@ -1,0 +1,12 @@
+knowledge Geometry.Weldments.PlugWeld {
+  source "written with the class, design tools audit WD-002, 2026-12-08";
+  input solid "the top plate the plug goes through";
+  input at "a click at the hole's centre on the top plate's face";
+  input diameter "the hole and plug diameter";
+  input depth "how deep the plug runs; 0 is the plate thickness at the click";
+  input process "welding process";
+  input material "material of the weld";
+  aliases { "plug weld"; "slot weld"; "rosette weld"; }
+  works "a round plug of weld metal through the top plate of a lap joint";
+  notFor "welds along an edge: use WeldBead or WeldBeadAtFaces";
+}

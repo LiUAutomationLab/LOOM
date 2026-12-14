@@ -1,0 +1,6 @@
+knowledge Collections.Outputs.IntegerListOutput {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input value "the ordered integer list published unchanged";
+  aliases { "integer list result"; "publish integer list"; }
+  works "passes an ordered integer list through unchanged as a named output";
+}

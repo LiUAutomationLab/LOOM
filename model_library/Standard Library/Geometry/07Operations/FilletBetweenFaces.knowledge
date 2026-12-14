@@ -1,0 +1,11 @@
+knowledge Geometry.Operations.FilletBetweenFaces {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose edges are rounded";
+  input atA "a point on the first face";
+  input atB "a point on the second face; the edges shared with the first face are rounded";
+  input radius "radius of the round";
+  aliases { "face fillet"; "fillet between faces"; "round between faces"; }
+  works "rounds the edges two picked faces share";
+  returns "changed";
+  shows { kind modify; why "a finishing feature: it removes a little volume but is not a cut"; }
+}

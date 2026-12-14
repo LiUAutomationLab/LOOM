@@ -1,0 +1,7 @@
+knowledge Collections.Math.MultiplyReal {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input left "the first number factor";
+  input right "the second number factor";
+  aliases { "multiply numbers"; "product of two numbers"; "times"; }
+  works "multiplies two real numbers; no units";
+}

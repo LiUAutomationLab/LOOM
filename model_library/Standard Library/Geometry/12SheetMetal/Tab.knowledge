@@ -1,0 +1,10 @@
+knowledge Geometry.SheetMetal.Tab {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input at "a point near the edge the tab stands out of, centring it along the edge";
+  input width "the width of the tab along the edge";
+  input length "how far the tab stands out of the edge";
+  aliases { "sheet tab"; "tab"; "edge tab"; }
+  works "a rectangular tab out of the sheet edge nearest the point, in the sheet plane";
+  returns "changed";
+}

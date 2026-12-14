@@ -1,0 +1,19 @@
+knowledge Geometry.Import.PcbFromGerber {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input copper "top copper layer Gerber (F.Cu or GTL), pads and tracks stand proud of the board";
+  input copperBottom "bottom copper layer Gerber (B.Cu or GBL)";
+  input copperThickness "how far copper stands proud of the board";
+  input drills "Excellon drill file; every hole is drilled through";
+  input finish "surface finish name such as HASL or ENIG, kept as a property";
+  input mask "top solder mask layer Gerber";
+  input maskBottom "bottom solder mask layer Gerber";
+  input maskThickness "thickness of the solder mask layer";
+  input path "the board outline Gerber (Edge.Cuts, GKO or GM1) inside the model library";
+  input placement "placement CSV with Ref, PosX, PosY and Side; each part becomes a box";
+  input silk "top silk-screen layer Gerber (GTO)";
+  input silkBottom "bottom silk-screen layer Gerber (GBO)";
+  input silkThickness "thickness of the silk-screen on top of everything";
+  input thickness "board thickness, with the board lying on the XY plane";
+  aliases { "pcb"; "circuit board"; "gerber"; "printed circuit board"; }
+  works "builds the board from its Gerber outline, drilled from the Excellon file when given";
+}

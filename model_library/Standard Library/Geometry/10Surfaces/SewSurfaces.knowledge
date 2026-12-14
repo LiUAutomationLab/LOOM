@@ -1,0 +1,9 @@
+knowledge Geometry.Surfaces.SewSurfaces {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input surfaces "the surface panels joined along shared edges";
+  input tolerance "largest gap between shared edges that is still sewn";
+  aliases { "sew surfaces"; "knit surfaces"; "join surfaces"; }
+  works "joins surfaces along shared edges into one open surface";
+  notFor "a closed volume to become a solid: use StitchSurfaces";
+  returns "new";
+}

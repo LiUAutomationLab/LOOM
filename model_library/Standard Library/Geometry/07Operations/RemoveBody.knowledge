@@ -1,0 +1,10 @@
+knowledge Geometry.Operations.RemoveBody {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the multi-body result the bodies are removed from";
+  input at "a point in each body to remove; the nearest body is used";
+  input mode "remove leaves the named bodies out; keep keeps only them";
+  aliases { "remove body"; "delete body"; "drop body"; }
+  works "leaves the bodies the points name out of a multi-body result";
+  notFor "deleting faces of one body: use DeleteFaces";
+  shows { kind cut; why "removes material (no volume effect is stated or measured)"; }
+}

@@ -1,12 +1,8 @@
 MT PyramidalCellWeb {
   descriptor { usage Template; }
-  naturalLanguage { summary "Four explicit straight web members from one lower node to the upper cell corners, ordered 00,10,01,11."; }
+  naturalLanguage { summary "Four explicit straight web members from one lower node to the upper cell corners, ordered 00,10,01,11."; useWhen "Use it to create four straight web members connecting one lower node to the four upper corners of a pyramidal cell."; }
   methodSignature {
-    input Point lower source configuration.lower;
-    input Point corner00 source configuration.corner00;
-    input Point corner10 source configuration.corner10;
-    input Point corner01 source configuration.corner01;
-    input Point corner11 source configuration.corner11;
+    values configuration;
     output List<Line> lines source algorithm.lines;
   }
   configuration {

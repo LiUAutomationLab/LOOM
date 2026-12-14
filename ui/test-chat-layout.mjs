@@ -1,20 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
+import { openByName, startStudio } from './test-helpers.mjs';
 
-const base = process.env.STUDIO_URL || 'http://127.0.0.1:3033/';
 const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
 test('Chat stays visible in the right dock across modelling views', async () => {
+  const studio = await startStudio();
+  const base = studio.base;
   const browser = await chromium.launch({ executablePath, headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1837, height: 1084 } });
     await page.goto(base);
-    await page.locator('.library-model-workspace').waitFor();
-    await page.getByRole('button', { name: 'RibFrameRectangles', exact: true }).click();
+    await openByName(page, 'RibFrameRectangles');
     assert.equal(await page.locator('.library-model-workspace').getAttribute('data-source-path'), 'User Library/DescriptorReview/RibFrameRectangles.mt');
 
-    for (const view of ['3D', 'Node modeller', 'MT source', 'Knowledge graph']) {
+    for (const view of ['3D', 'Node modeller', 'Code', 'Knowledge graph']) {
       await page.getByRole('button', { name: view, exact: true }).click();
       await page.getByRole('tab', { name: 'Chat' }).click();
       const bounds = await page.evaluate(() => {
@@ -46,5 +47,6 @@ test('Chat stays visible in the right dock across modelling views', async () => 
     }
   } finally {
     await browser.close();
+    studio.stop();
   }
 });

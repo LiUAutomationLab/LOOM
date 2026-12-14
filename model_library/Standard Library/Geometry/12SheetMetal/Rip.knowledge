@@ -1,0 +1,9 @@
+knowledge Geometry.SheetMetal.Rip {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input path "the line the slit is cut along, projected onto the base flange";
+  input width "the width of the slit";
+  aliases { "rip"; "rip seam"; "slit corner"; }
+  works "cuts a slit of the given width along the line through the base flange only";
+  shows { kind cut; why "removes material (no volume effect is stated or measured)"; }
+}

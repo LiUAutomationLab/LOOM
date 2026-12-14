@@ -1,25 +1,17 @@
 MT BooleanUnion {
-  descriptor { implementation Primitive; }
-  naturalLanguage {
-    summary "Combines two input solids and returns their Boolean union.";
-    concepts {
-      Geometry.Solid;
-    }
-  }
-
+  descriptor { version "0.4"; usage Template; implementation Primitive; }
+  naturalLanguage { summary "Joins a target body and one or more tool bodies into one solid (add); faces they share merge."; useWhen "Use it to merge a target solid with one or more tool solids into a single body, combining their volumes."; }
   methodSignature {
-    input Solid target cardinality [1, 1];
-    input Solid tool cardinality [1, 1];
+    values configuration;
     output Solid solid;
   }
-
+  configuration {
+    parameter Solid target required;
+    parameter Solid tool required;
+    parameter List<Solid> tools default [];
+    parameter String bodies domain ["one solid", "keep all"] default "one solid";
+  }
   algorithm {
     operation booleanUnion;
-    arguments {
-      target = inputs.target;
-      tool = inputs.tool;
-    }
   }
-
 }
-

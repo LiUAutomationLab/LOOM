@@ -1,0 +1,6 @@
+knowledge Geometry.Weldments.TubeCentreLine {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the tube, bar or duct solid whose centre line is found";
+  aliases { "tube centre line"; "tube centerline"; "pipe center line"; "tube bend data"; }
+  works "finds the middle path between the two flat end faces of a plain tube solid";
+}

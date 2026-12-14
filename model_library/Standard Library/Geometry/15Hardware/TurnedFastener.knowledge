@@ -1,0 +1,15 @@
+knowledge Geometry.Hardware.TurnedFastener {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input at "the point where the fastener starts";
+  input dx "x component of the direction the fastener runs";
+  input dy "y component of the direction the fastener runs";
+  input dz "z component of the direction the fastener runs";
+  input levels "stations along the axis from its start, one per outline point";
+  input radii "outer radius at each level; two stations at one level make a step";
+  input bore "diameter of a hole through the whole length; 0 means none";
+  input innerLevels "stations along the axis for the outline of a separate hollow";
+  input innerRadii "radius of the hollow at each inner level";
+  aliases { "turned fastener"; "rivet"; "turned part"; "bush"; }
+  works "a solid of revolution from levels and radii along an axis from its start";
+  shows { section component; kind add; why "a standard part: it goes into an assembly as a component"; }
+}

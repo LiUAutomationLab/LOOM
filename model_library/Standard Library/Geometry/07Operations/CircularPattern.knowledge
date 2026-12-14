@@ -1,0 +1,16 @@
+knowledge Geometry.Operations.CircularPattern {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that is copied";
+  input axis "the line the copies are turned about";
+  input count "number of copies, the original included";
+  input angle "total arc the copies are spread over; 360 is a full circle";
+  input spacing "spread fits copies over angle; step makes angle the gap between neighbours";
+  input axisSolid "the solid a round face or edge is picked on to give the axis";
+  input axisAt "picks on axisSolid that give the axis";
+  input alignment "left makes the original the first copy of the arc, centre the middle, right the last";
+  input reverse "turns the copies the other way";
+  input skip "copy numbers to leave out; the original is 0 and cannot be skipped";
+  aliases { "circular pattern"; "polar array"; "circular array"; "rotate copies"; }
+  works "copies of a whole solid turned about an axis line";
+  notFor "repeating a hole or cut on one body: use CircularFeaturePattern";
+}

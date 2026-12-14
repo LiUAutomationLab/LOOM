@@ -1,0 +1,20 @@
+knowledge Geometry.Weldments.CustomStructuralMember {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input anchor "section point placed on the line: centre, centroid, or a box corner or side middle";
+  input corner "joint where two members end at one point: miter, butt, butt2 or none";
+  input curves "extra members along open curves, numbered after the lines; the section follows without twisting";
+  input gap "space left between joined members for the weld";
+  input kerf "saw kerf for the cut plan";
+  input material "material of the part, kept for the cut list";
+  input mirror "flips the section side for side (horizontal) or up for down (vertical)";
+  input paths "the lines the members run along, one member per line, centred on the line";
+  input rotation "turns the section about the member's axis";
+  input stockLength "bar length the member is cut from, for the cut plan";
+  input tee "joint where a member ends on the side of another: square or cope";
+  input name "stock name shown in the cut list; empty gives Custom width x height";
+  input section "the closed profile you drew, centred on its extent and swept along each line";
+  aliases { "custom structural member"; "custom weldment profile"; "built-up profile"; }
+  works "sweeps your own closed profile along every line in paths, joining the corners";
+  notFor "standard section like SHS: use StructuralMember";
+  input colour "display colour of the part; empty uses the default";
+}

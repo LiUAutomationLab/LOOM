@@ -1,0 +1,11 @@
+{
+  "signal 4x0.25": {"outsideDiameter": 4.2, "massPerMetre": 0.028, "minRadiusStatic": 6, "minRadiusDynamic": 10, "color": "#9aa0a6", "conductors": 4, "note": "Unshielded control cable; published guidance is about 4 to 8 x D static, 10 x D moving: confirm per datasheet."},
+  "power 3G1.5": {"outsideDiameter": 10.2, "massPerMetre": 0.16, "minRadiusStatic": 6, "minRadiusDynamic": 10, "color": "#222222", "conductors": 3, "note": "Flexible power cable, H07RN-F class."},
+  "shielded 2x0.5": {"outsideDiameter": 5.5, "massPerMetre": 0.045, "minRadiusStatic": 12, "minRadiusDynamic": 15, "color": "#b0b7bf", "conductors": 2, "note": "Shielded or armoured cable: about 12 x D static."},
+  "coax RG58": {"outsideDiameter": 4.95, "massPerMetre": 0.037, "minRadiusStatic": 10, "minRadiusDynamic": 20, "color": "#111111", "conductors": 1, "note": "10 x D is unconfirmed: check the datasheet."},
+  "brake cable 5": {"outsideDiameter": 5.0, "massPerMetre": 0.05, "minRadiusStatic": 6, "minRadiusDynamic": 10, "color": "#1c1c1c", "conductors": 1, "note": "Bicycle or scooter brake housing, 5 mm."},
+  "ribbon 10 way": {"outsideDiameter": 4.0, "massPerMetre": 0.03, "minRadiusStatic": 10, "minRadiusDynamic": 20, "color": "#c9c9c9", "conductors": 10, "note": "Round stand-in for a flat ribbon cable."},
+  "hydraulic hose 5": {"outsideDiameter": 5.0, "massPerMetre": 0.035, "minRadiusStatic": 6, "minRadiusDynamic": 10, "color": "#1c1c1c", "conductors": 0, "note": "Bicycle disc brake hose, 5 mm (Shimano SM-BH90 size), mineral oil filled."},
+  "shift housing 4": {"outsideDiameter": 4.0, "massPerMetre": 0.03, "minRadiusStatic": 5, "minRadiusDynamic": 8, "color": "#1c1c1c", "conductors": 0, "note": "Bicycle gear cable housing, 4 mm, lined."},
+  "shift cable 1.2": {"outsideDiameter": 1.2, "massPerMetre": 0.009, "minRadiusStatic": 10, "minRadiusDynamic": 20, "color": "#b8b8b8", "conductors": 0, "note": "Bicycle gear inner cable, 1.2 mm stainless, run bare between cable stops."}
+}

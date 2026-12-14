@@ -1,0 +1,10 @@
+knowledge Geometry.Surfaces.BilinearPatch {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input p00 "corner of the patch at u=0, v=0";
+  input p10 "corner of the patch at u=1, v=0";
+  input p01 "corner of the patch at u=0, v=1";
+  input p11 "corner of the patch at u=1, v=1";
+  aliases { "bilinear patch"; "four corner patch"; "twisted patch"; }
+  works "a native bilinear surface spanned between four corner points";
+  returns "new";
+}

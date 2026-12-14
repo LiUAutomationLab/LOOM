@@ -1,0 +1,10 @@
+knowledge Geometry.Operations.ReshapeFace {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose face is rebuilt";
+  input at "a point on the face to rebuild";
+  input through "points the new smooth surface passes through";
+  aliases { "reshape face"; "freeform face"; "push face through points"; }
+  works "rebuilds the picked face as a smooth surface through its edges and the points";
+  notFor "a flat swap: use ReplaceFace";
+  returns "changed";
+}

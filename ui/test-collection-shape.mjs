@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {collectionShape,collectionSummary,shortType,sourceItemSummary} from './src/collectionShape.js';
-import {moduleConnectionEdit,bodyProducerForGeometry} from './src/mtInstanceGraph.js';
+import './testPortRules.mjs';
+import {wireTypesFit,bodyProducerForGeometry} from './src/mtInstanceGraph.js';
 
 test('grid badges expose shape and counts without flattening or changing values',()=>{
   assert.equal(sourceItemSummary([1,1]),'[1,1]');
@@ -21,9 +22,9 @@ test('nested grid ports connect by exact type without implicit flattening',()=>{
     {id:'target',kind:'Module',scope:'components',instance_symbol:'target',source_node_id:'target',bindings:{},inputs:[{name:'rows',type:'List<List<Point>>'}]}
   ]};
   const wire={source:'grid',sourceHandle:'out:points',target:'target',targetHandle:'in:rows'};
-  assert.equal(moduleConnectionEdit(graph,wire).bindings.rows,'components.grid.points');
+  assert.equal(wireTypesFit(graph,wire),true);
   graph.nodes[1].inputs[0].type='List<Point>';
-  assert.equal(moduleConnectionEdit(graph,wire),null);
+  assert.equal(wireTypesFit(graph,wire),false);
 });
 
 test('selected native geometry identifies its real producing MT stage',()=>{

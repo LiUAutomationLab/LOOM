@@ -1,0 +1,9 @@
+knowledge Geometry.Solids.SubDSolid {
+  source "written with the class by Claude, 2026-11-30; not reviewed by a person";
+  input points "the corners of the control cage";
+  input faces "four point numbers (from 0) for each quad of the cage, anticlockwise seen from outside";
+  input creases "pairs of point numbers whose cage edges stay sharp";
+  input levels "how many times the cage is subdivided before it becomes B-spline patches (2 is smooth for most shapes)";
+  works "Catmull-Clark subdivision with crease rules; each face of the subdivided cage becomes a bicubic B-spline patch through a 5 x 5 grid two levels finer, and the patches are sewn into one closed solid";
+  aliases { "subdivision surface"; "SubD"; "T-spline"; "form modelling"; "freeform solid"; "sculpt a solid from a cage"; }
+}

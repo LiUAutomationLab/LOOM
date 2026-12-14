@@ -1,0 +1,14 @@
+knowledge Geometry.Operations.ChamferEdges {
+  returns "changed";
+  effects "volume down, bodies same";
+  input solid "the body whose edges are chamfered";
+  input distance "the chamfer size, under half the shortest edge beside it";
+  input selector "which edges, as for a fillet";
+  input at "points on the edges to chamfer, instead of selector";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input except "points on edges to leave out when all or a selector is used";
+  input measure "edge measures along the faces; offset face moves the faces in by the distance";
+  input keepFeatures "bodies of features to keep whole, not chamfered";
+  aliases { "chamfer"; "bevel edges"; "chamfer edges"; "45 degree bevel"; }
+  shows { kind modify; why "a finishing feature: it removes a little volume but is not a cut"; }
+}

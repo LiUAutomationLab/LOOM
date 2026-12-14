@@ -1,0 +1,9 @@
+knowledge Geometry.Surfaces.StitchSurfaces {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input surfaces "the surfaces that together close a volume";
+  input tolerance "largest gap between edges that is still sewn";
+  aliases { "stitch surfaces"; "surfaces to solid"; "knit to solid"; }
+  works "sews surfaces that together close a volume into an outward-facing solid";
+  notFor "an open skin: use SewSurfaces";
+  returns "new";
+}

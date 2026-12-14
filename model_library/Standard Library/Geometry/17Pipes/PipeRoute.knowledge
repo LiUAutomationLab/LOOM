@@ -1,0 +1,13 @@
+knowledge Geometry.Pipes.PipeRoute {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input startPort "the port the route leaves along its direction";
+  input endPort "the port the route arrives at";
+  input via "waypoints the route passes in order between the ports";
+  input radius "the bend radius at every corner; 0 takes the minimum of the standard and size";
+  input startStub "the straight length kept at the start before the first bend";
+  input endStub "the straight length kept at the end before the last bend";
+  input standard "the pipe standard whose tables give the size, for example EN 10255 medium";
+  input size "the nominal pipe size in that standard, for example DN50";
+  aliases { "pipe route"; "route between ports"; "pipe path"; "routing"; }
+  works "a path between two ports leaving each along its direction, through via points";
+}

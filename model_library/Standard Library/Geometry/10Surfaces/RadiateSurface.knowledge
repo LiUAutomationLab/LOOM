@@ -1,0 +1,13 @@
+knowledge Geometry.Surfaces.RadiateSurface {
+  source "written with the class by Claude, 2026-11-30; not reviewed by a person";
+  input solid "the solid whose edge the surface runs out from";
+  input at "a point on or near that edge";
+  input distance "how far the surface runs out";
+  input nx "X of the reference plane normal";
+  input ny "Y of the reference plane normal";
+  input nz "Z of the reference plane normal";
+  input flip "run the surface inward instead";
+  aliases { "radiate surface"; "parting surface"; "runout surface"; }
+  works "runs a flat surface out from the solid edge nearest the point";
+  returns "new";
+}

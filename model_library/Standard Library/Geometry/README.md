@@ -1,45 +1,33 @@
 # Geometry MT Classes
 
-Recommended structure:
-
 ```text
-01Interfaces/
-02Points/
-03Planes/
-04Curves/
-05Profiles/
-06Solids/
-07Operations/
-08Boolean/
-09Assembly/
-10Surfaces/
+01Interfaces/   reusable composite contracts (a point and a direction, a plane and a profile, ...)
+02Points/       points by coordinates, offset, on curves, faces and planes, at vertices; grids and bolt circles
+03Planes/       standard, offset, angled, through-a-point and on-a-face reference planes
+04Curves/       lines, arcs, splines, polylines, axes, divided, fitted, projected and intersection curves
+05Profiles/     closed sections: circles, rectangles, polygons, NACA aerofoils, sections at stations
+06Solids/       primitives, extrusions, revolves, lofts, sweeps, pipes, tubes, ribs, SubD solids
+07Operations/   fillets, chamfers, holes, shells, drafts, patterns, mirrors, placement, splits, materials and appearance
+08Boolean/      union, difference, intersection
+09Assembly/     components, groups, mates, glue and exploded views; space frames and skeletons
+10Surfaces/     lofted, ruled, swept, filled and offset surfaces, thickening, trimming, meshes and point clouds
+11Sketches/     Sketch: points, lines, arcs, circles and splines with constraints and dimensions, on a plane
+12SheetMetal/   flanges, hems, jogs, bends, reliefs, forming tools, louvres, flat patterns
+13Weldments/    structural members, gussets, end caps, base plates, weld beads
+14Joints/       rigid, revolute, slider, cylindrical, ball, planar, screw and gear joints; mates, grounding, motion
+15Hardware/     ISO screws, nuts, washers, threaded rods and tapped holes; the hole wizard and fasteners in holes
+16Decals/       images and canvases on faces
+17Pipes/        routes, runs, fittings, tees, reducers, flanges and ports
+18Cables/       cable runs, harnesses and their segments
+19Import/       STEP, IGES, BREP and document import; PCBs from Gerber files
 ```
 
-Geometry MT files declare reusable geometric operations and compositions. Model-specific assemblies and placement laws belong in the calling MT.
+Geometry MT files are backend-neutral recipes. They declare operations, arguments, required interfaces, outputs, constraints, and configuration parameters. They contain no engineering block and no aircraft/furniture terminology.
 
-A geometry interface is a reusable composite contract. It may contain a point, plane, profile, direction, surface, or several related geometric objects. Those fields are bound as one connection. Placeholder values document the contract; they do not imply that this runtime can evaluate an isolated class. Input-dependent methods require explicit connections for a numeric preview.
+A geometry interface is a reusable composite contract. It may contain a point, plane, profile, direction, surface, or several related geometric objects. Those fields are bound as one connection. Input-dependent methods require explicit connections for a numeric preview.
 
 Every reusable geometry construction class has an explicit `methodSignature` for the node editor, alongside its bundled interface contracts. The signature has one primary output; additional named outputs can be exposed separately. Ordered collections and optional inputs retain their cardinalities. Interface definitions and examples are not selectable construction methods.
 
-Examples compose primitives into connected model definitions. `CrossSectionGenerator` transforms a supplied profile; a rectangle belongs in an example or `RectangleProfile`. `SplineProfileExample` composes two boundary splines without claiming a NACA definition.
+MT Studio evaluates these classes with its native Open CASCADE kernel (through OCP): points and lines, planes, sketches, profiles, curves, surfaces, solids and Boolean operations produce exact geometry that can be exported to STEP. Which operations exist, and what each one does not support yet, is listed in the kernel roadmap. A class being listed here does not by itself prove that every combination of its inputs evaluates; the examples in the User Library are the tested uses.
 
-LOOM evaluates supported points/lines/planes, native interpolated curves, polygon extrusions, bilinear/planar faces, circular lofts, spheres and cylinders. Support is operation-specific: a declaration alone is not execution evidence. General Boolean operations and arbitrary profile lofts are not supplied by those implementations.
-
-Current MTs use `methodSignature`, `configuration`, and one `algorithm` block with direct module instances and expressions. Parameters and modelling intent belong in MT; native backend adapters construct the supplied geometry. Older geometry/composite forms remain readable where supported.
-
-`SplineCurve` has a typed `List<Point>` input and produces a native two-endpoint cubic Hermite spline when explicit tangent vectors/strengths are supplied. Strength scales derivative magnitude by endpoint chord length. Multi-point, closed and tangency-plane spline modes are unsupported. `InterpolatedCurve` supports native unconstrained multi-point interpolation.
-
-`TangentAirfoilProfile` authors two SplineCurve calls in MT; `RuledSplineSurface` constructs an open native face between two supplied spline boundaries. `PlanarSplineFace` caps an explicitly ordered and oriented planar spline boundary. `ClosedSurfaceSolid` sews explicitly supplied native faces, requires one closed connected shell without free/non-manifold edges, and returns a valid positive-volume solid. It does not invent missing faces or fuse separate solids. See `User Library/SplineWing` for the capped left-wing example; this is a geometric construction, not an aerodynamic model.
-
-`ClipSolidByPlane` intersects an exact native solid with a caller-supplied directed
-plane half-space and retains exactly one valid closed solid. `SolidBetweenPlanes`
-is an ordinary MT composition of two such calls; opposing inward normals define
-a slab. `User Library/SplineWing/library/Rib.mt` supplies the two planes and
-`WingWithRib.mt` demonstrates a solid rib cut from the actual saved wing.
-
-Geometry visibility is a Boolean presentation property in `algorithm`, for example
-`surface1.visibility = false;`, `surface1.surface.visibility = true;`, or
-`outputs.skin.visibility = false;`. It applies to geometry and geometry lists;
-hidden values remain available to downstream modelling. 3D visibility checkboxes
-edit these settings in the MT draft, with normal Save and Undo/Redo semantics.
-
+The `geometry` block is the recipe. Optional backend implementation blocks provide only operation-specific translation hints that cannot be expressed generically. Web Application controls are derived from configuration metadata, not repeated in a Three.js block.

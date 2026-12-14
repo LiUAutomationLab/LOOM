@@ -1,0 +1,104 @@
+[
+  {
+    "id": "1.1",
+    "volume_mm3": 72593,
+    "description": "A block 60 mm wide (x), 28 mm deep (y) and 30 mm high (z), with a stepped wall on top of it along its back, 20 mm deep. Seen from the front, the wall's top steps down from left to right: from x 0 to 20 it is 75 mm high (from the bottom of the block), from x 20 to 32 it is 50 mm high, from x 32 to 48 it is 38 mm high, and from x 48 to 60 there is no wall (just the 30 mm block). A 12 mm diameter hole goes through the block from front to back; its centre is 16 mm from the right side and 16 mm up from the bottom."
+  },
+  {
+    "id": "1.2",
+    "volume_mm3": 70039,
+    "description": "Origin at the bottom-left corner of the back face; x to the right, z up, y increases toward the back, so the part lies at y 0 to -28. 1) Body: the front-view outline (x, z) (0,0), (78,0), (78,45.499), (51.191,58), (40,34), (24,34), (24,16), (0,16), extruded 28 mm toward the front (y 0 to -28). The edge (40,34)-(51.191,58) is the left side of a tower leaning at 65 degrees to horizontal; the top face (51.191,58)-(78,45.499) is perpendicular to it. 2) Lower front step: in the front 10 mm only (y -18 to -28), remove the region (0,8), (27.876,8), (40,34), (24,34), (24,16), (0,16), so there the part is only 8 mm high on the left and the 65 degree tower side continues straight down to z 8. 3) Slot: cut through the whole depth the 5 x 36 mm rectangle (64.786,51.661), (69.318,49.548), (54.103,16.921), (49.572,19.034); it runs parallel to the tower side and is open at the top face (its 5 mm end lies in the top face, 15 to 20 mm from the face's upper-left edge). 4) Two bosses, 6 mm diameter and 6 mm tall, standing perpendicular to the sloped top face (axis direction (0.4226, 0, 0.9063)), centred on the top face 7.5 mm from its upper-left edge, i.e. at x 57.989, z 54.830, one at y -7 and one at y -21."
+  },
+  {
+    "id": "1.3",
+    "volume_mm3": 16268,
+    "description": "A crank arm. Origin at the centre of the large bore, on the arm's bottom face; z up. 1) Arm plate, 6 thick (z 0 to 6). Outline: an R16 arc centred (0,0) and an R9 arc centred (38,0) joined by their two outer common tangent lines: from (2.947,15.726) the R16 arc goes round the left side to (2.947,-15.726); straight to (39.658,-8.846); the R9 arc round the right side to (39.658,8.846); straight back to (2.947,15.726). Holes through it: 20 mm diameter at (0,0) and 6 mm at (38,0). 2) Ring: outer diameter 32, inner diameter 20, centred (0,0), from z 0 up to z 14. 3) Post: outer diameter 18 with a 6 mm hole, centred (38,0), hanging below the arm from z 0 down to z -24. Union all three; the 20 mm bore and the 6 mm hole stay open all the way through."
+  },
+  {
+    "id": "1.4",
+    "volume_mm3": 2392.5,
+    "description": "An inch part, given here in mm. Origin at the centre of the free (bottom) end of the round boss; z up along the boss axis. 1) Boss: a cylinder 11.43 mm in diameter from z 0 to z 11.43. 2) Flange on top of the boss: an ellipse centred on the axis, 40.64 mm long along x and 12.7 mm across along y (semi-axes 20.32 and 6.35), 3.81 mm thick, from z 11.43 to z 15.24. If there is no ellipse tool: extrude a 40.64 mm circle 3.81 mm and scale that disc by 0.3125 in y about the z axis. 3) Two 3.175 mm holes through the flange, centred at x -15.875 and x +15.875 (y 0). 4) Hexagonal socket cut into the boss from its free end: a regular hexagon 6.35 mm across flats, centred on the axis, with two corners on the x axis (x -3.666 and +3.666) and two flats parallel to x (at y -3.175 and +3.175), cut 7.62 mm deep (z 0 to 7.62). Union boss and flange, then cut the holes and the socket.",
+    "tolerance": 0.002
+  },
+  {
+    "id": "1.5",
+    "volume_mm3": 8999.8,
+    "description": "A flat open-end / ring spanner, an inch part given in mm: one outline in the x-y plane extruded 7.62 mm (z 0 to 7.62). Origin at the bottom of the V seat in the open jaw; the handle runs along +x. Outline in order: start (-10.16,6.35); straight to (-3.81,6.35); straight to (0,0); straight to (-3.81,-6.35); straight to (-10.16,-6.35); straight to (-10.16,-7.931); R10.16 arc centred (-3.81,0) round the bottom of the jaw head to (4.989,-5.08); straight along the handle to (87.539,-5.08); R10.16 arc centred (96.338,0) round the right end to (87.539,5.08); straight back to (4.989,5.08); R10.16 arc centred (-3.81,0) round the top of the jaw head to (-10.16,7.931); straight down to the start. So the jaw is 12.7 mm wide, open toward -x, with a V seat, and the handle is 10.16 mm wide. Hole through the ring end: a regular hexagon 12.7 mm across flats centred (96.338,0), corners on y = 0 at x 89.005 and 103.670, flats at y -6.35 and +6.35.",
+    "tolerance": 0.002
+  },
+  {
+    "id": "1.6",
+    "volume_mm3": 24032,
+    "description": "Origin at the centre of the plate's bottom face; z up. 1) Plate: x -30 to 30, y -15 to 15, 5 thick (z 0 to 5), corners rounded R8 (arc centres (+-22, +-7)); two 8 mm holes through at (-20,0) and (20,0). 2) On top, a lug and an arm, both symmetric about the plane x = 0, with outlines in the side view given as (y, z). a) Lug, 9 thick (x -4.5 to 4.5): from (15,5) straight to (4.755,43.235); R12.5 arc centred (-7.319,40) over the top to (-19.393,36.765); straight to (-15,20.369); straight down to (-15,5); back along z 5 to (15,5). Both sloping sides are 15 degrees from vertical and tangent to the arc. 8 mm hole through at (y -7.319, z 40). b) Arm, 18 thick (x -9 to 9), the lower part of the same side shape: from (15,5) along the same sloping edge to (7.880,31.574); R2 round centred (5.948,31.056) to (4.289,32.174); a concave R14 arc centred on the hole centre (-7.319,40), passing below the hole, to (-12.290,26.912); R2 round centred (-13,25.042) to (-15,25.042); straight down to (-15,5); back along z 5 to (15,5). Union plate, arm and lug."
+  },
+  {
+    "id": "1.7",
+    "volume_mm3": 148172,
+    "description": "Origin at the centre of the large hole on the front face of the back plate; x right, z up, y increases toward the back (negative y is in front). 1) Back plate: x -50 to 50, z -30 to 30, y 0 to 15, with a 20 mm hole through it along y at x 0, z 0. 2) Front piece, 15 thick, at y -53 to -38: front-view outline (x, z) (-50,15), (25,15), (25,-30), (50,-30), (50,30), (-50,30): a full-width bar along the top (z 15 to 30) and a post on the right (x 25 to 50) reaching down to z -30. 3) Base, 15 thick (z -30 to -15), plan outline (x, y) (25,-38), (50,-38), (50,-15), (75,-15), (75,15), (50,15), (50,0), (25,0): a 25 wide strip from the back of the front post to the back plate, plus a 25 x 30 tab sticking out to the right beside the back plate, with a 13 mm hole through the tab at (63, 0). Union all three."
+  },
+  {
+    "id": "1.8",
+    "volume_mm3": 2928250,
+    "description": "Origin at the centre of the bottom face; x right, y front to back, z up; symmetric about x = 0 and y = 0. 1) Base and ridge: front-view outline (x, z) (-100,0), (100,0), (100,50), (75,50), (0,125), (-75,50), (-100,50), extruded 175 mm symmetric about y = 0 (y -87.5 to 87.5). The ridge faces are at 45 degrees and meet at a right angle at z 125. 2) Fins with a floor between them, running across the whole width: side-view outline (y, z) (-37.5,50), (37.5,50), (37.5,100), (22.5,100), (22.5,65), (-22.5,65), (-22.5,100), (-37.5,100), extruded 200 mm symmetric about x = 0 (x -100 to 100): two 15 thick fins reaching z 100 and a 15 thick floor (z 50 to 65) between them. Union (where they pass through the ridge they merge with it)."
+  },
+  {
+    "id": "1.9",
+    "volume_mm3": 944900,
+    "description": "Origin at the centre of the bottom face; x right, y front to back, z up; symmetric about x = 0 and y = 0. 1) Block: 175 along x, 100 along y, 55 high (x -87.5 to 87.5, y -50 to 50, z 0 to 55). 2) At each of the four bottom corners cut away a box 40 along x, 22 along y and 30 high: x 47.5 to 87.5, y 28 to 50, z 0 to 30, and its mirror images in x, in y and in both. 3) On each of the four top corners add a box with the same 40 x 22 footprint, 25 high (z 55 to 80): x 47.5 to 87.5, y 28 to 50, and its three mirror images."
+  },
+  {
+    "id": "1.10",
+    "volume_mm3": 46037,
+    "description": "Origin at the lowest point of the upright lug, on its back face; x right, z up, y increases toward the back, and the whole part lies in front (y 0 to -50). 1) Upright lug, 10 thick (y 0 to -10): front-view outline (x, z): (0,0) straight to (31.979,10.083) (this edge rises at 17.5 degrees); straight to (19.074,51.014) (perpendicular to that edge, tangent to the top arc); R20 arc centred (0,45) over the top to (-19.074,51.014); straight to (-31.979,10.083); straight back to (0,0). 25 mm hole through at (0,45). 2) Right flange, a 10 mm plate whose underside lies in the plane containing the y axis and the lug's lower right edge (rising 17.5 degrees toward +x). In that plane use s = distance along the slope from the y axis (direction (cos 17.5, 0, sin 17.5)) and d = distance toward the front (-y). Outline: the rectangle s 20 to 56, d 0 to 32, with its d = 32 end replaced by a semicircle R18 centred (s 38, d 32), so it reaches d 50; a 22 mm hole at (s 38, d 32). Thicken it 10 mm upward, perpendicular to the plate (direction (-sin 17.5, 0, cos 17.5)). 3) Left flange: the mirror image of the right one about x = 0. Union all."
+  },
+  {
+    "id": "1.11",
+    "volume_mm3": 96716,
+    "description": "Origin at the centre of the plate's back face; x right, z up, y increases toward the back, so the part lies in front (y 0 to -55). 1) Plate: x -62.5 to 62.5, z -27.5 to 27.5, 10 thick (y 0 to -10), with two 15 mm holes through it at (x -37.5, z 0) and (x 37.5, z 0). 2) Rib, 20 thick (x -10 to 10), standing out from the plate's front face: side-view outline (y, z) (-10,-27.5), (-10,27.5), (-55,-12.5), (-55,-27.5). It is the plate's full height where it meets the plate, its bottom is flush with the plate bottom, and its top slopes straight down to 15 mm high at its tip, 45 mm in front of the plate. Union."
+  },
+  {
+    "id": "1.12",
+    "volume_mm3": 177233,
+    "description": "An L-bracket. Origin at the back-left-bottom corner; x right (125 long), z up, y increases toward the back, so the part lies at y 0 to -75. 1) L section extruded 125 along x (x 0 to 125): side-view outline (y, z) (0,0), (-75,0), (-75,10), (-10,10), (-10,65), (0,65): a 10 thick base 75 deep and a 10 thick back wall 65 high. 2) Gusset at the left end, 10 thick (x 0 to 10): the triangle (y, z) (-10,10), (-75,10), (-10,65), filling the inside corner from the base's front edge up to the top of the wall. 3) A 20 mm hole down through the base at x 62.5, y -50 (25 from the front edge). Union, then cut the hole."
+  },
+  {
+    "id": "1.13",
+    "volume_mm3": 9534,
+    "description": "A flat plate 5 mm thick: one outline in the front view (x, z) extruded from y 0 toward the front to y -5. Origin at the centre of a 23 mm bore through the plate. The outline is symmetric about x = 0 and every joint is tangent. Right half in order: start at (10.654,-16.926) on an R20 hub circle about the origin; concave R25 arc centred (23.973,-38.083) to (30.864,-14.051); straight (lower arm edge) to (58.701,-22.034); R5 arc centred (60.079,-17.227) round the arm end to (61.789,-12.529); straight (upper arm edge) to (36.476,-3.316); concave R75 arc centred (62.127,67.161) to (2.390,21.814); R3 arc centred (0,20) over the top tip to (-2.390,21.814). Left half, the mirror image: concave R75 arc centred (-62.127,67.161) to (-36.476,-3.316); straight to (-61.789,-12.529); R5 arc centred (-60.079,-17.227) to (-58.701,-22.034); straight to (-30.864,-14.051); concave R25 arc centred (-23.973,-38.083) to (-10.654,-16.926); finally the R20 arc centred (0,0) round the bottom (through (0,-20)) back to the start. The arm-end centres lie 62.5 from the origin, 16 degrees below horizontal."
+  },
+  {
+    "id": "1.14",
+    "volume_mm3": 581662,
+    "description": "Origin at the centre of the base plate's bottom face; z up. 1) Base plate: 300 along x by 175 along y (x -150 to 150, y -87.5 to 87.5), 10 thick (z 0 to 10), corners rounded R20; four 20 mm holes through, centred on the corner-arc centres (+-130, +-67.5). 2) Upright blade, 10 thick (x -5 to 5), running along y on top of the plate: side-view outline (y, z) (-60,10), (60,10), (60,65), R10 arc centred (50,65) to (50,75), straight to (-50,75), R10 arc centred (-50,65) to (-60,65), back down to (-60,10). So it is 120 wide with its top at z 75 and R10 top corners. 25 mm hole through it at (y 0, z 55). Union."
+  },
+  {
+    "id": "1.15",
+    "volume_mm3": 45867,
+    "description": "Origin at the bottom-left corner of the body's back face; x right, z up, y increases toward the back (negative y is in front). 1) Body, 20 thick (y 0 to -20): front-view outline (x, z) (0,0), (40,0), (40,65), (27.321,65), (10,35), (10,14), (0,14); the edge (27.321,65)-(10,35) is a shoulder at 30 degrees from vertical. 2) Upper lug, 5 thick, on the body's front face (y -20 to -25): outline (x, z) from (27.321,65) straight to (72.321,65); R7 arc centred (72.321,58) clockwise round the right end to (75.279,51.656); straight back (its underside, 25 degrees from horizontal, tangent to the arc) to (27.321,29.293); straight up to (27.321,65). 6 mm hole through at (72.321,58). 3) Lower lug, 5 thick, behind the body (y 0 to +5): outline (10,0), (55,0), R7 arc centred (55,7) round the right end to (55,14), straight back to (10,14), down to (10,0); 7 mm hole through at (55,7). Union all three."
+  },
+  {
+    "id": "1.16",
+    "volume_mm3": 157066,
+    "description": "Origin at the front-left-bottom corner; x right, y toward the back, z up. 1) Base: x 0 to 125, y 0 to 60, z 0 to 15. 2) Lug on top at the front, 40 deep (y 0 to 40): its front-view outline is a 40 wide rectangle (x 30 to 70) from z 15 up to z 35, topped by a semicircle R20 centred (x 50, z 35), so its top is at z 55. A 20 mm bore goes through the lug along y, centred x 50, z 35. Union."
+  },
+  {
+    "id": "1.17",
+    "volume_mm3": 38693,
+    "description": "A bent link lying flat, 10 thick: one outline in the x-y plane extruded from z 0 to z 10. Origin at the centre of the round end. Outline in order: R12 arc centred (0,0) round the lower-left side from (-9.193,7.713) to (9.193,-7.713); straight (lower edge of the arm, at 50 degrees to x) to (50.068,41); straight to (135,41); straight to (135,65); straight to (38.877,65); straight (upper arm edge, parallel to the lower one, tangent to the arc) back to (-9.193,7.713). So the arm and the bar are both 24 wide. Two 11 mm holes through: at (0,0) and at (100,53)."
+  },
+  {
+    "id": "1.18",
+    "volume_mm3": 295296,
+    "description": "Origin at the centre of the plate's bottom face; x right, y front to back, z up. 1) Plate: x -50 to 50, y -50 to 50, z 0 to 10, with a 45 mm hole through its centre. 2) Two rails under it, each 32 wide in y: one at y -58 to -26, the other at y 26 to 58. Each rail has the front-view outline (x, z) (-58,-20), (97,-20), (97,10), (77,10), (77,0), (-58,0), extruded across its 32 mm width: a 155 long, 20 high bar below the plate (z -20 to 0) with a 20 long block rising 10 mm higher (to z 10) at its right end. The plate rests on the rails. Union all three."
+  },
+  {
+    "id": "1.19",
+    "volume_mm3": 26719,
+    "description": "An angle bracket, 5 mm thick throughout. Origin at the front-left-bottom corner; x right, y toward the back, z up. 1) Base, z 0 to 5: plan outline (x, y) (0,0), (60,0), (75,15), (75,40), (0,40) (a 15 x 15 chamfer on the front-right corner), with two 8 mm holes through at (20,15) and (55,15). 2) Back wall, y 35 to 40: front-view outline (x, z) (0,0), (75,0), (75,10), then an R25 arc centred (50,10) to (50,35), straight to (0,35), back down to (0,0) (a rounded top-right corner). 3) Side web on the left edge, x 0 to 5, from the front edge to the wall (y 0 to 35): side-view outline (y, z) (0,0), (35,0), (35,20), (21,20), (0,12): 20 high next to the wall, sloping straight down to 12 high at the front. Union all three."
+  },
+  {
+    "id": "1.20",
+    "volume_mm3": 177882,
+    "description": "Origin at the centre of the disc's bottom face; z up. 1) Disc: 110 diameter, z 0 to 10, with a 32 mm hole through its centre. 2) Two bars on top (z 10 to 30), each 12 wide and 94.678 long, running along y (y -47.339 to 47.339): one at x 16 to 28, the other at x -28 to -16. Their inner sides are tangent to the hole and their outer corners touch the disc rim. 3) Two bars underneath (z -20 to 0), crosswise: each 12 wide and 94.678 long, running along x (x -47.339 to 47.339): one at y 16 to 28, the other at y -28 to -16. Union all five."
+  }
+]

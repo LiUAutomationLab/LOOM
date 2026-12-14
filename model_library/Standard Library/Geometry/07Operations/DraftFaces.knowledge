@@ -1,0 +1,16 @@
+knowledge Geometry.Operations.DraftFaces {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose faces are tilted";
+  input selector "which faces: a comma-separated union such as all, planar, top or normal:+z";
+  input at "points near the faces to tilt; the face nearest each point is used";
+  input angle "how far the faces are tilted; the sign sets which way they lean";
+  input neutral "the neutral plane the faces tilt about; its normal is the pull direction";
+  input pull "direction [x, y, z] the part leaves the mould when it is not the plane normal";
+  input neutralAt "a point on a flat face that becomes the neutral element instead of the plane";
+  input angles "a draft angle for each face picked, in the order of at";
+  input partingAt "a point on the parting edge of each face picked, which the face turns about";
+  input partingMode "edge turns each face about its parting edge; step about the plane square to the pull through the parting point (a step draft)";
+  aliases { "draft"; "draft angle"; "taper faces"; "mould draft"; }
+  works "tilts faces about their line on the neutral plane, pull along its normal";
+  returns "changed";
+}

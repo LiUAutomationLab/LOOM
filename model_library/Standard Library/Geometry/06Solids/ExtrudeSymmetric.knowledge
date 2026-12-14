@@ -1,0 +1,12 @@
+knowledge Geometry.Solids.ExtrudeSymmetric {
+  returns "new";
+  effects "volume positive, bodies one";
+  works "both ways from the profile's plane, half the distance each side";
+  input distance "the whole thickness, half on each side of the plane";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
+  input plane "the plane the profile lies on; the solid is centred on it";
+  input profile "the closed profile that is extruded both ways";
+  input targets "the bodies the result is fused with, cut from or intersected with, picked in 3D";
+  aliases { "mid-plane extrude"; "symmetric extrude"; "extrude both ways"; "midplane"; }
+}

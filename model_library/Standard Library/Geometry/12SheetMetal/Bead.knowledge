@@ -1,0 +1,10 @@
+knowledge Geometry.SheetMetal.Bead {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input path "the line the bead is pressed along, projected onto the base flange";
+  input height "how far the bead ridge stands above the sheet surface; at most the radius";
+  input radius "the radius of the round bead section";
+  aliases { "bead"; "stiffening bead"; "swage"; "rolled bead"; }
+  works "presses a half-round ridge along the line, toward the side the base normal points to";
+  returns "changed";
+}

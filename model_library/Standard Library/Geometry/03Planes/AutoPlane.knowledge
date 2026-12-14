@@ -1,0 +1,11 @@
+knowledge Geometry.Planes.AutoPlane {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid the picks are on";
+  input at "one to three picked points on the solid that decide the plane";
+  input constraints "one word per pick (auto, coincident, parallel, perpendicular, angle, offset, mid): how the plane relates to that pick; empty works it out";
+  input distance "how far an offset plane is from its face, and the step between planes when there are several";
+  input angle "how far an angle plane turns from its face about the picked edge, and the step between planes when there are several";
+  input count "how many planes to make (offset or angle), the first is plane and all are in planes";
+  aliases { "smart plane"; "plane from pick"; "auto plane"; }
+  works "takes 1 to 3 picks on a solid and chooses the construction (on face, tangent, midplane, through edges or corners)";
+}

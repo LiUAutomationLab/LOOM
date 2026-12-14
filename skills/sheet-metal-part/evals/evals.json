@@ -1,0 +1,19 @@
+{
+  "skill": "sheet-metal-part",
+  "tasks": [
+    {
+      "id": "u-channel",
+      "prompt": "A U channel bent from 1.5 mm steel sheet: an 80 x 40 mm base and two 20 mm high walls along its 80 mm edges, inside bend radius 1.5 mm, with its flat pattern.",
+      "expect": {
+        "builds": true,
+        "bodies": 2,
+        "volume_mm3": [
+          20896.4,
+          8.0
+        ],
+        "tree_issues": 0
+      },
+      "why": "folded: base 80*40*1.5 + walls 2*80*20*1.5 + bends 2*(pi/4)*(3^2 - 1.5^2)*80 = 10448.2 mm3; the flat pattern (the second output, as the skill asks) has about the same volume, so both together 20896.4 mm3; 8 % for how the wall height is measured and the K-factor"
+    }
+  ]
+}

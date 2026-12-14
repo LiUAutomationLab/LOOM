@@ -1,0 +1,10 @@
+knowledge Geometry.Operations.HalfSpaceTrim {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that is trimmed";
+  input plane "the plane that divides the solid";
+  input keep "a point on the side of the plane to keep, not on the plane";
+  aliases { "half space trim"; "keep side with point"; }
+  works "keeps the part of the solid on the side of the plane holding the keep point";
+  returns "changed";
+  shows { kind cut; why "removes material (no volume effect is stated or measured)"; }
+}

@@ -1,7 +1,7 @@
 MT PointXYZ {
   descriptor { implementation Primitive; }
   naturalLanguage {
-    summary "Creates a three-dimensional Cartesian point from configurable coordinates.";
+    summary "Creates a three-dimensional Cartesian point from configurable coordinates."; useWhen "Use it to place a point at specific X, Y, and Z coordinates, rather than deriving it from existing geometry.";
     aliases {
       "point";
       "Cartesian point";
@@ -12,9 +12,7 @@ MT PointXYZ {
   }
 
   methodSignature {
-    input Length x source configuration.x;
-    input Length y source configuration.y;
-    input Length z source configuration.z;
+    values configuration;
     output Point point;
     objectMapping {
       x = coordinates[0];
@@ -31,11 +29,6 @@ MT PointXYZ {
 
   algorithm {
     operation pointXYZ;
-    arguments {
-      x = inputs.x;
-      y = inputs.y;
-      z = inputs.z;
-    }
   }
 
 

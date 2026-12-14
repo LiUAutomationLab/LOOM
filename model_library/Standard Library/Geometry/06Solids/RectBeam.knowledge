@@ -1,0 +1,12 @@
+knowledge Geometry.Solids.RectBeam {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input axis "the straight axis line the beam runs along";
+  input axisAt "a click on axisSolid giving the axis from a round face or an edge";
+  input axisSolid "the solid whose face or edge is clicked to give the axis";
+  input height "section height, along world Z (X when the beam is vertical)";
+  input wall "wall thickness; 0 makes a solid bar, positive a hollow tube";
+  input width "section width";
+  needs "axisAt: axisSolid";
+  aliases { "rectangular beam"; "box section"; "rectangular tube"; "weldment beam"; "square tube"; }
+  works "along a straight axis line, the section height along world Z (X when the beam is vertical)";
+}

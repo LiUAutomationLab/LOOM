@@ -1,0 +1,16 @@
+knowledge Geometry.Curves.SplineCurve {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input splineType "the kind of spline made through the points";
+  input closed "whether the spline closes back on its start";
+  input startTangencyStrength "how strongly the spline follows the start tangent";
+  input endTangencyStrength "how strongly the spline follows the end tangent";
+  input startTangentX "x part of the tangent direction at the start";
+  input startTangentY "y part of the tangent direction at the start";
+  input startTangentZ "z part of the tangent direction at the start";
+  input endTangentX "x part of the tangent direction at the end";
+  input endTangentY "y part of the tangent direction at the end";
+  input endTangentZ "z part of the tangent direction at the end";
+  input points "the ordered points the spline is made through";
+  input startTangencyPlane "the plane the spline is tangent to at its start";
+  input endTangencyPlane "the plane the spline is tangent to at its end";
+}

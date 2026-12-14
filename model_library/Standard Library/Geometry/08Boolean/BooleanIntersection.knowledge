@@ -1,0 +1,9 @@
+knowledge Geometry.Boolean.BooleanIntersection {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input target "the body that is cut down to the common volume";
+  input tool "the tool body whose overlap with the target is kept";
+  input tools "the list of tool bodies whose overlap with the target is kept";
+  aliases { "intersect"; "common"; "intersection"; "keep overlap"; }
+  works "keeps only the volume the target and every tool share";
+  returns "changed";
+}

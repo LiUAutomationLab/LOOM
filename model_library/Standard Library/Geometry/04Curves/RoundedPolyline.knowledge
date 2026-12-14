@@ -1,0 +1,8 @@
+knowledge Geometry.Curves.RoundedPolyline {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input points "the corner points of the path, in order";
+  input radius "the radius of the arc rounding every corner";
+  aliases { "rounded polyline"; "filleted path"; "path with rounded corners"; }
+  works "joins straight runs through the points with tangent arcs of one radius";
+  returns "new";
+}

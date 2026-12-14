@@ -1,0 +1,502 @@
+[
+ {
+  "id": "1.1",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_01.mt",
+  "precise": "Axes: x to the right, z up, y toward the back. The back face is at y = 0, so the part lies between y = -28 and y = 0; the origin is the bottom-left corner of the back face. A base block 60 long (x 0 to 60), 28 deep and 30 high. On top of it, flush with the back face and the left end, a wall 20 deep (y -20 to 0) whose top steps down from left to right: 75 high (measured from the bottom of the block) for the first 20 mm, 50 high for the next 12 mm, 38 high for the next 16 mm; the last 12 mm on the right has no wall. A 12 mm hole runs through the block from front to back, its centre 16 mm from the right end and 16 mm above the bottom.",
+  "loose": "A 60 x 28 x 30 mm block with a 20 mm deep stepped wall standing on its back edge, three steps 75, 50 and 38 mm high (overall, from the bottom) and 20, 12 and 16 mm long starting at the left end, and a 12 mm hole through the block front to back near the bottom right corner (16 mm in from the right end and up from the bottom).",
+  "assume": [
+   "the wall is flush with the back face and the left end",
+   "the right 12 mm of the block has no wall",
+   "the hole goes right through the 28 mm depth",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "1.2",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_02.mt",
+  "precise": "Axes: x to the right, z up, y toward the back; the back face is at y = 0 and the part is 28 deep (y -28 to 0). Origin at the bottom-left corner of the back face. Front-view profile, extruded the full 28 mm: a base 78 long; at the left it is 16 high for the first 24 mm, then 34 high from x 24 to x 40. From the point (x 40, z 34) a tower side rises at 65 degrees to the horizontal (leaning to the right) up to the top at z 58. The tower's top face is square (perpendicular) to that 65 degree side and runs down to the right toward the right end at x 78, which is vertical from z 0 up to where the top face meets it. In the front 10 mm of the depth only (y -28 to -18), the left part is lowered to 8 mm high: there the profile is 8 high from x 0 until it meets the 65 degree side, which continues straight down to z 8. A slot 5 wide and 36 deep, parallel to the 65 degree side, is cut through the whole depth; it is open at the top face and its left edge is 15 mm (along the top face) from the top face's upper-left corner. Two round bosses 6 mm in diameter and 6 mm tall stand square to the sloped top face; their centres are 7.5 mm (along the top face) from its upper-left corner, one 7 mm and one 21 mm in front of the back face.",
+  "loose": "A 78 long, 28 deep and 58 high block, seen from the front: a low stepped left part (16 high, then 34 high from 24 to 40 mm) and a tower on the right whose left side leans at 65 degrees and whose top is square to that side. The front 10 mm of the left part is only 8 high. A 5 mm wide, 36 mm deep slot runs down into the tower parallel to its leaning side, open at the top, starting 15 mm from the top's upper-left corner. Two 6 mm bosses, 6 mm tall, stand square to the sloped top, 7.5 mm from its upper-left corner.",
+  "assume": [
+   "the tower side starts at the top-right corner of the 34 mm step (x 40)",
+   "the top face runs down to the right end of the part",
+   "the lowered front strip follows the 65 degree side down to 8 mm",
+   "the slot goes through the whole 28 mm depth",
+   "the bosses sit 7 mm from the back and 7 mm from the front face",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "1.3",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_03.mt",
+  "precise": "A crank arm. Origin at the centre of the large bore, on the bottom face of the arm; z up, the arm runs along +x. Arm plate 6 thick (z 0 to 6): an R16 round end centred at the origin and an R9 round end centred at x 38, y 0, joined by the two straight lines tangent to both. A ring on the large end: outside diameter 32, bore 20, from z 0 up to z 14. A post on the small end: outside diameter 18, from z 0 down to z -24 (below the arm). A 20 mm bore runs through the ring and the arm, and a 6 mm hole runs through the post and the arm, both all the way through. The three pieces are one solid.",
+  "loose": "A crank arm: a 32 mm ring with a 20 mm bore, 14 mm tall, and an 18 mm post with a 6 mm hole, 38 mm apart centre to centre, joined by a 6 mm thick flat arm whose sides are tangent to an R16 round round the ring and an R9 round round the post. The arm is flush with the bottom of the ring; the post hangs 24 mm below the arm.",
+  "assume": [
+   "the arm's round ends are R16 and R9, concentric with the ring and the post",
+   "both holes go right through",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "1.4",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_04.mt",
+  "reference": "hand",
+  "reference_why": "the gold model's flange is a scaled disc and comes out 0.41 % above the stated 2392.5 mm3; the hand-built one (a true ellipse) matches it",
+  "precise": "An inch part; sizes in mm (inch in brackets). Origin at the centre of the free end of the round boss; z up along its axis. Boss: 11.43 (0.45 in) diameter, z 0 to 11.43. On top of it a flat elliptical flange, centred on the axis, 40.64 (1.6 in) long along x and 12.7 (0.5 in) wide along y, 3.81 (0.15 in) thick (z 11.43 to 15.24). Two 3.175 (0.125 in) holes through the flange on the x axis, 4.445 (0.175 in) in from each end of the ellipse (at x -15.875 and +15.875). A hexagonal socket in the free end of the boss: 6.35 (0.25 in) across the flats, two corners on the x axis, 7.62 (0.3 in) deep.",
+  "loose": "An inch part: a 0.45 in round boss, 0.45 in long, carrying a 0.15 in thick elliptical flange 1.6 x 0.5 in on one end, with two 0.125 in holes 0.175 in in from the ends of the long axis. The other end of the boss has a 0.25 in hexagon socket (across flats), 0.3 in deep.",
+  "assume": [
+   "1 in = 25.4 mm",
+   "the flange is centred on the boss axis",
+   "the hexagon has two corners on the flange's long axis",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "1.5",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_05.mt",
+  "precise": "A flat spanner, an inch part; sizes in mm (inch in brackets), one outline extruded 7.62 (0.3 in) in z (z 0 to 7.62). Origin at the bottom (apex) of the V seat in the open jaw; the handle runs along +x. Jaw head: a circle R10.16 (0.4 in) centred at x -3.81 (0.15 in to the left of the origin), cut off flat by a vertical line at x -10.16. The jaw opening, 12.7 (0.5 in) wide and centred on the x axis, runs from that flat to x -3.81, and from there a V seat closes to the origin. Handle: 10.16 (0.4 in) wide, centred on the x axis, running from the jaw head to a ring end; the straight part between the two round ends is 82.55 (3.25 in) long. Ring end: R10.16 (0.4 in) round, centred on the x axis, with a hexagonal hole 12.7 (0.5 in) across the flats, two corners on the x axis.",
+  "loose": "A flat 0.3 in thick spanner (inch part): an open jaw head (0.8 in diameter round, 0.5 in jaw opening with a V seat at the bottom) and a ring end (0.8 in diameter round, 0.5 in hexagon hole across flats) joined by a 0.4 in wide handle, 3.25 in long between the round ends.",
+  "assume": [
+   "1 in = 25.4 mm",
+   "the jaw head is cut flat 0.25 in left of its centre (at the jaw mouth)",
+   "the jaw sides run from the mouth to the head's centre, then the V closes 0.15 in further",
+   "the hexagon has two corners on the handle axis",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "1.6",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_06.mt",
+  "precise": "A clevis bracket. Origin at the centre of the plate's bottom face; z up. Plate: 60 along x, 30 along y, 5 thick, corners rounded R8, two 8 mm holes through it on the x axis, 40 apart (x -20 and +20). On the plate stands a side-view shape (in y and z) that is symmetric about the plane x = 0, made of two parts. Lug, 9 thick (x -4.5 to 4.5): its right edge starts at the plate's edge (y 15, z 5) and leans left at 15 degrees from vertical; its left edge is parallel to it; the lug is 25 wide and ends in an R12.5 round centred 40 above the origin (35 above the plate), with an 8 mm hole at that centre. The left edge runs down until it meets y -15 and then goes straight down to the plate. Arm, 18 thick (x -9 to 9): the same right edge, the plate's left end (y -15) as its left edge, and a concave R14 arc about the hole centre as its top, passing below the hole; R2 rounds where the R14 arc meets each edge. Plate, lug and arm are one solid.",
+  "loose": "A clevis bracket: a 60 x 30 x 5 mm plate (R8 corners, two 8 mm holes 40 apart) with a lug and arm standing across its middle. The lug is 9 thick, 25 wide, leans 15 degrees and ends in a round with an 8 mm hole 35 mm above the plate; the lower part of it, up to a concave R14 arc round the hole, is thickened to 18, with R2 rounds where that arc meets the edges.",
+  "assume": [
+   "the lug and arm are centred on the plate's width and run across its 30 mm side",
+   "the lug's leaning edge starts at one plate edge; the arm's other edge is the opposite plate edge",
+   "the lug round is R12.5, concentric with the hole",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "1.7",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_07.mt",
+  "precise": "Axes: x to the right, z up, y toward the back. Origin at the centre of the large hole, on the front face of the back plate. Back plate: 100 wide (x -50 to 50), 60 high (z -30 to 30), 15 thick (y 0 to 15), with a 20 mm hole through it along y at the origin. Front piece, 15 thick, at y -53 to -38 (its back face 38 in front of the back plate): an inverted L seen from the front, a bar across the full 100 width at the top (z 15 to 30) and a 25 wide post at the right end (x 25 to 50) reaching down to z -30. Base, 15 thick (z -30 to -15), seen from above: a 25 wide strip (x 25 to 50) from the back of the front post (y -38) to the back face of the back plate (y 15), plus a tab 25 by 30 on its right beside the back plate (x 50 to 75, y -15 to 15), with a 13 mm hole down through the tab at x 63, y 0. All one solid.",
+  "loose": "A 100 x 60 x 15 back plate with a 20 mm hole in its middle; 38 mm in front of it a 15 mm thick inverted-L frame (a 15 high bar across the top, a 25 wide post down the right side, both the plate's full width and height); a 15 thick base strip under the post joins it to the back plate, and a 25 x 30 tab on the base beside the back plate has a 13 mm hole.",
+  "assume": [
+   "the base strip is as wide as the post and flush with the bottom",
+   "the tab sticks out to the right of the post, centred on the back plate's front face",
+   "the 13 mm hole is 12 mm from the tab's right end, on its centre line",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "1.8",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_08.mt",
+  "precise": "Origin at the centre of the bottom face; x right, y front to back, z up; the part is symmetric about x = 0 and y = 0. Base 200 along x, 175 along y, 50 high. On it a ridge, as deep as the base (175 along y), seen from the front a triangle with its sides at 45 degrees, its foot from x -75 to 75 on top of the base and its apex at z 125 (a right angle). Across the whole width (x -100 to 100), centred in y, two fins 15 thick, their outer faces 75 apart (y -37.5 to -22.5 and 22.5 to 37.5), from the top of the base up to z 100, and a floor 15 thick (z 50 to 65) filling the gap between them. Everything is one solid.",
+  "loose": "A 200 x 175 x 50 mm base with a 45 degree ridge along its depth (150 wide at its foot, 125 high overall), crossed by two 15 mm fins 100 mm high overall, 75 mm apart over their outer faces, with a 15 mm floor between them; all centred on the base.",
+  "assume": [
+   "the ridge runs the full depth of the base and the fins run the full width",
+   "fins and floor merge with the ridge where they cross it",
+   "which way is up is free"
+  ]
+ },
+ {
+  "id": "1.9",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_09.mt",
+  "precise": "Origin at the centre of the bottom face; x right, y front to back, z up; symmetric about x = 0 and y = 0. A block 175 along x, 100 along y, 55 high (z 0 to 55). At each of the four bottom corners a notch is cut away, 40 along x, 22 along y and 30 high (for the back-right corner: x 47.5 to 87.5, y 28 to 50, z 0 to 30). On each of the four top corners a boss is added with the same 40 x 22 footprint, flush with the block's sides, 25 high (z 55 to 80).",
+  "loose": "A 175 x 100 x 55 mm block with a 40 x 22 x 30 mm notch cut out of each bottom corner and a 40 x 22 x 25 mm block standing on each top corner, directly above the notches.",
+  "assume": [
+   "the 40 mm side runs along the 175 length and the 22 mm side along the 100 width",
+   "the notches and bosses are flush with the block's sides",
+   "which way is up is free"
+  ]
+ },
+ {
+  "id": "1.10",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_10.mt",
+  "precise": "Axes: x right, z up, y toward the back; origin at the lowest point of the upright lug, on its back face; the part lies in front of the plane y = 0. Upright lug, 10 thick (y -10 to 0), symmetric about x = 0: its bottom is a shallow V with its point at the origin, each side rising 17.5 degrees from the horizontal; its top is an R20 round centred 45 above the origin; its two sides are square to the V edges and tangent to the R20 round. A 25 mm hole through the lug at the round's centre. Two flanges, 10 thick, mirror images about x = 0. The right flange's underside lies in the plane through the y axis that rises 17.5 degrees toward +x (it contains the lug's lower right edge). In that plane, measured along the slope from the origin, the flange runs from 20 to 56 (36 wide); it starts at the lug's back face and sticks out 32 toward the front to the centre of an R18 round end, so it is 50 long; a 22 mm hole at the round's centre. The flange is thickened 10 upward, square to its underside. All one solid.",
+  "loose": "A 10 mm upright lug with an R20 round top and a 25 mm hole 45 mm above the bottom, standing on two 10 mm flanges that fall away 17.5 degrees to each side. Each flange is 36 wide, starts 20 mm out along the slope from the centre line, and runs 50 mm out from the lug's back face to an R18 round end with a 22 mm hole.",
+  "assume": [
+   "the lug's bottom edges lie on the flanges' undersides (a V of 17.5 degrees each way) and its sides are square to them and tangent to the R20 top",
+   "the flanges are flush with the lug's back face and stick out in front of it",
+   "the 22 mm holes are at the centres of the R18 ends",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "1.11",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_11.mt",
+  "precise": "Axes: x right, z up, y toward the back; origin at the centre of the plate's back face; the part lies in front of y = 0. Plate: 125 wide (x -62.5 to 62.5), 55 high (z -27.5 to 27.5), 10 thick (y -10 to 0), with two 15 mm holes through it on the horizontal centre line, 75 apart (x -37.5 and 37.5). A rib 20 thick (x -10 to 10), centred on the plate, standing 45 out from the plate's front face (to y -55). Its bottom is flush with the bottom of the plate; where it meets the plate it is the plate's full 55 height, and its top slopes straight down to 15 high at its tip.",
+  "loose": "A 125 x 55 x 10 mm plate with two 15 mm holes 75 mm apart, and a 20 mm thick tapered rib in the middle of its face, sticking out 45 mm: full plate height at the plate, 15 mm high at the tip, its bottom flush with the plate's bottom.",
+  "assume": [
+   "the holes are on the plate's horizontal centre line, symmetric about the middle",
+   "the rib's top is one straight slope",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "1.12",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_12.mt",
+  "precise": "An L-bracket. Axes: x right, z up, y toward the back; origin at the back-left-bottom corner; the part lies at y -75 to 0 and x 0 to 125. Base: 125 along x, 75 along y, 10 thick. Back wall: 10 thick (y -10 to 0), full length, 65 high overall (from the bottom of the base). Gusset at the left end, 10 thick (x 0 to 10): a triangle filling the inside corner, from the base's front edge (y -75, z 10) up to the top of the wall (y -10, z 65). A 20 mm hole down through the base, centred along the length (x 62.5) and 25 from the front edge (y -50). All one solid.",
+  "loose": "An L-bracket 125 long, 75 deep and 65 high, 10 thick throughout, with a 10 thick triangular gusset at one end running from the front edge of the base to the top of the wall, and a 20 mm hole through the base, centred along the length and 25 mm from the front edge.",
+  "assume": [
+   "the gusset is flush with the end of the bracket",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "1.13",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_13.mt",
+  "precise": "A flat plate 5 thick: one outline drawn in the front view (x right, z up) and extruded from y 0 toward the front to y -5. Origin at the centre of a 23 mm bore through the plate. The outline is symmetric about x = 0 and every joint in it is tangent. Two arms point down and out: each arm's centre line runs from the origin 16 degrees below the horizontal, and the arm ends in an R5 round centred on that line 62.5 from the origin (on a 125 mm circle). Each arm's lower edge is parallel to its centre line, 5 below it (tangent to the R5); its upper edge is tangent to the R5 and slopes 20 degrees below the horizontal (4 degrees off the centre line), so the arm widens toward the hub. At the top a small R3 round tip is centred 20 above the origin (on the 40 mm hub circle). Each upper arm edge runs into a concave R75 arc that sweeps up to the R3 tip. Under the hub, the outline follows an R20 circle about the origin, joined to each arm's lower edge by a concave R25 arc.",
+  "loose": "A 5 mm thick three-pointed plate round a 23 mm bore: two tapered arms, 16 degrees below horizontal, ending in R5 rounds 62.5 mm from the bore centre, and a small R3 tip 20 mm above the bore. Concave R75 flanks run from the arms up to the tip and concave R25 roots join the arms to an R20 hub under the bore. All joints are tangent.",
+  "assume": [
+   "the part is symmetric left to right",
+   "each arm's lower edge is parallel to its centre line and the upper edge is 4 degrees steeper",
+   "the R20 hub and the R3 tip centre are both on the 40 mm circle round the bore",
+   "which side the plate is extruded to is free"
+  ]
+ },
+ {
+  "id": "1.14",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_14.mt",
+  "precise": "Origin at the centre of the base plate's bottom face; z up. Base plate: 300 along x, 175 along y, 10 thick, corners rounded R20, with four 20 mm holes through it, each at the centre of a corner round (x +-130, y +-67.5). An upright blade 10 thick (x -5 to 5) standing on the middle of the plate and running along y: 120 wide (y -60 to 60), its top at z 75 (75 above the bottom of the plate), its top corners rounded R10, with a 25 mm hole through it at y 0, z 55. All one solid.",
+  "loose": "A 300 x 175 x 10 mm base plate with R20 corners and a 20 mm hole at each corner, and a 10 mm upright blade standing across its middle, 120 wide and 75 high overall, with R10 top corners and a 25 mm hole 55 mm above the bottom.",
+  "assume": [
+   "the corner holes are concentric with the corner rounds",
+   "the blade runs along the plate's 175 mm side, centred",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "1.15",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_15.mt",
+  "precise": "Axes: x right, z up, y toward the back; origin at the bottom-left corner of the body's back face; negative y is in front. Body, 20 thick (y -20 to 0), front-view profile: 40 wide and 65 high; the left 10 mm is only 14 high; above that a shoulder runs from (x 10, z 35) up to the top face, sloping at 30 degrees from vertical toward the right, so the top face is 12.679 wide (from x 27.321 to 40); the left side of the body above z 14 is vertical at x 10 up to z 35. Upper lug, 5 thick, on the body's front face (y -25 to -20): its top is level with the body top (z 65), it reaches from x 27.321 (the top of the shoulder) to an R7 round end centred at x 72.321, z 58 (45 to the right of its left end, 7 below the top), with a 6 mm hole at that centre; its underside leaves the R7 tangentially and slopes back at 25 degrees below the horizontal to x 27.321; its left end is vertical. Lower lug, 5 thick, behind the body (y 0 to 5): 14 high (z 0 to 14), from x 10 to an R7 round end centred at x 55, z 7, with a 7 mm hole at that centre. All one solid.",
+  "loose": "A 20 mm deep body 40 wide and 65 high, with a 10 x 14 step at its bottom left and a shoulder above it sloping 30 degrees from vertical up to the top; a 5 mm lug on the front face at the top, its R7 end 45 mm out with a 6 mm hole and its underside sloping 25 degrees; and a 5 mm lug behind the body at the bottom, 14 high, its R7 end 55 mm from the left with a 7 mm hole.",
+  "assume": [
+   "the shoulder starts 35 mm up at the step's inner edge",
+   "the upper lug's top is level with the body's top and it starts where the shoulder meets the top",
+   "the R7 ends are concentric with their holes",
+   "the lower lug starts at the step (10 mm from the left)",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "1.16",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_16.mt",
+  "precise": "Origin at the front-left-bottom corner; x right, y toward the back, z up. Base: 125 along x, 60 along y, 15 thick. On top of it, flush with the front face, a lug 40 deep (y 0 to 40): seen from the front a 40 wide rectangle (x 30 to 70) from the top of the base up to z 35, topped by a half circle R20 centred at x 50, z 35, so its top is at z 55. A 20 mm bore through the lug, front to back, centred at x 50, z 35. All one solid.",
+  "loose": "A 125 x 60 x 15 mm base with a 40 mm wide, 40 mm deep round-topped lug standing on its front edge; a 20 mm bore through the lug 35 mm above the bottom and 50 mm from the left end, concentric with the round top.",
+  "assume": [
+   "the lug is flush with the front face",
+   "the round top is a half circle as wide as the lug",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "1.17",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_17.mt",
+  "precise": "A bent link lying flat, 10 thick: one outline in the x-y plane extruded from z 0 to z 10. Origin at the centre of the round end. An R12 round end at the origin; from it an arm 24 wide (its two edges tangent to the R12 round, parallel) rises at 50 degrees to the x axis and meets a horizontal bar 24 wide whose bottom edge is at y 41 and top edge at y 65; the bar's right end is square, at x 135. The arm's lower edge meets the bar's bottom edge and its upper edge meets the bar's top edge in sharp corners. Two 11 mm holes through: one at the origin and one at x 100, y 53.",
+  "loose": "A 10 mm thick bent link: a 24 mm wide arm rising at 50 degrees from an R12 round end into a 24 mm wide horizontal bar; overall 135 mm from the round end's centre to the bar's square end and 65 mm from that centre to the top of the bar. Two 11 mm holes: one at the round end's centre, one on the bar's centre line 35 mm from its end.",
+  "assume": [
+   "the arm's edges are tangent to the R12 end",
+   "the bend corners are sharp",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "1.18",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_18.mt",
+  "precise": "Origin at the centre of the plate's bottom face; x right, y front to back, z up. Plate: 100 x 100, 10 thick (x -50 to 50, y -50 to 50, z 0 to 10), with a 45 mm hole through its centre. Two rails under it, each 32 wide in y (one at y -58 to -26, the other at y 26 to 58), 155 long (x -58 to 97) and 20 high (z -20 to 0), so the plate rests on them. At the right end of each rail a block 20 long (x 77 to 97) rises 10 above the rail's top (to z 10), level with the plate's top. All one solid.",
+  "loose": "Two 155 x 32 x 20 mm rails, 52 mm apart on their inner faces, bridged by a 100 x 100 x 10 mm plate lying on them with a 45 mm hole in its centre; each rail has a 20 mm long block at one end rising 10 mm above its top. The plate is centred between the rails across them and sits 8 mm in from the rails' outer faces; along them it starts 8 mm from the rails' plain end.",
+  "assume": [
+   "the blocks are at the same end of both rails, 27 mm beyond the plate's edge",
+   "the hole is centred on the plate",
+   "which way is up is free"
+  ]
+ },
+ {
+  "id": "1.19",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_19.mt",
+  "precise": "An angle bracket, 5 thick throughout. Origin at the front-left-bottom corner; x right, y toward the back, z up. Base, z 0 to 5: 75 along x and 40 along y, its front-right corner chamfered 15 x 15, with two 8 mm holes through it at (x 20, y 15) and (x 55, y 15). Back wall, 5 thick (y 35 to 40), standing on the back of the base: 75 long and 35 high overall (from the bottom of the base), its top-right corner rounded R25 (the round centred at x 50, z 10, so the right end is vertical up to z 10). Side web on the left end, 5 thick (x 0 to 5), from the front edge to the wall (y 0 to 35): 20 high next to the wall for 14 mm (y 21 to 35), then its top slopes straight down to 12 high at the front edge. All one solid.",
+  "loose": "A 5 mm thick angle bracket: a 75 x 40 base with a 15 x 15 chamfer on one front corner and two 8 mm holes, a 35 mm high back wall with an R25 round on its top corner at the chamfered end, and a side web at the other end, 20 high at the wall and sloping to 12 high at the front.",
+  "assume": [
+   "the holes are 15 mm from the front edge, 20 mm and 55 mm from the plain end",
+   "the web's flat top is 14 mm long next to the wall",
+   "the wall's round is R25 tangent to its top and its end",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "1.20",
+  "gold": "User Library/PracticeProblems/Level01_BasicSketch/PP1_20.mt",
+  "precise": "Origin at the centre of the disc's bottom face; z up. Disc: 110 in diameter, 10 thick (z 0 to 10), with a 32 mm hole through its centre. Two bars on top, 12 wide and 20 high (z 10 to 30), running along y, one at x 16 to 28 and the other at x -28 to -16: their inner faces are tangent to the hole and each is just long enough for its outer corners to touch the disc's rim (y -47.339 to 47.339). Two bars underneath, the same size, crosswise (along x), z -20 to 0, at y 16 to 28 and y -28 to -16. All one solid.",
+  "loose": "A 110 mm disc, 10 mm thick, with a 32 mm centre hole; on top two 12 x 20 mm bars side by side and underneath two more crosswise, each with its inner face tangent to the hole and running across the disc so that its outer corners just reach the rim.",
+  "assume": [
+   "the bars are symmetric about the disc centre",
+   "which way is up is free"
+  ]
+ },
+ {
+  "id": "2.1",
+  "tier": "complex",
+  "gold": "User Library/PracticeProblems/Level02_Complex/PP2_01.mt",
+  "precise": "Axes: x to the right, y toward the back, z up; the origin is the front-left corner of the bottom of the base. A base plate 80 long (x 0 to 80), 50 deep (y 0 to 50) and 8 thick (z 0 to 8); its two front vertical corners (at y = 0) are rounded R10. An upright wall stands on the back of the base: 80 long, 8 thick (y 42 to 50) and 60 high above the base (z 8 to 68). Two triangular ribs, 6 thick, join the wall's front face to the top of the base: each is a right triangle in a YZ section with one leg 30 mm along the base (y 12 to 42) and one leg 30 mm up the wall (z 8 to 38); one rib is at x 10 to 16, the other at x 64 to 70. Two 9 mm holes go down through the base at x = 25 and x = 55, y = 22. Two 9 mm holes go through the wall from front to back at x = 25 and x = 55, z = 48.",
+  "loose": "An angle bracket from 8 mm plate: an 80 x 50 mm base with its two front corners rounded R10, and an 80 mm wide wall standing 60 mm above the base along its back edge. Two 6 mm thick triangular ribs (30 mm along the base, 30 mm up the wall), 10 mm in from each end, brace the wall. Two 9 mm holes go through the base, 25 mm in from each end and 22 mm from the front, and two 9 mm holes go through the wall at the same spacing, 40 mm above the top of the base.",
+  "assume": [
+   "the ribs touch the wall's front face and the top of the base",
+   "every hole goes right through",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "2.2",
+  "tier": "complex",
+  "gold": "User Library/PracticeProblems/Level02_Complex/PP2_02.mt",
+  "precise": "Axes: x along the length, y across, z up; the origin is a bottom corner of the base. A sheet-metal channel in 2 mm sheet with a 2 mm inside bend radius (K-factor 0.44). The flat base is 120 x 80 mm (x 0 to 120, y 0 to 80, z 0 to 2). Along both 120 mm edges a flange is bent up at 90 degrees; each flange is 25 mm long measured from the end of its bend, and the bends sit outside the base's 80 mm, so the outside of the channel spans y -4 to 84 and the tops of the flanges are at z = 29. Four 6 mm holes go through the base at x = 20 and x = 100, y = 20 and y = 60.",
+  "loose": "A sheet-metal U channel from 2 mm sheet, inside bend radius 2 mm: a 120 x 80 mm flat base with a 25 mm flange bent up 90 degrees along each long side (the bends outside the 80 mm, so it is 88 mm wide outside and 29 mm tall), and four 6 mm holes in the base, 20 mm in from each end and from each side.",
+  "assume": [
+   "each flange's length is measured from the end of its bend",
+   "the bends are outside the base",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "2.3",
+  "tier": "complex",
+  "gold": "User Library/PracticeProblems/Level02_Complex/PP2_03.mt",
+  "precise": "Axes: x along the length, y across, z up; the origin is the bottom corner of the web at its plain end. A Z-section stringer in 1.6 mm sheet, inside bend radius 2 mm (K-factor 0.44). The web is 300 x 40 mm, flat (x 0 to 300, y 0 to 40, z 0 to 1.6). At the x = 300 end the web has a jog: it bends up 90 degrees, runs a 4 mm flat, bends back 90 degrees and runs on flat for 20 mm, so the part ends at x = 325.6. Along the y = 0 edge a 20 mm flange is bent up 90 degrees, its bend outside the web (to y = -3.6); along the y = 40 edge a 20 mm flange is bent down 90 degrees (to y = 43.6). Flange lengths are measured from the end of the bend. Three 16 mm lightening holes go through the web at x = 75, 150 and 225, y = 20. Overall the part spans x 0 to 325.6, y -3.6 to 43.6 and z -22 to 23.6.",
+  "loose": "A Z-section stringer 300 mm long from 1.6 mm sheet, bend radius 2 mm: a 40 mm wide web with a 20 mm flange bent up along one long edge and a 20 mm flange bent down along the other, a jog at one end where the web steps up by a 4 mm flat and runs on for 20 mm, and three 16 mm lightening holes along the middle of the web, 75 mm apart, the first 75 mm from the plain end.",
+  "assume": [
+   "flange lengths are measured from the end of the bend",
+   "the bends are outside the web",
+   "the jog steps up, toward the side of the up flange"
+  ]
+ },
+ {
+  "id": "3.1",
+  "tier": "heldout",
+  "gold": "User Library/PracticeProblems/HeldOut/HO_01.mt",
+  "precise": "Axes: x along the length, y across, z up; the origin is the bottom-left-front corner. A flat plate 120 long (x 0 to 120), 80 wide (y 0 to 80) and 10 thick (z 0 to 10). Four 9 mm holes go straight down through it, one near each corner, their centres 12 mm in from both edges beside them. A 30 mm bore goes through the middle of the plate (centre x 60, y 40).",
+  "loose": "A 120 x 80 x 10 mm plate with a 9 mm hole through each corner (12 mm in from both edges) and a 30 mm hole through the centre.",
+  "spoken": "Axes: x along the length, y across, z up; the origin is the bottom-left-front corner of the plate. A flat plate 120 long, 80 wide and 10 thick. Near each corner a 9 mm hole goes straight down through it, its centre 12 mm in from both edges beside it. A 30 mm bore goes straight down through the middle of the plate.",
+  "assume": [
+   "every hole goes right through the plate",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "3.2",
+  "tier": "heldout",
+  "gold": "User Library/PracticeProblems/HeldOut/HO_02.mt",
+  "precise": "Axes: x to the right, y back, z up; the origin is the bottom-left-front corner. An L bracket: a base 80 long (x 0 to 80), 50 deep (y 0 to 50) and 8 thick (z 0 to 8), and an upright 8 thick on its left end (x 0 to 8), as deep as the base, reaching 60 above the bottom (z 0 to 60). Two 8 mm holes go down through the base at x 50, one at y 15 and one at y 35. A 10 mm hole goes through the upright from left to right (along x), its centre at y 25 and 40 above the bottom.",
+  "loose": "An L bracket in 8 mm plate: an 80 x 50 base and a 60 mm tall upright on its left end, as deep as the base. Two 8 mm holes through the base, 50 mm from the left end and 15 mm in from the front and the back, and a 10 mm hole through the upright, centred across it, 40 mm up.",
+  "spoken": "Axes: x to the right, y back, z up; the origin is the bottom-left-front corner of the base. An L bracket: a base 80 long, 50 deep and 8 thick, and an upright 8 thick at its left end, flush with the base's left end, front and back, reaching 60 above the bottom of the base. Two 8 mm holes go straight down through the base, 50 in from its left end, one 15 in from the front face and one 15 in from the back face. A 10 mm hole goes through the upright from its left face to its right face, centred across its depth and 40 above the bottom of the base.",
+  "assume": [
+   "all holes go right through",
+   "the upright is as deep as the base",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "3.3",
+  "tier": "heldout",
+  "gold": "User Library/PracticeProblems/HeldOut/HO_03.mt",
+  "precise": "Axes: x along the shaft, z up; the origin is the centre of the shaft's left end. A round shaft 20 in diameter and 100 long (x 0 to 100), its axis on the x axis. A collar 36 in diameter and 10 long sits on it from x 40 to x 50. A 6 mm hole goes straight through the shaft from top to bottom (along z) at x 85, through the axis.",
+  "loose": "A 100 mm long, 20 mm diameter shaft with a 36 mm collar 10 mm long starting 40 mm from one end, and a 6 mm cross hole through the shaft 15 mm from the other end.",
+  "spoken": "Axes: x along the shaft, z up; the origin is the centre of the shaft's left end. A round shaft 20 in diameter and 100 long, its axis along x. A collar 36 in diameter and 10 long sits on the shaft, coaxial with it, its left face 40 in from the shaft's left end. A 6 mm hole goes straight down through the shaft from top to bottom, through its axis, 15 in from the shaft's right end.",
+  "assume": [
+   "the cross hole goes through the axis and right through the shaft",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "3.4",
+  "tier": "heldout",
+  "gold": "User Library/PracticeProblems/HeldOut/HO_04.mt",
+  "precise": "Axes: x to the right, y back, z up; the origin is the bottom-left-front corner. A block 100 long (x 0 to 100), 60 deep (y 0 to 60) and 30 high (z 0 to 30). A rectangular pocket 60 long and 30 wide, 12 deep, is cut into the top, centred on it (x 20 to 80, y 15 to 45, from z 18 up to the top). Two 6 mm holes go through the block from front to back (along y), 15 above the bottom, at x 10 and x 90.",
+  "loose": "A 100 x 60 x 30 mm block with a 60 x 30 mm pocket 12 mm deep in the middle of its top, and two 6 mm holes front to back through the block, halfway up, 10 mm in from each end.",
+  "spoken": "Axes: x to the right, y back, z up; the origin is the bottom-left-front corner of the block. A block 100 long, 60 deep and 30 high. A rectangular pocket 60 long and 30 wide, 12 deep, is cut into the top face, centred on it. Two 6 mm holes go through the block from the front face to the back face, 15 above the bottom, one 10 in from the left end and one 10 in from the right end.",
+  "assume": [
+   "the pocket has square corners and a flat floor",
+   "the side holes go right through",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "3.5",
+  "tier": "heldout",
+  "gold": "User Library/PracticeProblems/HeldOut/HO_05.mt",
+  "precise": "Axes: x to the right, y back, z up; the origin is the bottom-left-front corner. A base 90 long (x 0 to 90), 40 deep (y 0 to 40) and 10 thick. A rib 10 thick stands on the middle of the base (x 40 to 50), as deep as the base, up to 60 above the bottom. A 12 mm hole goes through the rib from left to right (along x), its centre at y 20 and 45 above the bottom. Two 8 mm holes go down through the base at y 20, one at x 15 and one at x 75.",
+  "loose": "A 90 x 40 x 10 mm base with a 10 mm thick rib standing across its middle, 60 mm tall overall, a 12 mm hole through the rib 45 mm up, and an 8 mm hole through the base 15 mm in from each end.",
+  "spoken": "Axes: x to the right, y back, z up; the origin is the bottom-left-front corner of the base. A base 90 long, 40 deep and 10 thick. A rib 10 thick stands on the base, centred along its length, as deep as the base, its top 60 above the bottom of the base. A 12 mm hole goes through the rib from its left face to its right face, centred across its depth, 45 above the bottom of the base. Two 8 mm holes go straight down through the base, centred across its depth, one 15 in from each end.",
+  "assume": [
+   "the rib runs the whole depth of the base",
+   "all holes go right through",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "3.6",
+  "tier": "heldout",
+  "gold": "User Library/PracticeProblems/HeldOut/HO_06.mt",
+  "precise": "Axes: z up; the origin is the centre of the bottom face. A round disc 60 in diameter and 15 thick (z 0 to 15). A 25 mm bore goes through its centre. Six 6 mm holes go through it on a 44 mm bolt circle about the centre, evenly spaced, the first on the +x side (x 22, y 0).",
+  "loose": "A 60 mm round flange 15 mm thick with a 25 mm centre bore and six 6 mm holes on a 44 mm bolt circle.",
+  "spoken": "Axes: z up; the origin is the centre of the bottom face. A round disc 60 in diameter and 15 thick, its bottom face on the origin. A 25 mm bore goes through it, coaxial with the disc. Six 6 mm holes go through it on a 44 mm bolt circle about the disc's axis, evenly spaced, the first straight to the right of the axis (along x).",
+  "assume": [
+   "all holes go right through",
+   "the six holes are evenly spaced",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "3.7",
+  "tier": "heldout",
+  "gold": "User Library/PracticeProblems/HeldOut/HO_07.mt",
+  "precise": "Axes: x along the length, y across, z up; the origin is the bottom-left-front corner. A bent bracket from 2 mm sheet with a 2 mm inside bend radius. Its base lies flat: 60 long (x) and 40 wide (y), its underside at z 0. On the x = 60 edge a flange bends up 90 degrees; the bracket is 64 long overall and 34 high overall (z 0 to 34). Two 6 mm holes go through the base at x 20, y 12 and x 20, y 28.",
+  "loose": "A sheet-metal L bracket in 2 mm sheet (2 mm bend radius): a 60 x 40 base with a 90 degree flange bent up on one short edge, 64 long and 34 high overall, and two 6 mm holes through the base 20 mm from the far edge, 16 mm apart.",
+  "spoken": "Axes: x along the length, y across, z up; the origin is the bottom-left-front corner of the base's underside. A bent bracket from 2 mm sheet with a 2 mm inside bend radius. Its base lies flat, 60 long and 40 wide. On the base's right short edge a flange bends up 90 degrees; the bracket is 64 long overall and 34 high overall. Two 6 mm holes go straight down through the base, 20 in from its left end, one 12 in from the front edge and one 12 in from the back edge.",
+  "assume": [
+   "the bend is the sheet's bend, not a sharp corner",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "3.8",
+  "tier": "heldout",
+  "gold": "User Library/PracticeProblems/HeldOut/HO_08.mt",
+  "precise": "Axes: z is the pulley's axis; the origin is the centre of its bottom face. A V-groove pulley 80 in diameter and 20 thick (z 0 to 20), with a 12 mm bore through the centre. Round the rim runs a V groove: 8 deep (down to diameter 64 at z 10), its sides meeting the rim at z 6 and z 14.",
+  "loose": "A pulley 80 mm across and 20 mm thick with a 12 mm bore and a V groove round the rim, 8 mm deep and 8 mm wide at the rim, centred on the width.",
+  "spoken": "Axes: z is the pulley's axis; the origin is the centre of its bottom face. A V-groove pulley 80 in diameter and 20 thick, with a 12 mm bore through it, coaxial with the pulley. Round the rim runs a V groove, centred on the pulley's thickness: 8 wide at the rim and 8 deep, so its bottom is at diameter 64.",
+  "assume": [
+   "the groove is a straight-sided V",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "3.9",
+  "tier": "heldout",
+  "gold": "User Library/PracticeProblems/HeldOut/HO_09.mt",
+  "precise": "Axes: x along the length, y across, z up; the origin is the bottom-left-front corner. A bar 150 long (x 0 to 150), 40 wide (y 0 to 40) and 8 thick (z 0 to 8). A row of six 10 mm holes goes straight down through it along the middle (y 20), the first at x 15 and each next one 24 further on.",
+  "loose": "A 150 x 40 x 8 mm bar with a row of six 10 mm through holes along its centre line, 24 mm apart, the end ones 15 mm from the ends.",
+  "spoken": "Axes: x along the length, y across, z up; the origin is the bottom-left-front corner of the bar. A bar 150 long, 40 wide and 8 thick. A row of six 10 mm holes goes straight down through it along its centre line, the first 15 in from the left end and each next one 24 further along.",
+  "assume": [
+   "every hole goes right through",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "3.10",
+  "tier": "heldout",
+  "gold": "User Library/PracticeProblems/HeldOut/HO_10.mt",
+  "precise": "Axes: x along the length, y across, z up; the origin is the bottom-left-front corner. A block 80 long (x 0 to 80), 50 wide (y 0 to 50) and 30 high (z 0 to 30). Its four upright edges are rounded with an 8 mm radius, and then every edge of its top face is chamfered 2 mm.",
+  "loose": "An 80 x 50 x 30 mm block with its four vertical edges rounded (8 mm radius) and a 2 mm chamfer round the top edge.",
+  "spoken": "Axes: x along the length, y across, z up; the origin is the bottom-left-front corner of the block. A block 80 long, 50 wide and 30 high. Its four upright edges are rounded with an 8 mm radius, and then every edge of its top face is chamfered 2 mm.",
+  "assume": [
+   "the chamfer follows the rounded corners",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "3.11",
+  "tier": "heldout",
+  "gold": "User Library/PracticeProblems/HeldOut/HO_11.mt",
+  "precise": "Axes: x along the length, y across, z up; the origin is the bottom-left-front corner. A plate 100 long (x 0 to 100), 60 wide (y 0 to 60) and 6 thick (z 0 to 6). Two slots go straight through it, each 8 wide and 30 long overall with round ends, running along x and centred at x 50: one at y 20, the other at y 40.",
+  "loose": "A 100 x 60 x 6 mm plate with two parallel slots through it, each 8 mm wide and 30 mm long with round ends, along the length, centred on the plate and 20 mm apart.",
+  "spoken": "Axes: x along the length, y across, z up; the origin is the bottom-left-front corner of the plate. A plate 100 long, 60 wide and 6 thick. Two slots go straight down through it, each 8 wide and 30 long overall with round ends, running along the length and centred along it: one 20 in from the front edge, the other 20 in from the back edge.",
+  "assume": [
+   "the slots go right through",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "3.12",
+  "tier": "heldout",
+  "gold": "User Library/PracticeProblems/HeldOut/HO_12.mt",
+  "precise": "Axes: x along the length, y across, z up; the origin is the bottom-left-front corner. A two-piece welded bracket. A base plate 100 long (x 0 to 100), 60 wide (y 0 to 60) and 8 thick (z 0 to 8). On top of it stands an upright plate 8 thick, from x 46 to 54, the full 60 wide, and 50 high (z 8 to 58), joined to the base as one body. Two 10 mm holes go through the base at x 20, y 30 and x 80, y 30.",
+  "loose": "A welded T bracket: a 100 x 60 x 8 mm base with an 8 mm thick, 50 mm tall plate standing on it across its middle, the full width, joined as one piece, and a 10 mm hole through the base on each side, 30 mm from the plate.",
+  "spoken": "Axes: x along the length, y across, z up; the origin is the bottom-left-front corner of the base plate. A two-piece welded bracket. A base plate 100 long, 60 wide and 8 thick. On top of it stands an upright plate 8 thick, centred along the base's length, the full width of the base and 50 high, joined to the base as one body. Two 10 mm holes go straight down through the base, centred across its width, one 20 in from each end.",
+  "assume": [
+   "the two plates are one body",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "C.1",
+  "tier": "chess",
+  "gold": "User Library/ChessSet/library/Board.mt",
+  "precise": "Axes: x to the right, y away, z up; the origin is the centre of the bottom face. A chess board: a square wooden slab 490 by 490 mm (x and y -245 to 245) and 20 mm thick (z 0 to 20). Its four top outer edges are rounded with a 3 mm radius. The playing field is 8 by 8 squares on a 55 mm pitch, centred (x and y -220 to 220): in the middle of every square a pocket 54 by 54 mm and 1 mm deep is cut into the top face (z 19 to 20), so 64 pockets separated by 1 mm ribs, for the light and dark veneer squares.",
+  "loose": "A 490 x 490 x 20 mm chess board slab with its top outer edges rounded 3 mm, and 64 square pockets 54 x 54 x 1 mm deep in its top face, one in the middle of each square of an 8 x 8 field on a 55 mm pitch, centred on the board.",
+  "assume": [
+   "the pockets are separated by 1 mm ribs",
+   "the border round the field is 25 mm wide",
+   "where the origin is and which way is up are free"
+  ]
+ },
+ {
+  "id": "C.2",
+  "tier": "chess",
+  "gold": "User Library/ChessSet/library/Pawn.mt",
+  "precise": "Axes: z up; the origin is the centre of the bottom face, on the turning axis (the z axis). A Staunton chess pawn, 48 mm tall. It is a turned piece, its outline turned a full circle about the z axis and closed by its flat bottom and by the axis. The outline rises straight up from the first of these points (radius r, height z, in mm) to the second, then runs as one smooth curve through the rest: (14.5, 0) (14.5, 2) (13.5, 3.5) (13.8, 5) (12, 6.5) (9.5, 9) (7.5, 13) (5.6, 20) (5.2, 26), and there it meets a collar. The collar is a disc of radius 9 from z 26 to 28.5 with its two outer edges rounded 1 mm. A neck of radius 5.5 rises from the collar to the head: a ball 19 mm across whose centre is at z 38.5, so its top is at z 48. All of it is one solid.",
+  "loose": "A Staunton chess pawn 48 mm tall on a round base 29 mm across: a turned stem with a bead near the bottom, narrowing to about 10 mm, a collar disc 18 mm across at 26 to 28.5 mm, and a ball head 19 mm across on top.",
+  "assume": [
+   "the stem outline is a smooth turned curve",
+   "where the origin is is free; the piece stands on its flat bottom"
+  ]
+ },
+ {
+  "id": "C.3",
+  "tier": "chess",
+  "gold": "User Library/ChessSet/library/Rook.mt",
+  "precise": "Axes: z up; the origin is the centre of the bottom face, on the turning axis (the z axis). A Staunton chess rook (castle), 55 mm tall. It is a turned piece, its outline turned a full circle about the z axis and closed by its flat bottom and by the axis. The outline rises straight up from the first of these points (radius r, height z, in mm) to the second, then runs as one smooth curve through the rest: (17, 0) (17, 3) (15.5, 4.5) (15.8, 6) (13.5, 7.5) (11.5, 11) (10.5, 20) (10.6, 30) (12, 38) (13, 41), and there it meets a ring: a disc of radius 14 from z 41 to 44. On the ring stands the turret: a cylinder of radius 13 from z 44 to 55, its top hollowed by a round pocket of radius 9.5 and 8 mm deep (z 47 to 55). The turret wall is cut by four notches (the crenels), 6 mm wide and 6 mm deep (z 49 to 55), centred on the +x, +y, -x and -y sides, each running straight through the wall toward the axis.",
+  "loose": "A Staunton chess rook 55 mm tall on a base 34 mm across: a turned waisted body, a ring 28 mm across at 41 to 44 mm, and a turret 26 mm across on top, hollow at the top (19 mm across, 8 mm deep) with four 6 x 6 mm crenel notches through its wall.",
+  "assume": [
+   "the body outline is a smooth turned curve",
+   "the notches are evenly spaced, 90 degrees apart",
+   "where the origin is is free; the piece stands on its flat bottom"
+  ]
+ },
+ {
+  "id": "C.4",
+  "tier": "chess",
+  "gold": "User Library/ChessSet/library/Bishop.mt",
+  "precise": "Axes: z up; the origin is the centre of the bottom face, on the turning axis (the z axis). A Staunton chess bishop, 70 mm tall. It is a turned piece, its outline turned a full circle about the z axis and closed by its flat bottom and by the axis. The outline rises straight up from the first of these points (radius r, height z, in mm) to the second, then runs as one smooth curve through the rest: (17, 0) (17, 3) (15.5, 4.5) (15.8, 6) (13.5, 7.5) (11, 11) (8.5, 20) (6.5, 30) (6, 36), and there it meets a collar: a disc of radius 11.5 from z 36 to 39 and on it a smaller disc of radius 9 from z 39 to 41. On that stands the mitre, a turned egg whose outline runs through (6, 41) (9.5, 46) (11, 52) (10, 58) (7, 62.5) (3.5, 65) (2.5, 66), and on its top a ball 7 mm across centred at z 66.5 (top at z 70). The mitre has the bishop's slit: a cut 2.2 mm wide whose mid-plane runs straight across the piece in y and passes through (x 0, z 52) and (x 12, z 64), made only on the +x side of the axis (x > 0).",
+  "loose": "A Staunton chess bishop 70 mm tall on a base 34 mm across: a turned tapering stem, a double collar about 23 mm across at 36 to 41 mm, an egg-shaped mitre about 22 mm across with a ball on top, and a 2 mm diagonal slit cut into one side of the mitre at 45 degrees.",
+  "assume": [
+   "the outlines are smooth turned curves",
+   "the slit rises toward the axis and reaches it but not past it",
+   "where the origin is is free; the piece stands on its flat bottom"
+  ]
+ },
+ {
+  "id": "C.5",
+  "tier": "chess",
+  "gold": "User Library/ChessSet/library/Knight.mt",
+  "precise": "Axes: z up; the origin is the centre of the bottom face, on the turning axis (the z axis). x points the way the horse faces. A Staunton chess knight, 60 mm tall. Its base is turned: an outline rising straight from (17, 0) to (17, 3), then a smooth curve through (15.5, 4.5) (15.8, 6) (13.5, 7.5) (12.5, 10), flat on top at z 10. On it stands the horse's head and neck, carved from a slab: its side view (in the xz plane) is the closed outline through (x, z) (-10, 10) (12, 10) (11, 18) (8, 24) (10, 30) (16, 36) (20, 40) (21, 44) (18, 47) (11, 48) (8, 52) (6, 58) (3, 60) (1, 56) (-2, 59) (-4, 55) (-8, 50) (-11, 42) (-12, 32) (-11, 20), back to the start, with every corner of that outline rounded 1.5 mm (the two ears are the points at z 60 and 59, so their rounded tips end just under z 60), made 18 mm thick (y -9 to 9), and the edges round its two flat sides rounded 1 mm. Each eye is a round dimple cut by a ball 4 mm across centred at (x 12, y -10, z 45) and at (x 12, y 10, z 45). The head and the base are one solid.",
+  "loose": "A Staunton chess knight 60 mm tall: a turned base 34 mm across and 10 mm high, and on it a horse's head and neck about 33 mm long and 18 mm thick, its side outline with a muzzle, the jaw, an arched neck at the back and two ears on top, its corners and edges rounded, and a round eye dimple on each side.",
+  "assume": [
+   "the head is a side outline made thick and rounded",
+   "where the origin is is free; the piece stands on its flat bottom"
+  ]
+ },
+ {
+  "id": "C.6",
+  "tier": "chess",
+  "gold": "User Library/ChessSet/library/Queen.mt",
+  "precise": "Axes: z up; the origin is the centre of the bottom face, on the turning axis (the z axis). A Staunton chess queen, 85 mm tall. It is a turned piece, its outline turned a full circle about the z axis and closed by its flat bottom and by the axis. The outline rises straight up from the first of these points (radius r, height z, in mm) to the second, then runs as one smooth curve through the rest: (19, 0) (19, 3.5) (17.5, 5) (17.8, 7) (15, 9) (12.5, 13) (9.5, 25) (7.5, 38) (6.5, 46), and there it meets a collar: a disc of radius 13 from z 46 to 49 and on it a disc of radius 10 from z 49 to 51. On that stands the crown, a turned cup through (6.5, 51) (8, 58) (12, 66) (13.5, 70) and flat across at z 70. Round its rim sit eight balls 4.6 mm across, their centres at radius 12.5 and z 71, the first on the +x side and then every 45 degrees. In the middle of the rim a dome, a quarter ellipse in outline, rises from radius 9.5 at z 70 to z 77 on the axis, and on it a ball 9 mm across centred at z 80.5 (top at z 85), set 1 mm into the dome. One solid.",
+  "loose": "A Staunton chess queen 85 mm tall on a base 38 mm across: a turned tapering stem, a double collar 26 mm across at 46 to 51 mm, a crown cup 27 mm across at the top with eight small balls (4.6 mm) round its rim, a low dome inside the rim and a 9 mm ball on top.",
+  "assume": [
+   "the outlines are smooth turned curves",
+   "the eight balls are evenly spaced",
+   "where the origin is is free; the piece stands on its flat bottom"
+  ]
+ },
+ {
+  "id": "C.7",
+  "tier": "chess",
+  "gold": "User Library/ChessSet/library/King.mt",
+  "precise": "Axes: z up; the origin is the centre of the bottom face, on the turning axis (the z axis). A Staunton chess king, 95 mm tall. It is a turned piece, its outline turned a full circle about the z axis and closed by its flat bottom and by the axis. The outline rises straight up from the first of these points (radius r, height z, in mm) to the second, then runs as one smooth curve through the rest: (20, 0) (20, 3.5) (18.5, 5) (18.8, 7.5) (16, 10) (13, 14) (10, 28) (8, 42) (7, 52), and there it meets a collar: a disc of radius 13.5 from z 52 to 55 and on it a disc of radius 10.5 from z 55 to 57. On that stands the crown, turned through (7, 57) (9, 64) (12.5, 73) (12, 76) and closed by a dome, a quarter ellipse in outline, from radius 12 at z 76 up to z 80 on the axis. A neck of radius 3.5 rises from z 79 to 82, and on it the cross, flat in the xz plane and 4.5 mm thick (y -2.25 to 2.25): an upright bar 4.5 mm wide from z 82 to 95 (x -2.25 to 2.25) and a cross bar 13 mm long (x -6.5 to 6.5) from z 87.5 to 92. One solid.",
+  "loose": "A Staunton chess king 95 mm tall on a base 40 mm across: a turned tapering stem, a double collar 27 mm across at 52 to 57 mm, a flared crown about 25 mm across closed by a low dome, and a cross on top, 13 mm wide and 13 mm tall, from bars 4.5 mm square.",
+  "assume": [
+   "the outlines are smooth turned curves",
+   "the cross is upright and faces the same way as the piece",
+   "where the origin is is free; the piece stands on its flat bottom"
+  ]
+ }
+]

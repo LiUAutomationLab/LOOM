@@ -1,0 +1,9 @@
+knowledge Geometry.Joints.OriginPoint {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part the joint origin is read from";
+  input name "name of the joint origin to read";
+  aliases { "origin point"; "read joint origin"; }
+  works "reads where a named joint origin of a part is now, as a point with its axis";
+  leaves "not a mate: reads a named frame back as a point where the joints put it";
+  frames "the part and the frame name";
+}

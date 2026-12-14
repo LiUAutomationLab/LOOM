@@ -1,0 +1,13 @@
+knowledge Geometry.Operations.ScaleSolid {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that is scaled";
+  input factor "uniform scale factor; it multiplies the per-axis factors";
+  input factorX "scale factor along X";
+  input factorY "scale factor along Y";
+  input factorZ "scale factor along Z";
+  input about "the point the solid is scaled about";
+  aliases { "scale"; "resize"; "scale solid"; }
+  works "scales about the about point by one factor or per-axis factors";
+  notFor "several bodies kept separate: use ScaleSolids";
+  returns "changed";
+}

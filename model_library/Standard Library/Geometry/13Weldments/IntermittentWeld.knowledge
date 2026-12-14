@@ -1,0 +1,16 @@
+knowledge Geometry.Weldments.IntermittentWeld {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input count "number of beads along the line";
+  input material "material of the weld beads";
+  input path "the line the beads run along, one every pitch from its start";
+  input pitch "distance from the start of one bead to the start of the next";
+  input process "welding process, such as MAG, MIG, TIG, MMA or Laser";
+  input segment "length of each bead";
+  input sideA "a point on the first surface, giving the direction of one weld leg";
+  input sideB "a point on the second surface, giving the direction of the other leg";
+  input size "weld leg size";
+  aliases { "intermittent weld"; "stitch weld"; "skip weld"; }
+  works "count beads of segment length one pitch apart along a line path";
+  notFor "placing by clicking two faces: use IntermittentWeldAtFaces";
+  input colour "display colour of the part; empty uses the default";
+}

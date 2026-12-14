@@ -1,0 +1,8 @@
+knowledge Geometry.Curves.FitMeshFileSection {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input file "the STL mesh file that the plane cuts";
+  input plane "the plane that cuts the section through the mesh";
+  aliases { "mesh file section"; "stl section curve"; }
+  works "fits a B-spline through the section a plane cuts through an STL mesh file";
+  returns "new";
+}

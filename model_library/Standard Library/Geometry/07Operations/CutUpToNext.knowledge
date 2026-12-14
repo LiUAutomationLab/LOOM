@@ -1,0 +1,13 @@
+knowledge Geometry.Operations.CutUpToNext {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that is cut";
+  input profile "the closed outline that is cut into the solid";
+  input plane "the plane the profile lies in, where the cut starts; it cuts along its normal";
+  input reverse "true cuts the other way";
+  input scopeAt "a point on each body the cut acts on; empty cuts all bodies";
+  aliases { "cut up to next"; "up to next"; }
+  works "cuts from the profile plane through the next run of material, then stops";
+  notFor "a cut through the whole part: use ExtrudeCutThroughAll";
+  returns "changed";
+  effects "volume down";
+}

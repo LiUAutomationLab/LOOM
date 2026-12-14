@@ -1,0 +1,9 @@
+knowledge Geometry.Assembly.DiagridOnSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input surface "the surface the diagonal lines are laid on";
+  input uDivisions "the number of cells across the surface in u";
+  input vDivisions "the number of cells across the surface in v";
+  input phase "which checkerboard node parity the diagonals keep";
+  aliases { "diagrid"; "diagonal grid"; "surface diagrid"; }
+  works "draws one alternating diagonal line per UV cell of a surface";
+}

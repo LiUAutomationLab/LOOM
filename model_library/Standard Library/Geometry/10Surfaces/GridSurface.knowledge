@@ -1,0 +1,8 @@
+knowledge Geometry.Surfaces.GridSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input columns "number of points in each row";
+  input points "the grid points, row by row";
+  aliases { "grid surface"; "surface through points"; "point grid surface"; }
+  works "a cubic B-spline through every point of a grid given row by row";
+  returns "new";
+}

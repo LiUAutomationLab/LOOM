@@ -1,0 +1,13 @@
+knowledge Geometry.Operations.PlaceSolids {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solids "the parts that are all placed with the same turn and move";
+  input angle "turn about the vertical axis through the origin";
+  input dx "x of the move applied after the turn";
+  input dy "y of the move applied after the turn";
+  input dz "z of the move applied after the turn";
+  aliases { "place parts"; "position parts"; "place assembly"; }
+  works "the same turn and move for every solid of a list";
+  notFor "a single part: use PlaceSolid";
+  notFor "placing one inserted part or sub-assembly: write placeDx, placeDy, placeDz and placeAngle on its own module instead; they move every solid and list of solids it outputs";
+  shows { kind pattern; why "copies features or solids in a pattern"; }
+}

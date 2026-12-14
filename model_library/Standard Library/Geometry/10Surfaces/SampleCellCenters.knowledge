@@ -1,0 +1,8 @@
+knowledge Geometry.Surfaces.SampleCellCenters {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input surface "the bilinear surface sampled at cell centres";
+  input uDivisions "number of cells in the u direction";
+  input vDivisions "number of cells in the v direction";
+  aliases { "cell centres"; "sample cell centers"; "uv cell centres"; }
+  works "evaluates points, normals and UV at each UV cell centre of a bilinear surface";
+}

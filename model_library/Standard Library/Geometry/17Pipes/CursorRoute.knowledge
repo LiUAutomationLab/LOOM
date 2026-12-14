@@ -1,0 +1,12 @@
+knowledge Geometry.Pipes.CursorRoute {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input cursor "the cursor whose walked path gives the route corners";
+  input endPort "the port the route ends on";
+  input radius "the bend radius at every corner; 0 takes the minimum of the standard and size";
+  input startStub "the straight length kept at the start before the first bend";
+  input endStub "the straight length kept at the end before the last bend";
+  input standard "the pipe standard whose tables give the size, for example EN 10255 medium";
+  input size "the nominal pipe size in that standard, for example DN50";
+  aliases { "cursor route"; "route from cursor"; }
+  works "makes the route from the cursor start port through its corners to endPort";
+}

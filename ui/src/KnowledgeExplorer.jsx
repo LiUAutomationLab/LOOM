@@ -1,16 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow } from '@xyflow/react';
-import { ArrowLeft, ArrowUpRight, Box, ChevronDown, CircleDot, FileCode2, GitBranch, Layers3, Minus, PanelLeft, RotateCcw, Search, Wrench, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Box, ChevronDown, CircleDot, GitBranch, Layers3, Minus, PanelLeft, RotateCcw, Search, X } from 'lucide-react';
 import { api } from './model.js';
-import { groupFor, libraryView, preferredFocus, selectNeighborhood, semanticGraph } from './knowledgeGraphModel.js';
+import { AFTER_NEW_FILE_MS } from './libraryLists.js';
+import { groupFor, libraryView } from './knowledgeGraphModel.js';
+import { fileNeighbourhood, neighbourhoodLayout } from './fileNeighbourhood.js';
 import { focusLibraryNetwork, focusLibraryNetworkType, layoutLibraryNetwork, libraryNetwork, networkDragMembers } from './libraryNetwork.js';
+import TablerIcon from './TablerIcon.jsx';
+import { folderIconFor, libraryIconFor } from './libraryIcons.js';
 import CurrentMtView from './CurrentMtView.jsx';
 import LibraryAggregationView from './LibraryAggregationView.jsx';
-
-const RELATIONS = [['data', 'All bindings'], ['Dependency', 'Dependencies'], ['Assignment', 'Assignments'],
-  ['Property', 'Properties'], ['Membership', 'Membership'], ['structure', 'Containment'], ['all', 'Everything']];
-const KINDS = [['all', 'All nodes'], ['geometry', 'Geometry'], ['methods', 'Methods'],
-  ['parameters', 'Parameters'], ['ports', 'Ports'], ['architecture', 'Architecture'], ['logic', 'Algorithm / logic']];
+import './tableCard.css';
 
 function fixedHandles(width, height) {
   // Declared handle bounds keep edges resolvable when popup re-renders discard measurements.
@@ -119,14 +119,6 @@ function flowNode(id, title, subtitle, x, y, tone, focused = false) {
     data: { label: <><strong>{title}</strong><small>{subtitle}</small></> } };
 }
 
-function toneFor(node) {
-  if (node.kind === 'Module' || node.kind === 'Operation') return 'method';
-  if (node.kind === 'GeometryObject' || node.kind === 'Frame') return 'object';
-  if (node.kind === 'Parameter') return 'parameter';
-  if (node.kind === 'Port') return 'port';
-  return 'class';
-}
-
 function atlasDrawing(data, expandedGroup) {
   if (data.mode === 'groups') {
     let standard = 0, user = 0;
@@ -168,7 +160,7 @@ function networkDrawing(network, positions, focusId, linkMode, showPorts, autoLa
   const nodes = network.nodes.map(node => {
     const Icon = node.kind === 'group' ? Layers3 : node.kind === 'type'
       ? node.label === 'Point' ? CircleDot : node.label === 'Line' ? Minus : Box
-        : node.entry.kind === 'Method' ? Wrench : FileCode2;
+        : null;
     const size = node.kind === 'group' ? Math.min(130, 86 + Math.sqrt(node.count) * 6)
       : node.kind === 'type' ? Math.min(108, 72 + Math.sqrt(node.count) * 7)
         : Math.min(46, 27 + Math.sqrt(node.degree) * 3);
@@ -181,7 +173,7 @@ function networkDrawing(network, positions, focusId, linkMode, showPorts, autoLa
       handles: method ? networkMethodHandles(size) : fixedHandles(size, size),
       className: `kg-network-node kg-network-${node.kind}${node.kind === 'class' && node.entry.kind === 'Method' ? ' kg-network-method' : ''}${labelSide}${node.id === focusId ? ' kg-network-selected' : ''}${focusId && !adjacent.has(node.id) ? ' kg-network-muted' : ''}`,
       style: { '--kg-color': node.color },
-      data: { label: <><span className="kg-network-icon" aria-hidden="true"><Icon size={node.kind === 'group' ? 29 : node.kind === 'type' ? 23 : 14} /></span>
+      data: { label: <><span className="kg-network-icon" aria-hidden="true">{node.kind === 'type' ? <Icon size={23} /> : <TablerIcon name={node.kind === 'group' ? folderIconFor(node.group) : libraryIconFor(node.entry)} size={node.kind === 'group' ? 29 : 14} />}</span>
         <span className="kg-network-label">{node.label}</span>{node.kind !== 'class' && <small className="kg-network-count">{node.count}</small>}</> },
       ariaLabel: `${node.label}, ${node.kind === 'type' ? `${node.count} producing methods` : node.kind === 'group' ? `${node.count} classes` : `${node.entry.kind}, ${node.degree} module references`}` };
   });
@@ -262,49 +254,32 @@ function frameNetwork(instance, group, type, positions, canvas) {
   else instance.fitView({ padding: 0.2, maxZoom: 1.1, duration: 180 });
 }
 
-function classDrawing(neighborhood, layout) {
-  const columns = new Map();
-  neighborhood.nodes.forEach(node => {
-    const state = neighborhood.distance.get(node.element_id);
-    const column = state.side * state.level;
-    if (!columns.has(column)) columns.set(column, []);
-    columns.get(column).push(node);
+// One file among its neighbours (fileNeighbourhood.js): what it uses on the left, what uses it on the right, and the
+// models it ends up in beyond those. Its internals are the Nodes view's: the file's own card opens it there.
+const ROLE_NOTE = { uses: 'it uses this', usedBy: 'uses it', endsIn: 'ends up in' };
+function neighbourhoodDrawing(neighbourhood) {
+  const layout = neighbourhoodLayout(neighbourhood);
+  const nodes = layout.nodes.map(row => {
+    if (row.more) return { id: row.id, position: { x: row.x, y: row.y }, draggable: false, selectable: false, initialWidth: 210, initialHeight: 52,
+      handles: sideHandles(210, 52), className: 'kg-node kg-more', data: { label: <><strong>+{row.more} more</strong><small>listed in the panel</small></> } };
+    const entry = row.entry, standard = entry.library_group === 'Standard Library';
+    const where = standard ? `Standard · ${entry.category || ''}` : entry.project || entry.kind;
+    const note = row.role === 'center' ? `${entry.kind} · ${where}` : row.role === 'endsIn'
+      ? `${where} · ${row.steps} step${row.steps === 1 ? '' : 's'} up` : `${where}${row.count > 1 ? ` · ×${row.count}` : ''}`;
+    return { id: row.id, position: { x: row.x, y: row.y }, draggable: false, initialWidth: 210, initialHeight: 60, handles: sideHandles(210, 60),
+      className: `kg-node kg-${row.role === 'center' ? 'class kg-focused kg-center' : standard ? 'standard' : 'user'}${entry.missing ? ' kg-missing' : ''}${entry.parse_error ? ' kg-broken' : ''}`,
+      data: { path: row.path, label: <><strong>{entry.name}</strong><small>{entry.parse_error ? 'does not read · ' : ''}{note}</small></> } };
   });
-  const position = new Map();
-  if (layout === 'radial') {
-    const rings = new Map();
-    neighborhood.nodes.forEach(node => {
-      const level = neighborhood.distance.get(node.element_id).level;
-      if (!rings.has(level)) rings.set(level, []);
-      rings.get(level).push(node);
-    });
-    rings.forEach((items, level) => items.sort((a, b) => a.symbol_path.localeCompare(b.symbol_path))
-      .forEach((node, index) => {
-        const angle = -Math.PI / 2 + 2 * Math.PI * index / items.length;
-        position.set(node.element_id, { x: Math.cos(angle) * level * 285, y: Math.sin(angle) * level * 285 });
-      }));
-  } else {
-    columns.forEach((items, column) => {
-      items.sort((a, b) => a.symbol_path.localeCompare(b.symbol_path));
-      const rows = column === 0 ? items.length : Math.min(4, items.length);
-      items.forEach((node, index) => {
-        const wrap = column === 0 ? 0 : Math.floor(index / 4);
-        position.set(node.element_id, {
-          x: column * 270 + Math.sign(column) * wrap * 220,
-          y: ((index % rows) - (rows - 1) / 2) * 88,
-        });
-      });
-    });
-  }
-  const nodes = neighborhood.nodes.map(node => {
-    const { x, y } = position.get(node.element_id);
-    return flowNode(node.element_id, node.display_name || node.symbol_path,
-      `${node.kind}${node.mt_type ? ` · ${node.mt_type}` : ''}`, x, y, toneFor(node), node.element_id === neighborhood.focus);
-  });
-  const edges = neighborhood.edges.map((edge, index) => ({ id: `relation:${index}`, source: edge.source,
-    target: edge.target, type: 'smoothstep', className: edge.kind === 'Structure' ? 'kg-edge-structure' : 'kg-edge-binding',
-    markerEnd: edge.kind === 'Structure' ? undefined : { type: MarkerType.ArrowClosed }, data: edge }));
+  const edges = layout.edges.map(edge => ({ id: edge.id, source: edge.source, target: edge.target, type: 'smoothstep',
+    className: edge.kind === 'reach' ? 'kg-reach-edge' : 'kg-use-edge', ...(edge.count > 1 ? { label: `×${edge.count}` } : {}),
+    style: edge.kind === 'reach' ? { strokeDasharray: '5 4' } : undefined, markerEnd: { type: MarkerType.ArrowClosed, width: 12, height: 12 } }));
   return { nodes, edges };
+}
+
+function NeighbourList({ title, part, note, onChoose }) {
+  if (!part.total) return null;
+  return <div className="kg-neighbor-list"><strong>{title} ({part.total})</strong>{part.all.map(row =>
+    <button key={row.entry.source_path} onClick={() => onChoose(row.entry.source_path)} title={row.entry.source_path}>{row.entry.name}<small>{note(row)}</small></button>)}</div>;
 }
 
 function RelationshipMatrix({ groups, entries, filtered, links, onSelect }) {
@@ -375,24 +350,31 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
   const [draggedNetwork, setDraggedNetwork] = useState({ key: '', positions: {} });
   const [scope, setScope] = useState('current'), [project, setProject] = useState('all');
   const [kind, setKind] = useState('all'), [search, setSearch] = useState('');
-  const [section, setSection] = useState('all'), [nodeKind, setNodeKind] = useState('all');
-  const [relation, setRelation] = useState('data'), [depth, setDepth] = useState(1), [layout, setLayout] = useState('flow');
-  const [nodeSearch, setNodeSearch] = useState(''), [focusId, setFocusId] = useState(null), [selectedEdge, setSelectedEdge] = useState(null);
-  const [inspectorOpen, setInspectorOpen] = useState(false);
-  const [graph, setGraph] = useState(null), [loading, setLoading] = useState(false), [error, setError] = useState('');
+  const [error, setError] = useState('');
 
-  useEffect(() => { setSelectedPath(sourcePath); setFocusId(null); }, [sourcePath]);
+  useEffect(() => { setSelectedPath(sourcePath); }, [sourcePath]);
   useEffect(() => { setExpandedGroup(''); }, [scope, project, kind, search]);
   useEffect(() => { setNetworkGroup(''); setNetworkType(''); setNetworkFocus(null); setNetworkEdge(null); }, [scope, project, kind, search, sourcePath]);
+  // The open project's graph is what loads by default: its models and what they use (/api/knowledge/library-map?project=). The other scopes (All, Standard, User)
+  // are the whole library: reading every model, so they load only after the person picks one of them.
+  const openProject = /^User Library\/([^/]+)\//.exec(sourcePath || '')?.[1] || '';
+  const whole = scope !== 'current';
   useEffect(() => {
     let cancelled = false;
-    const refresh = () => Promise.all([api('/api/library'), api('/api/knowledge/projects'), api('/api/knowledge/library-map')])
-      .then(([library, knowledge, map]) => {
-        if (!cancelled) { setEntries(library.entries || []); setProjects(knowledge.projects || []); setLibraryLinks(map.links || []); setError(''); }
+    const mapUrl = whole ? '/api/knowledge/library-map?scope=library'
+      : openProject ? `/api/knowledge/library-map?project=${encodeURIComponent(openProject)}`
+      : sourcePath ? `/api/knowledge/library-map?path=${encodeURIComponent(sourcePath)}` : '';
+    const refresh = () => Promise.all([whole ? api('/api/library?details=1') : Promise.resolve({ entries: [] }), api('/api/knowledge/projects'),
+      mapUrl ? api(mapUrl) : Promise.resolve({ links: [], entries: [] }), api('/api/knowledge/tables').catch(() => ({ entries: [], links: [] }))])
+      .then(([library, knowledge, map, tables]) => {   // a table of a standard is one node on the map (kind Table), linked to the models that use it; its cells are not nodes
+        if (!cancelled) { setEntries([...(whole ? library.entries || [] : map.entries || []), ...(tables.entries || [])]); setProjects(knowledge.projects || []); setLibraryLinks([...(map.links || []), ...(tables.links || [])]); setError(''); }
       }).catch(failure => { if (!cancelled) setError(failure.message); });
-    refresh(); window.addEventListener('mt-library-changed', refresh);
-    return () => { cancelled = true; window.removeEventListener('mt-library-changed', refresh); };
-  }, []);
+    // a new file from File > New MT file (`added`) is read a little later, not while the new model opens (libraryLists.js says why)
+    let later = null;
+    const changed = event => { clearTimeout(later); if (event?.detail?.added) later = setTimeout(refresh, AFTER_NEW_FILE_MS); else refresh(); };
+    refresh(); window.addEventListener('mt-library-changed', changed);
+    return () => { cancelled = true; clearTimeout(later); window.removeEventListener('mt-library-changed', changed); };
+  }, [whole, openProject, sourcePath]);
   const currentEntry = entries.find(entry => entry.source_path === sourcePath);
   const currentPaths = useMemo(() => {
     if (!currentEntry) return new Set();
@@ -417,22 +399,6 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
   ), [entries, scope, currentPaths, project, kind, search]);
   const selectedEntry = entries.find(entry => entry.source_path === selectedPath);
   const methodEntry = entries.find(entry => entry.source_path === methodPath);
-  const indexedProject = selectedEntry?.library_group === 'Standard Library'
-    ? projects.find(row => row.enabled)?.project_id
-    : projects.find(row => row.project_id === selectedEntry?.project && row.enabled)?.project_id;
-  useEffect(() => {
-    if (view !== 'class' || !selectedEntry) { setGraph(null); return; }
-    const controller = new AbortController();
-    setLoading(true); setError(''); setGraph(null);
-    const endpoint = indexedProject
-      ? `/api/knowledge/graph?project=${encodeURIComponent(indexedProject)}&path=${encodeURIComponent(selectedPath)}`
-      : `/api/knowledge/visualization?path=${encodeURIComponent(selectedPath)}`;
-    api(endpoint, { signal: controller.signal })
-      .then(value => { if (!controller.signal.aborted) setGraph(value); })
-      .catch(failure => { if (!controller.signal.aborted) setError(failure.message); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, [view, selectedPath, indexedProject, selectedEntry?.source_path]);
   const mapEntries = useMemo(() => scope === 'user'
     ? [...filtered, ...entries.filter(entry => entry.library_group === 'Standard Library')]
     : filtered, [filtered, entries, scope]);
@@ -452,32 +418,33 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
   const selectedNetworkNode = networkById.get(networkFocus);
   const networkNeighbors = useMemo(() => network.edges.filter(edge => edge.kind === 'use' &&
     (edge.source === networkFocus || edge.target === networkFocus)), [network, networkFocus]);
-  const model = useMemo(() => graph ? semanticGraph(graph) : null, [graph]);
-  const neighborhood = useMemo(() => model ? selectNeighborhood(model, {
-    focusId: focusId || preferredFocus(model), depth, kind: nodeKind, section, relation,
-  }) : null, [model, focusId, depth, nodeKind, section, relation]);
+  const neighbourhood = useMemo(() => view === 'class' ? fileNeighbourhood(entries, libraryLinks, selectedPath) : null, [view, entries, libraryLinks, selectedPath]);
   const showNetworkPorts = networkZoomLevel === 'ports' || networkZoomLevel === 'port-labels';
   const drawing = useMemo(() => view === 'method' ? methodDrawing(methodEntry)
     : view === 'atlas' ? atlasStyle === 'network'
       ? scope !== 'current' ? { nodes: [], edges: [] }
         : networkDrawing(network, networkPositions, networkFocus, networkLinks, showNetworkPorts, autoLabelIds)
       : atlasDrawing(atlas, expandedGroup)
-      : neighborhood ? classDrawing(neighborhood, layout) : { nodes: [], edges: [] },
-  [view, methodEntry, atlas, atlasStyle, scope, expandedGroup, neighborhood, layout, network, networkPositions, networkFocus, networkLinks, showNetworkPorts, autoLabelIds]);
+      : neighbourhood ? neighbourhoodDrawing(neighbourhood) : { nodes: [], edges: [] },
+  [view, methodEntry, atlas, atlasStyle, scope, expandedGroup, neighbourhood, network, networkPositions, networkFocus, networkLinks, showNetworkPorts, autoLabelIds]);
   const kinds = [...new Set(entries.map(entry => entry.kind))].sort();
-  const sections = [...new Set((model?.nodes || []).map(node => node.section).filter(Boolean))].sort();
-  const focusedNode = model?.byId.get(neighborhood?.focus);
-  const nodeMatches = model?.nodes.filter(node => nodeSearch.trim() &&
-    `${node.display_name} ${node.symbol_path} ${node.kind} ${node.mt_type || ''}`.toLowerCase().includes(nodeSearch.trim().toLowerCase())).slice(0, 14) || [];
-  const incoming = model?.bindings.filter(edge => edge.target === neighborhood?.focus) || [];
-  const outgoing = model?.bindings.filter(edge => edge.source === neighborhood?.focus) || [];
-  const literals = graph?.bindings.filter(binding => binding.target_element_id === neighborhood?.focus && !binding.source_element_id).slice(0, 5) || [];
+  const [tableCard, setTableCard] = useState(null);   // the card of the table chosen on the map: a few lines of MT; the table itself is read in Documents
   const chooseClass = path => {
-    setSelectedPath(path); setView('class'); setBrowserOpen(false); setSection('all');
-    setNodeKind('all'); setRelation('data'); setDepth(1); setFocusId(null); setSelectedEdge(null); setInspectorOpen(false); setNodeSearch('');
+    const table = entries.find(entry => entry.source_path === path && entry.kind === 'Table');
+    if (table) {
+      setTableCard({ entry: table, text: 'Reading the table…' });
+      api(`/api/docs/table-card?${new URLSearchParams({ path: table.table.path, anchor: table.table.anchor })}`)
+        .then(answer => setTableCard({ entry: table, text: answer.card })).catch(failure => setTableCard({ entry: table, text: failure.message }));
+      return;
+    }
+    setSelectedPath(path); setView('class'); setBrowserOpen(false);
   };
+  // In a file's connections a click moves to the clicked file, but only once it is clear the click is not the first half of a
+  // double-click (which opens the file in Nodes): moving at once redraws the graph and the second click would be lost.
+  const moveTimer = useRef(0);
+  useEffect(() => () => clearTimeout(moveTimer.current), []);
+  const moveSoon = path => { clearTimeout(moveTimer.current); moveTimer.current = setTimeout(() => chooseClass(path), 260); };
   const chooseMethod = path => { setMethodPath(path); setView('method'); setNetworkFocus(null); setNetworkEdge(null); };
-  const chooseNode = id => { setFocusId(id); setSelectedEdge(null); setInspectorOpen(true); setNodeSearch(''); };
   const chooseAtlasNode = node => {
     if (node.id.startsWith('class:')) chooseClass(node.id.slice(6));
     else if (node.id.startsWith('group:')) setExpandedGroup(current => current === node.id.slice(6) ? '' : node.id.slice(6));
@@ -514,17 +481,24 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
       <div className="kg-browser-heading"><Layers3 size={17} /><strong>Model Library</strong><span>{filtered.length} classes</span></div>
       <div className="kg-class-list" aria-label="MT classes">
         {filtered.map(entry => <button key={entry.source_path} className={selectedPath === entry.source_path ? 'selected' : ''} onClick={() => chooseClass(entry.source_path)} title={entry.source_path}>
+          <TablerIcon name={libraryIconFor(entry)} size={14} className="entry-icon" />
           <span>{entry.name}<small>{entry.library_group === 'Standard Library' ? `Standard · ${entry.category}` : `User · ${entry.project}`}</small></span><em>{entry.kind}</em>
         </button>)}
         {!filtered.length && <p>No classes match these filters.</p>}
       </div>
     </aside>}
     <div className="kg-main">
+      {tableCard && <aside className="kg-table-card" aria-label="Table card">
+        <div className="kg-inspector-heading"><strong>{tableCard.entry.qualified_name}</strong><button className="icon-button" title="Close" onClick={() => setTableCard(null)}><X size={14} /></button></div>
+        <small>Table · {tableCard.entry.summary}</small>
+        <pre>{tableCard.text}</pre>
+        <small>The table is read in Documents; its cells are not nodes of this map.</small>
+      </aside>}
       <div className="kg-toolbar">
         <button className="icon-button" title={browserOpen ? 'Hide class list' : 'Show class list'} onClick={() => setBrowserOpen(value => !value)}><PanelLeft size={17} /></button>
-        {view === 'class' && <button className="icon-button" title="Back to library map" onClick={() => { setView('atlas'); setBrowserOpen(true); setSelectedEdge(null); }}><ArrowLeft size={17} /></button>}
+        {view === 'class' && <button className="icon-button" title="Back to library map" onClick={() => { setView('atlas'); setBrowserOpen(true); }}><ArrowLeft size={17} /></button>}
         {view === 'method' && <button className="icon-button" title="Back to network" aria-label="Back to network" onClick={() => setView('atlas')}><ArrowLeft size={17} /></button>}
-        <strong title={view === 'class' ? selectedPath : view === 'method' ? methodEntry?.qualified_name : undefined}>{view === 'class' ? selectedEntry?.qualified_name || 'Class graph'
+        <strong title={view === 'class' ? selectedPath : view === 'method' ? methodEntry?.qualified_name : undefined}>{view === 'class' ? selectedEntry?.qualified_name || 'Connections'
           : view === 'method' ? methodEntry?.name || 'Method signature'
           : scope === 'current' ? currentEntry?.project || currentEntry?.name || 'Current MT'
           : atlasStyle === 'network' && networkGroup ? networkGroup.split('/').at(-1) : expandedGroup ? expandedGroup.split('/').at(-1) : 'Library relationships'}</strong>
@@ -534,12 +508,12 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
         <span className="kg-graph-count">{view === 'atlas' && scope === 'current' ? `${entries.filter(entry => entry.project === currentEntry?.project && entry.library_group !== 'Standard Library').length} MT files`
           : view === 'atlas' && atlasStyle === 'network' ? `${network.groups} groups · ${network.types} types · ${network.classes} classes · ${network.uses} references${showNetworkPorts ? ` · ${drawing.nodes.length - network.nodes.length} ports` : ''}`
           : view === 'atlas' && atlasStyle === 'matrix' && atlas.mode === 'groups' ? `${atlas.groups.length} groups · ${atlas.links.length} relationships` : `${drawing.nodes.length} nodes · ${drawing.edges.length} links`}</span>
-        {view === 'class' && selectedEntry && <button className="icon-button" title="Open MT class in modeller" onClick={() => onOpenSource?.(selectedPath)}><ArrowUpRight size={17} /></button>}
+        {view === 'class' && selectedEntry && <button className="kg-open-nodes" title="Open this file in the Nodes view, where its internals are drawn and edited" onClick={() => onOpenSource?.(selectedPath)}>Open in Nodes <ArrowUpRight size={14} /></button>}
         {view === 'method' && methodEntry && <button className="icon-button" title="Open MT method in modeller" onClick={() => onOpenSource?.(methodPath)}><ArrowUpRight size={17} /></button>}
       </div>
       {view === 'atlas' && <div className="kg-atlas-filters">
         <div className="kg-segments" role="group" aria-label="Library scope">{[['current', 'Current MT'], ['all', 'All'], ['standard', 'Standard'], ['user', 'User']].map(([id, label]) =>
-          <button key={id} className={scope === id ? 'active' : ''} aria-pressed={scope === id} onClick={() => setScope(id)}>{label}</button>)}</div>
+          <button key={id} className={scope === id ? 'active' : ''} aria-pressed={scope === id} title={id === 'current' ? 'Only the open project and what it uses' : 'The whole library: reads every model (slower as the library grows)'} onClick={() => setScope(id)}>{label}</button>)}</div>
         {scope !== 'current' && <>
         <label className="kg-search"><Search size={15} /><input aria-label="Search library classes" placeholder="Search classes" value={search} onChange={event => setSearch(event.target.value)} /></label>
         <select aria-label="Filter project" value={scope === 'current' ? 'current' : project} disabled={scope === 'current'} onChange={event => setProject(event.target.value)}>{scope === 'current' ? <option value="current">{currentEntry?.project || currentEntry?.name || 'No MT selected'}</option> : <><option value="all">All projects</option>{projects.map(row => <option key={row.project_id} value={row.project_id}>{row.display_name}{row.enabled ? '' : ' (view only)'}</option>)}</>}</select>
@@ -559,27 +533,14 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
         </select>}</>}
       </div>}
       {view === 'atlas' && scope === 'current' ? <CurrentMtView entries={entries} sourcePath={sourcePath} onOpenSource={onOpenSource} onSelectSymbol={onSelectSymbol} reviewSelectedSymbols={reviewSelectedSymbols} reusePlan={reusePlan} planFocus={planFocus} /> : <>
-      {view === 'class' && <div className="kg-controls">
-        <label className="kg-search kg-node-search"><Search size={15} /><input aria-label="Find graph node" placeholder="Find node" value={nodeSearch} onChange={event => setNodeSearch(event.target.value)} /></label>
-        <label>Relationship<select aria-label="Filter relationship" value={relation} onChange={event => { setRelation(event.target.value); setSelectedEdge(null); }}>
-          {RELATIONS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select></label>
-        <label>Node type<select aria-label="Filter graph node type" value={nodeKind} onChange={event => { setNodeKind(event.target.value); setFocusId(null); }}>
-          {KINDS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select></label>
-        <label>Section<select aria-label="Filter graph section" value={section} onChange={event => { setSection(event.target.value); setFocusId(null); }}><option value="all">All sections</option>{sections.map(value => <option key={value}>{value}</option>)}</select></label>
-        <div className="kg-segments" role="group" aria-label="Neighborhood depth">{[1, 2, 3].map(value => <button key={value} className={depth === value ? 'active' : ''} aria-pressed={depth === value} title={`${value} relationship hops`} onClick={() => setDepth(value)}>{value}</button>)}</div>
-        <div className="kg-segments" role="group" aria-label="Graph layout">{[['flow', 'Flow'], ['radial', 'Radial']].map(([id, label]) => <button key={id} className={layout === id ? 'active' : ''} aria-pressed={layout === id} onClick={() => setLayout(id)}>{label}</button>)}</div>
-      </div>}
       {view === 'atlas' && search.trim() && <div className="kg-results" aria-label="Matching library classes">{filtered.slice(0, 12).map(entry =>
         <button key={entry.source_path} onClick={() => chooseClass(entry.source_path)}>{entry.name}<small>{entry.kind}</small></button>)}</div>}
-      {nodeMatches.length > 0 && view === 'class' && <div className="kg-results" aria-label="Matching graph nodes">{nodeMatches.map(node => <button key={node.element_id} onClick={() => chooseNode(node.element_id)}>{node.display_name}<small>{node.kind}</small></button>)}</div>}
       {view === 'atlas' && atlasStyle === 'network' && scope !== 'current'
         ? <LibraryAggregationView entries={mapEntries} links={libraryLinks} connection={networkLinks}
             layoutKey={networkLayoutKey}
             outputType={networkType} group={networkGroup} onGroupChange={setNetworkGroup}
             onChooseClass={chooseClass} onChooseMethod={chooseMethod} />
-        : <div className={`kg-stage${(view === 'class' && inspectorOpen && (focusedNode || selectedEdge)) ||
+        : <div className={`kg-stage${(view === 'class' && neighbourhood) ||
         (view === 'atlas' && atlasStyle === 'network' && (selectedNetworkNode || networkEdge)) ? ' has-inspector' : ''}`}>
         {view === 'atlas' && atlasStyle === 'matrix' && !error && entries.length > 0
           ? atlas.mode === 'groups'
@@ -587,10 +548,9 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
             : <GroupUseMatrix data={atlas} group={expandedGroup} onSelect={chooseClass} />
           : <div className={`kg-canvas${view === 'atlas' && atlasStyle === 'network' ? ` kg-network-canvas kg-zoom-${networkZoomLevel}` : ''}${view === 'method' ? ' kg-method-canvas' : ''}`} ref={canvasRef}>
           {error ? <p className="kg-message" role="alert">{error}</p>
-            : loading ? <p className="kg-message" role="status">Loading graph...</p>
               : !drawing.nodes.length ? <p className="kg-message">No nodes match these filters.</p>
-                : <ReactFlow key={view === 'atlas' && atlasStyle === 'network' ? networkLayoutKey : `${view}:${selectedPath}:${expandedGroup}:${scope}:${project}:${kind}:${search}:${neighborhood?.focus}:${depth}:${section}:${nodeKind}:${relation}:${layout}:${drawing.nodes.length}`}
-                    nodes={drawing.nodes} edges={drawing.edges} nodeTypes={signatureNodeTypes} fitView fitViewOptions={{ padding: 0.24, maxZoom: 1.1 }} minZoom={0.08} maxZoom={2.5}
+                : <ReactFlow key={view === 'atlas' && atlasStyle === 'network' ? networkLayoutKey : `${view}:${selectedPath}:${expandedGroup}:${scope}:${project}:${kind}:${search}:${drawing.nodes.length}`}
+                    nodes={drawing.nodes} edges={drawing.edges} nodeTypes={signatureNodeTypes} zoomOnDoubleClick={false} fitView fitViewOptions={{ padding: 0.24, maxZoom: 1.1 }} minZoom={0.08} maxZoom={2.5}
                     onInit={instance => { flowRef.current = instance; if (view === 'atlas' && atlasStyle === 'network') requestAnimationFrame(() => frameNetwork(instance, networkGroup, networkType, networkPositions, canvasRef.current)); }}
                     onMove={view === 'atlas' && atlasStyle === 'network' ? (_, viewport) => {
                       setNetworkZoomLevel(current => { const next = zoomLevel(viewport.zoom); return next === current ? current : next; });
@@ -603,21 +563,22 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
                     onNodeDragStop={view === 'atlas' && atlasStyle === 'network' ? finishNetworkDrag : undefined}
                     onNodeClick={(_, node) => view === 'atlas' ? atlasStyle === 'network'
                       ? chooseNetworkNode(node.type === 'networkPort' ? { id: node.data.parentId } : node)
-                      : chooseAtlasNode(node) : view === 'class' ? chooseNode(node.id) : undefined}
-                    onNodeDoubleClick={(_, node) => { if (view === 'atlas' && atlasStyle === 'network' && node.id.startsWith('class:')) {
+                      : chooseAtlasNode(node) : view === 'class' && node.data?.path && node.id !== 'center' ? moveSoon(node.data.path) : undefined}
+                    onNodeDoubleClick={(_, node) => { if (view === 'class' && node.data?.path) { clearTimeout(moveTimer.current); onOpenSource?.(node.data.path); return; }
+                      if (view === 'atlas' && atlasStyle === 'network' && node.id.startsWith('class:')) {
                       const path = node.id.slice(6);
                       const entry = entries.find(item => item.source_path === path);
                       if (entry?.kind === 'Method' && entry.method_signature) chooseMethod(path);
                       else chooseClass(path);
                     } }}
                     onEdgeClick={(_, edge) => { if (view === 'atlas' && atlasStyle === 'network') { setNetworkEdge(edge.data); setNetworkFocus(null); }
-                      else { setSelectedEdge(edge.data); setInspectorOpen(true); } }}>
+ }}>
                     <Background gap={24} size={1} color="#dce6e3" /><Controls showInteractive={false} />
                     {(view !== 'atlas' || atlasStyle !== 'network') && <MiniMap pannable zoomable nodeColor={node => node.className?.includes('method') ? '#bb8643' : '#5d9c85'} />}
                   </ReactFlow>}
           {view === 'atlas' && atlasStyle === 'network' && <div className="kg-network-legend"><span className="kg-legend-hub" /> Library group <span className="kg-legend-type" /> Output type <span className="kg-legend-dot" /> MT class <span className="kg-legend-use" /> Reference <span className="kg-legend-member" /> Classification{showNetworkPorts && <><span className="kg-legend-input" /> Input <span className="kg-legend-output" /> Output</>}</div>}
           {view === 'atlas' && atlasStyle === 'matrix' && atlas.mode === 'classes' && atlas.entries.length < atlas.total && <p className="kg-limit">Showing {atlas.entries.length} of {atlas.total} connected or local classes. Use library filters to narrow.</p>}
-          {view === 'class' && neighborhood?.hidden > 0 && <p className="kg-limit">{neighborhood.nodes.length} of {neighborhood.total} nodes shown · increase hops or select another node</p>}
+          {view === 'class' && neighbourhood?.standalone && <p className="kg-limit">Nothing in the library uses this file, and it uses no other file.</p>}
         </div>}
         {view === 'atlas' && atlasStyle === 'network' && (selectedNetworkNode || networkEdge) && <aside className="kg-inspector" aria-label="Network details">
           <div className="kg-inspector-heading"><strong>{selectedNetworkNode?.label || 'Module reference'}</strong><button className="icon-button" title="Close details" onClick={() => { setNetworkFocus(null); setNetworkEdge(null); }}><X size={15} /></button></div>
@@ -631,26 +592,25 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
           {selectedNetworkNode?.kind === 'class' && <><small>{selectedNetworkNode.entry.kind} · {selectedNetworkNode.group}</small><code>{selectedNetworkNode.entry.qualified_name}</code>
             {selectedNetworkNode.entry.kind === 'Method' && selectedNetworkNode.entry.method_signature &&
               <button className="kg-open-class" onClick={() => chooseMethod(selectedNetworkNode.entry.source_path)}>Inspect method inputs and outputs <ArrowUpRight size={14} /></button>}
-            <button className="kg-open-class" onClick={() => chooseClass(selectedNetworkNode.entry.source_path)}>Open class graph <ArrowUpRight size={14} /></button>
+            <button className="kg-open-class" onClick={() => chooseClass(selectedNetworkNode.entry.source_path)}>Show its connections <ArrowUpRight size={14} /></button>
             <div className="kg-neighbor-list"><strong>Module references ({networkNeighbors.length})</strong>{networkNeighbors.map(edge => {
               const other = networkById.get(edge.source === selectedNetworkNode.id ? edge.target : edge.source);
               return <button key={edge.id} onClick={() => setNetworkFocus(other.id)}>{other.label}<small>{edge.count}</small></button>;
             })}</div></>}
           {networkEdge && <><small>{networkById.get(networkEdge.source)?.label} → {networkById.get(networkEdge.target)?.label}</small><p>{networkEdge.count} authored module instance{networkEdge.count === 1 ? '' : 's'}</p></>}
         </aside>}
-        {view === 'class' && inspectorOpen && (focusedNode || selectedEdge) && <aside className="kg-inspector" aria-label="Graph details">
-          <div className="kg-inspector-heading"><strong>{selectedEdge ? selectedEdge.kind || 'Uses' : focusedNode?.display_name}</strong><button className="icon-button" title="Close details" onClick={() => { setSelectedEdge(null); setInspectorOpen(false); }}><X size={15} /></button></div>
-          {selectedEdge ? <><small>{model?.byId.get(selectedEdge.source)?.display_name || selectedEdge.source_path} → {model?.byId.get(selectedEdge.target)?.display_name || selectedEdge.target_path}</small>
-            {selectedEdge.bindings?.map(binding => <p key={binding.binding_id}><code>{binding.target_slot}</code> ← {binding.expression_text}</p>)}
-            {selectedEdge.count && <p>{selectedEdge.count} method use{selectedEdge.count === 1 ? '' : 's'}</p>}</>
-            : <><small>{focusedNode?.kind}{focusedNode?.mt_type ? ` · ${focusedNode.mt_type}` : ''}</small><code>{focusedNode?.symbol_path}</code>
-              {focusedNode?.construction_name && <p>Method: {focusedNode.construction_name}</p>}
-              {focusedNode?.value_number != null && <p>Value: {focusedNode.value_number} {focusedNode.unit || ''}</p>}
-              {focusedNode?.expression_text && <p>{focusedNode.expression_text}</p>}
-              {incoming.length > 0 && <div className="kg-neighbor-list"><strong>Inputs</strong>{incoming.slice(0, 12).map((edge, index) => <button key={`${edge.source}:${index}`} onClick={() => chooseNode(edge.source)}>{model.byId.get(edge.source)?.display_name || 'Source'}<small>{edge.kind} · {edge.bindings.length}</small></button>)}</div>}
-              {outgoing.length > 0 && <div className="kg-neighbor-list"><strong>Consumers</strong>{outgoing.slice(0, 12).map((edge, index) => <button key={`${edge.target}:${index}`} onClick={() => chooseNode(edge.target)}>{model.byId.get(edge.target)?.display_name || 'Target'}<small>{edge.kind} · {edge.bindings.length}</small></button>)}</div>}
-              {literals.length > 0 && <div className="kg-neighbor-list"><strong>Values</strong>{literals.map(binding => <p key={binding.binding_id}><code>{binding.target_slot}</code> ← {binding.expression_text}</p>)}</div>}
-            </>}
+        {view === 'class' && neighbourhood && <aside className="kg-inspector" aria-label="File connections">
+          <div className="kg-inspector-heading"><strong>{neighbourhood.center.name}</strong></div>
+          <small>{neighbourhood.center.kind} · {neighbourhood.center.library_group === 'Standard Library' ? `Standard Library · ${neighbourhood.center.category}` : neighbourhood.center.project}</small>
+          <code>{neighbourhood.center.qualified_name || neighbourhood.center.source_path}</code>
+          {neighbourhood.center.parse_error && <p className="kg-broken-note" role="alert">This file does not read: {neighbourhood.center.parse_error}</p>}
+          {neighbourhood.center.summary && <p>{neighbourhood.center.summary}</p>}
+          <button className="kg-open-class" onClick={() => onOpenSource?.(neighbourhood.center.source_path)}>Open in Nodes <ArrowUpRight size={14} /></button>
+          {neighbourhood.center.kind === 'Method' && neighbourhood.center.method_signature &&
+            <button className="kg-open-class" onClick={() => chooseMethod(neighbourhood.center.source_path)}>Inputs and outputs <ArrowUpRight size={14} /></button>}
+          <NeighbourList title="Uses" part={neighbourhood.uses} note={row => row.count > 1 ? `×${row.count}` : ''} onChoose={chooseClass} />
+          <NeighbourList title="Used by" part={neighbourhood.usedBy} note={row => row.count > 1 ? `×${row.count}` : ''} onChoose={chooseClass} />
+          <NeighbourList title="Ends up in" part={neighbourhood.endsIn} note={row => `${row.steps} step${row.steps === 1 ? '' : 's'} up`} onChoose={chooseClass} />
         </aside>}
       </div>}
       <div className="kg-footer"><GitBranch size={13} /><span>{view === 'atlas'
@@ -658,8 +618,7 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
           ? atlas.mode === 'groups' ? 'Select a project row or a use count to inspect its class relationships.' : 'Select a class to inspect its dependencies and consumers.'
           : 'Aggregate nodes summarize MT classes and their indexed references. Open a cluster to inspect its members and direct links.'
         : view === 'method' ? 'Declared method signature from the MT library. Connections show required inputs and available outputs.'
-          : graph ? `${graph.revision.index_status} · ${graph.visualization_only ? 'View only; not in chat index' : 'Indexed revision'} · ${neighborhood?.edges.length || 0} visible relationships`
-          : 'MT source is the authority for this graph.'}</span></div>
+          : 'Where this file sits in the library: what it uses, what uses it, and the models it ends up in. Click a file to move to it; double-click opens it in Nodes, where its internals are.'}</span></div>
       </>}
     </div>
   </section>;

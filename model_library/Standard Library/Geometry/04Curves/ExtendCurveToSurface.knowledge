@@ -1,0 +1,9 @@
+knowledge Geometry.Curves.ExtendCurveToSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input curve "the curve to lengthen at one end";
+  input surface "the surface the curve is extended until it meets";
+  input near "a point near the curve end to extend; otherwise the end meeting sooner";
+  aliases { "extend curve to surface"; "lengthen curve to surface"; }
+  works "lengthens a curve at one end until it meets a surface";
+  returns "new";
+}

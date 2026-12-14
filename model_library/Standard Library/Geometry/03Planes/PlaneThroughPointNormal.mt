@@ -1,14 +1,12 @@
 MT PlaneThroughPointNormal {
   descriptor { implementation Primitive; }
   naturalLanguage {
-    summary "Creates a plane through a point with a directed normal vector.";
+    summary "Creates a plane through a point with a directed normal vector."; useWhen "Use it when you have a specific point and a normal vector direction to define a plane.";
     concepts { Geometry.Plane; Geometry.Point3D; }
   }
   methodSignature {
     input Point point cardinality [1, 1];
-    input Real nx source configuration.nx;
-    input Real ny source configuration.ny;
-    input Real nz source configuration.nz;
+    values configuration;
     output Plane plane;
   }
   configuration {

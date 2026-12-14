@@ -1,0 +1,15 @@
+knowledge Geometry.Operations.BodyAppearance {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the whole part that gets the appearance";
+  input colour "colour as #rrggbb, a colour name or a material name";
+  input baseColorMap "image used as the base colour texture";
+  input roughnessMap "image used as the roughness texture";
+  input metalnessMap "image used as the metalness texture";
+  input normalMap "image used as the normal map texture";
+  input opacity "1 is solid, toward 0 is see-through";
+  input finish "how the surface looks in the photo-real render: a paint, chrome, brushed or anodised metal, or a wood, marble or granite texture; empty works it out from the material";
+  aliases { "part colour"; "body colour"; "colour the part"; "transparency"; }
+  notFor "colouring only some faces: use FaceAppearance";
+  returns "changed";
+  effects "volume same, bodies same";
+}

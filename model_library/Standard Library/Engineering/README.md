@@ -16,6 +16,7 @@ Engineering may reference Geometry classes for realization; Geometry must never 
 
 Examples are normal MT classes intended for learning and experimentation. Project-specific classes belong in `User Library`, not here.
 
-The aircraft, table, and bookshelf examples now live in
-`User Library/Examples/Engineering`, within the `Examples` project scope.
+The aircraft, table, and bookshelf examples that used to live in
+`User Library/Examples/Engineering` were removed; they are kept only as test
+fixtures in `tests/fixtures/removed_models`.
 

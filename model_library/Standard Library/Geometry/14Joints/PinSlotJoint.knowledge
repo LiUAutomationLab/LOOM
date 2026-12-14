@@ -1,0 +1,34 @@
+knowledge Geometry.Joints.PinSlotJoint {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part that is moved by the joint";
+  input solids "all bodies of a multi-body part, moved together instead of solid";
+  input fromPoint "a point on the part giving its frame origin, in its own coordinates";
+  input fromNx "x of the part frame's axis direction";
+  input fromNy "y of the part frame's axis direction";
+  input fromNz "z of the part frame's axis direction";
+  input toPoint "a point on the parent where the part's frame is placed";
+  input toNx "x of the parent frame's axis direction";
+  input toNy "y of the parent frame's axis direction";
+  input toNz "z of the parent frame's axis direction";
+  input parent "the solid the part is jointed to";
+  input fromEntity "what fromPoint was picked on: point, face or edge, which snaps the part frame onto it";
+  input toEntity "what toPoint was picked on: point, face or edge, which snaps the parent frame onto it";
+  input relation "coincident puts origin on origin; others only turn or only place the part";
+  input flip "turns the parent axis round, for faces put against each other";
+  input axisEnds "picks that choose the way round when both picks are round, instead of flip";
+  input angle "the joint's current turn about the shared axis";
+  input angleMin "lower stop of the angle; a value outside is an error";
+  input angleMax "upper stop of the angle; a value outside is an error";
+  input offset "how far the part has slid along the slot";
+  input offsetMin "lower stop of the offset";
+  input offsetMax "upper stop of the offset";
+  input slotX "x of the slot direction the part slides along";
+  input slotY "y of the slot direction the part slides along";
+  input slotZ "z of the slot direction the part slides along";
+  aliases { "pin slot joint"; "pin in slot"; "slotted link"; }
+  works "lets the part turn about the parent pin axis and slide along a slot direction square to it";
+  returns "new";
+  effects "volume same, bodies same";
+  leaves "a turn about the pin (angle) and a slide along the slot (offset), within limits";
+  frames "point frames: fromPoint (+ axis) on the part in its own coordinates onto toPoint (+ axis) on the parent; best when toPoint is a frame the parent gives (a Point output such as glass.lip); or picks: fromEntity / toEntity face or edge snap onto what was picked";
+}

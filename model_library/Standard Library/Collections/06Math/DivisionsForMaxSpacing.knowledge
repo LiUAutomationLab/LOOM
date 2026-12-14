@@ -1,0 +1,8 @@
+knowledge Collections.Math.DivisionsForMaxSpacing {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input length "the total length to divide into equal parts";
+  input maxSpacing "the largest spacing allowed between divisions";
+  input maxDivisions "the upper limit on the number of divisions";
+  aliases { "spacing limit divisions"; "max spacing count"; "pitch from max spacing"; }
+  works "picks the fewest equal divisions of length whose spacing is not above maxSpacing, capped at maxDivisions";
+}

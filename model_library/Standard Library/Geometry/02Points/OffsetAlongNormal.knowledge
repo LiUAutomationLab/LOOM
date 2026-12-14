@@ -1,0 +1,8 @@
+knowledge Geometry.Points.OffsetAlongNormal {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input point "the point to move";
+  input normal "the unit direction vector to move along";
+  input distance "the signed distance to move along that direction";
+  aliases { "offset along normal"; "move point along direction"; }
+  works "moves a point a signed distance along a direction you supply";
+}

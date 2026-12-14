@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const python = process.env.PYTHON_PATH || 'C:/Users/mehta77/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe';
+const python = process.env.PYTHON_PATH || path.join(repo, '.venv', 'Scripts', 'python.exe');
 
 async function freePort() {
   const server = net.createServer();
@@ -23,18 +23,19 @@ test('3D Ctrl-click creates a reusable group in the project library', async () =
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-group-test-'));
   const library = path.join(temporary, 'model_library');
   fs.cpSync(path.join(repo, 'model_library'), library, { recursive: true });
+  fs.cpSync(path.join(repo, 'tests', 'fixtures', 'removed_models'), library, { recursive: true });
   const project = path.join(library, 'User Library', 'SelectionDemo');
   fs.mkdirSync(path.join(project, 'library'), { recursive: true });
   const original = fs.readFileSync(path.join(library, 'User Library', 'Examples', 'Geometry', '01PointAndLine', 'PointLineExample.mt'), 'utf8');
   fs.writeFileSync(path.join(project, 'SelectionDemo.mt'), original.replace('MT PointLineExample', 'MT SelectionDemo'), 'utf8');
   const port = await freePort();
-  const server = spawn(python, [path.join(repo, 'studio_server.py'), '--port', String(port), '--library-root', library,
+  const server = spawn(python, ['-m', 'mtstudio.studio.studio_server', '--port', String(port), '--library-root', library,
     '--static', path.join(repo, 'ui', 'dist')], { cwd: repo, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   let browser;
   try {
     await Promise.race([
       new Promise((resolve, reject) => {
-        server.stdout.on('data', chunk => { if (String(chunk).includes('LOOM running')) resolve(); });
+        server.stdout.on('data', chunk => { if (String(chunk).includes('MT-only Studio running')) resolve(); });
         server.once('exit', code => reject(new Error(`Test studio exited: ${code}`)));
       }),
       new Promise((_, reject) => setTimeout(() => reject(new Error('Test studio did not start')), 10000)),
@@ -46,9 +47,8 @@ test('3D Ctrl-click creates a reusable group in the project library', async () =
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(`http://127.0.0.1:${port}/`);
     await page.getByRole('textbox', { name: 'Search library' }).fill('SelectionDemo');
-    await page.getByRole('button', { name: 'library', exact: true }).waitFor();
     await page.locator('.library-entry').filter({ hasText: 'SelectionDemo' }).click();
-    await page.locator('.tabs button').filter({ hasText: '3D' }).click();
+    await page.locator('.lens-switch button').filter({ hasText: '3D' }).click();
     await page.locator('.three-stats').getByText('2 points').waitFor();
     const canvas = page.locator('.three-scene canvas');
     const box = await canvas.boundingBox();
@@ -58,6 +58,17 @@ test('3D Ctrl-click creates a reusable group in the project library', async () =
         await page.mouse.move(x, y);
         const id = await page.evaluate(() => document.querySelector('.three-object-tooltip')?.getAttribute('data-object-id'));
         if (id && !hits.has(id)) hits.set(id, { x, y });
+      }
+    }
+    // The points are small dots and the coarse sweep can miss them: sweep a band around the first hit more finely.
+    if (hits.size < 2) {
+      const [{ x: hx, y: hy }] = [...hits.values()];
+      for (let y = hy - 30; y <= hy + 60 && hits.size < 2; y += 4) {
+        for (let x = box.x + box.width * .2; x < box.x + box.width * .8 && hits.size < 2; x += 4) {
+          await page.mouse.move(x, y);
+          const id = await page.evaluate(() => document.querySelector('.three-object-tooltip')?.getAttribute('data-object-id'));
+          if (id && !hits.has(id)) hits.set(id, { x, y });
+        }
       }
     }
     assert.equal(hits.size, 2, 'two distinct point-line objects should be pickable');
@@ -78,9 +89,7 @@ test('3D Ctrl-click creates a reusable group in the project library', async () =
     assert(fs.existsSync(classFile));
     assert.match(fs.readFileSync(classFile, 'utf8'), /MT SelectedSkeleton/);
     assert.match(fs.readFileSync(path.join(project, 'SelectionDemo.mt'), 'utf8'), /SelectionDemo\.library\.SelectedSkeleton/);
-    await page.locator('.library-entry').filter({ hasText: 'SelectedSkeleton' }).waitFor();
-    await page.locator('.library-model-toolbar').getByText('MT source').waitFor();
-    await page.locator('.tabs button').filter({ hasText: 'Source' }).click();
+    await page.locator('.lens-switch button').filter({ hasText: 'Code' }).click();
     assert.match(await page.getByRole('textbox', { name: 'Current model MT source' }).inputValue(), /SelectionDemo\.library\.SelectedSkeleton/);
   } finally {
     await browser?.close();

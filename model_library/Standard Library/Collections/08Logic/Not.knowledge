@@ -1,0 +1,6 @@
+knowledge Collections.Logic.Not {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input value "the true/false value to flip";
+  aliases { "logical not"; "invert boolean"; "negate flag"; }
+  works "gives the opposite of the one Boolean input";
+}

@@ -1,0 +1,14 @@
+knowledge Geometry.Operations.PatternAtPoints {
+  source "written with the class by Claude, 2026-11-30; not reviewed by a person";
+  input solid "the body copied";
+  input points "where each copy goes";
+  input base "the point of the body that lands on each point (the origin when not given)";
+  input angles "the turn of each copy about the axis through its point";
+  input nx "X of the axis the copies turn about";
+  input ny "Y of that axis";
+  input nz "Z of that axis";
+  input feature "a cut, hole or boss made again at every point on its own body (instead of copies of solid)";
+  aliases { "pattern at points"; "sketch driven pattern"; "table driven pattern"; }
+  works "copies of the solid with its base point on each point";
+  shows { kind pattern; why "copies features or solids in a pattern"; }
+}

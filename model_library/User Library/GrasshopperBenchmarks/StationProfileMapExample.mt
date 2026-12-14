@@ -4,7 +4,7 @@ MT StationProfileMapExample {
   }
   naturalLanguage { summary "Small executable typed-map proof: three MT-authored stations become three ordered circular profiles."; }
   methodSignature {
-    input List<Station> stations source configuration.stations;
+    value List<Station> stations source configuration.stations;
     static Method<Station, Profile> method source configuration.method;
     output List<Profile> profiles source algorithm.profilesOutput.value;
   }
@@ -19,7 +19,7 @@ MT StationProfileMapExample {
 
   algorithm {
     module Collections.Inputs.StationListInput stationsInput;
-    module Collections.Loops.LoopStationsToProfiles mapped;
+    module Collections.Maps.MapStationsToProfiles mapped;
     module Collections.Outputs.ProfileListOutput profilesOutput;
 
     stationsInput.value = inputs.stations;

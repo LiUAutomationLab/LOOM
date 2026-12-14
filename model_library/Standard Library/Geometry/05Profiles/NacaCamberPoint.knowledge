@@ -1,0 +1,16 @@
+knowledge Geometry.Profiles.NacaCamberPoint {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input chord "the chord length, leading edge to trailing edge";
+  input maxCamber "maximum camber as a fraction of the chord";
+  input camberPosition "where along the chord the camber is greatest, as a fraction";
+  input thickness "maximum thickness as a fraction of the chord";
+  input leadingEdgeX "x of the leading edge";
+  input leadingEdgeY "y of the leading edge";
+  input leadingEdgeZ "z of the leading edge";
+  input twist "turns the section about its leading edge; positive is nose up";
+  input roll "turns the section plane about the chord line";
+  input side "which side of the chord line the section is placed on";
+  input fraction "the chord fraction where the camber point is taken";
+  aliases { "naca camber point"; "camber line point"; }
+  works "gives a point on a NACA four-digit camber line at a chord fraction, with the half thickness there";
+}

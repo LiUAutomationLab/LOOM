@@ -1,0 +1,9 @@
+knowledge Geometry.Import.ImportIges {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input bodies "one needs a single solid; all keeps every solid together";
+  input path "the IGES file (.igs or .iges) inside the model library";
+  input unit "file trusts the unit the file declares; m or mm override it";
+  aliases { "import iges"; "iges file"; "igs file"; "open iges"; }
+  works "reads a .igs or .iges file inside the model library, sewing surfaces into a solid when they close";
+  notFor "a STEP file: use ImportStep";
+}

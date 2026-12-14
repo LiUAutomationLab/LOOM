@@ -1,21 +1,8 @@
 MT NacaFourDigitProfile {
   descriptor { version "0.2"; usage Template; }
-  naturalLanguage { summary "NACA four-digit airfoil, or the part of it between two chord fractions, as a closed planar polygon at a given leading edge. Cosine-like spacing, closed trailing edge, thickness added normal to the chord line. The part can be deflected about its forward end on the camber line (a control surface; positive moves the trailing edge down), twist rotates the section about its leading edge (positive is nose up), roll turns the section plane about the chord (x) axis (0 deg: thickness along +z, as for a wing; 90 deg: thickness along -y, as for a fin) and side -1 mirrors the section offsets to negative y."; }
+  naturalLanguage { summary "NACA four-digit airfoil, or the part of it between two chord fractions, as a closed planar polygon at a given leading edge. Cosine-like spacing, closed trailing edge, thickness added normal to the chord line. The part can be deflected about its forward end on the camber line (a control surface; positive moves the trailing edge down), twist rotates the section about its leading edge (positive is nose up), roll turns the section plane about the chord (x) axis (0 deg: thickness along +z, as for a wing; 90 deg: thickness along -y, as for a fin) and side -1 mirrors the section offsets to negative y."; useWhen "Use it to generate a NACA four-digit airfoil polygon, or a segment between two chord fractions, at a specific leading edge."; }
   methodSignature {
-    input Length chord source configuration.chord;
-    input Real maxCamber source configuration.maxCamber;
-    input Real camberPosition source configuration.camberPosition;
-    input Real thickness source configuration.thickness;
-    input Integer pointsPerSide source configuration.pointsPerSide;
-    input Length leadingEdgeX source configuration.leadingEdgeX;
-    input Length leadingEdgeY source configuration.leadingEdgeY;
-    input Length leadingEdgeZ source configuration.leadingEdgeZ;
-    input Angle twist source configuration.twist;
-    input Real startFraction source configuration.startFraction;
-    input Real endFraction source configuration.endFraction;
-    input Angle deflection source configuration.deflection;
-    input Angle roll source configuration.roll;
-    input Real side source configuration.side;
+    values configuration;
     output List<Point> points source algorithm.points;
     output ClosedProfile profile source algorithm.outline.profile;
   }

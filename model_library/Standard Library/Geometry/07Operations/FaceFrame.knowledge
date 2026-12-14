@@ -1,0 +1,15 @@
+knowledge Geometry.Operations.FaceFrame {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid carried between the local frame and the face frame";
+  input part "the part whose face is picked; the solid when not given";
+  input at "a pick on a face of part that gives the face frame";
+  input x "x of the local frame origin";
+  input y "y of the local frame origin";
+  input z "z of the local frame origin";
+  input spin "turn of the face frame's X direction about the face normal";
+  input inverse "false moves local to face; true moves face to local";
+  aliases { "on any face"; "face frame"; "place on face"; }
+  works "carries a solid between a local +Z frame and the frame of a picked face";
+  returns "changed";
+  effects "volume same, bodies same";
+}

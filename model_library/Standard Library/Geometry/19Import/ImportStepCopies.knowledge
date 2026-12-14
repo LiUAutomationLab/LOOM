@@ -1,0 +1,7 @@
+knowledge Geometry.Import.ImportStepCopies {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input path "the STEP file in the model library; a same-name JSON file lists the copies";
+  input type "index of one distinct solid to get; -1 gives every copy";
+  aliases { "step with copies"; "import fasteners"; "step instances"; }
+  works "reads each distinct solid of a STEP file once and places every copy listed in the JSON beside it";
+}

@@ -1,0 +1,11 @@
+knowledge Geometry.SheetMetal.ConvertToSheet {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that is sheet metal in shape";
+  input bendRadius "the inside bend radius given to a flat plate";
+  input kFactor "where the neutral line lies, as a fraction of the thickness from the inside";
+  input fixed "points on the face that stays fixed";
+  input bends "points on the bends of the solid";
+  aliases { "convert to sheet metal"; "convert to sheet"; "insert bends"; "make sheet metal"; }
+  works "makes a solid of one thickness into a sheet-metal part with bend radius and K-factor";
+  returns "changed";
+}

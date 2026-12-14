@@ -1,0 +1,13 @@
+knowledge Geometry.Operations.LipOnRim {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the shelled body whose rim gets the lip or groove";
+  input at "a point on the flat rim face";
+  input kind "lip stands a wall up from the rim; groove cuts the same strip down into it";
+  input side "inside along the rim's opening edge; outside along its outer edge";
+  input width "width of the wall or strip";
+  input height "how far the wall stands up or the groove goes down";
+  input clearance "extra width on the wall side of a groove so the mating lip fits";
+  aliases { "lip on rim"; "rim lip"; "rim groove"; }
+  works "a lip or groove following the flat rim face of a shelled body";
+  returns "changed";
+}

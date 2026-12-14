@@ -1,0 +1,19 @@
+.e3 { position: relative; display: inline-block; flex: none; line-height: 0; --accent: var(--ws-accent, #3fbf9f); }
+.e3 canvas { display: block; }
+.e3-sym { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.e3-dots circle { fill: var(--accent); animation: e3-dots 1.2s ease-in-out infinite; }
+.e3-dots circle:nth-child(2) { animation-delay: .3s; } .e3-dots circle:nth-child(3) { animation-delay: .6s; }
+.e3-zz path { fill: none; stroke: var(--accent); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; animation: e3-z 3s ease-in infinite; }
+.e3-zz path + path { animation-delay: 1.4s; }
+.e3-spark path { fill: none; stroke: #ef9f27; stroke-width: 3; stroke-linecap: round; } .e3-spark circle { fill: #ef9f27; }
+.e3-spark { transform-origin: 70px 3px; transform-box: view-box; animation: e3-pulse .5s ease-in-out infinite alternate; }
+.e3-why path { fill: none; stroke: var(--accent); stroke-width: 2.3; stroke-linecap: round; } .e3-why circle { fill: var(--accent); }
+.e3-why { transform-origin: 67px 9px; transform-box: view-box; animation: e3-float 2.6s ease-in-out infinite; }
+.e3-note rect { fill: #fff; stroke: #130a07; stroke-width: 1.4; } .e3-note path { fill: none; stroke: #130a07; stroke-width: 1.2; stroke-linecap: round; }
+.e3-note { transform: rotate(-6deg); transform-origin: 59px 81px; transform-box: view-box; }
+.e3-sleeping canvas { filter: saturate(.6); }
+@keyframes e3-dots { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes e3-z { 0% { opacity: 0; transform: translate(0, 4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -10px); } }
+@keyframes e3-pulse { from { opacity: .55; transform: scale(.92); } to { opacity: 1; transform: scale(1.08); } }
+@keyframes e3-float { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-3px) rotate(6deg); } }
+@media (prefers-reduced-motion: reduce) { .e3 * { animation: none !important; } }

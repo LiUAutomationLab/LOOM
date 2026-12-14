@@ -1,0 +1,81 @@
+<p class="learn-lede">You drill a plate the way a machinist plans it: six holes on a bolt circle, each spot drilled first, and one reamed pin hole in the middle that stops short of the back. Then you ask MT Studio for what the shop needs: a hole table, a check of the rules of thumb, and the G-code.</p>
+
+<div class="focus"><strong>Configuration focus</strong><ul>
+  <li><strong>A pattern is one module.</strong> <code>BoltCircle</code> makes the points and <code>IsoHoleSeries</code> cuts every hole in one pass, so six holes or sixty are two modules, not a line per hole.</li>
+  <li><strong>A hole remembers how it is made.</strong> Each hole keeps a record: where it starts, which way it goes, and the operations that make it (spot, drill, ream, tap). The table, the check and the G-code are all read from those records.</li>
+  <li><strong>Checks are rules, not opinions.</strong> Change a number and the check changes with it, so a hole that was fine can start to fail.</li>
+</ul></div>
+<div class="lead-box">
+  <p><strong>Time:</strong> 45 minutes.</p>
+  <p><strong>You start from:</strong> nothing but MT Studio. This tutorial uses its own project, <code>DrillingTutorial</code>. The Drilling tab is in the <b class="ui">Design</b> workspace.</p>
+  <p>If you want to skip ahead, this loads the finished file:</p>
+  <p><button type="button" data-act="checkpoint" data-id="t9">Load the tutorial 9 checkpoint</button></p>
+</div>
+
+<h3 class="sec">A plate and its holes</h3>
+<ol class="steps">
+<li id="project"><div>
+  <h3><span class="tag build">Build</span>A project and a plain plate</h3>
+  <p><button type="button" data-act="new-project">New project…</button></p>
+  <p>Name the project <code>DrillingTutorial</code>. In <b class="ui">New MT file</b> set <strong>Filename</strong> to <code>DrilledPlate.mt</code> and create it. Open the file, select everything in the code panel (Ctrl+A) and paste this over it:</p>
+<!--file:DrilledPlate1.mt-->
+  <p>Save with Ctrl+S. The status bar reports one closed solid of 120 × 80 × 12 mm with a volume of 115 200 mm³: a plain plate and nothing else.</p>
+  <p><span class="tag look">Look</span>The only parameter is <code>thickness</code>. Its <code>domain [6 mm,30 mm]</code> is a rule: the plate cannot be configured thinner or thicker than that.</p>
+</div></li>
+
+<li id="bolts"><div>
+  <h3><span class="tag build">Build</span>Six holes on a bolt circle</h3>
+  <p>Replace the whole file with this one. It adds two parameters, <code>boltCount</code> and <code>boltRadius</code>, and two modules:</p>
+<!--file:DrilledPlate2.mt-->
+  <p><code>BoltCircle</code> places its points round the plate's centre at the top face (<code>centerZ</code> is the thickness, so the points lie on the face the holes go into). <code>IsoHoleSeries</code> turns every point into a standard M6 clearance hole. The volume is now 112 736.74 mm³: six holes of 6.6 mm through 12 mm take 2 463.26 mm³ out of the plate.</p>
+  <p><span class="tag look">Look</span>Change <code>boltCount</code> to 8 in the Inspect panel: the number of holes follows, and no line of code was written.</p>
+</div></li>
+
+<li id="pin"><div>
+  <h3><span class="tag build">Build</span>Spot drilling, and a reamed pin hole</h3>
+  <p>Replace the file with the finished one. Two things are new: <code>bolts.spot = "90"</code> says every bolt hole is spot drilled with a 90° spot drill first, and the last module is a single <code>HoleWizard</code> hole in the middle:</p>
+<!--file:DrilledPlate.mt-->
+  <p><code>pin.fit = "H7"</code> makes it a <em>reamed</em> hole: the nominal size is 8 mm (from the size M8), the hole is modeled at the middle of its H7 tolerance band, 8.008 mm, and it is made by drilling under size and then reaming. <code>pin.depth = 9 mm</code> stops it short of the 12 mm back, and <code>pin.point = "118"</code> ends it in the cone of a 118° drill point instead of a flat bottom. The volume is 112 243.12 mm³.</p>
+  <p><span class="tag look">Look</span>Orbit to the back of the plate: the six bolt holes come through, the pin hole does not.</p>
+</div></li>
+
+<li id="table"><div>
+  <h3><span class="tag build">Build</span>The hole table</h3>
+  <p>In the <b class="ui">Design</b> workspace open the <b class="ui">Drilling</b> tab. In <b class="ui">Check and output</b> press <b class="ui">Hole table</b>. The browser downloads a CSV with one row for each hole. The first row is a bolt hole:</p>
+<pre><code>plate,1,simple,M6,6.600,through,85.000,40.000,12.000,0.000 0.000 -1.000,,,6.6 mm,+0.000,G,spot 6.6 90 &gt; drill 6.6,,,35.00</code></pre>
+  <p>Read it left to right: hole 1 of the plate, a simple M6 clearance hole, 6.6 mm across, through, starting at x 85, y 40, z 12 mm and going down (<code>0 0 -1</code>). Its metric drill is 6.6 mm (<code>+0.000</code> off), the nearest inch drill is a letter G, and it is made by <code>spot 6.6 90 &gt; drill 6.6</code>. It is 35 mm from the nearest edge.</p>
+  <p>The last row is the pin hole, and its operations column reads <code>drill 7.7 &gt; ream 8 H7</code>: drill 7.7 mm, then ream to 8 mm H7. Its depth is 9 and its diameter 8.008.</p>
+</div></li>
+
+<li id="check"><div>
+  <h3><span class="tag build">Build</span>The hole check</h3>
+  <p>Press <b class="ui">Hole check</b>. Every row is <code>ok</code>. A few of them are worth reading: the bolt holes are <em>through 12.0 mm of material, 1.8 diameters</em>, and the pin hole says <em>H7 reamed from the 7.7 mm drill leaves 0.30 mm to ream</em>, which is inside the usual 0.05 to 1.6 mm a reamer can take.</p>
+  <p>Now break a rule on purpose. In the Inspect panel set <code>boltCount</code> to 8 and <code>boltRadius</code> to 38 mm, save, and press <b class="ui">Hole check</b> again. Holes 3 and 7 now fail with <em>the 6.6 mm hole is 2.0 mm from the edge: it breaks out</em>: with eight holes there is one straight above the centre, 38 mm up, and the plate is only 40 mm from the centre to its edge. The part still builds; the check is a separate rule. Put the values back (6 and 25 mm).</p>
+</div></li>
+
+<li id="gcode"><div>
+  <h3><span class="tag build">Build</span>The G-code and the tool list</h3>
+  <p>Press <b class="ui">G-code</b>. The program has one setup (<code>top face up</code>) and one tool for each operation and size, drills first:</p>
+<pre><code>T1 M6 (spot drill 6.6 mm 90 deg: not in the tool library)
+T2 M6 (drill 6.6 mm: not in the tool library)
+T3 M6 (drill 7.7 mm: not in the tool library)
+T4 M6 (reamer 8 mm H7: not in the tool library)</code></pre>
+  <p>The spot drill dimples all six bolt holes (<code>G81 … Z11.010</code>: 0.99 mm into the face), the 6.6 mm drill goes through (<code>Z-1.980</code>: 12 mm of plate plus 0.3 diameters of breakthrough), the pin hole is drilled 9 mm deep to <code>Z3.000</code>, and the reamer finishes it with a <code>G85</code> cycle. Holes are visited nearest first. <b class="ui">Tool list</b> lists the same four tools. They are marked <em>not in the tool library</em> because you have not told MT Studio your tool numbers: a <code>tools.json</code> file in <code>User Library/Specs</code> sets the number, length offset and spindle limit of each tool by its name.</p>
+  <p><span class="tag look">Look</span>The speeds and feeds come from the machining pack by material and are a starting point: check them for your machine.</p>
+</div></li>
+
+<li id="change"><div>
+  <h3><span class="tag build">Build</span>A thicker plate changes the program</h3>
+  <p>Set <code>thickness</code> to 30 mm and save. The volume is 281 348.23 mm³. Press <b class="ui">Hole check</b>: the bolt holes now warn, <em>through 30.0 mm of material, 4.5 diameters: peck the drill</em>. Press <b class="ui">G-code</b>: the 6.6 mm drill now uses <code>G83</code>, a peck cycle, with a peck of one diameter (<code>Q6.6</code>). Put the thickness back to 12 mm.</p>
+  <p>Then set <code>pin.depth</code> to 15 mm in the code and save. The check fails the pin hole: <em>the hole is 15 mm deep but the part is only 12.0 mm thick there: it breaks through the far side</em>. The check measures the real thickness along the hole's own axis, so it also works on a tilted face.</p>
+</div></li>
+</ol>
+
+<h3 class="sec">When the engine refuses</h3>
+<ol class="steps">
+<li id="mistakes"><div>
+  <h3><span class="tag break">Break</span>Two mistakes the file refuses to build</h3>
+  <p>Change <code>pin.point</code> to <code>"200"</code>. The red line says <em>'200' is not one of the declared choices (flat, 118, 135)</em>: the drill point is a choice, and the list is part of the class.</p>
+  <p>Put it back and add <code>pin.kind = "tapped";</code> after the size. The error is <em>A tapped hole is not reamed: choose a clearance fit, or kind simple for a reamed hole</em>: a tapped hole is drilled to the tap drill and tapped, it is never reamed, so the file says so instead of making something the shop cannot make. Remove the line.</p>
+</div></li>
+</ol>

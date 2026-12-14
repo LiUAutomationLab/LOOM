@@ -1,0 +1,7 @@
+knowledge Collections.Math.RemainderInteger {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input value "the integer being divided";
+  input divisor "the integer divided by; must be strictly positive";
+  aliases { "remainder"; "modulo"; "mod"; }
+  works "gives the remainder of value divided by a positive divisor";
+}

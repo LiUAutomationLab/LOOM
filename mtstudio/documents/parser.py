@@ -1,0 +1,1002 @@
+"""Parse an MT document into a container (its descriptor fields), an object of interest, a source, and an ordered tree of units.
+
+The grammar is the MT grammar: the same tokens, strings, numbers with units and expressions as a model. A document adds its own
+sections (`about`, `source`, `document`) and its own block statements (section, paragraph, requirement, table, message, ...).
+Every block becomes a *unit* in the document unit envelope: an anchor, a kind, its text, qualifiers (modality, statement type,
+quantity), a locator and, for imported content, a confidence and a review state.
+
+The parser refuses the sections that make a model run (algorithm, geometry, ...), so a document can never execute anything.
+"""
+from __future__ import annotations
+
+import json
+import re
+from datetime import date
+
+from mtstudio.documents import formulas, looks, table_checks, tables
+from mtstudio.harness import units as harness_units
+from mtstudio.language.mt_descriptor import DescriptorError, Parser, literal
+
+ROLE = 'Document'
+SECTIONS = ('descriptor', 'about', 'requires', 'source', 'naturalLanguage', 'languages', 'document')
+# a drawing (profile draw) carries its sheet in these blocks; mtstudio.language.mt_drawing reads them (MT_DRAWINGS.md)
+LANGUAGE_CODE = re.compile(r'^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$')
+DRAWING_SECTIONS = ('sheet', 'part', 'views', 'notes', 'annotations', 'tables')
+PROFILES = ('norm', 'proc', 'narr', 'form', 'conv', 'list', 'worksheet', 'calc', 'draw', 'model', 'bundle')
+# The block keywords Parser.block reads. Each is the short form of a block class in Standard Library/Documents
+# (its descriptor `keyword`), and each profile is a class in Documents/07Profiles (its descriptor `profile`);
+# tests/test_library_foundations.py keeps the two in step (LIBRARY_ROOTS.md section 3.4).
+BLOCK_KEYWORDS = ('section', 'procedure', 'clause', 'paragraph', 'note', 'caution', 'warning', 'item', 'list', 'step',
+                  'requirement', 'assumption', 'value', 'table', 'figure', 'message', 'decision', 'attachment', 'identity')
+# Whether two names mean the same thing (SPS2027 gap: identity states). `identity I-1 candidate "CL-4 plate" same "CL4-P02";`
+# candidate: may be the same, not yet shown; resolved: shown to be the same; rejected: shown to be different things.
+# A resolved or rejected identity says how it is known: `basis "same drawing number and revision"`.
+IDENTITY_STATES = ('candidate', 'resolved', 'rejected')
+# What a decision may say about the act that made it (SPS2027 gap: the authority of an act and three separate dates).
+# `decision D-1 accepted "..." authority "Change board" signed "2026-10-10" effective "2026-10-15" recorded "2026-10-11";`
+# signed is when the person with authority decided, effective when it takes effect, recorded when it was entered here.
+# These are the parameters of Documents.Acts.Act (tests/test_library_foundations.py keeps them in step).
+ACT_FIELDS = ('authority', 'signed', 'effective', 'recorded')
+ACT_DATES = ('signed', 'effective', 'recorded')
+# The unit kind a keyword makes, where it is not the keyword itself.
+KEYWORD_OF_UNIT_KIND = {'statement': 'assumption', 'parameter_value': 'value'}
+GENRES = ('specification', 'procedure', 'report', 'record', 'plan', 'policy', 'description', 'correspondence', 'request', 'model', 'dataset')
+STATUSES = ('draft', 'in-review', 'released', 'superseded', 'withdrawn', 'as-received', 'archived', 'live')
+ORIGINS = ('internal', 'supplier', 'customer', 'external')
+REVIEW_STATES = ('extracted', 'reviewed', 'trusted', 'rejected')
+MODALITIES = {'shall': 'must', 'must': 'must', 'should': 'should', 'may': 'nice', 'can': 'nice'}
+STATEMENT_OF_MODALITY = {'shall': 'requirement', 'must': 'requirement', 'should': 'recommendation', 'may': 'permission', 'can': 'permission'}
+VERIFY_METHODS = ('analysis', 'test', 'inspection', 'review', 'demonstration')
+VALUE_ROLES = {'computed': 'nominal-value', 'nominal': 'nominal-value', 'cited': 'external-constraint', 'measured': 'measured-value', 'asserted': 'observation'}
+DECISION_STATES = ('proposed', 'accepted', 'rejected')
+COMPARISONS = {'<=', '>=', '<', '>', '=='}
+HEADER_KEYS = ('from', 'to', 'cc', 'date', 'messageId', 'inReplyTo', 'references', 'subject', 'file', 'sha256')
+LOCATOR_KEYS = {'page', 'line', 'bbox', 'sheet', 'cell', 'message', 'paragraph'}
+LEVELS = ('type', 'individual')
+ASPECTS = ('function', 'product', 'location')
+# Descriptor words that are written in MT without quotes but hold text, e.g. `status in-review` is written `status "in-review"`.
+REQUIRED_FIELDS = ('id', 'title', 'profile', 'status')
+
+
+class DocumentError(DescriptorError):
+    pass
+
+
+class DocumentParser(Parser):
+    """The MT parser, with the document's statements. Units after a number may be any unit the harness knows (g, kg, N, MPa, s ...)."""
+
+    def __init__(self, source: str):
+        super().__init__(source)
+        # The model parser renames `geometry.` to `geometryObjects.`; in a document `geometry.mass` is an evaluator id, so undo it.
+        self.tokens = [(kind, self.source[offset:offset + 8], offset) if value == 'geometryObjects' and self.source.startswith('geometry.', offset) else (kind, value, offset)
+                       for kind, value, offset in self.tokens]
+        self.raw = source
+        self.units: list[dict] = []
+        self.counters: dict = {}
+        self.mark_texts: dict = {}
+
+    def is_unit(self, word: str) -> bool:
+        return super().is_unit(word) or (word not in {'', 'count'} and harness_units.known(word))
+
+    # ----- small readers -----
+
+    def line(self, offset: int) -> int:
+        return self.source.count('\n', 0, offset) + 1
+
+    def string(self, what: str) -> str:
+        token = self.take()
+        if token[0] != 'string':
+            self.fail(f'Expected {what} in double quotes', token[2])
+        return json.loads(token[1])
+
+    def anchor(self) -> str:
+        """An anchor such as R-3.1, T-1, 4.1 or M-2: the tokens written with nothing between them."""
+        first = self.take()
+        if first[0] not in {'name', 'number'}:
+            self.fail('Expected an anchor such as R-1, T-1 or 4.1', first[2])
+        text, end = first[1], first[2] + len(first[1])
+        while self.index < len(self.tokens):
+            token = self.tokens[self.index]
+            if token[2] != end or token[0] not in {'name', 'number', 'symbol'} or (token[0] == 'symbol' and token[1] not in {'-', '.'}):
+                break
+            text += token[1]
+            end += len(token[1])
+            self.index += 1
+        if text.endswith(('-', '.')):
+            self.fail(f'The anchor {text!r} ends with {text[-1]!r}', first[2])
+        return text
+
+    def joined_words(self, stop: set[str] | None = None) -> str | None:
+        """Bare words written together until `;` (or a word in `stop`): `not applicable`, `as-received`. Words are joined with one space; a hyphen written
+        without spaces stays a hyphen. None when the next token is not a word, so the caller can read an ordinary value instead."""
+        stop = stop or set()
+        words, glue, start = [], False, self.index
+        while self.index < len(self.tokens):
+            kind, value, offset = self.tokens[self.index]
+            if value == ';' or value in stop:
+                break
+            previous_end = self.tokens[self.index - 1][2] + len(self.tokens[self.index - 1][1]) if self.index else 0
+            if kind in {'name', 'number'}:
+                if glue and words and offset == previous_end:
+                    words[-1] += value
+                else:
+                    words.append(value)
+                glue = False
+            elif kind == 'symbol' and value == '-' and words and offset == previous_end:
+                words[-1] += '-'
+                glue = True
+            else:
+                self.index = start
+                return None
+            self.index += 1
+        if glue or not words:
+            self.index = start
+            return None
+        return ' '.join(words)
+
+    def properties(self) -> dict:
+        """The descriptor's `key value;` lines. A bare word with hyphens (`status as-received`, `status in-review`) is text, as the status list itself shows it."""
+        self.take('{')
+        result = {}
+        while self.peek() != '}':
+            key = self.name()
+            if key in result:
+                self.fail(f"Duplicate property '{key}'")
+            start = self.index
+            word = self.joined_words()
+            if word is not None and '-' in word and ' ' not in word:
+                result[key] = {'kind': 'string', 'value': word}
+            else:
+                self.index = start
+                result[key] = self.expression()
+            self.take(';')
+        self.take('}')
+        return result
+
+    def object_name(self) -> str:
+        """The name in `object` and `instanceOf`: a string, or bare words joined by dots and hyphens (`PaperPlane`, `Plate.span`, `riscv-isa-manual`)."""
+        if self.peek().startswith('"'):
+            return self.string('the object')
+        first = self.tokens[self.index] if self.index < len(self.tokens) else ('', '', len(self.source))
+        if first[0] not in {'name', 'number'}:
+            self.fail('Expected the name of the object', first[2])
+        return self.anchor()
+
+    def dotted(self) -> str:
+        name = self.name()
+        while self.peek() == '.':
+            self.take('.')
+            name += '.' + self.name()
+        return name
+
+    def spanned_expression(self) -> tuple[dict, str]:
+        """An expression and the text it was written as."""
+        start = self.tokens[self.index][2] if self.index < len(self.tokens) else len(self.source)
+        expression = self.expression()
+        last = self.tokens[self.index - 1]
+        return expression, self.raw[start:last[2] + len(last[1])]
+
+    def limit(self) -> dict:
+        """`<= 7 g`: what a sentence says about a quantity, without saying which model quantity it is. Used to compare statements."""
+        operator = self.take()[1]
+        if operator not in COMPARISONS:
+            self.fail('A limit starts with <=, >=, <, > or ==')
+        expression = self.expression()
+        quantity = _quantity(expression)
+        if quantity is None:
+            self.fail('A limit is an operator and a number, for example `<= 7 g`')
+        if quantity['unit'] and not harness_units.known(quantity['unit']):
+            self.fail(f"Unknown unit {quantity['unit']!r}")
+        return {'op': operator, 'value': quantity['value'], 'unit': quantity['unit']}
+
+    def locator(self) -> dict:
+        """`at page 2`, `at page 2 bbox [x0, y0, x1, y1]`, `at line 14`, `at sheet "Sizes" cell "B4"`, `at message "<id>"`."""
+        result = {}
+        while True:
+            key = self.name()
+            if key not in LOCATOR_KEYS:
+                self.fail(f"A locator is page, line, bbox, sheet, cell, message or paragraph, not '{key}'")
+            result[key] = literal(self.expression())
+            if self.peek() not in LOCATOR_KEYS:
+                return result
+
+    def attributes(self, unit: dict, allowed: set[str]):
+        """The optional words after a block, in any order: `at ...`, `confidence 0.9`, `review reviewed`, `by geometry.mass` ..."""
+        while self.peek() in allowed:
+            key = self.take()[1]
+            if key in unit.get('_seen', set()) and key not in {'applies', 'mark'}:   # several conditions may apply, and a line may carry several footnote marks
+                self.fail(f"'{key}' is given twice")
+            unit.setdefault('_seen', set()).add(key)
+            if key == 'at':
+                unit['locator'].update(self.locator())
+            elif key == 'confidence':
+                value = literal(self.expression())
+                if not isinstance(value, (int, float)) or not 0 <= value <= 1:
+                    self.fail('A confidence is a number from 0 to 1')
+                unit['confidence'] = float(value)
+            elif key == 'review':
+                state = self.name()
+                if state not in REVIEW_STATES:
+                    self.fail(f'A review state is one of {", ".join(REVIEW_STATES)}')
+                unit['review'] = state
+            elif key == 'by':
+                unit['by'] = self.dotted()
+            elif key == 'applies':
+                unit.setdefault('applies', []).append(self.condition())
+            elif key == 'mark':
+                marker = self.label()
+                unit.setdefault('marks', []).append(marker)
+                if self.peek().startswith('"'):   # the footnote text, written where the marker is first used
+                    self.mark_texts.setdefault(marker, self.string('the footnote text'))
+            elif key == 'means':
+                meaning = None if self.peek().startswith('"') else self.joined_words(self.CELL_TAIL)
+                unit['means'] = meaning if meaning is not None else self.label()
+            elif key == 'default':
+                unit['default'] = True   # holds only where nothing more specific is stated
+            elif key in {'when', 'quotes'}:
+                unit[key] = self.anchor()
+            elif key in {'verifies', 'derivedFrom', 'on'}:
+                unit[key] = self.string(f'the reference after {key}')
+            elif key == 'from':
+                expression, text = self.spanned_expression()
+                unit['from'] = expression['value'] if expression.get('kind') == 'string' else text
+            elif key == 'controls':
+                _, unit['controls'] = self.spanned_expression()
+            elif key == 'binds':
+                unit['binds'] = self.dotted()
+            elif key == 'limit':
+                unit['limit'] = self.limit()
+            elif key == 'basis':
+                unit['basis'] = self.string('how it is known, such as "same drawing number and revision"')
+            elif key in ACT_FIELDS:
+                offset = self.tokens[self.index][2] if self.index < len(self.tokens) else len(self.source)
+                value = self.string(f'the {key} ' + ('date, such as "2026-10-10"' if key in ACT_DATES else 'of the act, such as "Change board"'))
+                if key in ACT_DATES:
+                    try:
+                        date.fromisoformat(value)
+                        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', value):
+                            raise ValueError
+                    except ValueError:
+                        self.fail(f'{key} is a date written year-month-day, such as "2026-10-10", not "{value}"', offset)
+                elif not value.strip():
+                    self.fail('authority names who decided, such as "Change board"', offset)
+                unit.setdefault('act', {})[key] = value
+            elif key == 'verify':
+                method = self.name()
+                if method not in VERIFY_METHODS:
+                    self.fail(f'A verification method is one of {", ".join(VERIFY_METHODS)}')
+                unit['verify'] = method
+
+    def condition(self) -> dict:
+        """`applies when <comparison> [by evaluator]` or `applies when "a sentence"`: the condition under which a unit holds. A comparison is a requirement's check
+        (so the harness judges it: pass means the unit applies, fail that it does not); a sentence cannot be measured, so a person answers it."""
+        if self.peek() != 'when':
+            self.fail('Write `applies when` and a condition, for example `applies when Plate.span > 0.2 m`')
+        self.take('when')
+        if self.peek().startswith('"'):
+            return {'kind': 'text', 'text': self.string('the condition')}
+        expression, text = self.spanned_expression()
+        if expression.get('kind') == 'binary' and expression.get('operator') in {'==', '!='}:   # a text fact about the model: `Plate.material == "steel"`
+            sides = {expression['left'].get('kind'): expression['left'], expression['right'].get('kind'): expression['right']}
+            if 'ref' in sides and 'string' in sides:
+                return {'kind': 'equals', 'text': text, 'name': '.'.join(sides['ref']['path']), 'op': expression['operator'], 'value': sides['string']['value']}
+        evaluator = None
+        if self.peek() == 'by':
+            self.take('by')
+            evaluator = self.dotted()
+        return {'kind': 'check', 'text': text + (f' by {evaluator}' if evaluator else ''), 'check': _compile_check(expression, evaluator, self)}
+
+    # ----- units -----
+
+    def unit(self, kind: str, token_offset: int, path: list[str], anchor: str | None = None, **fields) -> dict:
+        number = self.counters[kind] = self.counters.get(kind, 0) + 1
+        unit = {'anchor': anchor or f'{kind}-{number}', 'native_anchor': bool(anchor), 'kind': kind, 'path': list(path),
+                'text': '', 'title': '', 'locator': {'mt_line': self.line(token_offset)}, 'confidence': 1.0, 'review': None, **fields}
+        return unit
+
+    def finish(self, unit: dict, *, terminated: bool = True) -> dict:
+        unit.pop('_seen', None)
+        if terminated:
+            self.take(';')
+        self.units.append(unit)
+        return unit
+
+    TAIL = {'at', 'confidence', 'review', 'applies'}
+    CELL_TAIL = TAIL | {'mark', 'means'}
+    TABLE_WORDS = {'columns', 'row', 'axis', 'values', 'cell', 'rest', 'read', 'grid', 'view', 'look', 'check'}
+
+    def blocks(self, path: list[str]) -> list[dict]:
+        self.take('{')
+        rows = []
+        while self.peek() != '}':
+            rows.append(self.block(path))
+        self.take('}')
+        return rows
+
+    def block(self, path: list[str]) -> dict:
+        token = self.take()
+        keyword, offset = token[1], token[2]
+        if token[0] != 'name':
+            self.fail(f"Expected a document block such as section, paragraph or requirement, found '{keyword}'", offset)
+        if keyword in {'section', 'procedure', 'clause'}:
+            anchor = None if self.peek().startswith('"') else self.anchor()
+            title = self.string('the section title')
+            unit = self.unit(keyword, offset, path, anchor, title=title, text=title, statementType='description')
+            self.attributes(unit, self.TAIL)
+            unit.pop('_seen', None)
+            self.units.append(unit)
+            unit['children'] = self.blocks([*path, title])
+            return unit
+        if keyword in {'paragraph', 'note', 'caution', 'warning', 'item'}:
+            text = self.string(f'the {keyword} text')
+            unit = self.unit(keyword, offset, path, text=text, statementType='description')
+            self.attributes(unit, self.TAIL | {'quotes'})
+            return self.finish(unit)
+        if keyword == 'list':
+            unit = self.unit('list', offset, path)
+            unit.pop('_seen', None)
+            self.units.append(unit)
+            unit['children'] = self.blocks(path)
+            return unit
+        if keyword == 'step':
+            anchor = self.anchor()
+            unit = self.unit('procedure_step', offset, path, anchor, text=self.string('the step text'), statementType='description')
+            self.attributes(unit, self.TAIL | {'controls', 'when'})     # `when A-1`: the step belongs to the unit A-1 (a WHEN link, as on a requirement)
+            return self.finish(unit)
+        if keyword == 'requirement':
+            return self.requirement(offset, path)
+        if keyword == 'assumption':
+            anchor = self.anchor()
+            unit = self.unit('statement', offset, path, anchor, text=self.string('the assumption'), statementType='assumption')
+            self.attributes(unit, self.TAIL)
+            return self.finish(unit)
+        if keyword == 'value':
+            anchor = self.anchor()
+            role = self.name()
+            if role not in VALUE_ROLES:
+                self.fail(f'A value is one of {", ".join(VALUE_ROLES)}')
+            title = self.string('the value title')
+            expression, text = self.spanned_expression()
+            unit = self.unit('parameter_value', offset, path, anchor, title=title, text=f'{title}: {text}', role=role,
+                             statementType=VALUE_ROLES[role], expression=text, quantity=_quantity(expression))
+            self.attributes(unit, self.TAIL | {'from', 'on', 'verifies', 'binds', 'limit', 'default'})
+            return self.finish(unit)
+        if keyword == 'table':
+            return self.table(offset, path)
+        if keyword == 'figure':
+            anchor = self.anchor()
+            caption = self.string('the figure caption')
+            unit = self.unit('figure', offset, path, anchor, title=caption, text=caption, statementType='description')
+            self.attributes(unit, self.TAIL | {'from'})
+            return self.finish(unit)
+        if keyword == 'message':
+            return self.message(offset, path)
+        if keyword == 'decision':
+            anchor = self.anchor()
+            state = self.name()
+            if state not in DECISION_STATES:
+                self.fail(f'A decision is {", ".join(DECISION_STATES)}')
+            unit = self.unit('decision', offset, path, anchor, text=self.string('the decision'), state=state, statementType='decision')
+            self.attributes(unit, self.TAIL | {'quotes', 'limit'} | set(ACT_FIELDS))
+            return self.finish(unit)
+        if keyword == 'attachment':
+            return self.attachment(offset, path)
+        if keyword == 'identity':
+            anchor = self.anchor()
+            state = self.name()
+            if state not in IDENTITY_STATES:
+                self.fail(f'An identity is {", ".join(IDENTITY_STATES)}, not {state!r}')
+            name = self.string('the first name')
+            if self.peek() != 'same':
+                self.fail('An identity says which two names it links: identity I-1 candidate "CL-4 plate" same "CL4-P02";')
+            self.take('same')
+            other = self.string('the second name')
+            if name.strip() == other.strip():
+                self.fail('An identity links two different names')
+            unit = self.unit('identity', offset, path, anchor, title=f'{name} = {other}', text=f'{name} is the same as {other}',
+                             state=state, names=[name, other], statementType='identity')
+            self.attributes(unit, self.TAIL | {'basis', 'authority', 'quotes'})
+            return self.finish(unit)
+        self.fail(f"'{keyword}' is not a document block. Blocks are section, clause, procedure, paragraph, note, caution, warning, list, "
+                  "item, step, requirement, assumption, value, table, figure, message, attachment, decision and identity", offset)
+
+    def requirement(self, offset: int, path: list[str]) -> dict:
+        """`requirement R-3.1 shall "Span limit" : PaperPlane.span <= 0.3 m;` or the long form with a { } body."""
+        anchor = self.anchor()
+        modality = self.name()
+        if modality not in MODALITIES:
+            self.fail(f'A requirement says shall, should or may, not {modality!r}')
+        title = self.string('the requirement title')
+        unit = self.unit('requirement', offset, path, anchor, title=title, text=title, modality=modality,
+                         statementType=STATEMENT_OF_MODALITY[modality], priority=MODALITIES[modality], check=None, expression='')
+        words = self.TAIL | {'by', 'when', 'verify', 'derivedFrom', 'limit', 'binds', 'default'}
+        if self.peek() == ':':
+            self.take(':')
+            unit['_check'], unit['expression'] = self.spanned_expression()
+            self.attributes(unit, words)
+            self.take(';')
+        else:
+            self.take('{')
+            while self.peek() != '}':
+                key = self.peek()
+                if key == 'check':
+                    self.take('check')
+                    unit['_check'], unit['expression'] = self.spanned_expression()
+                    self.attributes(unit, {'by'})
+                elif key in {'rationale', 'statement'}:
+                    self.take()
+                    unit[key] = self.string(f'the {key}')
+                elif key in words:
+                    self.attributes(unit, {key})
+                else:
+                    self.fail(f"A requirement body holds check, verify, rationale, statement, derivedFrom, when, at, confidence and review, not '{key}'")
+                self.take(';')
+            self.take('}')
+            if self.peek() == ';':
+                self.take(';')
+        if unit.get('statement'):
+            unit['text'] = unit['statement']
+        expression = unit.pop('_check', None)
+        if expression is not None:
+            unit['check'] = _compile_check(expression, unit.get('by'), self)
+        unit.pop('_seen', None)
+        self.units.append(unit)
+        return unit
+
+    def table(self, offset: int, path: list[str]) -> dict:
+        anchor = self.anchor()
+        title = self.string('the table title')
+        unit = self.unit('table', offset, path, anchor, title=title, text=title, statementType='description', columns=[], rows=[])
+        if self.peek() == '(':
+            self.signature(unit, anchor)
+        self.attributes(unit, self.TAIL | {'from'})
+        if self.peek() == ';':
+            tables.apply_types(unit)
+            return self.finish(unit)
+        self.take('{')
+        self.mark_texts = {}
+        while self.peek() != '}':
+            if not self.peek():
+                self.fail('A table is not closed: expected }')
+            if self.peek() not in self.TABLE_WORDS:   # a cell written as a path: External.Normal.* = 0.1
+                unit.setdefault('statements', []).append(self.cell_statement(self.tokens[self.index][2], path_form=True))
+                self.take(';')
+                continue
+            key = self.name()
+            if key in {'columns', 'axis', 'values'} and unit.get('signature'):
+                self.fail(f"Table {anchor}: the signature already declares the {'axes and values' if key != 'columns' else 'columns'}; remove this {key} line or write the table without a signature")
+            if key == 'columns':
+                unit['columns'] = [self.label()]
+                while self.peek() == ',':
+                    self.take(',')
+                    unit['columns'].append(self.label())
+            elif key == 'axis':
+                axis = {'name': self.label(), 'members': [self.label()]}
+                while self.peek() == ',':
+                    self.take(',')
+                    axis['members'].append(self.label())
+                if len(set(axis['members'])) != len(axis['members']):
+                    self.fail(f"Table {anchor}: axis {axis['name']!r} lists a member twice")
+                unit.setdefault('axes', []).append(axis)
+            elif key == 'values':
+                unit['values'] = [self.label()]
+                while self.peek() == ',':
+                    self.take(',')
+                    unit['values'].append(self.label())
+            elif key in {'cell', 'rest'}:
+                unit.setdefault('statements', []).append(self.cell_statement(self.tokens[self.index - 1][2], rest=key == 'rest'))
+            elif key == 'grid':
+                self.grid(unit, anchor)
+                continue
+            elif key == 'view':
+                unit['view'] = self.view_line(anchor)
+            elif key == 'check':
+                unit.setdefault('checks', []).append(self.check_line(anchor, self.tokens[self.index - 1][2]))
+            elif key == 'look':
+                self.look_line(unit, anchor)
+            elif key == 'read':
+                unit['read'] = self.read_block(anchor)
+                continue
+            elif key == 'row':
+                row_offset = self.tokens[self.index - 1][2]
+                cells = [self.cell()]
+                while self.peek() == ',':
+                    self.take(',')
+                    cells.append(self.cell())
+                row = {'cells': cells, 'locator': {'mt_line': self.line(row_offset)}, 'confidence': 1.0, 'review': None}
+                self.attributes(row, self.CELL_TAIL)
+                row.pop('_seen', None)
+                if unit['columns'] and len(cells) != len(unit['columns']):
+                    self.fail(f'Table {anchor}: a row has {len(cells)} cells and the table has {len(unit["columns"])} columns', row_offset)
+                unit['rows'].append(row)
+            else:
+                self.fail(f"A table holds columns and row lines, not '{key}'")
+            self.take(';')
+        self.take('}')
+        unit.pop('_seen', None)
+        self.fold_reading(unit)
+        if unit.get('signature') and unit['signature']['form'] == 'columns':   # a table of rows with a signature: a question names the inputs
+            read = unit.setdefault('read', {'key': [], 'absent': {}, 'marks': {}, 'between': 'refuse'})
+            read['key'] = read['key'] or list(unit['signature']['inputs'])
+        if unit.get('axes') or unit.get('statements'):
+            tables.expand_axes(unit, self.fail)
+        if unit.get('view'):
+            tables.resolve_view(unit, self.fail)
+        if unit.get('checks'):
+            table_checks.validate(unit, self.fail)
+        if unit.get('read'):
+            tables.check_read(unit, self.fail)
+        tables.apply_types(unit)
+        formulas.resolve(unit, self.fail)
+        unit['look_resolved'] = looks.resolve(unit.get('look'))   # what is drawn around the table: lines, shading and text by part (looks.py); grid unless the table says otherwise
+        self.units.append(unit)
+        return unit
+
+    def look_line(self, unit: dict, anchor: str) -> None:
+        """`look grid;` `look line groups heavy;` `look shade groups alternate soft;` `look text heading caps;`: how the table is drawn around its cells. Each statement adds to the table's look."""
+        words = []
+        while self.peek() not in {';', '}', None}:
+            words.append(self.take()[1])
+        looks.add_statement(unit.setdefault('look', {'preset': None, 'rules': []}), words, lambda message: self.fail(f'Table {anchor}: {message}'))
+
+    def signature(self, unit: dict, anchor: str):
+        """`(Contact = External, Internal; Type = Isolated, Other) -> "Max [mA]"`: the table as a function, written once after its title. Each input is an axis with its members;
+        `(Size, Fit) -> "Torque [Nm]"` with no members is a table of rows whose first columns are the inputs. Several outputs are separated by commas."""
+        self.take('(')
+        names, axes, bare = [], [], []
+        while True:
+            name = self.label()
+            names.append(name)
+            if self.peek() != '=':
+                bare.append(name)
+            if self.peek() == '=':
+                self.take('=')
+                members = [self.label()]
+                while self.peek() == ',':
+                    self.take(',')
+                    members.append(self.label())
+                if len(set(members)) != len(members):
+                    self.fail(f"Table {anchor}: axis {name!r} lists a member twice")
+                axes.append({'name': name, 'members': members})
+            if self.peek() in {';', ','}:
+                self.take()
+                continue
+            break
+        self.take(')')
+        variables = []
+        if axes:   # next to axes, an input with no members is a variable: a measurement the value depends on, with a unit in its name ("Load [%]")
+            for heading in bare:
+                found = tables.HEADING_UNIT.search(heading)   # "Load [%]": the unit is written in the name; an unknown label is kept as it is, with no conversion
+                name = heading[:found.start()].strip() if found else heading.strip()
+                unit_of = (harness_units.label(found.group(1)) if harness_units.known(found.group(1)) else found.group(1).strip()) if found else None
+                if not formulas.IDENT.match(name):
+                    self.fail(f"Table {anchor}: a variable is one plain word with an optional unit, for example \"Load [%]\", not {heading!r}")
+                variables.append({'name': name, 'unit': unit_of, 'heading': heading})
+        if len(set(names)) != len(names):
+            self.fail(f"Table {anchor}: two inputs of the signature have the same name")
+        self.take('-')
+        self.take('>')
+        outputs = [self.label()]
+        while self.peek() == ',':
+            self.take(',')
+            outputs.append(self.label())
+        if axes:
+            unit['axes'], unit['values'] = axes, outputs
+            if variables:
+                unit['variables'] = variables
+        else:
+            unit['columns'] = names + outputs
+        unit['signature'] = {'inputs': names, 'outputs': outputs, 'form': 'axes' if axes else 'columns', **({'variables': [v['name'] for v in variables]} if variables else {})}
+
+    def check_line(self, anchor: str, offset: int) -> dict:
+        """`check Steel.M5 expect 3.4;` or `check Tol2 in "Tol" where dT = 10 expect 0.0844;`: a lookup the table must keep answering (table_checks.py)."""
+        members = [self.member()]
+        while self.peek() == '.':
+            self.take('.')
+            members.append(self.member())
+        column, where = None, {}
+        if self.peek() == 'in':
+            self.take('in')
+            column = self.label()
+        if self.peek() == 'where':
+            self.take('where')
+            while True:
+                name = self.label()
+                self.take('=')
+                where[name] = self.cell()['text']
+                if self.peek() != ',':
+                    break
+                self.take(',')
+        if self.peek() != 'expect':
+            self.fail(f"Table {anchor}: a check ends with `expect` and the value, for example check Steel.M5 expect 3.4")
+        self.take('expect')
+        return {'members': members, 'column': column, 'where': where, 'expect': self.cell()['text'].strip(), 'line': self.line(offset)}
+
+    def view_line(self, anchor: str) -> dict:
+        """`view across Type down "Body contact", Condition;`: how the table is arranged on the page. `across` axes become column headings (the first outermost), `down` axes become row
+        labels; an axis left out of both goes where the other clause leaves room. The cells do not change, only where they are drawn."""
+        view = {}
+        while self.peek() in {'across', 'down'}:
+            side = self.take()[1]
+            if side in view:
+                self.fail(f"Table {anchor}: a view says {side} twice")
+            view[side] = [self.label()]
+            while self.peek() == ',':
+                self.take(',')
+                view[side].append(self.label())
+        if not view:
+            self.fail(f"Table {anchor}: write `view across Axis` or `view down Axis`, for example view across Type down Condition")
+        return view
+
+    def label(self) -> str:
+        """A name in a table: a bare word (Steel, M5), a number, or a string for anything else ("Single fault", "Non-isolated")."""
+        token = self.take()
+        if token[0] == 'string':
+            return json.loads(token[1])
+        if token[0] in {'name', 'number'}:
+            return token[1]
+        self.fail(f"Expected a name, a number or a string in double quotes, found '{token[1]}'", token[2])
+
+    def member(self):
+        """One position of a cell line: a member of that axis, or `*` (or `all`) for every member."""
+        if self.peek() in {'*', 'all'}:
+            self.take()
+            return None
+        return self.label()
+
+    def cell_statement(self, offset: int, *, rest: bool = False, path_form: bool = False) -> dict:
+        """`cell A, B, * = 0.1`, `A.B.* = 0.1` or `rest = "-" means none`: values for the cells named by one member of each axis (`*` = every member)."""
+        members = None
+        if not rest:
+            members = [self.member()]
+            separator = '.' if path_form else ','
+            while self.peek() == separator or (not path_form and self.peek() == '.'):
+                self.take()
+                members.append(self.member())
+        self.take('=')
+        cells = [self.cell()]
+        while self.peek() == ',':
+            self.take(',')
+            cells.append(self.cell())
+        statement = {'members': members, 'cells': cells, 'locator': {'mt_line': self.line(offset)}, 'confidence': 1.0, 'review': None}
+        self.attributes(statement, self.CELL_TAIL)
+        statement.pop('_seen', None)
+        return statement
+
+    def grid(self, unit: dict, anchor: str):
+        """`grid { Steel: 3.4, 5.9; Aluminium: 2.0, 3.5; }`: the values of a table with two axes as the paper prints them, a line for each member of the first axis,
+        a value for each member of the second."""
+        axes = unit.get('axes') or []
+        if len(axes) != 2 or len(unit.get('values') or ['v']) != 1:
+            self.fail(f'Table {anchor}: a grid needs exactly two axes and one value column declared before it')
+        self.take('{')
+        while self.peek() != '}':
+            if not self.peek():
+                self.fail('A grid is not closed: expected }')
+            offset = self.tokens[self.index][2]
+            row = self.label()
+            self.take(':')
+            cells = [self.cell()]
+            while self.peek() == ',':
+                self.take(',')
+                cells.append(self.cell())
+            if row not in axes[0]['members']:
+                self.fail(f"{row!r} is not a member of axis {axes[0]['name']!r}; its members are {', '.join(axes[0]['members'])}", offset)
+            if len(cells) != len(axes[1]['members']):
+                self.fail(f"The grid line {row!r} has {len(cells)} values and axis {axes[1]['name']!r} has {len(axes[1]['members'])} members: {', '.join(axes[1]['members'])}", offset)
+            for member, cell in zip(axes[1]['members'], cells):
+                unit.setdefault('statements', []).append({'members': [row, member], 'cells': [cell], 'locator': {'mt_line': self.line(offset)}, 'confidence': 1.0, 'review': None})
+            self.take(';')
+        self.take('}')
+
+    def fold_reading(self, unit: dict):
+        """Footnote texts written beside their first marker and meanings written beside a value become part of the table's read block, so no `read` block is needed for them."""
+        means = {}
+        for statement in unit.get('statements') or []:
+            meaning = statement.pop('means', None)
+            if meaning:
+                for cell in statement['cells']:
+                    if 'quantity' not in cell and cell.get('text', '').strip():
+                        means[cell['text'].strip()] = meaning
+        for row in unit.get('rows') or []:
+            meaning = row.pop('means', None)
+            if meaning:
+                for cell in row['cells']:
+                    if 'quantity' not in cell and cell.get('text', '').strip():
+                        means[cell['text'].strip()] = meaning
+        if not (means or self.mark_texts):
+            return
+        read = unit.setdefault('read', {'key': [], 'absent': {}, 'marks': {}, 'between': 'refuse'})
+        read['absent'].update({symbol: meaning for symbol, meaning in means.items() if symbol not in read['absent']})
+        for statement in unit.get('statements') or []:   # a footnote governs the value it is written beside
+            headings = unit.get('values') or []
+            for marker in statement.get('marks') or []:
+                if marker in self.mark_texts and headings:
+                    read['marks'].setdefault(marker, {'on': tables.split_heading(headings[min(len(statement['cells']), len(headings)) - 1])[0], 'text': self.mark_texts[marker]})
+        for row in unit.get('rows') or []:
+            for marker in row.get('marks') or []:
+                if marker in self.mark_texts and unit.get('columns'):
+                    read['marks'].setdefault(marker, {'on': tables.split_heading(unit['columns'][min(len(row['cells']), len(unit['columns'])) - 1])[0], 'text': self.mark_texts[marker]})
+        for marker, text in self.mark_texts.items():
+            read['marks'].setdefault(marker, {'on': None, 'text': text})
+
+    def read_block(self, anchor: str) -> dict:
+        """`read { key "A", "B"; absent "Not allowed" = forbidden; mark "a" on "Col" = "text"; between refuse; }`: how the table is to be read, as compact lines."""
+        self.take('{')
+        read = {'key': [], 'absent': {}, 'marks': {}, 'between': 'refuse'}
+        while self.peek() != '}':
+            word = self.name()
+            if word == 'key':
+                read['key'] = [self.string('an axis name')]
+                while self.peek() == ',':
+                    self.take(',')
+                    read['key'].append(self.string('an axis name'))
+            elif word == 'absent':
+                symbol = self.string('the symbol the table prints')
+                self.take('=')
+                if self.peek().startswith('"'):
+                    read['absent'][symbol] = self.string('what the symbol means')
+                else:      # a meaning may be several words: `none`, `forbidden`, `discouraged`, or your own such as `not applicable`
+                    meaning = self.joined_words()
+                    if meaning is None:
+                        self.fail('Expected what the symbol means: none, forbidden, discouraged, or words of your own such as not applicable',
+                                  self.tokens[self.index][2] if self.index < len(self.tokens) else len(self.source))
+                    read['absent'][symbol] = meaning
+            elif word == 'mark':
+                marker = self.string('the footnote marker')
+                column = None
+                if self.peek() == 'on':
+                    self.take('on')
+                    column = self.string('the column the marker governs')
+                self.take('=')
+                read['marks'][marker] = {'on': column, 'text': self.string('the footnote text')}
+            elif word == 'between':
+                read['between'] = self.name()
+                if read['between'] not in {'refuse', 'interpolate'}:
+                    self.fail("`between` is refuse or interpolate")
+                if read['between'] == 'interpolate':
+                    read['interpolate'] = self.string('the axis to interpolate along')
+            else:
+                self.fail(f"A read block holds key, absent, mark and between lines, not '{word}'")
+            self.take(';')
+        self.take('}')
+        return read
+
+    def cell(self) -> dict:
+        expression, text = self.spanned_expression()
+        if expression['kind'] == 'string':
+            return {'text': expression['value']}
+        if expression['kind'] == 'ref' and len(expression.get('path') or []) == 1 and expression['path'][0] == text.strip():   # a bare word in a table is a label, not a reference to a model parameter
+            return {'text': text.strip()}
+        quantity = _quantity(expression)
+        return {'text': text, **({'quantity': quantity} if quantity else {'expression': text, 'ast': expression})}
+
+    def attachment(self, offset: int, path: list[str]) -> dict:
+        """`attachment A-1 "drawing.pdf" file "attachments/drawing.pdf" type "application/pdf" bytes 120344 sha256 "...";` a stored file that came with a message."""
+        anchor = self.anchor()
+        unit = self.unit('attachment', offset, path, anchor, text=self.string('the file name'), statementType='description', attachment={})
+        unit['title'] = unit['text']
+        while self.peek() in {'file', 'type', 'bytes', 'sha256'}:
+            key = self.take()[1]
+            value = literal(self.expression())
+            unit['attachment'][key] = int(value) if key == 'bytes' and isinstance(value, (int, float)) else _text(value)
+        self.attributes(unit, self.TAIL)
+        return self.finish(unit)
+
+    def message(self, offset: int, path: list[str]) -> dict:
+        """An email or chat message: `message M-1 from "a" date "2026-11-04" messageId "<id>" subject "..." { paragraphs }`."""
+        anchor = self.anchor()
+        unit = self.unit('message', offset, path, anchor, statementType='observation', header={})
+        while self.peek() in HEADER_KEYS:
+            key = self.take()[1]
+            unit['header'][key] = self.string(f'the message {key}')
+        unit['title'] = unit['header'].get('subject', '')
+        unit['text'] = unit['title']
+        self.attributes(unit, self.TAIL)
+        unit.pop('_seen', None)
+        self.units.append(unit)
+        unit['children'] = self.blocks([*path, anchor])
+        return unit
+
+    # ----- the file -----
+
+    def languages_section(self) -> dict:
+        """`languages { written en; show sv; sv { "Single fault" = Enkelfel; Condition = Villkor; } }`: a document that is read in more than one language says which one it is written in
+        and, for each other language, what each label is called there. A document without this section is in one language and shows nothing extra."""
+        self.take('{')
+        found = {'written': None, 'show': None, 'translations': {}}
+        while self.peek() != '}':
+            token = self.take()
+            key, offset = token[1], token[2]
+            if token[0] != 'name':
+                self.fail(f"Expected written, show or a language code in the languages section, found '{key}'", offset)
+            if key in {'written', 'show'}:
+                if found[key] is not None:
+                    self.fail(f'`{key}` is said twice in the languages section', offset)
+                value = self.take()
+                if value[0] != 'name' or not (LANGUAGE_CODE.match(value[1]) or (key == 'show' and value[1] == 'both')):
+                    self.fail(f"`{key}` takes a language code such as en or sv" + (' or both' if key == 'show' else ''), value[2])
+                found[key] = value[1]
+                self.take(';')
+                continue
+            if not LANGUAGE_CODE.match(key):
+                self.fail(f"'{key}' is not a language code (two or three letters, such as en, sv or nb)", offset)
+            if key in found['translations']:
+                self.fail(f"The languages section has two blocks for '{key}'", offset)
+            self.take('{')
+            entries = {}
+            while self.peek() != '}':
+                at = self.tokens[self.index][2] if self.index < len(self.tokens) else len(self.source)
+                label = self.label()
+                self.take('=')
+                entries_offset = at
+                entry = self.label()
+                if label in entries:
+                    self.fail(f"'{label}' is translated twice into {key}", entries_offset)
+                entries[label] = entry
+                self.take(';')
+            self.take('}')
+            found['translations'][key] = entries
+        self.take('}')
+        if found['written'] is None:
+            self.fail('The languages section says which language the document is written in: written en;')
+        if found['written'] in found['translations']:
+            self.fail(f"'{found['written']}' is the written language: it needs no translation block")
+        if found['show'] not in (None, 'both', found['written'], *found['translations']):
+            self.fail(f"`show {found['show']}` names a language the document does not have: {', '.join([found['written'], *found['translations']])}")
+        return found
+
+    def parse_document(self) -> dict:
+        self.take('MT')
+        name_offset = self.tokens[self.index][2] if self.index < len(self.tokens) else 0
+        result = {'name': self.name(), 'descriptor': {}, 'about': None, 'requires': [], 'source': None, 'summary': '', 'languages': None, 'blocks': [],
+                  'spans': {'name': (name_offset, name_offset + len(self.tokens[self.index - 1][1]))}}
+        self.take('{')
+        seen = set()
+        while self.peek() != '}':
+            token = self.tokens[self.index] if self.index < len(self.tokens) else ('name', '', len(self.source))
+            section = self.name()
+            if section not in SECTIONS and section not in DRAWING_SECTIONS:
+                self.fail(f"A document has the sections {', '.join(SECTIONS)}; '{section}' is not one of them. "
+                          'A document never holds a model body such as algorithm or geometry.', token[2])
+            if section in seen:
+                self.fail(f"Duplicate section '{section}'", token[2])
+            seen.add(section)
+            if section == 'descriptor':
+                start = self.tokens[self.index][2] if self.index < len(self.tokens) else len(self.source)   # a file cut off here is an error with a line, not an IndexError
+                result['descriptor'] = {key: _text(literal(value)) for key, value in self.properties().items()}
+                result['spans']['descriptor'] = (start, self.tokens[self.index - 1][2] + 1)
+            elif section == 'naturalLanguage':
+                result['summary'] = _text(literal(self.properties().get('summary'), ''))
+            elif section == 'languages':
+                result['languages'] = self.languages_section()
+            elif section == 'about':
+                result['about'] = self.about()
+            elif section == 'requires':
+                result['requires'] = self.requires()
+            elif section == 'source':
+                result['source'] = self.source_section()
+            elif section in DRAWING_SECTIONS:   # read by the drawing parser; here only skipped whole
+                self.take('{')
+                depth = 1
+                while depth:
+                    if self.index >= len(self.tokens):
+                        self.fail(f'unclosed {section} block', token[2])
+                    text = self.tokens[self.index][1]
+                    self.index += 1
+                    depth += (text == '{') - (text == '}')
+                result.setdefault('drawing_sections', []).append(section)
+            else:
+                result['blocks'] = self.blocks([])
+                result['spans']['document_close'] = self.tokens[self.index - 1][2]
+        self.take('}')
+        if self.index != len(self.tokens):
+            self.fail('Nothing may follow the closing brace of the document')
+        if result['descriptor'].get('role') != ROLE:
+            raise DocumentError('A document says `role Document;` in its descriptor')
+        if result.get('drawing_sections') and result['descriptor'].get('profile') != 'draw':
+            raise DocumentError(f"Only a drawing (profile draw) has the sections {', '.join(result['drawing_sections'])}")
+        result['units'] = self.units
+        return result
+
+    def requires(self) -> list[dict]:
+        """`requires { "ISO 273"; "ISO 4762@B"; }`: the documents this one cannot be applied without (its normative references)."""
+        self.take('{')
+        rows = []
+        while self.peek() != '}':
+            offset = self.tokens[self.index][2] if self.index < len(self.tokens) else len(self.source)
+            rows.append({'ref': self.string('a document reference'), 'line': self.line(offset)})
+            self.take(';')
+        self.take('}')
+        return rows
+
+    def about(self) -> dict:
+        """`about { object PaperPlane; level type; }` or `about { object "SN-004"; level individual; instanceOf PaperPlane; }`: each key ends with `;`."""
+        self.take('{')
+        result = {}
+        while self.peek() != '}':
+            key = self.name()
+            if key == 'object':
+                result['object'] = self.object_name()
+            elif key == 'level':
+                result['level'] = self.name()
+                if result['level'] not in LEVELS:
+                    self.fail('The level is type or individual')
+            elif key == 'instanceOf':
+                result['instanceOf'] = self.object_name()
+            elif key in ASPECTS:
+                result.setdefault('designations', {})[key] = self.string(f'the {key} designation')
+            else:
+                self.fail(f"About holds object, level, instanceOf, function, product and location, not '{key}'")
+            self.take(';')
+        self.take('}')
+        if 'object' not in result:
+            self.fail('About names an object')
+        result.setdefault('level', 'type')
+        return result
+
+    def source_section(self) -> dict:
+        self.take('{')
+        result = {}
+        while self.peek() != '}':
+            key = self.name()
+            if key == 'extraction':
+                result['extraction'] = {name: _text(literal(value)) for name, value in self.properties().items()}
+                continue
+            result[key] = _text(literal(self.expression()))
+            self.take(';')
+        self.take('}')
+        return result
+
+
+def _text(value):
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return value if isinstance(value, str) or value is None else str(value)
+
+
+def _quantity(expression: dict) -> dict | None:
+    """{value, unit} for a number such as `5.5 mm` or `-2 deg`; None for anything else."""
+    sign = 1.0
+    if expression.get('kind') == 'unary' and expression.get('operator') in {'-', '+'}:
+        sign = -1.0 if expression['operator'] == '-' else 1.0
+        expression = expression['operand']
+    if expression.get('kind') != 'number':
+        return None
+    return {'value': sign * expression['value'], 'unit': expression.get('unit', '')}
+
+
+def _compile_check(expression: dict, evaluator: str | None, parser: DocumentParser) -> dict:
+    """`PaperPlane.span <= 0.3 m` or `mass <= 6 g` (with `by geometry.mass`) as a Brief check: quantity, operator, limit, unit, evaluator."""
+    if expression.get('kind') != 'binary' or expression['operator'] not in COMPARISONS:
+        parser.fail('A requirement check compares a quantity with a limit, for example `PaperPlane.span <= 0.3 m`')
+    left, right, operator = expression['left'], expression['right'], expression['operator']
+    flipped = {'<=': '>=', '>=': '<=', '<': '>', '>': '<', '==': '=='}
+    if left.get('kind') != 'ref' and right.get('kind') == 'ref':
+        left, right, operator = right, left, flipped[operator]
+    limit = _quantity(right)
+    if left.get('kind') != 'ref' or limit is None:
+        parser.fail('A requirement check compares a name with a number, for example `mass <= 6 g`')
+    if limit['unit'] and not harness_units.known(limit['unit']):
+        parser.fail(f"Unknown unit {limit['unit']!r}")
+    path = left['path']
+    if evaluator:
+        check = {'evaluator': evaluator, 'quantity': '.'.join(path)}
+        quantity = '.'.join(path)
+    else:
+        check = {'evaluator': 'model.parameter', 'quantity': 'value', 'args': {'name': path[-1]}}
+        quantity = path[-1]
+    return {'quantity': quantity, 'op': operator, 'limit': limit['value'], 'unit': limit['unit'], 'evaluator': check}
+
+
+def parse_document(source: str) -> dict:
+    """The document as plain data. Raises DocumentError (a ValueError) with the line of the first mistake."""
+    try:
+        return DocumentParser(source).parse_document()
+    except DocumentError:
+        raise
+    except DescriptorError as error:
+        raise DocumentError(str(error)) from error
+
+
+from mtstudio.documents.role import is_document_source  # noqa: E402,F401  (the one test; kept here for older imports)

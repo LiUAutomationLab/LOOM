@@ -1,0 +1,7 @@
+knowledge Geometry.Solids.CylindersAlongLines {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input axes "the straight lines, one cylinder per line, in order";
+  input radius "radius shared by all the cylinders";
+  aliases { "cylinders along lines"; "rods along lines"; "struts"; "tube frame members"; }
+  works "one cylinder per straight axis line, all with the same radius, as separate solids";
+}

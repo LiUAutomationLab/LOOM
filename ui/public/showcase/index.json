@@ -1,0 +1,322 @@
+{
+ "plate": false,
+ "models": [
+  {
+   "id": "Bicycle",
+   "title": "Bicycle",
+   "path": "User Library/Bicycle/Bicycle.mt",
+   "frames": [
+    {
+     "src": "showcase/Bicycle-0.jpg",
+     "label": "frame",
+     "code": [
+      "module Bicycle.library.Frame frame;",
+      "frame.wheelbase = inputs.wheelbase;",
+      "frame.wheelR = inputs.wheelR;"
+     ]
+    },
+    {
+     "src": "showcase/Bicycle-1.jpg",
+     "label": "cockpit",
+     "code": [
+      "module Bicycle.library.Cockpit cockpit;",
+      "cockpit.wheelbase = inputs.wheelbase;",
+      "cockpit.wheelR = inputs.wheelR;"
+     ]
+    },
+    {
+     "src": "showcase/Bicycle-2.jpg",
+     "label": "saddle",
+     "code": [
+      "module Bicycle.library.Saddle saddle;",
+      "saddle.wheelbase = inputs.wheelbase;",
+      "saddle.wheelR = inputs.wheelR;"
+     ]
+    },
+    {
+     "src": "showcase/Bicycle-3.jpg",
+     "label": "brakes",
+     "code": [
+      "module Bicycle.library.BrakeFront brakeFront;",
+      "brakeFront.wheelbase = inputs.wheelbase;",
+      "module Bicycle.library.BrakeRear brakeRear;",
+      "brakeRear.wheelbase = inputs.wheelbase;"
+     ]
+    },
+    {
+     "src": "showcase/Bicycle-4.jpg",
+     "label": "accessories",
+     "code": [
+      "module Bicycle.library.AccessoriesFrame accFrame;",
+      "accFrame.wheelbase = inputs.wheelbase;",
+      "accFrame.wheelR = inputs.wheelR;"
+     ]
+    },
+    {
+     "src": "showcase/Bicycle-5.jpg",
+     "label": "frontWheel",
+     "code": [
+      "module Bicycle.library.Wheel frontWheel;",
+      "frontWheel.cx = 0 m;",
+      "frontWheel.cz = 0 m;"
+     ]
+    },
+    {
+     "src": "showcase/Bicycle-6.jpg",
+     "label": "chain",
+     "code": [
+      "module Bicycle.library.ChainPath chainPath;",
+      "chainPath.wheelbase = inputs.wheelbase;",
+      "module Bicycle.library.ChainLinks chain0;",
+      "chain0.pins = algorithm.chainPath.pins;"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "IPhone18Pro",
+   "title": "iPhone 18 Pro",
+   "path": "User Library/IPhone18Pro/IPhone18Pro.mt",
+   "film": "showcase/IPhone18Pro-film.json",
+   "frames": [
+    {
+     "src": "",
+     "label": "enclosure",
+     "code": [
+      "module Geometry.Operations.AssignMaterial housing;",
+      "housing.solid = cut_band_rightHigh.solid;",
+      "housing.material = inputs.bodyMaterial;",
+      "let List<Solid> enclosure = [];",
+      "append housing.solid to enclosure;",
+      "append logo_body.solid to enclosure;"
+     ]
+    },
+    {
+     "src": "",
+     "label": "display",
+     "code": [
+      "module IPhone18Pro.library.Slab coverGlass;",
+      "coverGlass.cx = 0.035925 m;",
+      "coverGlass.cy = 0.075005 m;",
+      "let List<Solid> display = [];",
+      "append coverGlass.solid to display;",
+      "append oledPanel.solid to display;"
+     ]
+    },
+    {
+     "src": "",
+     "label": "screen",
+     "code": [
+      "// screen"
+     ]
+    },
+    {
+     "src": "",
+     "label": "front",
+     "code": [
+      "module IPhone18Pro.library.Slab trueDepthModule;",
+      "trueDepthModule.cx = 0.035925 m;",
+      "trueDepthModule.cy = 0.142020 m;",
+      "let List<Solid> front = [];",
+      "append trueDepthModule.solid to front;",
+      "append frontCamera.solid to front;"
+     ]
+    },
+    {
+     "src": "",
+     "label": "rearCamera",
+     "code": [
+      "module Geometry.Boolean.BooleanDifference cameraPlateau;",
+      "cameraPlateau.target = plateauTray.solid;",
+      "cameraPlateau.tool = plateauPocket.solid;",
+      "let List<Solid> rearCamera = [];",
+      "append cameraPlateau.solid to rearCamera;",
+      "append cameraGlass.solid to rearCamera;"
+     ]
+    },
+    {
+     "src": "",
+     "label": "battery",
+     "code": [
+      "module IPhone18Pro.library.Block batteryCell;",
+      "batteryCell.x = 0.008000 m;",
+      "batteryCell.y = 0.022000 m;",
+      "let List<Solid> battery = [];",
+      "append batteryCell.solid to battery;",
+      "append batteryShield.solid to battery;"
+     ]
+    },
+    {
+     "src": "",
+     "label": "logic",
+     "code": [
+      "module IPhone18Pro.library.Block logicBoard;",
+      "logicBoard.x = 0.008000 m;",
+      "logicBoard.y = 0.101000 m;",
+      "let List<Solid> logic = [];",
+      "append logicBoard.solid to logic;",
+      "append lowerBoard.solid to logic;"
+     ]
+    },
+    {
+     "src": "",
+     "label": "rf",
+     "code": [
+      "module IPhone18Pro.library.Block mmWaveModule;",
+      "mmWaveModule.x = 0.063500 m;",
+      "mmWaveModule.y = 0.022000 m;",
+      "let List<Solid> rf = [];",
+      "append mmWaveModule.solid to rf;",
+      "append antennaFlexTop.solid to rf;"
+     ]
+    },
+    {
+     "src": "",
+     "label": "thermal",
+     "code": [
+      "module IPhone18Pro.library.Block vaporChamber;",
+      "vaporChamber.x = 0.008000 m;",
+      "vaporChamber.y = 0.070000 m;",
+      "let List<Solid> thermal = [];",
+      "append vaporChamber.solid to thermal;",
+      "append graphiteSheet.solid to thermal;"
+     ]
+    },
+    {
+     "src": "",
+     "label": "audio",
+     "code": [
+      "module IPhone18Pro.library.Block speakerMeshLeft;",
+      "speakerMeshLeft.x = 0.014400 m;",
+      "speakerMeshLeft.y = 0.001350 m;",
+      "let List<Solid> audio = [];",
+      "append speakerMeshLeft.solid to audio;",
+      "append speakerMeshRight.solid to audio;"
+     ]
+    },
+    {
+     "src": "",
+     "label": "haptics",
+     "code": [
+      "module IPhone18Pro.library.Block tapticEngine;",
+      "tapticEngine.x = 0.038000 m;",
+      "tapticEngine.y = 0.003000 m;",
+      "let List<Solid> haptics = [];",
+      "append tapticEngine.solid to haptics;",
+      "append tapticMass.solid to haptics;"
+     ]
+    },
+    {
+     "src": "",
+     "label": "charging",
+     "code": [
+      "module Geometry.Solids.HollowTube chargingCoil;",
+      "chargingCoil.x1 = 0.035925 m;",
+      "chargingCoil.y1 = 0.072270 m;",
+      "let List<Solid> charging = [];",
+      "append chargingCoil.solid to charging;",
+      "append ferriteShield.solid to charging;"
+     ]
+    },
+    {
+     "src": "",
+     "label": "buttons",
+     "code": [
+      "module IPhone18Pro.library.PillX actionButton;",
+      "actionButton.start = -0.000450 m;",
+      "actionButton.cy = 0.115730 m;",
+      "let List<Solid> buttons = [];",
+      "append actionButton.solid to buttons;",
+      "append volumeUp.solid to buttons;"
+     ]
+    },
+    {
+     "src": "",
+     "label": "ports",
+     "code": [
+      "module Geometry.Boolean.BooleanDifference usbcShell;",
+      "usbcShell.target = usbcShellOuter.solid;",
+      "usbcShell.tool = usbcShellInner.solid;",
+      "let List<Solid> ports = [];",
+      "append usbcShell.solid to ports;",
+      "append usbcTongue.solid to ports;"
+     ]
+    },
+    {
+     "src": "",
+     "label": "sensors",
+     "code": [
+      "module IPhone18Pro.library.Block imu;",
+      "imu.x = 0.024000 m;",
+      "imu.y = 0.114000 m;",
+      "let List<Solid> sensors = [];",
+      "append imu.solid to sensors;",
+      "append magnetometer.solid to sensors;"
+     ]
+    },
+    {
+     "src": "",
+     "label": "fasteners",
+     "code": [
+      "module IPhone18Pro.library.Rod pentaloreScrew1;",
+      "pentaloreScrew1.x1 = 0.029000 m;",
+      "pentaloreScrew1.y1 = 0.000500 m;",
+      "let List<Solid> fasteners = [];",
+      "append pentaloreScrew1.solid to fasteners;",
+      "append pentaloreScrew2.solid to fasteners;"
+     ]
+    },
+    {
+     "src": "",
+     "label": "connectors",
+     "code": [
+      "module IPhone18Pro.library.Block displayConnectorCowling;",
+      "displayConnectorCowling.x = 0.021000 m;",
+      "displayConnectorCowling.y = 0.100900 m;",
+      "let List<Solid> connectors = [];",
+      "append displayConnectorCowling.solid to connectors;",
+      "append displayConnectorCowlingScrew.solid to connectors;"
+     ]
+    }
+   ],
+   "header": [
+    "// iPhone 18 Pro",
+    "output List<Solid> enclosure source algorithm.enclosure;",
+    "output List<Solid> display source algorithm.display;",
+    "output List<Solid> screen source algorithm.screenFace.pieces;",
+    "output List<Solid> front source algorithm.front;",
+    "output List<Solid> rearCamera source algorithm.rearCamera;",
+    "output List<Solid> battery source algorithm.battery;",
+    "output List<Solid> logic source algorithm.logic;",
+    "output List<Solid> rf source algorithm.rf;",
+    "output List<Solid> thermal source algorithm.thermal;"
+   ]
+  },
+  {
+   "id": "ToolBox",
+   "title": "Tool box",
+   "path": "User Library/ToolBox/ToolBox.mt",
+   "film": "showcase/ToolBox-film.json",
+   "kind": "pack",
+   "chapters": [
+    "Pack it",
+    "From the library",
+    "Open it"
+   ],
+   "frames": [
+    {
+     "src": "",
+     "label": "Pack it"
+    },
+    {
+     "src": "",
+     "label": "From the library"
+    },
+    {
+     "src": "",
+     "label": "Open it"
+    }
+   ]
+  }
+ ]
+}

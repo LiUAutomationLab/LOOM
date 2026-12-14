@@ -1,0 +1,19 @@
+/* Inspect > Stability, in the node-card look: a verdict bar with a coloured edge, a drawing on a solid panel, figures as rows. */
+.stability { display: grid; gap: 12px; }
+.stability-verdict { margin: 0; padding: 10px 14px; border: 1px solid var(--sc-border, #3a4448); border-left: 4px solid var(--tone, #4c9f70); border-radius: 10px; background: var(--sc-panel, var(--cffffff)); line-height: 1.5; }
+.stability-verdict strong { display: block; margin-bottom: 2px; font-size: 13px; color: var(--tone, #4c9f70); }
+.stability-verdict.good { --tone: var(--sc-accent, #2f9e75); }
+.stability-verdict.bad { --tone: var(--ca33a35, #c0392b); }
+.stability-body { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 640px) { .stability-body { grid-template-columns: 1fr; } }
+.stability figure { margin: 0; padding: 8px; border: 1px solid var(--sc-border, #3a4448); border-radius: 10px; background: var(--sc-panel, var(--cffffff)); }
+.stability svg { display: block; width: 100%; height: auto; }
+.stability-footprint { fill: color-mix(in srgb, #4c8dff 18%, transparent); stroke: #4c8dff; stroke-width: 1.5; stroke-linejoin: round; }
+.stability-edge { stroke: #e0883a; stroke-width: 4; stroke-linecap: round; }
+.stability-com circle { fill: color-mix(in srgb, #2f9e75 35%, transparent); stroke: #2f9e75; stroke-width: 2; }
+.stability-com path { stroke: #2f9e75; stroke-width: 1.5; fill: none; }
+.stability-com.out circle { fill: color-mix(in srgb, #c0392b 35%, transparent); stroke: #c0392b; } .stability-com.out path { stroke: #c0392b; }
+.stability figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; font-size: 10.5px; color: var(--sc-dim, #5a666b); }
+.stability .swatch { display: inline-block; width: 10px; height: 10px; margin-right: -4px; border-radius: 50%; }
+.stability .swatch.com { background: #2f9e75; } .stability .swatch.edge { border-radius: 2px; background: #e0883a; } .stability .swatch.foot { border-radius: 2px; background: #4c8dff; }
+@media (prefers-reduced-motion: no-preference) { .stability-com circle { transition: cx .2s, cy .2s; } }

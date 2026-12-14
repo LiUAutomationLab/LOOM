@@ -1,0 +1,9 @@
+knowledge Geometry.Surfaces.UntrimSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input at "points picking the holes to fill, when fill is holes";
+  input fill "holes fills holes and keeps the outer boundary; outer removes it and keeps the holes";
+  input surface "the trimmed surface whose full underlying surface is returned";
+  aliases { "untrim surface"; "untrim"; "remove trims"; }
+  works "gives the whole underlying surface of a trimmed surface";
+  returns "new";
+}

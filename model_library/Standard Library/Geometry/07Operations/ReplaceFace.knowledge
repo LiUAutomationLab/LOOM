@@ -1,0 +1,11 @@
+knowledge Geometry.Operations.ReplaceFace {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose face is replaced";
+  input at "a point on the face to replace";
+  input plane "the plane the face is swapped for";
+  input target "the other solid whose face replaces it";
+  input targetAt "a point on the face of target";
+  aliases { "replace face"; "swap face"; "extend to face"; }
+  works "swaps the picked face for a plane or another solid's face, extending or cutting back";
+  returns "changed";
+}

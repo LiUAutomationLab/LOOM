@@ -1,0 +1,13 @@
+knowledge Geometry.Operations.ShellSolid {
+  aliases { "hollow out"; "shell"; "wall thickness"; }
+  input solid "the body to hollow";
+  input thickness "the wall thickness";
+  input open "which horizontal face is removed";
+  input at "points on the faces to remove instead of open";
+  input side "where the wall goes: inside the skin, outside or both";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input thicknessAt "points on faces that get a wall of their own";
+  input thicknesses "wall thickness for each thicknessAt point, or one for all";
+  input tangent "also removes faces joined smoothly to the removed ones";
+  works "hollows to a constant wall and removes the open faces";
+}

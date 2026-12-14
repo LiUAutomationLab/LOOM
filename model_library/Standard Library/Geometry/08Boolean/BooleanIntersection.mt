@@ -1,25 +1,16 @@
 MT BooleanIntersection {
-  descriptor { implementation Primitive; }
-  naturalLanguage {
-    summary "Returns the shared volume of two input solids.";
-    concepts {
-      Geometry.Solid;
-    }
-  }
-
+  descriptor { version "0.3"; usage Template; implementation Primitive; }
+  naturalLanguage { summary "Keeps only where a target body and one or more tool bodies overlap: the common volume."; useWhen "Use it to keep only the volume where a target solid and tool solids overlap, unlike Difference which removes the overlap."; }
   methodSignature {
-    input Solid target cardinality [1, 1];
-    input Solid tool cardinality [1, 1];
+    values configuration;
     output Solid solid;
   }
-
+  configuration {
+    parameter Solid target required;
+    parameter Solid tool required;
+    parameter List<Solid> tools default [];
+  }
   algorithm {
     operation booleanIntersection;
-    arguments {
-      target = inputs.target;
-      tool = inputs.tool;
-    }
   }
-
 }
-

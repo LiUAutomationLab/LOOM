@@ -1,0 +1,69 @@
+{
+  "standard": "EN 1092-1 PN16",
+  "note": "Approximate PN16 weld-neck flange sizes: [outside diameter, bolt circle, number of holes, hole diameter, disc thickness] in millimetres. Confirm against the standard before ordering.",
+  "sizes": {
+    "DN15": [
+      95,
+      65,
+      4,
+      14,
+      16
+    ],
+    "DN20": [
+      105,
+      75,
+      4,
+      14,
+      18
+    ],
+    "DN25": [
+      115,
+      85,
+      4,
+      14,
+      18
+    ],
+    "DN32": [
+      140,
+      100,
+      4,
+      18,
+      18
+    ],
+    "DN40": [
+      150,
+      110,
+      4,
+      18,
+      18
+    ],
+    "DN50": [
+      165,
+      125,
+      4,
+      18,
+      20
+    ],
+    "DN65": [
+      185,
+      145,
+      8,
+      18,
+      20
+    ],
+    "DN80": [
+      200,
+      160,
+      8,
+      18,
+      22
+    ],
+    "DN100": [
+      220,
+      180,
+      8,
+      18,
+      24
+    ]
+  }
+}

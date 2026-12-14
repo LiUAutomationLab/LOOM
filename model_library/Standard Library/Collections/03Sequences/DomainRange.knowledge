@@ -1,0 +1,8 @@
+knowledge Collections.Sequences.DomainRange {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input start "the first value of the domain, included in the output";
+  input end "the last value of the domain, included in the output";
+  input steps "the number of equal intervals; output has steps plus one values";
+  aliases { "evenly spaced values"; "linspace"; "number range with endpoints"; }
+  works "returns steps plus one real numbers from start to end with equal gaps, both ends included";
+}

@@ -1,0 +1,27 @@
+knowledge Geometry.SheetMetal.EdgeFlange {
+  returns "changed";
+  effects "volume up, bodies one";
+  works "on the sheet edge named in at, bent by angle, length from the end of the bend";
+  notFor "a point on the face, not on an edge: name the edge: sheet.edge(top, front)";
+  input sheet "the sheet-metal body";
+  input at "a point on each edge to flange (an edge of the sheet BY NAME, e.g. base.edge(top, front))";
+  input length "the flange length from the end of the bend";
+  input angle "the bend angle (90 is upright)";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input bendRadius "the bend radius; 0 takes the sheet's";
+  input startInset "how far the flange stops short of the edge start";
+  input endInset "how far the flange stops short of the edge end";
+  input relief "the relief notched beside an inset flange";
+  input reliefWidth "the width of the relief";
+  input reliefDepth "the depth of the relief";
+  input corner "how the flange corners are treated: open, closed or welded";
+  input cornerGap "the gap left at a closed corner";
+  input lengthFrom "what the flange length is measured from";
+  input position "where the flange sits relative to the sheet edge";
+  input flip "bends the flange to the other side";
+  input setBack "how far the bend is moved in from the edge";
+  input startTaper "the angle the flange start is tapered by";
+  input endTaper "the angle the flange end is tapered by";
+  input outline "points of a sketched flange outline";
+  aliases { "edge flange"; "sheet flange"; "bend up an edge"; "flange"; }
+}

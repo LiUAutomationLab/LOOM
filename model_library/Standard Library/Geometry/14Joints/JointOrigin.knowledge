@@ -1,0 +1,21 @@
+knowledge Geometry.Joints.JointOrigin {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part that carries the origin";
+  input at "the origin's point; a point picked on a face gives that face's direction as the axis";
+  input nx "x of the origin's axis direction";
+  input ny "y of the origin's axis direction";
+  input nz "z of the origin's axis direction";
+  input snap "face or edge puts the origin onto what at was picked on";
+  input xx "x of the origin's X direction; all 0 for none";
+  input xy "y of the origin's X direction; all 0 for none";
+  input xz "z of the origin's X direction; all 0 for none";
+  aliases { "joint origin"; "joint frame"; "connector point"; }
+  works "puts a named point and axis on a part for joints to snap to; the part itself does not move";
+  returns "changed";
+  effects "volume same, bodies same";
+  input name "the name joints use to find this origin";
+  shows { section reference; kind reference; why "the frame joints are placed by: reference geometry"; }
+  leaves "not a mate: it adds a named frame (point and axis) to a part for OriginJoint";
+  frames "a point (at) and an axis (nx, ny, nz), or snapped onto a picked face or edge";
+  notFor "moving a part: it never moves anything; join two frames with OriginJoint";
+}

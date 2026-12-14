@@ -1,0 +1,7 @@
+knowledge Geometry.Points.PointAtCentre {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid the pick is on";
+  input at "a point picked near the circular edge, sphere or torus face";
+  aliases { "centre point"; "center point"; "hole centre"; "arc center"; }
+  works "gives the centre of the nearest circular edge, sphere or torus, with the circle axis as its direction and its radius";
+}

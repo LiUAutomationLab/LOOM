@@ -1,0 +1,7 @@
+knowledge Geometry.Points.PointThroughEdges {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that owns both edges";
+  input at "two points, one picked on each edge";
+  aliases { "edge edge intersection"; "point where edges cross"; }
+  works "finds where two edges cross, or halfway across the gap when they pass each other";
+}

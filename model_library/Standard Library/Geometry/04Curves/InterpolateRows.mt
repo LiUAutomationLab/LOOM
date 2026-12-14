@@ -1,8 +1,8 @@
 MT InterpolateRows {
   descriptor { usage Template; }
-  naturalLanguage { summary "Build one native curve through each ordered row; preserve row and point order."; }
+  naturalLanguage { summary "Build one native curve through each ordered row; preserve row and point order."; useWhen "Use it to create one curve for each row of points in a grid, preserving the order of both rows and points."; }
   methodSignature {
-    input List<List<Point>> rows source configuration.rows;
+    value List<List<Point>> rows source configuration.rows;
     output List<Curve> curves source algorithm.curves;
   }
   configuration {

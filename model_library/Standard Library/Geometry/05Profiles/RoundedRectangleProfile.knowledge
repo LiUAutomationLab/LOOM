@@ -1,0 +1,19 @@
+knowledge Geometry.Profiles.RoundedRectangleProfile {
+  returns "new";
+  works "centred on centerX/Y/Z, width along u and height along v";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input centerX "x of the rectangle centre";
+  input centerY "y of the rectangle centre";
+  input centerZ "z of the rectangle centre";
+  input ux "x component of the width direction, a unit vector";
+  input uy "y component of the width direction, a unit vector";
+  input uz "z component of the width direction, a unit vector";
+  input vx "x component of the height direction, a unit vector";
+  input vy "y component of the height direction, a unit vector";
+  input vz "z component of the height direction, a unit vector";
+  input width "the rectangle size along its u direction";
+  input height "the rectangle size along its v direction";
+  input cornerRadius "the radius of each rounded corner";
+  input cornerSegments "how many straight pieces approximate each corner arc";
+  aliases { "rounded rectangle"; "slot rectangle"; "rectangle with rounded corners"; }
+}

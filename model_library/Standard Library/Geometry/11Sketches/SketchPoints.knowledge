@@ -1,0 +1,7 @@
+knowledge Geometry.Sketches.SketchPoints {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input plane "the sketch plane to pass on; the sketch's points lie on it";
+  aliases { "sketch points"; "hole centres from sketch"; }
+  works "lists the standalone points of a sketch in 3D on its plane, in drawing order";
+  shows { section feature; kind sketch; why "points drawn in a sketch: sketch geometry"; }
+}

@@ -1,0 +1,127 @@
+<p class="learn-lede">You make the same frame a second, more practical way and see that the two can be swapped. Then one frame becomes fifteen: placed along the fuselage by a library collection, and again by a loop you write out yourself.</p>
+
+<div class="focus"><strong>Configuration focus</strong><ul>
+  <li><strong>Interchangeable components:</strong> two frame classes with the same interface; a model can use either without other changes.</li>
+  <li><strong>Automation by configuration:</strong> one parameter, <code>frameCount</code>, decides how many frames are generated and where.</li>
+  <li><strong>Two ways to automate:</strong> library collections (a list of data and <code>Collections.Maps.Map</code>) and a plain <code>for each</code>, which has room for a rule per frame.</li>
+</ul></div>
+<div class="lead-box">
+  <p><strong>Time:</strong> 75 minutes.</p>
+  <p><strong>You start from:</strong> your project after tutorial 4 (<code>RoundSection</code>, <code>SkinAt</code>, <code>RingFrame</code>, <code>MyFuselageWithFrame</code>), or its checkpoint:</p>
+  <p><button type="button" data-act="checkpoint" data-id="t4">Load the tutorial 4 checkpoint</button></p>
+</div>
+
+<h3 class="sec">The practical frame</h3>
+<ol class="steps">
+<li id="tube"><div>
+  <h3><span class="tag build">Build</span>TubeFrame: the same frame from a library part</h3>
+  <p><button type="button" data-act="new-file">New MT file…</button></p>
+  <p>In tutorial 4 you made the ring yourself: two bodies and a cut. Look at a frame differently: it is a very short hollow tube, and the Standard Library has one, <code>Geometry.Solids.HollowTube</code>. Create <code>TubeFrame.mt</code>:</p>
+<!--file:TubeFrame.mt-->
+  <p>The <code>methodSignature</code> and <code>configuration</code> are the same as RingFrame's, line for line: the same inputs, the same output. This is the key idea of the step: <strong>two components with the same interface are interchangeable</strong>. A model that uses one can switch to the other by changing one class name, without touching a binding.</p>
+  <p>Inside, it is much shorter. One <code>SkinAt</code> reads the skin at the middle of the frame, and one <code>HollowTube</code> does the rest: no sections, no second body, no cut to get right. That is what "practical" means here: use a part that already exists and is already tested.</p>
+  <p><span class="tag check">Check</span>A ring at x = 6 m, volume 0.019302 m³: exactly RingFrame's.</p>
+</div></li>
+
+<li id="compare"><div>
+  <h3><span class="tag look">Look</span>Two frames, one station</h3>
+  <p><button type="button" data-act="open" data-path="User Library/FuselageTutorial/MyFuselageWithFrame.mt" data-view="split">Open MyFuselageWithFrame in Split</button></p>
+  <p>Add the second frame at the same station. In <code>methodSignature</code>, click at the end of the <code>output Solid frame …</code> line and paste:</p>
+<pre><code>
+    output Solid tube source algorithm.tube.solid;</code></pre>
+  <p>Then click at the end of the line <code>frame.depth = inputs.depth;</code> and paste:</p>
+<pre><code>
+
+    module FuselageTutorial.TubeFrame tube;
+    tube.positions = fuselage.positions;
+    tube.radii = fuselage.radii;
+    tube.heights = fuselage.heights;
+    tube.station = inputs.station;
+    tube.thickness = inputs.thickness;
+    tube.depth = inputs.depth;</code></pre>
+  <p>The seven lines are the seven lines of <code>frame</code> with another class and another name. In <b class="ui">Inspect</b>, choose <code>frame</code> and then <code>tube</code> under <strong>Object</strong>: both are closed solids of 0.019302 m³. In the cabin they are the same ring.</p>
+  <p>Now set <code>station</code> to <code>1.25</code>, halfway up the nose, and hide <code>fuselage</code> in the <b class="ui">Browser</b> (under <strong>Bodies</strong>). Hide <code>frame</code> and <code>tube</code> in turn. The volumes still agree, but the shapes do not: RingFrame's outside is a slice of cone that leans with the skin; TubeFrame's is a straight cylinder, because a tube knows only one radius. Which one is right depends on what the frame is for. That choice is now one class name. Set the station back to 6 and save.</p>
+</div></li>
+</ol>
+
+<h3 class="sec">Many frames, from a library collection</h3>
+<ol class="steps">
+<li id="adapter"><div>
+  <h3><span class="tag build">Build</span>First, an adapter</h3>
+  <p><button type="button" data-act="new-file">New MT file…</button></p>
+  <p>Next you place frames along the whole fuselage with <code>Collections.Maps.Map</code>, a Standard Library class that calls one class once per item of a list and collects the results. Map is strict about the class it calls: it must take exactly two values, <code>item</code> (this pass's entry of the list) and <code>context</code> (something shared by all passes), and return one output, <code>result</code>.</p>
+  <p>TubeFrame does not look like that: it takes six named values and returns <code>solid</code>. So you first write a small adapter that unpacks <code>item</code> and <code>context</code>, calls TubeFrame, and passes its solid on as <code>result</code>. Create <code>TubeFrameFromItem.mt</code>:</p>
+<!--file:TubeFrameFromItem.mt-->
+  <ul>
+    <li><code>item</code> is a list of three lengths: [station, thickness, depth].</li>
+    <li><code>context</code> is a list of three lists: [positions, radii, heights] of the fuselage.</li>
+    <li>The algorithm only unpacks them into TubeFrame's values. It makes no geometry of its own.</li>
+  </ul>
+  <p><span class="tag look">Look</span>Its values have defaults, so it opens on its own: one frame at 6 m.</p>
+</div></li>
+
+<li id="mapped"><div>
+  <h3><span class="tag build">Build</span>Frames along the fuselage</h3>
+  <p><button type="button" data-act="new-file">New MT file…</button></p>
+  <p>Create <code>MyFuselageWithFramesMapped.mt</code>. Its values are the six fuselage parameters plus <code>frameCount</code>, <code>frameThickness</code> and <code>frameDepth</code>:</p>
+<!--file:MyFuselageWithFramesMapped.mt-->
+  <p>Three ideas meet here:</p>
+  <ul>
+    <li><strong>The fuselage, configured from outside.</strong> This model has the six fuselage parameters again and hands each one on: <code>fuselage.length = inputs.length;</code>. In tutorial 4 the fuselage used its defaults; now whoever configures the frames configures the fuselage too.</li>
+    <li>A <strong>list comprehension</strong>, <code>[ … for index in range(inputs.frameCount) ]</code>, makes one triple [station, thickness, depth] per frame: the data, in the shape your adapter expects. <code>frameSpacing</code> divides the length into <code>frameCount + 1</code> equal gaps, so no frame sits on the nose or the tail itself.</li>
+    <li><code>Collections.Maps.Map&lt;List&lt;Length&gt;, Solid&gt;</code> calls your adapter once per item. <code>bind(FuselageTutorial.TubeFrameFromItem, […])</code> names the class and gives it its <code>context</code>: the fuselage's three lists.</li>
+  </ul>
+  <p><span class="tag check">Check</span>Fifteen bands round the fuselage. Hide <code>fuselage</code> in the <b class="ui">Browser</b>: fifteen rings from the nose to the tail. The Browser lists them under <strong>Bodies</strong> as <code>frames</code> with the number 15.</p>
+  <p class="note">Create the adapter before this file. If <code>TubeFrameFromItem</code> does not exist yet, MT Studio answers <em>MyFuselageWithFramesMapped.mt:48: Unavailable or ambiguous method class FuselageTutorial.TubeFrameFromItem</em> and builds nothing.</p>
+</div></li>
+</ol>
+
+<h3 class="sec">The same frames, written out</h3>
+<ol class="steps">
+<li id="file"><div>
+  <h3><span class="tag build">Build</span>MyFuselageWithFrames</h3>
+  <p><button type="button" data-act="new-file">New MT file…</button></p>
+  <p>Create <code>MyFuselageWithFrames.mt</code>, with the same values and a <code>for each</code> instead of the list, Map and the adapter:</p>
+<!--file:MyFuselageWithFrames.mt-->
+  <ul>
+    <li><strong>The loop.</strong> <code>range(inputs.frameCount)</code>: the number of passes is a parameter. Each pass makes one <code>RingFrame</code> module at its own <code>station</code> and appends its solid to <code>frames</code>.</li>
+    <li><strong>A rule per frame.</strong> <code>(if a then b else c)</code> is an expression: it has a value, so it can stand on the right of <code>=</code>. Here a frame closer to the wing station than one gap, on either side, gets twice the thickness. A written-out loop has room for a rule like this; in the Map version it would have to go into the data.</li>
+    <li>The check is stricter than in the Map version, because a heavy frame with its bore needs four times the plain thickness.</li>
+  </ul>
+  <p><span class="tag check">Check</span>The same fifteen stations as the Map version. In <b class="ui">Inspect</b>, choose <code>frames 5</code> under <strong>Object</strong>, then <code>frames 6</code>: the volume doubles from 0.019302 m³ to 0.038604 m³. Frames 6 and 7 are the two at the wing.</p>
+  <p>Which version do you find easier to read? The library version separates the data (the triples) from the method; the written-out version puts everything in one place and needs no adapter.</p>
+</div></li>
+
+<li id="count"><div>
+  <h3><span class="tag look">Look</span>Configure the count</h3>
+  <p>Choose <em>All geometry</em> again and change <code>frameCount</code>: 5, then 30, then 60. The frames redistribute each time, and the two heavy ones stay at the wing. Sixty frames take noticeably longer than five: every frame is a real solid, cut by the geometry kernel.</p>
+  <p>Then change <code>length</code> to 18: the fuselage stretches, and the same number of frames spreads over it. One number in, a different product out, and nothing was drawn by hand.</p>
+  <p>Undo back to 15 frames and 12 m.</p>
+</div></li>
+
+<li id="break"><div>
+  <h3><span class="tag break">Break it</span>Rules that guard the loop</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Mistake</th><th>What happens</th></tr></thead>
+    <tbody>
+      <tr><td>set <code>frameThickness</code> to 0.2 in Inspect</td><td><em>MyFuselageWithFrames.mt:41: MT compute check failed: condition</em>: your own rule. Fifteen frames leave gaps of 0.75 m, and a heavy frame with its bore needs 0.8 m</td></tr>
+      <tr><td>set <code>frameDepth</code> to 0.5 in Inspect</td><td><em>MyFuselageWithFrames.mt:46: MyFuselageWithFrames.mt:50: RingFrame.mt:26: RingFrame.mt:48: make_output.each_frameIndex[0].frame.each_k[0].inner.radius: outside the declared MT domain limit</em></td></tr>
+      <tr><td><code>let Length station = frameIndex * frameSpacing;</code> (without <code>+ 1</code>)</td><td><em>MyFuselageWithFrames.mt:46: MyFuselageWithFrames.mt:50: RingFrame.mt:26: RingFrame.mt:30: SkinAt.mt:22: MT compute check failed: condition</em></td></tr>
+    </tbody>
+  </table></div>
+  <p>The first two appear under the field in Inspect, and the value is not applied. Read the second chain to its end. <code>each_frameIndex[0]</code> says which pass of the loop failed: the first frame, the one nearest the nose, where the skin radius is less than 0.5 m. Fourteen frames would have been fine; the model is refused because one is not. The third chain ends in SkinAt line 22, <code>check inputs.station &gt;= inputs.positions[0];</code>: the first frame was placed at station 0, and its front face is in front of the nose.</p>
+  <p class="note">Both chains pass through three of your files. Each class stopped what it could not make, and told you where.</p>
+  <p>Type the old values back into the fields, undo the mistake in the code, and save.</p>
+</div></li>
+
+<li id="nodes"><div>
+  <h3><span class="tag look">Look</span>The loop as a node</h3>
+  <p><button type="button" data-act="view" data-view="recipe">Show Nodes</button></p>
+  <p>The model is the <code>fuselage</code> box, one <strong>For each frameIndex</strong> box and the outputs. Three wires run from the fuselage into the loop: the section lists. <b class="ui">Open body</b> shows what one pass makes: a single <code>frame</code>, and two <em>Append</em> boxes that add it and its station to the lists. Fifteen rings in 3D, one box here: the graph shows how the model is written, not how many parts it makes.</p>
+</div></li>
+</ol>
+
+<h3 class="sec">Checkpoint</h3>
+<p>The project with <code>TubeFrame</code>, <code>TubeFrameFromItem</code>, <code>MyFuselageWithFramesMapped</code> and <code>MyFuselageWithFrames</code> added, and two frames in <code>MyFuselageWithFrame</code>.</p>
+<p><button type="button" data-act="checkpoint" data-id="t5">Load the tutorial 5 checkpoint</button></p>
+<p>These frames are round rings. For a frame that is not round, draw it as a sketch: <button type="button" data-act="tutorial" data-id="t8">tutorial 8</button> shows how, with constraints and named values.</p>

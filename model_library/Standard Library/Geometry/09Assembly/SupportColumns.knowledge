@@ -1,0 +1,8 @@
+knowledge Geometry.Assembly.SupportColumns {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input nodes "the points the vertical columns start from";
+  input groundZ "the common ground elevation every column ends at";
+  input radius "the radius of each circular column";
+  aliases { "support columns"; "columns"; "pillars"; }
+  works "drops vertical round columns from each point down to one ground elevation";
+}

@@ -1,10 +1,8 @@
 MT SurfacePointNormal {
   descriptor { usage Template; }
-  naturalLanguage { summary "Explicit native geometry operation; modelling coordinates and sampling choices are supplied by MT."; }
+  naturalLanguage { summary "Explicit native geometry operation; modelling coordinates and sampling choices are supplied by MT."; useWhen "Use it to get the 3D point and normal vector at specific u, v parameters on a surface."; }
   methodSignature {
-    input Surface surface source configuration.surface;
-    input Real u source configuration.u;
-    input Real v source configuration.v;
+    values configuration;
     output Point point;
     output List<Real> normal;
   }
@@ -15,10 +13,5 @@ MT SurfacePointNormal {
   }
   algorithm {
     operation surfacePointNormal;
-    arguments {
-      surface = inputs.surface;
-      u = inputs.u;
-      v = inputs.v;
-    }
   }
 }

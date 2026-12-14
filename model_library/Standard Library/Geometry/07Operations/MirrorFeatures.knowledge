@@ -1,0 +1,9 @@
+knowledge Geometry.Operations.MirrorFeatures {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input features "results of features made one after another on the same body, all mirrored";
+  input plane "the plane the features are mirrored across";
+  aliases { "mirror features"; "mirror several features"; }
+  works "makes each listed feature again on the other side of the plane";
+  notFor "a single feature: use MirrorFeature";
+  returns "changed";
+}

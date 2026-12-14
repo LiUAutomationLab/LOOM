@@ -1,0 +1,17 @@
+knowledge Geometry.Weldments.ContactWeldBead {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input avoid "bodies the bead must not cut into";
+  input index "which bead of the contact line is made, counting from 0";
+  input material "material of the weld bead";
+  input process "welding process, such as MAG, MIG, TIG, MMA or Laser";
+  input size "weld leg size";
+  input solidA "the first of the two touching bodies";
+  input solidB "the second of the two touching bodies";
+  aliases { "contact weld"; "weld where bodies touch"; "auto weld bead"; }
+  works "one weld bead along the line where the two bodies touch, found by the kernel";
+  input colour "display colour of the part; empty uses the default";
+  returns "new";
+  effects "volume positive, bodies one";
+  notFor "the frame with its welds as one solid: this gives the bead alone, a new body; join it to the frame with BooleanUnion, or keep it separate for the weld list";
+  shows { kind add; why "a weld adds material"; }
+}

@@ -1,0 +1,18 @@
+{
+  "skill": "assembly-mating",
+  "tasks": [
+    {
+      "id": "pin-in-plate",
+      "prompt": "An assembly in this one file: a 60 x 40 x 6 mm plate with an 8 mm hole 15 mm from its centre along X, and a headed pin (8 mm shank 20 mm long, 12 mm head 3 mm thick) seated in the hole with its head on the plate. Ground the plate and mate the pin to it.",
+      "expect": {
+        "builds": true,
+        "volume_mm3": [
+          15443.0,
+          0.5
+        ],
+        "mate_issues": 0
+      },
+      "why": "60*40*6 - pi*4^2*6 + pi*4^2*20 + pi*6^2*3 = 14098.4 + 1344.6 = 15443.0 mm3"
+    }
+  ]
+}

@@ -1,16 +1,11 @@
 MT SimpleFuselage {
   descriptor { usage Template; }
-  naturalLanguage { summary "A simple fuselage made of four round sections (nose, cabin front, cabin aft, tail), all defined in this file. Each section is two exact half circles. Ruled skins join neighbouring sections; two planar caps close the nose and the tail; ClosedSurfaceSolid sews the faces into one native solid, as in SplineWing."; }
+  naturalLanguage { summary "A simple fuselage made of four round sections (nose, cabin front, cabin aft, tail), all defined in this file. Three lists say where each section is, how big it is and how high it sits; a loop makes the circles; LoftSurface joins them into a skin and LoftSolid into one solid."; }
   methodSignature {
-    input Length length source configuration.length;
-    input Length radius source configuration.radius;
-    input Length noseLength source configuration.noseLength;
-    input Length tailLength source configuration.tailLength;
-    input Length tailRadius source configuration.tailRadius;
-    input Length tailUpsweep source configuration.tailUpsweep;
+    values configuration;
     output Solid solid source algorithm.volume.solid;
-    output List<Surface> skin source algorithm.skin;
-    output List<SplineCurve> sections source algorithm.sections.items;
+    output Surface skin source algorithm.skin.surface;
+    output List<Profile> sections source algorithm.sections;
     output List<Length> positions source algorithm.positions;
     output List<Length> radii source algorithm.radii;
     output List<Length> heights source algorithm.heights;
@@ -28,18 +23,14 @@ MT SimpleFuselage {
     check inputs.noseLength + inputs.tailLength < inputs.length;
     let Length noseRadius = 0.25 * inputs.radius;
 
-    // The four sections, nose first. Each list has one value per section:
-    // where it is along X, how big it is, and how high its centre sits.
+    // The four sections, nose first: where each is along X, its radius,
+    // and the height of its centre.
     let List<Length> positions = [0 m, inputs.noseLength, inputs.length - inputs.tailLength, inputs.length];
     let List<Length> radii = [noseRadius, inputs.radius, inputs.radius, inputs.tailRadius];
     let List<Length> heights = [0 m, 0 m, 0 m, inputs.tailUpsweep];
 
-    // A round section is two exact half circles (ArcCurve) around the
-    // section centre, in the plane across X: both start at the left side
-    // (180 deg) and end at the right side, one over the top (to 0 deg) and
-    // one under the bottom (to 360 deg).
-    let List<SplineCurve> uppers = [];
-    let List<SplineCurve> lowers = [];
+    // Each section: a centre, the plane across X through it, and a circle.
+    let List<Profile> sections = [];
     for each i in range(4) {
       module Geometry.Points.PointXYZ centre;
       centre.x = positions[i];
@@ -50,54 +41,20 @@ MT SimpleFuselage {
       plane.ny = 0;
       plane.nz = 0;
 
-      module Geometry.Curves.ArcCurve upper;
-      upper.centerPoint = centre.point;
-      upper.plane = plane.plane;
-      upper.radius = radii[i];
-      upper.startAngle = 180 deg;
-      upper.endAngle = 0 deg;
-      module Geometry.Curves.ArcCurve lower;
-      lower.centerPoint = centre.point;
-      lower.plane = plane.plane;
-      lower.radius = radii[i];
-      lower.startAngle = 180 deg;
-      lower.endAngle = 360 deg;
+      module Geometry.Profiles.CircleProfile ring;
+      ring.centerPoint = centre.point;
+      ring.plane = plane.plane;
+      ring.radius = radii[i];
 
-      append upper.arc to uppers;
-      append lower.arc to lowers;
+      append ring.profile to sections;
     }
 
-    // Skins: one upper and one lower ruled face between each pair of
-    // neighbouring sections (nose-cabin, cabin, cabin-tail).
-    let List<Surface> skin = [];
-    for each i in range(3) {
-      module Geometry.Surfaces.RuledSplineSurface top;
-      top.first = uppers[i];
-      top.second = uppers[i + 1];
-      module Geometry.Surfaces.RuledSplineSurface bottom;
-      bottom.first = lowers[i];
-      bottom.second = lowers[i + 1];
-      append top.surface to skin;
-      append bottom.surface to skin;
-    }
+    // Skin: an open surface through the sections, nose to tail.
+    module Geometry.Surfaces.LoftSurface skin;
+    skin.profiles = sections;
 
-    // Caps: both arcs run left to right, so one is reversed to close
-    // each section into a loop. Nose and tail face opposite ways.
-    module Geometry.Surfaces.PlanarSplineFace noseCap;
-    noseCap.boundaryCurves = [uppers[0], lowers[0]];
-    noseCap.reversed = [false, true];
-    module Geometry.Surfaces.PlanarSplineFace tailCap;
-    tailCap.boundaryCurves = [uppers[3], lowers[3]];
-    tailCap.reversed = [true, false];
-    append noseCap.surface to skin;
-    append tailCap.surface to skin;
-
-    module Geometry.Solids.ClosedSurfaceSolid volume;
-    volume.surfaces = skin;
-
-    module Collections.Lists.Flatten<SplineCurve> sections;
-    sections.rows = [uppers, lowers];
-    outputs.skin.visibility = false;
-    outputs.sections.visibility = false;
+    // Solid: the same sections, filled and closed at both ends.
+    module Geometry.Solids.LoftSolid volume;
+    volume.profiles = sections;
   }
 }

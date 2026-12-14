@@ -1,0 +1,6 @@
+knowledge Geometry.Planes.StandardPlane {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input orientation "which standard plane through the origin: XY, XZ or YZ";
+  aliases { "XY plane"; "XZ plane"; "YZ plane"; "front plane"; "top plane"; "ground plane"; "side plane"; }
+  works "gives XY (normal +Z), XZ (normal -Y) or YZ (normal +X) through the origin";
+}

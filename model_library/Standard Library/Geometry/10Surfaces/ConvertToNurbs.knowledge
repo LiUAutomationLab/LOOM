@@ -1,0 +1,7 @@
+knowledge Geometry.Surfaces.ConvertToNurbs {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input surface "the surface whose faces become B-spline surfaces";
+  aliases { "convert to nurbs"; "nurbs surface"; "to b-spline"; }
+  works "converts every face of a surface to a B-spline surface";
+  returns "new";
+}

@@ -1,0 +1,24 @@
+knowledge Geometry.Assembly.ExplodeSolid {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part that is moved";
+  input centre "the explosion centre the part moves away from";
+  input factor "0 leaves the part in place and 1 doubles its distance from the centre";
+  input direction "radial moves straight away; x, y or z along that axis; vector uses dx, dy, dz";
+  input dx "x of the part's own direction when direction is vector";
+  input dy "y of the part's own direction when direction is vector";
+  input dz "z of the part's own direction when direction is vector";
+  input distance "how far the part moves in its own direction instead of using factor";
+  input shown "whether the exploded part is shown";
+  input trail "whether the line the part travels is drawn";
+  input step "position in an ordered explosion: 1 moves first, then 2; 0 is always fully moved";
+  input progress "how far the ordered explosion has run; step n is fully moved at n";
+  input turn "how far the part also turns in its step, about its own middle";
+  input turnNx "x of the axis the part turns about in its step";
+  input turnNy "y of the axis the part turns about in its step";
+  input turnNz "z of the axis the part turns about in its step";
+  aliases { "exploded view"; "explode part"; }
+  works "moves the part away from the centre; shape unchanged";
+  notFor "a list of parts: use ExplodeSolids";
+  returns "changed";
+  effects "volume same, bodies same";
+}

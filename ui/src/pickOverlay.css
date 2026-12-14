@@ -1,0 +1,21 @@
+/* Tool guide batch D (2026-12-09): ports, harness nodes and a route to click, over the 3D view (pickOverlay.js) */
+.pick-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 7; overflow: hidden; }
+.pick-overlay-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pick-along-line { fill: none; stroke: #38b6ff; stroke-width: 2; stroke-dasharray: 6 4; }
+.pick-along-target { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: crosshair; }
+.pick-along-target:hover { stroke: color-mix(in srgb, #38b6ff 25%, transparent); }
+.pick-marker { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 4px; margin: -8px 0 0 -8px; padding: 0; border: 0; background: none;
+  pointer-events: auto; cursor: pointer; font: 600 11px var(--font-sans, sans-serif); color: var(--sc-text, #e8eef0); }
+.pick-marker i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #38b6ff; background: color-mix(in srgb, #38b6ff 30%, var(--sc-panel, #1d2427)); box-sizing: content-box; }
+.pick-marker.node i { border-radius: 3px; border-color: #ef9f27; background: color-mix(in srgb, #ef9f27 30%, var(--sc-panel, #1d2427)); }
+.pick-marker span { padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, var(--sc-panel, #1d2427) 88%, transparent); white-space: nowrap; }
+.pick-marker:hover i, .pick-marker:focus-visible i { box-shadow: 0 0 0 4px color-mix(in srgb, #38b6ff 35%, transparent); }
+.pick-marker.chosen i { background: #38b6ff; }
+.pick-marker.node.chosen i { background: #ef9f27; }
+/* the harness builder in the Harness and Segment panels (RoutePickParts.jsx) */
+.harness-builder { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.harness-node { display: flex; align-items: center; gap: 6px; }
+.harness-node small { min-width: 48px; color: var(--sc-dim, #8a9ba0); }
+.harness-node input { flex: 1; min-width: 0; }
+.harness-segments { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.harness-segments li { display: flex; align-items: center; justify-content: space-between; gap: 6px; }

@@ -1,0 +1,7 @@
+knowledge Collections.Logic.Xor {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input left "the first true/false input";
+  input right "the second true/false input";
+  aliases { "exclusive or"; "logical xor"; "exactly one true"; }
+  works "gives true when exactly one of left and right is true";
+}

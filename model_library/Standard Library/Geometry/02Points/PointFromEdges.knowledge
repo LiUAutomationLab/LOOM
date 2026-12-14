@@ -1,0 +1,9 @@
+knowledge Geometry.Points.PointFromEdges {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that owns the face";
+  input at "a point picked on the flat face";
+  input edgeAt "points picked on two crossing straight edges of the face";
+  input distances "how far in from each edge the point sits, measured within the face";
+  aliases { "point from edges"; "dimensioned hole position"; "point from two edges"; }
+  works "places a point on a flat face at given distances in from two crossing straight edges of it";
+}

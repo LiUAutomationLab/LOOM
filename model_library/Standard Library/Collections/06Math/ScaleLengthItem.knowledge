@@ -1,0 +1,7 @@
+knowledge Collections.Math.ScaleLengthItem {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input item "the real number being scaled";
+  input context "the shared length it is scaled by";
+  aliases { "scale length item"; "length per item"; }
+  works "multiplies one real item by the shared length context, for use inside a Map";
+}

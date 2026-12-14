@@ -1,0 +1,21 @@
+knowledge Geometry.Solids.Coil {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input axis "the axis line the coil is wound about, from its start point along its direction";
+  input axisAt "a click on axisSolid giving the axis from a round face or an edge";
+  input axisSolid "the solid whose face or edge is clicked to give the axis";
+  input diameter "coil diameter, used instead of radius when above zero";
+  input drive "which two of pitch, turns and height fix the coil";
+  input hand "winding direction of the helix, right or left";
+  input height "coil length, used when drive includes height";
+  input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
+  input pitch "rise of the coil per turn";
+  input place "what radius measures to: wire centre, inside of the coil or outside";
+  input radius "coil radius to the centre of the wire, unless place says otherwise";
+  input section "cross-section of the wire, round or square";
+  input targets "the bodies the result is fused with, cut from or intersected with, picked in 3D";
+  input turns "number of turns, may be fractional";
+  input wire "wire diameter if round, side length if square";
+  needs "axisAt: axisSolid";
+  aliases { "spring"; "helix"; "helical coil"; "coil spring"; "thread wire"; }
+  works "winds a wire helically about the axis line from its start point along its direction";
+}

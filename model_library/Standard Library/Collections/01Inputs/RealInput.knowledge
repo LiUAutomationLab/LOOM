@@ -1,0 +1,6 @@
+knowledge Collections.Inputs.RealInput {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input value "the configurable real number passed to the composition";
+  aliases { "real number parameter"; "number input"; "decimal input"; }
+  works "passes one real number through unchanged as a named input of a composition";
+}

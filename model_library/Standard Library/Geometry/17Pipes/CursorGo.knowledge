@@ -1,0 +1,7 @@
+knowledge Geometry.Pipes.CursorGo {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input cursor "the cursor to move forward";
+  input distance "how far to move the cursor along the way it faces";
+  aliases { "cursor go"; "move cursor forward"; }
+  works "moves the cursor forward along the way it faces; position becomes a route corner";
+}

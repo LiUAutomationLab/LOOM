@@ -1,0 +1,11 @@
+knowledge Geometry.Surfaces.MatchSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input continuity "how smoothly the edge meets the target: G1 tangent, G2 or G3";
+  input near "point picking the edge of surface that is moved onto the target";
+  input surface "the surface rebuilt so its edge meets the target";
+  input target "the surface whose edge is matched";
+  input targetAt "points picking several target edges to match end to end";
+  aliases { "match surface"; "surface match"; "match edge"; }
+  works "rebuilds a surface so its edge nearest near lies on the target surface edge with tangent or curvature match";
+  returns "new";
+}

@@ -29,7 +29,7 @@ export default function CollectionCallEditor({ catalog, source, sourcePath, exis
     finally { setBusy(false); }
   };
   return <div className="modal-backdrop"><form className="modal collection-call-editor" role="dialog" aria-modal="true" aria-label={`${existing ? 'Edit' : 'Add'} collection ${kind}`} onSubmit={submit}>
-    <div className="modal-heading"><h2>{existing ? 'Edit' : 'Add'} Collections.{kind}</h2></div>
+    <div className="modal-heading"><h2>{existing ? 'Edit' : 'Add'} Collections.{kind === 'Count' ? 'Lists' : 'Maps'}.{kind}</h2></div>
     <div className="modal-body">
       <p>Changes update the MT draft. Save the MT file to persist them.</p>
       <label className="field"><span>Instance name</span><input aria-label="Collection instance name" value={symbol} disabled={Boolean(existing)} required pattern="[A-Za-z_][A-Za-z0-9_]*" onChange={e => setSymbol(e.target.value)} /></label>

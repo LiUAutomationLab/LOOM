@@ -1,0 +1,12 @@
+knowledge Geometry.SheetMetal.ConicalBend {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input at "the point the cone stands on, with its axis along +z";
+  input radius "the inner radius at the bottom of the cone";
+  input topRadius "the inner radius at the top of the cone";
+  input height "the height of the cone";
+  input thickness "the sheet thickness";
+  input gap "the width of the slit down the +x side";
+  input kFactor "where the neutral line lies, as a fraction of the thickness from the inside";
+  aliases { "conical bend"; "sheet cone"; "rolled cone"; }
+  works "a cone of sheet standing on the point along +z, with a slit down its +x side";
+}

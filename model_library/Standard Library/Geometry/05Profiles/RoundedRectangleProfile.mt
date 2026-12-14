@@ -1,20 +1,17 @@
 MT RoundedRectangleProfile {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "Closed planar polygon of a rectangle with circular-arc corners, centred on a point and spanned by two in-plane unit directions u (width) and v (height). The caller supplies perpendicular unit vectors; corner arcs are approximated by straight segments."; }
+  naturalLanguage { summary "Closed planar polygon of a rectangle with circular-arc corners, centred on a point and spanned by two in-plane unit directions u (width) and v (height). The caller supplies perpendicular unit vectors; corner arcs are approximated by straight segments."; useWhen "Use it to create a closed rectangular profile with rounded corners, defined by center, width, height, and corner radius."; }
   methodSignature {
-    input Length centerX source configuration.centerX;
-    input Length centerY source configuration.centerY;
-    input Length centerZ source configuration.centerZ;
-    input Real ux source configuration.ux;
-    input Real uy source configuration.uy;
-    input Real uz source configuration.uz;
-    input Real vx source configuration.vx;
-    input Real vy source configuration.vy;
-    input Real vz source configuration.vz;
-    input Length width source configuration.width;
-    input Length height source configuration.height;
-    input Length cornerRadius source configuration.cornerRadius;
-    input Integer cornerSegments source configuration.cornerSegments;
+    value Length centerX source configuration.centerX;
+    value Length centerY source configuration.centerY;
+    value Length centerZ source configuration.centerZ;
+    value Real ux source configuration.ux;
+    value Real uy source configuration.uy;
+    value Real uz source configuration.uz;
+    value Real vx source configuration.vx;
+    value Real vy source configuration.vy;
+    value Real vz source configuration.vz;
+    values configuration;
     output List<Point> points source algorithm.points;
     output ClosedProfile profile source algorithm.outline.profile;
   }

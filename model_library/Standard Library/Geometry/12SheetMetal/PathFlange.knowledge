@@ -1,0 +1,13 @@
+knowledge Geometry.SheetMetal.PathFlange {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input points "the corners of the sheet's centre line, 3 or more in one plane";
+  input width "the width of the strip";
+  input thickness "the sheet thickness";
+  input bendRadius "the inside bend radius at every corner";
+  input kFactor "where the neutral line lies, as a fraction of the thickness from the inside";
+  input rule "the name of a shop rule that gives thickness, bend radius and K-factor";
+  input sheet "an existing sheet the path flange is added to";
+  input at "points that place the flange on that sheet";
+  aliases { "path flange"; "bent strip"; "strip along points"; }
+  works "a strip of sheet along the centre line through the points, bent at every corner";
+}

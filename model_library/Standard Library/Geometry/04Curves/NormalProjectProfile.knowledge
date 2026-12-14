@@ -1,0 +1,12 @@
+knowledge Geometry.Curves.NormalProjectProfile {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input profile "the closed profile whose loops are wrapped onto the solid";
+  input solid "the solid whose faces receive the projection";
+  input face "a point on the one face to project onto";
+  input dx "x part of the projection direction; 0,0,0 projects along normals";
+  input dy "y part of the projection direction";
+  input dz "z part of the projection direction";
+  aliases { "wrap profile"; "wrap sketch"; "project text onto solid"; }
+  works "projects every loop of a closed profile onto solid faces along their normals";
+  returns "new";
+}

@@ -1,0 +1,8 @@
+knowledge Geometry.Curves.PolylineSegments {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input points "the ordered points joined by straight segments";
+  input closed "whether the last point is joined back to the first";
+  aliases { "polyline segments"; "line segments"; "segments between points"; }
+  works "gives separate straight segments between neighbouring points, closed only if asked";
+  returns "new";
+}

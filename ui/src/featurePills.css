@@ -1,0 +1,23 @@
+/* Instant3D (audit PF-014): the sizes of the feature that made a double-clicked face, as pills on the model (FeaturePills.jsx). */
+.feature-pills { position: absolute; left: 0; top: 0; z-index: 8; pointer-events: none; }
+.feature-pills .fp-card { pointer-events: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 5px 6px 6px; border-radius: 7px;
+  background: color-mix(in srgb, var(--sc-panel, #1d2427) 90%, transparent); border: 1px solid var(--sc-line, rgba(255, 255, 255, .18)); box-shadow: 0 3px 10px rgba(0, 0, 0, .3);
+  font: 11px var(--font-sans, sans-serif); color: var(--sc-text, #e6e8ec); max-width: 260px; }
+.feature-pills .fp-head { display: flex; align-items: center; gap: 4px; width: 100%; }
+.feature-pills .fp-head strong { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 6px; }
+.feature-pills .fp-icon { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--sc-dim, #9aa1ad); cursor: pointer; }
+.feature-pills .fp-icon:hover, .feature-pills .fp-icon:focus-visible { background: color-mix(in srgb, var(--sc-accent, #3bb28f) 20%, transparent); color: var(--sc-text, #e6e8ec); }
+.feature-pills .fp-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--sc-accent, #3bb28f);
+  background: color-mix(in srgb, var(--sc-accent, #3bb28f) 14%, transparent); color: inherit; font: inherit; cursor: text; white-space: nowrap; }
+.feature-pills .fp-pill:hover, .feature-pills .fp-pill:focus-visible { background: color-mix(in srgb, var(--sc-accent, #3bb28f) 28%, transparent); }
+.feature-pills .fp-pill .fp-name { color: var(--sc-dim, #9aa1ad); }
+.feature-pills .fp-pill b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.feature-pills .fp-pill.driven { border-style: dashed; cursor: default; opacity: .8; }
+.feature-pills .fp-pill.pending b { opacity: .6; }
+.feature-pills .fp-sub { margin-top: 2px; color: var(--sc-dim, #9aa1ad); font-size: 10.5px; }
+.feature-pills .fp-none { color: var(--sc-dim, #9aa1ad); }
+.feature-pills .fp-box { position: static; }
+/* the ruler along a face's arrow while it is dragged (PF-015) */
+.view-handle .vh-ruler { fill: none; stroke: var(--sc-accent, #3bb28f); stroke-width: 1.2; stroke-linecap: round; opacity: .85; }
+/* tool guide TG-109 (2026-12-09): the arc a rotate handle is dragged round (Place's angle about its hinge) */
+.view-handle .vh-arc { fill: none; stroke: var(--sc-accent, #3bb28f); stroke-width: 1.2; stroke-dasharray: 3 4; opacity: .7; }

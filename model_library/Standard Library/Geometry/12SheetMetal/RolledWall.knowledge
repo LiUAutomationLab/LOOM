@@ -1,0 +1,11 @@
+knowledge Geometry.SheetMetal.RolledWall {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input at "the point the cylinder stands on, with its axis along +z";
+  input radius "the inner radius of the cylinder";
+  input height "the height of the cylinder";
+  input thickness "the sheet thickness";
+  input gap "the width of the slit down the +x side";
+  input kFactor "where the neutral line lies, as a fraction of the thickness from the inside";
+  aliases { "rolled wall"; "rolled cylinder"; "sheet cylinder"; }
+  works "a cylinder of sheet standing on the point along +z, with a slit down its +x side";
+}

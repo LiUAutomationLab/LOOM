@@ -1,3 +1,4 @@
+import './testPortRules.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { instanceOutputPorts, evaluatedOutputPorts, valuePortOptions, bindValuePort, inputPortOptions, projectedEdgeKey, projectedOutputPort, recordPortConnection, withInputIds } from './src/componentPorts.js';

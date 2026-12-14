@@ -1,0 +1,11 @@
+knowledge Geometry.Surfaces.FairSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input at "points picking which faces of a multi-face surface are faired";
+  input iterations "solver passes; 0 uses the default 2";
+  input smoothness "1 keeps only the boundary; smaller values hold more of the original shape";
+  input surface "the surface to smooth";
+  input tolerance "how close the plate keeps to the boundary; 0 uses 0.1 mm";
+  aliases { "fair surface"; "smooth surface"; "remove ripples"; }
+  works "rebuilds a surface as a thin plate that keeps its boundary";
+  returns "new";
+}

@@ -1,0 +1,13 @@
+knowledge Geometry.Profiles.AnnularSectorProfile {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input centerX "x of the plane the sector lies in, and of its centre";
+  input centerY "y of the ring centre in that plane";
+  input centerZ "z of the ring centre in that plane";
+  input innerRadius "the radius of the inner arc";
+  input outerRadius "the radius of the outer arc";
+  input startAngle "where the sector starts, measured from +y towards +z";
+  input endAngle "where the sector ends, measured from +y towards +z";
+  input segments "how many straight pieces approximate each arc";
+  aliases { "annular sector"; "ring sector"; "donut slice"; }
+  works "draws a closed ring sector in the plane x = centerX, angles from +y toward +z, below 360 degrees";
+}

@@ -1,0 +1,140 @@
+<p class="learn-lede">Stringers run the length of the fuselage just inside the skin. You build one, then put frames and stringers together into the full structure and explore how two counts shape it.</p>
+
+<div class="focus"><strong>Configuration focus</strong><ul>
+  <li><strong>The same interface, a different part:</strong> a stringer is configured from the same three lists as a frame, so it fits the same fuselage without knowing anything else about it.</li>
+  <li><strong>What to expose:</strong> the finished structure has eight controls. Sizes that a user should not have to think about stay inside the MT as named values.</li>
+  <li><strong>Exploring a product family:</strong> two counts, <code>frameCount</code> and <code>stringerCount</code>, describe every structure in the family.</li>
+</ul></div>
+<div class="lead-box">
+  <p><strong>Time:</strong> 75 minutes.</p>
+  <p><strong>You start from:</strong> your project with <code>MyFuselageWithFrames</code> (tutorial 5), or its checkpoint:</p>
+  <p><button type="button" data-act="checkpoint" data-id="t5">Load the tutorial 5 checkpoint</button></p>
+</div>
+
+<h3 class="sec">One stringer</h3>
+<ol class="steps">
+<li id="stringer"><div>
+  <h3><span class="tag build">Build</span>SkinStringer</h3>
+  <p><button type="button" data-act="new-file">New MT file…</button></p>
+  <p>A stringer is a bar from the nose to the tail at one angle around the body. Create <code>SkinStringer.mt</code> in <code>FuselageTutorial</code>:</p>
+<!--file:SkinStringer.mt-->
+  <ul>
+    <li>The loop makes <strong>one point per section</strong>. <code>count(inputs.positions)</code> is the number of sections, so the class works for a fuselage with any number of them.</li>
+    <li>Each point lies on a circle around the section's centre: <code>cos</code> of the angle gives the sideways part (Y), <code>sin</code> the upward part (Z). At 90° the cosine is 0 and the sine is 1: straight above the centre.</li>
+    <li><code>Polyline</code> joins the points into one line, and <code>PipeAlongCurve</code> sweeps a circle of radius <code>size</code> along it. The line itself is an output too, <code>path</code>, so you can look at it.</li>
+    <li><code>inset</code> keeps the bar inside: its centre line runs a little more than its own radius under the skin.</li>
+  </ul>
+  <p><span class="tag check">Check</span>A thin bar along the top of where the fuselage would be: it climbs up the nose, runs level along the cabin and slopes down the tail. Its volume in <b class="ui">Inspect</b> is about 0.0152 m³: a bar of radius 0.02 m and a little over 12 m long, π · 0.02² · 12.1.</p>
+</div></li>
+
+<li id="angle"><div>
+  <h3><span class="tag look">Look</span>Around the body</h3>
+  <p>Change <code>angle</code> in <b class="ui">Inspect</b>: <code>0</code> puts the stringer on the side (+Y), <code>180</code> on the other side, <code>270</code> underneath. Look from the front (the view cube, or <b class="ui">Views</b> under the model) to see it travel round.</p>
+  <p>At 270° the bar is slightly longer than at 90°. The tail sweeps up, so the bottom of the skin has further to go than the top. Set the angle back to 90.</p>
+  <p><span class="tag break">Break it</span>Set <code>size</code> to <code>0.12</code>. Under the field: <em>SkinStringer.mt:27: SkinStringer.mt:28: MT compute check failed: condition</em>. Line 28 is <code>check 2 * inset &lt; inputs.radii[i];</code>: a bar that thick does not fit inside the nose, which is only 0.25 m in radius. Type 0.02 back and save.</p>
+</div></li>
+</ol>
+
+<h3 class="sec">The structure</h3>
+<ol class="steps">
+<li id="structure"><div>
+  <h3><span class="tag build">Build</span>The structure: the product and its controls</h3>
+  <p><button type="button" data-act="new-file">New MT file…</button></p>
+  <p>Now combine everything into one configurable product: a fuselage with frames and stringers. The first decision is what a user of this model may configure. It exposes eight parameters: the six of the fuselage, <code>frameCount</code> and <code>stringerCount</code>. The structural sizes and the wing station are fixed inside the model with <code>let</code>: they are design decisions you take as the model builder, not choices for the user. You will move one of them into the configuration at the end.</p>
+  <p>Build it in two stages. First the fuselage and the frames. Create <code>MyFuselageStructure.mt</code>:</p>
+<!--file:MyFuselageStructureFrames.mt-->
+  <ul>
+    <li><code>fuselage</code> is your MyFuselage, configured with the six values passed straight through.</li>
+    <li>The frame loop is the written-out loop of tutorial 5, with <code>RingFrame</code>.</li>
+    <li><strong>Sizes as named values.</strong> <code>frameThickness</code>, <code>frameDepth</code> and <code>stringerSize</code> are <code>let</code> values, not parameters. They are still in one place and easy to change, but they do not appear in Inspect.</li>
+    <li><code>stringerCount</code> and <code>stringerSize</code> are already declared; they do nothing until the next step uses them.</li>
+  </ul>
+  <p><span class="tag look">Look</span>Hide <code>fuselage</code> in the <b class="ui">Browser</b> (under <strong>Bodies</strong>): fifteen frames. Find the two thicker ones near the wing station, then choose <code>frames 6</code> and <code>frames 7</code> under <strong>Object</strong> in <b class="ui">Inspect</b> to confirm which they are.</p>
+</div></li>
+
+<li id="stringers"><div>
+  <h3><span class="tag build">Build</span>Add the stringers</h3>
+  <p><button type="button" data-act="view" data-view="split">Show Split</button></p>
+  <p>Second stage. In <code>methodSignature</code>, click at the end of the <code>output List&lt;Solid&gt; frames …</code> line and paste:</p>
+<pre><code>
+    output List&lt;Solid&gt; stringers source algorithm.stringers;</code></pre>
+  <p>MT Studio now reports <em>Missing source producer for stringers</em>: the output is promised but not made yet. Click at the end of the line with the closing <code>}</code> of the frame loop and paste the second loop:</p>
+<pre><code>
+
+    // Stringers: equal angles around the body, starting at the side (+Y).
+    let Angle stringerStep = 360 deg / inputs.stringerCount;
+    let List&lt;Solid&gt; stringers = [];
+    for each stringerIndex in range(inputs.stringerCount) {
+      module FuselageTutorial.SkinStringer stringer;
+      stringer.positions = fuselage.positions;
+      stringer.radii = fuselage.radii;
+      stringer.heights = fuselage.heights;
+      stringer.angle = stringerIndex * stringerStep;
+      stringer.size = stringerSize;
+      append stringer.solid to stringers;
+    }</code></pre>
+  <p><code>stringerStep</code> is a full turn divided by the count, an <code>Angle</code>. Pass number <code>stringerIndex</code> places its stringer at <code>stringerIndex * stringerStep</code>: 0°, 30°, 60° and so on for twelve. The count parameter drives how many SkinStringers are made and where.</p>
+  <p><span class="tag check">Check</span>With <code>fuselage</code> hidden: fifteen rings and twelve bars, the skeleton of your fuselage. The Browser counts them under <strong>Bodies</strong>: <code>frames</code> 15, <code>stringers</code> 12. Save.</p>
+</div></li>
+
+<li id="wrong"><div>
+  <h3><span class="tag break">Break it</span>Twelve stringers, one visible</h3>
+  <p>In the stringer loop, change the angle line to:</p>
+<pre><code>      stringer.angle = stringerStep;</code></pre>
+  <p>There is no message. The Browser still says <code>stringers</code> 12. But in 3D (with <code>fuselage</code> hidden) there is one bar, at 30°: all twelve are in the same place.</p>
+  <p class="note">This is the quiet kind of mistake again, as in tutorial 3. Every stringer is a valid solid; the model is valid; the count is right. Only the picture, or a total you can estimate, shows that eleven of them are doing nothing. When a loop makes many parts, check that they really are in different places.</p>
+  <p>Undo.</p>
+</div></li>
+
+<li id="explore"><div>
+  <h3><span class="tag look">Look</span>Explore the family</h3>
+  <p>With <em>All geometry</em> chosen, <b class="ui">Inspect</b> shows the eight controls. Try these, and before each one predict what you will see:</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Change</th><th>Look for</th></tr></thead>
+    <tbody>
+      <tr><td><code>stringerCount</code> 6, then 24</td><td>the bars spread evenly each time; the first one stays on the side (+Y)</td></tr>
+      <tr><td><code>frameCount</code> 8</td><td>wider gaps; the two heavy frames are still the ones nearest the wing</td></tr>
+      <tr><td><code>tailUpsweep</code> 1.5</td><td>the tail lifts, and every stringer and every tail frame follows it</td></tr>
+      <tr><td><code>radius</code> 1.5</td><td>a fatter cabin: frames and stringers grow with the skin, their thickness and size do not</td></tr>
+      <tr><td><code>noseLength</code> 9</td><td>the fuselage's own check from tutorial 2 refuses it, through this model</td></tr>
+    </tbody>
+  </table></div>
+  <p>The last row is the point of the whole series. The rule <em>nose + tail &lt; length</em> was written once, in <code>MyFuselage</code>, five tutorials ago. It still guards a model three classes away that never mentions it.</p>
+  <p>Each time, also read the total at the bottom of <b class="ui">Inspect</b> (<em>total volume</em>, with <em>All geometry</em> chosen), and look at the <code>default</code> lines in the code change as you type.</p>
+  <p>Undo back to the defaults.</p>
+</div></li>
+
+<li id="own"><div>
+  <h3><span class="tag build">Build</span>Your own configuration changes</h3>
+  <p>Pick one or more. Each one changes what a user of your model can configure.</p>
+  <ul>
+    <li><strong>Expose a fixed value.</strong> Make <code>frameThickness</code> a parameter of MyFuselageStructure. Hint: delete its <code>let</code> line, add <code>parameter Length frameThickness domain [0.01 m, 0.2 m] default 0.04 m;</code> to <code>configuration</code> and <code>value Length frameThickness source configuration.frameThickness;</code> to <code>methodSignature</code>, and write <code>inputs.frameThickness</code> where the old name was used (four places). It appears in Inspect at once.</li>
+    <li><strong>Move the wing.</strong> The wing station is fixed at 45 % of the length. Turn the <code>0.45</code> into a parameter <code>wingPosition</code> (a <code>Real</code>, domain <code>[0.2, 0.8]</code>) and watch the thick frames follow it in 3D.</li>
+    <li><strong>A keel beam.</strong> Add one more <code>SkinStringer</code> at 270° (the bottom), with <code>size</code> 0.05 m, as its own output <code>keel</code>. Copy one pass of the stringer loop as a starting point, outside the loop.</li>
+  </ul>
+  <p>Save often, look at every result in 3D, and load the checkpoint below if you want the unchanged structure back.</p>
+</div></li>
+
+<li id="graph"><div>
+  <h3><span class="tag look">Look</span>What depends on what</h3>
+  <p><button type="button" data-act="view" data-view="knowledge">Show Graph</button></p>
+  <p>In tutorial 0 the knowledge graph was something to look at once. Now it describes your own work. On <b class="ui">Current MT</b> the open file is one box with its sections and a count on each: <em>Method signature 11</em>, <em>Configuration 8</em>, <em>Algorithm 20</em>. The <strong>+</strong> on a section expands it into its parts and what they depend on.</p>
+  <p>Click <b class="ui">All</b>: one box per project and per Standard Library group, joined by lines for which uses which. Find <code>FuselageTutorial</code>: the number on it is 11, your eleven files.</p>
+  <p>You know what those lines mean for your project: <code>MyFuselageStructure</code> uses <code>MyFuselage</code>, <code>RingFrame</code> and <code>SkinStringer</code>; RingFrame uses <code>SkinAt</code> and <code>RoundSection</code>; MyFuselage uses RoundSection too. Change RoundSection, and every one of them changes.</p>
+  <p><button type="button" data-act="view" data-view="three">Back to 3D</button></p>
+</div></li>
+</ol>
+
+<h3 class="sec">Check yourself</h3>
+<ul>
+  <li>Why does <code>SkinStringer</code> take <code>positions</code>, <code>radii</code> and <code>heights</code> as values instead of containing a <code>MyFuselage</code> module of its own?</li>
+  <li><code>frameThickness</code> is a parameter in <code>MyFuselageWithFrames</code> and a <code>let</code> in <code>MyFuselageStructure</code>. What does a user of each model gain and lose?</li>
+  <li>You want a fifth section, a bulge in the cabin. Which files must change, and which follow by themselves?</li>
+  <li>A model is valid and shows the right number of parts. Name two ways to find out that it is still wrong.</li>
+</ul>
+
+<h3 class="sec">Checkpoint</h3>
+<p>The finished project: eleven classes, from one round section to the full structure.</p>
+<p><button type="button" data-act="checkpoint" data-id="t6">Load the tutorial 6 checkpoint</button></p>
+<p>Where next: the fuselage is built from surfaces and loops, so it is written as code. <strong>Tutorial 7</strong> builds a different kind of part, a plate, with the sketch and dialog tools, and then shows the code those tools write. <button type="button" data-act="tutorial" data-id="t7">Open tutorial 7</button></p>
+<p>Before you log out: <button type="button" data-act="git">Keep your work on GitLab</button></p>

@@ -1,0 +1,10 @@
+/* Sheet > Flat view (audit SM-012): the flat pattern and its bend list, floating beside the 3D view (low on the right, so an Analysis panel above it stays clear). */
+.sheet-flat-panel { top: auto; bottom: 40px; width: min(460px, calc(100vw - 32px)); max-height: min(640px, calc(100vh - 180px)); }
+.sheet-flat-title { flex: 1; font-size: 13px; }
+.sheet-flat-drawing { width: 100%; height: 240px; background: var(--sc-canvas, #fff); border: 1px solid var(--sc-border, #d0d4dc); border-radius: 6px; }
+.sheet-flat-outline path { fill: none; stroke: var(--sc-text, #262a32); stroke-width: 1.2; }
+.sheet-flat-bend line { stroke-width: 1.5; stroke-dasharray: 6 3; cursor: pointer; }
+.sheet-flat-bend line.sheet-flat-hit { stroke: transparent; stroke-width: 12; stroke-dasharray: none; }
+.sheet-flat-bend.is-picked line:not(.sheet-flat-hit) { stroke-width: 3.5; stroke-dasharray: none; }
+.sheet-flat-bends tbody tr { cursor: pointer; }
+.sheet-flat-bends tbody tr.is-picked { background: rgba(40, 120, 255, 0.14); outline: 1px solid #2878ff; }

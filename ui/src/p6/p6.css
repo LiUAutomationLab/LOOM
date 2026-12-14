@@ -1,0 +1,33 @@
+/* P6 dialogs (P6Dialogs.jsx) and the Parameters dialog's table, rules and graph tabs */
+.p6-dialog { width: min(560px, calc(100vw - 32px)); }
+.p6-dialog.p6-wide { width: min(980px, calc(100vw - 32px)); }
+.p6-form { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; align-items: center; }
+.p6-form label { display: contents; }
+.p6-form input, .p6-form select { min-width: 0; }
+.p6-buttons { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 8px; }
+.p6-rules td, .p6-rules th { white-space: nowrap; }
+.p6-table input:where(:not([type="checkbox"], [type="radio"])) { width: 100%; min-width: 64px; }
+.p6-table td.p6-unset input { opacity: 0.55; font-style: italic; }
+.p6-rule-ok { color: var(--sc-ok-ink, #2f8f4e); }
+.p6-rule-fail { color: var(--sc-danger-ink, #c0392b); }
+.p6-graph { width: 100%; overflow: auto; border: 1px solid var(--sc-border, #d0d4d8); border-radius: 6px; }
+.p6-graph svg { display: block; }
+.p6-graph text { font-size: 11px; fill: var(--sc-text, currentColor); pointer-events: none; }
+.p6-graph rect { cursor: pointer; }
+.p6-graph .p6-node-parameter rect { fill: var(--sc-header, #eef3f6); stroke: var(--accent, #2878aa); }
+.p6-graph .p6-node-module rect { fill: var(--sc-bar, #f7f7f2); stroke: #b87920; }
+.p6-graph .p6-lit rect { stroke-width: 2.5; }
+.p6-graph .p6-dim { opacity: 0.25; }
+.p6-graph path { fill: none; stroke: #8a9aa6; }
+.p6-graph path.p6-lit { stroke: var(--accent, #2878aa); stroke-width: 2; }
+.p6-preview { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--accent, #2878aa); border-radius: 6px; margin: 6px 0; }
+/* Hands-on pass 32: the Table tab's wide table scrolled the whole dialog body sideways (the hint text and the Keep / Back bar slid out of view). It scrolls inside its own box. */
+.p6-table-wrap { max-width: 100%; overflow-x: auto; }
+
+/* Sheet > Flat > Export flat pattern (audit SM-014): the option ticks */
+.export-dialog .check-row { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+
+/* Manage > Exploded views: the step list (audit AS-022, 2026-12-09) */
+.explode-steps .explode-step-amount { width: 72px; }
+.explode-steps tr.selected td { background: var(--accent-soft, rgba(80, 140, 255, 0.12)); }
+.explode-steps .explode-step-actions { white-space: nowrap; }

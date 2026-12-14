@@ -87,6 +87,16 @@ export function geometrySelection(geometry, recipe, catalog) {
     objects.set(row.id, { id: row.id, type: row.provenance.element_type || 'Profile', label: row.label || objects.get(row.id)?.label, ...row.provenance,
       producer_method_instance_id: row.provenance.producer_method_instance_id });
   });
+  // Output items made by one instance of the project's own class (User Library/<project>/library/*.mt) hover as one thing:
+  // the iPhone's screen face is twelve coloured pieces but one screen. Items from Standard Library operations still hover alone.
+  const unitOf = new Map(), units = new Map();
+  generated.forEach(row => {
+    const chain = row.mt_call_chain || [], outer = chain[chain.length - 2];
+    if (row.provenance?.generated_index === undefined || !outer?.instance_path || !/^User Library\/[^/]+\/library\//.test(outer.source_path || '')) return;
+    unitOf.set(row.id, outer.instance_path);
+    units.set(outer.instance_path, [...(units.get(outer.instance_path) || []), row.id]);
+  });
+  const unitMembers = id => { const members = units.get(unitOf.get(id)); return members && members.length > 1 ? members : [id]; };
   return Object.fromEntries([...objects.values()].map((object) => {
     const instance = methods.get(object.producer_method_instance_id), method = definitions.get(instance?.method_id);
     const group = composites.get(object.id) || compositeMethods.get(instance?.composite_parent) || memberOwners.get(object.id);
@@ -101,6 +111,6 @@ export function geometrySelection(geometry, recipe, catalog) {
       parameterIds: dependencies(object.id), configurationDependencies:object.configuration_dependencies,
       parameterOrigin:object.parameter_origin,
       authoredAt:object.authored_at,sourcePoints:object.source_points,callChain:object.mt_call_chain,collectionPath:object.collection_path,
-      hoverInstanceId, hoverObjectIds: generated ? [object.id] : [...members(hoverInstanceId), ...[...objects.values()].filter(row => row.generated_index !== undefined && (row.id.startsWith(hoverInstanceId + '.') || row.producer_method_instance_id===instance?.id)).map(row => row.id)] }];
+      hoverInstanceId, hoverObjectIds: generated ? unitMembers(object.id) : [...members(hoverInstanceId), ...[...objects.values()].filter(row => row.generated_index !== undefined && (row.id.startsWith(hoverInstanceId + '.') || row.producer_method_instance_id===instance?.id)).map(row => row.id)] }];
   }));
 }

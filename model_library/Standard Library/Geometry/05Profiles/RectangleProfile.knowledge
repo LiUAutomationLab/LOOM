@@ -1,0 +1,7 @@
+knowledge Geometry.Profiles.RectangleProfile {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input width "the rectangle size in the plane's first direction";
+  input height "the rectangle size in the plane's second direction";
+  input anchorPoint "the point on the plane the rectangle is anchored at";
+  input plane "the plane the rectangle lies on";
+}

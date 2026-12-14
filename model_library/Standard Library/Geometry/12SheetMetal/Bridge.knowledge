@@ -1,0 +1,14 @@
+knowledge Geometry.SheetMetal.Bridge {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input at "the centre of the bridge strip on the base flange";
+  input length "the length of the strip";
+  input width "the width of the strip";
+  input height "how far the middle of the strip is raised";
+  input run "the length of the sloping ends";
+  input slit "the width of the slits along the long sides";
+  input rotation "turns the feature about the point";
+  aliases { "bridge lance"; "sheet bridge"; "raised strip"; }
+  works "slits a strip of the base flange along both long sides and raises its middle";
+  returns "changed";
+}

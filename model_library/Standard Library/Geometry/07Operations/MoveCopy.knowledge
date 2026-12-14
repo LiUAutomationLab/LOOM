@@ -1,0 +1,19 @@
+knowledge Geometry.Operations.MoveCopy {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that is moved or copied";
+  input dx "x of the shift applied after the turn";
+  input dy "y of the shift applied after the turn";
+  input dz "z of the shift applied after the turn";
+  input axis "the line the solid is turned about";
+  input angle "how far the solid is turned about the axis";
+  input copy "on keeps the original and the result holds both";
+  input count "number of copies, each moved again from the last";
+  input about "turn about a drawn line, or about the world X, Y or Z axis through pivot";
+  input pivot "the point the turn about a world axis passes through; the origin when empty";
+  input aboutSolid "the solid a pick gives the turn axis on";
+  input aboutAt "a pick on aboutSolid giving a round face or edge axis, or a flat face normal";
+  input matrix "the move as 12 numbers (3 rows of 4, metres) or 16; replaces turn and shift";
+  input solids "more bodies moved the same way; the result is one multi-body part";
+  notFor "a turn by an angle written as matrix numbers: use RotateSolid (an axis and an angle), or this class's own axis and angle; a hand-made matrix must be an exact rotation";
+  aliases { "move copy"; "move or copy"; "copy and move"; }
+}

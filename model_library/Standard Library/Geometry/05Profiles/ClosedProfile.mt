@@ -1,7 +1,7 @@
 MT ClosedProfile {
   descriptor { implementation Primitive; }
   naturalLanguage {
-    summary "Builds a closed profile from a variable-length ordered collection of connected boundary curves.";
+    summary "Builds a closed profile from a variable-length ordered collection of connected boundary curves."; useWhen "Use it to build a closed profile from a variable-length ordered collection of connected boundary curves.";
     concepts {
       Geometry.ClosedProfile;
     }

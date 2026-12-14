@@ -1,0 +1,10 @@
+knowledge Geometry.Pipes.RouteStations {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input route "the route the stations are measured along";
+  input start "the distance along the route of the first station";
+  input pitch "the distance between one station and the next";
+  input count "how many stations to make";
+  input angle "the angle round the route at which each point's direction points";
+  aliases { "route stations"; "points along route"; "pipe clip stations"; }
+  works "count points pitch apart along a route, each with a branch direction";
+}

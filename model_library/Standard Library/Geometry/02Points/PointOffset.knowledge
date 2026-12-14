@@ -1,0 +1,9 @@
+knowledge Geometry.Points.PointOffset {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input dx "x distance from the reference point";
+  input dy "y distance from the reference point";
+  input dz "z distance from the reference point";
+  input referencePoint "the point the new point is displaced from";
+  aliases { "offset point"; "point offset"; "relative point"; }
+  works "displaces an existing point by X, Y and Z distances";
+}

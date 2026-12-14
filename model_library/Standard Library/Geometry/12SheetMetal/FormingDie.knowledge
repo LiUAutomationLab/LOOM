@@ -1,0 +1,11 @@
+knowledge Geometry.SheetMetal.FormingDie {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input at "the point on the base flange where the die is pressed";
+  input die "which standard die is pressed, for example louvre, lance or bead";
+  input scale "multiplies every size of the die";
+  input rotation "turns the feature about the point";
+  aliases { "forming die"; "standard die"; "named die"; }
+  works "presses a named standard die into the base flange at the point";
+  returns "changed";
+}

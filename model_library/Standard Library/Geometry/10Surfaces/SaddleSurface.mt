@@ -1,11 +1,8 @@
 MT SaddleSurface {
   descriptor { usage Template; }
-  naturalLanguage { summary "Native four-corner saddle: the 00 and 11 corners rise above the 10 and 01 corners. Dimensions, elevation and the corner law are declared in MT."; }
+  naturalLanguage { summary "Native four-corner saddle: the 00 and 11 corners rise above the 10 and 01 corners. Dimensions, elevation and the corner law are declared in MT."; useWhen "Pick it to create a four-corner saddle surface where the 00 and 11 corners rise above the 10 and 01 corners."; }
   methodSignature {
-    input Length width source configuration.width;
-    input Length depth source configuration.depth;
-    input Length elevation source configuration.elevation;
-    input Length rise source configuration.rise;
+    values configuration;
     output Surface surface source algorithm.patch.surface;
   }
   configuration {

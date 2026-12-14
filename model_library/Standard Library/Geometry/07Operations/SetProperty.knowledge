@@ -1,0 +1,13 @@
+knowledge Geometry.Operations.SetProperty {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that gets the property";
+  input value "the text of the property, such as a part number or finish";
+  input when "false sets nothing and the solid passes through unchanged";
+  input skipEmpty "true leaves an empty value unset instead of writing it";
+  aliases { "set property"; "part number"; "custom property"; }
+  works "attaches a named text property; the solid is unchanged";
+  returns "changed";
+  effects "volume same, bodies same";
+  input name "the property name, such as Part number or Finish";
+  shows { kind material; why "sets what the body is made of or its rules, not its shape"; }
+}

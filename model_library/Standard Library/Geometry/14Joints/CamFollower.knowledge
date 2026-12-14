@@ -1,0 +1,22 @@
+knowledge Geometry.Joints.CamFollower {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the follower part, drawn touching the cam";
+  input cam "the cam part, as drawn at angle 0";
+  input profile "the closed outline of the cam";
+  input curves "curves that make up the cam outline";
+  input camAt "clicks on the cam part that pick its outline";
+  input camAxis "the line the cam turns about";
+  input camAngle "how far the cam has turned about camAxis";
+  input follower "the line the follower slides along, drawn from inside the cam outward through the touch point";
+  input followerAt "a click on the follower that takes its line from its own axis";
+  input followerType "knife touches with a point, roller with a wheel, flat with a face";
+  input followerRadius "roller wheel radius, or half the face width for a flat follower";
+  input flip "makes the follower come from the other end of its line";
+  input axisSolid "the solid you click to take camAxis from; the cam when not given";
+  input axisAt "clicks that give the axis: a round face, circular edge or straight edge";
+  aliases { "cam follower"; "cam"; "cam joint"; }
+  works "slides the follower along its line so it keeps touching the cam as the cam turns about its axis";
+  shows { section mate; why "couples the motion of two parts"; }
+  leaves "the follower slides along its line, driven by the cam angle";
+  frames "the cam axis and the follower line, as drawn";
+}

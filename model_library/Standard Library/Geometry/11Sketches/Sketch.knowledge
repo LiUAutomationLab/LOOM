@@ -1,0 +1,13 @@
+knowledge Geometry.Sketches.Sketch {
+  returns "new";
+  works "on its plane: u and v are the plane's own axes (XY: u=x, v=y; XZ: u=x, v=z)";
+  notFor "two items with one name (O, origin...): every item name once: the sketch's origin is already named origin";
+  notFor "a slot or lug drawn as lines and arcs: use ONE slot or ONE lug item";
+  input plane "the plane the sketch is drawn on (u, v are its first and second axis)";
+  input entities "the sketch, item by item";
+  input references "bodies whose edges the sketch may use";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input dimensions "lengths the statements refer to as #0, #1 ...; they can follow model parameters";
+  input angles "angles the statements refer to as @0, @1 ...; they can follow model parameters";
+  aliases { "outline"; "2D drawing"; "profile drawing"; "smooth outline with a spline"; "draw lines arcs and splines"; }
+}

@@ -1,0 +1,11 @@
+knowledge Geometry.Surfaces.RectangularPatch {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input depth "size of the patch along its second side";
+  input riseX "tilts the patch by this rise along X";
+  input riseY "tilts the patch by this rise along Y";
+  input twist "lifts the far corner of the patch";
+  input width "size of the patch along its first side";
+  aliases { "rectangular patch"; "corner patch"; "tilted patch"; }
+  works "a bilinear patch from four corners with rise and twist";
+  returns "new";
+}

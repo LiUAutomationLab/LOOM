@@ -1,0 +1,7 @@
+knowledge Collections.Math.SinusoidalFactorItem {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input item "the fractional item the sinusoidal factor is evaluated for";
+  input context "the shared variation strength used in the factor";
+  aliases { "sine factor per item"; }
+  works "evaluates SinusoidalFactor for one fraction item with the shared variation, for use inside a Map";
+}

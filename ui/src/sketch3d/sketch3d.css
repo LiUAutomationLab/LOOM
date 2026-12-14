@@ -1,0 +1,23 @@
+/* The 3D sketch editor's panel (Sketch3DEditor.jsx), at the top right of the 3D view under the view cube. */
+.sketch3d-panel { position: absolute; top: 172px; right: 12px; z-index: 5; width: 280px; display: flex; flex-direction: column; gap: 7px; padding: 8px 10px 10px; border: 1px solid var(--sc-border, #ccd6d9); border-radius: 10px; background: var(--sc-bar, #fff); color: var(--sc-text, #1d2a30); font-size: 12px; box-shadow: 0 4px 14px rgba(0, 0, 0, .22); }
+.sketch3d-head { display: flex; align-items: center; gap: 6px; }
+.sketch3d-head b { flex: 1; }
+.sketch3d-tools { display: flex; gap: 3px; flex-wrap: wrap; }
+.sketch3d-tools button, .sketch3d-axes button { padding: 3px 8px; border: 1px solid var(--sc-border, #ccd6d9); border-radius: 6px; background: transparent; color: var(--sc-dim, #5d6b70); font-size: 12px; cursor: pointer; }
+.sketch3d-tools button.on, .sketch3d-axes button.on { border-color: var(--sc-accent, #2f7f8f); background: color-mix(in srgb, var(--sc-accent, #2f7f8f) 16%, transparent); color: var(--sc-text, #1d2a30); }
+.sketch3d-axes { display: flex; gap: 3px; }
+.sketch3d-axes .axis-x.on { border-color: #dc2626; } .sketch3d-axes .axis-y.on { border-color: #16a34a; } .sketch3d-axes .axis-z.on { border-color: #2563eb; }
+.sketch3d-row { display: grid; grid-template-columns: 82px 1fr; align-items: center; gap: 6px; }
+.sketch3d-row > span { color: var(--sc-dim, #5d6b70); }
+.sketch3d-row select { height: 24px; font-size: 12px; border: 1px solid var(--sc-border, #ccd6d9); border-radius: 5px; background: transparent; color: inherit; }
+.sketch3d-hint, .sketch3d-snap, .sketch3d-count { margin: 0; line-height: 1.35; }
+.sketch3d-hint { color: var(--sc-text, #1d2a30); }
+.sketch3d-snap, .sketch3d-count { color: var(--sc-dim, #5d6b70); font-variant-numeric: tabular-nums; }
+.sketch3d-point { display: flex; align-items: center; gap: 5px; }
+.sketch3d-point label { display: flex; align-items: center; gap: 2px; }
+.sketch3d-point input { width: 56px; height: 22px; font-size: 12px; border: 1px solid var(--sc-border, #ccd6d9); border-radius: 4px; background: transparent; color: inherit; }
+.sketch3d-problems { margin: 0; padding-left: 16px; color: #b45309; }
+.sketch3d-actions { display: flex; gap: 6px; align-items: center; }
+.sketch3d-actions span { flex: 1; }
+.sketch3d-actions .button { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; font-size: 12px; }
+@media (max-width: 680px) { .sketch3d-panel { top: auto; bottom: 56px; left: 8px; right: 8px; width: auto; } }

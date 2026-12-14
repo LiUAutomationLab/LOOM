@@ -1,0 +1,8 @@
+knowledge Geometry.Curves.InterpolatedCurve {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input points "the ordered points the curve passes through exactly";
+  aliases { "interpolated curve"; "spline through points"; "interpolate points"; }
+  works "passes a B-spline exactly through every point in order";
+  notFor "noisy measured points: use FitCurve";
+  returns "new";
+}

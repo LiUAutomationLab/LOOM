@@ -1,0 +1,19 @@
+{
+  "skill": "turned-part",
+  "tasks": [
+    {
+      "id": "stepped-shaft",
+      "prompt": "A turned stepped shaft: 40 mm of 20 mm diameter, then 25 mm of 12 mm diameter, on one axis.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          15393.8,
+          0.5
+        ],
+        "tree_issues": 0
+      },
+      "why": "pi*10^2*40 + pi*6^2*25 = 12566.4 + 2827.4 = 15393.8 mm3"
+    }
+  ]
+}

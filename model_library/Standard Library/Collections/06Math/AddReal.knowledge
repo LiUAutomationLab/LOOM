@@ -1,0 +1,7 @@
+knowledge Collections.Math.AddReal {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input left "the first number to add";
+  input right "the second number to add";
+  aliases { "add numbers"; "sum of two numbers"; "plus"; }
+  works "adds two real numbers; no units";
+}

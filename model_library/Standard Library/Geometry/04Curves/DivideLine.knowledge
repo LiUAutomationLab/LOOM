@@ -1,0 +1,9 @@
+knowledge Geometry.Curves.DivideLine {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input baseline "the straight line to subdivide";
+  input divisions "the number of equal parameter segments the line is split into";
+  aliases { "divide line"; "split line equally"; }
+  works "subdivides a straight line into equal parameter pieces, both ends included";
+  notFor "a curved path: use DivideCurve";
+  returns "new";
+}

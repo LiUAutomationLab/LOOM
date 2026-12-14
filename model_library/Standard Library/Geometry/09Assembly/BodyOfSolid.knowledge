@@ -1,0 +1,9 @@
+knowledge Geometry.Assembly.BodyOfSolid {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the multi-body part to take one body from";
+  input index "which body to take, counted from 0";
+  input name "the component name given to the extracted body";
+  aliases { "body of solid"; "extract body"; "pick one body"; }
+  works "takes the body at an index (from 0) of a multi-body part as a component of its own";
+  returns "changed";
+}

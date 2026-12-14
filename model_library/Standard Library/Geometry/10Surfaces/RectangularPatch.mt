@@ -1,12 +1,8 @@
 MT RectangularPatch {
   descriptor { usage Template; }
-  naturalLanguage { summary "Four MT-authored corners define a reusable native bilinear patch. RiseX and riseY tilt it; twist lifts its far corner."; }
+  naturalLanguage { summary "Four MT-authored corners define a reusable native bilinear patch. RiseX and riseY tilt it; twist lifts its far corner."; useWhen "Use it to create a bilinear patch from four corners with specific width, depth, rise, and twist values."; }
   methodSignature {
-    input Length width source configuration.width;
-    input Length depth source configuration.depth;
-    input Length riseX source configuration.riseX;
-    input Length riseY source configuration.riseY;
-    input Length twist source configuration.twist;
+    values configuration;
     output Surface surface source algorithm.patch.surface;
   }
   configuration {
@@ -28,9 +24,9 @@ MT RectangularPatch {
     p10.x = inputs.width; p10.y = 0 m; p10.z = inputs.riseX;
     p01.x = 0 m; p01.y = inputs.depth; p01.z = inputs.riseY;
     p11.x = inputs.width; p11.y = inputs.depth; p11.z = inputs.riseX + inputs.riseY + inputs.twist;
-    patch.p00 = p00.point;
-    patch.p10 = p10.point;
-    patch.p01 = p01.point;
-    patch.p11 = p11.point;
+    patch.p00 = algorithm.p00.point;
+    patch.p10 = algorithm.p10.point;
+    patch.p01 = algorithm.p01.point;
+    patch.p11 = algorithm.p11.point;
   }
 }

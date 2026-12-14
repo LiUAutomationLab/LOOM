@@ -1,0 +1,14 @@
+knowledge Geometry.Operations.ChamferVertex {
+  source "written with the class by Claude, 2026-11-30; not reviewed by a person";
+  input solid "the solid whose corner is cut off";
+  input at "points at or near the corners to cut";
+  input distance "how far along each edge at the corner the cut starts";
+  input distance2 "the distance along the second edge (the one most along Y); 0 uses distance";
+  input distance3 "the distance along the third edge (the one most along Z); 0 uses distance";
+  aliases { "corner chamfer"; "vertex chamfer"; "cut off corner"; }
+  works "one flat cut across each picked corner, distance along each edge";
+  notFor "bevelling whole edges: use ChamferEdges";
+  returns "changed";
+  effects "volume down";
+  shows { kind modify; why "a finishing feature: it removes a little volume but is not a cut"; }
+}

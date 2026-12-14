@@ -1,0 +1,14 @@
+knowledge Geometry.Hardware.StandardPart {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input family "part kind: dowel pin or ball bearing";
+  input size "dowel diameter in mm, or bearing number such as 6000 or 6200";
+  input length "the part's standard length along the axis";
+  input axis "the line the part starts on and runs along";
+  input material "the material of the part, Steel by default";
+  input axisSolid "the solid you click to take the axis from, used together with axisAt";
+  input axisAt "clicks on axisSolid that give the axis: a hole rim, round face or straight edge";
+  aliases { "standard part"; "dowel pin"; "parallel pin"; }
+  works "a non-ISO-fastener library part along an axis line from its start";
+  input colour "display colour of the part; empty uses the default";
+  shows { section component; kind add; why "a standard part: it goes into an assembly as a component"; }
+}

@@ -1,0 +1,15 @@
+{
+ "default": {
+  "note": "Injection moulding rules of thumb for an unfilled thermoplastic: a wall of 1 to 4 mm, at least 1 degree of draft along the pull direction (+Z); a place thicker than 1.5 times the typical wall is a sink risk; a rib inside the part should be at most 0.6 times the wall it stands on.",
+  "wall_min": 1.0,
+  "wall_max": 4.0,
+  "draft_min": 1.0,
+  "junction_ratio": 1.5,
+  "rib_ratio": 0.6,
+  "pull": [
+   0,
+   0,
+   1
+  ]
+ }
+}

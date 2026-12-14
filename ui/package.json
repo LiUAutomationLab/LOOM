@@ -1,7 +1,7 @@
 {
-  "name": "loom-studio",
+  "name": "kg1-node-studio",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,14 +10,19 @@
     "verify-node-modeller": "node verify-node-modeller.mjs"
   },
   "dependencies": {
-    "@codemirror/commands": "^6.11.1",
-    "@codemirror/language": "^6.13.1",
-    "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.43.15",
-    "@lezer/highlight": "^1.2.5",
+    "@codemirror/autocomplete": "6.20.4",
+    "@codemirror/commands": "6.11.1",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/lint": "6.9.7",
+    "@codemirror/search": "6.7.2",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.43.15",
+    "@lezer/highlight": "1.2.5",
     "@xyflow/react": "12.8.6",
     "d3-force": "3.0.0",
+    "gifenc": "1.0.3",
     "lucide-react": "0.468.0",
+    "mermaid": "11.4.1",
     "react": "19.1.1",
     "react-dom": "19.1.1",
     "three": "^0.180.0"

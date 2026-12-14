@@ -1,0 +1,11 @@
+knowledge Geometry.Operations.FilletSetback {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose corner is rounded";
+  input at "a point picking the corner where three or more edges meet";
+  input radius "radius of the round on each edge";
+  input setback "how far the corner blend is set back along each edge; larger than the radius";
+  aliases { "setback fillet"; "corner setback"; "corner blend"; }
+  works "fillets edges meeting at a corner and sets the corner blend back along each";
+  returns "changed";
+  shows { kind modify; why "a finishing feature: it removes a little volume but is not a cut"; }
+}

@@ -1,0 +1,15 @@
+knowledge Geometry.SheetMetal.BaseFlange {
+  returns "new";
+  effects "volume positive, bodies one";
+  works "the profile thickened along its plane's normal into a flat sheet";
+  input profile "the closed outline of the flat sheet";
+  input plane "the plane the outline is on";
+  input thickness "the sheet thickness, along the plane normal";
+  input bendRadius "the inside bend radius every later bend uses";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input kFactor "where the neutral line lies, as a fraction of the thickness from the inside";
+  input rule "the name of a shop rule that gives thickness, bend radius and K-factor";
+  input bendMethod "how bend allowance is worked out: k-factor, allowance or deduction";
+  input bendValue "the allowance or deduction value, used for those bend methods";
+  aliases { "base flange"; "sheet metal plate"; "start sheet metal"; "base tab"; }
+}

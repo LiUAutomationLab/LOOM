@@ -1,0 +1,21 @@
+knowledge Geometry.Solids.Torus {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input axis "the axis line giving the torus direction when directionFrom is line or edge";
+  input axisAt "a click on axisSolid giving the axis from a straight edge or round face";
+  input axisSolid "the solid whose face or edge is clicked to give the axis";
+  input center "the centre point of the torus";
+  input directionFrom "where the axis direction comes from: nx ny nz, a plane normal, line or edge";
+  input majorRadius "radius of the ring, from the centre to the middle of the tube";
+  input minorRadius "radius of the tube; smaller than majorRadius";
+  input nx "x component of the axis direction";
+  input ny "y component of the axis direction";
+  input nz "z component of the axis direction";
+  input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
+  input plane "the plane whose normal is the axis when directionFrom is plane normal";
+  input reverse "turns the axis direction the other way";
+  input targets "the bodies the result is fused with, cut from or intersected with, picked in 3D";
+  needs "directionFrom=plane normal: plane";
+  needs "axisAt: axisSolid";
+  aliases { "torus"; "donut"; "o-ring"; "ring"; "tyre"; }
+  works "about the centre point and the directed axis, majorRadius for the ring and minorRadius for the tube";
+}

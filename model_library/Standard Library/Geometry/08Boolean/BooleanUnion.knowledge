@@ -1,0 +1,12 @@
+knowledge Geometry.Boolean.BooleanUnion {
+  returns "changed";
+  effects "volume up, bodies one";
+  notFor "bodies that only touch or have a gap: overlap them by at least 0.01 mm: move the tool, or make it a little longer";
+  input target "the first body";
+  input tool "the body joined to it; they must overlap, not only touch";
+  input tools "more bodies joined";
+  needs "always: tool | tools";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input bodies "whether the joined result is one solid or all bodies are kept";
+  aliases { "join"; "joined into one solid"; "merge bodies"; "combine"; "fuse"; "add one body to another"; }
+}

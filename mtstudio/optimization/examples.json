@@ -1,0 +1,167 @@
+[
+ {
+  "id": "coke-bottle-light",
+  "title": "Coke bottle: the lightest shape",
+  "model": "User Library/CokeBottle/CokeBottle.mt",
+  "study": {
+   "name": "Example: lightest bottle",
+   "variables": [
+    {
+     "name": "lowerBulgeRadius",
+     "low": 26.5,
+     "high": 30.0,
+     "baseline": 28.0,
+     "target": "geometry_lower_bulge_radius"
+    },
+    {
+     "name": "waistRadius",
+     "low": 20.5,
+     "high": 24.0,
+     "baseline": 21.8,
+     "target": "geometry_waist_radius"
+    },
+    {
+     "name": "upperBulgeRadius",
+     "low": 25.5,
+     "high": 28.5,
+     "baseline": 27.5,
+     "target": "geometry_upper_bulge_radius"
+    },
+    {
+     "name": "wall",
+     "low": 2.0,
+     "high": 3.5,
+     "baseline": 2.5,
+     "target": "geometry_wall"
+    }
+   ],
+   "objectives": [
+    {
+     "response": "mass_kg",
+     "goal": "min"
+    }
+   ],
+   "doe": {
+    "method": "latin_hypercube",
+    "samples": 12,
+    "seed": 1
+   },
+   "algorithm": {
+    "method": "nsga2",
+    "budget": 40,
+    "population": 12,
+    "seed": 1
+   }
+  }
+ },
+ {
+  "id": "table-light",
+  "title": "Table: least material for a table at least 740 mm tall",
+  "model": "User Library/Table/TableAssembly.mt",
+  "study": {
+   "name": "Example: least material, 740 mm tall",
+   "variables": [
+    {
+     "name": "topThickness",
+     "low": 0.02,
+     "high": 0.05,
+     "baseline": 0.04,
+     "target": "geometry_top_thickness"
+    },
+    {
+     "name": "legRadius",
+     "low": 0.02,
+     "high": 0.05,
+     "baseline": 0.04,
+     "target": "geometry_leg_radius"
+    },
+    {
+     "name": "legHeight",
+     "low": 0.65,
+     "high": 0.8,
+     "baseline": 0.72,
+     "target": "geometry_leg_height"
+    }
+   ],
+   "objectives": [
+    {
+     "response": "volume_m3",
+     "goal": "min"
+    }
+   ],
+   "constraints": [
+    {
+     "response": "size_z_m",
+     "op": ">=",
+     "value": 0.74
+    }
+   ],
+   "doe": {
+    "method": "latin_hypercube",
+    "samples": 12,
+    "seed": 1
+   },
+   "algorithm": {
+    "method": "nsga2",
+    "budget": 40,
+    "population": 12,
+    "seed": 1
+   }
+  }
+ },
+ {
+  "id": "sheet-bracket-flange",
+  "title": "Sheet bracket: least metal with a flange at least 45 mm high",
+  "model": "User Library/CadTools/SheetMetalBracketDemo.mt",
+  "study": {
+   "name": "Example: least metal, 45 mm flange",
+   "variables": [
+    {
+     "name": "thickness",
+     "low": 0.001,
+     "high": 0.004,
+     "baseline": 0.002,
+     "target": "geometry_thickness"
+    },
+    {
+     "name": "bendRadius",
+     "low": 0.001,
+     "high": 0.005,
+     "baseline": 0.002,
+     "target": "geometry_bend_radius"
+    },
+    {
+     "name": "flangeHeight",
+     "low": 0.03,
+     "high": 0.06,
+     "baseline": 0.04,
+     "target": "geometry_flange_height"
+    }
+   ],
+   "objectives": [
+    {
+     "response": "volume_m3",
+     "goal": "min"
+    }
+   ],
+   "constraints": [
+    {
+     "response": "size_z_m",
+     "op": ">=",
+     "value": 0.045
+    }
+   ],
+   "doe": {
+    "method": "latin_hypercube",
+    "samples": 12,
+    "seed": 1
+   },
+   "algorithm": {
+    "method": "nsga2",
+    "budget": 40,
+    "population": 12,
+    "seed": 1
+   }
+  }
+ }
+]

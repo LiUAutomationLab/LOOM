@@ -1,0 +1,10 @@
+knowledge Geometry.Operations.RestrictGeometry {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose geometry types are restricted";
+  input mode "bspline, revolution or elementary conversion, or degree to limit B-splines";
+  input maxDegree "highest B-spline degree allowed when mode is degree";
+  input maxSegments "most spans allowed when mode is degree";
+  aliases { "restrict geometry"; "convert to bspline"; "simplify geometry types"; }
+  works "converts the solid's geometry kinds for exchange; shape kept";
+  returns "changed";
+}

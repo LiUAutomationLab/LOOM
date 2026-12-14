@@ -1,9 +1,9 @@
 .venv/
-.DS_Store
 __pycache__/
 *.pyc
 .pytest_cache/
 .test-tmp/
+.mt-cache/
 node_modules/
 ui/dist/
 ui/mt-studio-manual-recipe*.png
@@ -19,3 +19,29 @@ output/
 !.env.example
 *.pem
 *.key
+
+# Privately imported EduPack data (licensed): never commit or ship
+model_library/materials_imported.json
+**/materials_imported.json
+
+# Indicative material prices (live estimates and your own quotes): kept on this machine
+model_library/materials_prices.json
+**/materials_prices.json
+/bug-reports/
+model_library/.imports/
+
+# Personal editor and agent setup (Claude Code, VS Code), including Claude agent worktrees
+.claude/
+.vscode/
+
+# Results held with a project (mtstudio/language/held_results.py)
+.mt-held/
+
+# classes installed by enabled plugins (studio_plugins): copies of plugins/<name>/classes, made at start
+model_library/Standard Library/Plugins/
+
+# macOS
+.DS_Store
+
+# Testing/practice-problems: the SOLIDWORKS practice-problem PDFs are tracked; their page renders (the bench makes them from the PDF) are not
+Testing/practice-problems/**/*_p*.png

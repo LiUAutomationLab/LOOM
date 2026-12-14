@@ -1,7 +1,53 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './model.js';
-import { projectSourcePayload } from './previewOutputs.js';
-const clone = value => structuredClone(value);
+import { built as previewBuilt } from './previewDifference.js';
+import { projectSourcePayload, expectEditReply } from './previewOutputs.js';
+import { revertSteps } from './editHistory.js';
+import { buildUptoFor } from './editRollback.js';   // Round 3 PF-031: a panel's preview built up to the edited feature
+// History copies. The meshes' big number lists (vertices, triangles and the like) are shared with the reply they came from: nothing changes
+// them in place, and copying them took 0.4 s at every edit of the Bicycle (P8, docs/benchmarks/FRAME_TIMES_2026-11-21.md). Everything else is still
+// a deep copy, in the same key order (the signatures below compare text).
+const copyValue = value => value !== null && typeof value === 'object' ? structuredClone(value) : value;
+const cloneRow = row => {
+  if (!row || typeof row !== 'object' || Array.isArray(row)) return copyValue(row);
+  const out = {};
+  for (const [key, value] of Object.entries(row)) out[key] = Array.isArray(value) ? value : copyValue(value);
+  return out;
+};
+// The wireframe holds the bulk of a reply (on the Bicycle: 21 MB of meshes and a 31 MB program trace): its meshes are copied row by row as
+// above and its other lists (the program trace, points, edges, curves) are shared whole.
+const cloneWireframe = wireframe => {
+  if (!wireframe || typeof wireframe !== 'object' || Array.isArray(wireframe)) return copyValue(wireframe);
+  const out = {};
+  for (const [key, value] of Object.entries(wireframe)) out[key] = key === 'meshes' && Array.isArray(value) ? value.map(cloneRow) : Array.isArray(value) ? value : copyValue(value);
+  return out;
+};
+const cloneGeometry = geometry => {
+  const out = {};
+  for (const [key, value] of Object.entries(geometry)) out[key] = key === 'meshes' && Array.isArray(value) ? value.map(cloneRow) : key === 'wireframe' ? cloneWireframe(value) : copyValue(value);
+  return out;
+};
+const isGeometry = value => Boolean(value && typeof value === 'object' && (Array.isArray(value.meshes) || (value.wireframe && typeof value.wireframe === 'object')));
+const clone = value => {
+  if (isGeometry(value)) return cloneGeometry(value);
+  if (isGeometry(value?.geometry)) {
+    const out = {};
+    for (const [key, item] of Object.entries(value)) out[key] = key === 'geometry' ? cloneGeometry(item) : copyValue(item);
+    return out;
+  }
+  return structuredClone(value);
+};
+// The whole model as text, to tell whether it changed. The geometry's text is kept per geometry object (a reply's geometry is not changed
+// after it arrives), so the model on screen is not turned into tens of MB of text twice per edit: once for the edit's reply and again when the
+// same geometry comes back as the view's prop (P8).
+const geometryTexts = new WeakMap();
+const signatureOf = model => {
+  const { geometry, ...rest } = model;
+  const keep = geometry !== null && typeof geometry === 'object';
+  let text = keep ? geometryTexts.get(geometry) : undefined;
+  if (text === undefined) { text = JSON.stringify(geometry) ?? ''; if (keep) geometryTexts.set(geometry, text); }
+  return `${text}\n${JSON.stringify(rest)}`;
+};
 function snapshot(geometry, recipe, positions) {
   const values = new Map((geometry?.parameters || []).map(row => [row.id, row.default_value]));
   return {
@@ -25,6 +71,7 @@ export default function useModelEditing({
   recipe,
   librarySourcePath = '',
   enabled = true,
+  keysEnabled = true,
   libraryDocument,
   onSourceWorkspace,
   layoutPositions
@@ -41,6 +88,8 @@ export default function useModelEditing({
     request = useRef(0),
     accepted = useRef(''),
     dirty = useRef(false);
+  const editGroup = useRef(null), editFinal = useRef(false);
+  const immediate = useRef(false);   // a finished command (OK, Finish sketch) builds at once; typing waits for a pause
   const history = useRef([]),
     cursor = useRef(-1),
     observed = useRef(''),
@@ -53,14 +102,26 @@ export default function useModelEditing({
     library_source_path: librarySourcePath,
     libraryDocument
   };
-  const signature = geometry && recipe ? JSON.stringify(snapshot(geometry, recipe, layoutPositions)) : '';
-  const record = useCallback((model, text) => {
+  // the whole model as text (every mesh included): only when it changed, not on every render as before
+  const signature = useMemo(() => geometry && recipe ? signatureOf(snapshot(geometry, recipe, layoutPositions)) : '', [geometry, recipe, layoutPositions]);
+  // `own`: the step is the edit that set the group (its build came back), so it takes the group and the OK mark. A step recorded for a model
+  // seen from outside (the observation below) must not take them: it did, when the view changed while an OK was being built, and the OK's
+  // own step then came without its mark, so a panel's revert could undo it (hand build item 48)
+  const record = useCallback((model, text, own = true) => {
     const entry = {
       ...clone(model),
       source: text,
-      hasSourceEdits: compiled.current
+      hasSourceEdits: compiled.current,
+      group: own ? editGroup.current : null,
+      final: own ? editFinal.current : false     // a panel's OK: its preview group is closed, no later revert of that group touches it (editHistory.js)
     };
-    history.current = [...history.current.slice(0, cursor.current + 1), entry].slice(-80);
+    if (own) {
+      editGroup.current = null;   // only the edit that set it; the drag's next send sets it again
+      editFinal.current = false;
+    }
+    // the edits of one gesture (a number dragged in the Code view) are one undo step: a later one replaces the earlier
+    if (entry.group && history.current[cursor.current]?.group === entry.group) history.current = [...history.current.slice(0, cursor.current), entry];
+    else history.current = [...history.current.slice(0, cursor.current + 1), entry].slice(-80);
     cursor.current = history.current.length - 1;
     setHistoryVersion(value => value + 1);
   }, []);
@@ -84,7 +145,7 @@ export default function useModelEditing({
     if (!signature || !enabled) return;
     if (observed.current !== signature) {
       observed.current = signature;
-      record(snapshot(geometry, recipe, layoutPositions), '');
+      record(snapshot(geometry, recipe, layoutPositions), '', false);
     }
     if (!accepted.current && !dirty.current) {
       accepted.current = libraryDocument.source;
@@ -108,7 +169,7 @@ export default function useModelEditing({
       setError('');
       if (history.current[cursor.current]) history.current[cursor.current].source = result.source;
       const next = snapshot(result.geometry, result.recipe, result.layout_positions);
-      observed.current = JSON.stringify(next);
+      observed.current = signatureOf(next);
       skipGeneration.current = observed.current;
       if (history.current[cursor.current]) Object.assign(history.current[cursor.current], clone(next));
       setPending(false);
@@ -124,7 +185,10 @@ export default function useModelEditing({
       if (request.current === token) request.current++;
     };
   }, [scopeKey, signature, architecture, enabled, record, Boolean(libraryDocument)]);
-  const editSource = useCallback(text => {
+  const editSource = useCallback((text, options) => {
+    editGroup.current = options?.group || null;   // edits sharing a group become one undo step
+    editFinal.current = Boolean(options?.group && options?.final);
+    immediate.current = Boolean(options?.immediate);
     request.current++;
     dirty.current = true;
     setSource(text);
@@ -138,7 +202,7 @@ export default function useModelEditing({
     accepted.current = result.source;
     compiled.current = false;
     const next = snapshot(result.geometry, result.recipe, result.layout_positions);
-    observed.current = JSON.stringify(next);
+    observed.current = signatureOf(next);
     skipGeneration.current = observed.current;
     if (history.current[cursor.current]) {
       Object.assign(history.current[cursor.current], clone(next), { source: result.source, hasSourceEdits: false });
@@ -157,7 +221,7 @@ export default function useModelEditing({
     accepted.current = result.source;
     compiled.current = true;
     const next = snapshot(result.geometry,result.recipe,result.layout_positions);
-    observed.current = JSON.stringify(next);
+    observed.current = signatureOf(next);
     skipGeneration.current = observed.current;
     record(next,result.source);
     setSource(result.source);
@@ -170,33 +234,41 @@ export default function useModelEditing({
     if (!dirty.current || !enabled || !draftVersion) return;
     const text = source,
       token = ++request.current;
-    const timer = window.setTimeout(() => api('/api/library/edit', {
-      method: 'POST',
-      body: JSON.stringify({
-        source_path: librarySourcePath,
-        source: text
-      })
-    }).then(result => {
-      if (request.current !== token) return;
-      const next = snapshot(result.geometry, result.recipe, result.layout_positions),
-        nextSignature = JSON.stringify(next);
-      observed.current = nextSignature;
-      skipGeneration.current = nextSignature;
-      compiled.current = true;
-      record(next, text);
-      accepted.current = text;
-      dirty.current = false;
-      setLocations(result.source_map || {});
-      setError('');
-      setHasSourceEdits(true);
-      setPending(false);
-      current.current.onSourceWorkspace?.(result);
-      setModelEpoch(value => value + 1);
-    }).catch(failure => {
-      if (request.current === token) setError(failure.message);
-    }).finally(() => {
-      if (request.current === token) setPending(false);
-    }), 450);
+    const timer = window.setTimeout(() => {
+      const upto = buildUptoFor(librarySourcePath, { group: editGroup.current, final: editFinal.current });   // Round 3 PF-031: a panel's preview while a feature is edited
+      const given = api('/api/library/edit', {
+        method: 'POST',
+        body: JSON.stringify({
+          source_path: librarySourcePath,
+          source: text,
+          ...(upto ? { build_upto: upto } : {})
+        })
+      }).then(result => {
+        if (request.current !== token) return false;     // a newer change replaced it: the view is not given this reply
+        const next = snapshot(result.geometry, result.recipe, result.layout_positions),
+          nextSignature = signatureOf(next);
+        observed.current = nextSignature;
+        skipGeneration.current = nextSignature;
+        compiled.current = true;
+        record(next, text);
+        previewBuilt(text);     // a panel's preview: ask for its exact removed and added material (F-c)
+        accepted.current = text;
+        dirty.current = false;
+        setLocations(result.source_map || {});
+        setError('');
+        setHasSourceEdits(true);
+        setPending(false);
+        current.current.onSourceWorkspace?.(result);
+        setModelEpoch(value => value + 1);
+        return Boolean(current.current.onSourceWorkspace);
+      });
+      expectEditReply(librarySourcePath, text, given);     // the 3D view takes its model from this reply and does not ask /evaluate for the same text
+      given.catch(failure => {
+        if (request.current === token) setError(failure.message);
+      }).finally(() => {
+        if (request.current === token) setPending(false);
+      });
+    }, immediate.current ? 0 : 450);
     return () => {
       window.clearTimeout(timer);
       if (request.current === token) request.current++;
@@ -217,7 +289,7 @@ export default function useModelEditing({
     const restoreToken=++request.current;
     cursor.current = index;
     const next = snapshot(clone(entry.geometry), clone(entry.recipe), entry.node_positions);
-    observed.current = JSON.stringify(next);
+    observed.current = signatureOf(next);
     skipGeneration.current = entry.source ? observed.current : '';
     compiled.current = entry.hasSourceEdits;
     accepted.current = entry.source;
@@ -225,7 +297,7 @@ export default function useModelEditing({
     setError('');
     setPending(Boolean(entry.source));
     setHasSourceEdits(entry.hasSourceEdits);
-    current.current.onSourceWorkspace?.({
+    if (entry.geometry && entry.recipe) current.current.onSourceWorkspace?.({
       ...current.current.libraryDocument,
       geometry: next.geometry,
       recipe: next.recipe,
@@ -234,27 +306,41 @@ export default function useModelEditing({
     });
     setModelEpoch(value => value + 1);
     setHistoryVersion(value => value + 1);
-    if (entry.source) api('/api/library/edit', {
+    if (!entry.source) return;
+    const given = api('/api/library/edit', {
       method: 'POST',
       body: JSON.stringify({
         source_path: current.current.library_source_path,
         source: entry.source
       })
     }).then(result => {
-      if (request.current===restoreToken && observed.current === JSON.stringify(next)) {
+      if (request.current===restoreToken && observed.current === signatureOf(next)) {
         // Re-evaluation can refresh derived geometry after a shared MT/backend
         // change. Rebase this history entry instead of recording a new user edit
         // that would discard the redo branch or loop on stale preview metadata.
+        if (entry.node_positions) result.layout_positions = entry.node_positions;
         const refreshed=snapshot(result.geometry,result.recipe,result.layout_positions);
-        observed.current=JSON.stringify(refreshed);
+        observed.current=signatureOf(refreshed);
         skipGeneration.current=observed.current;
         Object.assign(entry,clone(refreshed));
         setLocations(result.source_map || {});
         current.current.onSourceWorkspace?.(result);
+        return Boolean(current.current.onSourceWorkspace);
       }
-    }).catch(failure => {if(request.current===restoreToken)setError(failure.message);})
+      return false;
+    });
+    expectEditReply(current.current.library_source_path, entry.source, given);
+    given.catch(failure => {if(request.current===restoreToken)setError(failure.message);})
       .finally(()=>{if(request.current===restoreToken)setPending(false);});
   }, []);
+  // A panel taking back its own live preview: only that preview, never a confirmed edit or someone else's (editHistory.js, item 36)
+  const revertGroup = useCallback(group => {
+    const top = history.current[cursor.current];
+    for (const step of revertSteps({ pending: dirty.current ? { group: editGroup.current, final: editFinal.current } : null, top: top ? { group: top.group, final: top.final } : null }, group)) {
+      restore(-1);
+      if (step === 'cancel') { editGroup.current = null; editFinal.current = false; }
+    }
+  }, [restore]);
   const undo = useCallback(() => restore(-1), [restore]),
     redo = useCallback(() => restore(1), [restore]);
   useEffect(() => {
@@ -270,10 +356,23 @@ export default function useModelEditing({
         redo();
       }
     };
-    if (enabled && signature) window.addEventListener('keydown', handler);
+    if (enabled && signature && keysEnabled) window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [enabled, signature, undo, redo]);
+  }, [enabled, keysEnabled, signature, undo, redo]);
   return {
+    checkpoint() {
+      const entries = history.current.map(({source, group, final, hasSourceEdits, node_positions, ...rest}) =>
+        source ? { source, group, final, hasSourceEdits, node_positions } : { source, group, final, hasSourceEdits, node_positions, ...rest });
+      return { entries, cursor: cursor.current };
+    },
+    restoreCheckpoint(state, text) {
+      history.current = state.entries.slice();
+      cursor.current = state.cursor;
+      const acceptedText = history.current[cursor.current]?.source;
+      dirty.current = false;
+      if (acceptedText) restore(0);
+      if (acceptedText !== text) editSource(text, { immediate: true });
+    },
     source,
     locations,
     error,
@@ -283,6 +382,7 @@ export default function useModelEditing({
     acceptDraft,
     undo,
     redo,
+    revertGroup,
     modelEpoch,
     hasSourceEdits,
     sourceBacked: Boolean(libraryDocument),

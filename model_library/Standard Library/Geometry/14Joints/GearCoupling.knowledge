@@ -1,0 +1,21 @@
+knowledge Geometry.Joints.GearCoupling {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the follower gear, which turns about its axis when the driver turns";
+  input axis "the line the follower gear turns about";
+  input driverAngle "the driver's angle; bind it to the driver joint's parameter";
+  input ratio "driver teeth over follower teeth, so 20 driving 40 is 0.5";
+  input kind "external turns it the other way; internal or belt the same way";
+  input phase "a fixed turn added to mesh the teeth";
+  input driverRadius "pitch circle radius of the driver gear; 0 for none";
+  input followerRadius "pitch circle radius of the follower gear; 0 for none";
+  input reverse "turns the follower the other way";
+  input axisSolid "the solid you click to take the axis from; the follower when not given";
+  input axisAt "clicks that give the axis: a round face, circular edge or straight edge";
+  aliases { "gear coupling"; "gear mate"; "gear ratio"; "belt coupling"; }
+  works "turns the follower about its axis by ratio times the driver angle";
+  returns "changed";
+  effects "volume same, bodies same";
+  shows { section mate; why "couples the motion of two parts"; }
+  leaves "the follower gear turns with the driver, by the ratio";
+  frames "the follower axis line, as drawn";
+}

@@ -1,0 +1,9 @@
+knowledge Geometry.SheetMetal.NormalCut {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input profile "the closed profile cut through the whole sheet";
+  input plane "the plane the profile is drawn on; the cut runs along its normal";
+  aliases { "normal cut"; "sheet cut"; "cut through sheet"; }
+  works "cuts the profile through the whole sheet along the plane normal, both ways";
+  returns "changed";
+}

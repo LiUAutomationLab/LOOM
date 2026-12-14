@@ -1,0 +1,10 @@
+knowledge Geometry.Operations.AssignMaterialItem {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input item "the solid in the list that gets the material";
+  input material "name of the engineering material given to the solid";
+  aliases { "material for each"; "material on a list"; }
+  works "gives one solid of a list the class's own material, for use in a map";
+  notFor "a single solid: use AssignMaterial";
+  returns "changed";
+  effects "volume same, bodies same";
+}

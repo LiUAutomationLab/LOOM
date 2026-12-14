@@ -1,0 +1,9 @@
+knowledge Geometry.Import.ImportDocument {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input bodies "all keeps every part as one multi-body part; one needs exactly one solid";
+  input path "the .xbf native document inside the model library";
+  input unit "unit of the numbers in the file";
+  aliases { "import xbf"; "native document"; "xcaf document"; }
+  works "reads the parts of a .xbf document inside the model library";
+  notFor "a STEP file: use ImportStep";
+}

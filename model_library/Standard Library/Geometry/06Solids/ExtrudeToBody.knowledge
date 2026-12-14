@@ -1,0 +1,13 @@
+knowledge Geometry.Solids.ExtrudeToBody {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
+  input plane "the plane the profile lies on";
+  input profile "the closed profile that is extruded";
+  input reverse "true extrudes the other way along the normal";
+  input solid "the body the extrusion stops on, at the first face it reaches";
+  input targets "the bodies the result is fused with, cut from or intersected with, picked in 3D";
+  input offset "how far past the body's faces the extrusion ends; negative stops short";
+  aliases { "up to body"; "extrude to body"; "extrude until body"; }
+  works "along the profile plane normal until the first face of the given body it reaches";
+  returns "new";
+}

@@ -3,9 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="LOOM — Language for Object-Oriented Modelling. Author and explore Modelling Templates (.mt)." />
-    <link rel="icon" type="image/svg+xml" href="/loom-icon.svg" />
-    <title>LOOM</title>
+    <script>
+      // Random logo reading per load (A pull request, B triangle, C merge up); keep in step with ui/src/Logo.jsx.
+      (function () {
+        var M = {
+          A: '<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M6 7.5V16.5"/><path d="M18 16.5V9.5Q18 6 14.5 6H11"/><path d="M13.2 3.6L10.8 6L13.2 8.4"/>',
+          B: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="14" cy="12" r="2.5"/><path d="M6 8.5V15.5M8 7.6L12 10.4M8 16.4L12 13.6"/><path d="M16.5 12H21.5"/><path d="M19.4 9.8L21.6 12L19.4 14.2"/>',
+          C: '<circle cx="12" cy="4.5" r="2.5"/><circle cx="5" cy="19.5" r="2.5"/><circle cx="19" cy="19.5" r="2.5"/><path d="M5 17C5 13 12 16 12 12"/><path d="M19 17C19 13 12 16 12 12"/><path d="M12 7V14"/><path d="M9.8 9.6L12 7.4L14.2 9.6"/>'
+        };
+        var k = ['A', 'B', 'C'][Math.floor(Math.random() * 3)];
+        window.__mtLogo = k;
+        var svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='5.5' fill='#123d27'/><g transform='translate(2.4 2.4) scale(.8)' fill='none' stroke='#3ddc84' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>" + M[k] + "</g></svg>";
+        var l = document.createElement('link'); l.rel = 'icon'; l.type = 'image/svg+xml';
+        l.href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+        document.head.appendChild(l);
+      })();
+    </script>
+    <title>MT Studio</title>
+    <!-- the UI font starts downloading with the page instead of after the stylesheet is parsed -->
+    <link rel="preload" href="/src/fonts/IBMPlexSans-Variable-core.woff" as="font" type="font/woff" crossorigin />
   </head>
   <body>
     <div id="root"></div>

@@ -1,0 +1,13 @@
+knowledge Geometry.Solids.SubDFromOutline {
+  source "written with the class by Claude, 2026-11-30; not reviewed by a person";
+  input points "the outline's corners in order, on one plane, the first not repeated at the end";
+  input nx "X of the outline plane's normal (the direction the thickness runs)";
+  input ny "Y of the outline plane's normal";
+  input nz "Z of the outline plane's normal";
+  input thickness "how thick the body is, centred on the outline's plane";
+  input layers "rows of cage through the thickness (more lets the sides bulge more evenly)";
+  input levels "how many times the cage is subdivided before it becomes B-spline patches (2 is smooth for most shapes)";
+  input sharpRim "keep the two outline rims sharp instead of rounded";
+  works "the outline is split into triangles by ear clipping, each triangle into three quads, the side band into layers rows sharing the caps' edge midpoints; the closed quad cage is smoothed by Catmull-Clark (geometry_subd.subd_shape)";
+  aliases { "SubD from sketch"; "form from outline"; "inflate an outline"; "carve from a side view"; "organic body from a profile"; "sculpt from a silhouette"; }
+}

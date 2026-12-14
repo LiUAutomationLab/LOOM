@@ -2,10 +2,9 @@ MT PrismaticSkeleton {
   descriptor {
     version "0.13"; usage Template;
   }
-  naturalLanguage { summary "Reusable ring-and-uprights skeleton. Closed lower/upper rings and corresponding vertical edges are interleaved per corner."; }
+  naturalLanguage { summary "The axis lines of a prism-shaped frame: the base ring through its corners, the same ring at a height, and the uprights between them. Reusable for frames and towers."; useWhen "Use it to generate the axis lines of a prism-shaped frame from base corners and a height."; }
   methodSignature {
-    input List<Point> baseCorners source configuration.baseCorners;
-    input Length height source configuration.height;
+    values configuration;
     output List<Line> lines source algorithm.ordered.results;
     output List<Point> topCorners source algorithm.upper.points;
   }
@@ -21,17 +20,17 @@ MT PrismaticSkeleton {
     module Geometry.Curves.PolylineSegments top;
     module Geometry.Curves.ConnectPointPairs vertical;
 
-    ordered.first = bottom.lines;
-    ordered.second = top.lines;
-    ordered.third = vertical.lines;
+    ordered.first = algorithm.bottom.lines;
+    ordered.second = algorithm.top.lines;
+    ordered.third = algorithm.vertical.lines;
     upper.points = inputs.baseCorners;
     upper.dz = inputs.height;
     bottom.points = inputs.baseCorners;
     bottom.closed = true;
-    top.points = upper.points;
+    top.points = algorithm.upper.points;
     top.closed = true;
     vertical.startPoints = inputs.baseCorners;
-    vertical.endPoints = upper.points;
+    vertical.endPoints = algorithm.upper.points;
   }
 
 }

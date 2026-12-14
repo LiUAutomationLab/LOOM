@@ -1,10 +1,8 @@
 MT SupportColumns {
   descriptor { usage Template; }
-  naturalLanguage { summary "MT-authored vertical support axes and native flat-capped circular column solids ending at a common ground elevation. No structural capacity or fused connection is claimed."; }
+  naturalLanguage { summary "MT-authored vertical support axes and native flat-capped circular column solids ending at a common ground elevation. No structural capacity or fused connection is claimed."; useWhen "Use it to create vertical cylindrical columns from a list of points, all ending at a common ground elevation."; }
   methodSignature {
-    input List<Point> nodes source configuration.nodes;
-    input Length groundZ source configuration.groundZ;
-    input Length radius source configuration.radius;
+    values configuration;
     output List<Line> axes source algorithm.axes.lines;
     output List<Solid> solids source algorithm.members.solids;
   }

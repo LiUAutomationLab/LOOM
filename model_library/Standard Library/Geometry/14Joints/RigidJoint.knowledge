@@ -1,0 +1,28 @@
+knowledge Geometry.Joints.RigidJoint {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part that is moved by the joint";
+  input solids "all bodies of a multi-body part, moved together instead of solid";
+  input fromPoint "a point on the part giving its frame origin, in its own coordinates";
+  input fromNx "x of the part frame's axis direction";
+  input fromNy "y of the part frame's axis direction";
+  input fromNz "z of the part frame's axis direction";
+  input toPoint "a point on the parent where the part's frame is placed";
+  input toNx "x of the parent frame's axis direction";
+  input toNy "y of the parent frame's axis direction";
+  input toNz "z of the parent frame's axis direction";
+  input parent "the solid the part is jointed to";
+  input fromEntity "what fromPoint was picked on: point, face or edge, which snaps the part frame onto it";
+  input toEntity "what toPoint was picked on: point, face or edge, which snaps the parent frame onto it";
+  input relation "coincident puts origin on origin; others only turn or only place the part";
+  input flip "turns the parent axis round, for faces put against each other";
+  input axisEnds "picks that choose the way round when both picks are round, instead of flip";
+  input angle "a fixed roll about the shared axis";
+  input offset "how far the part is moved along the shared axis from where the frames meet: its seating depth";
+  aliases { "rigid joint"; "fixed joint"; "lock parts"; }
+  works "puts the part frame on the parent frame with no motion left";
+  effects "volume same, bodies same";
+  leaves "none: the part is fixed to the parent";
+  frames "point frames: fromPoint (+ axis) on the part in its own coordinates onto toPoint (+ axis) on the parent; best when toPoint is a frame the parent gives (a Point output such as glass.lip); or picks: fromEntity / toEntity face or edge snap onto what was picked";
+  notFor "picking a round hole or shaft at the seam line every cylinder has (angle 0): a straight edge is snapped, not the circle; pick the rim a quarter turn away, or use a named frame (JointOrigin)";
+  notFor "a part that moves in use (a hinge, a drawer): use RevoluteJoint, SliderJoint or CylindricalJoint, with stops";
+}

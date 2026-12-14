@@ -1,0 +1,23 @@
+knowledge Geometry.Joints.AsBuiltJoint {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part that stays where it is drawn and gains the joint's motion";
+  input parent "the solid the part is jointed to";
+  input angle "the joint's current turn about the shared axis";
+  input angleMin "lower stop of the angle; a value outside is an error";
+  input angleMax "upper stop of the angle; a value outside is an error";
+  input offset "the joint's current slide along the shared axis";
+  input offsetMin "lower stop of the offset";
+  input offsetMax "upper stop of the offset";
+  input parentRest "the parent in its rest pose, used with parent";
+  input axis "the line the part turns about or slides along";
+  input kind "joint kind: revolute, slider, rigid or cylindrical";
+  input axisSolid "the solid you click to take the axis from; the part itself when not given";
+  input axisAt "clicks that give the axis: a round face, circular edge or straight edge";
+  aliases { "as-built joint"; "joint in place"; "as built"; }
+  works "gives a part already in place a revolute, slider, cylindrical or rigid motion about or along an axis line";
+  returns "changed";
+  effects "volume same, bodies same";
+  leaves "by kind: rigid none; revolute a turn about the axis line; slider a slide along it; cylindrical both";
+  frames "in place: the part stays where it is drawn, the axis is a line or a picked round face or edge";
+  notFor "a part drawn somewhere else: mate it with a joint instead";
+}

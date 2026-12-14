@@ -1,0 +1,11 @@
+knowledge Geometry.SheetMetal.TabAndSlot {
+  source "written with the class by Claude, 2026-11-30; not reviewed by a person";
+  input tabPart "the part whose end face rests on the other; it gets the tabs";
+  input slotPart "the part it rests on; it gets the slots";
+  input count "how many tabs, spaced evenly along the joint";
+  input width "the width of each tab along the joint";
+  input length "how far the tabs reach (0: through the slot part)";
+  input clearance "the gap round each tab in its slot";
+  aliases { "tab and slot"; "self-locating tabs"; "slotted joint"; }
+  works "tabs on the end face of tabPart pass through matching slots cut in slotPart";
+}

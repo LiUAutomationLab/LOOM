@@ -1,0 +1,18 @@
+knowledge Geometry.Surfaces.InsertPointCloud {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input colourBy "colouring of the points: from the file, one colour, or by height";
+  input filter "outliers drops stray points far from the cloud's usual spacing";
+  input heightMax "height at which the height colouring reaches highColour";
+  input heightMin "height at which the height colouring starts at pointColour";
+  input highColour "colour of the highest points when colouring by height";
+  input maxPoints "fit through at most this many points, taken evenly; 0 means all";
+  input origin "file keeps position; centre moves the box middle to the origin, base its bottom middle";
+  input path "the point cloud file inside the model library";
+  input pointColour "colour of the points, or of the lowest when colouring by height";
+  input pointSize "size the points are drawn at";
+  input tolerance "how closely the fitted surface follows the points";
+  input unit "what the numbers in the file are";
+  aliases { "point cloud"; "insert point cloud"; "scan points"; }
+  works "reads coordinates from a text or ply file in the model library and shows them as points";
+  returns "new";
+}

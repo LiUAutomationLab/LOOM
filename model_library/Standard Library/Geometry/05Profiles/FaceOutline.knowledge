@@ -1,0 +1,7 @@
+knowledge Geometry.Profiles.FaceOutline {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that owns the face";
+  input at "a point picked on the flat face whose outline is taken";
+  aliases { "face outline"; "project face edges"; "convert entities"; "use face boundary"; }
+  works "copies the outline of a picked flat face, holes included, as a closed profile on its plane";
+}

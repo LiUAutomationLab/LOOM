@@ -1,0 +1,6 @@
+knowledge Collections.Inputs.RatioInput {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input value "the configurable ratio passed to the composition";
+  aliases { "ratio parameter"; "fraction input"; "percentage input"; }
+  works "passes one dimensionless ratio through unchanged as a named input of a composition";
+}

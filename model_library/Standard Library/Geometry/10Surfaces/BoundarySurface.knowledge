@@ -1,0 +1,14 @@
+knowledge Geometry.Surfaces.BoundarySurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input adjacent "neighbouring surfaces the boundary curves run along, for tangent or curvature continuity";
+  input continuities "continuity of each boundary curve, in the order of curves";
+  input continuity "continuity where a curve meets an adjacent surface: C0, G1 to G4";
+  input crown "height the middle of the patch is raised along its normal (filling only)";
+  input curves "boundary curves meeting end to end";
+  input join "surfaces the finished patch is sewn to, giving one surface";
+  input method "filling takes any number of curves; coons takes two to four";
+  input through "extra points the surface is pulled through (filling method)";
+  aliases { "boundary surface"; "boundary patch"; "surface from curves"; }
+  works "spans boundary curves that meet end to end";
+  returns "new";
+}

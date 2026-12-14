@@ -1,0 +1,358 @@
+"""Tools for changing a model: open a draft, apply the Studio's own commands to it, check it, and produce a proposal.
+
+All of these are `propose` tools: they change only the run's draft in memory. A person decides what reaches a file. They call the
+same commands the buttons call (`studio_commands`), so what an agent can do is exactly what the app can do, no more and no less,
+and the compiler vets every step.
+
+Also here: **the language writes the tool surface.** `class_schemas` turns library classes into typed function schemas straight
+from their declarations (inputs, types, units, defaults, ranges), and `workspace_classes` lists the classes behind a workspace's
+buttons. Offering a model the classes of one workspace is offering it that workspace; when a class is added to the library or to a
+workspace, the schema appears with it, written by no one.
+"""
+from __future__ import annotations
+
+import re
+
+from mtstudio.harness import brief as briefs
+from mtstudio.harness import builtin, evaluators, mt_tools, mtlib, ribbon, verification  # noqa: F401  (mt_tools provides the library facility, builtin the evaluators a brief names)
+from mtstudio.harness.draft import Draft, editing_commands
+from mtstudio.harness.drawing_draft import open_draft
+from mtstudio.harness.tools import Param, Tool, ToolContext, ToolError, register, result, source
+
+
+def _draft(context: ToolContext) -> Draft:
+    draft = context.state.get('draft')
+    if draft is None:
+        raise ToolError('No draft is open.', hint='Call draft_open with the model to change first.')
+    return draft
+
+
+def _state(draft: Draft) -> dict:
+    state = {'source_path': draft.source_path, 'revision': draft.revision, 'steps': len(draft.script), 'modules': [row['name'] + ': ' + row['class'] for row in draft.modules],
+             'parameters': [row['name'] for row in draft.parameters]}
+    if getattr(draft, 'kind', 'model') == 'drawing':   # a drawing has a sheet and views, not modules
+        state['drawing'] = draft.description()
+    return state
+
+
+def _open(context, source_path):
+    try:
+        draft = open_draft(context.root, source_path)   # a drawing gets a drawing draft, a model a model draft
+    except ValueError as error:
+        raise ToolError(str(error), hint='Use the path of a .mt file relative to the library, such as User Library/Project/Model.mt.') from error
+    context.state['draft'] = draft
+    return result(_state(draft), [source('model', source_path)])
+
+
+def _apply(context, command, params):
+    draft = _draft(context)
+    allowed = context.state.get('allowed_commands')   # a run may narrow what its agent can do; none set means every editing command
+    if allowed is not None and command not in allowed:
+        raise ToolError(f'{command} is not available to this run.', hint='Available: ' + ', '.join(sorted(allowed)) + '.')
+    try:
+        step = draft.apply(command, params or {})
+    except KeyError as error:   # a missing parameter: say which and what the command takes, not just the bare key
+        spec = (editing_commands().get(command) or COMMAND_HELP.get(command) or {}).get('params', '')
+        raise ToolError(f'{command} is missing the parameter {error}.', hint=f'{command} takes: {spec}. Example: draft_apply command=module.edit params={{"name": "frame", "bindings": {{"size": "\\"SHS 50x50x4\\""}}}}.' if command == 'module.edit' else f'{command} takes: {spec}.') from error
+    except ValueError as error:   # the compiler's or the command's own reason: exactly what a model needs to correct itself
+        if command.startswith('parameter.') and 'No parameter' in str(error):   # a module's input written as if it were a model parameter: the common mistake
+            names = ', '.join(row['name'] for row in draft.parameters) or 'none'
+            raise ToolError(str(error), hint=f'The model has these parameters: {names}. A size or value written inside a module is an input of that module: change it with draft_set_input (module, input, value) or draft_apply command=module.edit. Modules: ' + ', '.join(row['name'] for row in draft.modules[:12]) + '.') from error
+        raise ToolError(str(error), hint='Nothing was changed. Check class and input names with mt_describe_class, and module names with draft_state.') from error
+    rules, allowed_pairs = context.state.get('protected'), context.state.get('allowances')   # values only a person may change: checked on the model diff, so no command or sequence gets around it
+    if rules or allowed_pairs:
+        from mtstudio.harness import allowances, protected
+        diff = draft.diff()
+        found = protected.violations(diff, rules) if rules else []
+        if found:
+            draft.undo()
+            raise ToolError(protected.message(found), hint='That step was undone. Leave it as it is and work with the other values, or say in your answer that it needs a person.')
+        named = allowances.naming_violations(diff, allowed_pairs) if allowed_pairs else []
+        if named:
+            draft.undo()
+            raise ToolError(f'The name {named[0].rsplit(".", 1)[-1]} matches an allowed engagement a person set up, so a part cannot be given that name.', hint='That step was undone. Choose a name that is not one of the allowed pairs; an overlap becomes allowed only when a person allows it.')
+    return result({**_state(draft), 'applied': step['summary']}, [source('model', draft.source_path)])
+
+
+REFERENCE = re.compile(r'^[A-Za-z_]\w*(\.[A-Za-z_]\w*)+$')   # inputs.width, sketch1.profile, Origin.XZ
+
+
+def _quoted(text: str) -> str:
+    return '"' + str(text).replace('\\', '\\\\').replace('"', '\\"') + '"'
+
+
+def mt_value(value, type_name: str = '') -> str:
+    """A value a model sent (a JSON list, a bare word, a number) as MT text for an input of this type. Models send sketch entities as a
+    JSON list and a plane orientation as the bare word XZ; written as they came (a Python list, an unquoted word) the compiler refused
+    them ("Unsupported MT token", "Unknown MT symbol XZ") and small models retried the same call dozens of times."""
+    item_type = (re.match(r'^List<(.+)>$', type_name or '') or [None, ''])[1]
+    if isinstance(value, str) and item_type and value.strip().startswith('[') and "'" in value:
+        import ast
+        try:   # a Python-style list written as text: ['point a 0 0', 'line l1 a b']
+            value = ast.literal_eval(value.strip())
+        except (ValueError, SyntaxError):
+            pass
+    if isinstance(value, (list, tuple)):
+        return '[' + ', '.join(mt_value(item, item_type) for item in value) + ']'
+    if isinstance(value, bool):
+        return 'true' if value else 'false'
+    if isinstance(value, (int, float)):
+        return repr(value)
+    text = str(value).strip()
+    if (type_name == 'String' or type_name.endswith('Selection')) and not (text.startswith('"') and text.endswith('"') and len(text) >= 2) and not REFERENCE.match(text):
+        return _quoted(text)   # a plane orientation (PlaneSelection) sent as the bare word XZ is the word "XZ"
+    return text
+
+
+COORDINATES = re.compile(r'^\s*[\[(]\s*-?[0-9.]+(\s*[a-z]*)?\s*(,\s*-?[0-9.]+(\s*[a-z]*)?\s*){1,2}[\])]\s*$')
+
+
+def check_value(input_name: str, type_name: str, value) -> None:
+    """Refuse, with what to write instead, a value that cannot be what the input takes: coordinates as a list or tuple where the input
+    takes a point or a direction (the create benchmark: llama3.1:8b sent corner [0, 0, 0] and axis (0, 1, 0) and looped on the parse error)."""
+    text = str(value) if not isinstance(value, (list, tuple)) else '[' + ', '.join(map(str, value)) + ']'
+    if type_name.startswith('List<') or not COORDINATES.match(text):
+        return
+    if type_name == 'Point':
+        raise ToolError(f'{input_name} takes a point, written as a module output such as origin.point, not coordinates {text}.',
+                        hint='Use origin.point for the origin. For a point elsewhere, insert Geometry.Points.PointXYZ with x, y, z (for example 10 mm) and use its .point.')
+    raise ToolError(f'{input_name} takes a {type_name or "value"}, not coordinates {text}.',
+                    hint='Read its type with mt_describe_class. A direction or an axis is usually a module output (a line, a plane) or a named axis such as Origin.Z.')
+
+
+def _input_types(item) -> dict:
+    """The inputs a module of the class takes: its own, and the place bindings (placeDx ..., mt_place) when it makes a solid (AS-014)."""
+    from mtstudio.language import mt_place
+    own = {str(row.get('name')): str(row.get('type') or '') for row in item.inputs}
+    return {**own, **{port: kind for port, kind in mt_place.PORTS.items() if port not in own}} if mt_place.placeable({'outputs': item.outputs}) else own
+
+
+def _missing_module(draft: Draft, module: str) -> ToolError:
+    """The draft has no module of that name: say which it has, and that a new one is made with an insert (the create benchmark:
+    llama3.1:8b set inputs on modules it had never made 37 times, each time refused with a reason that did not say this)."""
+    have = ', '.join(row['name'] + ' (' + row['class'].rsplit('.', 1)[-1] + ')' for row in draft.modules if row.get('class')) or 'none'
+    return ToolError(f'The draft has no module called {module!r}, so it has no input to change. Modules: {have}.',
+                     hint=f'Modules now: {have}. Make a new module first with draft_insert (or part_sketch, part_extrude, part_cut, part_join), then change its inputs.')
+
+
+def _set_input(context, module, input, value):
+    """Change one input, writing the value as MT for that input's type (a list, a quoted word), like draft.insert does."""
+    draft = _draft(context)
+    row = next((row for row in draft.modules if row.get('name') == module and row.get('class')), None)
+    if row is None:
+        raise _missing_module(draft, module)
+    item = context.get('library').resolve(row['class'])[0]
+    if item is not None and input not in _input_types(item):
+        raise ToolError(f'{module} ({item.name}) has no input {input!r}.', hint=f'Its inputs: {_inputs_text(item)}.')
+    check_value(input, _input_types(item).get(input, '') if item else '', value)
+    return _apply(context, 'module.edit', {'name': module, 'bindings': {input: mt_value(value, _input_types(item).get(input, '') if item else '')}})
+
+
+def _inputs_text(item) -> str:
+    return ', '.join(row['name'] + ' (' + str(row['type']) + (', required' if row['required'] else '') + ')' for row in item.inputs)
+
+
+def _origin_point(draft: Draft) -> str | None:
+    """The draft's origin point as an MT reference, when it has one (every new model starts with `origin`, a PointXYZ)."""
+    row = next((row for row in draft.modules if row.get('name') == 'origin' and str(row.get('class', '')).endswith('PointXYZ')), None)
+    return 'origin.point' if row else None
+
+
+def _insert(context, cls, bindings, name, after):
+    library = context.get('library')
+    item, candidates = library.resolve(cls)
+    if item is None:
+        raise ToolError(f'There is no class {cls!r}.', hint='Use mt_find_class, then the full class name.', suggestions=[c.qualified_name for c in candidates] or library.suggest(cls))
+    types = _input_types(item)
+    unknown = sorted(set(bindings or {}) - set(types))
+    if unknown:
+        raise ToolError(f'{item.name} has no input ' + ', '.join(repr(name) for name in unknown) + '.', hint=f'Its inputs: {_inputs_text(item)}.')
+    bindings = dict(bindings or {})
+    origin = _origin_point(_draft(context))
+    for row in item.inputs:   # a required point left out is the origin: Box without its corner was refused 34 times in the create benchmark
+        if row['required'] and row['name'] not in bindings and row['type'] == 'Point' and origin:
+            bindings[row['name']] = origin
+    missing = [row['name'] for row in item.inputs if row['required'] and row['name'] not in bindings]
+    if missing:
+        raise ToolError(f'{item.name} needs {", ".join(missing)}.', hint=f'Give them in bindings. Its inputs: {_inputs_text(item)}.')
+    for key, value in bindings.items():
+        check_value(key, types.get(key, ''), value)
+    params = {'class': item.qualified_name, 'bindings': {key: mt_value(value, types.get(key, '')) for key, value in bindings.items()}}
+    if name:
+        params['name'] = name
+    if after:
+        params['after'] = after
+    # Like the insert panel: a new body (a class that makes a solid from no solid, such as Box or an extrude) is shown in 3D, i.e. becomes a
+    # model output, so it is built and measured. A feature on a solid (a cut, a union) takes the place of the output it works on instead.
+    solid = re.compile(r'^(List<)?Solid>?$')
+    if any(solid.match(str(row.get('type', ''))) for row in item.outputs) and not any(solid.match(str(row.get('type', ''))) and row.get('required') for row in item.inputs):   # a required one: Box has an optional targets list
+        params['expose'] = True
+    return _apply(context, 'module.insert', params)
+
+
+def _undo(context):
+    draft = _draft(context)
+    removed = draft.undo()
+    return result({**_state(draft), 'undone': removed['summary'] if removed else 'nothing to undo'}, [source('model', draft.source_path)])
+
+
+def _state_tool(context):
+    return result(_state(_draft(context)), [source('model', _draft(context).source_path)])
+
+
+def _verify(context):
+    draft = _draft(context)
+    parts = draft.source_path.split('/')
+    project = parts[1] if len(parts) > 2 and parts[0] == 'User Library' else ''
+    try:
+        state = briefs.read(context.root, project)
+    except ValueError as error:
+        raise ToolError(str(error), hint='Verification needs a model inside a User Library project, with a brief.') from error
+    report = verification.verify_brief(state['brief'], draft.context())
+    rows = [{key: row[key] for key in ('id', 'title', 'verdict', 'value', 'unit', 'margin', 'note')} for row in report['verdicts']]
+    return result({'summary': report['summary'], 'verdicts': rows, 'revision': report['revision']}, [source('model', draft.source_path)])
+
+
+def _eval_list(context):
+    rows = [{'id': row['id'], 'label': row['label'], 'description': row['description'], 'fidelity': row['fidelity_name'], 'seconds': row['cost']['seconds'],
+             'args': {name: spec.get('description', '') for name, spec in row['args'].items()},
+             'reports': [f'{out["quantity"]}{" (" + out["unit"] + ")" if out["unit"] else ""}' for out in row['outputs']]} for row in evaluators.catalog()]
+    return result({'evaluators': rows}, [source('evaluator', row['id'], row['label']) for row in rows])
+
+
+def _measure(context, evaluator, args):
+    draft = _draft(context)
+    cached = context.state.get('evaluation')
+    if not cached or cached[0] != draft.revision:   # one build of the draft serves every evaluator until the draft changes
+        cached = context.state['evaluation'] = (draft.revision, draft.context())
+    try:
+        rows = evaluators.run(evaluator, cached[1], args or {})
+    except ValueError as error:
+        raise ToolError(str(error), hint='Use eval_list to see the evaluators and the arguments they take.') from error
+    keep = ('quantity', 'value', 'unit', 'low', 'high', 'status', 'note')
+    return result({'evaluator': evaluator, 'revision': draft.revision, 'results': [{key: row[key] for key in keep} for row in rows]},
+                  [source('evaluator', evaluator), source('model', draft.source_path)])
+
+
+def _proposal(context):
+    draft = _draft(context)
+    proposal = draft.proposal()
+    return result(proposal, [source('model', draft.source_path)])
+
+
+def _try(context, command, params):
+    """What a move would do, without keeping it: apply it to the draft, measure the brief, take it back. A person-set rule still refuses it, as it would the real step."""
+    draft = _draft(context)
+    parts = draft.source_path.split('/')
+    project = parts[1] if len(parts) > 2 and parts[0] == 'User Library' else ''
+    try:
+        brief = briefs.read(context.root, project)['brief']
+    except ValueError as error:
+        raise ToolError(str(error), hint='Trying a move needs a model inside a User Library project, with a brief.') from error
+    if not brief['requirements']:
+        raise ToolError('The project has no requirements to try a move against.', hint='Make the change with draft_set_input or draft_set_parameter and look at the result with draft_measure.')
+    then = verification.verify_brief(brief, draft.context())
+    applied = _apply(context, command, params)   # refuses (and undoes) what the project's rules forbid
+    try:
+        now = verification.verify_brief(brief, draft.context())
+    finally:
+        draft.undo()   # whatever happened, the draft is as it was
+    was = {row['id']: row for row in then['verdicts']}
+    rows = []
+    for row in now['verdicts']:
+        old = was.get(row['id'], {})
+        rows.append({'id': row['id'], 'title': row['title'], 'was': old.get('verdict'), 'would_be': row['verdict'], 'value': row['value'], 'unit': row['unit'], 'was_value': old.get('value')})
+    better = [row['id'] for row in rows if row['was'] != 'pass' and row['would_be'] == 'pass']
+    worse = [row['id'] for row in rows if row['was'] == 'pass' and row['would_be'] != 'pass']
+    advice = 'It breaks ' + ', '.join(worse) + ': do not keep it.' if worse else ('It makes ' + ', '.join(better) + ' pass and breaks nothing: keep it with the same call to draft_set_input or draft_set_parameter.' if better else 'It changes no verdict.')
+    return result({'tried': applied['data']['applied'], 'kept': False, 'improves': better, 'breaks': worse, 'verdicts': rows, 'advice': advice, 'revision': draft.revision}, [source('model', draft.source_path)])
+
+
+COMMAND_HELP = {}   # drawing commands describe themselves in drawing_draft.COMMANDS
+
+
+def register_tools():
+    register(Tool('draft.open', 'Open a draft', 'Open a model as a draft to change. Nothing is saved: the draft lives only in this conversation. Call this before any other draft tool.',
+                  (Param('source_path', 'string', 'The model, relative to the library, such as User Library/Project/Model.mt'),), _open, access='propose',
+                  returns='{source_path, revision, steps, modules, parameters}'))
+    register(Tool('draft.insert', 'Add a module', 'Add a module (one use of a library class) to the draft, setting its inputs. Values are MT expressions: 2 m, 45 deg, inputs.width, or another module output such as base.solid. The compiler checks the result; if it fails nothing changes and you get the reason.',
+                  (Param('class', 'string', 'The full class name, such as Geometry.Solids.Box'), Param('bindings', 'object', 'Input name to MT expression, for example {"sizeX": "2 m"}', False, default={}),
+                   Param('name', 'string', 'A name for the new module (optional)', False), Param('after', 'string', 'Place it after this module (optional)', False)),
+                  lambda context, **kw: _insert(context, kw['class'], kw['bindings'], kw['name'], kw['after']), access='propose', returns='{modules, applied}',
+                  aliases=(('class_name', 'class'), ('cls', 'class'), ('type', 'class'), ('module', 'name'), ('inputs', 'bindings'), ('values', 'bindings'), ('params', 'bindings')),
+                  example='draft_insert(class="Geometry.Solids.Box", bindings={"sizeX": "40 mm", "sizeY": "20 mm", "sizeZ": "10 mm"}, name="block")'))
+    register(Tool('draft.apply', 'Apply a command', 'Apply any of the Studio editing commands to the draft: module.edit (change or remove input bindings), module.rename, module.delete, module.suppress, module.unsuppress, parameter.add, parameter.edit, parameter.set, module.insert and more. The same commands the buttons run.',
+                  (Param('command', 'string', 'The command id, such as parameter.set'), Param('params', 'object', 'The command parameters, for example {"values": {"width": "40 mm"}}', False, default={})),
+                  _apply, access='propose', returns='{modules, parameters, applied}',
+                  aliases=(('cmd', 'command'), ('parameters', 'params'), ('args', 'params')),
+                  example='draft_apply(command="module.delete", params={"name": "block"})'))
+    register(Tool('draft.set_input', 'Change a module input', 'Change one input of one module in the draft: for example module base, input sizeZ, value 15 mm. Use this to change a size, a distance or an angle that is written inside a module (draft_state lists the modules). To change a named model parameter use draft_set_parameter instead.',
+                  (Param('module', 'string', 'The module name, such as base'), Param('input', 'string', 'The input name, such as sizeZ'), Param('value', 'string', 'An MT expression with a unit, such as 15 mm or 0.2 m or 45 deg')),
+                  lambda context, module, input, value: _set_input(context, module, input, value), access='propose', returns='{modules, applied}',
+                  aliases=(('name', 'module'), ('module_name', 'module'), ('input_name', 'input'), ('property', 'input'), ('key', 'input'), ('val', 'value')),
+                  example='draft_set_input(module="base", input="sizeZ", value="15 mm")'))
+    register(Tool('draft.set_parameter', 'Change a model parameter', 'Change the value of a named parameter of the model, for example width to 80 mm. Parameters are listed by draft_state. To change a size written inside a module use draft_set_input instead.',
+                  (Param('name', 'string', 'The parameter name, such as width'), Param('value', 'string', 'An MT expression with a unit, such as 80 mm')),
+                  lambda context, name, value: _apply(context, 'parameter.set', {'values': {name: value}}), access='propose', returns='{parameters, applied}',
+                  aliases=(('parameter', 'name'), ('param', 'name')), example='draft_set_parameter(name="width", value="80 mm")'))
+    register(Tool('draft.try_input', 'Try a module input change', 'Find out what changing one input of one module would do to every requirement, without keeping it: the draft stays as it was. Use it to choose between values, then make the change you want with draft_set_input.',
+                  (Param('module', 'string', 'The module name, such as base'), Param('input', 'string', 'The input name, such as sizeZ'), Param('value', 'string', 'An MT expression with a unit, such as 15 mm')),
+                  lambda context, module, input, value: _try(context, 'module.edit', {'name': module, 'bindings': {input: value}}), access='propose', returns='{tried, improves, breaks, verdicts, advice}'))
+    register(Tool('draft.try_parameter', 'Try a parameter change', 'Find out what changing a named model parameter would do to every requirement, without keeping it: the draft stays as it was. Then make the change you want with draft_set_parameter.',
+                  (Param('name', 'string', 'The parameter name, such as width'), Param('value', 'string', 'An MT expression with a unit, such as 80 mm')),
+                  lambda context, name, value: _try(context, 'parameter.set', {'values': {name: value}}), access='propose', returns='{tried, improves, breaks, verdicts, advice}'))
+    register(Tool('draft.undo', 'Undo the last step', 'Take back the last command applied to the draft.', (), _undo, access='propose', returns='{undone}'))
+    register(Tool('draft.state', 'Show the draft', 'The draft as it is: its modules (name and class) and parameters, and how many steps were applied.', (), _state_tool, access='propose', returns='{modules, parameters, steps}'))
+    register(Tool('draft.verify', 'Check the draft against the brief', 'Measure the draft against its project brief and return a verdict for every requirement. Use it after changes to see whether they helped.',
+                  (), _verify, access='propose', returns='{summary, verdicts}'))
+    register(Tool('eval.list', 'List the measurements', 'The evaluators that can measure a model (mass and size, interference, stability, fastener fit, material cost...), what each reports, how much to trust it and roughly how long it takes. Start with the cheapest that can answer.',
+                  (), _eval_list, returns='{evaluators: [{id, reports, fidelity, seconds, args}]}'))
+    register(Tool('draft.measure', 'Measure the draft', 'Measure the draft with one evaluator and get values with units, uncertainty and status. A failed or unavailable measurement gives no number. Use eval_list to choose.',
+                  (Param('evaluator', 'string', 'The evaluator id, such as geometry.mass'), Param('args', 'object', 'Its arguments (optional)', False, default={})), _measure, access='propose', returns='{results: [{quantity, value, unit, low, high, status}]}'))
+    register(Tool('draft.proposal', 'Make the proposal', 'The proposal for a person to review: the edit script (every command applied, in the app\'s words) and the model-level diff.', (), _proposal, access='propose', returns='{script, diff}'))
+
+
+register_tools()
+
+
+# ---- the language writes the tool surface ----------------------------------------------------------------------------------------
+
+def function_name(qualified: str) -> str:
+    return 'insert__' + re.sub(r'[^A-Za-z0-9]', '_', qualified)
+
+
+def class_schema(item: mtlib.MtClass) -> dict:
+    """One class as a typed function schema, written from its declaration alone."""
+    properties, required = {}, []
+    for row in item.inputs:
+        bits = [row['type'] or 'value'] + ([f'unit {row["unit"]}'] if row['unit'] else []) + ([f'default {row["default"]}'] if row['default'] else []) + ([f'range {row["domain"]}'] if row['domain'] else [])
+        properties[row['name']] = {'type': 'string', 'description': f'An MT expression ({", ".join(bits)}). For example 2 m, 45 deg, inputs.width, or a module output such as base.solid.'}
+        if row['required']:
+            required.append(row['name'])
+    properties['name'] = {'type': 'string', 'description': 'A name for the new module (optional).'}
+    return {'type': 'function', 'function': {'name': function_name(item.qualified_name), 'description': f'Add a {item.name} to the draft. {item.summary}'.strip(),
+                                             'parameters': {'type': 'object', 'properties': properties, 'required': required}}}
+
+
+def class_schemas(library: mtlib.MtLibrary, classes: list[str]) -> list[dict]:
+    return [class_schema(item) for name in classes if (item := library.resolve(name)[0])]
+
+
+def workspace_classes(workspace: str, library: mtlib.MtLibrary | None = None) -> list[str]:
+    """The classes behind the buttons of one workspace (Design, Fabricate, Production...), read from the command map."""
+    found = []
+    for row in ribbon.read_commands():
+        if workspace.lower() in [name.lower() for name in row['workspaces']] and row['class'] and row['class'] not in found and (library is None or library.resolve(row['class'])[0]):
+            found.append(row['class'])
+    return found
+
+
+def class_call(context: ToolContext, name: str, arguments: dict) -> dict:
+    """Run a call to a generated class function (`insert__Geometry_Solids_Box`) on the open draft."""
+    library = context.get('library')
+    qualified = next((item.qualified_name for item in library.classes() if function_name(item.qualified_name) == name), None)
+    if not qualified:
+        raise ToolError(f'There is no class function {name!r}.')
+    arguments = dict(arguments or {})
+    label = arguments.pop('name', None)
+    return _insert(context, qualified, arguments, label, None)

@@ -1,0 +1,10 @@
+knowledge Geometry.Points.PointOnFace {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that owns the face";
+  input at "a point picked on the face";
+  input u "how far across the face in its first direction, 0 to 1";
+  input v "how far across the face in its second direction, 0 to 1";
+  aliases { "point on face"; "point on surface"; "uv point"; }
+  works "places a point on a picked face by u and v from 0 to 1 across the face parameters";
+  notFor "a point at distances from edges: use PointFromEdges";
+}

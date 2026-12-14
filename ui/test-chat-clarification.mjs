@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { chromium } from 'playwright-core';
+import { openByName, startStudio, repo, chatIsReady, chatReply, chatAction } from './test-helpers.mjs';
 
-const base = process.env.STUDIO_URL || 'http://127.0.0.1:3048/';
+const studio = await startStudio();
+const base = studio.base;
+// The scenario needs the wall before any geometry was replaced (the retired model has already been rewritten).
+await fs.copyFile(path.join(repo, 'tests', 'fixtures', 'StraightWall.unreplaced.mt'), path.join(studio.library, 'User Library', 'DescriptorReview', 'StraightWall.mt'));
 const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const browser = await chromium.launch({ executablePath, headless: true });
 
@@ -9,15 +15,15 @@ try {
   const page = await browser.newPage({ viewport: { width: 1590, height: 900 } });
   page.setDefaultTimeout(60_000);
   await page.goto(base);
-  await page.getByRole('button', { name: 'StraightWall', exact: true }).click();
+  await openByName(page, 'StraightWall');
   await page.getByRole('tab', { name: 'Chat' }).click();
-  await page.waitForFunction(() => !document.querySelector('.chat-actions button')?.disabled);
+  await page.waitForFunction(chatIsReady);
 
   const question = 'can we use RectangleProfile2 instead of some of other geometries in this model?';
   await page.getByRole('textbox', { name: 'Chat message' }).fill(question);
-  const firstResponse = page.waitForResponse(response => response.url().endsWith('/api/chat/message'));
+  const firstResponse = page.waitForResponse(response => response.url().endsWith('/api/chat/message/stream'));
   await page.getByRole('button', { name: 'Send message' }).click();
-  const first = await (await firstResponse).json();
+  const first = await chatReply(await firstResponse);
   assert.equal(first.mode, 'library_tools');
   assert.equal(first.observations.at(-1).skill, 'clarify_geometry');
   assert.equal(first.observations.at(-1).result.selected, null);
@@ -38,9 +44,9 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('.chat-clarification button')]
     .some(button => button.textContent?.includes('Review selected geometry') && !button.disabled));
   assert.equal(await review.isEnabled(), true);
-  const secondResponse = page.waitForResponse(response => response.url().endsWith('/api/chat/message'));
+  const secondResponse = page.waitForResponse(response => response.url().endsWith('/api/chat/message/stream'));
   await review.click();
-  const second = await (await secondResponse).json();
+  const second = await chatReply(await secondResponse);
   assert.equal(second.mode, 'library_tools');
   assert.equal(second.observations.at(-1).skill, 'trace_geometry_completion');
   assert.deepEqual(second.observations.at(-1).result.selected_symbols,
@@ -54,9 +60,9 @@ try {
     .some(item => item.textContent?.includes('8 loop members selected for review')));
   assert(await page.locator('.kg-current-node.kg-review-selected').count() > 0,
     'The current-MT knowledge graph should mark reviewed loop members');
-  const completeResponse = page.waitForResponse(response => response.url().endsWith('/api/chat/message'));
+  const completeResponse = page.waitForResponse(response => response.url().endsWith('/api/chat/message/stream'));
   await review.click();
-  const complete = await (await completeResponse).json();
+  const complete = await chatReply(await completeResponse);
   assert.equal(complete.observations.at(-1).result.selection_status, 'complete');
   await page.waitForFunction(() => [...document.querySelectorAll('.chat-completion')].at(-1)?.textContent?.includes('No boundary members are missing.'));
   assert.equal(await page.locator('.chat-completion').last().getByRole('button', { name: 'Select all loop members' }).count(), 0);
@@ -78,9 +84,9 @@ try {
     await page.locator('.kg-current-results button').filter({ hasText: symbol }).first().click();
   }
   await page.waitForFunction(() => document.querySelectorAll('.chat-selected-list li').length === 4);
-  const partialResponse = page.waitForResponse(response => response.url().endsWith('/api/chat/message'));
+  const partialResponse = page.waitForResponse(response => response.url().endsWith('/api/chat/message/stream'));
   await review.click();
-  const partial = await (await partialResponse).json();
+  const partial = await chatReply(await partialResponse);
   const loop = partial.observations.at(-1).result.candidates[0];
   assert.equal(partial.observations.at(-1).result.selection_status, 'mixed');
   assert.deepEqual(loop.missing_lines, ['geometry.bottom01']);
@@ -108,12 +114,12 @@ try {
   await plan.getByText('Remove redundant lines').hover();
   await page.waitForFunction(() => document.querySelector('.three-scene')?.dataset.planLineCount === '4');
   await plan.getByRole('button', { name: 'Add verified replacement to MT draft' }).click();
-  await page.waitForFunction(() => document.querySelector('.library-model-toolbar .status')?.textContent?.includes('Modified'));
-  await page.getByRole('button', { name: 'MT source', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('.status-state')?.textContent?.includes('Modified'));
+  await page.getByRole('button', { name: 'Code', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('textarea[aria-label="Current model MT source"]')?.value?.includes('rectangleProfile_reuse_1'));
   assert.equal(await page.getByRole('textbox', { name: 'Current model MT source' }).inputValue(), proposal.proposed_source);
   await page.getByRole('button', { name: 'Node modeller', exact: true }).click();
-  await page.locator('.react-flow__node').filter({ hasText: 'rectangleProfile_reuse_1' }).first().waitFor();
+  await page.locator('.react-flow__node').filter({ hasText: 'RectangleProfile2' }).first().waitFor();
   await page.getByRole('button', { name: '3D', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.three-scene')?.dataset.reviewObjectIds === '');
   await page.getByRole('combobox', { name: 'Selected geometry object' }).selectOption('wall_axis_end');
@@ -121,4 +127,5 @@ try {
   console.log('StraightWall selection, verified profile replacement preview, KG focus, and MT draft passed.');
 } finally {
   await browser.close();
+  studio.stop();
 }

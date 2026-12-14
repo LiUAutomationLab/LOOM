@@ -1,0 +1,7 @@
+knowledge Collections.Math.ScaleAngle {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input angle "the angle to be scaled";
+  input factor "the dimensionless number the angle is multiplied by";
+  aliases { "scale angle"; "multiply angle"; "angle times factor"; }
+  works "multiplies an angle by a plain number and keeps the angle unit";
+}

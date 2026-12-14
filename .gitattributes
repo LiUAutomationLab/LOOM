@@ -1,0 +1,6 @@
+# Model sources and test fixtures are compared byte for byte by the tests, so they stay LF on every machine.
+*.mt text eol=lf
+tests/fixtures/** text eol=lf
+*.zip binary
+# Shell scripts must keep LF line endings or bash on macOS and Linux rejects them (a Windows checkout may otherwise write CRLF).
+*.sh text eol=lf

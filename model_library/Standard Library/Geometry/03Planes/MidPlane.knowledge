@@ -1,0 +1,8 @@
+knowledge Geometry.Planes.MidPlane {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose two flat faces the plane lies between";
+  input at "two points, one on each face, picked in the 3D view";
+  input planes "two reference planes to put the plane halfway between instead";
+  aliases { "mid plane"; "midplane"; "symmetry plane"; "plane halfway between"; }
+  works "gives the plane halfway between two flat faces or two planes, halving the angle when they meet";
+}

@@ -1,0 +1,10 @@
+knowledge Geometry.Surfaces.SaddleSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input depth "size of the saddle in its second direction";
+  input elevation "height of the rising corners";
+  input rise "how far the 00 and 11 corners rise above the 10 and 01 corners";
+  input width "size of the saddle in its first direction";
+  aliases { "saddle surface"; "hyperbolic paraboloid"; "hypar"; }
+  works "a four-corner surface whose 00 and 11 corners rise above the other two";
+  returns "new";
+}

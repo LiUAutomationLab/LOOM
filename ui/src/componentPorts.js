@@ -1,3 +1,4 @@
+import { isValueType, valueTypesMatch } from './portRules.js';
 // Public ports are addressed by instance + port, even while old recipes retain
 // a private output-object adapter. This module never owns model semantics.
 export function instanceOutputPorts(recipe, catalog, instance) {
@@ -24,8 +25,8 @@ export function evaluatedOutputPorts(recipe,catalog,instance,results={}) {
   });
 }
 
-export const isValueType = type => type?.startsWith('List<') || ['Integer', 'Real', 'Ratio', 'Length', 'Angle','Boolean','String'].includes(type);
-export const valueTypesMatch = (source, target) => source === target || ['Integer', 'Ratio'].includes(source) && target === 'Real';
+// The type rules are the server's (portRules.js); they are re-exported here for the callers that import them from this module.
+export { isValueType, valueTypesMatch } from './portRules.js';
 
 export function computeCallsForInstance(recipe, trace, instanceId) {
   const methods = new Map((recipe?.methods || []).map(row => [row.id, row]));

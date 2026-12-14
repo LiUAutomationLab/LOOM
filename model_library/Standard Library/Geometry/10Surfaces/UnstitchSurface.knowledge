@@ -1,0 +1,8 @@
+knowledge Geometry.Surfaces.UnstitchSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input at "points picking which faces come apart; the rest stay sewn as one surface";
+  input surface "the sewn surface taken apart into its faces";
+  aliases { "unstitch surface"; "explode surface"; "split into faces"; }
+  works "takes a sewn surface apart into one surface per face";
+  returns "new";
+}

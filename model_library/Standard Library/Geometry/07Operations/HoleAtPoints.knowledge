@@ -1,0 +1,14 @@
+knowledge Geometry.Operations.HoleAtPoints {
+  returns "changed";
+  effects "volume down, bodies same, holes more";
+  works "into the face at each point, along that face's normal; depth 0 drills through";
+  notFor "its result cut from the solid it was given: its result is already the solid with the holes: use it as the part";
+  input solid "the body to drill";
+  input at "a point on the face for each hole; it drills along that face's normal";
+  input diameter "the hole width";
+  input depth "how deep; 0 drills right through";
+  aliases { "hole at points"; "drill on face"; "holes on a face"; }
+  source "aliases and facts drafted by Claude, 2026-12-05; not reviewed by a person";
+  input edgeAt "clicks on two straight edges of the face the holes are measured from";
+  input edgeDistances "each hole's distances in from the two edges, two per hole in the order of at";
+}

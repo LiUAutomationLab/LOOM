@@ -1,0 +1,7 @@
+knowledge Collections.Math.ScaleLength {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input length "the length to be scaled";
+  input factor "the dimensionless number the length is multiplied by";
+  aliases { "scale length"; "multiply length"; "length times factor"; }
+  works "multiplies a length by a plain number and keeps the length unit; it does not scale geometry";
+}

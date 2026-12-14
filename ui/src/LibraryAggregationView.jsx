@@ -1,15 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow } from '@xyflow/react';
-import { ArrowUpRight, Box, Layers3, Minus, Plus, RotateCcw, Wrench, X } from 'lucide-react';
+import { ArrowUpRight, Minus, Plus, RotateCcw, X } from 'lucide-react';
 import LibraryCurveEdge from './LibraryCurveEdge.jsx';
 import { aggregateLibrary, categoryId, groupId } from './libraryAggregation.js';
 import { layoutLibraryGraph } from './libraryForceLayout.js';
+import TablerIcon from './TablerIcon.jsx';
+import { libraryIconFor } from './libraryIcons.js';
 import { groupFor } from './knowledgeGraphModel.js';
 
 function ClusterNode({ data }) {
-  const Icon = data.kind === 'group' ? Layers3 : data.entry?.kind === 'Method' ? Wrench : Box;
   return <><Handle type="target" position={Position.Top} />
-    {data.kind === 'class' ? <Icon size={17} /> : data.expanded ? <Minus size={23} /> : <Plus size={23} />}
+    {data.kind === 'class' ? <TablerIcon name={libraryIconFor(data.entry)} size={17} /> : data.expanded ? <Minus size={23} /> : <Plus size={23} />}
     <span className="kg-aggregate-label kg-network-label">{data.label}</span>
     {data.kind !== 'class' && <span className="kg-aggregate-count">{data.count}</span>}
     <Handle type="source" position={Position.Bottom} /></>;
@@ -58,6 +59,10 @@ export default function LibraryAggregationView({ entries, links, connection = 'a
   const manualCenters = Object.fromEntries(graph.nodes.filter(node => manualPositions[node.id])
     .map(node => [node.id, { x: manualPositions[node.id].x + sizeFor(node) / 2,
       y: manualPositions[node.id].y + sizeFor(node) / 2 }]));
+  // A search or filter changes which classes are shown: fit the view to them once they have glided into place, or the one group
+  // that matches sits off screen (the view kept the frame of the whole library and fitted the start of the glide). Opening a group or dragging keeps the frame.
+  const flow = useRef(null), canvasRef = useRef(null), fitAfterGlide = useRef(true), lastShown = useRef(''), shown = scoped.map(entry => entry.source_path).join('|');
+  if (lastShown.current !== shown) { lastShown.current = shown; fitAfterGlide.current = true; }
   const layout = useMemo(() => {
     const result = layoutLibraryGraph(graph, previousPositions.current, manualCenters);
     previousPositions.current = result;
@@ -82,6 +87,16 @@ export default function LibraryAggregationView({ entries, links, connection = 'a
       renderedPositions.current = next;
       setAnimatedPositions(next);
       if (t < 1) frame = requestAnimationFrame(step);
+      else if (fitAfterGlide.current && flow.current && graph.nodes.length) {
+        // frame the final layout itself: the flow's own fitView read node positions from before the last glide step
+        fitAfterGlide.current = false;
+        const boxes = graph.nodes.map(node => ({ center: layout[node.id] || node.position, half: sizeFor(node) / 2 }));
+        const left = Math.min(...boxes.map(box => box.center.x - box.half)), right = Math.max(...boxes.map(box => box.center.x + box.half));
+        const top = Math.min(...boxes.map(box => box.center.y - box.half)), bottom = Math.max(...boxes.map(box => box.center.y + box.half));
+        const width = canvasRef.current?.clientWidth || 800, height = canvasRef.current?.clientHeight || 500;
+        const zoom = Math.max(0.12, Math.min(1.05, width / ((right - left) * 1.44), height / ((bottom - top) * 1.44)));
+        flow.current.setCenter((left + right) / 2, (top + bottom) / 2, { zoom, duration: 200 });
+      }
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
@@ -154,9 +169,9 @@ export default function LibraryAggregationView({ entries, links, connection = 'a
     return next;
   };
   return <div className={`kg-stage kg-library-aggregation-stage${selectedNode || selectedEdge ? ' has-inspector' : ''}`}>
-    <div className={`kg-canvas kg-network-canvas kg-library-aggregation-canvas kg-zoom-${zoomLevel}`}>
+    <div ref={canvasRef} className={`kg-canvas kg-network-canvas kg-library-aggregation-canvas kg-zoom-${zoomLevel}`}>
       {nodes.length ? <ReactFlow key={layoutKey} nodes={nodes} edges={edges}
-        nodeTypes={nodeTypes} edgeTypes={edgeTypes} fitView fitViewOptions={{ padding: 0.22, maxZoom: 1.05 }}
+        nodeTypes={nodeTypes} edgeTypes={edgeTypes} fitView fitViewOptions={{ padding: 0.22, maxZoom: 1.05 }} onInit={instance => { flow.current = instance; }}
         minZoom={0.12} maxZoom={2.5} nodesDraggable nodesConnectable={false}
         onNodeDragStart={startDrag}
         onNodesChange={changes => {

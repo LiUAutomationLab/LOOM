@@ -1,0 +1,13 @@
+knowledge Geometry.Operations.PlasticDefaults {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that passes through unchanged";
+  input use "true takes draft and rib thickness from the plastic rule; false passes values through";
+  input draft "the draft angle; with use true it is at least the rule's least draft";
+  input ribThickness "the rib thickness; with use true it is the rule's rib ratio times the wall";
+  input wall "the wall thickness; 0 takes the middle of the rule's wall range";
+  aliases { "plastic defaults"; "rule numbers"; }
+  works "reads the plastic rule's numbers for a feature; the solid passes through";
+  returns "changed";
+  effects "volume same, bodies same";
+  shows { kind material; why "sets what the body is made of or its rules, not its shape"; }
+}

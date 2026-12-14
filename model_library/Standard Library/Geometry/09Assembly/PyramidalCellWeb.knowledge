@@ -1,0 +1,10 @@
+knowledge Geometry.Assembly.PyramidalCellWeb {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input lower "the single lower node every web member starts from";
+  input corner00 "the first upper cell corner (00), where one member ends";
+  input corner10 "the second upper cell corner (10)";
+  input corner01 "the third upper cell corner (01)";
+  input corner11 "the fourth upper cell corner (11)";
+  aliases { "pyramid web"; "cell web members"; }
+  works "draws four straight lines from one lower node to the four upper corners of a cell";
+}

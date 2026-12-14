@@ -1,0 +1,13 @@
+knowledge Geometry.Operations.Knurl {
+  source "written with the class by Claude, 2026-11-30; not reviewed by a person";
+  input solid "the part to knurl";
+  input at "a point on or near the round face to knurl";
+  input style "straight grooves along the axis, or diamond (two crossing helical sets)";
+  input pitch "the distance between grooves round the face";
+  input depth "how deep each groove is";
+  input angle "diamond: the angle of the grooves to the axis";
+  aliases { "knurl"; "knurling"; "grip pattern"; }
+  works "cuts V grooves round the cylindrical face nearest at, straight or diamond";
+  returns "changed";
+  shows { kind cut; why "removes material (no volume effect is stated or measured)"; }
+}

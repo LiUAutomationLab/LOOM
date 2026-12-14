@@ -1,0 +1,15 @@
+knowledge Geometry.Surfaces.ThickenSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input dx "x of the direction the surface moves instead of its normal";
+  input dy "y of the direction the surface moves instead of its normal";
+  input dz "z of the direction the surface moves instead of its normal";
+  input more "further surfaces thickened the same way and joined into one solid";
+  input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
+  input side "normal moves along the normal, reverse against it, both half each way";
+  input surface "the surface that is thickened into a solid";
+  input targets "the bodies the result is fused with, cut from or intersected with, picked in 3D";
+  input thickness "thickness of the solid";
+  aliases { "thicken surface"; "thicken"; "surface to solid"; }
+  works "moves the surface along its normal by the thickness to make a solid";
+  returns "new";
+}

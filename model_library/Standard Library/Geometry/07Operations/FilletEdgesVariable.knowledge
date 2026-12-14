@@ -1,0 +1,14 @@
+knowledge Geometry.Operations.FilletEdgesVariable {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose edges are rounded";
+  input radius "radius at the start of each edge";
+  input endRadius "radius at the end of each edge";
+  input selector "which edges: a comma-separated union such as all, straight, circular, holes or top";
+  input at "points near the edges to treat; only the edge nearest each point is used";
+  input except "points on edges to leave out when all or a selector is used";
+  aliases { "variable fillet"; "variable radius fillet"; "tapering round"; }
+  works "the radius changes steadily from radius to endRadius along each edge";
+  notFor "a constant radius: use FilletEdges";
+  returns "changed";
+  shows { kind modify; why "a finishing feature: it removes a little volume but is not a cut"; }
+}

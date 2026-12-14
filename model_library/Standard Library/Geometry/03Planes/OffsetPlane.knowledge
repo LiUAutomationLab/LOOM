@@ -1,0 +1,7 @@
+knowledge Geometry.Planes.OffsetPlane {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input plane "the plane the new one is parallel to";
+  input distance "how far along the plane's normal the new plane sits; negative goes the other way";
+  aliases { "offset plane"; "parallel plane"; "plane at distance"; }
+  works "moves a plane along its own normal; XZ has normal -Y, so a positive distance from XZ goes to negative Y";
+}

@@ -1,0 +1,11 @@
+knowledge Geometry.Points.DirectedPoint {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input x "x of the point";
+  input y "y of the point";
+  input z "z of the point";
+  input dx "x component of the direction the point carries";
+  input dy "y component of the direction the point carries";
+  input dz "z component of the direction the point carries";
+  aliases { "directed point"; "point with direction"; "pick with normal"; }
+  works "carries a picked position and the face normal or edge tangent there, so a feature pick keeps naming the same face or edge";
+}

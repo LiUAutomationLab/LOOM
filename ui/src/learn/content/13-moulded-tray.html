@@ -1,0 +1,74 @@
+<p class="learn-lede">You design a small ABS tray the way a plastics designer does: a shelled box with an even wall, then draft on its sides so it can leave the mould, and a screw boss on the floor. After each step you ask the mould check whether a mould maker would accept it.</p>
+
+<div class="focus"><strong>Configuration focus</strong><ul>
+  <li><strong>An even wall.</strong> <code>ShellSolid</code> hollows a block to one thickness. Plastic wants a wall that is the same everywhere, between about 1 and 4 mm, because thick places sink and cool slowly.</li>
+  <li><strong>Draft.</strong> A vertical wall grips the mould as the part cools. <code>DraftFaces</code> leans the sides by a few degrees about a neutral plane, and the draft is a parameter, so you can change it and watch the check.</li>
+  <li><strong>Rules with a pack behind them.</strong> The mould check compares the part with a wall band and a minimum draft that come from the <code>plastic_rules.json</code> spec pack. A shop that moulds a different resin puts its own numbers in <code>User Library/Specs</code>.</li>
+</ul></div>
+<div class="lead-box">
+  <p><strong>Time:</strong> 40 minutes.</p>
+  <p><strong>You start from:</strong> nothing but MT Studio. This tutorial uses its own project, <code>MouldTutorial</code>. The Plastic tab is in the <b class="ui">Design</b> workspace.</p>
+  <p>If you want to skip ahead, this loads the finished file:</p>
+  <p><button type="button" data-act="checkpoint" data-id="t13">Load the tutorial 13 checkpoint</button></p>
+</div>
+
+<h3 class="sec">A tray that can leave its mould</h3>
+<ol class="steps">
+<li id="project"><div>
+  <h3><span class="tag build">Build</span>A shelled tray</h3>
+  <p><button type="button" data-act="new-project">New project…</button></p>
+  <p>Name the project <code>MouldTutorial</code>. In <b class="ui">New MT file</b> set <strong>Filename</strong> to <code>MouldedTray.mt</code> and create it. Open the file, select everything in the code panel (Ctrl+A) and paste this over it:</p>
+<!--file:MouldedTray1.mt-->
+  <p>Save with Ctrl+S. The status bar reports one closed solid of 80 × 50 × 25 mm with a volume of 19 592 mm³: a 100 000 mm³ block with a 76 × 46 × 23 mm cavity taken out, open at the top. The tray is made of ABS Plastic, which is what tells MT Studio it is a moulded part.</p>
+</div></li>
+
+<li id="check"><div>
+  <h3><span class="tag build">Build</span>The first mould check</h3>
+  <p>In the <b class="ui">Design</b> workspace open the <b class="ui">Plastic</b> tab. In <b class="ui">Rules</b> press <b class="ui">Mould check</b>. The browser downloads a CSV with four rows for the tray:</p>
+<pre><code>part,check,status,detail
+tray,wall,ok,"walls from 2.00 mm (at 16 0 5) to 2.00 mm (at 80 40 5); the band is 1 to 4 mm, 0 of 160 samples outside it"
+tray,undercut,ok,every face can leave the mould along the pull direction
+tray,sink,ok,no sample is over 1.5 times the typical wall of 2.00 mm
+tray,draft,warn,8 face(s) parallel to the pull direction have no draft</code></pre>
+  <p>The wall row probes points on every flat face and measures the metal behind each one: 2.00 mm everywhere, inside the 1 to 4 mm band. The undercut row asks whether every face can leave the mould along the pull direction without the part itself being in the way, and the sink row whether any place is much thicker than the typical wall. The draft row is the problem: the four outer sides and the four inner sides are exactly vertical, parallel to the direction the mould opens (up, +Z), so the part would stick.</p>
+</div></li>
+
+<li id="draft"><div>
+  <h3><span class="tag build">Build</span>Draft the sides and add a boss</h3>
+  <p>Replace the file with the finished one. It adds a <code>draft</code> parameter, a <code>DraftFaces</code> on the block before it is shelled, and a <code>Boss</code> on the floor:</p>
+<!--file:MouldedTray.mt-->
+  <p>Drafting the block first means the shell follows the leaning sides, so inside and outside both have draft and the wall stays even. The boss is an 8 mm post, 12 mm tall, with a 3 mm screw hole 10 mm deep. The volume is 20 092.5 mm³. Press <b class="ui">Mould check</b> again:</p>
+<pre><code>tray,wall,ok,"walls from 2.00 mm (at 80 40 5) to 4.00 mm (at 41 24 4); the band is 1 to 4 mm, 0 of 176 samples outside it"
+tray,undercut,ok,every face can leave the mould along the pull direction
+tray,sink,warn,16 of 176 samples are over 1.5 times the typical wall of 2.00 mm (the most is 4.00 mm at 41 24 4): a boss or rib joining a wall sinks there
+tray,draft,warn,2 face(s) parallel to the pull direction have no draft</code></pre>
+  <p>Eight faces became two, and the boss shows up as a thick place: 4 mm of plastic under it against a 2 mm wall, which would sink on the outside of the floor. The rule of thumb is 1.5 times the wall at most; the pack key is <code>junction_ratio</code>. The thickest wall is now 4.00 mm, under the boss: the floor is 2 mm and the boss leaves 2 mm below its 10 mm hole. The two faces that still have no draft are the boss's outside and its hole, round faces along the pull direction. A mould maker would ask for a taper on both. MT Studio's boss does not model one yet, so the check keeps telling you.</p>
+</div></li>
+
+<li id="shop"><div>
+  <h3><span class="tag build">Build</span>The whole shop check</h3>
+  <p>Open the <b class="ui">Make</b> tab and press <b class="ui">Shop check</b> in <b class="ui">Check</b>. It runs every check that applies to the model and gives one row each:</p>
+<pre><code>check,status,ok,warnings,failures,first,export
+Mould check,warn,2,2,0,tray: 16 of 176 samples are over 1.5 times the typical wall of 2.00 mm (the most is 4.00 mm at 41 24 4): a boss or rib joining a wall sinks there,moldcheck
+TOTAL,warn,2,2,0,1 checks apply,</code></pre>
+  <p>Only the mould check applies: the part is plastic, so it is checked for draft, and it has no sheet bends, welds, holes or pipes. A steel tray would have no mould check at all.</p>
+</div></li>
+
+<li id="change"><div>
+  <h3><span class="tag build">Build</span>A thicker wall and almost no draft</h3>
+  <p>Set <code>wall</code> to 3.5 mm and <code>draft</code> to 0.5° in the Inspect panel and save. The volume is 33 018.79 mm³. Press <b class="ui">Mould check</b>:</p>
+<pre><code>tray,wall,warn,"walls from 3.50 mm (at 76 38 16) to 5.50 mm (at 41 24 6); the band is 1 to 4 mm, 16 of 176 samples outside it"
+tray,sink,warn,16 of 176 samples are over 1.5 times the typical wall of 3.50 mm (the most is 5.50 mm at 41 24 6): a boss or rib joining a wall sinks there
+tray,draft,warn,2 face(s) parallel to the pull direction have no draft; 8 face(s) have under 1 degrees (the least is 0.50)</code></pre>
+  <p>The wall is 3.5 mm, inside the band, but under the boss the floor and the post add up to 5.5 mm, so 16 samples are over 4 mm: the boss is a thick spot, which is why bosses are usually ribbed or cored. The eight sides now have only 0.5°, under the 1° the pack asks for. Put the values back (2 mm and 2°).</p>
+</div></li>
+</ol>
+
+<h3 class="sec">When the engine refuses</h3>
+<ol class="steps">
+<li id="mistakes"><div>
+  <h3><span class="tag break">Break</span>Two mistakes the file refuses to build</h3>
+  <p>Change <code>hollow.thickness = inputs.wall;</code> to <code>hollow.thickness = 30 mm;</code>. The red line says <em>Shell wall 0.03 is too thick for a solid measuring 0.08 x 0.05 x 0.025</em>: a 30 mm wall does not fit in a 25 mm tray. Put it back.</p>
+  <p>Change the default of <code>draft</code> to <code>0 deg</code>. The file does not load: <em>Parameter draft: the default 0 deg is outside its domain [0.5 deg, 10 deg]</em>. A draft of nothing is not a draft, so the file's own rule refuses it. Put it back to 2 deg.</p>
+</div></li>
+</ol>

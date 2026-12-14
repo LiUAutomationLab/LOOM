@@ -1,0 +1,18 @@
+{
+ "default": {
+  "note": "Fillet weld rules of thumb after AWS D1.1 / EN 1011: the smallest leg by the thicker part, the largest by the thinner, and the shortest bead. Capacity: allowable shear 0.3 x the weld metal strength (480 MPa, E70) on the throat (0.707 x the leg) over the bead length, AISC style.",
+  "min_leg_by_thickness": {
+   "6": 3.0,
+   "12": 5.0,
+   "20": 6.0,
+   "1000": 8.0
+  },
+  "max_leg_factor": 1.0,
+  "min_bead_length": 40.0,
+  "min_bead_length_per_leg": 4.0,
+  "touch_tolerance": 0.5,
+  "weld_metal_strength": 480.0,
+  "allowable_shear_factor": 0.3,
+  "throat_factor": 0.7071
+ }
+}

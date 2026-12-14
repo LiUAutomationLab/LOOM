@@ -1,0 +1,20 @@
+knowledge Geometry.Hardware.IsoThreadedRod {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input axis "the line the rod starts on and runs along";
+  input size "thread size, M1.6 to M64, or inch or pipe size";
+  input pitch "coarse, fine or a pitch in mm listed for the size";
+  input length "the rod length measured from the axis start";
+  input tolerance "thread tolerance class, such as 6g";
+  input hand "thread hand, right or left";
+  input detail "cosmetic makes a plain rod at the minor diameter; modeled sweeps the real thread";
+  input material "the material of the part, Steel by default";
+  input form "thread form: standard, trapezoidal, acme or buttress";
+  input starts "number of thread starts; above 1 makes a multi-start thread";
+  input chamfer "45 degree lead-in at the ends of a modeled thread: both, start, end or none";
+  input axisSolid "the solid you click to take the axis from, used together with axisAt";
+  input axisAt "clicks on axisSolid that give the axis: a hole rim, round face or straight edge";
+  aliases { "threaded rod"; "stud"; "all thread rod"; "anchor rod"; }
+  works "a threaded rod from the axis start for length along it";
+  input colour "display colour of the part; empty uses the default";
+  shows { section component; kind add; why "a standard part: it goes into an assembly as a component"; }
+}

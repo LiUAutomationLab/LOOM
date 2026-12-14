@@ -1,0 +1,18 @@
+{
+  "skill": "weldment",
+  "tasks": [
+    {
+      "id": "square-frame",
+      "prompt": "A welded square frame 600 x 600 mm on its centre lines, of SHS 40x40x3 tube with mitred corners.",
+      "expect": {
+        "builds": true,
+        "volume_mm3": [
+          1065600.0,
+          1.0
+        ],
+        "tree_issues": 0
+      },
+      "why": "(40^2 - 34^2) * 4*600 = 444 * 2400 = 1065600 mm3 (mitred members on the centre lines)"
+    }
+  ]
+}

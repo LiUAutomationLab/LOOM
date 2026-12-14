@@ -1,0 +1,6 @@
+knowledge Geometry.Operations.Parameterization {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input parameter "position along the curve from 0 at its start to 1 at its end";
+  input curve "the curve that is evaluated";
+  shows { section feature; kind layout; why "places other features: layout, not a reference point"; }
+}

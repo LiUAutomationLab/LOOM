@@ -1,0 +1,15 @@
+knowledge Geometry.Pipes.PortAt {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part the port is on";
+  input at "where the port is on the part; its direction is the way a run leaves";
+  input name "how the port is found again, for example outlet or inlet";
+  input size "the outside diameter or bore the port takes";
+  input kind "what joins at the port: pipe, tube, hose, flange, thread, cable or connector";
+  input standard "names the flange class or thread standard that joins there";
+  input stubLength "the straight a run keeps before it may bend";
+  aliases { "port on part"; "add port"; "connection point on part"; }
+  works "records a named connection point on a part; geometry does not change";
+  returns "changed";
+  effects "volume same, bodies same";
+  shows { kind layout; why "places other features: layout"; }
+}

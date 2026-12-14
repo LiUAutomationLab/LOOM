@@ -1,0 +1,6 @@
+knowledge Collections.Inputs.LengthInput {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input value "the configurable length passed to the composition";
+  aliases { "length parameter"; "dimension parameter"; "exposed length"; }
+  works "passes one length value with its unit through unchanged as a named input of a composition";
+}

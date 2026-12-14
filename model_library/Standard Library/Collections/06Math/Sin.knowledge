@@ -1,0 +1,6 @@
+knowledge Collections.Math.Sin {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input angle "the angle whose sine is returned";
+  aliases { "sine"; "sin of angle"; }
+  works "gives the sine of an angle as a plain number";
+}

@@ -1,0 +1,11 @@
+knowledge Geometry.Surfaces.SurfaceFiller {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input continuity "continuity with the surface around the hole: C0, G1 or G2";
+  input curves "free boundary curves closing one loop that the patch fills across";
+  input near "point picking the open boundary of surface to fill";
+  input surface "the surface with the hole";
+  input through "extra points the patch is pulled through";
+  aliases { "surface filler"; "fill hole"; "n-sided patch"; }
+  works "fills the open boundary of the surface nearest the point with a plate surface";
+  returns "new";
+}

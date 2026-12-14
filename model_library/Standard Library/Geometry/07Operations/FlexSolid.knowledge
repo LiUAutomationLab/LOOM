@@ -1,0 +1,15 @@
+knowledge Geometry.Operations.FlexSolid {
+  source "written with the class by Claude, 2026-11-30; not reviewed by a person";
+  input solid "the solid that is deformed";
+  input mode "bend, twist, taper or stretch";
+  input axis "the line the deformation follows: the zone runs from its start point to its end point; before the start nothing moves, past the end the solid is carried on rigidly";
+  input angle "bend: the angle the zone is wrapped round; twist: how far the end of the zone is turned about the axis";
+  input factor "taper: the scale of the cross-section at the end of the zone (1 at the start); stretch: how much longer the zone becomes";
+  input nx "bend: X of the direction the solid bends toward, square to the axis";
+  input ny "bend: Y of the direction the solid bends toward";
+  input nz "bend: Z of the direction the solid bends toward";
+  needs "mode=bend: angle";
+  needs "mode=twist: angle";
+  works "the faces keep their edges: each face is rebuilt on its deformed surface from its own trimming curves and the faces are sewn back into a closed solid";
+  aliases { "flex"; "bend a solid"; "twist a solid"; "taper a solid"; "stretch a solid"; "deform"; }
+}

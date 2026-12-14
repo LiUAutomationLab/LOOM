@@ -1,0 +1,7 @@
+knowledge Geometry.Operations.VolumeSplitter {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input target "the solid that is split";
+  input tool "the solid that splits the target; it must overlap but not swallow it";
+  aliases { "volume splitter"; "split by solid"; }
+  works "splits the target into the part inside the tool and the part outside";
+}

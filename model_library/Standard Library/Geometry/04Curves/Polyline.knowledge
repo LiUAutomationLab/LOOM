@@ -1,0 +1,7 @@
+knowledge Geometry.Curves.Polyline {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input points "the ordered points the straight segments join; consecutive points must differ";
+  aliases { "polyline"; "open polyline"; "point path"; }
+  works "one open path of straight segments through ordered points";
+  returns "new";
+}

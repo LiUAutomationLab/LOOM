@@ -1,14 +1,16 @@
 import React from 'react';
-import { Box, ExternalLink, GitBranch, MessageSquare, PanelTopClose, SlidersHorizontal } from 'lucide-react';
+import './dockCards.css';
+import { Box, ExternalLink, History, MessageSquareText, Network, Package, PanelTopClose, ScanSearch, TriangleAlert } from 'lucide-react';
+import './ideas.css';
 
-export function DockTabs({ value, onChange, onPopout, onPanelPopout, detachedPanels = {}, detached = false }) {
+export function DockTabs({ value, onChange, onPopout, onPanelPopout, detachedPanels = {}, detached = false, problemCounts = null }) {
   return <div className="dock-tabs" role="tablist" aria-label="Workspace panels">
-    {[['inspector', 'Inspector', SlidersHorizontal], ['structure', 'Structure', GitBranch], ['product', 'Product', Box], ['chat', 'Chat', MessageSquare]].map(([id, label, Icon]) =>
-      <div className={`dock-tab-slot${value === id ? ' active' : ''}`} key={id}><button role="tab" aria-selected={value === id} className={value === id ? 'active' : ''} onClick={() => onChange(id)} title={label}><Icon size={14} /><span>{label}</span></button>
+    {[['chat', 'Chat', MessageSquareText], ['inspector', 'Inspect', ScanSearch], ['problems', 'Problems', TriangleAlert], ['timeline', 'History', History]].map(([id, label, Icon]) => {
+      const badge = id === 'problems' && problemCounts ? (problemCounts.errors ? { n: problemCounts.errors, tone: 'error' } : problemCounts.warnings ? { n: problemCounts.warnings, tone: 'warning' } : null) : null;
+      return <div className={`dock-tab-slot${value === id ? ' active' : ''}${id === 'chat' ? ' ai-feature' : ''}${badge ? ' badged' : ''}`} key={id}><button role="tab" aria-selected={value === id} className={value === id ? 'active' : ''} onClick={() => onChange(id)} title={badge ? `${label}: ${problemCounts.errors} errors, ${problemCounts.warnings} warnings` : label}><Icon size={16} strokeWidth={1.9} /><span>{label}</span>{badge && <i className={`dock-tab-badge ${badge.tone}`}>{badge.n}</i>}</button>
         {onPanelPopout && <button className="dock-tab-popout" title={detachedPanels[`panel:${id}`] ? `Dock ${label} panel` : `Pop out ${label} panel`} aria-label={detachedPanels[`panel:${id}`] ? `Dock ${label} panel` : `Pop out ${label} panel`} onClick={() => onPanelPopout(id, label)}>
-          {detachedPanels[`panel:${id}`] ? <PanelTopClose size={12} /> : <ExternalLink size={12} />}</button>}</div>)}
-    {onPopout && <button className="dock-popout" role="button" title={detached ? 'Dock workspace panels' : 'Pop out workspace panels'} aria-label={detached ? 'Dock workspace panels' : 'Pop out workspace panels'} onClick={onPopout}>
-      {detached ? <PanelTopClose size={14} /> : <ExternalLink size={14} />}</button>}
+          {detachedPanels[`panel:${id}`] ? <PanelTopClose size={12} /> : <ExternalLink size={12} />}</button>}</div>; })}
+    {/* no button to pop the whole side panel out (2026-12-05): Ctrl+K has it, and each tab still pops out on its own */}
   </div>;
 }
 

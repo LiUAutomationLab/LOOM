@@ -1,0 +1,9 @@
+knowledge Geometry.Operations.GlueSolids {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input target "the solid the tool is joined to";
+  input tool "the solid set on a flat face of the target, touching without overlap";
+  aliases { "glue solids"; "glue block on face"; }
+  works "joins the tool to the target on the flat faces where they touch";
+  notFor "solids that overlap: use a plain union";
+  returns "changed";
+}

@@ -1,0 +1,8 @@
+knowledge Geometry.SheetMetal.Stamp {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input tool "the punch solid pressed into the base flange";
+  aliases { "stamp"; "custom punch"; "custom forming tool"; }
+  works "presses your own punch solid into the base flange with a wall of one sheet thickness";
+  returns "changed";
+}

@@ -1,0 +1,10 @@
+knowledge Geometry.SheetMetal.FormingToolCatalogue {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input at "the point on the base flange where the tool is pressed";
+  input tool "the named catalogue forming tool to press";
+  input rotation "turns the feature about the point";
+  aliases { "forming tool library"; "design library tool"; "counter-sink emboss"; "tool catalogue"; }
+  works "presses a named catalogue tool into the base flange at the point";
+  returns "changed";
+}

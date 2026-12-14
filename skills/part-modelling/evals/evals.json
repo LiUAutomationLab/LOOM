@@ -1,0 +1,47 @@
+{
+  "skill": "part-modelling",
+  "tasks": [
+    {
+      "id": "rounded-plate-four-holes",
+      "prompt": "A 60 x 40 x 8 mm plate with its four corners rounded to 5 mm and four 6 mm through holes on a 44 x 24 mm rectangle, centred on the plate.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          18123.5,
+          0.5
+        ],
+        "tree_issues": 0
+      },
+      "why": "(60*40 - 4*(5^2 - pi*5^2/4))*8 - 4*pi*3^2*8 = (2400 - 21.46)*8 - 904.78 = 18123.5 mm3"
+    },
+    {
+      "id": "u-grab-handle",
+      "prompt": "A U-shaped grab handle of 10 mm round bar: two legs 50 mm high, 80 mm apart on their centre lines, the two top corners bent to a 20 mm radius (measured on the bar's centre line).",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          12788.9,
+          1.0
+        ],
+        "tree_issues": 0
+      },
+      "why": "path 2*(50-20) + (80-40) + 2*(pi/2*20) = 162.832 mm; pi*5^2 * 162.832 = 12788.9 mm3"
+    },
+    {
+      "id": "square-transition",
+      "prompt": "A solid transition block that tapers from an 80 x 80 mm square at the bottom to a 40 x 40 mm square 100 mm above it, centred on the same axis, with straight sides.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          373333.3,
+          0.5
+        ],
+        "tree_issues": 0
+      },
+      "why": "frustum 100/3 * (6400 + 1600 + sqrt(6400*1600)) = 100/3 * 11200 = 373333.3 mm3"
+    }
+  ]
+}

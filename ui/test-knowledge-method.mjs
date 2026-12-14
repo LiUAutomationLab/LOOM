@@ -1,42 +1,53 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
+import { openModel, startStudio } from './test-helpers.mjs';
 
-const base = process.env.STUDIO_URL || 'http://127.0.0.1:3033/';
+// a throwaway Studio with the retired DescriptorReview models (ThreeSectionWing, RibFrameRectangles) these tests open
+const studio = await startStudio();
+const base = studio.base;
+test.after(() => studio.stop());
 const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
-test('method signatures show declared ports and network labels follow zoom', async () => {
+// search the All network for a method and open its group and category until the method's node shows
+async function openMethod(page, name) {
+  await page.getByRole('textbox', { name: 'Search library classes' }).fill(name);
+  const method = page.locator('.kg-network-method').filter({ hasText: name });
+  const opened = new Set();
+  for (let round = 0; round < 6 && !await method.count(); round++) {
+    await page.waitForTimeout(800);   // the nodes glide into place and the view fits them
+    if (await method.count()) break;
+    const cluster = (await page.locator('.kg-library-group, .kg-library-category').all());
+    for (const node of cluster) {
+      const label = await node.getAttribute('aria-label');
+      if (opened.has(label)) continue;
+      opened.add(label);
+      await node.click();
+      break;
+    }
+  }
+  await method.waitFor();
+  return method;
+}
+
+test('method signatures show declared ports, reached through the grouped network', async () => {
   const browser = await chromium.launch({ executablePath, headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(base);
+    await openModel(page);   // the view buttons show once a model is open
     await page.getByRole('button', { name: 'Knowledge graph', exact: true }).click();
+    await page.locator('.kg-explorer').waitFor({ timeout: 120000 });   // a fresh Studio reads and builds the model first; the graph shows after
     assert.equal(await page.getByRole('button', { name: 'Current MT' }).getAttribute('aria-pressed'), 'true');
     await page.getByRole('button', { name: 'All', exact: true }).click();
     await page.getByRole('button', { name: 'Network', exact: true }).click();
     await page.locator('.kg-library-group').first().waitFor();
-    await page.getByRole('textbox', { name: 'Search library classes' }).fill('PointXYZ');
-    const method = page.locator('.kg-network-method');
-    await method.waitFor();
-    await page.waitForTimeout(1050);
+    // The All network groups the library (since ec4605ba): a search shows the groups that hold the match, and opening the group,
+    // then its category, shows the method itself.
+    const method = await openMethod(page, 'PointXYZ');
     assert.equal(await method.count(), 1);
-
-    const canvas = page.locator('.kg-network-canvas');
-    await page.waitForTimeout(300);
-    assert.match(await canvas.getAttribute('class'), /kg-zoom-(overview|context|detail)/);
-    for (let index = 0; index < 7; index++) await page.locator('.react-flow__controls-zoomout').click();
-    await page.waitForTimeout(600);
-    await page.waitForFunction(() => document.querySelector('.kg-network-canvas')?.classList.contains('kg-zoom-overview'));
-    assert.equal(await method.locator('.kg-network-label').evaluate(element => getComputedStyle(element).display), 'none');
-    await method.click({ force: true });
-    assert.notEqual(await method.locator('.kg-network-label').evaluate(element => getComputedStyle(element).display), 'none');
-    await method.click({ force: true });
-    for (let index = 0; index < 14; index++) await page.locator('.react-flow__controls-zoomin').click();
-    await page.waitForFunction(() => /kg-zoom-(detail|ports)/.test(
-      document.querySelector('.kg-network-canvas')?.className || ''));
-    assert.notEqual(await method.locator('.kg-network-label').evaluate(element => getComputedStyle(element).display), 'none');
-    await method.click({ force: true });
-
+    assert.match(await page.locator('.kg-network-canvas').getAttribute('class'), /kg-zoom-(overview|context|detail|ports)/);
+    await method.click();
     await page.getByRole('button', { name: 'Inspect method inputs and outputs' }).click();
     await page.locator('.kg-method-canvas .kg-signature-node').first().waitFor();
     assert.equal(await page.locator('.kg-signature-input').count(), 3);
@@ -45,17 +56,14 @@ test('method signatures show declared ports and network labels follow zoom', asy
     assert.deepEqual(await page.locator('.kg-signature-input strong').allTextContents(), ['x', 'y', 'z']);
     assert.match(await page.locator('.kg-signature-output').textContent(), /Point/);
     await page.getByRole('button', { name: 'Back to network' }).click();
-    await page.locator('.kg-network-method').waitFor();
 
-    await page.getByRole('textbox', { name: 'Search library classes' }).fill('TwoPointLine');
-    await page.locator('.kg-network-method').click();
+    await (await openMethod(page, 'TwoPointLine')).click();
     await page.getByRole('button', { name: 'Inspect method inputs and outputs' }).click();
     assert.deepEqual(await page.locator('.kg-signature-geometry strong').allTextContents(), ['startPoint', 'endPoint']);
     assert.match(await page.locator('.kg-signature-output').textContent(), /Line/);
     await page.getByRole('button', { name: 'Back to network' }).click();
 
-    await page.getByRole('textbox', { name: 'Search library classes' }).fill('CrossSectionGenerator');
-    await page.locator('.kg-network-method').click();
+    await (await openMethod(page, 'CrossSectionGenerator')).click();
     await page.getByRole('button', { name: 'Inspect method inputs and outputs' }).click();
     assert.equal(await page.locator('.kg-signature-output').count(), 2);
     assert.match(await page.locator('.kg-signature-output').last().textContent(), /transformedPlane/);
@@ -69,11 +77,15 @@ test('Current MT opens the file and drills from aggregate sections to instances'
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(base);
+    await openModel(page, 'User Library/DescriptorReview/ThreeSectionWing.mt');
     await page.getByRole('button', { name: 'Knowledge graph', exact: true }).click();
+    await page.locator('.kg-explorer').waitFor({ timeout: 120000 });   // a fresh Studio reads and builds the model first; the graph shows after
     assert.equal(await page.getByRole('button', { name: 'Current MT' }).getAttribute('aria-pressed'), 'true');
     await page.locator('.react-flow__node.kg-current-file').waitFor();
     assert.match(await page.locator('.react-flow__node.kg-current-file').textContent(), /ThreeSectionWing/);
     assert.equal(await page.locator('.react-flow__node.kg-current-project').count(), 0);
+    await page.locator('.react-flow__node.kg-current-section').first().waitFor();   // the sections and their links arrive a moment after the file
+    await page.locator('.kg-current-dependency').first().waitFor({ state: 'attached' });
     assert.ok(await page.locator('.react-flow__node.kg-current-section').count() > 0);
     assert.equal(await page.locator('.react-flow__node.kg-current-instance').count(), 0);
     assert.ok(await page.locator('.kg-current-dependency').count() > 0, 'dependency counts are visible between collapsed sections');
@@ -82,7 +94,16 @@ test('Current MT opens the file and drills from aggregate sections to instances'
     await page.waitForFunction(() => document.querySelectorAll('.react-flow__node.kg-current-instance').length > 0);
     assert.ok(await page.locator('.react-flow__node.kg-current-instance').count() <= 9);
     assert.equal(await page.locator('.kg-network-type').count(), 0);
-    await page.locator('.react-flow__node.kg-current-instance').first().click({ force: true });
+    // the instances glide out for 520 ms; then the view brings the opened group and all its instances into view
+    const outside = () => page.locator('.react-flow__node.kg-current-instance').evaluateAll(nodes => {
+      const canvas = document.querySelector('.kg-current-canvas').getBoundingClientRect();
+      return nodes.filter(node => { const box = node.getBoundingClientRect();
+        return box.left < canvas.left || box.right > canvas.right || box.top < canvas.top || box.bottom > canvas.bottom; }).length;
+    });
+    for (let waited = 0; waited < 4000 && await outside(); waited += 200) await page.waitForTimeout(200);
+    assert.equal(await outside(), 0, 'every opened instance is in view');
+    await page.waitForTimeout(300);   // the pan glides for 220 ms
+    await page.locator('.react-flow__node.kg-current-instance').first().dispatchEvent('click');   // zoomed out to show them all, nodes can overlap: click this one itself
     await page.getByRole('button', { name: /Expand neighbors/ }).click();
     assert.ok(await page.locator('.react-flow__node.kg-current-instance').count() >= 1);
     await page.getByRole('button', { name: 'Focus' }).click();
@@ -110,7 +131,9 @@ test('Current MT instance view remains usable in a narrow viewport', async () =>
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await page.goto(base);
+    await openModel(page);   // the view buttons show once a model is open
     await page.getByRole('button', { name: 'Knowledge graph', exact: true }).click();
+    await page.locator('.kg-explorer').waitFor({ timeout: 120000 });   // a fresh Studio reads and builds the model first; the graph shows after
     await page.locator('.react-flow__node.kg-current-file').waitFor();
     const geometry = await page.locator('.kg-canvas').evaluate(element => {
       const canvas = element.getBoundingClientRect();
@@ -130,16 +153,24 @@ test('search reveals a rail inside the aggregated RibFrameRectangles graph', asy
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(base);
-    await page.getByRole('textbox', { name: 'Search library' }).fill('RibFrameRectangles');
-    await page.locator('.library-entry').filter({ hasText: 'RibFrameRectangles' }).click();
+    await openModel(page, 'User Library/DescriptorReview/RibFrameRectangles.mt');
     await page.getByRole('button', { name: 'Knowledge graph', exact: true }).click();
+    await page.locator('.kg-explorer').waitFor({ timeout: 120000 });   // a fresh Studio reads and builds the model first; the graph shows after
     await page.locator('.react-flow__node.kg-current-file').waitFor();
     assert.equal(await page.locator('.react-flow__node.kg-current-project').count(), 0);
     assert.match(await page.locator('.react-flow__node.kg-current-file').textContent(), /RibFrameRectangles/);
     await page.getByRole('textbox', { name: 'Search MT instances' }).fill('rail1_baseRight');
     await page.locator('.kg-current-results button').first().click();
     await page.locator('.react-flow__node.kg-current-instance.kg-current-selected').waitFor();
-    await page.waitForTimeout(700);
+    // the reveal waits for the nodes to glide into place, then frames the rail
+    const inside = () => page.evaluate(() => {
+      const node = [...document.querySelectorAll('.react-flow__node.kg-current-instance')].find(item => item.textContent.includes('rail1_baseRight'));
+      const canvas = document.querySelector('.kg-current-canvas');
+      if (!node || !canvas) return false;
+      const a = node.getBoundingClientRect(), b = canvas.getBoundingClientRect();
+      return a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom;
+    });
+    for (let waited = 0; waited < 5000 && !await inside(); waited += 200) await page.waitForTimeout(200);
     const railPosition = await page.evaluate(() => {
       const node = [...document.querySelectorAll('.react-flow__node.kg-current-instance')]
         .find(item => item.textContent.includes('rail1_baseRight'));

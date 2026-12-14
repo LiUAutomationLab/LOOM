@@ -1,0 +1,14 @@
+knowledge Geometry.Operations.CircularLayout {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input axis "the line the angles are measured about";
+  input solid "the solid a round face or edge is picked on to give the axis";
+  input at "points picked on solid that give the axis of a round face or edge";
+  input count "number of angles";
+  input angle "total angle they spread over, or the angle between neighbours when spacing is step";
+  input spacing "spread fits count over angle; step makes angle the gap between neighbours";
+  input alignment "left puts the original first, centre in the middle, right last";
+  input reverse "turns them all the other way";
+  aliases { "circular layout"; "pattern angles"; }
+  works "gives the axis line and the angles of a circular pattern; makes no geometry";
+  shows { kind layout; why "places other features: layout"; }
+}

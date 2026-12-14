@@ -1,0 +1,122 @@
+/* The right-hand dock (Inspector, Structure, Product; Chat has its own sheet) in the node-card look shared with the Optimise workflow and the
+   body-graph nodes: panels of solid cards, each with a tinted header bar, values as pills and chips, soft rules, one tone per panel
+   (Inspector teal, Structure blue, Product amber, Chat violet). Colours are the app's own theme tokens, so light and dark follow the toggle. */
+
+/* ---- the tab bar: the same tab style as the ribbon (strip C): cells with a hairline between, the open one raised with a line under it; the icon keeps the panel's tone ---- */
+.dock-tabs.dock-tabs { gap: 0; padding: 0; min-height: 32px; align-items: stretch; background: var(--sc-panel); border-bottom: 1px solid var(--sc-rule); overflow: hidden; container-type: inline-size; }
+.dock-tabs.dock-tabs .dock-tab-slot { --tone: var(--sc-accent); flex: 1 1 0; border-radius: 0; border-right: 1px solid var(--sc-rule); min-width: 38px; }
+.dock-tabs.dock-tabs .dock-tab-slot:nth-child(2) { --tone: #4c8dff; }
+.dock-tabs.dock-tabs .dock-tab-slot:nth-child(3) { --tone: var(--sc-folder, #e0a63a); }
+.dock-tabs.dock-tabs .dock-tab-slot:nth-child(4) { --tone: #a98bf0; }
+.dock-tabs.dock-tabs .dock-tab-slot > button[role="tab"] { height: 32px; padding: 0 10px; gap: 6px; border: 0; border-radius: 0; background: transparent; color: var(--sc-dim); font-size: 13px; font-weight: 400; box-shadow: none; }
+.dock-tabs.dock-tabs .dock-tab-slot > button[role="tab"]:hover { background: var(--sc-hover); color: var(--sc-text); }
+.dock-tabs.dock-tabs .dock-tab-slot > button[role="tab"] svg { color: var(--tone); flex: 0 0 16px; width: 16px; min-width: 16px; height: 16px; }
+.dock-tabs.dock-tabs .dock-tab-slot > button[role="tab"] > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-tabs.dock-tabs .dock-tab-slot.active > button[role="tab"] { background: var(--sc-header); border: 0; color: var(--sc-text); font-weight: 400; box-shadow: inset 0 -2px 0 var(--ws-accent, var(--sc-accent)); }
+.dock-tabs.dock-tabs .dock-tab-slot > button[role="tab"]:focus-visible { outline: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ws-accent, var(--sc-accent)) 55%, transparent); }
+/* the dock can be as narrow as 260 px: below 380 px only the open tab shows its name, the others keep their icon */
+@container (max-width: 380px) {
+  .dock-tabs.dock-tabs .dock-tab-slot:not(.active) > button[role="tab"] span { display: none; }
+  .dock-tabs.dock-tabs .dock-tab-slot:not(.active) { flex: 0 0 38px; }
+  .dock-tabs.dock-tabs .dock-tab-slot:not(.active) > button[role="tab"] { padding: 0; justify-content: center; }
+  .dock-tabs.dock-tabs .dock-tab-slot:not(.active) > .dock-tab-popout { display: none; }   /* the open tab keeps its pop-out (it sits in the tab's corner): the dock opens at 339 px, so hiding it there left no way to pop a panel out */
+}
+
+/* ---- Inspector ---- */
+.three-parameters { --tone: var(--sc-accent); background: var(--sc-bar); color: var(--sc-text); }
+.three-parameters .pane-summary { display: flex; align-items: center; gap: 10px; margin: 10px 10px 0; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--sc-border)); border-radius: 10px;
+  background: color-mix(in srgb, var(--tone) 13%, var(--sc-panel)); box-shadow: 0 2px 10px rgba(0, 0, 0, .16); }
+.three-parameters .pane-summary-icon { display: grid; place-items: center; flex: 0 0 auto; width: 28px; height: 28px; border-radius: 8px; color: var(--tone); background: color-mix(in srgb, var(--tone) 18%, transparent); }
+.three-parameters .pane-summary strong { display: block; font-size: 13px; font-weight: 600; }
+.three-parameters .pane-summary small { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 6px; font: 10.5px/1.5 var(--code-font); color: var(--sc-dim); background: color-mix(in srgb, var(--sc-text) 8%, transparent); }
+.three-parameters .three-object-selection { margin: 10px 10px 0; padding: 9px 12px 11px; border: 1px solid var(--sc-border); border-radius: 10px; background: var(--sc-panel); box-shadow: 0 2px 10px rgba(0, 0, 0, .14); }
+.three-parameters .three-object-selection label { display: grid; gap: 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--sc-dim); }
+.three-parameters .three-object-selection select { height: 32px; padding: 0 8px; border: 1px solid var(--sc-border); border-radius: 8px; background: var(--sc-bar); color: var(--sc-text); font-size: 12.5px; letter-spacing: 0; text-transform: none; }
+.three-parameters .three-parameter-heading { display: flex; align-items: center; gap: 6px; margin: 12px 10px 8px; padding: 4px 6px 4px 10px; border: 1px solid color-mix(in srgb, var(--tone) 24%, var(--sc-border)); border-radius: 8px; background: color-mix(in srgb, var(--tone) 11%, var(--sc-panel)); }
+.three-parameters .three-parameter-heading .section-toggle { display: flex; align-items: center; justify-content: flex-start; gap: 8px; flex: 1; min-width: 0; padding: 4px 0; background: transparent; border: 0; color: var(--sc-text); font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; text-align: left; }
+/* the whole header row is the toggle: only its chevron turns (turning the button itself stood it on end over the cards below) */
+.three-parameters .three-parameter-heading .section-toggle, .three-parameters .three-parameter-heading .section-toggle[aria-expanded="false"], .three-parameters .three-parameter-heading .section-toggle:active { transform: none; width: auto; height: auto; border-radius: 6px; }
+.three-parameters .three-parameter-heading .section-toggle > svg { flex: 0 0 14px; color: var(--tone); transition: transform 160ms ease-out; }
+.three-parameters .three-parameter-heading .section-toggle[aria-expanded="false"] > svg { transform: rotate(-90deg); }
+.three-parameters .three-parameter-heading .section-toggle > strong { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; color: inherit; }
+.three-parameters .three-parameter-heading .section-toggle > .section-count { padding: 0 7px; border-radius: 6px; font: 10.5px/1.6 var(--code-font); letter-spacing: 0; color: var(--sc-dim); background: color-mix(in srgb, var(--sc-text) 8%, transparent); }
+.three-parameters .three-parameter-heading .section-toggle:hover { background: transparent; color: var(--tone); }
+@media (prefers-reduced-motion: reduce) { .three-parameters .three-parameter-heading .section-toggle > svg { transition: none; } }
+.three-parameters .three-parameter-heading .icon-button { width: 26px; height: 26px; padding: 0; border: 1px solid var(--sc-border); border-radius: 7px; background: var(--sc-bar); color: var(--sc-dim); transition: border-color .15s, color .15s; }
+.three-parameters .three-parameter-heading .icon-button:hover { border-color: color-mix(in srgb, var(--tone) 65%, transparent); color: var(--tone); }
+.three-parameters .typed-configuration { padding: 0 10px 12px; }
+.three-parameters .typed-configuration > p { margin: 0 2px 10px; font-size: 11.5px; line-height: 1.5; color: var(--sc-dim); }
+.three-parameters .typed-configuration-parameter { margin: 0 0 10px; padding: 0 0 10px; border: 1px solid var(--sc-border); border-radius: 10px; background: var(--sc-panel); overflow: hidden; box-shadow: 0 2px 10px rgba(0, 0, 0, .14); transition: border-color .15s; }
+.three-parameters .typed-configuration-parameter:hover, .three-parameters .typed-configuration-parameter:focus-within { border-color: color-mix(in srgb, var(--tone) 55%, var(--sc-border)); }
+.three-parameters .typed-configuration-parameter .parameter-heading { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 7px 12px; background: color-mix(in srgb, var(--tone) 12%, var(--sc-panel)); border-bottom: 1px solid color-mix(in srgb, var(--tone) 24%, transparent); }
+.three-parameters .typed-configuration-parameter .parameter-heading strong { flex: 1; min-width: 0; margin: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.three-parameters .typed-configuration-parameter .parameter-heading code { order: 2; display: inline-block; margin: 0; padding: 1px 8px; border-radius: 6px; font: 10.5px/1.5 var(--code-font); color: color-mix(in srgb, var(--tone) 75%, var(--sc-text)); background: color-mix(in srgb, var(--tone) 18%, transparent); }
+.three-parameters .typed-configuration-parameter .parameter-origin { display: block; margin: 0; padding: 0 12px; font: 10.5px/1.5 var(--code-font); color: var(--sc-dim); }
+.three-parameters .typed-configuration-parameter .parameter-number { margin: 8px 0 0; padding: 0 12px; }
+.three-parameters .typed-configuration-parameter .parameter-number input { width: 108px; height: 30px; padding: 0 9px; border: 1px solid var(--sc-border); border-radius: 8px; background: var(--sc-bar); color: var(--sc-text); font: 12.5px var(--code-font); font-variant-numeric: tabular-nums; }
+.three-parameters .typed-configuration-parameter .parameter-number input:focus { outline: 2px solid color-mix(in srgb, var(--tone) 55%, transparent); outline-offset: 0; border-color: var(--tone); }
+.three-parameters .typed-configuration-parameter .parameter-number small { width: auto; padding: 1px 8px; border-radius: 6px; font: 10.5px/1.5 var(--code-font); color: var(--sc-dim); background: color-mix(in srgb, var(--sc-text) 8%, transparent); }
+.three-parameters .typed-configuration-parameter .parameter-advanced { margin: 8px 0 0; padding: 0 12px; font-size: 11.5px; }
+.three-parameters .typed-configuration-parameter .parameter-advanced summary { cursor: pointer; color: var(--sc-dim); }
+.three-parameters .typed-configuration-parameter .parameter-advanced summary:hover { color: var(--sc-text); }
+.three-parameters .typed-configuration-parameter textarea { border: 1px solid var(--sc-border); border-radius: 8px; background: var(--sc-bar); color: var(--sc-text); font: 11.5px/1.5 var(--code-font); }
+.three-parameters .kernel-surface-info { margin: 0 10px 12px; padding: 10px 12px; border: 1px solid var(--sc-border); border-radius: 10px; background: var(--sc-panel); font-size: 11.5px; color: var(--sc-dim); }
+
+/* ---- Structure: each group a card, each item a row ---- */
+.structure-list { --tone: #4c8dff; display: grid; gap: 10px; padding: 10px; background: var(--sc-bar); color: var(--sc-text); }
+.structure-list section { border: 1px solid var(--sc-border); border-radius: 10px; background: var(--sc-panel); overflow: hidden; box-shadow: 0 2px 10px rgba(0, 0, 0, .14); }
+.structure-list h3 { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 7px 12px; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--sc-dim);
+  background: color-mix(in srgb, var(--tone) 13%, var(--sc-panel)); border-bottom: 1px solid color-mix(in srgb, var(--tone) 24%, transparent); }
+.structure-list h3 span { padding: 0 7px; border-radius: 6px; font: 10.5px/1.6 var(--code-font); letter-spacing: 0; color: color-mix(in srgb, var(--tone) 75%, var(--sc-text)); background: color-mix(in srgb, var(--tone) 18%, transparent); }
+.structure-list button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 12px 8px 9px; border: 0; border-top: 1px solid var(--sc-rule); border-left: 3px solid transparent; background: transparent; color: var(--sc-text); font-size: 12.5px; text-align: left; transition: background .15s; }
+.structure-list h3 + button { border-top: 0; }
+.structure-list button:hover { background: color-mix(in srgb, var(--tone) 8%, transparent); }
+.structure-list button.selected { background: color-mix(in srgb, var(--tone) 15%, transparent); border-left-color: var(--tone); }
+.structure-list button svg { flex: 0 0 auto; color: var(--tone); }
+.structure-list button small { display: inline-block; margin-top: 3px; padding: 0 7px; border-radius: 6px; font: 10.5px/1.6 var(--code-font); color: var(--sc-dim); background: color-mix(in srgb, var(--sc-text) 8%, transparent); }
+
+/* ---- Product: one card, the model's name as its header ---- */
+.inspector .library-file-details { --tone: var(--sc-folder, #e0a63a); margin: 10px; padding: 0 0 12px; border: 1px solid var(--sc-border); border-radius: 10px; background: var(--sc-panel); overflow: hidden; box-shadow: 0 2px 10px rgba(0, 0, 0, .14); color: var(--sc-text); }
+.inspector .library-file-details h2 { margin: 0 0 10px; padding: 9px 12px; font-size: 13.5px; font-weight: 600; background: color-mix(in srgb, var(--tone) 13%, var(--sc-panel)); border-bottom: 1px solid color-mix(in srgb, var(--tone) 26%, transparent); }
+.inspector .library-file-details > :not(h2) { margin-left: 12px; margin-right: 12px; }
+.inspector .library-file-details .library-path { display: block; width: fit-content; max-width: calc(100% - 24px); padding: 1px 8px; border-radius: 6px; font: 10.5px/1.6 var(--code-font); color: var(--sc-dim); background: color-mix(in srgb, var(--sc-text) 8%, transparent); }
+.inspector .library-file-details p { font-size: 12px; line-height: 1.6; color: var(--sc-text); }
+.inspector .library-file-details span { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 11px; color: color-mix(in srgb, var(--tone) 75%, var(--sc-text)); background: color-mix(in srgb, var(--tone) 16%, transparent); }
+
+/* A parameter's status sits right under its input, above the advanced options, in reach of the eye that just changed the value. */
+.typed-configuration-parameter { display: flex; flex-direction: column; }
+.typed-configuration-parameter > details { order: 3; }
+.typed-configuration-parameter > .parameter-feedback { order: 2; scroll-margin-bottom: 14px; }
+.typed-configuration-parameter > .parameter-error { margin: 6px 12px 4px; padding: 6px 9px; border: 1px solid color-mix(in srgb, #ef6a6a 55%, transparent); border-radius: 7px; background: color-mix(in srgb, #ef6a6a 14%, var(--sc-panel)); color: var(--sc-text); font-size: 12px; overflow-wrap: anywhere; }
+
+/* ---- Inspector: the selected feature's own values (FeatureValues.jsx) ---- */
+.three-parameters .feature-values { margin: 0 10px 12px; padding: 0 0 8px; border: 1px solid var(--sc-border); border-radius: 10px; background: var(--sc-panel); overflow: hidden; box-shadow: 0 2px 10px rgba(0, 0, 0, .14); }
+.three-parameters .feature-values > header { display: flex; align-items: center; gap: 6px; padding: 7px 8px 7px 12px; margin-bottom: 6px; background: color-mix(in srgb, var(--tone) 12%, var(--sc-panel)); border-bottom: 1px solid color-mix(in srgb, var(--tone) 24%, transparent); }
+.three-parameters .feature-values > header > div { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.three-parameters .feature-values > header strong { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.three-parameters .feature-values > header small { font-size: 11px; color: var(--sc-dim); white-space: nowrap; }
+.three-parameters .feature-values > header .icon-button { width: 26px; height: 26px; padding: 0; border: 1px solid var(--sc-border); border-radius: 7px; background: var(--sc-bar); color: var(--sc-dim); }
+.three-parameters .feature-values > header .icon-button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--tone) 65%, transparent); color: var(--tone); }
+.three-parameters .feature-value { display: grid; grid-template-columns: minmax(70px, 40%) 1fr; align-items: center; gap: 8px; padding: 3px 12px; font-size: 12px; }
+.three-parameters .feature-value > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.three-parameters .feature-value > span small { font-size: 10px; color: var(--sc-dim); }
+.three-parameters .feature-value input:where(:not([type="checkbox"], [type="radio"])) { width: 100%; height: 28px; padding: 0 8px; border: 1px solid var(--sc-border); border-radius: 7px; background: var(--sc-bar); color: var(--sc-text); font: 12px var(--code-font); }
+.three-parameters .feature-value input:focus { outline: 2px solid color-mix(in srgb, var(--tone) 55%, transparent); outline-offset: 0; border-color: var(--tone); }
+.three-parameters .feature-value.is-default input { color: var(--sc-dim); font-style: italic; }
+.three-parameters .feature-value.is-driven code { padding: 2px 8px; border-radius: 6px; font: 11px/1.5 var(--code-font); color: color-mix(in srgb, var(--tone) 75%, var(--sc-text)); background: color-mix(in srgb, var(--tone) 14%, transparent); overflow-wrap: anywhere; }
+.three-parameters .feature-values-from { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 12px 0; }
+.three-parameters .feature-values-from small { margin-right: 2px; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--sc-dim); }
+.three-parameters .feature-chip { padding: 1px 8px; border: 1px solid var(--sc-border); border-radius: 6px; background: var(--sc-bar); color: var(--sc-text); font: 11px/1.6 var(--code-font); cursor: pointer; }
+.three-parameters .feature-chip:hover { border-color: var(--tone); color: var(--tone); }
+.three-parameters .feature-values-note { margin: 6px 12px 0; font-size: 11px; line-height: 1.45; color: var(--sc-dim); }
+.three-parameters .feature-values-note code { font: 10.5px var(--code-font); }
+
+/* ---- Inspector: the measurement card's tucked-away kernel details, and a result that did not build cleanly ---- */
+.three-parameters .kernel-surface-info strong { color: var(--sc-text); }
+.three-parameters .kernel-details { margin-top: 4px; }
+.three-parameters .kernel-details summary { cursor: pointer; font-size: 10.5px; letter-spacing: .04em; color: var(--sc-dim); opacity: .8; }
+.three-parameters .kernel-details summary:hover { opacity: 1; color: var(--sc-text); }
+.three-parameters .kernel-details[open] { display: grid; gap: 2px; }
+.three-parameters .kernel-details small { font: 10.5px/1.5 var(--code-font); color: var(--sc-dim); }
+.three-parameters .kernel-surface-info.is-problem { border-color: color-mix(in srgb, #e0a63a 55%, var(--sc-border)); }
+.three-parameters .kernel-surface-info.is-problem strong { color: #e0a63a; }

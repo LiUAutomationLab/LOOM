@@ -1,0 +1,7 @@
+knowledge Geometry.SheetMetal.Refold {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the unfolded sheet to fold back";
+  input bends "points on the flat bend zones to fold back";
+  aliases { "refold"; "fold back"; "fold"; }
+  works "folds an unfolded sheet back, carrying the cuts made on the flat onto the folded part";
+}

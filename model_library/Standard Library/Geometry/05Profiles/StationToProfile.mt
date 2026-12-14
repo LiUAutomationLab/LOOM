@@ -2,9 +2,9 @@ MT StationToProfile {
   descriptor {
     version "0.7"; usage Template;
   }
-  naturalLanguage { summary "Typed geometric adapter: construct a CircularSection from one Station and export its profile."; }
+  naturalLanguage { summary "Typed geometric adapter: construct a CircularSection from one Station and export its profile."; useWhen "Use it to convert a single Station into a Profile, specifically when you need a CircularSection from that station."; }
   methodSignature {
-    input Station item source configuration.item;
+    value Station item source configuration.item;
     output Profile result source algorithm.section.profile;
   }
   configuration { parameter Station item required; }

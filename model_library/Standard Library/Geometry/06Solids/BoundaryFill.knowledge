@@ -1,0 +1,12 @@
+knowledge Geometry.Solids.BoundaryFill {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input at "test points: the cells holding these points are kept and joined into one solid";
+  input keepTools "true keeps the tool bodies beside the filled cells; false gives the cells alone";
+  input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
+  input planes "planes that cut space into cells, cut to twice the box round the solids";
+  input solids "the solids that cut space into cells";
+  input surfaces "surfaces that cut space into cells, only as far as they reach";
+  input targets "the bodies the result is fused with, cut from or intersected with, picked in 3D";
+  aliases { "boundary fill"; "fill between parts"; "volume from boundaries"; "cell fill"; }
+  works "keeps the space cells, cut out by the given solids, planes and surfaces, that hold the points in at";
+}

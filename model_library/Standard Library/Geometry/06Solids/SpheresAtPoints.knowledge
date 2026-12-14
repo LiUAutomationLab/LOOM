@@ -1,0 +1,7 @@
+knowledge Geometry.Solids.SpheresAtPoints {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input centers "the centre points, one sphere at each, in order";
+  input radius "radius shared by all the spheres";
+  aliases { "spheres at points"; "balls at points"; "many spheres"; }
+  works "one sphere per center point, all with the same radius, as separate solids";
+}

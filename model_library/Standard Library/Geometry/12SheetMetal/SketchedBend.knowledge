@@ -1,0 +1,12 @@
+knowledge Geometry.SheetMetal.SketchedBend {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input path "the line the sheet is folded along, projected onto the base";
+  input hold "a point on the side that stays flat";
+  input angle "how far the other side is bent";
+  input bendRadius "the bend radius; 0 takes the sheet's";
+  input direction "whether the bent side goes up or down";
+  input linePosition "where the line sits in the bend: start, centreline, end or mould line";
+  aliases { "sketched bend"; "bend along line"; "fold line"; }
+  works "folds the base flange along the line, the side holding the point staying flat";
+}

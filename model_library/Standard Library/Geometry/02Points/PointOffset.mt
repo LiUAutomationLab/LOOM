@@ -1,14 +1,12 @@
 MT PointOffset {
   descriptor { implementation Primitive; }
   naturalLanguage {
-    summary "Creates a point by displacing an existing point in a coordinate frame.";
+    summary "Creates a point by displacing an existing point in a coordinate frame."; useWhen "Use it to place a single point at a specific X, Y, and Z distance from an existing reference point.";
     concepts { Geometry.Point3D; }
   }
   methodSignature {
     input Point referencePoint cardinality [1, 1];
-    input Length dx source configuration.dx;
-    input Length dy source configuration.dy;
-    input Length dz source configuration.dz;
+    values configuration;
     output Point point;
     objectMapping {
       referencePoint = referencePoint;

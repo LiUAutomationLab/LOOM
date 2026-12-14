@@ -1,0 +1,10 @@
+knowledge Geometry.SheetMetal.SweptFlange {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input at "points on the sheet edges the flange follows, one on each edge";
+  input profile "the flange centre line drawn square to the edge";
+  input bendRadius "the bend radius at every corner; 0 takes the sheet's";
+  aliases { "swept flange"; "flange along curve"; "curved edge flange"; }
+  works "runs the flange profile along the picked sheet edges, at least one curved";
+  returns "changed";
+}

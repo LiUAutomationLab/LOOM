@@ -1,0 +1,9 @@
+knowledge Geometry.Curves.AutoAxis {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid the picks are made on";
+  input at "the 1 or 2 picked points on faces or edges that define the axis";
+  input length "the length of the axis when a flat face gives it";
+  aliases { "auto axis"; "axis from picks"; }
+  works "works out an axis from one or two picks of round faces, edges or flat faces";
+  returns "new";
+}

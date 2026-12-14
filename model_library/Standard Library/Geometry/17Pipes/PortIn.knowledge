@@ -1,0 +1,7 @@
+knowledge Geometry.Pipes.PortIn {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part that carries the port";
+  input name "the name of the port to read from that part";
+  aliases { "port in"; "read port"; "named port"; }
+  works "reads a named port of a part as it is posed now";
+}

@@ -1,0 +1,15 @@
+knowledge Geometry.Operations.AlignSolid {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that is moved";
+  input at "points picked on the solid's face or edge that is lined up";
+  input target "the solid it is lined up with";
+  input targetAt "points picked on the target's face or edge";
+  input kind "what is lined up: face, edge or point";
+  input mode "mate puts faces face to face, align same way, offset leaves a gap";
+  input offset "the gap left between the faces";
+  input flip "turns the result the other way round";
+  input axes "which world axes of the shift are kept, such as xy leaves the height alone";
+  input angle "turn of the body about the target face's normal or the target axis once lined up";
+  aliases { "align faces"; "align to face"; "line up faces"; "flush with"; }
+  works "moves the solid only; the target stays put";
+}

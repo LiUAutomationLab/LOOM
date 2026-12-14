@@ -1,0 +1,10 @@
+knowledge Geometry.Profiles.CircularSection {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input position "the position of the section along its axis";
+  input radius "the radius of the circular section";
+  input nx "x component of the section's normal";
+  input ny "y component of the section's normal";
+  input nz "z component of the section's normal";
+  aliases { "circular section"; "round section"; }
+  works "makes one circle profile from a centre, radius and normal direction";
+}

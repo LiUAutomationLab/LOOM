@@ -1,0 +1,3 @@
+.save-study { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
+.save-study[data-state="saved"] { color: var(--success, #2f7d4f); }
+.save-study[data-state="error"] { color: var(--danger, #b3261e); }

@@ -1,0 +1,9 @@
+knowledge Geometry.SheetMetal.LoftedBend {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input profileA "the closed polygon profile at the start of the loft";
+  input profileB "the closed polygon profile at the end, with the same number of points";
+  input thickness "the sheet thickness, inward";
+  input kFactor "where the neutral line lies, as a fraction of the thickness from the inside";
+  aliases { "lofted bend"; "sheet loft"; "square to round"; }
+  works "lofts sheet from one closed polygon to another with the same number of points";
+}

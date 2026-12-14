@@ -1,0 +1,7 @@
+knowledge Collections.Sequences.StationPairs {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input positions "the position of each station, paired by index with radii";
+  input radii "the radius of each station, paired by index with positions";
+  aliases { "pair positions and radii"; "make stations"; "zip positions radii"; }
+  works "pairs the position and radius at the same index into one station record";
+}

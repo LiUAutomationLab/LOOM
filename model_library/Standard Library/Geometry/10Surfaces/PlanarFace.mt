@@ -1,8 +1,8 @@
 MT PlanarFace {
   descriptor { usage Template; }
-  naturalLanguage { summary "Explicit native geometry operation; modelling coordinates and sampling choices are supplied by MT."; }
+  naturalLanguage { summary "Explicit native geometry operation; modelling coordinates and sampling choices are supplied by MT."; useWhen "Use it to create a flat surface from a closed profile, for a curved patch use BilinearPatch."; }
   methodSignature {
-    input ClosedProfile profile source configuration.profile;
+    value ClosedProfile profile source configuration.profile;
     output Surface surface;
   }
   configuration {
@@ -10,8 +10,5 @@ MT PlanarFace {
   }
   algorithm {
     operation planarSurface;
-    arguments {
-      profile = inputs.profile;
-    }
   }
 }

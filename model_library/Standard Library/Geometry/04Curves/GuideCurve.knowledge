@@ -1,0 +1,8 @@
+knowledge Geometry.Curves.GuideCurve {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input startTangencyStrength "how strongly the spline follows the start tangent plane";
+  input endTangencyStrength "how strongly the spline follows the end tangent plane";
+  input points "the points the guide spline passes through, in order";
+  input startTangencyPlane "the plane the spline is tangent to at its start";
+  input endTangencyPlane "the plane the spline is tangent to at its end";
+}

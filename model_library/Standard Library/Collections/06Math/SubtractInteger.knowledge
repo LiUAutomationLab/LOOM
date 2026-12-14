@@ -1,0 +1,7 @@
+knowledge Collections.Math.SubtractInteger {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input left "the integer subtracted from";
+  input right "the integer subtracted from left";
+  aliases { "subtract integers"; "integer difference"; "minus"; }
+  works "subtracts right from left and gives an integer";
+}

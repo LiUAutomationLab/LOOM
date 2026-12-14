@@ -1,0 +1,19 @@
+knowledge Geometry.Operations.SnapHook {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part the hook stands on";
+  input x "x of the middle of the arm base, on its -Y side";
+  input y "y of the middle of the arm base, on its -Y side";
+  input z "z of the face the arm stands on";
+  input width "arm width along X";
+  input thickness "arm thickness along Y";
+  input height "how far the arm stands up from the face";
+  input hookHeight "how much of the arm top the catch covers";
+  input hookDepth "how far the catch sticks out in +Y";
+  input hookAngle "tilt of the catch underside toward its tip; 0 is flat and holds for good";
+  input join "false gives the hook as a separate body not joined to the part";
+  input at "a pick on any face; the hook stands on that face along its normal";
+  input spin "turn of the hook about the face normal, so the catch faces any way";
+  aliases { "snap hook"; "snap fit"; "cantilever snap"; }
+  works "a flexible arm standing up (+Z) from a flat face with a catch on its +Y side";
+  returns "changed";
+}

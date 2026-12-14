@@ -1,0 +1,7 @@
+knowledge Geometry.Assembly.PrismaticSkeleton {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input baseCorners "the corner points of the base ring, in order";
+  input height "how far above the base the upper ring and uprights reach";
+  aliases { "prism frame"; "tower skeleton"; "frame axes"; }
+  works "gives the base ring, the top ring at a height and the uprights between them as axis lines";
+}

@@ -1,0 +1,20 @@
+knowledge Geometry.Operations.RectangularPattern {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that is copied";
+  input dxA "x of the step along the first direction";
+  input dyA "y of the step along the first direction";
+  input dzA "z of the step along the first direction";
+  input countA "number of copies along the first direction";
+  input dxB "x of the step along the second direction";
+  input dyB "y of the step along the second direction";
+  input dzB "z of the step along the second direction";
+  input countB "number of copies along the second direction";
+  input skip "places left empty as 'column,row' counting from 1; the original is '1,1'";
+  input skipInstances "places left empty by instance number, row by row; the original is 0";
+  input join "on fuses copies that touch or overlap into one solid";
+  input alignment "left keeps the original first; centre centres the grid on it; right makes it last";
+  input reverse "runs both directions the other way";
+  notFor "a grid of pockets or holes cut into a part on its own: leave join off and give the copies to BooleanDifference as its tools list, one cut for all";
+  aliases { "rectangular pattern"; "grid pattern"; "grid array"; }
+  shows { kind pattern; why "copies features or solids in a pattern"; }
+}

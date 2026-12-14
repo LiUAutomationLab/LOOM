@@ -1,0 +1,7 @@
+knowledge Collections.Math.DivideInteger {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input numerator "the integer being divided";
+  input denominator "the integer divided by; zero is rejected";
+  aliases { "divide integers"; "integer division to real"; "quotient"; }
+  works "divides numerator by denominator and gives a real result; a zero denominator is an error";
+}

@@ -1,0 +1,12 @@
+knowledge Geometry.Curves.SpunProfile {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose spun outline is taken";
+  input axis "the axis line the solid spins about";
+  input plane "the plane through the axis that the outline is drawn on";
+  input axisSolid "the solid the axis is picked from";
+  input axisAt "points clicked on axisSolid or the solid to take the axis from";
+  input stations "how many stations along the axis the reach is measured at";
+  aliases { "spun profile"; "revolved outline"; "turned profile"; }
+  works "draws the outline a solid sweeps when spun about an axis, on one side of it";
+  returns "new";
+}

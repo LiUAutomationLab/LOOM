@@ -1,0 +1,11 @@
+knowledge Geometry.Operations.SolidSweep {
+  source "input meanings drafted by Claude from the class summary, 2026-12-09 (Audit PF-024); not reviewed by a person";
+  input tool "the tool body moved along the path: a ball or a flat-ended cylinder, drawn at the start of the path";
+  input path "the path the tool travels along, without turning";
+  input operation "cut takes the swept space out of the targets; new makes it a body; join or intersect";
+  input targets "the bodies the swept space is cut from, joined to or intersected with";
+  aliases { "tool body sweep"; "sweep cut with tool"; "cutter path"; }
+  works "the volume a ball or end-mill tool sweeps moving along a path, cut from bodies or made a body";
+  notFor "sweeping a profile: use Sweep";
+  returns "changed";
+}

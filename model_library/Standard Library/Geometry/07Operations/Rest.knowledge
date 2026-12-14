@@ -1,0 +1,14 @@
+knowledge Geometry.Operations.Rest {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the hollow part that gets the ledge";
+  input plane "the top of the ledge; its normal points up out of the ledge";
+  input width "how far the ledge reaches in from the wall";
+  input depth "how far the ledge goes down from the plane";
+  input at "a point inside the cavity to use when several cavities lie at that height";
+  input radius "radius rounding the inner corners of the ledge";
+  input along "points near cavity walls; the ledge goes only on the straight walls nearest them";
+  aliases { "rest"; "ledge"; "lid ledge"; "board ledge"; }
+  works "a ledge round the inside of a hollow part, its top on the plane";
+  returns "changed";
+  shows { kind add; why "adds material (no volume effect is stated or measured)"; }
+}

@@ -1,0 +1,30 @@
+knowledge Geometry.Operations.LinearFeaturePattern {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input feature "the result of a cut, hole, boss or fillet that is repeated";
+  input nx "x of the direction the row runs";
+  input ny "y of the direction the row runs";
+  input nz "z of the direction the row runs";
+  input directionFrom "where the direction comes from: typed xyz, a plane normal, or a line or edge";
+  input plane "the plane whose normal gives the row direction";
+  input axis "the line that gives the row direction";
+  input axisSolid "the solid a straight edge or round face is clicked on to give the direction";
+  input axisAt "clicks on axisSolid that give the direction";
+  input reverse "turns the direction the other way";
+  input spacing "distance between neighbouring copies";
+  input count "number of copies in all, the feature itself included";
+  input nx2 "x of the second direction of a grid";
+  input ny2 "y of the second direction of a grid";
+  input nz2 "z of the second direction of a grid";
+  input spacing2 "distance between copies in the second direction";
+  input count2 "number of copies in the second direction; above 1 makes a grid";
+  input skip "instance numbers to leave out; the feature itself is 0 and stays";
+  input seedOnly "patterns only the feature itself in the second direction, giving a row and a column";
+  input features "more features of the same body copied in every instance";
+  input upToAt "a point the last instance reaches; the spacing is worked out";
+  input spacingIncrement "how much longer each next gap is than the one before";
+  aliases { "linear feature pattern"; "row of holes"; "repeat a hole"; }
+  works "repeats a feature on its own body along a direction";
+  notFor "copies of a whole separate solid: use LinearPattern";
+  returns "changed";
+  shows { kind pattern; why "copies features or solids in a pattern"; }
+}

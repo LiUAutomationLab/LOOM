@@ -1,0 +1,10 @@
+knowledge Geometry.Assembly.GlueParts {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input target "the first part the others are joined to";
+  input tools "the parts that touch and are joined to the target";
+  input glue "shift for faces that touch and may slide; full for faces that coincide exactly";
+  aliases { "glue parts"; "stacked plates"; "join touching parts"; }
+  works "joins touching parts, sharing faces that lie on each other";
+  notFor "parts that overlap in volume: use a plain union";
+  returns "changed";
+}

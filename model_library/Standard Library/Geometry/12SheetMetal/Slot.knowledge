@@ -1,0 +1,13 @@
+knowledge Geometry.SheetMetal.Slot {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input at "the centre of the opening on the base sheet";
+  input slotLength "the length of the opening";
+  input slotWidth "the width of the opening, or the diameter of a round hole";
+  input shape "the opening shape: slot, rect or round";
+  input angle "turns the opening from the base plane's first axis";
+  aliases { "sheet slot"; "slot cutout"; "obround slot"; }
+  works "cuts one opening through the base flange centred on the point";
+  notFor "a grid of openings: use Vent";
+  returns "changed";
+}

@@ -4,7 +4,7 @@ MT IntegerPointMapExample {
   }
   naturalLanguage { summary "The same generic MT Map applied to configured Integer values and a Point adapter."; }
   methodSignature {
-    input List<Integer> items source configuration.items;
+    value List<Integer> items source configuration.items;
     static Method<Integer, Point> method source configuration.method;
     output List<Point> points source algorithm.pointsOutput.value;
   }
@@ -15,7 +15,7 @@ MT IntegerPointMapExample {
 
   algorithm {
     module Collections.Inputs.ListInput<Integer> itemsInput;
-    module Collections.Loop<Integer, Point> mapped;
+    module Collections.Maps.Map<Integer, Point> mapped;
     module Collections.Outputs.ListOutput<Point> pointsOutput;
 
     itemsInput.value = inputs.items;

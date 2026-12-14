@@ -1,12 +1,8 @@
 MT SolidSpaceFrame {
   descriptor { usage Template; }
-  naturalLanguage { summary "Reusable square-pyramidal axes and three independently exported groups of native flat-capped members. Connectivity is supplied by the SpaceFrameBetweenSurfaces MT."; }
+  naturalLanguage { summary "Reusable square-pyramidal axes and three independently exported groups of native flat-capped members. Connectivity is supplied by the SpaceFrameBetweenSurfaces MT."; useWhen "Use it to generate a complete square-pyramidal space frame with upper, lower, and web members between two surfaces."; }
   methodSignature {
-    input Surface upperSurface source configuration.upperSurface;
-    input Surface lowerSurface source configuration.lowerSurface;
-    input Integer uDivisions source configuration.uDivisions;
-    input Integer vDivisions source configuration.vDivisions;
-    input Length radius source configuration.radius;
+    values configuration;
     output List<Solid> upperMembers source algorithm.upper.solids;
     output List<Solid> lowerMembers source algorithm.lower.solids;
     output List<Solid> webMembers source algorithm.web.solids;

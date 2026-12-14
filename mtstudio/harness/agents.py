@@ -1,0 +1,238 @@
+"""The assistants MT Studio runs, each defined in one place: its job, the model it uses and where that choice comes from, what it may do, its limits,
+and how its model did on the agent benchmarks.
+
+Before this, a model was chosen in four places (the Chat's model menu, free-text boxes under Preferences > Assistant, the Models page that only
+showed them, and a chip on Proposals), and the agent model fell back to the Chat model, so agent runs could go to a small model nobody had
+measured. Each definition here names the setting that chooses its model; `describe` resolves it the same way the running code does and says when a
+model has no benchmark score. The Agentic Agents page shows this and changes the settings.
+
+Access levels are the harness's (tools.ACCESS): read, propose (a change a person applies), act, reach (web, MCP), screen. No assistant has act.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+SCORES = Path(__file__).with_name('model_scores.json')
+GOOD_SHARE = 0.8   # a model that passed at least this share of an agent benchmark counts as measured good for agent runs
+
+AGENTS = [
+    {'id': 'chat', 'label': 'Chat assistant', 'job': 'Answers questions about the open model and proposes changes in the Chat. A change is built, measured and checked against the project rules before you see it; you put it in the draft.',
+     'setting': 'chat', 'access': ['read', 'propose'], 'skills': 'The Chat\'s tools, and the matching SKILL.md skill as notes',
+     'limits': '6 rounds of tools a turn, 2 tries to fix a change that fails its checks', 'benchmarked': False},
+    {'id': 'design', 'label': 'Design agent', 'job': 'Works on a draft of a model with the Studio\'s own commands (Agents > Proposals, or a failed Chat change handed to it), measures itself against the Brief and comes back with a proposal.',
+     'setting': 'assistant.agentModel', 'access': ['read', 'propose'], 'skills': 'SKILL.md skills: the project\'s, enabled plugins\', then the Standard ones',
+     'limits': '12 edit steps and 10 minutes by default; a stuck run can go to a bigger model', 'benchmarked': True},
+    {'id': 'reader', 'label': 'Drawing reader', 'job': 'Reads a drawing, hand sketch or photo into a part spec that is checked before anything is built.',
+     'setting': 'assistant.readerModel', 'access': ['read'], 'skills': 'The part spec format', 'limits': 'Readings per drawing: Preferences > Assistant', 'benchmarked': False},
+    {'id': 'helper', 'label': 'Helper in the corner', 'job': 'Answers short questions about MT Studio and the MT language from the app\'s own knowledge, and routes you to a tutorial.',
+     'setting': 'assistant.helperModel', 'access': ['read'], 'skills': 'The app\'s help, error catalogue and tutorials', 'limits': 'Short answers; too small to edit models', 'benchmarked': False},
+]
+
+
+def scores() -> list[dict]:
+    try:
+        return json.loads(SCORES.read_text(encoding='utf-8')).get('scores', [])
+    except (OSError, ValueError):
+        return []
+
+
+def scores_of(model: str, rows: list[dict] | None = None) -> list[dict]:
+    name = str(model or '').strip().lower()
+    return [row for row in (scores() if rows is None else rows) if str(row.get('model', '')).lower() == name]
+
+
+def is_good(model: str, rows: list[dict] | None = None) -> bool:
+    """Measured, and passed at least GOOD_SHARE of every agent benchmark it ran, declining what cannot be done."""
+    found = scores_of(model, rows)
+    return bool(found) and all(row.get('of') and row['passed'] / row['of'] >= GOOD_SHARE and row.get('declined_all', True) for row in found)
+
+
+def best_measured(names: list[str], rows: list[dict] | None = None) -> str | None:
+    """Of the installed models, the one that did best on the agent benchmarks (most tasks passed), among those that count as good."""
+    rows = scores() if rows is None else rows
+    good = [name for name in names if is_good(name, rows)]
+    if not good:
+        return None
+    return max(good, key=lambda name: (sum(row['passed'] for row in scores_of(name, rows)), sum(row['of'] for row in scores_of(name, rows))))
+
+
+def _warning(agent: dict, model: str, rows: list[dict]) -> str:
+    if not model:
+        return 'No model is available for it.'
+    if not agent['benchmarked']:
+        return ''
+    if not scores_of(model, rows):
+        return f'{model} has not been measured on the agent benchmarks. Choose a measured model, or run the benchmark first.'
+    if not is_good(model, rows):
+        return f'{model} passed less than {round(GOOD_SHARE * 100)} % of an agent benchmark.'
+    return ''
+
+
+def describe(root, preferences: dict | None = None) -> dict:
+    """Every assistant with the model it would use now and why. `preferences` holds the browser's settings (assistant.agentModel and so on),
+    which the running code is given the same way."""
+    from mtstudio.studio import studio_helper_model as roles
+    prefs = {key: str(value or '').strip()[:80] for key, value in (preferences or {}).items()}
+    rows = scores()
+    resolved = {}
+    try:
+        from mtstudio.studio.chat.service import ModelConfig
+        config = ModelConfig.load(root)
+        resolved['chat'] = {'model': config.model or '', 'provider': config.provider or '', 'source': config.origin or 'not set', 'endpoint': config.base_url or ''}
+    except Exception as error:   # noqa: BLE001
+        resolved['chat'] = {'model': '', 'provider': '', 'source': f'could not be read ({type(error).__name__})', 'endpoint': ''}
+    agent = roles.resolve_agent(root, prefs.get('assistant.agentModel', ''))
+    resolved['design'] = {'model': agent['model'], 'provider': 'ollama', 'source': agent['source'], 'endpoint': agent['base_url']} if agent else {'model': '', 'source': 'none found'}
+    reader = roles.resolve_reader(root, prefs.get('assistant.readerModel', ''), prefs.get('assistant.agentModel', ''))
+    resolved['reader'] = {'model': reader['model'], 'provider': 'ollama', 'source': reader.get('source', ''), 'endpoint': reader['base_url']} if reader else {'model': '', 'source': 'none found'}
+    helper = roles.resolve(root, prefs.get('assistant.helperModel', ''))
+    resolved['helper'] = {'model': helper['model'], 'provider': 'ollama', 'source': 'automatic: the smallest suitable model' if helper and helper.get('auto') else 'preferences',
+                          'endpoint': helper['base_url']} if helper else {'model': '', 'source': 'none found'}
+    out = []
+    for definition in AGENTS:
+        now = resolved.get(definition['id'], {})
+        out.append({**definition, **now, 'chosen': prefs.get(definition['setting'], '') if definition['setting'] != 'chat' else '',
+                    'scores': scores_of(now.get('model', ''), rows), 'warning': _warning(definition, now.get('model', ''), rows)})
+    return {'agents': out}
+
+
+# ---- agents a person writes for a project ---------------------------------------------------------------------------------------------
+# `<project>/harness/agents/<name>.md`: a short header of `key: value` lines between --- marks, then the agent's instructions in plain words.
+#
+#     ---
+#     label: Light-weighting
+#     model: qwen3.8:27b
+#     skills: machined-part, design-intent
+#     steps: 20
+#     seconds: 900
+#     safe: true
+#     ---
+#     Take mass out without touching the mounting holes. Prefer pockets to thinner walls.
+#
+# It is a design agent with these settings: Proposals offers it beside the default one, and a run started with it carries its name, model,
+# limits and instructions. Only a person's route writes these files.
+import re as _re
+
+AGENT_NAME = _re.compile(r'[a-z][a-z0-9-]{0,39}')
+MAX_INSTRUCTIONS = 1200
+FIELDS = ('label', 'model', 'skills', 'steps', 'seconds', 'safe')
+
+
+def _agents_folder(root, project: str) -> Path:
+    from mtstudio.harness import brief as briefs
+    return briefs.project_folder(Path(root), project) / 'harness' / 'agents'
+
+
+def clean_agent(name: str, fields: dict) -> dict:
+    """One agent definition, checked; the error names the first thing that is wrong."""
+    if not isinstance(name, str) or not AGENT_NAME.fullmatch(name):
+        raise ValueError('An agent name is lower-case letters, digits and dashes, starting with a letter (for example light-weighting).')
+    fields = fields if isinstance(fields, dict) else {}
+    out = {'name': name, 'label': str(fields.get('label') or name).strip()[:80], 'model': str(fields.get('model') or '').strip()[:80],
+           'skills': [item.strip() for item in (fields.get('skills') if isinstance(fields.get('skills'), list) else str(fields.get('skills') or '').split(',')) if str(item).strip()][:8],
+           'safe': str(fields.get('safe')).strip().lower() in ('true', '1', 'yes', 'on'), 'instructions': str(fields.get('instructions') or '').strip()[:MAX_INSTRUCTIONS]}
+    for key, low, high in (('steps', 1, 60), ('seconds', 10, 3600)):
+        value = fields.get(key)
+        if value in (None, ''):
+            continue
+        try:
+            number = int(value)
+        except (TypeError, ValueError):
+            raise ValueError(f'Agent {name}: {key} is a whole number.') from None
+        if not low <= number <= high:
+            raise ValueError(f'Agent {name}: {key} is {low} to {high}.')
+        out[key] = number
+    return out
+
+
+def parse_agent(name: str, text: str) -> dict:
+    head, body = {}, text
+    found = _re.match(r'\s*---\s*\n(.*?)\n---\s*\n?(.*)\Z', text, _re.S)
+    if found:
+        for line in found.group(1).splitlines():
+            key, sep, value = line.partition(':')
+            if sep and key.strip() in FIELDS:
+                head[key.strip()] = value.strip()
+        body = found.group(2)
+    return clean_agent(name, {**head, 'instructions': body})
+
+
+def render_agent(agent: dict) -> str:
+    lines = ['---', f'label: {agent["label"]}']
+    if agent.get('model'):
+        lines.append(f'model: {agent["model"]}')
+    if agent.get('skills'):
+        lines.append(f'skills: {", ".join(agent["skills"])}')
+    for key in ('steps', 'seconds'):
+        if agent.get(key):
+            lines.append(f'{key}: {agent[key]}')
+    if agent.get('safe'):
+        lines.append('safe: true')
+    return '\n'.join(lines + ['---', agent.get('instructions') or '']) + '\n'
+
+
+def project_agents(root, project: str) -> dict:
+    """The agents written for the project, and the files that could not be read (named, never skipped silently)."""
+    rows, problems = [], []
+    try:
+        folder = _agents_folder(root, project)
+    except ValueError:
+        return {'agents': [], 'problems': []}
+    for path in sorted(folder.glob('*.md')) if folder.is_dir() else []:
+        try:
+            rows.append(parse_agent(path.stem, path.read_text(encoding='utf-8')))
+        except (OSError, ValueError) as error:
+            problems.append(f'{path.name}: {error}')
+    return {'agents': rows, 'problems': problems}
+
+
+def read_agent(root, project: str, name: str) -> dict:
+    path = _agents_folder(root, project) / f'{name}.md'
+    if not AGENT_NAME.fullmatch(str(name or '')) or not path.is_file():
+        raise ValueError(f'There is no agent {name!r} in {project}.')
+    return parse_agent(name, path.read_text(encoding='utf-8'))
+
+
+def save_agent(root, project: str, name: str, fields: dict) -> dict:
+    agent = clean_agent(name, fields)
+    folder = _agents_folder(root, project)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f'{name}.md').write_text(render_agent(agent), encoding='utf-8', newline='\n')
+    return project_agents(root, project)
+
+
+def remove_agent(root, project: str, name: str) -> dict:
+    read_agent(root, project, name)
+    (_agents_folder(root, project) / f'{name}.md').unlink()
+    return project_agents(root, project)
+
+
+def run_settings(agent: dict, task: str, budget: dict | None, model: str, safe: bool) -> dict:
+    """What a run started with this agent gets: its model, its limits and its instructions after the task (the person's own choices in the
+    form win for model and limits only when the agent sets none)."""
+    limits = dict(budget or {})
+    for key in ('steps', 'seconds'):
+        if agent.get(key):
+            limits[key] = agent[key]
+    extra = ''
+    if agent.get('instructions'):
+        extra += f'\n\nWork as the agent "{agent["label"]}": {agent["instructions"]}'
+    if agent.get('skills'):
+        extra += f'\nUse these skills first: {", ".join(agent["skills"])}.'
+    from mtstudio.harness import runs
+    return {'task': (task + extra)[:runs.MAX_TASK], 'budget': limits, 'model': agent.get('model') or model, 'safe': bool(safe or agent.get('safe'))}
+
+
+def usage(root, project: str) -> dict:
+    """What the project's runs cost so far: counts by outcome, edit steps, tool calls and minutes, by kind of run and by model."""
+    from mtstudio.harness import runs
+    rows = runs.listing(root, project)
+    def total(group):
+        return {'runs': len(group), 'proposed': sum(row['status'] == 'proposed' for row in group), 'merged': sum(row['status'] == 'merged' for row in group),
+                'rejected': sum(row['status'] == 'rejected' for row in group), 'failed': sum(row['status'] in ('failed', 'cancelled') for row in group),
+                'edit_steps': sum((row.get('usage') or {}).get('edit_steps') or 0 for row in group),
+                'tool_calls': sum((row.get('usage') or {}).get('tool_calls') or 0 for row in group),
+                'minutes': round(sum((row.get('usage') or {}).get('seconds') or 0 for row in group) / 60, 1)}
+    by = lambda key: {name: total([row for row in rows if (row.get(key) or 'agent') == name]) for name in sorted({row.get(key) or 'agent' for row in rows})}
+    return {'project': project, 'all': total(rows), 'by_kind': by('kind'), 'by_model': {name: total([row for row in rows if row.get('model') == name]) for name in sorted({row.get('model') or '' for row in rows}) if name}}

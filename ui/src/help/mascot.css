@@ -1,0 +1,77 @@
+.emti { display: inline-block; flex: none; line-height: 0; --accent: var(--ws-accent, #8a3fd0); --shirt: var(--accent); --skin: #6b4231; --hair: #1e1410; --hair-hi: #4d3b30; --hair-dk: #0c0807; --ink: #130a07; --lip: #96504a; --mouth: #2e1418; --look-x: 0px; --look-y: 0px; }
+.emti svg { overflow: visible; display: block; }
+.emti-body { transform-origin: 40px 118px; transform-box: view-box; transition: transform .25s; }
+.emti-skin { fill: var(--skin); }
+.emti-shirt { fill: var(--shirt); transition: fill .3s; }
+.emti-shine { fill: #ffe9cf; opacity: .26; }
+.emti-rim { fill: var(--hair-hi); stroke: var(--hair-hi); stroke-width: 2.6; stroke-linejoin: round; }
+.emti-hair { fill: var(--hair); }
+.emti-curl { fill: none; stroke: var(--hair-hi); stroke-width: 1.05; stroke-linecap: round; }
+.emti-curl-dk { stroke: var(--hair-dk); }
+.emti-curl-sh { fill: none; stroke: #000; stroke-opacity: .5; stroke-width: 1.7; stroke-linecap: round; }
+.emti-mhi { stroke-width: 1.2; opacity: .55; }
+.emti-moustache { fill: var(--hair-dk); }
+.emti-brow { fill: none; stroke: var(--hair-dk); stroke-width: 5.6; stroke-linecap: round; transition: d .25s; }
+.emti-nose-hi { fill: #ffe3c4; opacity: .3; }
+.emti-pupil-core { fill: #050202; }
+.emti-lowlid { fill: none; stroke: #000; stroke-opacity: .28; stroke-width: .7; stroke-linecap: round; }
+.emti-crease { fill: none; stroke: #000; stroke-opacity: .3; stroke-width: .9; stroke-linecap: round; }
+.emti-nostril { fill: #0c0402; fill-opacity: .6; }
+.emti-ear-in { fill: #000; fill-opacity: .24; }
+.emti-glint { fill: #fff; }
+.emti-glint-soft { opacity: .55; }
+.emti-pupil { transform: translate(var(--look-x), var(--look-y)); transition: transform .12s ease-out; }
+.emti-lid { fill: var(--skin); stroke: var(--ink); stroke-width: 1.7; transform: translateY(var(--lid, 0px)); transition: transform .18s ease-out; }
+.emti-blink .emti-lid { transform: translateY(11px); transition-duration: .07s; }
+.emti-shut { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; }
+.emti-lip { fill: var(--lip); }
+.emti-lip-line { fill: none; stroke: var(--lip); stroke-width: 2.6; stroke-linecap: round; }
+.emti-lip-o { fill: var(--mouth); stroke: var(--lip); stroke-width: 1.9; }
+.emti-lip-open { fill: var(--mouth); stroke: var(--lip); stroke-width: 1.9; transform-origin: 40px 68px; transform-box: view-box; }
+.emti-beard { transform-origin: 40px 62px; transform-box: view-box; }
+.emti-dots circle { fill: var(--accent); animation: emti-dots 1.2s ease-in-out infinite; }
+.emti-dots circle:nth-child(2) { animation-delay: .3s; }
+.emti-dots circle:nth-child(3) { animation-delay: .6s; }
+.emti-zz path { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; animation: emti-z 3s ease-in infinite; }
+.emti-zz path + path { animation-delay: 1.4s; }
+.emti-spark { transform-origin: 72px 4px; transform-box: view-box; animation: emti-pulse .5s ease-in-out infinite alternate; }
+.emti-spark path { fill: none; stroke: #ef9f27; stroke-width: 3.4; stroke-linecap: round; }
+.emti-spark circle { fill: #ef9f27; }
+.emti-why path { fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linecap: round; }
+.emti-why circle { fill: var(--accent); }
+.emti-why { transform-origin: 69px 10px; transform-box: view-box; animation: emti-float 2.6s ease-in-out infinite; }
+.emti-note rect { fill: #fff; stroke: var(--ink); stroke-width: 1.6; }
+.emti-note { transform: rotate(-6deg); transform-origin: 61px 91px; transform-box: view-box; }
+.emti-note-lines { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 40; animation: emti-write 1.8s linear infinite; }
+
+.emti-idle .emti-body { animation: emti-breathe 3.6s ease-in-out infinite; }
+.emti-thinking .emti-body { animation: emti-bob 1.6s ease-in-out infinite; }
+.emti-thinking .emti-pupil { transform: translate(2.4px, -1.7px); }
+.emti-talking .emti-body { animation: emti-breathe 1.6s ease-in-out infinite; }
+.emti-talking .emti-lip-open { animation: emti-talk .3s ease-in-out infinite alternate; }
+.emti-talking .emti-beard { animation: emti-jaw .3s ease-in-out infinite alternate; }
+.emti-happy .emti-body { animation: emti-hop .9s cubic-bezier(.3, 1.5, .6, 1) 2, emti-breathe 3.6s ease-in-out 1.8s infinite; }
+.emti-happy .emti-beard { animation: emti-wiggle .45s ease-in-out 4; }
+.emti-confused .emti-body { animation: emti-tilt 2.8s ease-in-out infinite; }
+.emti-alert { --shirt: #ef9f27; }
+.emti-alert .emti-body { animation: emti-shake .32s ease-in-out 4; }
+.emti-alert .emti-pupil { transform: translate(calc(var(--look-x) * .5), calc(var(--look-y) * .5)); }
+.emti-reporting .emti-pupil { transform: translate(1.4px, 2.2px); }
+.emti-reporting .emti-body { animation: emti-breathe 2.6s ease-in-out infinite; }
+.emti-sleeping .emti-body { animation: emti-breathe 5s ease-in-out infinite; }
+.emti-sleeping { filter: saturate(.6); }
+
+@keyframes emti-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.02, .98); } }
+@keyframes emti-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes emti-hop { 0% { transform: scale(1, 1); } 25% { transform: scale(1.08, .9); } 50% { transform: translateY(-9px) scale(.95, 1.06); } 80% { transform: scale(1.03, .97); } 100% { transform: scale(1, 1); } }
+@keyframes emti-tilt { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(-2deg); } }
+@keyframes emti-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+@keyframes emti-wiggle { 0%, 100% { transform: rotate(0); } 33% { transform: rotate(-3deg); } 66% { transform: rotate(3deg); } }
+@keyframes emti-talk { from { transform: scaleY(.35); } to { transform: scaleY(1.15); } }
+@keyframes emti-jaw { from { transform: translateY(0); } to { transform: translateY(1.6px); } }
+@keyframes emti-dots { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes emti-z { 0% { opacity: 0; transform: translate(0, 5px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(5px, -12px); } }
+@keyframes emti-pulse { from { opacity: .55; transform: scale(.92); } to { opacity: 1; transform: scale(1.08); } }
+@keyframes emti-float { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-3px) rotate(6deg); } }
+@keyframes emti-write { from { stroke-dashoffset: 40; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .emti *, .emti .emti-body { animation: none !important; transition: none !important; } }

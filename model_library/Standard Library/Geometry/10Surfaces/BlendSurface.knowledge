@@ -1,0 +1,16 @@
+knowledge Geometry.Surfaces.BlendSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input alignment "how edge directions are paired: auto, same or reverse";
+  input bulge "how far the blend leaves each edge before turning, as a share of the gap";
+  input continuity "continuity with surfaceA's edge (G0 only meets; G1 tangent, G2 curvature)";
+  input continuityB "continuity at surfaceB's edge; same uses continuity";
+  input nearA "point picking the edge of surfaceA where the blend starts";
+  input nearB "point picking the edge of surfaceB where the blend ends";
+  input seam "rotates the starting correspondence on closed edges";
+  input stitch "true sews the blend to both surfaces into one surface";
+  input surfaceA "the surface the blend starts from";
+  input surfaceB "the surface the blend ends on";
+  aliases { "blend surface"; "bridge surface"; "surface blend"; }
+  works "bridges between the nearest edges of two separate surfaces with a smooth tangent transition";
+  returns "new";
+}

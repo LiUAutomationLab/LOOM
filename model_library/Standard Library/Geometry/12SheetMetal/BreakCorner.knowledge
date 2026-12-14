@@ -1,0 +1,11 @@
+knowledge Geometry.SheetMetal.BreakCorner {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input at "points at or near each corner of the base flange to break";
+  input size "the radius when rounding, or the setback along each edge when chamfering";
+  input kind "whether the corner is rounded or chamfered";
+  aliases { "break corner"; "corner round"; "corner chamfer"; "sheet corner"; }
+  works "rounds or chamfers the base flange corners nearest the points, in the sheet plane";
+  notFor "rounding a 3D solid edge: use Fillet";
+  shows { kind cut; why "removes material (no volume effect is stated or measured)"; }
+}

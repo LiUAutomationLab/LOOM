@@ -1,0 +1,7 @@
+knowledge Geometry.Planes.PlaneThroughPoint {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input point "the point the new plane passes through";
+  input referencePlane "the plane whose orientation the new plane keeps";
+  aliases { "plane through point"; "parallel plane through point"; }
+  works "moves a plane to pass through a point, keeping its orientation";
+}

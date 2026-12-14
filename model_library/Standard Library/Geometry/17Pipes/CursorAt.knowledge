@@ -1,0 +1,6 @@
+knowledge Geometry.Pipes.CursorAt {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input port "the port the cursor starts on, facing the way a run leaves it";
+  aliases { "cursor at port"; "start route at port"; }
+  works "starts a cursor at a port, facing the way a run leaves it";
+}

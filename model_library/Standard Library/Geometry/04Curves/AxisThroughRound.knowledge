@@ -1,0 +1,11 @@
+knowledge Geometry.Curves.AxisThroughRound {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid that owns the round face";
+  input at "a point on the round face to take the axis from";
+  input startNear "a point near the end where the axis starts, such as a hole's opening";
+  input flip "turns the axis direction round";
+  input standOff "how far beyond the end the axis starts";
+  aliases { "axis through round"; "cylinder axis"; "hole axis"; }
+  works "gives the axis of a round face of a solid at a point on it";
+  returns "new";
+}

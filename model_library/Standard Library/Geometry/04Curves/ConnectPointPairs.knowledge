@@ -1,0 +1,8 @@
+knowledge Geometry.Curves.ConnectPointPairs {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input startPoints "the start point of each line, paired by position with endPoints";
+  input endPoints "the end point of each line, paired by position with startPoints";
+  aliases { "connect point pairs"; "pairwise lines"; }
+  works "draws one straight line per matching pair of two equal-length point lists";
+  returns "new";
+}

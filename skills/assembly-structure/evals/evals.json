@@ -1,0 +1,18 @@
+{
+  "skill": "assembly-structure",
+  "tasks": [
+    {
+      "id": "shelf",
+      "prompt": "A shelf as an assembly in this one file: an 18 mm top 400 x 250 mm, and four 30 x 30 mm legs 300 mm long under it, each 30 mm in from the top's edges. The top is the base; draw the leg once and use it four times.",
+      "expect": {
+        "builds": true,
+        "volume_mm3": [
+          2880000.0,
+          0.5
+        ],
+        "mate_issues": 0
+      },
+      "why": "400*250*18 + 4*30*30*300 = 1800000 + 1080000 = 2880000 mm3"
+    }
+  ]
+}

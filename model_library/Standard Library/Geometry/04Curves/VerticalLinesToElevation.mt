@@ -1,9 +1,8 @@
 MT VerticalLinesToElevation {
   descriptor { usage Template; }
-  naturalLanguage { summary "Downward axes from supplied nodes to a common ground elevation. Endpoints are constructed directly in MT, without manual trim or baked edits."; }
+  naturalLanguage { summary "Downward axes from supplied nodes to a common ground elevation. Endpoints are constructed directly in MT, without manual trim or baked edits."; useWhen "Use it to drop vertical lines from a set of points down to a specific ground elevation."; }
   methodSignature {
-    input List<Point> nodes source configuration.nodes;
-    input Length groundZ source configuration.groundZ;
+    values configuration;
     output List<Line> lines source algorithm.lines;
   }
   configuration {

@@ -1,0 +1,7 @@
+knowledge Geometry.Points.PointXYZ {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input x "x coordinate of the point";
+  input y "y coordinate of the point";
+  input z "z coordinate of the point";
+  works "makes a point at typed X, Y and Z coordinates";
+}

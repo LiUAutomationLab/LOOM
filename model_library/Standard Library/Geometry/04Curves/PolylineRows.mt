@@ -2,7 +2,7 @@ MT PolylineRows {
   descriptor { usage Template; }
   naturalLanguage { summary "Build one native curve through each ordered row; preserve row and point order."; }
   methodSignature {
-    input List<List<Point>> rows source configuration.rows;
+    value List<List<Point>> rows source configuration.rows;
     output List<Curve> curves source algorithm.curves;
   }
   configuration {

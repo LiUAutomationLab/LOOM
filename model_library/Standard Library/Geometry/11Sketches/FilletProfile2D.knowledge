@@ -1,0 +1,8 @@
+knowledge Geometry.Sketches.FilletProfile2D {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input profile "the closed profile whose sharp corners are rounded";
+  input radius "radius of the arc rounding every sharp corner";
+  aliases { "sketch fillet"; "2d fillet"; "fillet profile"; }
+  works "rounds every sharp corner of a closed profile with one radius";
+  notFor "rounding a solid edge: use Fillet";
+}

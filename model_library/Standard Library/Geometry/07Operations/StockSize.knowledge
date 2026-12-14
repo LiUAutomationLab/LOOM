@@ -1,0 +1,11 @@
+knowledge Geometry.Operations.StockSize {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part whose stock size is recorded";
+  input kind "oriented takes the bounding box along the part; the other fits it along the axes";
+  input margin "extra stock added on every side";
+  aliases { "stock size"; "raw stock"; "blank size"; }
+  works "records the stock size as properties; geometry unchanged";
+  returns "changed";
+  effects "volume same, bodies same";
+  shows { kind output; why "reports the stock size: an output, not a change of shape"; }
+}

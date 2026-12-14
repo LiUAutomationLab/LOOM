@@ -1,0 +1,13 @@
+knowledge Geometry.Pipes.PipeBranch {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input route "the header route the branch connects to";
+  input distance "how far along the route the branch station lies";
+  input angle "the angle round the route at which the branch leaves";
+  input standard "the pipe standard of header and branch";
+  input size "the nominal size of the header pipe";
+  input branchSize "the nominal size of the branch; decides tee, reducing tee or olet";
+  input material "the pipe material";
+  aliases { "pipe branch"; "branch connection"; "reducing tee"; "branch pipe"; }
+  works "a tee or branch connection at a distance and angle along a route";
+  input colour "display colour of the part; empty uses the default";
+}

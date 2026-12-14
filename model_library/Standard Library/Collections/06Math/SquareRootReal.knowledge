@@ -1,0 +1,6 @@
+knowledge Collections.Math.SquareRootReal {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input value "the non-negative number whose square root is taken";
+  aliases { "square root"; "sqrt"; "root of number"; }
+  works "gives the square root of a real number that is not negative";
+}

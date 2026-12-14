@@ -1,0 +1,17 @@
+knowledge Geometry.Hardware.IsoFastenerSeries {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input at "the points where a fastener is placed";
+  input part "fastener kind: screw, bolt, nut or washer";
+  input size "the standard thread size, such as M6";
+  input length "the shank length of each fastener";
+  input dx "x component of the direction every fastener points";
+  input dy "y component of the direction every fastener points";
+  input dz "z component of the direction every fastener points";
+  input material "the material of the part, Steel by default";
+  input detail "cosmetic draws a plain part with the thread recorded; modeled draws the real helical thread";
+  input pitch "thread pitch: coarse, fine or a pitch in mm";
+  aliases { "fastener series"; "row of screws"; "screw pattern"; "many bolts"; }
+  works "the same ISO fastener at every point of at, all pointing one direction";
+  input colour "display colour of the part; empty uses the default";
+  shows { section component; kind add; why "a standard part: it goes into an assembly as a component"; }
+}

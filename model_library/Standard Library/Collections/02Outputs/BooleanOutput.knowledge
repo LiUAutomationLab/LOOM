@@ -1,0 +1,6 @@
+knowledge Collections.Outputs.BooleanOutput {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input value "the true/false value published unchanged";
+  aliases { "boolean result"; "publish flag"; }
+  works "passes one Boolean value through unchanged as a named output";
+}

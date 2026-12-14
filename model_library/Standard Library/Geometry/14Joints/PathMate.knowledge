@@ -1,0 +1,17 @@
+knowledge Geometry.Joints.PathMate {
+  source "written with the class, audit AS-009 round 3, 2026-12-09";
+  input solid "the part that runs along the path";
+  input fromPoint "the point of the part that stays on the path";
+  input path "the curves the point runs along, joined end to end";
+  input pathSolid "the body whose edges are the path, when the path is clicked";
+  input pathAt "clicks on the edges of the path (instead of curves)";
+  input tangentChain "also take the edges that run on smoothly from the clicked ones";
+  input position "where along the path: 0 at its start, 1 at its end, by length";
+  input align "turn the part's axis along the path";
+  input flip "align the axis against the path's direction";
+  aliases { "path mate"; "path joint"; "follow path"; "slot path"; }
+  works "moves the part's point onto a path at a position along it, optionally turned along the path";
+  leaves "a slide along the path (position, 0 to 1), turned along it when aligned";
+  frames "fromPoint on the part onto a point of path, a chain of curves";
+  returns "new";
+}

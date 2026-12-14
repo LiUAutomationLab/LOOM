@@ -1,0 +1,8 @@
+knowledge Geometry.Assembly.ExplodeTrail {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part as designed; the trail starts at its middle";
+  input exploded "the exploded part; the trail ends at its middle";
+  aliases { "explode trail"; "explode line"; "explode path"; }
+  works "a straight line from the part's middle as designed to its exploded middle";
+  returns "new";
+}

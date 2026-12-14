@@ -1,0 +1,11 @@
+knowledge Geometry.SheetMetal.DishedHole {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input at "the centre of the dished hole";
+  input diameter "the diameter of the dish at the sheet's lower face";
+  input openingDiameter "the diameter of the hole through the top of the dish";
+  input depth "the height of the dish, measured to its inner top surface";
+  aliases { "dished hole"; "lightening hole"; "flanged lightening hole"; }
+  works "presses a conical dish from the lower face up with a hole through its top";
+  returns "changed";
+}

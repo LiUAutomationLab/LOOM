@@ -1,0 +1,11 @@
+knowledge Geometry.Operations.FilletMultiRadius {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose edges are rounded";
+  input at "a point in the middle of each edge to round, not at a corner";
+  input radii "radius for each point in order; a single radius is used for every point";
+  aliases { "multiple radius fillet"; "multi radius fillet"; "different radii fillet"; }
+  works "each picked edge gets its own radius in one fillet";
+  notFor "one radius for all edges: use FilletEdges";
+  returns "changed";
+  shows { kind modify; why "a finishing feature: it removes a little volume but is not a cut"; }
+}

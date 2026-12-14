@@ -1,0 +1,36 @@
+/* The dimension box's own parts (DimensionBox.jsx, design tools audit batch 7, 2026-12-08). */
+/* SK-024 / SK-022: the header holds the name field and the Driven toggle between the title and ✓ ✗ */
+.value-box .dim-head { display: flex; align-items: center; gap: 4px; flex: none; }
+.value-box .dim-head .dim-name { width: 56px; height: 20px; padding: 0 5px; box-sizing: border-box; border: 1px solid var(--sc-border); border-radius: 5px; background: transparent; color: var(--sc-text); font: 11px var(--code-font, ui-monospace, monospace); }
+.value-box .dim-head .dim-name::placeholder { color: var(--sc-dim); opacity: .7; }
+.value-box .dim-head .dim-name:read-only { color: var(--sc-dim); }
+.value-box .dim-head .dim-name:focus-visible { outline: 2px solid var(--sc-accent, #3bb28f); outline-offset: 0; }
+.value-box .dim-head .dim-driven { display: grid; place-items: center; width: 22px; height: 20px; padding: 0; border: 1px solid var(--sc-border); border-radius: 5px; background: transparent; color: var(--sc-dim); cursor: pointer; }
+.value-box .dim-head .dim-driven.on { background: color-mix(in srgb, var(--sc-dim) 22%, transparent); color: var(--sc-text); border-color: var(--sc-dim); }
+.value-box .dim-head .dim-driven:focus-visible { outline: 2px solid var(--sc-accent, #3bb28f); outline-offset: 1px; }
+/* SK-053: the suggestions open as a list under the field, over the box, so the box keeps its size */
+.value-box .dim-hint-anchor { position: relative; display: block; height: 0; margin-top: -6px; }
+.value-box .dim-hint-list { position: absolute; z-index: 3; left: 0; top: 2px; min-width: 120px; max-width: 100%; max-height: 180px; overflow: auto; margin: 0; padding: 3px; list-style: none; border: 1px solid var(--sc-border); border-radius: 7px; background: var(--sc-panel); box-shadow: 0 6px 18px rgba(0, 0, 0, .3); }
+.value-box .dim-hint-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 2px 7px; border-radius: 4px; font: 12px var(--code-font, ui-monospace, monospace); color: var(--sc-text); cursor: pointer; }
+.value-box .dim-hint-list li:hover { background: color-mix(in srgb, var(--sc-accent, #3bb28f) 20%, transparent); }
+.value-box .dim-hint-list li[aria-selected="true"] { background: color-mix(in srgb, var(--sc-accent) 32%, transparent); }      /* audit SK-053: the suggestion the arrow keys marked */
+.value-box .dim-hint-list li small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 90px; color: var(--sc-dim); font-size: 10px; }
+/* SK-057: a line's box measures its length or its angle to the horizontal */
+.value-box .dim-line-switch button { display: inline-flex; align-items: center; gap: 4px; }
+/* SK-021: what Enter would move, ghosted while the value is typed */
+.sk-dim-preview { stroke-dasharray: 3 3; opacity: .8; }
+/* SK-056: the kind of the dimension being placed, held by a right-click */
+.sk-lock-badge { position: absolute; z-index: 22; display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 1px solid var(--sk-tone); border-radius: 10px; background: var(--sc-panel); color: var(--sc-text); font-size: 11px; pointer-events: none; transform: translate(14px, 14px); }
+/* SK-028: dimension values as plain text with a halo (SolidWorks), not a filled monospace chip; the box behind is only what a click lands on.
+   A driven value is grey in brackets. The size is the Preferences one (sketch.dimTextSize, set on the text). */
+.sketch-editor .sk-dim > g > rect { fill: transparent; stroke: none; }
+.sketch-editor .sk-dim > g > text { fill: var(--sc-text); font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 500; paint-order: stroke; stroke: var(--sc-panel); stroke-width: 3px; stroke-linejoin: round; }
+.sketch-editor .sk-dim:hover > g > rect { fill: color-mix(in srgb, var(--sk-tone) 12%, transparent); }
+.sketch-editor .sk-dim.selected > g > rect { fill: color-mix(in srgb, var(--sk-tone) 16%, transparent); stroke: var(--sk-tone); stroke-width: 1.5; }
+.sketch-editor .sk-dim.selected > g > text { fill: var(--sk-tone); }
+.sketch-editor .sk-dim.driven > g > rect { stroke: none; }
+.sketch-editor .sk-dim.driven > g > text { fill: var(--sc-dim); font-style: normal; }
+.sketch-editor .sk-ghost .sk-dim > g > rect { stroke: none; }
+/* SK-058: an arrowhead is clicked to flip the arrows in or out */
+.sketch-editor .sk-dim .sk-flippable .sk-dim-arrow { cursor: pointer; pointer-events: visiblePainted; }
+.sketch-editor .sk-dim .sk-flippable .sk-dim-arrow:hover { fill: var(--sk-tone); }

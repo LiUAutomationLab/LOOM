@@ -1,0 +1,6 @@
+SPS2027 core class spec: draft v0.2 (read 2026-11-21)
+
+The SPS pointers in these classes (concepts SPS.Core.X, with descriptor spsMapping
+placeholder, draft or agreed) were read from this version. SPS2027 is still being
+written: when its spec changes, update this line and the pointers that moved.
+Only identifiers are taken from SPS2027, never its text or data.

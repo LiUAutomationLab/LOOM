@@ -1,0 +1,5 @@
+/* The typed values while drawing (TypedHud.jsx). Moved from sketch.css (audit SK-046). */
+.sk-typed { display:flex; flex-direction:column; gap:6px; }
+.sk-typed label { display:flex; align-items:center; gap:8px; }
+.sk-typed label > span:first-child { min-width:52px; font-size: var(--sk-font-s); color:var(--sc-dim); }
+.sk-typed-rel { display: flex; align-items: center; gap: 5px; font-size: var(--sk-font-s); color: var(--sc-dim); }      /* audit SK-068 */

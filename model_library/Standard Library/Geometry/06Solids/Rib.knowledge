@@ -1,0 +1,17 @@
+knowledge Geometry.Solids.Rib {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input depth "how far the rib grows from the line";
+  input direction "direction the rib grows: normal to the plane or in the plane";
+  input extend "whether the rib is extended to reach the existing walls";
+  input flip "true grows the rib the other way";
+  input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
+  input path "the open line the rib is grown from, between existing walls";
+  input plane "the plane the line lies on";
+  input targets "the bodies the result is fused with, cut from or intersected with, picked in 3D";
+  input thickness "rib wall thickness";
+  input side "both centres the thickness on the path; first or second puts it on one side";
+  input draft "the lean of the rib walls, narrowing away from the sketch plane";
+  aliases { "rib"; "web"; "stiffener"; "gusset rib"; }
+  works "grows a thin wall from an open line between existing walls, thickness across and depth along the plane normal";
+  notFor "a closed outline: use ExtrudeThin";
+}

@@ -1,0 +1,14 @@
+knowledge Geometry.Operations.Web {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid the web fills out to and joins";
+  input points "the open line forming the web's free edge, lying in the plane";
+  input paths "curves giving the free edge instead of points";
+  input plane "the web mid-plane the points lie in";
+  input thickness "thickness of the web wall";
+  input direction "in plane fills out to the walls; normal grows it along the plane normal";
+  input flip "grows the web the other way along the normal";
+  aliases { "web"; "thin wall rib"; "rib wall"; }
+  works "a thin wall from an open line filled out to the walls it meets";
+  returns "changed";
+  shows { kind add; why "adds material (no volume effect is stated or measured)"; }
+}

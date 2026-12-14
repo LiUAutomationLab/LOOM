@@ -1,0 +1,260 @@
+"""Mass properties and interference/clearance checks for an evaluated model.
+
+Works on the exact shapes rebuilt from build specs. Parts that touch by design
+(for example a hub and its own spokes) are normally *not* a defect, so by
+default only parts from different output groups are compared.
+"""
+import time
+
+TOLERANCE_VOLUME = 1e-9      # m3: overlaps smaller than this are numerical noise
+MAX_CANDIDATES = 6000
+
+
+def _group(mesh):
+    return str(mesh.get('output_port', '')).split('[')[0]
+
+
+def _name(mesh, index):
+    return mesh.get('label') or mesh.get('id') or f'part{index}'
+
+
+def _box_of(shape):
+    """The overlap's bounding box [xmin, ymin, zmin, xmax, ymax, zmax] in metres."""
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRepBndLib import BRepBndLib
+    from mtstudio.kernel.occ_compat import bbox_limits
+    box = Bnd_Box()
+    BRepBndLib.AddOptimal_s(shape, box, False, False)
+    return list(bbox_limits(box))
+
+
+def _volume_props(shape):
+    from OCP.BRepGProp import BRepGProp
+    from OCP.GProp import GProp_GProps
+    from mtstudio.kernel.occ_compat import volume_properties
+    props = GProp_GProps()
+    volume_properties(shape, props)
+    return props
+
+
+def part_properties(shape):
+    props = _volume_props(shape)
+    centre = props.CentreOfMass()
+    return props.Mass(), (centre.X(), centre.Y(), centre.Z())
+
+
+def inertia_matrix(weighted):
+    """weighted: [(shape, density)] -> the 3x3 inertia matrix (kg m2) about the centre of mass of all of them, in the model axes."""
+    from OCP.GProp import GProp_GProps
+    total = GProp_GProps()
+    for shape, density in weighted:
+        total.Add(_volume_props(shape), density)
+    matrix = total.MatrixOfInertia()
+    return [[matrix.Value(row, column) for column in (1, 2, 3)] for row in (1, 2, 3)]
+
+
+def _allowed(a, b, exclude):
+    """False when the meshes a, b form one of the excluded pairs, named by mesh id or label."""
+    names_a, names_b = {str(a.get('id')), str(a.get('label'))}, {str(b.get('id')), str(b.get('label'))}
+    for pair in exclude:
+        if isinstance(pair, (list, tuple)) and len(pair) == 2:
+            first, second = str(pair[0]), str(pair[1])
+            if (first in names_a and second in names_b) or (first in names_b and second in names_a):
+                return False
+    return True
+
+
+def _boxes_overlap(a, b, margin):
+    return all(a[i] - margin <= b[i + 3] and b[i] - margin <= a[i + 3] for i in range(3))
+
+
+def mass_properties(parts):
+    """parts: [(mesh, shape)] -> totals, per-material breakdown and centres."""
+    by_material, total_volume, volume_moment = {}, 0.0, [0.0, 0.0, 0.0]
+    mass_total, mass_moment, unassigned, weighted = 0.0, [0.0, 0.0, 0.0], 0, []
+    for mesh, shape in parts:
+        volume, centre = part_properties(shape)
+        total_volume += volume
+        volume_moment = [m + c * volume for m, c in zip(volume_moment, centre)]
+        density = mesh.get('density')
+        if density:
+            mass = volume * density
+            weighted.append((shape, density))
+            mass_total += mass
+            mass_moment = [m + c * mass for m, c in zip(mass_moment, centre)]
+            row = by_material.setdefault(mesh.get('material', 'unnamed'), {'parts': 0, 'volume_m3': 0.0, 'mass_kg': 0.0})
+            row['parts'] += 1
+            row['volume_m3'] += volume
+            row['mass_kg'] += mass
+        else:
+            unassigned += 1
+    bounds = [min(m['bounds'][i] for m, _ in parts) for i in range(3)] + [max(m['bounds'][i + 3] for m, _ in parts) for i in range(3)]
+    return {
+        'parts': len(parts), 'parts_without_material': unassigned,
+        'total_volume_m3': total_volume,
+        'total_mass_kg': mass_total,
+        'centre_of_mass_m': [m / mass_total for m in mass_moment] if mass_total else None,
+        'centre_of_volume_m': [m / total_volume for m in volume_moment] if total_volume else None,
+        'inertia_kg_m2': inertia_matrix(weighted) if weighted else None,
+        'by_material': {k: {kk: (round(vv, 9) if isinstance(vv, float) else vv) for kk, vv in v.items()} for k, v in by_material.items()},
+        'bounds_m': bounds,
+        'note': 'Mass and centre of mass count only parts with a material; unassigned parts are counted in parts_without_material.',
+    }
+
+
+def interference(parts, *, ignore_same_group=True, clearance=0.0, time_budget=30.0, exclude=None):
+    """Pairs whose volumes overlap (and, if clearance > 0, pairs closer than that distance). `exclude`: pairs of part names never checked
+    (a press fit, a thread engaged on purpose), either order; `time_budget` seconds caps the exact checks (the report says truncated)."""
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
+    from mtstudio.kernel.kernel_options import tuned_boolean
+    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    margin = max(clearance, 0.0)
+    order = sorted(range(len(parts)), key=lambda i: parts[i][0]['bounds'][0])
+    candidates = []
+    for pos, i in enumerate(order):
+        bi = parts[i][0]['bounds']
+        for j in order[pos + 1:]:
+            bj = parts[j][0]['bounds']
+            if bj[0] - margin > bi[3]:
+                break
+            if ignore_same_group and _group(parts[i][0]) == _group(parts[j][0]):
+                continue
+            if exclude and not _allowed(parts[i][0], parts[j][0], exclude):
+                continue
+            if _boxes_overlap(bi, bj, margin):
+                candidates.append((i, j))
+    started, overlaps, close, checked, unmeasured = time.monotonic(), [], [], 0, 0
+    truncated = len(candidates) > MAX_CANDIDATES
+    for i, j in candidates[:MAX_CANDIDATES]:
+        if time.monotonic() - started > time_budget:
+            truncated = True
+            break
+        checked += 1
+        common = tuned_boolean(BRepAlgoAPI_Common, parts[i][1], parts[j][1])
+        volume, where, box = 0.0, None, None
+        if common.IsDone() and not common.Shape().IsNull():
+            if _has_solid(common.Shape()):
+                volume, where = part_properties(common.Shape())
+                box = _box_of(common.Shape()) if volume > TOLERANCE_VOLUME else None
+        a, b = _name(parts[i][0], i), _name(parts[j][0], j)
+        if volume <= TOLERANCE_VOLUME and overlap_without_volume(parts[i][1], parts[j][1]):
+            unmeasured += 1    # the boolean failed, the meshes say they cross: report it rather than pass it
+            ba, bb = _box_of(parts[i][1]), _box_of(parts[j][1])
+            box = [max(ba[k], bb[k]) for k in range(3)] + [min(ba[k + 3], bb[k + 3]) for k in range(3)]     # where the two parts' boxes overlap
+            overlaps.append({'a': a, 'b': b, 'overlap_m3': 0.0, 'unmeasured': True, 'centre_m': [(box[k] + box[k + 3]) / 2 for k in range(3)], 'box_m': box,
+                             'note': 'overlap found on the meshes; the exact boolean could not measure its volume'})
+            continue
+        if volume > TOLERANCE_VOLUME:
+            overlaps.append({'a': a, 'b': b, 'overlap_m3': volume, 'centre_m': list(where), 'box_m': box})   # where it is, so a fix can move the right way
+        elif margin > 0:
+            measure = BRepExtrema_DistShapeShape(parts[i][1], parts[j][1])
+            if measure.IsDone() and measure.Value() < clearance:
+                close.append({'a': a, 'b': b, 'distance_m': measure.Value()})
+    overlaps.sort(key=lambda row: (not row.get('unmeasured'), -row['overlap_m3']))     # unmeasured ones first: their size is unknown
+    return {'pairs_checked': checked, 'unmeasured_overlaps': unmeasured, 'candidate_pairs': len(candidates), 'truncated': truncated,
+            'ignored_same_group': ignore_same_group, 'interferences': overlaps,
+            **({'clearance_m': clearance, 'too_close': sorted(close, key=lambda r: r['distance_m'])} if margin else {})}
+
+
+PROXIMITY_MESH = (0.0005, 0.2)   # 0.1 mm: a bolt in a clearance hole (0.5 mm all round) is cleared without the exact boolean
+
+
+def _meshed(shape):
+    """A copy of the shape meshed for the proximity test (the copy, so the preview and export meshes of the shared shape are never changed)."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
+    from mtstudio.kernel.kernel_options import triangulate
+    copy = BRepBuilderAPI_Copy(shape, True, False).Shape()
+    triangulate(copy, *PROXIMITY_MESH)
+    return copy
+
+
+def _faces(shape):
+    from OCP.TopAbs import TopAbs_FACE
+    from OCP.TopExp import TopExp_Explorer
+    explorer, count = TopExp_Explorer(shape, TopAbs_FACE), 0
+    while explorer.More():
+        count += 1
+        explorer.Next()
+    return count
+
+
+def _nodes_inside(faces, solid, limit=400):
+    """Whether any mesh node of these faces lies strictly inside `solid` (a node on its skin is a touch, not an overlap)."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepClass3d import BRepClass3d_SolidClassifier
+    from OCP.TopAbs import TopAbs_IN
+    from OCP.TopLoc import TopLoc_Location
+    from mtstudio.kernel.occ_compat import occ_face
+    classifier, tested = BRepClass3d_SolidClassifier(solid), 0
+    for face in faces:
+        face = occ_face(face)
+        location = TopLoc_Location()
+        mesh = BRep_Tool.Triangulation_s(face, location)
+        if mesh is None:
+            continue
+        step = max(1, mesh.NbNodes() // max(1, limit // max(1, len(faces))))
+        for index in range(1, mesh.NbNodes() + 1, step):
+            classifier.Perform(mesh.Node(index).Transformed(location.Transformation()), 1e-6)
+            tested += 1
+            if classifier.State() == TopAbs_IN:
+                return True
+    return False
+
+
+def overlap_without_volume(a, b):
+    """For a pair whose exact boolean gave no solid (it fails on some helical thread faces): True when their meshed skins cross
+    (BRepExtrema_ShapeProximity at zero tolerance) and a mesh point of one lies inside the other, so the pair is reported as an
+    overlap whose volume could not be measured instead of silently passing."""
+    from OCP.BRepExtrema import BRepExtrema_ShapeProximity
+    try:
+        first, second = _meshed(a), _meshed(b)
+        proximity = BRepExtrema_ShapeProximity(first, second, 0.0)
+        proximity.Perform()
+        if not proximity.IsDone():
+            return False
+        hits = [proximity.GetSubShape1(i) for i in range(_faces(first)) if proximity.OverlapSubShapes1().IsBound(i)]
+        other = [proximity.GetSubShape2(i) for i in range(_faces(second)) if proximity.OverlapSubShapes2().IsBound(i)]
+        return _nodes_inside(hits, second) or _nodes_inside(other, first)
+    except Exception:
+        return False
+
+
+def min_clearance(parts, *, ignore_same_group=True, time_budget=20.0):
+    """Smallest gap in metres between two parts (0 when they touch or overlap); None with fewer than two parts to compare."""
+    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+
+    def box_gap(a, b):   # a lower bound on the distance: the gap between the bounding boxes
+        return sum(max(a[i] - b[i + 3], b[i] - a[i + 3], 0.0) ** 2 for i in range(3)) ** 0.5
+
+    pairs = [(box_gap(parts[i][0]['bounds'], parts[j][0]['bounds']), i, j) for i in range(len(parts)) for j in range(i + 1, len(parts))
+             if not (ignore_same_group and _group(parts[i][0]) == _group(parts[j][0]))]
+    best, started = None, time.monotonic()
+    for gap, i, j in sorted(pairs):
+        if (best is not None and gap >= best) or time.monotonic() - started > time_budget:
+            break   # every remaining pair is further apart than the best found
+        measure = BRepExtrema_DistShapeShape(parts[i][1], parts[j][1])
+        if measure.IsDone() and (best is None or measure.Value() < best):
+            best = measure.Value()
+            if best <= 0:
+                break
+    return best
+
+
+def _has_solid(shape):
+    from OCP.TopAbs import TopAbs_SOLID
+    from OCP.TopExp import TopExp_Explorer
+    return TopExp_Explorer(shape, TopAbs_SOLID).More()
+
+
+def analyze_model(root, source_path, *, ignore_same_group=True, clearance=0.0, time_budget=30.0, meshes=None, exclude=None):
+    """Mass properties and interference of the model's solids: all of them, or `meshes` when given (the export's body subset)."""
+    from mtstudio.kernel.geometry_export import evaluated_meshes, _shapes
+    warnings = []
+    if meshes is None:
+        meshes, warnings = evaluated_meshes(root, source_path)
+    parts, skipped = _shapes(meshes)
+    if not parts:
+        raise ValueError('Nothing to analyse: the model produced no reconstructible solids')
+    return {'source_path': source_path, 'skipped': skipped, 'warnings': warnings,
+            'mass_properties': mass_properties(parts),
+            'interference': interference(parts, ignore_same_group=ignore_same_group, clearance=clearance, time_budget=time_budget, exclude=exclude)}

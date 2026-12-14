@@ -1,0 +1,10 @@
+knowledge Geometry.Surfaces.ConvertMesh {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input angle "largest angle between neighbouring triangles still merged into one face; 0 means only flat ones";
+  input merge "merges triangles lying in one plane into one face";
+  input mesh "the watertight mesh from InsertMesh";
+  input tolerance "largest distance between neighbouring triangles still merged; 0 means only exact";
+  aliases { "mesh to solid"; "convert mesh"; "stl to solid"; }
+  works "turns a watertight mesh from InsertMesh into a solid, merging coplanar triangles";
+  returns "new";
+}

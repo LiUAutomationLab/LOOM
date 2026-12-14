@@ -1,0 +1,19 @@
+{
+  "skill": "machined-part",
+  "tasks": [
+    {
+      "id": "bored-block",
+      "prompt": "A machined block 50 mm long (X), 30 mm deep (Y) and 20 mm high, with a 16 mm bore right through it along Y, its axis 12 mm above the bottom and centred along X.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          23968.1,
+          0.5
+        ],
+        "tree_issues": 0
+      },
+      "why": "50*30*20 - pi*8^2*30 = 30000 - 6031.9 = 23968.1 mm3"
+    }
+  ]
+}

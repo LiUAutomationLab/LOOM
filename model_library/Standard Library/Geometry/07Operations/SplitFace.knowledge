@@ -1,0 +1,14 @@
+knowledge Geometry.Operations.SplitFace {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose faces are split";
+  input at "points on the faces to split";
+  input plane "the plane whose line on the faces splits them; not used with tools or profiles";
+  input tools "other solids whose skins meet the faces along the split lines";
+  input profiles "sketch outlines projected onto the faces along the sketch normal";
+  input keepLoops "false splits only along the outer outline of each profile; true along every loop";
+  aliases { "split face"; "split line"; }
+  works "cuts the picked faces in two along a plane's line; the solid is the same";
+  notFor "cutting the solid into pieces: use SplitSolid";
+  returns "changed";
+  effects "volume same, bodies same";
+}

@@ -1,0 +1,8 @@
+knowledge Geometry.Surfaces.OffsetSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input distance "how far the surface moves along its normal; negative goes against it";
+  input surface "the surface that is offset";
+  aliases { "offset surface"; "parallel surface"; "surface offset"; }
+  works "moves the surface along its normal by the distance, negative goes against it";
+  returns "new";
+}

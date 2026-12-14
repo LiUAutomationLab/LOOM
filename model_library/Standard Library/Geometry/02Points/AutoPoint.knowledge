@@ -1,0 +1,7 @@
+knowledge Geometry.Points.AutoPoint {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid the picks are on";
+  input at "one to three picked points on the solid that decide the point";
+  aliases { "smart point"; "point from pick"; "auto point"; }
+  works "takes 1 to 3 picks on a solid and chooses the construction (corner, centre, crossing, midpoint) from what was picked";
+}

@@ -1,0 +1,13 @@
+knowledge Geometry.Operations.PressPullFaces {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose faces are moved";
+  input selector "which faces: a comma-separated union such as all, planar, top or normal:+z";
+  input at "points near the faces to move; the face nearest each point is used";
+  input distance "how far the faces move along their outward normals; negative removes material";
+  input edgeAt "picks on edges that are pressed into a face, taking the corner off by distance";
+  input edgeShape "fillet rounds the pressed edge; chamfer makes it flat";
+  aliases { "press pull"; "push pull"; "pull face"; }
+  works "moves flat faces along their outward normals, positive adds material";
+  notFor "tilting faces: use DraftFaces";
+  returns "changed";
+}

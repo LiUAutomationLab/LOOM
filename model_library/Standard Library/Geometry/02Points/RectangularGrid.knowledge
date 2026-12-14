@@ -1,0 +1,10 @@
+knowledge Geometry.Points.RectangularGrid {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input rows "how many rows of points";
+  input columns "how many columns of points";
+  input stepX "the distance between columns in x";
+  input stepY "the distance between rows in y";
+  aliases { "rectangular grid"; "grid of points"; "rectangular hole pattern"; "point array"; }
+  works "lays points in rows and columns with a fixed step in each direction";
+  notFor "a single row of points: use LinePoints";
+}

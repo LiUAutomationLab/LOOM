@@ -1,0 +1,8 @@
+knowledge Geometry.Sketches.ChamferProfile2D {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input profile "the closed profile whose sharp corners are cut back";
+  input distance "how far each corner is cut back along both of its edges";
+  aliases { "sketch chamfer"; "2d chamfer"; "chamfer profile"; }
+  works "cuts every sharp corner of a closed profile back the same distance on both edges";
+  notFor "chamfering a solid edge: use Chamfer";
+}

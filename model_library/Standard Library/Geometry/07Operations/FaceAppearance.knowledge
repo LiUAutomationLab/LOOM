@@ -1,0 +1,16 @@
+knowledge Geometry.Operations.FaceAppearance {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part whose faces are coloured";
+  input at "a point on each face to colour";
+  input colour "colour as #rrggbb, a name, or a material name";
+  input baseColorMap "image used as the base colour texture";
+  input roughnessMap "image used as the roughness texture";
+  input metalnessMap "image used as the metalness texture";
+  input normalMap "image used as the normal map texture";
+  input opacity "below 1 makes the faces see-through in exports that carry it";
+  aliases { "face colour"; "colour a face"; "paint faces"; }
+  works "colours only the picked faces; geometry unchanged";
+  notFor "colouring the whole part: use BodyAppearance";
+  returns "changed";
+  effects "volume same, bodies same";
+}

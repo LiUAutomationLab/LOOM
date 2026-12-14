@@ -1,0 +1,18 @@
+knowledge Geometry.Operations.CoordinateSystem {
+  source "written by Claude for audit PF-038, 2026-12-08; not reviewed by a person";
+  input solid "the part that carries the coordinate system";
+  input at "the origin; a point picked on a face gives the face's normal as Z; the world origin when not given";
+  input name "the name Measure, Mass properties and Export use to find it";
+  input zx "x of the Z axis";
+  input zy "y of the Z axis";
+  input zz "z of the Z axis";
+  input xx "x of the X axis; made square to Z";
+  input xy "y of the X axis";
+  input xz "z of the X axis";
+  aliases { "coordinate system"; "csys"; "datum frame"; "reference frame"; "local origin"; "user coordinate system"; "UCS"; }
+  works "puts a named origin and three axes on a part; the part itself does not move";
+  returns "changed";
+  effects "volume same, bodies same";
+  shows { section reference; kind reference; why "a datum frame other features and analyses are read in: reference geometry"; }
+  notFor "moving a part: it never moves anything; to place a solid on a face use FaceFrame, to join parts at a frame use JointOrigin and OriginJoint";
+}

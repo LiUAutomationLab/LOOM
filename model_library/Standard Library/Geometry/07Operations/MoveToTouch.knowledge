@@ -1,0 +1,14 @@
+knowledge Geometry.Operations.MoveToTouch {
+  returns "changed";
+  effects "volume same, bodies same";
+  works "along the direction from the solid towards the target, until they touch, then overlap further in";
+  notFor "a piece placed by worked-out coordinates to sit on a curved body: make it anywhere above or beside the body, then MoveToTouch it with a small overlap";
+  input solid "the piece that moves";
+  input target "the body it moves until it touches; it stays where it is";
+  input nx "x of the direction to move in, from the solid towards the target";
+  input ny "y of the direction to move in";
+  input nz "z of the direction to move in; -1 moves down";
+  input overlap "how far into the target it goes after touching: 0.5 mm to join, the cut depth for a cutter";
+  source "written by Claude for docs/harness/21 class gap 3, 2026-12-05";
+  aliases { "sit on top"; "rest on"; "drop onto"; "set down on"; "touching"; "move until it touches"; "place by contact"; "sink into"; }
+}

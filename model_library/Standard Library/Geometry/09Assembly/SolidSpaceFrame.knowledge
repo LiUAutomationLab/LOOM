@@ -1,0 +1,10 @@
+knowledge Geometry.Assembly.SolidSpaceFrame {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input upperSurface "the surface carrying the upper grid of the frame";
+  input lowerSurface "the surface carrying the lower grid of the frame";
+  input uDivisions "the number of cells across the surfaces in u";
+  input vDivisions "the number of cells across the surfaces in v";
+  input radius "the radius of the circular member cross sections";
+  aliases { "space frame"; "solid space frame"; "truss roof"; }
+  works "builds round members for the top grid, bottom grid and webs of a square-pyramid frame between two surfaces";
+}

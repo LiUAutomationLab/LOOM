@@ -1,0 +1,64 @@
+<p class="learn-lede">You make a steel bracket the way a sheet-metal shop does: a flat plate, one edge bent up, a hole through the flange. Then you ask for what the shop needs: the flat blank, the bend table, a check against the usual bending rules, and how the blank sits on a sheet.</p>
+
+<div class="focus"><strong>Configuration focus</strong><ul>
+  <li><strong>A sheet remembers it is a sheet.</strong> <code>BaseFlange</code> and <code>EdgeFlange</code> keep the thickness, the bend radius and the K-factor, so the part can be unfolded again at any time. A hole made in the folded flange comes through into the flat pattern.</li>
+  <li><strong>Parameters drive the whole part.</strong> Thickness and flange length are the only parameters, and the bend radius follows the thickness, so a new thickness changes the bend, the blank and the checks together.</li>
+  <li><strong>Checks are rules, not opinions.</strong> The sheet check compares the part with the usual bending rules of thumb, so a change that makes it hard to bend shows up before it is cut.</li>
+</ul></div>
+<div class="lead-box">
+  <p><strong>Time:</strong> 40 minutes.</p>
+  <p><strong>You start from:</strong> nothing but MT Studio. This tutorial uses its own project, <code>SheetTutorial</code>. The Sheet Metal tab is in the <b class="ui">Design</b> workspace.</p>
+  <p>If you want to skip ahead, this loads the finished file:</p>
+  <p><button type="button" data-act="checkpoint" data-id="t12">Load the tutorial 12 checkpoint</button></p>
+</div>
+
+<h3 class="sec">A plate, a bend and a hole</h3>
+<ol class="steps">
+<li id="project"><div>
+  <h3><span class="tag build">Build</span>A plain sheet</h3>
+  <p><button type="button" data-act="new-project">New project…</button></p>
+  <p>Name the project <code>SheetTutorial</code>. In <b class="ui">New MT file</b> set <strong>Filename</strong> to <code>BentBracket.mt</code> and create it. Open the file, select everything in the code panel (Ctrl+A) and paste this over it:</p>
+<!--file:BentBracket1.mt-->
+  <p>Save with Ctrl+S. The status bar reports one closed solid of 100 × 60 × 2 mm with a volume of 12 000 mm³: a flat plate that is also a sheet-metal part.</p>
+</div></li>
+
+<li id="bend"><div>
+  <h3><span class="tag build">Build</span>Bend one edge and drill the flange</h3>
+  <p>Replace the file with the finished one. It adds a <code>flangeLength</code> parameter, an <code>EdgeFlange</code> on the right edge and a <code>HoleWizard</code> hole in the flange:</p>
+<!--file:BentBracket.mt-->
+  <p>The point <code>edge</code> sits on the middle of the right edge of the plate. <code>EdgeFlange</code> finds the edge nearest it and bends it up by 90° with a 2 mm inside radius, 20 mm long. The volume is now 14 897.06 mm³ and the part is 104 × 60 × 24 mm. The hole is an M6 clearance hole (6.6 mm), through the flange.</p>
+  <p><span class="tag look">Look</span>The part is still a sheet. <code>sheet.bendRadius = inputs.thickness</code> makes the inside radius equal to the thickness, a common default, so changing <code>thickness</code> changes the bend too.</p>
+</div></li>
+
+<li id="flat"><div>
+  <h3><span class="tag build">Build</span>The flat pattern, the bend table and the sheet</h3>
+  <p>In the <b class="ui">Design</b> workspace open the <b class="ui">Sheet Metal</b> tab. In <b class="ui">Flat</b> press <b class="ui">Bend table</b>. The CSV has one row, for the one bend:</p>
+<pre><code>bracket,1,up,90,2,2,0.44,4.52389,3.47611,20,60,base</code></pre>
+  <p>Read it: bend 1 goes up through 90°, with an inside radius of 2 mm in 2 mm sheet (K-factor 0.44). Its bend allowance is 4.52389 mm and its bend deduction 3.47611 mm, the flange is 20 mm and the bend line 60 mm long.</p>
+  <p>Press <b class="ui">Export flat pattern…</b> and <b class="ui">Export</b>: the flat blank is written as a DXF with the cut outline, the bend line and one circle for the hole, so the hole in the folded flange really is in the flat pattern. <b class="ui">Nest table</b> places the blank on a sheet: <code>1,1250 x 2500 x 2,bracket,8.3,8.3,0,124.5,60.0,0.2</code>. The blank is 124.5 × 60 mm and uses 0.2% of one 1 250 × 2 500 × 2 mm sheet.</p>
+</div></li>
+
+<li id="check"><div>
+  <h3><span class="tag build">Build</span>Will it bend? The sheet check</h3>
+  <p>Press <b class="ui">Sheet check</b>. Every rule passes:</p>
+<pre><code>bracket,bend radius,ok,"1 bends, radius at least the thickness (2 mm)"
+bracket,flange length,ok,every flange is at least 4 x thickness
+bracket,hole to bend,ok,no hole closer to a bend than 2.5 x thickness + radius
+bracket,hole size,ok,no hole narrower than the thickness</code></pre>
+  <p>These are rules of thumb: a bend radius not under the thickness, a flange long enough for the press brake to grip (4 × thickness), a hole kept away from the bend so it is not pulled out of round, and a hole not narrower than the metal is thick.</p>
+</div></li>
+
+<li id="change"><div>
+  <h3><span class="tag build">Build</span>A thicker sheet, a shorter flange</h3>
+  <p>Set <code>thickness</code> to 4 mm and <code>flangeLength</code> to 12 mm in the Inspect panel and save. The volume is 28 865.05 mm³. The bend table now says <code>bracket,1,up,90,4,4,0.44,9.04779,6.95221,12,60,base</code>: the radius followed the thickness, and the allowance doubled. Press <b class="ui">Sheet check</b>: the flange length row warns, <em>bend 1: flange 12 mm is under the 4 x thickness minimum (16 mm)</em>. The part builds; the rule says a press brake cannot hold a 12 mm flange on 4 mm sheet. Put the numbers back (2 mm and 20 mm).</p>
+</div></li>
+</ol>
+
+<h3 class="sec">When the engine refuses</h3>
+<ol class="steps">
+<li id="mistakes"><div>
+  <h3><span class="tag break">Break</span>Two mistakes the file refuses to build</h3>
+  <p>Change <code>edge.y</code> to <code>90 mm</code>, off the 60 mm plate. The red line says <em>No edge near the point (0.1, 0.09, 0.002) m: the nearest is 0.03 m away, farther than 0.00233272 m</em>: the flange looks for the edge nearest its point and gives up when the point is too far from every edge. Put it back to 30 mm.</p>
+  <p>Change the default of <code>thickness</code> to <code>9 mm</code>. The file does not load: <em>Parameter thickness: the default 9 mm is outside its domain [1 mm, 6 mm]</em>. The domain is a rule of the file: a default has to respect it. Put it back to 2 mm.</p>
+</div></li>
+</ol>

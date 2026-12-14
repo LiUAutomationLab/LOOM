@@ -1,0 +1,9 @@
+knowledge Geometry.SheetMetal.Unfold {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the folded sheet to lay flat in place";
+  input bends "points on the bends to unfold";
+  input fixed "points on the face that stays fixed";
+  aliases { "unfold"; "unbend"; "flatten in place"; }
+  works "lays the sheet flat in place, keeping the folded part to refold later";
+  returns "changed";
+}

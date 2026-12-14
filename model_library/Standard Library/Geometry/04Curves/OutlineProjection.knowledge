@@ -1,0 +1,9 @@
+knowledge Geometry.Curves.OutlineProjection {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose outline is taken";
+  input plane "the plane the solid is seen square onto";
+  input hidden "whether hidden edges are included as well as visible ones";
+  aliases { "outline projection"; "silhouette"; "hidden line outline"; }
+  works "draws the visible outline and sharp edges of a solid seen square onto a plane";
+  returns "new";
+}

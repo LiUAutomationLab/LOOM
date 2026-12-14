@@ -1,0 +1,15 @@
+knowledge Geometry.Operations.ChamferEdgesTwoDistances {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid to chamfer";
+  input distance "chamfer distance along the first face found at the edge";
+  input distance2 "chamfer distance along the other face";
+  input selector "which edges to chamfer, such as all, straight, circular or holes";
+  input at "points near the edges to chamfer";
+  input except "points on edges to leave out when all or a selector is used";
+  input flip "measures the first distance from the other face of each edge";
+  aliases { "two distance chamfer"; "unequal chamfer"; "asymmetric chamfer"; }
+  works "distance along the first face found, distance2 along the other";
+  notFor "equal distances: use ChamferEdges";
+  returns "changed";
+  shows { kind modify; why "a finishing feature: it removes a little volume but is not a cut"; }
+}

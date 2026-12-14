@@ -1,0 +1,22 @@
+knowledge Geometry.Surfaces.ExtrudeSurface {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input axis "the line giving the direction when directionFrom is line or edge";
+  input axisAt "a click on axisSolid giving the direction from a straight edge or round face";
+  input axisSolid "the solid whose face or edge is clicked to give the axis";
+  input curve "any curve to sweep instead of points";
+  input directionFrom "where the direction comes from: dx dy dz, a plane normal, or a line or edge";
+  input dx "x component of the sweep direction";
+  input dy "y component of the sweep direction";
+  input dz "z component of the sweep direction";
+  input extent "one side, symmetric (half each way) or two sides (length and length2)";
+  input length "how far the curve is moved along the direction";
+  input length2 "distance swept the other way when extent is two sides";
+  input plane "the plane whose normal is the direction when directionFrom is plane normal";
+  input points "points the spline passes through, which is swept along the direction";
+  input reverse "turns the direction the other way";
+  input startOffset "how far along the direction the sweep starts";
+  needs "axisAt: axisSolid";
+  aliases { "extrude surface"; "extruded surface"; "surface extrude"; }
+  works "sweeps a spline through points along a straight direction";
+  returns "new";
+}

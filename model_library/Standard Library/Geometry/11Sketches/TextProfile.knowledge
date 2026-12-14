@@ -1,0 +1,14 @@
+knowledge Geometry.Sketches.TextProfile {
+  returns "new";
+  aliases { "text on a face"; "lettering"; "engrave"; "emboss"; }
+  input plane "the plane the text is on; the baseline starts at its origin";
+  input text "the words";
+  input height "the capital letter height";
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input align "where the text sits horizontally on the plane origin: left, centre or right";
+  input angle "rotation of the text about the plane origin";
+  input font "system font name; empty uses Arial, Segoe UI or DejaVu Sans";
+  input lineSpacing "scale of the distance between lines of text";
+  input spacing "scale of the advance from letter to letter";
+  input valign "where the text sits vertically on the plane origin: baseline, bottom, middle or top";
+}

@@ -1,0 +1,64 @@
+<p class="learn-lede">You stand a square steel post on a base plate and weld it all round. Then you ask MT Studio for the shop's paperwork: what to cut, how to cut it from stock, how much weld there is, and whether the welds are in proportion to the metal they hold.</p>
+
+<div class="focus"><strong>Configuration focus</strong><ul>
+  <li><strong>A member is a centre line plus a section.</strong> <code>StructuralMember</code> takes a line and an SHS section and cuts the stock to length; the stock name, <code>SHS 40 x 40 x 3</code>, is what the cut list reads.</li>
+  <li><strong>The weld is found, not drawn.</strong> <code>WeldAtContact</code> locates the flat contact between the post and the plate and runs a bead of the leg size you give along every free edge of it.</li>
+  <li><strong>Rules, with a pack behind them.</strong> The weld check compares each leg with the metal it holds. The numbers it uses come from a data file a shop can change.</li>
+</ul></div>
+<div class="lead-box">
+  <p><strong>Time:</strong> 40 minutes.</p>
+  <p><strong>You start from:</strong> nothing but MT Studio. This tutorial uses its own project, <code>WeldTutorial</code>. The Weldments tab is in the <b class="ui">Design</b> workspace.</p>
+  <p>If you want to skip ahead, this loads the finished file:</p>
+  <p><button type="button" data-act="checkpoint" data-id="t11">Load the tutorial 11 checkpoint</button></p>
+</div>
+
+<h3 class="sec">A post, a plate and a weld</h3>
+<ol class="steps">
+<li id="project"><div>
+  <h3><span class="tag build">Build</span>A post on a plate</h3>
+  <p><button type="button" data-act="new-project">New project…</button></p>
+  <p>Name the project <code>WeldTutorial</code>. In <b class="ui">New MT file</b> set <strong>Filename</strong> to <code>WeldedPost.mt</code> and create it. Open the file, select everything in the code panel (Ctrl+A) and paste this over it:</p>
+<!--file:WeldedPost1.mt-->
+  <p>Save with Ctrl+S. There are two solids: the <code>plate</code>, 120 × 120 × 6 mm with a volume of 86 400 mm³, and the <code>post</code>, a 40 × 40 × 3 mm square tube standing on it from 6 mm up to 200 mm. Its volume is 86 136 mm³: a tube's section is 444 mm² and it is 194 mm long.</p>
+  <p><span class="tag look">Look</span>The post's line starts at <code>foot</code>, on the top face of the plate (<code>z</code> is the plate thickness), so the post rests on the plate and the two touch.</p>
+</div></li>
+
+<li id="weld"><div>
+  <h3><span class="tag build">Build</span>Weld it all round</h3>
+  <p>Replace the file with the finished one. It adds a <code>weldSize</code> parameter and a <code>WeldAtContact</code>:</p>
+<!--file:WeldedPost.mt-->
+  <p>The contact between the post's end and the plate is a square ring, so the weld is four straight beads, one on each side of the post. Each is a triangle of 3 mm legs and 40 mm long, 180 mm³ (the model shows <code>welds 0</code> to <code>welds 3</code>).</p>
+</div></li>
+
+<li id="paper"><div>
+  <h3><span class="tag build">Build</span>The cut list, the cut plan and the weld table</h3>
+  <p>In the <b class="ui">Design</b> workspace open the <b class="ui">Weldments</b> tab. In <b class="ui">Output</b> press <b class="ui">Cut list</b>. The CSV has one row:</p>
+<pre><code>1,SHS 40 x 40 x 3,194,0 / 0,Steel,1,194,0.6762,0.6762</code></pre>
+  <p>One piece of SHS 40 × 40 × 3, cut 194 mm long with square ends (<code>0 / 0</code> degrees), weighing 0.6762 kg. <b class="ui">Cut plan</b> puts it in a 6 000 mm bar: <code>SHS 40 x 40 x 3,6000,1,194,194,5803</code>, an offcut of 5 803 mm after the saw kerf. <b class="ui">Weld table</b> adds up the welds: <code>1,3,40,MAG,Steel,4,160,0.005652</code>, four beads of 3 mm leg and 40 mm, 160 mm of run in all.</p>
+</div></li>
+
+<li id="check"><div>
+  <h3><span class="tag build">Build</span>Are the welds in proportion?</h3>
+  <p>Press <b class="ui">Weld check</b>. Each bead gets two rows and each joint one:</p>
+<pre><code>welds 0,size,ok,a 3 mm leg between 3 mm and 3 mm for post 0 and plate
+welds 0,length,ok,40 mm long
+plate x post 0,joint,ok,a bead touches both
+plate x post 0,capacity,ok,"the beads touching both can carry about 48.9 kN in shear (144 MPa on the throat): compare it with your load, this is not a strength check"</code></pre>
+  <p>The size row compares the leg with the two parts the bead touches. A 6 mm plate asks for a leg of at least 3 mm, and a leg should not be bigger than the metal it holds, which is the 3 mm wall of the post. Both limits are 3 mm here, so 3 mm is exactly right. The length row wants a bead of at least 40 mm (or four times its leg). The joint row says the plate and the post touch and a bead touches both: nothing is left unwelded. The capacity row adds up what the beads touching that joint can carry in shear: 0.707 × the leg × the length × 144 MPa (0.3 of a 480 MPa weld metal) for each bead, 12.2 kN for each of the four, 48.9 kN in all. It is a number to compare with a load you know, not a strength check: MT Studio does not know your loads.</p>
+  <p><span class="tag look">Look</span>The rules are an AWS-style rule of thumb in the <code>weld_rules.json</code> spec pack. A shop that works to other numbers puts its own <code>weld_rules.json</code> in <code>User Library/Specs</code>. This is a check of the weld's proportions, not of its strength.</p>
+</div></li>
+
+<li id="change"><div>
+  <h3><span class="tag build">Build</span>Change the weld and the plate</h3>
+  <p>Set <code>weldSize</code> to 5 mm in the Inspect panel and save. Press <b class="ui">Weld check</b>: every bead fails, <em>a 5 mm leg on post 0, which is only 3 mm thick: the weld is bigger than the metal it holds</em>. The weld table's mass goes from 0.005652 to 0.0157 kg: a bigger leg is a lot more weld metal.</p>
+  <p>Put the weld back to 3 mm and set <code>plateThickness</code> to 14 mm. The check now warns: <em>a 3 mm leg is under the 6 mm usually asked for plate, 14 mm thick</em>. A thick plate asks for a bigger weld, but the thin post cannot carry one, which is why such a joint is usually made another way (a bevel, or a thicker section). Put the plate back to 6 mm.</p>
+</div></li>
+</ol>
+
+<h3 class="sec">When the engine refuses</h3>
+<ol class="steps">
+<li id="mistakes"><div>
+  <h3><span class="tag break">Break</span>A wall as thick as the tube</h3>
+  <p>Change <code>post.wall</code> to <code>25 mm</code>. The red line says <em>The wall must be less than half the width and the height (0 makes a solid bar)</em>: a 40 mm tube cannot have a wall of 25 mm. Put it back to 3 mm.</p>
+</div></li>
+</ol>

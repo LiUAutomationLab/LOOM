@@ -1,0 +1,10 @@
+knowledge Geometry.Solids.SweepSections {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input law "how the scale changes along the path: linear, s-curve or smooth";
+  input orientation "follow turns sections with the path; fixed keeps their direction";
+  input path "the path the solid runs along";
+  input profiles "the closed sections, first at the path start, last at its end";
+  input scales "scale factors along the path, used with one profile";
+  aliases { "multi-section sweep"; "sweep sections"; "variable section sweep"; "sweep with scaling"; }
+  works "along a path through several profiles drawn square to it, blending from one to the next";
+}

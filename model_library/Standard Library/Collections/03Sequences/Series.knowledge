@@ -1,0 +1,8 @@
+knowledge Collections.Sequences.Series {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input start "the first whole number in the list";
+  input step "the amount added between consecutive numbers";
+  input count "how many numbers the list holds";
+  aliases { "integer series"; "number series"; "stepped integers"; }
+  works "returns count integers starting at start, each step apart, by calling Range";
+}

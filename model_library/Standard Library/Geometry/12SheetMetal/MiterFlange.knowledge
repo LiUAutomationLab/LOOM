@@ -1,0 +1,14 @@
+knowledge Geometry.SheetMetal.MiterFlange {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input sheet "the sheet-metal part the feature is added to";
+  input at "points on the chain of edges to flange, one on each edge";
+  input length "the length of each flange";
+  input angle "how far each flange is turned; 90 is upright";
+  input bendRadius "the bend radius; 0 takes the sheet's";
+  input cornerGap "the gap left at the mitred corner";
+  input startInset "how far the flange stops short of the edge start";
+  input endInset "how far the flange stops short of the edge end";
+  aliases { "miter flange"; "mitre flange"; "tray flange"; "closed corner flange"; }
+  works "flanges every picked edge of a chain, mitring the corners where they meet";
+  returns "changed";
+}

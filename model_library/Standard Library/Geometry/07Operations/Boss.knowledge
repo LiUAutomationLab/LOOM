@@ -1,0 +1,25 @@
+knowledge Geometry.Operations.Boss {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the part the boss is added to";
+  input x "x of the centre of the post where it meets the face";
+  input y "y of the centre of the post where it meets the face";
+  input z "z of the face the post stands on, at its centre";
+  input diameter "outside diameter of the post at its foot";
+  input height "height of the post up from the face";
+  input holeDiameter "diameter of the blind hole down the middle";
+  input holeDepth "depth of the hole down from the top of the post";
+  input draft "angle the outside of the post leans inward so it leaves the mould";
+  input rootFillet "radius rounding the edge where the post meets the face";
+  input ribs "number of support ribs round the post";
+  input ribThickness "thickness of each rib";
+  input ribLength "how far each rib reaches out from the post";
+  input ribHeight "how far up the post each rib reaches";
+  input at "a pick on any face; the boss stands on that face along its normal";
+  input spin "turn of the boss and its ribs about the face normal";
+  input useRule "true takes the draft and rib thickness from the part's plastic rule";
+  aliases { "screw boss"; "screw post"; "heat-set insert post"; }
+  works "a post standing up (+Z) from a flat face, joined to the solid, with a blind hole";
+  notFor "a plain round pad with no hole: use Emboss";
+  returns "changed";
+  effects "volume up";
+}

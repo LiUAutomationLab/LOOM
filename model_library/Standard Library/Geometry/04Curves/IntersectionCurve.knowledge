@@ -1,0 +1,8 @@
+knowledge Geometry.Curves.IntersectionCurve {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solidA "the first solid whose skin meets the other";
+  input solidB "the second solid, which must touch or cross the first";
+  aliases { "intersection curve"; "intersect solids curve"; "weld seam line"; }
+  works "gives the exact line where the skins of two solids meet";
+  returns "new";
+}

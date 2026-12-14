@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { openByName, startStudio, chatIsReady, chatReply, chatAction } from './test-helpers.mjs';
 
-const base = process.env.STUDIO_URL || 'http://127.0.0.1:3035/';
+const studio = await startStudio();
+const base = studio.base;
 const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const browser = await chromium.launch({ executablePath, headless: true });
 
@@ -9,16 +11,16 @@ try {
   const page = await browser.newPage({ viewport: { width: 1500, height: 900 } });
   page.setDefaultTimeout(60000);
   await page.goto(base);
-  await page.getByRole('button', { name: 'RibFrameRectangles', exact: true }).click();
+  await openByName(page, 'RibFrameRectangles');
   await page.getByRole('button', { name: '3D', exact: true }).click();
   await page.getByRole('tab', { name: 'Chat' }).click();
-  await page.waitForFunction(() => !document.querySelector('.chat-actions button')?.disabled);
+  await page.waitForFunction(chatIsReady);
   await page.getByRole('textbox', { name: 'Chat message' }).fill('Can ds be reused between the other ribs?');
-  const reply = page.waitForResponse(response => response.url().endsWith('/api/chat/message'));
+  const reply = page.waitForResponse(response => response.url().endsWith('/api/chat/message/stream'));
   await page.getByRole('button', { name: 'Send message' }).click();
   const answered = await reply;
   assert.equal(answered.status(), 200);
-  const match = (await answered.json()).observations.find(item => item.skill === 'match_group').result;
+  const match = (await chatReply(answered)).observations.find(item => item.skill === 'match_group').result;
   const answer = await page.locator('.chat-answer').last().innerText();
   assert.match(answer, /ds is already used between rib5 and rib6/);
   assert.match(answer, /replace \d+ direct line declarations with \d+ ds instances/);
@@ -53,4 +55,5 @@ try {
     highlighted: await page.locator('.kg-plan-affected.plan-remove').count(), parameter_cases: plan.verification.parameter_cases }));
 } finally {
   await browser.close();
+  studio.stop();
 }

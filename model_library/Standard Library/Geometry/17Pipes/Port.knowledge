@@ -1,0 +1,11 @@
+knowledge Geometry.Pipes.Port {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input at "where the port is; its direction is the way a pipe or cable leaves";
+  input name "how the port is found again";
+  input size "the outside diameter or bore the port takes";
+  input kind "what joins at the port: pipe, tube, hose, flange, thread, cable or connector";
+  input standard "names the flange class or thread standard that joins there";
+  input stubLength "the straight a run keeps before it may bend";
+  aliases { "port"; "connection point"; "pipe port"; }
+  works "a connection point value: a directed point with a size";
+}

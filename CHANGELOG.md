@@ -1,44 +1,43 @@
 # Changelog
 
-## [0.2.0] — 2026-11-09
+Releases for students are numbered 0.x. A `1.0.0` is for the release you declare major (the group repository, `mehta77/cadagent`, only then). The version the About dialog shows is the one in
+`ui/package.json`, with the commit and its date beside it.
 
-- Merge `TMKU01-Experiment-Branch` into main, including the current MT libraries,
-  native wing/rib and fuselage geometry, source editor, node modeller fixes,
-  Agent Activity and bundled teaching material.
-- Add model-proposed structured MT edits, compile/geometry feedback and repair,
-  external-model copy/paste context, and explicit preview/apply/save stages.
-- Include Ollama model selection and setup, with limits of eight class contracts
-  per call, twenty tool calls per message and eight agent rounds.
-- Preserve main's legacy-project cleanup. Retain the current setup/start scripts
-  and the compatibility setup entry point so documented installation works.
-- Use the main version `0.2.0`; experimental tags and branch history are unchanged.
-- Fix structured edits of Windows CRLF MT source and preserve sections following
-  the algorithm, including diagram annotations, using parsed section boundaries.
+## 0.3.0 (student release, 2026-11-14)
 
-## [0.2.0-experiment.2] — 2026-11-08
+Since `v0.2.0-experiment.2` (2026-11-08): 770 commits. The main changes, by area.
 
-- Choose an installed Ollama model in Chat, refresh the list, and remember the
-  browser's selection. Switching models preserves the conversation; each reply
-  records its model. Validate installed models and tool support before use.
-- Prepare local Ollama and Qwen during Windows setup, reusing installed weights,
-  restoring the chat alias, checking download checksums and testing inference.
-  Start the installed runtime automatically when launching LOOM on Windows.
-- Give actionable local connection errors and preserve existing provider settings.
-- Include the eight FuselageTutorial models and reusable frame methods added
-  after the previous experimental snapshot.
-- Verify model selection with nine backend tests, browser checks and real local
-  inference. Test the Windows setup helper through PowerShell fixtures; native
-  Windows installation has not yet been verified on Windows.
+### Documents
+- A document can hold tables written as functions: `table T "Title" (Material = Steel, Aluminium; Size = M5, M6) -> "Torque [Nm]" { Steel.* = 3.4; grid {...}; view across Size; read {...} }`. The short
+  form is about a third of the text of a table of rows, and says how the table is read (what a question must name, what a symbol means, which footnote governs which column).
+- Variables and formula cells (`Tol2 = 0.065 + 0.194 / dT`): a lookup takes the variables and returns the number with its derivation. Golden lookups (`check Steel.M5 expect 3.4;`) run on a table or on a newer revision.
+- Tables are drawn on the paper with merged headings from their axes and view (`view across Condition, Type down Contact`); a clicked cell shows what it is made of. A reader can swap rows and columns.
+- For agents: `doc.table_card` (a table in a few lines of MT), `doc.table_guide`, `doc.table_compact` and `doc.table_compact_apply`, `doc.table_arrange`, `doc.table_diff` (what changed between two revisions, and
+  which cited values it touches), `doc.table_check`, `doc.tables`, `doc.table_graph`, and `doc.table_import` / `doc.table_import_apply` (a table from HTML, markdown or CSV, checked to round-trip, with facts to confirm).
+- Tables are one node each on the knowledge map, linked to the models that use them.
+- Documents in more than one language, table looks, conditions on requirements and signed baselines, a trial tool for your own files, hardware tables as reviewable documents.
 
-## [0.2.0-experiment.1] — 2026-11-07
+### Fabricate
+- Shop check (one row for each check that applies), weld capacity, mould check (wall, undercut, sink, rib, draft), plated holes and Excellon slots, inch fasteners (1/4 to 3/4 UNC), through depth, tool life.
+- Tutorials 11 (welded post), 12 (bent bracket) and 13 (moulded tray).
+- Sheet metal: slots, pockets and notches across a bend reach the flat pattern; welds at contact (flush seams, rings).
+- Harness connectors, pins and signals: wire list, bill, KBL connector export and a VEC subset (housings, slots, cavities; wire-end links are not written yet).
 
-- Establish `TMKU01-Experiment-Branch` from experimental commit `54df62b`.
-- Include the existing loop/rib/source-editor work, current MT libraries,
-  geometry fixes, agent activity and teaching tutorials from that branch.
-- Introduce synchronized application versions, visible release identity,
-  annotated release tags, a release helper, and GitLab version checks.
+### Drawings
+- All nine basic weld symbols, contour and finish marks, weld tables, mate offsets on inclined axes, inclined-axis bosses, turned parts and sketches, ellipse and spline edges on inclined faces.
 
-## [0.1.0] — 2026-11-07
+### Agents and the helper
+- Model roles (a small helper, a large agent), resumable runs, automatic hand-over of a stuck run, stop discipline, variants with a Pareto comparison, safe moves, rejection lessons, proposal freshness.
+- Helpers that ask each other, route how-to questions to the tutorial step that answers them, and answer from the library.
 
-- Establish version tracking on the existing main implementation at `3b8cd1d`.
-- Add the shared versioning mechanism without promoting experimental features.
+### Library, code view and interface
+- Standard, Samples, Projects and References sections with locks on shipped content, favourites, project tags, "Make my copy", and insert a Standard class into the open model.
+- Code view: colour by meaning, an Outline panel, sticky block headers, a margin dot and a result line for what each module built.
+- New logo, the tab strip with arrows, the view button, Document Settings as a property list, a bug inbox for reporting a problem with almost no typing.
+
+### Speed and running it
+- A stable checkout the Studio can run from, caches by code text, knowledge scan after the port opens, faster parameter edits (a moved solid takes its mesh moved), an always-on request timing record.
+- Demo models: bicycle (bent tubes, brake hoods, fork), ToolBox with real-looking tools, folding scooter.
+
+### Known issues
+Backend: 2663 tests, 5 fail (fillet message, bicycle solid count, two materials tests, one helper test). Frontend: 535 of 568 pass; the 33 are browser tests that need a running Studio and a removed project. Details in `docs/release/RELEASE_0.3_VERIFICATION.md`.

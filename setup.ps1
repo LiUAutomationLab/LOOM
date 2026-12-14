@@ -1,13 +1,10 @@
-# One-command setup for LOOM, including local Ollama chat.
-#   powershell -ExecutionPolicy Bypass -File .\setup.ps1
+# One-command setup for MT Studio.
+#   pwsh -File .\setup.ps1             Studio and its app features (Motion, mesh tools, PDF drawings, Oscar's voice)
+#   pwsh -File .\setup.ps1 -Extras     also the opt-in extras: Claude as the chat model, pytest for developers
+#   pwsh -File .\setup.ps1 -SkipModels Studio only: no app features, voice files or Ollama models
 # Finds or installs Python 3.12 and Node.js 24 in user folders (no admin rights and
 # no permanent PATH change), then creates .venv, installs packages and builds the UI.
-param(
-    [string]$Python = '',
-    [string]$OllamaModel = '',
-    [switch]$SkipLocalAI,
-    [switch]$UseLocalAI
-)
+param([string]$Python = '', [switch]$SkipModels, [switch]$Extras)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -29,7 +26,9 @@ $NodeRoot = Join-Path $env:LOCALAPPDATA "MTStudio\node$NodeMajor"
 function Get-PythonInfo([string]$Exe, [string[]]$PrefixArgs = @()) {
     $ErrorActionPreference = 'Continue'
     try {
-        $code = 'import struct,sys;print("%d.%d" % sys.version_info[:2], struct.calcsize("P")*8, sys.executable)'
+        # Single quotes only: Windows PowerShell 5.1 drops the double quotes inside an argument it passes to a program, so a probe
+        # written with them reached Python as a syntax error and every Python looked missing.
+        $code = "import struct,sys;print('%d.%d' % sys.version_info[:2], struct.calcsize('P')*8, sys.executable)"
         $out = & $Exe @PrefixArgs -c $code 2>$null
         if ($LASTEXITCODE -ne 0 -or -not $out) { return $null }
         $parts = "$out".Trim() -split ' ', 3
@@ -72,11 +71,22 @@ function Find-Node {
     $local = Get-ChildItem $NodeRoot -Directory -Filter "node-v$NodeMajor.*-win-x64" -ErrorAction SilentlyContinue |
         Where-Object { Test-Path (Join-Path $_.FullName 'npm.cmd') } |
         Select-Object -First 1
-    if ($local) { return $local.FullName }
+    if ($local) {
+        # The downloaded copy may be blocked by group policy (AppLocker/WDAC); only use it if it runs.
+        try {
+            if ((& (Join-Path $local.FullName 'node.exe') --version) -like "v$NodeMajor.*") { return $local.FullName }
+        } catch {
+            Write-Host "Downloaded Node.js in $($local.FullName) cannot run (blocked by policy?); looking for an installed Node.js."
+        }
+    }
 
+    # Fall back to an installed Node.js that Vite supports (22.12+ or newer).
     $node = Get-Command node.exe -ErrorAction SilentlyContinue
     if ($node -and (Test-Path (Join-Path (Split-Path $node.Source) 'npm.cmd'))) {
-        if ((& $node.Source --version) -like "v$NodeMajor.*") { return (Split-Path $node.Source) }
+        try {
+            $v = [version]((& $node.Source --version).TrimStart('v'))
+            if ($v -ge [version]'22.12') { return (Split-Path $node.Source) }
+        } catch {}
     }
     return $null
 }
@@ -148,7 +158,7 @@ if (-not $Python -and $venvInfo.Version -ne $PythonVersion) {
 
 & $venvPython -m ensurepip --upgrade
 if ($LASTEXITCODE -ne 0) { throw 'Installing pip into the virtual environment failed.' }
-& $venvPython -m pip install -r requirements.txt -r requirements-geometry.txt
+& $venvPython -m pip install -r requirements.txt
 if ($LASTEXITCODE -ne 0) { throw 'Installing Python dependencies failed. Check the error above and your network connection.' }
 
 # --- Frontend ---
@@ -162,12 +172,95 @@ try {
     Pop-Location
 }
 
-# --- Local model runtime, model download/alias and verified chat settings ---
-if (-not $SkipLocalAI) {
-    & (Join-Path $PSScriptRoot 'setup-ollama.ps1') -ProjectRoot $PSScriptRoot -Model $OllamaModel -ForceLocal:$UseLocalAI
-} else {
-    Write-Host 'Local AI installation skipped; existing chat settings are unchanged.'
+# --- Optional extras, listed at the end of requirements.txt ---
+# `# optional:`, `# extra:` and `# ollama:` lines: comments to pip, read here. Each is tried on its own; one that cannot be installed is a
+# message, not a stop. Nothing in modelling depends on them.
+function Get-OptionalLines([string]$kind) {
+    $list = Join-Path $PSScriptRoot 'requirements.txt'
+    if (-not (Test-Path $list)) { return @() }
+    foreach ($line in Get-Content $list) {
+        if ($line -match "^#\s*${kind}:\s*(\S+)") { $Matches[1] }
+    }
 }
 
-Write-Host 'LOOM is ready. Start with: powershell -ExecutionPolicy Bypass -File .\start-studio.ps1'
+# Installs one package and says which; returns whether it worked.
+function Install-OptionalPackage([string]$package) {
+    $name = ($package -split '[<>=!~\[ ]', 2)[0]
+    Write-Host "  $name..."
+    $ErrorActionPreference = 'Continue'   # a native command that fails is a message here, not a stop
+    $null = & $venvPython -m pip install $package 2>&1
+    $ok = $LASTEXITCODE -eq 0
+    $global:LASTEXITCODE = 0              # an optional package that cannot be installed must not make setup look failed
+    $ErrorActionPreference = 'Stop'
+    if (-not $ok) { Write-Host "  Could not install $package. It is optional: only the feature it serves is missing." }
+    return $ok
+}
+
+# App features (`# optional:` lines): Motion, the mesh tools, PDF drawings, Oscar's Kokoro voice. Kokoro also needs its two voice files.
+function Install-OptionalFeatures {
+    $packages = @(Get-OptionalLines 'optional')
+    if ($SkipModels -or -not $packages) { return }
+    Write-Host 'Optional app features (see the end of requirements.txt):'
+    $kokoro = $false
+    foreach ($package in $packages) {
+        $ok = Install-OptionalPackage $package
+        if ($ok -and $package -like 'kokoro-onnx*') { $kokoro = $true }
+    }
+    if (-not ($packages | Where-Object { $_ -like 'kokoro-onnx*' })) { return }
+    Write-Host "Oscar's Kokoro voice files (about 120 MB, once)..."
+    $failed = $true
+    if ($kokoro) {
+        $ErrorActionPreference = 'Continue'
+        & $venvPython -m mtstudio.studio.studio_voice --install-kokoro 2>&1 | ForEach-Object { Write-Host "  $_" }
+        $failed = $LASTEXITCODE -ne 0
+        $global:LASTEXITCODE = 0
+        $ErrorActionPreference = 'Stop'
+    }
+    if ($failed) { Write-Host '  Could not set up Kokoro. This is optional; Oscar uses this computer''s voice instead. Try later: python -m mtstudio.studio.studio_voice --install-kokoro' }
+    else { Write-Host '  Kokoro is ready: Oscar picks it automatically (Settings, Assistant, Oscar speaks).' }
+}
+try { Install-OptionalFeatures } catch { Write-Host "Optional app features skipped: $($_.Exception.Message)" }
+
+# Opt-in extras (`# extra:` lines): only with -Extras.
+function Install-Extras {
+    $packages = @(Get-OptionalLines 'extra')
+    if (-not $packages) { return }
+    if (-not $Extras) {
+        Write-Host "Opt-in extras not installed: $(($packages | ForEach-Object { ($_ -split '[<>=!~\[ ]', 2)[0] }) -join ', '). Add them with: pwsh -File .\setup.ps1 -Extras"
+        return
+    }
+    Write-Host 'Opt-in extras:'
+    foreach ($package in $packages) { $null = Install-OptionalPackage $package }
+}
+try { Install-Extras } catch { Write-Host "Opt-in extras skipped: $($_.Exception.Message)" }
+
+# --- Optional Ollama models (`# ollama:` lines of requirements.txt) ---
+# Oscar's voice (phonon) is optional: it needs Ollama 0.40.9 or later and, for now, Apple Silicon. Setup tries to pull each listed
+# model, says plainly if it cannot, and carries on. Modelling never depends on it; Oscar then uses this computer's own voice.
+function Install-OptionalModels {
+    $models = @(Get-OptionalLines 'ollama')
+    if ($SkipModels -or -not $models) { return }
+    $ollama = Get-Command ollama -ErrorAction SilentlyContinue
+    if (-not $ollama) {
+        Write-Host 'Optional: install Ollama (https://ollama.com) if you want Oscar to speak with the phonon voice. Until then he uses this computer''s voice.'
+        return
+    }
+    foreach ($model in $models) {
+        Write-Host "Optional model $model (Ollama)..."
+        $ErrorActionPreference = 'Continue'   # a native command that fails is a message here, not a stop
+        $output = & $ollama.Source pull $model 2>&1 | Out-String
+        $failed = $LASTEXITCODE -ne 0
+        $global:LASTEXITCODE = 0               # an optional model that cannot be pulled must not make setup look failed
+        $ErrorActionPreference = 'Stop'
+        if ($failed) {
+            $reason = ($output -split "`n" | Where-Object { $_ -match 'Error' } | Select-Object -Last 1)
+            Write-Host "  Could not pull ${model}: $("$reason".Trim()). This is optional; Oscar uses this computer's voice instead."
+        } else {
+            Write-Host "  $model is ready. Choose it in Settings, Assistant, Oscar speaks."
+        }
+    }
+}
+try { Install-OptionalModels } catch { Write-Host "Optional models skipped: $($_.Exception.Message)" }
+
+Write-Host 'MT Studio is ready. Start with: pwsh -File .\studio.ps1 start'
 Write-Host 'Then open http://127.0.0.1:3031/ . No AI account or API key is needed for modelling.'

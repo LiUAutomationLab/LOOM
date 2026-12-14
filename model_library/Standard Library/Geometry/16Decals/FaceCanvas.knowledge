@@ -1,0 +1,17 @@
+knowledge Geometry.Decals.FaceCanvas {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input solid "the solid whose face carries the picture";
+  input at "a point on the face; the picture is centred on the face nearest it";
+  input artwork "the image's library path, such as User Library/Photos/side.jpg, or text:";
+  input width "the picture's width on the face";
+  input height "the picture's height on the face; 0 keeps its proportions";
+  input rotation "how far the picture is turned on the face";
+  input opacity "how faded the picture is";
+  input color "the colour of a text: picture";
+  input reference "on makes it a canvas to model over; off makes it a printed decal";
+  aliases { "face canvas"; "sketch picture"; "reference image"; "trace photo"; }
+  works "lays an image on the face nearest at as a reference to model over; geometry does not change";
+  notFor "printed logo or label: use SurfaceDecal";
+  returns "changed";
+  effects "volume same, bodies same";
+}

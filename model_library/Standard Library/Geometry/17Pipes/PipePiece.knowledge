@@ -1,0 +1,17 @@
+knowledge Geometry.Pipes.PipePiece {
+  source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input route "the fitted route the piece belongs to";
+  input piece "whether the piece is a straight or a bend (elbow)";
+  input index "which straight or bend of the route, counting from 0";
+  input outsideDiameter "the pipe outside diameter";
+  input wall "the pipe wall thickness";
+  input radius "the elbow bend radius";
+  input material "the pipe material";
+  input line "the line tag put on the piece";
+  input minBendRadius "the smallest bend radius the route check allows";
+  input standard "the pipe standard whose tables give the size, for example EN 10255 medium";
+  input size "the nominal pipe size in that standard, for example DN50";
+  aliases { "pipe piece"; "pipe segment"; "single elbow"; }
+  works "one straight or one elbow of a fitted route, by index";
+  input colour "display colour of the part; empty uses the default";
+}
