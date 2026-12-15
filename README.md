@@ -6,6 +6,7 @@ Change the code, the node graph or the 3D view: all of them edit the same <code>
 <sub>A gas turbine written as text, about 3,600 parts. A study model of our own design; the model itself is not in this repository.</sub></p>
 
 <p align="center">
+<a href="https://liuautomationlab.github.io/LOOM/"><b>Turn a model in your browser</b></a> ·
 <a href="#try-it">Try it</a> ·
 <a href="#models-to-open">Models to open</a> ·
 <a href="docs/USER_GUIDE.md">User guide</a> ·
@@ -52,8 +53,8 @@ cd LOOM
 Then open **http://127.0.0.1:3031/**. Setup downloads the geometry kernel and the other packages: it took under 4 minutes here with some packages already downloaded, so allow longer the first time, and about 2 GB of disk.
 Add `-SkipModels` (`--skip-models`) for a smaller install without motion simulation, PDF drawings and the helper's voice. Next time only the last line is needed. **Ctrl+C** stops it.
 
-**A web page instead.** `cd ui`, `npm ci` and `npm run build:page` make a page (`ui/dist-page`) with five models to turn, a slider and the text it
-changes. It is plain files for any web host. **One zip for Windows**, for people without Python or Node.js: `tools/build_windows_download.py`.
+**Just want a look?** [Five models to turn](https://liuautomationlab.github.io/LOOM/), each with a slider and its text, nothing to install. To make that page yourself: `cd ui`, `npm ci` and `npm run build:page` write it to
+`ui/dist-page`, plain files for any web host. **One zip for Windows**, for people without Python or Node.js: `tools/build_windows_download.py`.
 
 Development happens on Windows. macOS is used less, and Linux is new here: please [tell us](https://github.com/LiUAutomationLab/LOOM/issues) what breaks.
 
