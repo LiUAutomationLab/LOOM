@@ -2,7 +2,8 @@
 <p align="center"><b>Parametric CAD where the model is a text file.</b><br>
 Change the code, the node graph or the 3D view: all of them edit the same <code>.mt</code> file.</p>
 
-<p align="center"><img src="docs/images/toolbox-film.gif" alt="A number changes in the code of a LOOM model and the 3D model beside it follows" width="100%"></p>
+<p align="center"><img src="docs/images/gas-turbine.jpg" alt="A gas turbine: its casing fades away over the compressor, the burners and the combustor" width="100%"><br>
+<sub>A gas turbine written as text, about 3,600 parts. A study model of our own design; the model itself is not in this repository.</sub></p>
 
 <p align="center">
 <a href="#try-it">Try it</a> ·
@@ -23,6 +24,10 @@ an API key or an AI subscription.
 - **It teaches itself.** Tutorials inside the app, each with a file you can load if you get stuck.
 - **Agents can use it, if you want.** The Chat, or your own Claude Code or OpenCode over MCP, can build and change models. Every step is
   rebuilt and measured, and nothing is saved until you save. It also runs with local models through Ollama.
+
+**Change a number in the code, and the 3D model follows:**
+
+<p align="center"><img src="docs/images/toolbox-film.gif" alt="A number changes in the code of a LOOM model and the 3D model beside it follows" width="100%"></p>
 
 ## Try it
 
