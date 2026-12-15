@@ -1,21 +1,20 @@
 MT RoundedRectangleProfile {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "Closed planar polygon of a rectangle with circular-arc corners, centred on a point and spanned by two in-plane unit directions u (width) and v (height). The caller supplies perpendicular unit vectors; corner arcs are approximated by straight segments."; useWhen "Use it to create a closed rectangular profile with rounded corners, defined by center, width, height, and corner radius."; }
-  methodSignature {
-    value Length centerX source configuration.centerX;
-    value Length centerY source configuration.centerY;
-    value Length centerZ source configuration.centerZ;
-    value Real ux source configuration.ux;
-    value Real uy source configuration.uy;
-    value Real uz source configuration.uz;
-    value Real vx source configuration.vx;
-    value Real vy source configuration.vy;
-    value Real vz source configuration.vz;
-    values configuration;
-    output List<Point> points source algorithm.points;
-    output ClosedProfile profile source algorithm.outline.profile;
+  about { summary "Closed planar polygon of a rectangle with circular-arc corners, centred on a point and spanned by two in-plane unit directions u (width) and v (height). The caller supplies perpendicular unit vectors; corner arcs are approximated by straight segments."; useWhen "Use it to create a closed rectangular profile with rounded corners, defined by center, width, height, and corner radius."; }
+  outputs {
+    value Length centerX source parameters.centerX;
+    value Length centerY source parameters.centerY;
+    value Length centerZ source parameters.centerZ;
+    value Real ux source parameters.ux;
+    value Real uy source parameters.uy;
+    value Real uz source parameters.uz;
+    value Real vx source parameters.vx;
+    value Real vy source parameters.vy;
+    value Real vz source parameters.vz;
+    output List<Point> points source steps.points;
+    output ClosedProfile profile source steps.outline.profile;
   }
-  configuration {
+  parameters {
     parameter Length centerX default 0 m;
     parameter Length centerY default 0 m;
     parameter Length centerZ default 0 m;
@@ -26,7 +25,7 @@ MT RoundedRectangleProfile {
     parameter Length cornerRadius domain [0.001 m,50 m] default 0.08 m;
     parameter Integer cornerSegments domain [1,30] default 4;
   }
-  algorithm {
+  steps {
     check 2 * inputs.cornerRadius < inputs.width;
     check 2 * inputs.cornerRadius < inputs.height;
     module Geometry.Profiles.ClosedPolygonProfile outline;

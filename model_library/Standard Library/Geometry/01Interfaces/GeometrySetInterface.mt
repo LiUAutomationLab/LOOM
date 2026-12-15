@@ -1,6 +1,6 @@
 MT GeometrySetInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries an ordered set of geometry objects as one assembly input.";
     concepts { Interfaces.GeometryInterface; Geometry.GeometryCollection; }
   }

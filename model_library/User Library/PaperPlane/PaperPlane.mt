@@ -1,20 +1,19 @@
 MT PaperPlane {
   descriptor { version "0.1"; usage Instance; }
-  naturalLanguage { summary "A paper dart folded from one A4 sheet, for Simulation > Flight. It flies along +X: the tail is at x = 0 and the nose at x = length, z is up. Two flat wing panels meet along the centre fold and are tilted up by the dihedral; below them hangs the keel you hold when you throw it. The folds that stack up at the nose of a real dart are thicker plates: one on the front of each wing (wingFoldLeft, wingFoldRight) and one in the keel (noseFold). They are what puts the centre of mass ahead of the middle of the wing, which a dart needs to fly straight. A steel paper clip can be slid along the keel to move the centre of mass. The model is a schematic of the folded shape, not a fold-by-fold copy: the layer counts are chosen so the whole plane weighs about as much as the A4 sheet it is made from (5 g at 80 g/m2). The outputs wingArea, meanChord and neutralPoint describe the wing for the flight simulation; mass and centre of mass come from the solids."; }
-  methodSignature {
-    values configuration;
-    output Solid wingLeft source algorithm.wingLeftPaper.solid;
-    output Solid wingRight source algorithm.wingRightPaper.solid;
-    output Solid keel source algorithm.keelPaper.solid;
-    output Solid noseFold source algorithm.noseFoldPaper.solid;
-    output Solid wingFoldLeft source algorithm.wingFoldLeftPaper.solid;
-    output Solid wingFoldRight source algorithm.wingFoldRightPaper.solid;
-    output Solid paperClip source algorithm.clipSteel.solid;
-    output Real wingArea source algorithm.wingArea;
-    output Real meanChord source algorithm.meanChord;
-    output Real neutralPoint source algorithm.neutralPoint;
+  about { summary "A paper dart folded from one A4 sheet, for Simulation > Flight. It flies along +X: the tail is at x = 0 and the nose at x = length, z is up. Two flat wing panels meet along the centre fold and are tilted up by the dihedral; below them hangs the keel you hold when you throw it. The folds that stack up at the nose of a real dart are thicker plates: one on the front of each wing (wingFoldLeft, wingFoldRight) and one in the keel (noseFold). They are what puts the centre of mass ahead of the middle of the wing, which a dart needs to fly straight. A steel paper clip can be slid along the keel to move the centre of mass. The model is a schematic of the folded shape, not a fold-by-fold copy: the layer counts are chosen so the whole plane weighs about as much as the A4 sheet it is made from (5 g at 80 g/m2). The outputs wingArea, meanChord and neutralPoint describe the wing for the flight simulation; mass and centre of mass come from the solids."; }
+  outputs {
+    output Solid wingLeft source steps.wingLeftPaper.solid;
+    output Solid wingRight source steps.wingRightPaper.solid;
+    output Solid keel source steps.keelPaper.solid;
+    output Solid noseFold source steps.noseFoldPaper.solid;
+    output Solid wingFoldLeft source steps.wingFoldLeftPaper.solid;
+    output Solid wingFoldRight source steps.wingFoldRightPaper.solid;
+    output Solid paperClip source steps.clipSteel.solid;
+    output Real wingArea source steps.wingArea;
+    output Real meanChord source steps.meanChord;
+    output Real neutralPoint source steps.neutralPoint;
   }
-  configuration {
+  parameters {
     parameter Length length domain [0.15 m,0.4 m] default 0.28 m;
     parameter Length span domain [0.06 m,0.3 m] default 0.12 m;
     parameter Length tipChord domain [0.005 m,0.2 m] default 0.03 m;
@@ -29,7 +28,7 @@ MT PaperPlane {
     parameter Length clipLength domain [0.001 m,0.06 m] default 0.03 m;
   }
 
-  algorithm {
+  steps {
     let Length half = 0.5 * inputs.span;
     let Length tipY = half * cos(inputs.dihedral);
     let Length tipZ = half * sin(inputs.dihedral);

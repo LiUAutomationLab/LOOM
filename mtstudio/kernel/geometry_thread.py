@@ -130,6 +130,9 @@ def thread_spec(size, pitch='coarse', cls=None, internal=False):
         designation = f'{key}-{tpi:g}'
     stress = math.pi / 4 * ((d2 + d3) / 2) ** 2
     tap = round(d - p, 2) if family in ('M', 'UN') else round(d1, 2)
+    if family == 'M' and coarse_choice:      # one drill for a size: the Hole wizard's table, when it has the size (audit TR-076: 6.65, 6.75 and 6.8 for M8)
+        from mtstudio.kernel.geometry_hardware import HOLES
+        tap = HOLES[key][2] if key in HOLES and abs(HOLES[key][1] - p) < 1e-9 else tap
     return {'size': key, 'family': family, 'pitch': p, 'tpi': tpi, 'major': d + shift, 'nominal': d, 'pitchDiameter': d2 + shift, 'minorExternal': d3 + shift, 'minorInternal': d1,
             'tapDrill': tap, 'stressArea': stress, 'designation': designation, 'class': cls, 'shift': shift, 'halfAngle': info['angle'], 'taper': info['taper'],
             'standard': info['standard']}
@@ -302,7 +305,8 @@ def _make_threaded_rod(s):
 
 def _tapped_plan(raw, solid_spec):
     """Everything about one tapped hole that does not need the solid built: its build spec, the note for the Holes property and the record it leaves."""
-    from mtstudio.kernel.geometry_kernel import _num, _point
+    from mtstudio.kernel.geometry_kernel import _num, facing_key, picked_point
+    at = picked_point(raw['at'])
     spec = thread_spec(raw['size'], raw.get('pitch', 'coarse'), raw.get('tolerance') or None, internal=True)
     depth = _num(raw.get('depth', 0.0), 'depth', nonnegative=True)
     detail = str(raw.get('detail') or 'cosmetic').strip().lower()
@@ -316,12 +320,13 @@ def _tapped_plan(raw, solid_spec):
     from mtstudio.kernel.geometry_hardware import _drill_point, _spot_angle
     point = _drill_point(raw.get('point'))
     spot = _spot_angle(raw.get('spot'))
-    build = {'op': 'tapped_hole', 'solid': solid_spec, 'at': list(_point(raw['at'], 'at')), 'size': spec['size'], 'pitch': spec['pitch'], 'class': spec['class'],
+    build = {'op': 'tapped_hole', 'solid': solid_spec, 'at': list(at), **facing_key(at), 'size': spec['size'], 'pitch': spec['pitch'], 'class': spec['class'],
              'depth': depth, 'detail': detail, 'hand': hand, 'point': point}
-    note = f"{spec['designation']} tapped (drill {spec['minorInternal']:.2f})" + (' through' if not depth else f', {depth * 1000:g} deep') + ('' if hand == 'right' else ' left-hand')
+    note = f"{spec['designation']} tapped (drill {spec['tapDrill']:g})" + (' through' if not depth else f', {depth * 1000:g} deep') + ('' if hand == 'right' else ' left-hand')
     from mtstudio.kernel.geometry_holes import build_operations
+    # the hole is modelled at the thread's own bore (its minor diameter, which the thread stands on); the note and the shop's drill are the tap drill of the table
     record = dict(kind='tapped', size=spec['designation'], fit='', diameter=spec['minorInternal'] / 1000, depth=depth, nominal=spec['nominal'] / 1000, thread=spec['designation'], cbore=None, csink=None,
-                  point=point, operations=build_operations('tapped', spec['minorInternal'] / 1000, spec['nominal'] / 1000, '', depth, spec['designation'], None, None, point, spec['pitch'] / 1000, spot))
+                  point=point, operations=build_operations('tapped', spec['tapDrill'] / 1000, spec['nominal'] / 1000, '', depth, spec['designation'], None, None, point, spec['pitch'] / 1000, spot))
     return {'build': build, 'note': note, 'record': record, 'bore': spec['minorInternal'] / 1000}
 
 
@@ -333,10 +338,10 @@ def _tapped_finish(result, plan):
     properties = dict(result.get('properties') or {})
     properties['Holes'] = '; '.join(filter(None, [properties.get('Holes'), plan['note']]))
     result['properties'] = properties
-    add_record(result, build['solid'], build['at'], **plan['record'])
+    add_record(result, build['solid'], build['at'], facing=build.get('facing'), **plan['record'])
     sheet = result.get('sheet')
     if isinstance(sheet, dict) and not build['depth']:
-        tool = _hole_axis({'solid': build['solid'], 'at': build['at'], 'size': 'M6', 'kind': 'tapped', 'fit': 'normal', 'diameter': plan['bore']}, result)
+        tool = _hole_axis({'solid': build['solid'], 'at': build['at'], 'facing': build.get('facing'), 'size': 'M6', 'kind': 'tapped', 'fit': 'normal', 'diameter': plan['bore']}, result)
         if tool:
             result['sheet'] = {**sheet, 'cuts': [*(sheet.get('cuts') or []), {**tool, 'after': len(sheet['bends'])}]}
     return result
@@ -358,7 +363,7 @@ def _tapped_tool(base, s):
     from mtstudio.kernel.geometry_hardware import _hole_start, _reach
     from mtstudio.kernel.geometry_kernel import _single_solid
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeCone, BRepPrimAPI_MakeCylinder
-    face, normal = _end_face(base, s['at'])
+    face, normal = _end_face(base, s['at'], s.get('facing'))
     start = _hole_start(face, normal, s['at'])
     spec = thread_spec(s['size'], s['pitch'], s['class'], internal=True)
     depth = s['depth'] or _reach(base)

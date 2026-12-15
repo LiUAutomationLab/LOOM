@@ -1,9 +1,10 @@
 import { sketchPlaneOf, planeMeetsBox } from './planeFrames.js';
 import { preselectBindings, sketchAxisFor } from './preselect.js';
-import { withoutGuessedMateBodies } from './matePicks.js';
-import { pointPickedOnly, mayGuess, pairedPlaneInput, profilePlaneOwner, soleBodyInput, soleBody, withoutDuplicatePlanes } from './insertGuesses.js';
+import { isClickMate, withoutGuessedMateBodies } from './matePicks.js';
+import { pointPickedOnly, mayGuess, pairedPlaneInput, profilePlaneOwner, soleBodyInput, soleBody, lineRoute, withoutDuplicatePlanes, clampedBodies, startsWith } from './insertGuesses.js';
 import { applySketchFlyouts } from './sketch/sketchFlyouts.js';
-// The ribbon, curated by what a designer wants to do (Create, Modify, Arrange, Combine) instead of by library
+import { applyShared } from './ribbonLayout.js';
+// The ribbon, curated by what a designer wants to do (Make, Change, Arrange, Check) instead of by library
 // folder. Tabs follow SolidCraft's: Model, Geometry, Surface, Assemble, Insert, Inspect, Manage, View, then Sheet
 // Metal and Weldments, which come forward by themselves for models that use them. Each command names the MT class
 // behind it (an Insert) or an `action` (open a dialog, switch a view, export), an icon and an optional one-key
@@ -11,7 +12,7 @@ import { applySketchFlyouts } from './sketch/sketchFlyouts.js';
 // that does not exist. The raw library stays reachable in the All modules drawer (the button beside Search).
 //
 // use: optional, one sentence on when to pick this over its neighbours ("to join bodies; to remove material use Cut"). The feature registry carries it as `use_when`;
-// a class says the same in its `naturalLanguage { useWhen "..."; }`. The help bot and agents read both.
+// a class says the same in its `about { useWhen "..."; }`. The help bot and agents read both.
 // icon: a lucide-react icon name resolved in Ribbon.jsx. key: one lowercase letter, unique across the map.
 // action: see actions.js for what each one does.
 //
@@ -19,32 +20,26 @@ import { applySketchFlyouts } from './sketch/sketchFlyouts.js';
 // (one split button, the kinds under its arrow), and a command sits on one tab of a workspace. The process tabs (Sheet, Weldments, Plastic,
 // Threads, Drilling, Pipes, Cables) may repeat a Solid command their process needs, as they can be hidden. The Sketch tab keeps one Plane
 // button, as a sketch starts on a plane. Every class stays reachable (All modules, search, old files).
+// Layout (2026-12-13): the groups of the Design and Review tabs take their names and order from GROUP_ORDER (ribbonLayout.js); a tab's main group has
+// `columns: 6`, the others show 4; `shared` repeats another tab's buttons; `section` is a heading in the group's menu.
 export const COMMAND_TABS = [
   // Planes and sketches: a sketch sits on a plane and its profile feeds Extrude or Revolve. The drawing commands only work inside a sketch (`sketching`).
   { id: 'sketch', label: 'Sketch', panels: [
-    { label: 'Sketch', commands: [
+    { label: 'Start', commands: [
       { label: 'New sketch', icon: 'PencilLine', action: 'sketch:new', idle: true, key: 'k', tip: 'Choose a plane (or a flat face) and start drawing a 2D profile on it, for Extrude, Revolve and other features (K).', use: 'Select a plane or flat face to start drawing a 2D profile for features like Extrude or Revolve.' },
       { label: 'Edit sketch', icon: 'PencilLine', action: 'sketch:edit', idle: true, tip: 'Open a sketch of this model again: the one you selected, or the only one. You can also double-click it in the Browser.', use: 'Use it to reopen an existing sketch in the model to modify its geometry.' },
       { label: '3D sketch', icon: 'Move3d', action: 'sketch:sketch3d', idle: true, tip: 'Draw a path through space in the 3D view: points on faces, edges, corners or a work plane, joined by lines, arcs and splines, for sweeps and pipes.', use: 'Use it to draw a path through space using lines, arcs, and splines for sweeps and pipes.' },
-      { label: 'Finish', icon: 'Check', action: 'sketch:finish', sketching: true, tip: 'Write the sketch into the model (Ctrl+Enter).', use: 'Use it to commit the current sketch to the model, unlike Cancel sketch which discards changes.' },
-      { label: 'Cancel sketch', icon: 'X', action: 'sketch:cancel', sketching: true, tip: 'Leave the sketch without changing the model; asks first when you have drawn something (Esc).', use: 'Use it to exit the sketch without applying changes to the model, discarding any geometry you have drawn.' },
-      { label: 'Undo', icon: 'Undo2', action: 'sketch:undo', sketching: true, tip: 'Undo the last sketch change (Ctrl+Z).', use: 'Use it to reverse the most recent change you made while drawing a sketch.' },
-      { label: 'On face', group: 'Plane', icon: 'SquareMousePointer', action: 'sketch:plane-on-face', idle: true, tip: 'Click a flat face of a solid to place a plane on it (Plane from face): it follows the face when the part changes.', use: 'Pick it to place a sketch plane directly on an existing flat face, keeping it attached as the part changes.' },
-      { label: 'Origin plane', group: 'Plane', kind: 'Origin plane (XY, XZ, YZ)', icon: 'Layers', class: 'Geometry.Planes.StandardPlane', idle: true, tip: 'Pick Top (XY), Front (XZ) or Right (YZ) from the list. You get that plane through the origin, to sketch on or to offset from.' },
-      { label: 'Offset plane', group: 'Plane', kind: 'Offset', icon: 'Layers2', class: 'Geometry.Planes.OffsetPlane', idle: true, tip: 'Click a plane or flat face, then type the distance (a negative distance goes the other way). You get a parallel plane that far away, to sketch on.' },
-      { label: 'Angle plane', group: 'Plane', kind: 'At an angle', icon: 'DraftingCompass', class: 'Geometry.Planes.AnglePlane', idle: true, tip: 'Click a plane or flat face, choose which of its axes to tilt about (or a hinge line), type the angle. You get a plane tilted that far, to sketch on.' },
-      { label: 'Through point', group: 'Plane', kind: 'Through a point', icon: 'LocateFixed', class: 'Geometry.Planes.PlaneThroughPoint', idle: true, tip: 'Click the point it goes through (a corner or a point you made), then the plane or flat face it stays parallel to. You get a parallel plane through that point.' },
     ] },
-    { label: 'Draw', stacked: true, commands: [
-      { label: 'Select', icon: 'MousePointer2', action: 'sketch:select', sketching: true, tip: 'Select shapes and points to move, dimension or add relations to them; drag to move (Esc).', use: 'Pick it to move, dimension, or add relations to existing shapes and points in a sketch.' },
-      { label: 'Point', icon: 'Dot', action: 'sketch:point', sketching: true, tip: 'Place a point (P).', use: 'Place a single point in a sketch to mark a location or serve as a reference for other geometry.' },
+    { label: 'Draw', columns: 6, commands: [
       { label: 'Line', icon: 'Slash', action: 'sketch:line', sketching: true, tip: 'Draw connected lines (L).', use: 'Draw connected straight segments to form a profile, for a single reference line use Construction line.' },
       { label: 'Arc', icon: 'Radius', action: 'sketch:arc', sketching: true, tip: 'Arc through three clicks: start, end, a point on it (A).', use: 'Draw an arc when you know its start and end points plus one point on the curve, but not its centre.' },
       { label: 'Circle', icon: 'Circle', action: 'sketch:circle', sketching: true, tip: 'Centre, then radius (C).', use: 'Draw a circle when you know its centre and radius, unlike 3-point circle for unknown centres.' },
       { label: 'Rectangle', icon: 'Square', action: 'sketch:rect', sketching: true, tip: 'Two opposite corners (R).', use: 'Draw a standard axis-aligned rectangle by picking two opposite corners.' },
-      { label: 'Polygon', icon: 'Hexagon', action: 'sketch:polygon', sketching: true, tip: 'A regular polygon: the centre, then a corner; 3 to 8 sides (N).', use: 'Draw a regular polygon by picking its centre and a corner, for 3 to 8 sides.' },
       { label: 'Slot', icon: 'Pill', action: 'sketch:slot', sketching: true, tip: 'A straight slot: the two end centres, then the width (B).', use: 'Draw a straight slot when you know the two end centres and the width.' },
       { label: 'Spline', icon: 'Spline', action: 'sketch:spline', sketching: true, tip: 'A smooth curve through points (S).', use: 'Draw a smooth curve passing through specific points you click, unlike control point splines which use handles.' },
+      { label: 'Select', icon: 'MousePointer2', action: 'sketch:select', sketching: true, tip: 'Select shapes and points to move, dimension or add relations to them; drag to move (Esc).', use: 'Pick it to move, dimension, or add relations to existing shapes and points in a sketch.' },
+      { label: 'Point', icon: 'Dot', action: 'sketch:point', sketching: true, tip: 'Place a point (P).', use: 'Place a single point in a sketch to mark a location or serve as a reference for other geometry.' },
+      { label: 'Polygon', icon: 'Hexagon', action: 'sketch:polygon', sketching: true, tip: 'A regular polygon: the centre, then a corner; 3 to 8 sides (N).', use: 'Draw a regular polygon by picking its centre and a corner, for 3 to 8 sides.' },
       { label: 'Ellipse', icon: 'Egg', action: 'sketch:ellipse', sketching: true, tip: 'Centre, then the end of the long axis (its length and turn), then the width (J).', use: 'Draw an ellipse when you know its centre, the length and direction of its long axis, and its width.' },
       { label: 'Elliptical arc', icon: 'Egg', action: 'sketch:earc', sketching: true, tip: 'Part of an ellipse: centre, the end of the long axis, the width, then where the arc starts and ends (counter-clockwise).', use: 'Draw part of an ellipse, such as an oval end or a cam flank, joined to lines at its ends.' },
       { label: 'Centre line', icon: 'SeparatorVertical', action: 'sketch:axis', sketching: true, tip: 'Construction line; Revolve turns the profile about it (X).', use: 'Draw it to define the axis of symmetry for a profile you plan to revolve.' },
@@ -79,25 +74,11 @@ export const COMMAND_TABS = [
       { label: 'Control point spline', icon: 'Spline', action: 'sketch:spline:control', sketching: true, tip: 'A spline by its control points (degree 3).', use: 'Draw a smooth curve defined by control points with degree 3; for a higher-order curve use Control point spline (degree 5).' },
       { label: 'Control point spline (degree 5)', icon: 'Spline', action: 'sketch:spline:control5', sketching: true, tip: 'A spline by its control points, degree 5.', use: 'Choose this for a spline needing higher smoothness than the degree 3 option, defined by its control points.' },
     ] },
-    { label: 'Reference', stacked: true, commands: [
-      { label: 'Project', icon: 'Scan', action: 'sketch:project', sketching: true, tip: 'Bring the body seen through the sketch plane (its folds and outline) into the sketch as fixed construction. Kept linked in MT with ReferenceSketch: project NAME I.', use: 'Use it to bring the body\'s folds and outline, seen through the sketch plane, into the sketch as fixed construction.' },
-      { label: 'Face edges', icon: 'Layers2', action: 'sketch:convert', sketching: true, tip: 'Bring the edges of the face you are sketching on into the sketch as fixed lines and circles, to dimension and relate your own shapes to (like Convert Entities).', use: 'Use it to dimension against the specific edges of the face you are sketching on, rather than the body\'s outline or silhouette.' },
-      { label: 'Silhouette', icon: 'SquareDashed', action: 'sketch:silhouette', sketching: true, tip: 'Bring the outline of the body, seen square onto the plane, into the sketch.', use: 'Use it to bring the body\'s outline, seen square onto the plane, into the sketch.' },
-      { label: 'Intersect', icon: 'Scissors', action: 'sketch:intersect', sketching: true, tip: 'Bring in where the sketch plane cuts the body.', use: 'Use it to bring in the lines where the sketch plane cuts through the body, for the outline seen from the front use Silhouette.' },
-      { label: 'Include 3D', icon: 'Layers3', action: 'sketch:include', sketching: true, tip: 'Keep linked 3D edges at their original depth and project their outlines into the sketch.', use: 'Use it to keep 3D edges linked at their original depth, unlike Project which brings them into the sketch plane.' },
-      { label: 'Spun profile', icon: 'RotateCw', action: 'sketch:spun', sketching: true, tip: 'Select a centre line first: brings in the outline the body sweeps spinning about it.', use: 'Select a centre line to bring in the outline of a body spinning about it.' },
-      { label: 'Project as profile', icon: 'Scan', action: 'sketch:project-profile', sketching: true, tip: 'Switch whether Project, Silhouette, Intersect and Include bring edges in as construction (the default) or as profile edges.', use: 'Use it when you need Project, Silhouette, Intersect, or Include edges to act as profile geometry instead of fixed construction lines.' },
-      { label: 'Insert DXF', group: 'Insert file', icon: 'FileInput', action: 'sketch:insert-dxf', sketching: true, tip: 'Lines, arcs, circles, polylines and splines of a DXF file (millimetres) into the sketch.', use: 'Use it to import lines and curves from a millimetre-based DXF file into the sketch.' },
-      { label: 'Insert SVG', group: 'Insert file', icon: 'FileImage', action: 'sketch:insert-svg', sketching: true, tip: 'The paths, lines and shapes of an SVG drawing into the sketch (96 pixels to the inch).', use: 'Use it to import vector paths from an SVG file into the sketch, for DXF files use Insert DXF.' },
-      { label: 'Canvas', group: 'Canvas', icon: 'FileImage', action: 'sketch:canvas', sketching: true, tip: 'Lay a picture under the sketch to trace over; it is kept with the sketch.', use: 'Use it to place a picture under the sketch to trace over, keeping it with the sketch.' },
-      { label: 'Aerofoil file', group: 'Insert file', icon: 'Waves', action: 'sketch:insert-aerofoil', sketching: true, tip: 'An aerofoil coordinate file (Selig or Lednicer .dat), 100 mm chord, as a closed spline.', use: 'Use it to import a Selig or Lednicer aerofoil coordinate file as a closed spline with a 100 mm chord.' },
-      { label: 'Edit canvas', group: 'Canvas', icon: 'SlidersHorizontal', action: 'sketch:edit-canvas', sketching: true, tip: 'Move, size, turn and fade the picture under the sketch.', use: 'Use it to move, size, turn, or fade the picture under the sketch; for scaling to true distance use Calibrate canvas.' },
-      { label: 'Calibrate canvas', group: 'Canvas', icon: 'Ruler', action: 'sketch:canvas-calibrate', sketching: true, tip: 'Click two points on the picture and type the true distance between them: the picture is scaled to match.', use: 'Use it when you know the true distance between two points on the picture and need to scale the image to match.' },
-      { label: 'Straighten canvas', group: 'Canvas', icon: 'MoveHorizontal', action: 'sketch:canvas-straighten', sketching: true, tip: 'Click two points on the picture along a line that should be level: the picture turns until it is.', use: 'Use it when a line in your reference image is tilted and you need it horizontal to trace accurately.' },
-    ] },
-    { label: 'Relations', stacked: true, commands: [      // audit SK-014: one word, relation, in the sketch UI
+    { label: 'Relations', commands: [
+      // audit SK-014: one word, relation, in the sketch UI
       { label: 'Dimension', icon: 'Ruler', action: 'sketch:dimension', sketching: true, tip: 'Set a length, radius, diameter or angle, as a value or a model parameter (D). Click a line for its length; a second line while the box is open gives the angle between them (or the distance, if parallel); a point, a second point and a third gives the angle at the second; a point then a sloping line gives its distance to it; an arc offers radius, diameter, length and angle. Tick Reference only for a measurement that holds nothing.', use: 'Use it to set a specific length, radius, diameter, or angle value on a sketch element.' },
       { label: 'Coincident', icon: 'Merge', action: 'sketch:coincident', sketching: true, tip: 'Join two points into one, or put a point on a line, circle or arc.', use: 'Use it to merge two points into one, or place a point on a line, circle, or arc.' },
+      { label: 'AutoConstrain', icon: 'Sparkles', action: 'sketch:auto', sketching: true, tip: 'Add the relations the drawing nearly keeps already: nearly level or upright lines, nearly smooth joints, shared centres.', use: 'Use it to add missing relations like level lines or shared centres to a sketch that is already nearly correct.' },
       { label: 'Horizontal', icon: 'MoveHorizontal', action: 'sketch:horizontal', sketching: true, tip: 'Make a line, or two selected points, level (H).', use: 'Use it to make a line or two selected points level; for upright alignment use Vertical.' },
       { label: 'Vertical', icon: 'MoveVertical', action: 'sketch:vertical', sketching: true, tip: 'Make a line, or two selected points, upright (V).', use: 'Use it to make a line or two selected points upright; for level lines use Horizontal.' },
       { label: 'Parallel', icon: 'Pause', action: 'sketch:parallel', sketching: true, tip: 'Make two lines run the same way (I).', use: 'Use it to make two lines run the same way, for a right angle use Perpendicular, for one straight line use Collinear.' },
@@ -112,21 +93,23 @@ export const COMMAND_TABS = [
       { label: 'Symmetric', icon: 'FlipHorizontal2', action: 'sketch:symmetric', sketching: true, tip: 'Two points mirror each other across a line (often a centre line): keeps a profile symmetric as you change it.', use: 'Use it to keep two points mirrored across a line, ensuring a profile stays symmetric as you change it.' },
       { label: 'Smooth (G1)', icon: 'Tangent', action: 'sketch:smooth', sketching: true, tip: 'Two curves that share an end meet without a corner.', use: 'Use it when two curves share an end and you want them to meet without a corner.' },
       { label: 'Curvature (G2)', icon: 'Spline', action: 'sketch:curvature', sketching: true, tip: 'Two curves that share an end meet with the same tangent and the same curvature.', use: 'Use it when two curves sharing an end must match both tangent and curvature, unlike Smooth which only removes the corner.' },
+      { label: 'Flow (G3)', icon: 'Spline', action: 'sketch:flow', sketching: true, tip: 'Two curves that share an end meet with the same curvature, changing at the same rate.', use: 'Use it for a surface that must reflect light without a break; Curvature (G2) is enough for most parts.' },
       { label: 'Polygon relation', icon: 'Hexagon', action: 'sketch:regular', sketching: true, tip: 'Select lines that close a loop: they are held as a regular polygon.', use: 'Select lines that close a loop to hold them as a regular polygon.' },
-      { label: 'AutoConstrain', icon: 'Sparkles', action: 'sketch:auto', sketching: true, tip: 'Add the relations the drawing nearly keeps already: nearly level or upright lines, nearly smooth joints, shared centres.', use: 'Use it to add missing relations like level lines or shared centres to a sketch that is already nearly correct.' },
       { label: 'AutoConstrain options', icon: 'SlidersHorizontal', action: 'sketch:auto-options', sketching: true, tip: 'The angle and length tolerances AutoConstrain uses, and whether it adds the dimensions as drawn too.', use: 'Set the angle and length tolerances AutoConstrain uses, and whether it adds dimensions as drawn.' },
       { label: 'Relations list', icon: 'ClipboardList', action: 'sketch:constrainer', sketching: true, tip: 'Every relation and dimension in one list: the ones that repeat or fight the others are flagged; remove any.', use: 'Use it to list every relation and dimension in one place, marking those that repeat or fight the others.' },
       { label: 'Scale on first', icon: 'Scaling', action: 'sketch:scale-first', sketching: true, tip: 'On by default, as in SolidWorks: the first dimension of a sketch scales the whole drawing so it holds at once, keeping its proportions. Switch off to move only what it measures.', use: 'Turn it on to resize the whole sketch proportionally with one dimension; turn it off to change only the measured element.' },
+      { label: 'Fully define', icon: 'Ruler', action: 'sketch:fully-define', sketching: true, tip: 'Adds the relations the drawing nearly keeps, then dimensions (baseline, chain or ordinate, from the datums you choose) until nothing is free; the list is shown to Accept first.', use: 'Use it to add dimensions to every loose point and circle in an existing sketch until nothing is free.' },
+      { label: 'Dimension new shapes', icon: 'Ruler', action: 'sketch:toggle-dimnew', sketching: true, tip: 'While on, each shape you finish is dimensioned fully (like Fully define, for the new shape only).', use: 'Turn it on to automatically add dimensions to each new shape you finish, without affecting existing geometry.' },
     ] },
-    { label: 'Modify', stacked: true, commands: [
-      { label: 'Trim', icon: 'Scissors', action: 'sketch:trim', sketching: true, tip: 'Cut a line, arc or circle back to the shapes either side of where you click (U). A circle becomes an arc. A shape that crosses nothing is removed. Drag a path across shapes to trim every piece it crosses (they are marked first).', use: 'Use it to cut a line, arc, or circle back to the shapes either side of where you click.' },
-      { label: 'Extend', icon: 'ArrowUpToLine', action: 'sketch:extend', sketching: true, tip: 'Lengthen a line, arc or open spline to the next shape it would meet (W). Click near the end to lengthen.', use: 'Use it to lengthen a line, arc, or open spline until it meets the next shape.' },
-      { label: 'Fillet', icon: 'CornerUpRight', action: 'sketch:fillet', sketching: true, tip: 'Round a corner where two lines or arcs meet (O): click the corner, then type the radius.', use: 'Pick it to round a corner where two lines or arcs meet; for a flat cut use Chamfer.' },
-      { label: 'Chamfer', icon: 'CornerDownRight', action: 'sketch:chamfer', sketching: true, tip: 'Cut a corner where two lines meet: equal, two distances, or a distance and an angle.', use: 'Pick it to cut a corner with a flat edge; for a rounded corner use Fillet.' },
+    { label: 'Change', commands: [
+      { label: 'Trim', icon: 'Scissors', action: 'sketch:trim', sketching: true, tip: 'Cut a line, arc, circle, ellipse or spline back to the shapes either side of where you click (U). A circle becomes an arc. A shape that crosses nothing is removed. Drag a path across shapes to trim every piece it crosses (they are marked first).', use: 'Use it to cut a line, arc, or circle back to the shapes either side of where you click.' },
       { label: 'Offset', icon: 'Expand', action: 'sketch:offset', sketching: true, tip: 'Select lines, arcs and circles first: copies of them a distance away; a chain keeps its corners joined.', use: 'Select lines, arcs, or circles to create parallel copies at a set distance, keeping connected chains joined.' },
-      { label: 'Mirror', icon: 'FlipHorizontal2', action: 'sketch:mirror', sketching: true, tip: 'Copy the selected shapes reflected in a line (K). Select them first; Shift adds more.', use: 'Select shapes to create a static reflected copy across a line, for continuous symmetry while drawing use Dynamic mirror.' },
-      { label: 'Dynamic mirror', icon: 'FlipHorizontal2', action: 'sketch:dynamic-mirror', sketching: true, tip: 'Select a line (or centre line), then click this: every shape you draw afterwards gets its mirror image across it, tied by symmetric relations. Click again to stop.', use: 'Use it before drawing to create new shapes that are automatically mirrored across a line, unlike Mirror which copies existing shapes.' },
+      { label: 'Fillet', icon: 'CornerUpRight', action: 'sketch:fillet', sketching: true, tip: 'Round a corner where two lines or arcs meet (O): click the corner, then type the radius.', use: 'Pick it to round a corner where two lines or arcs meet; for a flat cut use Chamfer.' },
       { label: 'Linear pattern', icon: 'Grid3x3', action: 'sketch:pattern', sketching: true, tip: 'Repeat the selected shapes a number of times, a step apart (Q). Select them first.', use: 'Use it to repeat selected shapes in a straight line with a constant step; for copies around a centre use Circular pattern.' },
+      { label: 'Mirror', icon: 'FlipHorizontal2', action: 'sketch:mirror', sketching: true, tip: 'Copy the selected shapes reflected in a line (K). Select them first; Shift adds more.', use: 'Select shapes to create a static reflected copy across a line, for continuous symmetry while drawing use Dynamic mirror.' },
+      { label: 'Extend', icon: 'ArrowUpToLine', action: 'sketch:extend', sketching: true, tip: 'Lengthen a line, arc or open spline to the next shape it would meet (W). Click near the end to lengthen.', use: 'Use it to lengthen a line, arc, or open spline until it meets the next shape.' },
+      { label: 'Chamfer', icon: 'CornerDownRight', action: 'sketch:chamfer', sketching: true, tip: 'Cut a corner where two lines meet: equal, two distances, or a distance and an angle.', use: 'Pick it to cut a corner with a flat edge; for a rounded corner use Fillet.' },
+      { label: 'Dynamic mirror', icon: 'FlipHorizontal2', action: 'sketch:dynamic-mirror', sketching: true, tip: 'Select a line (or centre line), then click this: every shape you draw afterwards gets its mirror image across it, tied by symmetric relations. Click again to stop.', use: 'Use it before drawing to create new shapes that are automatically mirrored across a line, unlike Mirror which copies existing shapes.' },
       { label: 'Circular pattern', icon: 'Disc', action: 'sketch:pattern-circular', sketching: true, tip: 'Select shapes first, click the centre: copies round it, held there (a construction ray to each, one shared angle step), as in SolidWorks.', use: 'Select shapes to copy them in a circle around a centre, using a shared angle step for each copy.' },
       { label: 'Path pattern', icon: 'Waypoints', action: 'sketch:pattern:path', sketching: true, tip: 'Select shapes first, then click a line, arc or curve: copies spread evenly along it, turning with it.', use: 'Use it to repeat shapes along a curve, such as holes along a bent edge or teeth along an arc.' },
       { label: 'Align', icon: 'Move', action: 'sketch:align', sketching: true, tip: 'Select shapes, then click a point on them, where it goes, a second point, and the way it should point.', use: 'Use it to move and turn shapes so one of their edges lines up with another place.' },
@@ -142,7 +125,7 @@ export const COMMAND_TABS = [
       { label: 'Blend curve', icon: 'Spline', action: 'sketch:blend', sketching: true, tip: 'A smooth curve across the gap between the ends of two curves (G1, G2 with curvature, or G3 / G4).', use: 'Use it to create a smooth curve connecting the ends of two existing curves with specific continuity.' },
       { label: 'Spline handle', icon: 'Spline', action: 'sketch:spline-handle', sketching: true, tip: 'Click a fit point of a spline, then the way the curve should leave it: a tangent handle.', use: 'Select a spline fit point to adjust the tangent direction of the curve leaving that specific location.' },
       { label: 'Reset handles', icon: 'Spline', action: 'sketch:spline-handle-reset', sketching: true, tip: 'Select fit points of a spline first: their tangent handles are taken away.', use: 'Select fit points of a spline first to remove their tangent handles.' },
-      { label: 'Handle pull', icon: 'Spline', action: 'sketch:spline-handle-pull', sketching: true, tip: 'Select fit points that have tangent handles first, then type how hard the handles pull: 1 plain, 2 twice as hard (a fuller curve there), 0.5 half.', use: 'Use it to make the curve hold its direction longer, or shorter, at a handle, as the handle length does in SolidWorks.' },      // audit SK-069
+      { label: 'Handle size', icon: 'Spline', action: 'sketch:spline-handle-pull', sketching: true, tip: 'Select fit points that have tangent handles first, then type the angle and the length (12 mm). A plain number is the pull: 1 plain, 2 twice as hard. A double-click on the size at a handle opens the same box.', use: 'Use it to make the curve hold its direction longer, or shorter, at a handle, as the handle length does in SolidWorks.' },      // audit SK-069
       { label: 'Reverse spline', icon: 'Repeat', action: 'sketch:spline-reverse', sketching: true, tip: 'Click a spline to run it the other way round: its start becomes its end, its handles turn with it.', use: 'Use it when a sweep, a loft or a pattern along the spline should go the other way.' },      // audit SK-069
       { label: 'Curvature comb', icon: 'Activity', action: 'sketch:comb', sketching: true, tip: 'Show or hide the curvature comb on the splines of the sketch: each tooth stands out by how sharply the curve bends there.', use: 'Use it while you shape a spline to see flat spots, kinks in the bending and where it changes side.' },      // audit SK-069
       { label: 'Add spline point', icon: 'Dot', action: 'sketch:spline-point-add', sketching: true, tip: 'Click a spline where a new fit point should go.', use: 'Click a spline to insert a new fit point where you need more control over the curve\'s shape.' },
@@ -153,16 +136,50 @@ export const COMMAND_TABS = [
       { label: 'Paste at point', icon: 'ClipboardList', action: 'sketch:paste-at', sketching: true, tip: 'Click where the copied shapes go; what is copied in one sketch pastes into another.', use: 'Use it to place copied shapes at a specific point in a different sketch.' },
       { label: 'Pick region', icon: 'PaintBucket', action: 'sketch:region', sketching: true, tip: 'Click inside a closed region of crossing lines: the profile is the regions you pick.', use: 'Use it when you have crossing lines and need to select the enclosed area to define a profile.' },
     ] },
-    { label: 'Inspect', stacked: true, commands: [
+    { label: 'Bring in', commands: [
+      { label: 'Project', icon: 'Scan', action: 'sketch:project', sketching: true, tip: 'Bring the body seen through the sketch plane (its folds and outline) into the sketch as fixed construction, linked to the part (Keep link).', use: 'Use it to bring the body\'s folds and outline, seen through the sketch plane, into the sketch as fixed construction.' },
+      { label: 'Convert edge', icon: 'Link', action: 'sketch:convert-edge', sketching: true, tip: 'Click an edge or a corner of the part, or Ctrl+click for the whole loop: it comes into the sketch as a line of the profile, linked to the part.', use: 'Use it to take one edge, hole or corner of the part into the sketch, rather than a whole face or body.' },
+      { label: 'Keep link', icon: 'Link2', action: 'sketch:keep-link', sketching: true, tip: 'Switch whether Project, Silhouette and Spun profile keep their edges linked to the part (on) or copies them as they are now.', use: 'Turn it off when projected edges should stay where they are while the part changes.' },
+      { label: 'Link snaps', icon: 'LocateFixed', action: 'sketch:link-snaps', sketching: true, tip: 'Switch whether a point drawn on a corner or an edge of the part is held to it, so it follows the part (on), or takes the place only.', use: 'Turn it off to draw on the part without tying the sketch to it.' },
+      { label: 'Insert DXF', group: 'Insert file', icon: 'FileInput', action: 'sketch:insert-dxf', sketching: true, starts: true, tip: 'Lines, arcs, circles, polylines and splines of a DXF file into the sketch, in the unit the file says.', use: 'Use it to import lines and curves from a millimetre-based DXF file into the sketch.' },
+      { label: 'Insert SVG', group: 'Insert file', icon: 'FileImage', action: 'sketch:insert-svg', sketching: true, starts: true, tip: 'The paths, lines and shapes of an SVG drawing into the sketch (96 pixels to the inch).', use: 'Use it to import vector paths from an SVG file into the sketch, for DXF files use Insert DXF.' },
+      { label: 'Aerofoil file', group: 'Insert file', icon: 'Waves', action: 'sketch:insert-aerofoil', sketching: true, starts: true, tip: 'An aerofoil coordinate file (Selig or Lednicer .dat), 100 mm chord, as a closed spline.', use: 'Use it to import a Selig or Lednicer aerofoil coordinate file as a closed spline with a 100 mm chord.' },
+      { label: 'Insert shape', group: 'Block', icon: 'Component', action: 'sketch:insert-shape', sketching: true, starts: true, tip: 'A list with pictures: ready shapes, your own, and the blocks of this file. Set the sizes, then click where it goes.', use: 'Use it for a star, a keyhole, a profile or any shape drawn before, and for one more copy of a block.' },
+      { label: 'Make block', group: 'Block', icon: 'Boxes', action: 'sketch:make-block', sketching: true, tip: 'The selected lines become one block with a name. Copies of it move as one piece and all follow when the block is changed.', use: 'Use it when the same shape is needed more than once, or for the links of a mechanism tried flat.' },
+      { label: 'Edit block', group: 'Block', icon: 'PencilLine', action: 'sketch:edit-block', sketching: true, tip: 'Open the block of the selected copy. Press Done: every copy has the change.', use: 'Use it to change all copies of a block at once; to change one copy only, explode it.' },
+      { label: 'Explode block', group: 'Block', icon: 'Expand', action: 'sketch:explode-block', sketching: true, tip: 'Write the selected copy out as plain lines. The other copies and the block stay.', use: 'Use it when one copy has to differ from the others.' },
+      { label: 'Canvas', group: 'Canvas', icon: 'FileImage', action: 'sketch:canvas', sketching: true, starts: true, tip: 'Lay a picture under the sketch to trace over; it is kept with the sketch.', use: 'Use it to place a picture under the sketch to trace over, keeping it with the sketch.' },
+      { label: 'Edit canvas', group: 'Canvas', icon: 'SlidersHorizontal', action: 'sketch:edit-canvas', sketching: true, tip: 'Move, size, turn and fade the picture under the sketch.', use: 'Use it to move, size, turn, or fade the picture under the sketch; for scaling to true distance use Calibrate canvas.' },
+      { label: 'Calibrate canvas', group: 'Canvas', icon: 'Ruler', action: 'sketch:canvas-calibrate', sketching: true, tip: 'Click two points on the picture and type the true distance between them: the picture is scaled to match.', use: 'Use it when you know the true distance between two points on the picture and need to scale the image to match.' },
+      { label: 'Straighten canvas', group: 'Canvas', icon: 'MoveHorizontal', action: 'sketch:canvas-straighten', sketching: true, tip: 'Click two points on the picture along a line that should be level: the picture turns until it is.', use: 'Use it when a line in your reference image is tilted and you need it horizontal to trace accurately.' },
+      { label: 'Face edges', icon: 'Layers2', action: 'sketch:convert', sketching: true, tip: 'Bring the edges of the face you are sketching on into the sketch as fixed lines and circles, to dimension and relate your own shapes to (like Convert Entities).', use: 'Use it to dimension against the specific edges of the face you are sketching on, rather than the body\'s outline or silhouette.' },
+      { label: 'Silhouette', icon: 'SquareDashed', action: 'sketch:silhouette', sketching: true, tip: 'Bring the outline of the body, seen square onto the plane, into the sketch, linked to the part (Keep link).', use: 'Use it to bring the body\'s outline, seen square onto the plane, into the sketch.' },
+      { label: 'Intersect', icon: 'Scissors', action: 'sketch:intersect', sketching: true, tip: 'Bring in where the sketch plane cuts the body.', use: 'Use it to bring in the lines where the sketch plane cuts through the body, for the outline seen from the front use Silhouette.' },
+      { label: 'Include 3D', icon: 'Layers3', action: 'sketch:include', sketching: true, tip: 'Keep linked 3D edges at their original depth and project their outlines into the sketch.', use: 'Use it to keep 3D edges linked at their original depth, unlike Project which brings them into the sketch plane.' },
+      { label: 'Pierce', icon: 'LocateFixed', action: 'sketch:pierce', sketching: true, tip: 'Choose a curve or a path: a fixed point comes in where it goes through the sketch plane, and follows it.', use: 'Use it to hold a sweep or loft section on its path or guide.' },
+      { label: 'Link curve', icon: 'Spline', action: 'sketch:curve', sketching: true, tip: 'Choose a curve of the model: it comes into the sketch as seen square onto the plane, linked.', use: 'Use it to draw against a space curve; click a line of another sketch with Convert edge instead.' },
+      { label: 'Link axis', icon: 'Minus', action: 'sketch:datum', sketching: true, tip: 'Choose an axis or a line of the model: it comes into the sketch as a linked construction line.', use: 'Use it to size or relate to an axis feature.' },
+      { label: 'Derived sketch', icon: 'Layers2', action: 'sketch:derived', sketching: true, starts: true, tip: 'Bring another sketch in whole: one of this file, or one a part gives out. It follows its source and stands where you put it.', use: 'Use it for the same outline on another plane or in another part; Unlink makes it a block of this sketch.' },
+      { label: 'Link point', icon: 'Dot', action: 'sketch:spot', sketching: true, tip: 'Choose a point of the model: it comes into the sketch dropped square onto the plane, linked.', use: 'Use it to draw from a point feature.' },
+      { label: 'Spun profile', icon: 'RotateCw', action: 'sketch:spun', sketching: true, tip: 'Select a centre line first: brings in the outline the body sweeps spinning about it, linked to the part (Keep link).', use: 'Select a centre line to bring in the outline of a body spinning about it.' },
+      { label: 'Project as profile', icon: 'Scan', action: 'sketch:project-profile', sketching: true, tip: 'Switch whether Project, Silhouette, Intersect and Include bring edges in as construction (the default) or as profile edges.', use: 'Use it when you need Project, Silhouette, Intersect, or Include edges to act as profile geometry instead of fixed construction lines.' },
+    ] },
+    { label: 'Reference', shared: { geometry: ['Axis', 'Construct point'] }, commands: [
+      { label: 'On face', group: 'Plane', icon: 'SquareMousePointer', action: 'sketch:plane-on-face', idle: true, tip: 'Click a flat face of a solid to place a plane on it (Plane from face): it follows the face when the part changes.', use: 'Pick it to place a sketch plane directly on an existing flat face, keeping it attached as the part changes.' },
+      { label: 'Origin plane', group: 'Plane', kind: 'Origin plane (XY, XZ, YZ)', icon: 'Layers', class: 'Geometry.Planes.StandardPlane', idle: true, tip: 'Pick Top (XY), Front (XZ) or Right (YZ) from the list. You get that plane through the origin, to sketch on or to offset from.' },
+      { label: 'Offset plane', group: 'Plane', kind: 'Offset', icon: 'Layers2', class: 'Geometry.Planes.OffsetPlane', idle: true, tip: 'Click a plane or flat face, then type the distance (a negative distance goes the other way). You get a parallel plane that far away, to sketch on.' },
+      { label: 'Angle plane', group: 'Plane', kind: 'At an angle', icon: 'DraftingCompass', class: 'Geometry.Planes.AnglePlane', idle: true, tip: 'Click a plane or flat face, choose which of its axes to tilt about (or a hinge line), type the angle. You get a plane tilted that far, to sketch on.' },
+      { label: 'Through point', group: 'Plane', kind: 'Through a point', icon: 'LocateFixed', class: 'Geometry.Planes.PlaneThroughPoint', idle: true, tip: 'Click the point it goes through (a corner or a point you made), then the plane or flat face it stays parallel to. You get a parallel plane through that point.' },
+    ] },
+    { label: 'Check', commands: [
       { label: 'Inspect sketch', icon: 'Search', action: 'sketch:inspect', sketching: true, tip: 'Degrees of freedom, loose ends, branches, crossing curves and repeated relations, shown on the drawing.', use: 'Use it to find missing dimensions, loose ends, or crossing curves before finishing a sketch.' },
-      { label: 'Fully define', icon: 'Ruler', action: 'sketch:fully-define', sketching: true, tip: 'Adds the relations the drawing nearly keeps, then dimensions (baseline, chain or ordinate, from the datums you choose) until nothing is free; the list is shown to Accept first.', use: 'Use it to add dimensions to every loose point and circle in an existing sketch until nothing is free.' },
-      { label: 'Dimension new shapes', icon: 'Ruler', action: 'sketch:toggle-dimnew', sketching: true, tip: 'While on, each shape you finish is dimensioned fully (like Fully define, for the new shape only).', use: 'Turn it on to automatically add dimensions to each new shape you finish, without affecting existing geometry.' },
       { label: 'Look at', icon: 'Target', action: 'sketch:look', sketching: true, tip: 'Face the sketch plane and fit the drawing.', use: 'Use it to face the sketch plane and fit the drawing when the view is tilted or zoomed out.' },
+      { label: 'Grid', icon: 'Grid2x2', action: 'sketch:toggle-grid', sketching: true, tip: 'Show or hide the grid (Snap to grid is in the properties panel).', use: 'Use it to toggle the background grid for visual alignment, while Snap to grid in properties controls actual point locking.' },
       { label: 'Construction', icon: 'SquareDashed', action: 'sketch:construction-toggle', sketching: true, tip: 'Switch the selected lines and curves between profile and construction.', use: 'Use it to mark lines and curves as construction geometry, so they guide other shapes without becoming part of the final profile.' },
       { label: 'Dimensions', icon: 'Ruler', action: 'sketch:toggle-dims', sketching: true, tip: 'Show or hide the dimensions in the sketch, to see the shape without the numbers.', use: 'Use it to hide the numbers in a sketch so you can see the shape outline without the dimension values.' },
       { label: 'Relations', icon: 'Equal', action: 'sketch:toggle-rules', sketching: true, tip: 'Show or hide the relations (horizontal, tangent, equal ...) on the shapes.', use: 'Use it to see the relation symbols on your sketch; for the numbers use Dimensions, for the dots use Points.' },
       { label: 'Points', icon: 'Dot', action: 'sketch:toggle-points', sketching: true, tip: 'Show or hide the sketch points (ends, centres, spline points) to see the outline alone.', use: 'Use it to hide sketch points like ends and centres so you can see the outline alone.' },
-      { label: 'Grid', icon: 'Grid2x2', action: 'sketch:toggle-grid', sketching: true, tip: 'Show or hide the grid (Snap to grid is in the properties panel).', use: 'Use it to toggle the background grid for visual alignment, while Snap to grid in properties controls actual point locking.' },
+      { label: 'Free directions', icon: 'Move', action: 'sketch:toggle-freedom', sketching: true, tip: 'Show an arrow on each point that can still move: one line along its only way, a cross when it can go any way.', use: 'Use it to find what is still missing when a sketch is not fully defined: a point with one arrow needs one more size or relation, a cross needs two.' },   // gap audit SK-091
       { label: 'Shaded part', icon: 'Box', action: 'sketch:toggle-shaded', sketching: true, tip: 'Show the part shaded behind the sketch (the 3D view, normal to the plane at the same scale), or only its outlines.', use: 'Use it to see the solid you are sketching on behind the drawing; turn it off for a plain background.' },   // SK-019
       { label: 'Orbit', icon: 'Orbit', action: 'sketch:orbit', sketching: true, tip: 'Turn the 3D view to see the sketch on its plane in the part; Normal to (Esc, Ctrl+8) brings it back to draw on.', use: 'Use it to check where the sketch sits on the part in 3D; drawing happens only while normal to the plane.' },   // SK-019
       { label: 'Slice', icon: 'Scissors', action: 'sketch:slice', sketching: true, tip: 'Cut the body away at the sketch plane: only the cut through it is drawn under the sketch.', use: 'Use it to see the cross-section of a solid at the sketch plane, drawing only the cut through it.' },
@@ -172,14 +189,19 @@ export const COMMAND_TABS = [
       { label: 'Select relations', icon: 'Equal', action: 'sketch:select-rules', sketching: true, tip: 'Selection filter: can a click select relations.', use: 'Turn it on to click and select relations, unlike Select points or Select curves which target geometry.' },
       { label: 'Finish + Auto', icon: 'CheckCheck', action: 'sketch:auto-finish', sketching: true, tip: 'Finish first adds the relations the drawing nearly keeps (AutoConstrain).', use: 'Use it to add the missing relations a sketch nearly keeps, for a full definition from the origin use Fully define.' },
     ] },
+    { label: 'Finish', end: true, commands: [
+      { label: 'Undo', icon: 'Undo2', action: 'sketch:undo', sketching: true, tip: 'Undo the last sketch change (Ctrl+Z).', use: 'Use it to reverse the most recent change you made while drawing a sketch.' },
+      { label: 'Cancel sketch', caption: 'Cancel', icon: 'X', action: 'sketch:cancel', sketching: true, tip: 'Leave the sketch without changing the model; asks first when you have drawn something (Esc).', use: 'Use it to exit the sketch without applying changes to the model, discarding any geometry you have drawn.' },
+      { label: 'Finish', icon: 'Check', action: 'sketch:finish', sketching: true, tip: 'Write the sketch into the model (Ctrl+Enter).', use: 'Use it to commit the current sketch to the model, unlike Cancel sketch which discards changes.' },
+    ] },
   ] },
   // The Model tab is grouped by the question you are asking, not by kind of tool: where am I working (Reference), make a shape (Form),
   // add or remove material (Material), finish edges (Refine), copy and place (Repeat), the aircraft-structure parts (Structure), moulded-part features (Plastic), and
   // make it parametric (Drive). Each panel promotes a few buttons; its label opens a menu of everything else (ribbonMenu.js).
   // `more` lists classes that are not buttons but keep a one-key shortcut.
   { id: 'model', label: 'Solid', panels: [
-    // columns: 6 — Sweep is a first-row feature in the CAD programs this follows (pass 8: it sat in the drop-down, behind Loft)
-    { label: 'Create', columns: 6, more: [{ class: 'Geometry.Solids.Box', key: 'b' }], commands: [
+    { label: 'Make', columns: 6, more: [{ class: 'Geometry.Solids.Box', key: 'b' }], commands: [
+      // columns: 6 — Sweep is a first-row feature in the CAD programs this follows (pass 8: it sat in the drop-down, behind Loft)
       // Extrude and Cut are one class with end conditions per direction, draft, thin and From (Audit PF-001, PF-004, 2026-12-08); the older classes,
       // one end condition each, stay below them in the split-button menus so files that use them still open and can be edited.
       { label: 'Extrude', icon: 'ArrowUpToLine', group: 'Extrude', kind: 'Extrude (all end conditions)', class: 'Geometry.Solids.Extrude', key: 'e', tip: 'Click a closed sketch, then choose how each direction ends: blind, through all, up to next, a vertex, a face, a body or a plane, or mid plane. Tick Direction 2, Draft or Thin feature to add them. New, Join or Cut with the bodies.' },
@@ -203,6 +225,7 @@ export const COMMAND_TABS = [
       { label: 'Cut up to next', icon: 'Scissors', group: 'Cut', caption: 'Cut', kind: 'Up to next', class: 'Geometry.Operations.CutUpToNext', tip: 'Click the solid and a closed sketch on it; you get a cut through the first wall it meets that stops on the far side of that wall, with no depth to type.' },
       { label: 'Cut by solid', icon: 'Scissors', group: 'Cut', caption: 'Cut', kind: 'By another solid', class: 'Geometry.Boolean.BooleanDifference', tip: 'Click the body to keep, then the body to cut away (more cutters go in Tools). You get the first body with the second taken out of it: holes, slots, pockets.' },
       { label: 'Revolve', group: 'Revolve', kind: 'Revolve a sketch', icon: 'RotateCw', class: 'Geometry.Solids.RevolveProfile', key: 'r', tip: 'Click a closed sketch, then the axis to turn it about (a centre line, an axis or a straight edge), set the angle (360 for all round). You get a turned solid: a hub, a bottle, a pulley.' },
+      { label: 'Feature revolve', group: 'Revolve', kind: 'Feature (add or cut on a solid)', icon: 'RotateCw', class: 'Geometry.Operations.FeatureRevolve', tip: 'Add or cut a profile turned about an axis on a solid: a collar or a groove. Click the round face or edge to turn it about.' },
       { label: 'Hole', icon: 'CircleDot', group: 'Hole', kind: 'Click on a face', class: 'Geometry.Operations.HoleAtPoints', key: 'h', tip: 'Click where each hole goes on a face of the solid, then set the diameter and depth (0 = through).' },
       { label: 'Hole by coordinates', icon: 'CircleDot', group: 'Hole', kind: 'By coordinates', class: 'Geometry.Operations.HoleSolid', tip: 'Click the face where the hole goes (inside a round face it takes the centre), then set the diameter and the depth: the hole goes square into that face. Typed x, y, z (under More) drill straight down instead. Hole wizard gives standard sizes.' },
       { label: 'Hole wizard', icon: 'CircleDot', group: 'Hole', kind: 'Standard sizes', class: 'Geometry.Hardware.HoleWizard', tip: 'Simple, counterbore, counterdrill, countersink or tapped holes by standard size (M1.6-M64), with a fit and a depth, at one point or several. Listed in the bill of materials.' },
@@ -211,7 +234,6 @@ export const COMMAND_TABS = [
       { label: 'Pipe', icon: 'Spline', group: 'Sweep', class: 'Geometry.Solids.PipeAlongCurve', key: 't', tip: 'Click the path (a 3D sketch, a polyline or a curve), type the diameter, and a wall for a hollow tube. You get a round pipe along the path with rounded bends and flat ends.' },
       { label: 'Sweep through sections', icon: 'Waypoints', group: 'Sweep', class: 'Geometry.Solids.SweepSections', tip: 'Click the path, then the sections in order along it; you get a solid that changes smoothly from one section to the next. With one section, open Size along the path to grow or shrink it.' },
       { label: 'Evolved sweep', icon: 'Frame', group: 'Sweep', class: 'Geometry.Solids.EvolvedSweep', tip: 'Click a closed sketch for the outline, then a sketch of the section on the Front plane (Sketch it now draws either). The section runs round the outline, outside corners rounded: mouldings, rails round a panel, gutters.' },
-      { label: 'Feature revolve', group: 'Revolve', kind: 'Feature (add or cut on a solid)', icon: 'RotateCw', class: 'Geometry.Operations.FeatureRevolve', tip: 'Add or cut a profile turned about an axis on a solid: a collar or a groove. Click the round face or edge to turn it about.' },
       { label: 'Feature sweep', icon: 'Waypoints', group: 'Sweep', class: 'Geometry.Operations.FeatureSweep', tip: 'Add or cut a profile swept along a path on a solid: a channel or a rail.' },
       // the loft a SolidWorks user means: through the profiles of sketches (pass 5: Loft opened the circles-only loft, and a sketch could not be
       // picked into it); the loft through circle sections keeps its own entry
@@ -235,8 +257,17 @@ export const COMMAND_TABS = [
       { label: 'Lip', icon: 'Frame', class: 'Geometry.Operations.Lip', tip: 'Click the face, where the middle of the rectangle goes, then its size, wall and height. You get a thin wall round the rectangle: the tongue of a lid-and-case joint. Groove is the mating slot.' },
       { label: 'Snap fit', icon: 'CornerUpRight', class: 'Geometry.Operations.SnapHook', tip: 'Click the face where the hook stands, at the middle of its base, then its size and catch. You get a cantilever snap-fit arm with a ramped catch (as Plastic > Snap hook).' },
       { label: 'Rest', icon: 'Layers2', class: 'Geometry.Operations.Rest', tip: 'A ledge a lid or circuit board rests on (as Plastic > Rest).' },
+      { label: 'Beam', section: 'Ready shapes', icon: 'Frame', class: 'Geometry.Solids.RectBeam', tip: 'Click the edge it runs along (or a round face for its axis), type the width, height and wall (0 gives a solid bar). You get a rectangular beam or tube: frames and weldments.' },
+      { label: 'SubD from outline', section: 'Ready shapes', icon: 'Egg', class: 'Geometry.Solids.SubDFromOutline', tip: 'Make an organic solid from a flat outline: give its points in order, the thickness and the plane normal; the cage is made for you and smoothed (a chess knight head, a handle, a leaf).' },
+      { label: 'SubD form', section: 'Ready shapes', icon: 'Egg', class: 'Geometry.Solids.SubDSolid', tip: 'Shape an organic solid from a coarse cage of quads that is smoothed (subdivision): give the cage points and its quads, mark edges to keep sharp, and choose how smooth. For figures, heads, animals, handles and smooth housings.' },
+      { label: 'Shaped tube', section: 'Ready shapes', icon: 'Cable', class: 'Geometry.Solids.ShapedTube', tip: 'A tube or bar along a path with an oval, aero, rounded rectangle, rectangle or round section that can change size and shape from start to end: pick the path, choose the section and its width and height (and at the end), and a wall for a hollow tube.' },
+      { label: 'Round tube', section: 'Ready shapes', icon: 'Cable', class: 'Geometry.Solids.HollowTube', tip: 'Click the start, then the end (a corner, an edge or a face; a click near a corner takes the corner), then set the outside radius and the wall. You get a straight hollow tube between them: frame tubes, seatposts, pipes. Weldments > Structural member runs tubes along sketch lines.' },
+      { label: 'Sheet flange', section: 'Ready shapes', icon: 'FoldVertical', class: 'Geometry.SheetMetal.SheetMetalFlange', tip: 'Click where its corner goes, or click a face to stand it on that face (its flange rises along the face normal); type the thickness, inside bend radius, base length, flange height and width. You get an L-shaped sheet-metal part that unfolds; Sheet Metal > Base flange starts from your own sketch.' },
+      { label: 'Space frame', section: 'Ready shapes', icon: 'Network', class: 'Geometry.Assembly.SolidSpaceFrame', tip: 'Click the upper surface, then the lower one, set how many bays across each way and the tube radius. You get a lattice of round members between them: top, bottom and diagonal web.' },
+      { label: 'Sprocket', section: 'Ready shapes', icon: 'Cog', class: 'Geometry.Solids.Sprocket', tip: 'Click the face it lies on, where its centre goes (its axis runs along the face normal), then the number of teeth, the root and tip radius, the thickness and the bore. With no click it stands at the typed centre, its axis along Y.' },
+      { label: 'Diagrid', section: 'Ready shapes', icon: 'Grid2x2', class: 'Geometry.Assembly.DiagridOnSurface', tip: 'Click a surface, set how many divisions each way. You get a diagonal grid of lines over it, one diagonal per patch alternating, and its nodes: a base for diagrid members.' },
     ] },
-    { label: 'Modify', commands: [
+    { label: 'Change', commands: [
       { label: 'Fillet', icon: 'CornerUpRight', group: 'Fillet', kind: 'Constant radius', class: 'Geometry.Operations.FilletEdges', key: 'f', tip: 'Round off the edges of a solid, such as a box, with a constant radius: pick the edges, then set the radius.' },
       { label: 'Variable fillet', icon: 'CornerUpRight', group: 'Fillet', kind: 'Variable radius', class: 'Geometry.Operations.FilletEdgesVariable', tip: 'Round edges with a radius that changes steadily from one end of the edge to the other.' },
       { label: 'Multiple radius fillet', icon: 'CornerUpRight', group: 'Fillet', kind: 'Multiple radius', class: 'Geometry.Operations.FilletMultiRadius', tip: 'Round several edges in one fillet, each edge picked with its own radius (the radii list matches the picks in order).' },
@@ -261,6 +292,7 @@ export const COMMAND_TABS = [
       { label: 'Indent', icon: 'Mountain', class: 'Geometry.Operations.Indent', tip: 'Press the shape of one body into another: a pocket, or a dent with a wall for thin plates and shells.' },
       { label: 'Draft', icon: 'Triangle', class: 'Geometry.Operations.DraftFaces', tip: 'Click the part, the faces to tilt, then the neutral plane they tilt about (often the parting plane); type the angle. The part then leaves the mould square to that plane.' },
       { label: 'Press pull', icon: 'Move3d', class: 'Geometry.Operations.PressPullFaces', key: 'q', tip: 'Click the flat faces to move, then type how far: positive pulls them out and adds material, negative pushes them in; you get the part with those faces moved and their neighbours following.' },
+      { label: 'Face distance', icon: 'MoveHorizontal', class: 'Geometry.Operations.FaceDistance', tip: 'Type the size between two parallel faces: the second face moves. For imported bodies.' },
       { label: 'Delete face', icon: 'Minus', class: 'Geometry.Operations.DeleteFaces', tip: 'Remove faces and let the neighbours close the gap: a rounded edge, a hole or a boss taken off.' },
       { label: 'Offset face', icon: 'Expand', group: 'Faces', kind: 'Offset', class: 'Geometry.Operations.OffsetFace', tip: 'Move the faces you click along their normals, flat or curved: a bore made wider, a boss fatter. The other faces stay.' },
       { label: 'Move face', icon: 'Move', group: 'Faces', kind: 'Move or turn', class: 'Geometry.Operations.MoveFace', tip: 'Move the faces you click by a distance, or turn them about an axis: a hole or boss moves as a whole, one flat face takes the solid with it.' },   // Audit PF-049
@@ -276,7 +308,7 @@ export const COMMAND_TABS = [
       { label: 'Scale bodies', group: 'Scale', kind: 'Multiple bodies', icon: 'Scaling', class: 'Geometry.Operations.ScaleSolids', tip: 'Click the bodies, type one factor and click a point to scale about (empty: the middle of them all). Non-uniform gives a factor per axis.' },
       { label: 'Flex', icon: 'Waves', class: 'Geometry.Operations.FlexSolid', tip: 'Bend, twist, taper or stretch a whole body along an axis line: pick the body and the line (the part between its start and end is deformed, the rest is carried along), then choose the mode and the angle or factor.' },
     ] },
-    { label: 'Place', commands: [
+    { label: 'Arrange', commands: [
       { label: 'Move', icon: 'Move', group: 'Place', class: 'Geometry.Operations.TranslateSolid', key: 'm', tip: 'Click the body, choose the way (X, Y, Z or an edge you click) and type the distance, or drag the arrow in the 3D view. You get the body in its new place, material kept. Move/Copy also turns and copies.' },
       { label: 'Rotate', icon: 'RotateCcw', group: 'Place', class: 'Geometry.Operations.RotateSolid', key: 'o', tip: 'Turn a body about an axis: click the body, then a round face, a hole rim or a straight edge to turn it about (on it or on another part), and type the angle.' },
       { label: 'Move/Copy', icon: 'Move', group: 'Place', class: 'Geometry.Operations.MoveCopy', tip: 'Click the body and type how far along X, Y and Z. Turn turns it about an axis or a clicked face or edge; Copies keeps the original and repeats the move.' },
@@ -296,26 +328,21 @@ export const COMMAND_TABS = [
       { label: 'Circular pattern (bodies)', icon: 'Repeat', group: 'Pattern', kind: 'Whole solids round an axis', class: 'Geometry.Operations.CircularPattern', tip: 'Copies of a whole body round an axis: click the body, then the hub or shaft face (or a rim) they go round; set how many and over what angle.' },
       { label: 'Path pattern', icon: 'Spline', group: 'Pattern', class: 'Geometry.Operations.PatternOnPath', tip: 'Click the solid and the path (a sketch or an edge curve; or Sketch it now), then give the count: spread evenly, or set a spacing. The copies start at the start of the path.' },
     ] },
-    { label: 'Parts', stacked: true, commands: [
-      { label: 'Beam', icon: 'Frame', class: 'Geometry.Solids.RectBeam', tip: 'Click the edge it runs along (or a round face for its axis), type the width, height and wall (0 gives a solid bar). You get a rectangular beam or tube: frames and weldments.' },
-      { label: 'SubD from outline', icon: 'Egg', class: 'Geometry.Solids.SubDFromOutline', tip: 'Make an organic solid from a flat outline: give its points in order, the thickness and the plane normal; the cage is made for you and smoothed (a chess knight head, a handle, a leaf).' },
-      { label: 'SubD form', icon: 'Egg', class: 'Geometry.Solids.SubDSolid', tip: 'Shape an organic solid from a coarse cage of quads that is smoothed (subdivision): give the cage points and its quads, mark edges to keep sharp, and choose how smooth. For figures, heads, animals, handles and smooth housings.' },
-      { label: 'Shaped tube', icon: 'Cable', class: 'Geometry.Solids.ShapedTube', tip: 'A tube or bar along a path with an oval, aero, rounded rectangle, rectangle or round section that can change size and shape from start to end: pick the path, choose the section and its width and height (and at the end), and a wall for a hollow tube.' },
-      { label: 'Round tube', icon: 'Cable', class: 'Geometry.Solids.HollowTube', tip: 'Click the start, then the end (a corner, an edge or a face; a click near a corner takes the corner), then set the outside radius and the wall. You get a straight hollow tube between them: frame tubes, seatposts, pipes. Weldments > Structural member runs tubes along sketch lines.' },
-      { label: 'Flange', icon: 'FoldVertical', class: 'Geometry.SheetMetal.SheetMetalFlange', tip: 'Click where its corner goes, or click a face to stand it on that face (its flange rises along the face normal); type the thickness, inside bend radius, base length, flange height and width. You get an L-shaped sheet-metal part that unfolds; Sheet Metal > Base flange starts from your own sketch.' },
-      { label: 'Space frame', icon: 'Network', class: 'Geometry.Assembly.SolidSpaceFrame', tip: 'Click the upper surface, then the lower one, set how many bays across each way and the tube radius. You get a lattice of round members between them: top, bottom and diagonal web.' },
-      { label: 'Sprocket', icon: 'Cog', class: 'Geometry.Solids.Sprocket', tip: 'Click the face it lies on, where its centre goes (its axis runs along the face normal), then the number of teeth, the root and tip radius, the thickness and the bore. With no click it stands at the typed centre, its axis along Y.' },
-      { label: 'Diagrid', icon: 'Grid2x2', class: 'Geometry.Assembly.DiagridOnSurface', tip: 'Click a surface, set how many divisions each way. You get a diagonal grid of lines over it, one diagonal per patch alternating, and its nodes: a base for diagrid members.' },
+    { label: 'Reference', shared: { geometry: ['Plane', 'Axis', 'Construct point'] }, commands: [
+    ] },
+    { label: 'Check', shared: { inspect: ['Measure', 'Section', 'Mass properties'] }, commands: [
+    ] },
+    { label: 'Set up', commands: [
       { label: 'Parameters', icon: 'FunctionSquare', action: 'parameters', key: 'p', tip: 'The values that drive the model (lengths, angles, counts): change one and every feature that uses it follows. Also sweeps, configurations and the parameter graph.', use: 'Change a single value like a length or angle to update every feature that uses it.' },
       { label: 'Assign material', icon: 'Palette', class: 'Geometry.Operations.AssignMaterial', key: 'a', tip: 'Click the body, then choose its material (Steel, Aluminium 6061, ABS Plastic and more) or type a density. The shape stays; mass, centre of gravity, colour and the bill of materials use it.' },
-      { label: 'Library', icon: 'Database', action: 'materials:browse', tip: 'Browse the materials library, including recycled and bio-based options, and import an EduPack table.', use: 'Browse the materials library, including recycled and bio-based options, or import an EduPack table.' },
-      { label: 'Study', icon: 'Waves', action: 'parameters:sweep', tip: 'Rebuild across a parameter range and see what holds at each value.', use: 'Use it to rebuild the model across a parameter range and see what holds at each value.' },
-      { label: 'Configuration table', icon: 'TableProperties', action: 'parameters:table', tip: 'Every configuration as a row and every parameter as a column (as Manage > Configurations).', use: 'Use it to view all configurations as rows and parameters as columns, for saving named sets use Configure.' },
+      { label: 'Configuration table', caption: 'Config table', icon: 'TableProperties', action: 'parameters:table', tip: 'Every configuration as a row and every parameter as a column (as Manage > Parameters).', use: 'Use it to view all configurations as rows and parameters as columns, for saving named sets use Configure.' },
       { label: 'Configure', icon: 'SlidersHorizontal', action: 'parameters:configurations', tip: 'Save and apply named sets of parameter values.', use: 'Use it to save and apply named sets of parameter values for a part.' },
+      { label: 'Study', icon: 'Waves', action: 'parameters:sweep', tip: 'Rebuild across a parameter range and see what holds at each value.', use: 'Use it to rebuild the model across a parameter range and see what holds at each value.' },
+      { label: 'Library', icon: 'Database', action: 'materials:browse', tip: 'Browse the materials library, including recycled and bio-based options, and import an EduPack table.', use: 'Browse the materials library, including recycled and bio-based options, or import an EduPack table.' },
     ] },
   ] },
   { id: 'geometry', label: 'Reference', panels: [
-    { label: 'Construct', stacked: true, commands: [
+    { label: 'Make', columns: 6, commands: [
       // the plane drawn most (SolidWorks' Plane with a distance): first in the Plane button, so it is there at any window width (pass 5: it was in
       // the Planes group past the right edge at 1280 px, and the Plane button's list had no offset plane)
       { label: 'Offset plane', icon: 'Layers2', group: 'Plane', kind: 'Offset', class: 'Geometry.Planes.OffsetPlane', tip: 'Click a plane or flat face, then type the distance (a negative distance goes the other way). You get a parallel plane that far away, to sketch on.' },
@@ -335,6 +362,8 @@ export const COMMAND_TABS = [
       { label: 'Axis normal to face', icon: 'ArrowUpToLine', group: 'Axis', kind: 'Normal to a face', class: 'Geometry.Curves.AxisNormalToFace', tip: 'An axis standing square out of a face at the point you click.' },
       { label: 'Axis through two planes', icon: 'Slash', group: 'Axis', kind: 'Two planes', class: 'Geometry.Curves.AxisThroughPlanes', tip: 'Click two planes or flat faces that are not parallel, then set the length. You get the axis line where they meet.' },
       { label: 'Axis through edge', icon: 'Slash', group: 'Axis', kind: 'Through an edge', class: 'Geometry.Curves.AxisThroughEdge', tip: 'A straight edge as an axis, or the axis of a circular edge you click.' },
+      // TG-044 (tool guide re-check 2026-12-09): the one Two point line on this tab; Lines > Line was the same class again, so its key and tip came here
+      { label: 'Axis', group: 'Axis', kind: 'Through two points', icon: 'Slash', class: 'Geometry.Curves.TwoPointLine', key: 'l', idle: true, tip: 'Click the start point, then the end point (corners or points you made). You get a straight line between them: an axis for Revolve, patterns and Rotate, a path or a beam line.' },
       { label: 'Point at vertex', icon: 'MapPin', group: 'Construct point', kind: 'At a vertex', class: 'Geometry.Points.PointAtVertex', tip: 'The corner of a solid nearest to where you click, as a point that follows the part.' },
       { label: 'Point through two edges', icon: 'Crosshair', group: 'Construct point', kind: 'Two edges', class: 'Geometry.Points.PointThroughEdges', tip: 'Where two edges cross (or halfway across the gap where they pass): click a point on each edge.' },
       { label: 'Point through three planes', icon: 'Crosshair', group: 'Construct point', kind: 'Three planes', class: 'Geometry.Points.PointThroughPlanes', tip: 'Click three planes or flat faces that meet at a corner. You get the one point all three share: a datum point.' },
@@ -343,72 +372,75 @@ export const COMMAND_TABS = [
       { label: 'Point at edge and face', icon: 'LocateFixed', group: 'Construct point', kind: 'Edge and face', class: 'Geometry.Points.PointAtEdgeFace', tip: 'Where an edge you click pierces a face of another (or the same) solid.' },
       { label: 'Point on curve', icon: 'LocateFixed', group: 'Construct point', kind: 'Along a curve', class: 'Geometry.Points.PointOnCurve', tip: 'The point a fraction of the way along any curve (0 its start, 1 its end), with the curve direction there.' },
       { label: 'Point on face', icon: 'LocateFixed', group: 'Construct point', kind: 'On a face', class: 'Geometry.Points.PointOnFace', tip: 'A point lying on a face you click, slid across it by u and v (0 to 1), with the face normal there.' },
-      // TG-044 (tool guide re-check 2026-12-09): the one Two point line on this tab; Lines > Line was the same class again, so its key and tip came here
-      { label: 'Axis', group: 'Axis', kind: 'Through two points', icon: 'Slash', class: 'Geometry.Curves.TwoPointLine', key: 'l', idle: true, tip: 'Click the start point, then the end point (corners or points you made). You get a straight line between them: an axis for Revolve, patterns and Rotate, a path or a beam line.' },
       { label: 'Point', group: 'Construct point', kind: 'At x, y, z', icon: 'MapPin', class: 'Geometry.Points.PointXYZ', tip: 'Click a corner, edge or face in the 3D view (a click near a corner takes the corner), or type x, y and z. You get a fixed point there, to place or aim other features at.' },
       // Audit PF-038: a named datum frame Measure, Mass properties and Export read their numbers in
       { label: 'Coordinate system', icon: 'Move3d', class: 'Geometry.Operations.CoordinateSystem', tip: 'Click the part, then a point for the origin (a point on a face takes the face normal as Z) and set the X axis. Measure, Mass properties and Export can give their numbers in it.', use: 'Use it when numbers must be read from a datum other than the world origin: centre of mass about a mounting point, distances along the axes of the part, or a STEP file with its origin at the base of the part.' },
-      { label: '3D arc', icon: 'Spline', group: 'Construct curve', kind: 'Arc through three points', class: 'Geometry.Curves.Arc3D', tip: 'The exact arc through three points in space: a path for Sweep and Plane along path.' },
-      { label: 'Surface intersection', icon: 'Merge', group: 'Construct curve', kind: 'Two faces', class: 'Geometry.Curves.SurfaceIntersection', tip: 'Click a face of one solid, then a face of another (or of the same one); the clicks pick the solids. You get the exact line where they meet, or where their surfaces would meet if they ran on.' },
-      { label: 'Project to surface', icon: 'Scan', class: 'Geometry.Curves.NormalProjectCurve', tip: 'Click the sketch curve, then the face to project onto (it names the solid too). The curve is wrapped onto the face along its normals.' },
-      { label: 'Project profile', icon: 'Scan', class: 'Geometry.Curves.NormalProjectProfile', tip: 'Click the closed sketch, then the curved face to project onto (it names the solid too). For embossing on curved parts.' },
-      { label: 'Sketch on surface', icon: 'Scan', class: 'Geometry.Curves.ProjectProfileToSurface', tip: 'A sketch laid on a surface: a closed profile projected onto it, along its normals or straight along a direction (an outline drawn in plan, laid on a skin).' },
-      { label: 'Iso curve', icon: 'Grid2x2', class: 'Geometry.Curves.IsoCurve', tip: 'Click a point on a face, choose which of its two grid directions the line runs in. You get the curve across the face through that point: a guide curve, or a look at how the surface is laid out.' },
-      { label: 'Divide curve', icon: 'Waypoints', class: 'Geometry.Curves.DivideCurve', tip: 'Click a curve or edge, type how many equal pieces to divide it into. You get the points between the pieces, both ends included (4 pieces give 5 points).' },
-      { label: 'Curve along edges', icon: 'Link', class: 'Geometry.Curves.EdgeChainCurve', tip: 'Edges of a body you click, joined end to end into one curve: a sweep path, a loft guide or a patch boundary.' },
-      { label: 'Outline', icon: 'SquareDashed', class: 'Geometry.Curves.OutlineProjection', tip: 'Click the solid, then the plane to look square onto. You get its visible edges and silhouette drawn on that plane, to trace or dimension against.' },
-      { label: 'Spun profile', icon: 'RotateCw', class: 'Geometry.Curves.SpunProfile', tip: 'The outline a part sweeps when turned about an axis (approximate). Click its round face or an edge for the axis.' },
-      { label: 'Fit section', icon: 'Spline', class: 'Geometry.Curves.FitSectionCurve', tip: 'Click a scanned or triangulated body, then choose the plane to cut it with; you get a smooth curve fitted to that section, to sketch or loft from (reverse engineering).' },
-      { label: 'Mesh section', icon: 'FileInput', class: 'Geometry.Curves.FitMeshFileSection', tip: 'Browse for an STL file in the model library, then choose the plane to cut it with; you get a smooth curve fitted to that section of the scan (reverse engineering).' },
-      // sketch-made profiles the Model tab uses directly (P3)
-      { label: 'Text', icon: 'FileText', class: 'Geometry.Sketches.TextProfile', tip: 'Click the plane to write on, type the words and the letter height. You get the letters as a closed profile on it: Extrude, Emboss or Engrave them next.' },
-      { label: 'Reference sketch', icon: 'Layers2', class: 'Geometry.Sketches.ReferenceSketch', tip: 'A sketch that projects, intersects, includes or spins the edges of solids onto its plane, linked to them.' },
-      { label: '2D fillet', icon: 'CornerUpRight', class: 'Geometry.Sketches.FilletProfile2D', tip: 'Round corners of a closed profile with the exact 2D fillet.' },
-      { label: '2D chamfer', icon: 'CornerDownRight', class: 'Geometry.Sketches.ChamferProfile2D', tip: 'Click a closed sketch or profile, type the distance. You get the same outline with every sharp corner cut back that far along both edges.' },
-    ] },
-    { label: 'Points', stacked: true, commands: [
-      { label: 'Offset point', icon: 'Dot', class: 'Geometry.Points.PointOffset', tip: 'Click the point to start from, then type how far to move along X, Y and Z. You get a new point that far away, which follows the first one.' },
       { label: 'Grid', icon: 'Grid3x3', class: 'Geometry.Points.RectangularGrid', tip: 'Type how many rows and columns of points (they count points, not gaps) and the spacing in X and Y. You get a grid of points from the origin; Then makes holes, tapped holes or fasteners at them.' },
+      { label: 'Offset point', icon: 'Dot', class: 'Geometry.Points.PointOffset', tip: 'Click the point to start from, then type how far to move along X, Y and Z. You get a new point that far away, which follows the first one.' },
     ] },
-    // Audit SK-033 (2026-12-08): 3D curves, not sketch tools: hidden while a sketch is open (Spiral stayed enabled in a sketch)
-    { label: 'Lines', stacked: true, commands: [
+    { label: 'Curves', commands: [
+      // Audit SK-033 (2026-12-08): 3D curves, not sketch tools: hidden while a sketch is open (Spiral stayed enabled in a sketch)
       { label: 'Polyline', icon: 'Waypoints', class: 'Geometry.Curves.Polyline', idle: true, tip: 'Click points one after another in the 3D view, in order. You get an open chain of straight lines through them: a sweep path or a route.' },
       { label: 'Spline', icon: 'Spline', class: 'Geometry.Curves.SplineCurve', idle: true, tip: 'Click the points the curve passes through, in order; turn on Closed for a loop. You get a smooth curve through them, for sweeps, lofts and guides.' },
+      { label: '3D arc', icon: 'Spline', group: 'Construct curve', kind: 'Arc through three points', class: 'Geometry.Curves.Arc3D', tip: 'The exact arc through three points in space: a path for Sweep and Plane along path.' },
+      { label: 'Surface intersection', icon: 'Merge', group: 'Construct curve', kind: 'Two faces', class: 'Geometry.Curves.SurfaceIntersection', tip: 'Click a face of one solid, then a face of another (or of the same one); the clicks pick the solids. You get the exact line where they meet, or where their surfaces would meet if they ran on.' },
       { label: 'Spiral', icon: 'Waves', class: 'Geometry.Curves.Spiral', idle: true, tip: 'A curve winding from a start radius to an end radius over a number of turns, flat or rising: a path for a clock spring, a scroll or a spiral groove.' },
+      { label: 'Curve along edges', icon: 'Link', class: 'Geometry.Curves.EdgeChainCurve', tip: 'Edges of a body you click, joined end to end into one curve: a sweep path, a loft guide or a patch boundary.' },
+      { label: 'Iso curve', icon: 'Grid2x2', class: 'Geometry.Curves.IsoCurve', tip: 'Click a point on a face, choose which of its two grid directions the line runs in. You get the curve across the face through that point: a guide curve, or a look at how the surface is laid out.' },
+      { label: 'Project to surface', icon: 'Scan', class: 'Geometry.Curves.NormalProjectCurve', tip: 'Click the sketch curve, then the face to project onto (it names the solid too). The curve is wrapped onto the face along its normals.' },
+      { label: 'Outline', icon: 'SquareDashed', class: 'Geometry.Curves.OutlineProjection', tip: 'Click the solid, then the plane to look square onto. You get its visible edges and silhouette drawn on that plane, to trace or dimension against.' },
+      { label: 'Divide curve', icon: 'Waypoints', class: 'Geometry.Curves.DivideCurve', tip: 'Click a curve or edge, type how many equal pieces to divide it into. You get the points between the pieces, both ends included (4 pieces give 5 points).' },
+      { label: 'Sketch on surface', icon: 'Scan', class: 'Geometry.Curves.ProjectProfileToSurface', tip: 'A sketch laid on a surface: a closed profile projected onto it, along its normals or straight along a direction (an outline drawn in plan, laid on a skin).' },
+      // sketch-made profiles the Model tab uses directly (P3)
+      { label: 'Text', icon: 'FileText', class: 'Geometry.Sketches.TextProfile', tip: 'Click the plane to write on, type the words and the letter height. You get the letters as a closed profile on it: Extrude, Emboss or Engrave them next.' },
     ] },
-    { label: 'Profiles', stacked: true, commands: [
+    { label: 'Profiles', commands: [
       { label: 'Rectangle', icon: 'Square', class: 'Geometry.Profiles.RectangleProfile2', tip: 'Click an origin plane (XY, XZ or YZ) for its plane, then where its middle goes, and type the two side lengths. You get a closed rectangle to extrude; Sketch > Rectangle draws one with two clicks on any face.' },
       { label: 'Rounded rectangle', icon: 'BoxSelect', class: 'Geometry.Profiles.RoundedRectangleProfile', tip: 'Choose the plane it lies in (XY, XZ or YZ), click where its centre goes (or type it), then the width, height and corner radius. You get a closed rounded rectangle to extrude or loft.' },
       { label: 'Circle', icon: 'Circle', class: 'Geometry.Profiles.CircleProfile', tip: 'Click the plane or flat face, then the centre point, then type the radius. You get a closed circle to extrude, revolve or loft; Sketch > Circle draws one in a sketch.' },
       { label: 'Polygon', icon: 'Hexagon', class: 'Geometry.Profiles.ClosedPolygonProfile', tip: 'Click the corners in order, all in one plane; the last one joins back to the first. You get a closed straight-sided outline to extrude.' },
+      { label: 'Project profile', icon: 'Scan', class: 'Geometry.Curves.NormalProjectProfile', tip: 'Click the closed sketch, then the curved face to project onto (it names the solid too). For embossing on curved parts.' },
+      { label: 'Spun profile', icon: 'RotateCw', class: 'Geometry.Curves.SpunProfile', tip: 'The outline a part sweeps when turned about an axis (approximate). Click its round face or an edge for the axis.' },
+      { label: 'Fit section', icon: 'Spline', class: 'Geometry.Curves.FitSectionCurve', tip: 'Click a scanned or triangulated body, then choose the plane to cut it with; you get a smooth curve fitted to that section, to sketch or loft from (reverse engineering).' },
+      { label: 'Mesh section', icon: 'FileInput', class: 'Geometry.Curves.FitMeshFileSection', tip: 'Browse for an STL file in the model library, then choose the plane to cut it with; you get a smooth curve fitted to that section of the scan (reverse engineering).' },
+      { label: 'Reference sketch', icon: 'Layers2', class: 'Geometry.Sketches.ReferenceSketch', tip: 'A sketch that projects, intersects, includes or spins the edges of solids onto its plane, linked to them.' },
+      { label: '2D fillet', icon: 'CornerUpRight', class: 'Geometry.Sketches.FilletProfile2D', tip: 'Round corners of a closed profile with the exact 2D fillet.' },
+      { label: '2D chamfer', icon: 'CornerDownRight', class: 'Geometry.Sketches.ChamferProfile2D', tip: 'Click a closed sketch or profile, type the distance. You get the same outline with every sharp corner cut back that far along both edges.' },
     ] },
   ] },
   { id: 'surface', label: 'Surface', panels: [
-    { label: 'Create', commands: [
+    { label: 'Make', columns: 6, commands: [
       { label: 'Loft', group: 'Loft', kind: 'Straight between sections', icon: 'Mountain', class: 'Geometry.Surfaces.LoftSurface', tip: 'Click the section circles in order, two or more. You get an open surface through them, straight between sections; Smooth loft takes away the kinks.' },
       { label: 'Smooth loft', group: 'Loft', kind: 'Smooth through sections', icon: 'Waves', class: 'Geometry.Surfaces.SmoothLoftSurface', tip: 'Click the section circles in order, two or more. You get a smooth open surface through them with no kinks between sections: a nose or a tail cone.' },
       { label: 'Multi-section', group: 'Loft', kind: 'Sections and guide curves', icon: 'Layers3', class: 'Geometry.Surfaces.MultiSectionSurface', tip: 'Click the first section, then the last section, then the two guide curves that run between them. You get a surface from one section to the other that follows the guides.' },
-      { label: 'Fill surface', icon: 'PaintBucket', class: 'Geometry.Surfaces.FillSurface', tip: 'Click the curves round the opening, one closed loop: a closed sketch (or Sketch it now), or edges as curves. You get a smooth surface across it.' },
       { label: 'Extrude surface', icon: 'MoveHorizontal', class: 'Geometry.Surfaces.ExtrudeSurface', tip: 'Click a sketch curve (or Sketch it now), choose the direction and type the length. You get a surface swept along it: a wing skin, a duct wall. Thicken it next.' },
       { label: 'Revolve surface', icon: 'RotateCw', class: 'Geometry.Surfaces.RevolveSurface', tip: 'A surface made by turning an open curve about an axis: a nozzle wall, a dome skin. Click a round face or an edge for the axis.' },
       { label: 'Sweep surface', icon: 'Waypoints', class: 'Geometry.Surfaces.SweepSurface', tip: 'A surface made by sweeping an open curve along a path: a gutter, a duct wall, a trim strip.' },
       { label: 'Boundary surface', icon: 'BoxSelect', class: 'Geometry.Surfaces.BoundarySurface', tip: 'Click the curves round the opening, end to end, then choose how it meets the surfaces next to it: touching, tangent (G1, no crease) or smooth (G2); you get a patch that closes the opening.' },
+      { label: 'Fill surface', icon: 'PaintBucket', class: 'Geometry.Surfaces.FillSurface', tip: 'Click the curves round the opening, one closed loop: a closed sketch (or Sketch it now), or edges as curves. You get a smooth surface across it.' },
+      { label: 'Planar face', icon: 'Square', class: 'Geometry.Surfaces.PlanarFace', tip: 'Click a closed sketch or profile that lies flat. You get a flat surface filling the outline, to sew, thicken or trim.' },
       { label: 'Ruled surface', icon: 'Slash', class: 'Geometry.Surfaces.RuledSurface', tip: 'Straight lines from one curve to another: a developable panel, a strake.' },
       { label: 'Blend surface', icon: 'Merge', class: 'Geometry.Surfaces.BlendSurface', tip: 'Click the first surface near the edge the bridge starts from, then the second near the edge it ends on (the clicks pick the surfaces). You get a bridge across the gap, tangent to both.' },
-      { label: 'Thicken', icon: 'Layers', class: 'Geometry.Surfaces.ThickenSurface', tip: 'A solid from a surface: it is thickened along its normal, against it, or half each way.' },
       { label: 'Section', group: 'Section', kind: 'A surface', icon: 'Scissors', class: 'Geometry.Surfaces.SectionSolid', tip: 'The cross-section a plane cuts out of a solid, as a surface.' },
       { label: 'Section curve', group: 'Section', kind: 'A curve, with its length', icon: 'Scissors', class: 'Geometry.Curves.SectionCurve', tip: 'The exact line a plane cuts on a solid, with its length (a cut length or perimeter) and how many loops.' },
       { label: 'Intersection curve', icon: 'Spline', class: 'Geometry.Curves.IntersectionCurve', tip: 'The exact line where two solids meet or cross, with its length.' },
-      { label: 'Planar face', icon: 'Square', class: 'Geometry.Surfaces.PlanarFace', tip: 'Click a closed sketch or profile that lies flat. You get a flat surface filling the outline, to sew, thicken or trim.' },
       { label: 'Bilinear patch', group: 'Patch', kind: 'Four corners', icon: 'Diamond', class: 'Geometry.Surfaces.BilinearPatch', tip: 'Click four corners: a corner, the one beside it, the one on its other side, then the far corner. You get a surface with straight edges between them, twisted if they are not in one plane.' },
       { label: 'Rectangular patch', group: 'Patch', kind: 'Width and depth', icon: 'Grid2x2', class: 'Geometry.Surfaces.RectangularPatch', tip: 'Type the width and depth, and the rises that tilt it or a twist that lifts its far corner. You get a rectangular surface from the origin, for quick panels and tests.' },
       { label: 'Saddle', group: 'Patch', kind: 'Saddle', icon: 'Waves', class: 'Geometry.Surfaces.SaddleSurface', tip: 'Type the width and depth, the height, and how far two opposite corners rise above the other two. You get a saddle-shaped surface, for trying out surface tools.' },
+      { label: 'Fit curve', section: 'Convert', icon: 'Spline', class: 'Geometry.Curves.FitCurve', tip: 'Click the measured points in order (corners snap), or choose a list of points. You get a smooth curve within the tolerance of them.' },
+      { label: 'Faired curve', section: 'Convert', icon: 'Waves', class: 'Geometry.Curves.FairedCurve', tip: 'Click the start and end points, choose the plane they lie in, set the angle the line leaves each end at (same angles: an arch; opposite: an S). You get a smooth fair curve: hull and fuselage lines.' },
+      { label: 'Join curves', section: 'Convert', icon: 'Link', class: 'Geometry.Curves.JoinCurves', tip: 'Curves that meet end to end joined into one B-spline.' },
     ] },
-    { label: 'Edit', stacked: true, commands: [
+    { label: 'Change', commands: [
       { label: 'Trim', group: 'Trim', kind: 'Trim', icon: 'Scissors', class: 'Geometry.Surfaces.TrimSurface', tip: 'Cut a surface where another surface crosses it and keep the side of a point.' },
       { label: 'Untrim', group: 'Trim', kind: 'Untrim', icon: 'Maximize', class: 'Geometry.Surfaces.UntrimSurface', tip: 'The whole surface a trimmed surface lies on: holes and trimmed corners removed.' },
       { label: 'Extend', icon: 'Expand', class: 'Geometry.Surfaces.ExtendSurface', tip: 'Grow a surface past its edge nearest a point (or every edge) by a length, smoothly.' },
       { label: 'Offset surface', icon: 'Layers2', class: 'Geometry.Surfaces.OffsetSurface', tip: 'The surface moved along its normal by a distance.' },
+      { label: 'Surface fillet', group: 'Surface fillet', kind: 'Between two faces', icon: 'CornerUpRight', class: 'Geometry.Surfaces.SurfaceFillet', tip: 'Click a point on each of the two faces, on the side where the round should go, then set the radius and what is trimmed. You get a rounded corner between two separate surfaces or bodies.' },
+      { label: 'Fillet solids', group: 'Surface fillet', kind: 'Between two solids', icon: 'CornerUpRight', class: 'Geometry.Surfaces.SurfaceFilletSolids', tip: 'Click the face of the first solid, then the face of the second where they cross (the clicks pick the solids), type the radius. You get the corner rounded: the two joined with the fillet, or the fillet added to the first.' },
+      { label: 'Thicken', icon: 'Layers', class: 'Geometry.Surfaces.ThickenSurface', tip: 'A solid from a surface: it is thickened along its normal, against it, or half each way.' },
+      { label: 'Plies', icon: 'Layers3', class: 'Geometry.Operations.PlyStack', tip: 'Click a surface and list the plies: name, material, thickness, angle. You get the laminate as one solid with its mass.', use: 'Keep the lay-up of a composite part.' },   // TR-144
+      { label: 'Drape ply', icon: 'Grid3x3', class: 'Geometry.Operations.PlyDrape', tip: 'Click one curved or flat surface and set the angle of the ply. You get the net of the cloth, red where it shears too much, and the flat ply to cut.', use: 'See whether a ply can be laid on a curved face, and get its flat pattern.' },
       { label: 'Stitch', group: 'Stitch', kind: 'Into a solid', icon: 'Combine', class: 'Geometry.Surfaces.StitchSurfaces', tip: 'Click every surface round a volume (top, bottom and sides); you get one closed solid, and a gap is refused. To join surfaces into an open skin instead, use Sew.' },
       { label: 'Sew', group: 'Stitch', kind: 'Into one surface', icon: 'Link', class: 'Geometry.Surfaces.SewSurfaces', tip: 'Click surfaces that share edges; you get them joined into one surface that may stay open, as the panels of a skin. To close surfaces round a volume into a solid, use Stitch.' },
       { label: 'Unstitch', icon: 'Boxes', class: 'Geometry.Surfaces.Unstitch', tip: 'Take a solid apart into its faces, each its own surface.' },
@@ -416,47 +448,64 @@ export const COMMAND_TABS = [
       { label: 'Fair', icon: 'Waves', class: 'Geometry.Surfaces.FairSurface', tip: 'Smooth a surface: rebuilt as a thin plate on its boundary through a few of its own points.' },
       { label: 'Filler', icon: 'PaintBucket', class: 'Geometry.Surfaces.SurfaceFiller', tip: 'Click the surface, then the edge of the hole. You get a patch across the hole, tangent to the surface round it; sew it on next.' },
       { label: 'Match', icon: 'Link2', class: 'Geometry.Surfaces.MatchSurface', tip: 'Click the surface to change, then the surface to match it to; click near the edge that moves, choose tangent or curvature. You get the first surface pulled onto the edge of the second, with no gap or kink.' },
-      { label: 'Surface fillet', group: 'Surface fillet', kind: 'Between two faces', icon: 'CornerUpRight', class: 'Geometry.Surfaces.SurfaceFillet', tip: 'Click a point on each of the two faces, on the side where the round should go, then set the radius and what is trimmed. You get a rounded corner between two separate surfaces or bodies.' },
-      { label: 'Fillet solids', group: 'Surface fillet', kind: 'Between two solids', icon: 'CornerUpRight', class: 'Geometry.Surfaces.SurfaceFilletSolids', tip: 'Click the face of the first solid, then the face of the second where they cross (the clicks pick the solids), type the radius. You get the corner rounded: the two joined with the fillet, or the fillet added to the first.' },
+      { label: 'To B-spline', section: 'Convert', icon: 'Spline', class: 'Geometry.Surfaces.ConvertToNurbs', tip: 'Every face of a surface as a B-spline (NURBS) surface; the shape does not change.' },
+      { label: 'Convert mesh', section: 'Convert', icon: 'Cuboid', class: 'Geometry.Surfaces.ConvertMesh', tip: 'A watertight mesh from Insert mesh as a solid; triangles in one plane merged into one face.' },
+      { label: 'Surface from points', section: 'Convert', icon: 'Scan', class: 'Geometry.Surfaces.PointCloudSurface', tip: 'Click the measured points or choose a list of them; From a points file reads a scan file instead. You get a smooth surface through them.' },
     ] },
-    { label: 'Convert', stacked: true, commands: [
-      { label: 'To B-spline', icon: 'Spline', class: 'Geometry.Surfaces.ConvertToNurbs', tip: 'Every face of a surface as a B-spline (NURBS) surface; the shape does not change.' },
-      { label: 'Convert mesh', icon: 'Cuboid', class: 'Geometry.Surfaces.ConvertMesh', tip: 'A watertight mesh from Insert mesh as a solid; triangles in one plane merged into one face.' },
-      { label: 'Surface from points', icon: 'Scan', class: 'Geometry.Surfaces.PointCloudSurface', tip: 'Click the measured points or choose a list of them; From a points file reads a scan file instead. You get a smooth surface through them.' },
-      { label: 'Fit curve', icon: 'Spline', class: 'Geometry.Curves.FitCurve', tip: 'Click the measured points in order (corners snap), or choose a list of points. You get a smooth curve within the tolerance of them.' },
-      { label: 'Faired curve', icon: 'Waves', class: 'Geometry.Curves.FairedCurve', tip: 'Click the start and end points, choose the plane they lie in, set the angle the line leaves each end at (same angles: an arch; opposite: an S). You get a smooth fair curve: hull and fuselage lines.' },
-      { label: 'Join curves', icon: 'Link', class: 'Geometry.Curves.JoinCurves', tip: 'Curves that meet end to end joined into one B-spline.' },
-    ] },
-    { label: 'Sample', stacked: true, commands: [
+    { label: 'Reference', commands: [
       { label: 'Sample grid', icon: 'Grid3x3', class: 'Geometry.Surfaces.SampleGrid', tip: 'Click a surface, set how many rows and columns of samples (edges included). You get a grid of points on the surface with the direction square to it at each one.' },
       { label: 'Cell centres', icon: 'Crosshair', class: 'Geometry.Surfaces.SampleCellCenters', tip: 'Click a surface, set how many divisions each way. You get one point at the middle of each patch of that grid, with the direction square to the surface there.' },
       { label: 'Point and normal', icon: 'Move3d', class: 'Geometry.Surfaces.SurfacePointNormal', tip: 'Click a surface, type u and v (0 to 1 across each way; 0.5 and 0.5 is the middle). You get the point there and the direction square to the surface.' },
       // TG-087 (2026-12-09): Offset triangles is construction data (point pairs and grid places from a sample grid): All modules and this panel's more menu only
     ] },
+    { label: 'Check', shared: { inspect: ['Continuity', 'Zebra', 'Curvature map'] }, commands: [
+    ] },
   ] },
   // Assemble: joints put a part's frame on a parent's and leave it the motion of its type; couplings and motion links move one joint by another's value. Positions,
   // reach, studies, traces and contact sets work on the model's joint parameters (mtstudio/motion/assembly_study.py), so the MT file stays the one record.
   { id: 'assemble', label: 'Assemble', panels: [
-    { label: 'Components', commands: [
-      { label: 'New component', icon: 'Component', class: 'Geometry.Assembly.Component', tip: 'Name a set of parts as one component, listed in the bill of materials: pick the parts. They stay where they are drawn (its origin is the world origin unless you move it under More).' },
-      { label: 'From bodies', icon: 'Boxes', class: 'Geometry.Assembly.ComponentsFromBodies', tip: 'Every separate body of one part becomes a component of its own, named Component 1, 2 and so on.' },
+    { label: 'Make', columns: 6, commands: [
       { label: 'Insert design', icon: 'Library', action: 'app:library-open', tip: 'Open the Model Library: the + beside a design or a library part inserts it into the open model as a component you can mate and move. Its parameters stay editable.', use: 'Insert a design or library part from the Model Library into your open model as a component you can mate and move.' },
-      { label: 'Standard parts', icon: 'CircleDot', class: 'Geometry.Hardware.StandardPart', tip: 'ISO pins and bearings, GOST hex bolts and nuts, by size: click where it goes, then pick the family and size.' },
+      { label: 'New component', icon: 'Component', class: 'Geometry.Assembly.Component', tip: 'Name a set of parts as one component, listed in the bill of materials: pick the parts. They stay where they are drawn (its origin is the world origin unless you move it under More).' },
+      { label: 'Standard parts', icon: 'CircleDot', class: 'Geometry.Hardware.StandardPart', tip: 'Pins, bearings, retaining rings, keys, seals, bushes, screws, nuts and washers by standard and size: click where it goes, then pick the family and size.' },
       { label: 'Fastener', group: 'Fastener', kind: 'Screw, washers and nut', icon: 'Layers3', class: 'Geometry.Hardware.IsoFastenerStack', tip: 'A screw or bolt with washers and a nut through a grip, listed in the bill of materials. Click the hole rim it goes in.' },
-      { label: 'Component pattern', icon: 'LayoutGrid', action: 'module:patternComponent', tip: 'Select a component in the Browser, then type how many in all and the step between them (or the turn, round an axis); add edge to click the axis or the way. Each copy is the same part with its own placement.', use: 'Select a component in the Browser to make a row of copies of it.' },   // Audit AS-015 (2026-12-08)
-      { label: 'Rigid / flexible', icon: 'Component', action: 'module:flexible', tip: 'Select an inserted sub-assembly in the Browser. Flexible: its joints get parameters here, so Positions, Drive and Drag move them. Click again to make it rigid: it builds at its own values.', use: 'Select an inserted sub-assembly in the Browser to move its joints from this assembly, or to make it one rigid piece again.' },   // Audit AS-014 (2026-12-08)
-      { label: 'Mirror component', icon: 'FlipHorizontal2', action: 'module:mirrorComponent', tip: 'Select a component in the Browser, then the origin plane to mirror it across. The image is the opposite hand, built from the part, so it follows every change to it.', use: 'Select a component in the Browser to add its mirror image.' },   // Audit AS-015 round 3 (2026-12-09)
-      { label: 'Replace component', icon: 'Repeat', action: 'module:replaceClass', tip: 'Select a component in the Browser, then type the class of the part that takes its place. It keeps its name, so the mates and joints that read it read the new part.', use: 'Select a component in the Browser to put another part in its place, keeping its mates.' },   // Audit AS-016 (2026-12-08)
-      { label: 'Change part size', icon: 'Scaling', action: 'module:edit', tip: 'Select a standard part or fastener in the Browser, then change its size or length here.', use: 'Select a standard part or fastener in the Browser to change its size or length.' },
+      { label: 'Screws in holes', group: 'Fastener', kind: 'Screws in holes, sized by them', icon: 'Layers3', class: 'Geometry.Hardware.FastenersInHoles', tip: 'Click a hole, then the parts it goes through. You get the screw, washers and nut that fit, long enough for the stack, in every hole like it.' },
       { label: 'ISO screw', group: 'Fastener', kind: 'Screw', icon: 'Pin', class: 'Geometry.Hardware.IsoScrew', tip: 'An ISO screw: click the rim of the hole it goes in, then the size and length.' },
       { label: 'Bolt', group: 'Fastener', kind: 'Bolt', icon: 'Pin', class: 'Geometry.Hardware.IsoHexBolt', tip: 'An ISO hex bolt: click the rim of the hole it goes in, then the size and length.' },
       { label: 'Nut', group: 'Fastener', kind: 'Nut', icon: 'Hexagon', class: 'Geometry.Hardware.IsoNut', tip: 'An ISO nut: click the rim it sits on, then the size.' },
       { label: 'Washer', group: 'Fastener', kind: 'Washer', icon: 'Circle', class: 'Geometry.Hardware.IsoWasher', tip: 'An ISO washer: click the rim of the hole it sits on, then the size.' },
+      { label: 'Key', group: 'Machine part', kind: 'Parallel key with its slots', icon: 'Link', class: 'Geometry.Hardware.KeyJoint', tip: 'Click the shaft on the side of the key, then the hub. You get the key and the slots in both parts, sized by the shaft (DIN 6885).' },
+      { label: 'Retaining ring', group: 'Machine part', kind: 'Retaining ring in its groove', icon: 'CircleDot', class: 'Geometry.Hardware.RingGroove', tip: 'Click a shaft or a bore. You get the groove and the ring for that diameter (DIN 471, DIN 472).' },
+      { label: 'O-ring', group: 'Machine part', kind: 'O-ring in its groove', icon: 'Circle', class: 'Geometry.Hardware.ORingGroove', tip: 'Click a shaft, a bore or a flat face, then the ring size. The groove follows from the squeeze and the fill.' },
+      { label: 'Spur gear', group: 'Machine part', kind: 'Spur gear', icon: 'Cog', class: 'Geometry.Hardware.SpurGear', tip: 'A gear with involute teeth by module and number of teeth. Click a shaft end for its axis.' },
+      { label: 'Gear pair', group: 'Machine part', kind: 'Two gears that mesh', icon: 'Cog', class: 'Geometry.Hardware.GearPair', tip: 'Two spur gears at the right centre distance. Turn the first and the second follows.' },
+      { label: 'Rack', group: 'Machine part', kind: 'Rack for a spur gear', icon: 'Cog', class: 'Geometry.Hardware.GearRack', tip: 'A straight rack that a spur gear of the same module runs on.' },
+      { label: 'Bevel gears', group: 'Machine part', kind: 'Two bevel gears that mesh', icon: 'Cog', class: 'Geometry.Hardware.BevelGearPair', tip: 'Two gears for shafts that cross, 90 degrees or another angle. Turn the first and the second follows.' },
+      { label: 'Worm gear', group: 'Machine part', kind: 'Worm and wheel', icon: 'Cog', class: 'Geometry.Hardware.WormGearPair', tip: 'A worm and the wheel it turns, at the right centre distance. One start and 30 teeth turn 30 to 1.' },
+      { label: 'Compression spring', group: 'Machine part', kind: 'Compression spring', icon: 'Waves', class: 'Geometry.Hardware.CompressionSpring', tip: 'Click the two faces it stands between, then its wire, diameter, turns and free length. You get its rate and load.' },
+      { label: 'Extension spring', group: 'Machine part', kind: 'Extension spring with hooks', icon: 'Waves', class: 'Geometry.Hardware.ExtensionSpring', tip: 'A spring with a hook at each end, by wire, diameter and turns. You get its rate and load.' },
+      { label: 'Torsion spring', group: 'Machine part', kind: 'Torsion spring with two legs', icon: 'Waves', class: 'Geometry.Hardware.TorsionSpring', tip: 'A spring with two straight legs. Wind it up by an angle and you get its moment.' },
+      { label: 'Disc spring', group: 'Machine part', kind: 'Disc springs (DIN 2093)', icon: 'Waves', class: 'Geometry.Hardware.DiscSpring', tip: 'A stack of disc springs by size. Press it and you get its force and height.' },
+      { label: 'Pulley', group: 'Machine part', kind: 'Pulley for a belt', icon: 'CircleDot', class: 'Geometry.Hardware.Pulley', tip: 'A pulley for a V belt, a toothed belt or a flat belt. Click a shaft end for its axis.' },
+      { label: 'Sprocket', group: 'Machine part', kind: 'Sprocket for a roller chain', icon: 'Cog', class: 'Geometry.Hardware.ChainSprocket', tip: 'A sprocket by chain number and teeth (ISO 606). Click a shaft end for its axis.' },
+      { label: 'Belt or chain', group: 'Machine part', kind: 'Belt or chain round wheels', icon: 'RefreshCw', class: 'Geometry.Hardware.BeltDrive', tip: 'Click the round outside of each wheel. You get the belt, its length and the shaft distance for a standard one.' },
+      { label: 'Disc cam', group: 'Machine part', kind: 'Cam from a lift table', icon: 'Egg', class: 'Geometry.Hardware.DiscCam', tip: 'Give angles and lifts, and the outline follows for a roller, a point or a flat follower.' },
+      { label: 'Stepped shaft', group: 'Machine part', kind: 'Shaft from a list of steps', icon: 'Pin', class: 'Geometry.Hardware.SteppedShaft', tip: 'Give the diameter and length of each step. With a moment and a torque you get the stress.' },
+      { label: 'Spline', group: 'Machine part', kind: 'Splines on a shaft and its hub', icon: 'Link', class: 'Geometry.Hardware.SplineJoint', tip: 'Click the shaft, then the hub on it. Both get the splines for that diameter (ISO 14).' },
+      { label: 'Hole through parts', group: 'Cut in assembly', kind: 'One hole through several parts', icon: 'CircleDot', class: 'Geometry.Hardware.HoleThroughParts', tip: 'Click where the drill goes in, then the parts. Each gets its own hole: clearance, counterbore or tapped. The part files stay as they are.' },
+      { label: 'Assembly cut', group: 'Cut in assembly', kind: 'A cut across several parts', icon: 'Scissors', class: 'Geometry.Assembly.AssemblyCut', tip: 'Cut a sketch through the parts you pick, where they stand in the assembly. The part files stay as they are.' },
+      { label: 'From bodies', icon: 'Boxes', class: 'Geometry.Assembly.ComponentsFromBodies', tip: 'Every separate body of one part becomes a component of its own, named Component 1, 2 and so on.' },
+      { label: 'Place parts', icon: 'MousePointer2', action: 'app:parts:place', tip: 'Tick the parts, then click where each one goes: a pin goes in the hole, a block sits on the face, and the mate is written. Esc stops.' },
+      { label: 'New part here', icon: 'FilePlus', action: 'app:parts:new', tip: 'Name a part, then click the face it starts on. It gets a file of its own with a first sketch on that face, mated there.' },
+      { label: 'Replace component', icon: 'Repeat', action: 'module:replaceClass', tip: 'Select a component in the Browser, then choose the part that takes its place. Its mates stay; for a mate that lost its face you click the new one.', use: 'Select a component in the Browser to put another part in its place, keeping its mates.' },   // Audit AS-016 (2026-12-08)
+      { label: 'Change part size', icon: 'Scaling', action: 'module:edit', tip: 'Select a standard part or fastener in the Browser, then change its size or length here.', use: 'Select a standard part or fastener in the Browser to change its size or length.' },
+      { label: 'Find mates', icon: 'ScanSearch', action: 'app:parts:mates', tip: 'Finds the mates that hold the parts where they stand, from shared axes and touching faces. You tick the ones to keep. No part moves.' },
+      { label: 'Part links', icon: 'Link2', action: 'app:parts:links', tip: 'Every size or point of a part that reads another part: freeze it at its value now, let it follow again, or break it.' },
     ] },
-    // Audit AS-001 (2026-12-08): the mates and joints were twelve buttons side by side (Mate, Mate many, Face mate, Constrain, Mate set and seven joints).
-    // They are one Mate split button now: its caret lists every kind, and the panel's Kind row switches between them keeping the picks.
-    // Two picked faces or edges on two parts also offer the likely mates straight away (Quick mates, quickMates.js in the 3D view's pick bar).
-    { label: 'Joints', commands: [
+    { label: 'Change', commands: [
+      // Audit AS-001 (2026-12-08): the mates and joints were twelve buttons side by side (Mate, Mate many, Face mate, Constrain, Mate set and seven joints).
+      // They are one Mate split button now: its caret lists every kind, and the panel's Kind row switches between them keeping the picks.
+      // Two picked faces or edges on two parts also offer the likely mates straight away (Quick mates, quickMates.js in the 3D view's pick bar).
       { label: 'Mate', icon: 'Link', group: 'Mate', tab: 'Standard', kind: 'Mate: face, hole or edge', class: 'Geometry.Assembly.MateSolid', key: 'j', tip: 'Click a face, hole or edge on the part, then the one it goes onto on the other part: flat faces go against each other, holes and pins line up on one axis. It can still turn and slide on that axis; the joints below limit that.' },
       { label: 'Mate many', icon: 'Link2', group: 'Mate', tab: 'Standard', kind: 'Mate many: a group of parts', class: 'Geometry.Assembly.MateSolids', tip: 'Mate a group of parts as one: pick them, click a face or hole on one of them, then the one it goes onto. The group moves together.' },
       { label: 'Rigid', icon: 'Anchor', group: 'Mate', tab: 'Standard', kind: 'Rigid: fixed', class: 'Geometry.Joints.RigidJoint', tip: 'Fix a part onto another: click a face or hole on it, then the one it goes onto. Nothing moves after that (a fixed turn or gap may be set).' },
@@ -477,84 +526,76 @@ export const COMMAND_TABS = [
       { label: 'Limit angle', icon: 'Tangent', group: 'Mate', tab: 'Advanced', kind: 'Limit angle: an angle between two values', class: 'Geometry.Joints.Constrain', bindings: { kind: '"limitAngle"' }, tip: 'Click a face or edge on each part: the part only turns, and only when the angle between them is outside the two angles.' },
       { label: 'Path', icon: 'Spline', group: 'Mate', tab: 'Advanced', kind: 'Path: a point along a chain of curves', class: 'Geometry.Joints.PathMate', tip: 'Run a point of the part along a path: click an edge of the path on the other part (a slot rim takes its whole smooth run), or pick curves; then where along it (0 to 1); align turns the part along the path.' },
       { label: 'Universal', icon: 'Move3d', group: 'Mate', tab: 'Mechanical', kind: 'Universal: two crossed hinges', class: 'Geometry.Joints.UniversalJoint', tip: 'A Cardan joint: click the centre on the part, then on the other part. It bends about two crossed axes and passes turning on, as a drive shaft joint.' },
-      { label: 'As-built', icon: 'Link', class: 'Geometry.Joints.AsBuiltJoint', tip: 'A hinge or slider made where the part already sits, with stops. Click the pin, hole or edge it turns about or slides along.' },
+      { label: 'General', icon: 'Move3d', group: 'Mate', tab: 'Mechanical', kind: 'General: choose what is free', class: 'Geometry.Joints.GeneralJoint', tip: 'Tick the ways the part is free: slide along X, Y, Z and turn about X, Y, Z. A ball that also slides is three turns and slide Z.', use: 'Use it when no other joint is free in the right ways: a ball that slides, a gimbal.' },
+      { label: 'Couple joints', section: 'Couplings', group: 'Coupling', kind: 'Two joints, by clicks', icon: 'Link2', action: 'app:couple-joints', tip: 'Click the joint or part that drives, then the one that follows, and type the teeth, the ratio or the travel. The second moves with the first.', use: 'Use it to make one joint move with another: gears, a belt, two sliders, a rack or a screw.' },
+      { label: 'Gear', section: 'Couplings', group: 'Coupling', icon: 'Cog', class: 'Geometry.Joints.GearCoupling', tip: 'A follower gear that turns by the driver\'s angle times the tooth ratio: external the other way, internal or belt the same way. Click the follower bore for its axis.' },
+      { label: 'Rack and pinion', section: 'Couplings', group: 'Coupling', icon: 'Cog', class: 'Geometry.Joints.RackPinion', tip: 'A rack that slides by pitch radius times the pinion angle, or a pinion turned by the rack. Click the rack edge it slides along, or the pinion bore.' },
+      { label: 'Screw', section: 'Couplings', group: 'Coupling', icon: 'RefreshCw', class: 'Geometry.Joints.ScrewJoint', tip: 'A joint that turns and advances one pitch per turn, right or left hand. Click the screw face or the nut bore for its axis.' },
+      { label: 'Cam', section: 'Couplings', group: 'Coupling', icon: 'Egg', class: 'Geometry.Joints.CamFollower', tip: 'A follower that slides along its line to keep touching a cam turned by the cam angle. Click the cam bore for the axis it turns about.' },
+      { label: 'Motion link', section: 'Couplings', group: 'Coupling', icon: 'Link2', class: 'Geometry.Joints.MotionLink', tip: 'Bind Driver angle (or length) to the joint that drives, then bind the follower joint to this link\'s angle or length; you get the follower moving by ratio times the driver, plus an offset. Length per radian ties a slide to a turn.' },
+      { label: 'Ground', icon: 'ArrowDownToLine', action: 'module:ground', tip: 'Select a part in the Browser or the 3D view, then click: it stays where it is and mates move the other parts. Click again to free it. The first part of an assembly is grounded by itself.', use: 'Select the part that should stay still, then click. The same as Fix in place and Float in its menu.' },
       { label: 'Joint origin', icon: 'LocateFixed', class: 'Geometry.Joints.JointOrigin', tip: 'A named point and axis on a part that moves with it: joints snap to it.' },
-      { label: 'At origins', icon: 'Crosshair', class: 'Geometry.Joints.OriginJoint', tip: 'Click the part and the parent, each carrying a joint origin (Add joint origin makes one and comes back). You get a rigid, revolute, slider or cylindrical joint between them.' },
       { label: 'Origin point', icon: 'Dot', class: 'Geometry.Joints.OriginPoint', tip: 'A joint origin read back where the joints put its part: the point to trace or to reach with.' },
+      { label: 'As-built', icon: 'Link', class: 'Geometry.Joints.AsBuiltJoint', tip: 'A hinge or slider made where the part already sits, with stops. Click the pin, hole or edge it turns about or slides along.' },
+      { label: 'At origins', icon: 'Crosshair', class: 'Geometry.Joints.OriginJoint', tip: 'Click the part and the parent, each carrying a joint origin (Add joint origin makes one and comes back). You get a rigid, revolute, slider or cylindrical joint between them.' },
+      { label: 'Rigid / flexible', icon: 'Component', action: 'module:flexible', tip: 'Select an inserted sub-assembly in the Browser. Flexible: its joints get parameters here, so Positions, Drive and Drag move them. Click again to make it rigid: it builds at its own values.', use: 'Select an inserted sub-assembly in the Browser to move its joints from this assembly, or to make it one rigid piece again.' },   // Audit AS-014 (2026-12-08)
     ] },
-    { label: 'Position', commands: [
+    { label: 'Arrange', commands: [
       { label: 'Place', group: 'Place', kind: 'One part', icon: 'Anchor', class: 'Geometry.Operations.PlaceSolid', tip: 'Click the part, then a round face, hole rim or edge to turn it about and the angle; choose the way to shift it (X, Y, Z or an edge you click) and the distance, or drag the arrow in the 3D view.' },
       { label: 'Place many', group: 'Place', kind: 'Several parts', icon: 'Boxes', class: 'Geometry.Operations.PlaceSolids', tip: 'Pick the parts, then click a round face, hole rim or edge for the hinge and drag the ring round it (or type the angle); choose the way to shift them and the distance, or drag the arrow. They keep their places relative to each other.' },
-      { label: 'Ground', icon: 'ArrowDownToLine', class: 'Geometry.Joints.Ground', tip: 'Fix one part where it was drawn: the joints move the others instead.' },
+      { label: 'Component pattern', icon: 'LayoutGrid', class: 'Geometry.Assembly.ComponentPattern', tip: 'Click a part, then how many and how far apart, an axis to go round, or a hole: every like hole gets one. The copies follow the first part.', use: 'Use it to repeat a part that is already in place: a row, a ring, or a bolt in every hole.' },   // Audit AS-015; one step that follows the part since 2026-12-13
+      { label: 'Mirror component', icon: 'FlipHorizontal2', class: 'Geometry.Assembly.ComponentMirror', tip: 'Click a part or a sub-assembly, then the flat face or plane between it and its image. Choose the opposite hand or the same part. The image follows the first part.', use: 'Use it to put a part on the other side too, as its mirror image or as the same part.' },   // Audit AS-015 round 3; a step of its own since 2026-12-13
+      { label: 'Explode', section: 'Explode', group: 'Explode', kind: 'One part', icon: 'Maximize', class: 'Geometry.Assembly.ExplodeSolid', tip: 'Click the part, then the point it moves away from, and type the factor (0.5 adds half its distance from that point, 1 doubles it); you get the part moved out in the model itself, so checks and exports see it there. For a picture only, use Exploded views.' },
+      { label: 'Explode many', section: 'Explode', group: 'Explode', kind: 'Several parts', icon: 'Grid2x2', class: 'Geometry.Assembly.ExplodeSolids', tip: 'Explode a list of parts together in the model itself. For a picture only, use Exploded views. Drive the factor in Drive joints to open and close the view.' },
       { label: 'Capture position', group: 'Positions', icon: 'Save', action: 'parameters:positions', tip: 'Store the joint values as a named position, kept in the MT file.', use: 'Save the current joint values as a named position to return to that specific assembly configuration later.' },
       { label: 'Revert position', group: 'Positions', icon: 'Undo2', action: 'parameters:positions', tip: 'Set the joints back to a captured position (one undo step).', use: 'Use it to return joints to the last captured position, acting as a single undo step for assembly moves.' },
-    ] },
-    { label: 'Couplings', commands: [
-      { label: 'Gear', icon: 'Cog', class: 'Geometry.Joints.GearCoupling', tip: 'A follower gear that turns by the driver\'s angle times the tooth ratio: external the other way, internal or belt the same way. Click the follower bore for its axis.' },
-      { label: 'Rack and pinion', icon: 'Cog', class: 'Geometry.Joints.RackPinion', tip: 'A rack that slides by pitch radius times the pinion angle, or a pinion turned by the rack. Click the rack edge it slides along, or the pinion bore.' },
-      { label: 'Screw', icon: 'RefreshCw', class: 'Geometry.Joints.ScrewJoint', tip: 'A joint that turns and advances one pitch per turn, right or left hand. Click the screw face or the nut bore for its axis.' },
-      { label: 'Cam', icon: 'Egg', class: 'Geometry.Joints.CamFollower', tip: 'A follower that slides along its line to keep touching a cam turned by the cam angle. Click the cam bore for the axis it turns about.' },
-      { label: 'Motion link', icon: 'Link2', class: 'Geometry.Joints.MotionLink', tip: 'Bind Driver angle (or length) to the joint that drives, then bind the follower joint to this link\'s angle or length; you get the follower moving by ratio times the driver, plus an offset. Length per radian ties a slide to a turn.' },
-    ] },
-    { label: 'Motion', commands: [
-      { label: 'Drive joints', icon: 'Play', action: 'parameters:drive', tip: 'Move a joint with a slider that stops at its limits; the model rebuilds when you let go.', use: 'Use it to move a single joint with a slider to check its limits before running a full motion study.' },
-      { label: 'Drag parts', icon: 'Hand', action: 'parameters:drag', tip: 'Drag a jointed part in the 3D view: a hinge turns, a slider slides, within the stops; letting go writes the joint value.', use: 'Use it to quickly position a jointed part by dragging in the view, writing the value when you let go.' },
-      { label: 'Reach point', icon: 'Target', action: 'parameters:reach', tip: 'Drive the joints so a point output of the model reaches a target, within their stops, and write the values.', use: 'Use it to drive joints until a specific point output reaches a target location, writing the resulting values.' },
-      { label: 'Motion study', icon: 'Clapperboard', action: 'parameters:study', tip: 'Drive a joint across its range: where it stops, and which parts touch or run into each other at each frame.', use: 'Use it to see where a joint stops and which parts collide at each frame, not just the final overlap.' },
-      { label: 'Motion trace', icon: 'Spline', action: 'parameters:trace', tip: 'The path a point output takes while a joint moves; keep it as a curve in the model.', use: 'Use it to capture the path a point output takes while a joint moves, keeping it as a curve in the model.' },
-      // Audit AS-021 (2026-12-08): interference now and across the joints' range are one Interference button (its kinds), not two tools in two workspaces
-      { label: 'Interference', group: 'Interference', kind: 'This pose', icon: 'Scan', action: 'inspect:interference', tip: 'Find parts that overlap or sit closer than a clearance in the pose the model is in now.', use: 'Run it on an assembly to find parts that overlap in the pose it is in now.' },
-      { label: 'Clashes across the range', group: 'Interference', kind: 'Across the range of every joint', icon: 'Crosshair', action: 'motion:clashes', tip: 'Rebuild the model with every joint at points across its range, looking closer where a clash starts, and list what runs into what.', use: 'Run it to find clashes anywhere in the ranges of the joints, not only in the pose the model is in.' },
-    ] },
-    { label: 'Contact', commands: [
-      { label: 'Check contact', group: 'Check contact', icon: 'Scan', action: 'parameters:contact', tip: 'Which parts touch or overlap in the pose the model is in now.', use: 'Use it to see which parts touch or overlap in the model\'s current pose.' },
-      { label: 'New contact set', icon: 'Combine', class: 'Geometry.Joints.ContactSet', tip: 'Click the parts that may not pass through each other (Ctrl+A in the Browser picks every part); you get a set that stops a joint where parts meet, as at a limit, while Check while moving is on.' },
-      { label: 'Turn all contact sets on', group: 'Contact on or off', icon: 'Combine', action: 'run:contact.enable:{"all":true,"enabled":true}', tip: 'Switch on every contact set of the model: joints driven into an overlap stop there.', use: 'Use it to turn on every contact set so joints stop at overlaps; for a single set use Edit contact set.' },
-      { label: 'Turn all contact sets off', group: 'Contact on or off', icon: 'Minus', action: 'run:contact.enable:{"all":true,"enabled":false}', tip: 'Switch off every contact set: parts move through each other again (the sets are kept).', use: 'Use it to let parts pass through each other again, keeping the existing contact sets for later.' },
-      { label: 'Edit contact set', group: 'Check contact', icon: 'PenLine', action: 'parameters:contact', tip: 'Switch single contact sets on or off; double-click one in the Browser to change its parts or clearance.', use: 'Use it to turn a specific contact set on or off, or to change which parts it includes.' },
-      { label: 'List contact sets', group: 'Check contact', icon: 'ListOrdered', action: 'parameters:contact', tip: 'The contact sets of the model, their parts and whether each is on.', use: 'View the list of contact sets, their parts, and whether each is on, before deciding which to edit or disable.' },
-    ] },
-    { label: 'Structure', commands: [
+      { label: 'Auto explode', section: 'Explode', icon: 'Maximize', action: 'run:explode.auto:{"distance":50}', tip: 'A named exploded view from the mates: each part comes off along its mate, 50 mm, the part mated last first. The model does not change.' },   // Audit AS-022 round 3 (2026-12-09)
+      { label: 'Explode trail', section: 'Explode', icon: 'Move3d', class: 'Geometry.Assembly.ExplodeTrail', tip: 'Click the exploded part. You get the line it travels, from where it is designed to where the exploded view shows it.' },
+      { label: 'Exploded views', section: 'Explode', icon: 'List', action: 'manage:exploded', tip: 'Named views of the assembly taken apart, each with its own steps and trails. The model does not change.', use: 'Use it to show how an assembly goes together, or in what order it comes apart.' },
       { label: 'Group', icon: 'Package', class: 'Geometry.Assembly.SolidGroup', tip: 'Name a set of parts as one assembly; the name is listed in the bill of materials.' },
     ] },
-    { label: 'Present', commands: [
-      { label: 'Explode', group: 'Explode', kind: 'One part', icon: 'Maximize', class: 'Geometry.Assembly.ExplodeSolid', tip: 'Click the part, then the point it moves away from, and type the factor (0.5 adds half its distance from that point, 1 doubles it); you get the part moved out for an exploded view.' },
-      { label: 'Explode many', group: 'Explode', kind: 'Several parts', icon: 'Grid2x2', class: 'Geometry.Assembly.ExplodeSolids', tip: 'Explode a list of parts together. Drive the factor in Drive joints to open and close the view.' },
-      { label: 'Auto explode', icon: 'Maximize', action: 'run:explode.auto:{"distance":50}', tip: 'An exploded step for each mated part: it comes off along its mate (off the face it sits on, out of the hole it is in), 50 mm, the part mated last first. Play them in Exploded views; drag a part with Move (drag) to set its step.' },   // Audit AS-022 round 3 (2026-12-09)
-      { label: 'Explode trail', icon: 'Move3d', class: 'Geometry.Assembly.ExplodeTrail', tip: 'Click the exploded part. You get the line it travels, from where it is designed to where the exploded view shows it.' },
-      { label: 'Exploded views', icon: 'List', action: 'manage:exploded', tip: 'Show, collapse or delete an exploded step and control its trail.', use: 'Use it to show, collapse, or delete an exploded step and control its trail.' },
+    { label: 'Check', commands: [
+      // Audit AS-021 (2026-12-08): interference now and across the joints' range are one Interference button (its kinds), not two tools in two workspaces
+      { label: 'Interference', section: 'Motion', group: 'Interference', kind: 'This pose', icon: 'Scan', action: 'inspect:interference', tip: 'Find parts that overlap or sit closer than a clearance in the pose the model is in now.', use: 'Run it on an assembly to find parts that overlap in the pose it is in now.' },
+      { label: 'Clashes across the range', section: 'Motion', group: 'Interference', kind: 'Across the range of every joint', icon: 'Crosshair', action: 'motion:clashes', tip: 'Rebuild the model with every joint at points across its range, looking closer where a clash starts, and list what runs into what.', use: 'Run it to find clashes anywhere in the ranges of the joints, not only in the pose the model is in.' },
+      { label: 'Drive joints', section: 'Motion', icon: 'Play', action: 'parameters:drive', tip: 'Move a joint with a slider that stops at its limits; the model rebuilds when you let go.', use: 'Use it to move a single joint with a slider to check its limits before running a full motion study.' },
+      { label: 'Check contact', section: 'Contact', group: 'Check contact', icon: 'Scan', action: 'parameters:contact', tip: 'Which parts touch or overlap in the pose the model is in now.', use: 'Use it to see which parts touch or overlap in the model\'s current pose.' },
+      { label: 'Edit contact set', section: 'Contact', group: 'Check contact', icon: 'PenLine', action: 'parameters:contact', tip: 'Switch single contact sets on or off; double-click one in the Browser to change its parts or clearance.', use: 'Use it to turn a specific contact set on or off, or to change which parts it includes.' },
+      { label: 'List contact sets', section: 'Contact', group: 'Check contact', icon: 'ListOrdered', action: 'parameters:contact', tip: 'The contact sets of the model, their parts and whether each is on.', use: 'View the list of contact sets, their parts, and whether each is on, before deciding which to edit or disable.' },
+      { label: 'Motion study', section: 'Motion', icon: 'Clapperboard', action: 'parameters:study', tip: 'Drive a joint across its range: where it stops, and which parts touch or run into each other at each frame.', use: 'Use it to see where a joint stops and which parts collide at each frame, not just the final overlap.' },
+      { label: 'Drag parts', section: 'Motion', icon: 'Hand', action: 'parameters:drag', tip: 'Drag a jointed part in the 3D view: a hinge turns, a slider slides, within the stops; letting go writes the joint value.', use: 'Use it to quickly position a jointed part by dragging in the view, writing the value when you let go.' },
+      { label: 'Reach point', section: 'Motion', icon: 'Target', action: 'parameters:reach', tip: 'Drive the joints so a point output of the model reaches a target, within their stops, and write the values.', use: 'Use it to drive joints until a specific point output reaches a target location, writing the resulting values.' },
+      { label: 'Motion trace', section: 'Motion', icon: 'Spline', action: 'parameters:trace', tip: 'The path a point output takes while a joint moves; keep it as a curve in the model.', use: 'Use it to capture the path a point output takes while a joint moves, keeping it as a curve in the model.' },
+      { label: 'New contact set', section: 'Contact', icon: 'Combine', class: 'Geometry.Joints.ContactSet', tip: 'Click the parts that may not pass through each other (Ctrl+A in the Browser picks every part); you get a set that stops a joint where parts meet, as at a limit, while Check while moving is on.' },
+      { label: 'Turn all contact sets on', section: 'Contact', group: 'Contact on or off', icon: 'Combine', action: 'run:contact.enable:{"all":true,"enabled":true}', tip: 'Switch on every contact set of the model: joints driven into an overlap stop there.', use: 'Use it to turn on every contact set so joints stop at overlaps; for a single set use Edit contact set.' },
+      { label: 'Turn all contact sets off', section: 'Contact', group: 'Contact on or off', icon: 'Minus', action: 'run:contact.enable:{"all":true,"enabled":false}', tip: 'Switch off every contact set: parts move through each other again (the sets are kept).', use: 'Use it to let parts pass through each other again, keeping the existing contact sets for later.' },
     ] },
   ] },
   { id: 'insert', label: 'Insert', panels: [
-    { label: 'Files', commands: [
+    { label: 'Bring in', columns: 6, commands: [
       { label: 'Import a file', group: 'Import', icon: 'Upload', action: 'app:import-file', tip: 'Bring in an STL, OBJ, glTF, IGES, BREP or point-cloud file from this computer as a new project: closed ones as solids, others as surfaces.', use: 'Bring in an STL, OBJ, glTF, IGES, BREP or point-cloud file from this computer as a new project.' },
       { label: 'STEP as a feature', group: 'Import', kind: 'STEP as a feature', icon: 'FileInput', class: 'Geometry.Import.ImportStep', tip: 'Add a STEP file kept in the model library to this model as one feature: type its path (User Library/Parts/bracket.step), then check its unit. You get the part as a plain body, no feature history, ready for holes and fillets.' },
       { label: 'Insert mesh', group: 'Import', kind: 'Mesh', icon: 'Triangle', class: 'Geometry.Surfaces.InsertMesh', tip: 'Browse for an STL, OBJ or glTF file in the model library, then say its unit; you get the mesh shown as it is. Surface > Convert mesh makes it a solid.' },
-      { label: 'Mesh from solid', icon: 'Triangle', group: 'Mesh tools', kind: 'A solid', class: 'Geometry.Surfaces.MeshFromSolid', tip: 'Turn a solid into a closed mesh of triangles, to combine it with other meshes or make it light.' },
-      { label: 'Combine meshes', icon: 'Triangle', group: 'Mesh tools', kind: 'Union, difference, intersection', class: 'Geometry.Surfaces.MeshCombine', tip: 'Join, cut or intersect closed meshes: pick the target mesh, the tool meshes and how.' },
-      { label: 'Reduce mesh', icon: 'Triangle', group: 'Mesh tools', kind: 'Fewer triangles', class: 'Geometry.Surfaces.MeshReduce', tip: 'Make a heavy closed mesh lighter, staying within a tolerance of its shape.' },
-      { label: 'Smooth mesh', icon: 'Triangle', group: 'Mesh tools', kind: 'Take off noise', class: 'Geometry.Surfaces.MeshSmooth', tip: 'Smooth a scanned or faceted mesh without shrinking it: choose passes and strength.' },
-      { label: 'Remesh', icon: 'Triangle', group: 'Mesh tools', kind: 'Even triangles', class: 'Geometry.Surfaces.MeshRemesh', tip: 'Split long thin triangles of a closed mesh until no edge is longer than a length.' },
-      { label: 'Plane cut mesh', icon: 'Triangle', group: 'Mesh tools', kind: 'Cut and cap', class: 'Geometry.Surfaces.MeshPlaneCut', tip: 'Cut a closed mesh with a plane and keep one side, capped so it stays closed.' },
       { label: 'Insert point cloud', group: 'Import', kind: 'Point cloud', icon: 'Scan', class: 'Geometry.Surfaces.InsertPointCloud', tip: 'Read a point cloud (x y z per line) from the model library and fit a surface through it.' },
       { label: 'Import IGES', group: 'Import', kind: 'IGES', icon: 'FileInput', class: 'Geometry.Import.ImportIges', tip: 'A solid from an IGES file in the model library; surface models are sewn closed.' },
       { label: 'Import BREP', group: 'Import', kind: 'BREP', icon: 'FileInput', class: 'Geometry.Import.ImportBrep', tip: 'Type the path of a .brep file kept in the model library, then check its unit. You get the solid in it as a plain body, ready for holes, fillets and cuts.' },
       { label: 'Import surfaces', group: 'Import', kind: 'Surfaces from a file', icon: 'FileInput', class: 'Geometry.Surfaces.ImportSurfaceFile', tip: 'The faces of an IGES, BREP or STEP file as a surface, for models that do not close.' },
+      { label: 'Sheet from DXF', icon: 'FileInput', class: 'Geometry.SheetMetal.SheetFromDxf', tip: 'A sheet-metal base flange from a DXF outline.' },
       { label: 'Insert PCB', icon: 'Cpu', class: 'Geometry.Import.PcbFromGerber', tip: 'Browse for the board outline Gerber (Edge.Cuts, GKO or GM1: the one file needed), then if you have them the drill file and the placement CSV; you get the board with its holes and parts as boxes, to design its enclosure round.' },
-      { label: 'Send to slicer', icon: 'Send', action: 'make:slicer', tip: 'Open the model as 3MF in the slicer on this machine (PrusaSlicer, OrcaSlicer, Bambu Studio).', use: 'Use it to open the current model as a 3MF file in a slicer like PrusaSlicer or OrcaSlicer.' },
-    ] },
-    { label: 'Images', commands: [
       { label: 'Canvas', icon: 'FileImage', class: 'Geometry.Decals.FaceCanvas', tip: 'Lay a picture from the library on a face to model over, drawn faded. Inside a sketch, Sketch > Reference > Canvas puts it under the sketch.' },
       { label: 'Decal', icon: 'Stamp', class: 'Geometry.Decals.SurfaceDecal', tip: 'Print a logo, label or text on a face: pick a point on the face, then give text or an image from the library.' },
-    ] },
-    { label: '2D', commands: [
-      { label: 'Sheet from DXF', icon: 'FileInput', class: 'Geometry.SheetMetal.SheetFromDxf', tip: 'A sheet-metal base flange from a DXF outline.' },
-    ] },
-    { label: 'Links', commands: [
       { label: 'Update links', group: 'Links', icon: 'Link2', action: 'manage:links', tip: 'The files this model reads (STEP, DXF, Gerber): see which changed and rebuild from them.', use: 'Use it when the external files this model reads have changed and you need to rebuild the model from them.' },
       { label: 'Break link', group: 'Links', icon: 'Link', action: 'manage:links', tip: 'Make a linked file the model\'s own copy, so later changes to the original do not reach it.', use: 'Use it to stop a linked file from updating when the original changes, making it a permanent local copy.' },
     ] },
-    { label: 'Exchange', commands: [
+    { label: 'Change', commands: [   // the meshes a file brought in (or a solid made) are changed here
+      { label: 'Mesh from solid', icon: 'Triangle', class: 'Geometry.Surfaces.MeshFromSolid', tip: 'Turn a solid into a closed mesh of triangles, to combine it with other meshes or make it light.' },
+      { label: 'Combine meshes', icon: 'Combine', class: 'Geometry.Surfaces.MeshCombine', tip: 'Join, cut or intersect closed meshes: pick the target mesh, the tool meshes and how.' },
+      { label: 'Reduce mesh', icon: 'Minus', class: 'Geometry.Surfaces.MeshReduce', tip: 'Make a heavy closed mesh lighter, staying within a tolerance of its shape.' },
+      { label: 'Smooth mesh', icon: 'Waves', class: 'Geometry.Surfaces.MeshSmooth', tip: 'Smooth a scanned or faceted mesh without shrinking it: choose passes and strength.' },
+      { label: 'Remesh', icon: 'Grid3x3', class: 'Geometry.Surfaces.MeshRemesh', tip: 'Split long thin triangles of a closed mesh until no edge is longer than a length.' },
+      { label: 'Plane cut mesh', icon: 'Scissors', class: 'Geometry.Surfaces.MeshPlaneCut', tip: 'Cut a closed mesh with a plane and keep one side, capped so it stays closed.' },
+    ] },
+    { label: 'Output', commands: [
       { label: 'Export', group: 'Export', icon: 'Download', action: 'app:export', tip: 'Download the model, or only the selected parts, as STEP, STL, IGES, glTF, VRML, BREP or XBF; STL in the unit you choose. The arrow beside it has the one-click STEP and STL downloads.' },
       { label: 'Export STEP', group: 'Export', icon: 'FileDown', action: 'export:step', tip: 'Download the model as a STEP file (exact geometry, with the assembly structure).', use: 'Choose it to share exact geometry and assembly structure with other CAD software, unlike STL which approximates curves with flat facets.' },
       { label: 'Export STL', group: 'Export', icon: 'Download', action: 'export:stl', tip: 'Download the model as an STL triangle mesh, for 3D printing or another program. Curves become small flat facets.', use: 'Use it to download a standard ASCII STL mesh for 3D printing or other programs.' },
@@ -564,6 +605,7 @@ export const COMMAND_TABS = [
       { label: 'Drawing', icon: 'Printer', action: 'export:pdf', tip: 'Download an ISO drawing sheet as PDF: standard views, border and zones, title block and scale. For a full drawing with dimensions, use Documents > Drawing.', use: 'Download a standard ISO drawing sheet as PDF with views and title block, for dimensions use Documents > Drawing.' },
       { label: 'Bill of materials', group: 'Bill of materials', icon: 'FileSpreadsheet', action: 'export:bom', tip: 'Download parts, sizes, volumes and masses as CSV.', use: 'Use it to download parts, sizes, volumes, and masses as CSV; for JSON output with totals, use BOM as JSON.' },
       { label: 'BOM as JSON', group: 'Bill of materials', icon: 'FileSpreadsheet', action: 'export:bomjson', tip: 'Download the bill of materials as JSON: one object per part group, numbers as numbers, and the totals.', use: 'Use it when you need the bill of materials as structured JSON data for software integration, rather than a CSV table.' },
+      { label: 'Send to slicer', icon: 'Send', action: 'make:slicer', tip: 'Open the model as 3MF in the slicer on this machine (PrusaSlicer, OrcaSlicer, Bambu Studio).', use: 'Use it to open the current model as a 3MF file in a slicer like PrusaSlicer or OrcaSlicer.' },
     ] },
   ] },
   { id: 'drawing_check', label: 'Drawing check', panels: [
@@ -575,48 +617,52 @@ export const COMMAND_TABS = [
     { label: 'Sign off', commands: [
       { label: 'Mark checked', icon: 'Check', action: 'drawing:checked', tip: 'Record you as the checker and set the status to in review.', use: 'Use it to record your name as the checker and set the drawing status to in review, before releasing the revision.' },
       { label: 'Release', icon: 'Stamp', action: 'drawing:release', tip: 'Release this revision. Refused while the redraw test finds anything missing, hidden or unchecked.', use: 'Use it to finalize a drawing revision after the redraw test passes, moving it past the in-review status.' },
-    ] },
-    { label: 'Edit', commands: [
       { label: 'Open in Documents', icon: 'PencilLine', action: 'drawing:edit', tip: 'Drawings are changed in Documents > Drawing; Review only checks and signs them off.', use: 'Use it to switch from checking a drawing to editing it in Documents when you need to make changes.' },
     ] },
   ] },
   { id: 'inspect', label: 'Inspect', panels: [
-    { label: 'Section', commands: [
+    { label: 'Measure', commands: [
+      { label: 'Measure', icon: 'Ruler', action: 'inspect:measure', tip: 'Pick one or two things (vertex, edge, face, body): distance, angle, radius, length and area, from the exact shape.', use: 'Pick it to get exact distance, angle, radius, length, or area between specific geometry elements.' },
       { label: 'Section X', group: 'Section', icon: 'SquareSplitHorizontal', action: 'view:section:x', tip: 'Cut the model across the X axis to see inside it. Display only; the model does not change.', use: 'Use it to view the model\'s interior with a cut perpendicular to the X axis; for a cut at any other angle use Section on plane.' },
       { label: 'Section Y', group: 'Section', icon: 'SquareSplitHorizontal', action: 'view:section:y', tip: 'Cut the model across the Y axis to see inside it.', use: 'Use it to view the model\'s interior with a cut perpendicular to the Y axis.' },
       { label: 'Section Z', group: 'Section', icon: 'SquareSplitVertical', action: 'view:section:z', tip: 'Cut the model across the Z axis to see inside it.', use: 'Use it to view the model\'s interior with a cut perpendicular to the Z axis; for a cut at an arbitrary angle use Section on plane.' },
-      { label: 'Clear section', icon: 'X', action: 'view:section:off', tip: 'Remove the section cut and show the whole model again.', use: 'Select it to remove an active section cut and display the entire model again.' },
       { label: 'Section on plane', group: 'Section', icon: 'SquareDashed', action: 'inspect:section', tip: 'Cut the model on any plane (a point and a direction): the exact outline, the cut area and its length.', use: 'Use it to cut the model on any plane defined by a point and direction, unlike Section X, Y, or Z which only cut along axes.' },
-    ] },
-    { label: 'Measure', commands: [
-      { label: 'Measure', icon: 'Ruler', action: 'inspect:measure', tip: 'Pick one or two things (vertex, edge, face, body): distance, angle, radius, length and area, from the exact shape.', use: 'Pick it to get exact distance, angle, radius, length, or area between specific geometry elements.' },
+      { label: 'Clear section', icon: 'X', action: 'view:section:off', tip: 'Remove the section cut and show the whole model again.', use: 'Select it to remove an active section cut and display the entire model again.' },
       { label: 'Properties', group: 'Mass properties', icon: 'Weight', action: 'inspect:properties', tip: 'Volume, mass, centre of volume and size of the model.', use: 'Use it to check the total volume, mass, and size of the entire model, not per-body inertia or specific distances.' },
       { label: 'Mass properties', group: 'Mass properties', icon: 'Scale', action: 'inspect:mass', tip: 'Per body and for the assembly: mass, centre of mass, inertia, principal moments and axes, radii of gyration.', use: 'Use it to list mass, inertia, and gyration data for a body or assembly, rather than just visualising the centre point.' },
       { label: 'Centre of mass', group: 'Mass properties', icon: 'Crosshair', action: 'inspect:centre-of-mass', tip: 'Show the centre of mass and the principal axes in the 3D view.', use: 'Use it to visualize the centre of mass and principal axes in the 3D view, rather than reading numerical values.' },
     ] },
     { label: 'Check', commands: [
-      { label: 'Interference', icon: 'Scan', action: 'inspect:interference', tip: 'Find parts that overlap or sit closer than a clearance.' },
+      { label: 'Interference', icon: 'Scan', action: 'inspect:interference', tip: 'Find parts that overlap or sit closer than a clearance, see each one, and accept the ones that are meant to be there.', use: 'Use it to go through overlapping parts one by one; accepted ones (a press fit, a thread) are kept with the project.' },
+      { label: 'Geometry check', icon: 'ShieldCheck', action: 'inspect:geometry', tip: 'Valid shape, closed skin, small and strip faces, tolerances, self-intersection and what each body is made of.', use: 'Run it to verify a single body\'s validity, closed skin, and self-intersections before exporting.' },
+      { label: 'Draft analysis', icon: 'Triangle', action: 'inspect:draft', tip: 'Colour the part by its draft against a pull direction: positive, negative, too little, none.', use: 'Use it to check if a part can be pulled from a mold, colouring faces by their draft angle.' },
+      { label: 'Thickness', icon: 'Layers', action: 'inspect:thickness', tip: 'Colour the part by its wall thickness, with the thinnest wall marked.', use: 'Use it to see wall thickness across a part and identify the thinnest wall.' },
+      { label: 'Hole alignment', icon: 'CircleDot', action: 'inspect:hole-alignment', tip: 'Holes of neighbouring parts that should line up and do not: how far off, and the move that mends it.', use: 'Use it before bolting parts together, to find holes that are out of line. Imported parts count too.' },
+      { label: 'Tolerance stack-up', icon: 'ListOrdered', action: 'inspect:stack', tip: 'How the tolerances of a chain of dimensions add up to a gap or a fit: the worst case and the likely range.', use: 'Use it to see whether parts still fit when every dimension is at its limit, and which dimension matters most.' },
+      { label: 'Tolerance status', icon: 'Palette', action: 'inspect:tolerance-status', tip: 'Colour each face by its tolerances: fully, partly, or the general tolerance only.', use: 'Use it to see which faces still have no tolerance of their own before the part goes to the shop.' },
+      { label: 'Watched values', icon: 'Gauge', action: 'inspect:watched', tip: 'Keep an eye on a mass, a gap or a wall: it is measured after every change and you are told when it leaves its range.', use: 'Use it for limits you must not cross while you model, such as the mass or the gap between two parts.' },
+      { label: '3D print check', icon: 'Printer', action: 'inspect:print-check', tip: 'What needs support, what lies on the bed, which walls are too thin, and a better way up.', use: 'Use it before printing a part, to choose which side goes up.' },
+      { label: 'Build quality', icon: 'HeartPulse', action: 'inspect:quality', tip: 'How well the model is built: every size is changed a little on a copy, and the steps are read for left-overs, typed numbers and blocks. A score and the worst first.', use: 'Use it before you hand a model over or build on it, to find what breaks or stays behind when a size changes.' },
+      { label: 'Symmetry', icon: 'FlipHorizontal2', action: 'inspect:symmetry', tip: 'The planes the model is symmetric in, and where it nearly is but is not.', use: 'Use it to find the part or hole that is not the same on both sides.' },
+      { label: 'Colour by value', icon: 'ChartColumn', action: 'inspect:by-value', tip: 'Colour every part by its mass, material, density, volume, area or size.', use: 'Use it to see where the mass sits, or which parts have no material yet.' },
       { label: 'Check contact', icon: 'Hand', action: 'inspect:contact', tip: 'Which parts touch without overlapping, and over how much area. The contact faces are shown on the part.', use: 'Use it to see which parts touch without overlapping and the contact area, for overlapping parts use Interference.' },
       { label: 'Proximity', icon: 'MoveHorizontal', action: 'inspect:proximity', tip: 'Parts closer than a distance, found fast on meshes and measured exactly.', use: 'Use it to find parts closer than a set distance, for overlapping parts use Interference, for touching parts use Check contact.' },
       { label: 'Compare bodies', icon: 'Combine', action: 'inspect:compare', tip: 'What one body or version has that the other has not: added and removed material, coloured, with volumes.', use: 'Use it to see added and removed material between two versions, with volumes and colours.' },
-      { label: 'Draft analysis', icon: 'Triangle', action: 'inspect:draft', tip: 'Colour the part by its draft against a pull direction: positive, negative, too little, none.', use: 'Use it to check if a part can be pulled from a mold, colouring faces by their draft angle.' },
-      { label: 'Thickness', icon: 'Layers', action: 'inspect:thickness', tip: 'Colour the part by its wall thickness, with the thinnest wall marked.', use: 'Use it to see wall thickness across a part and identify the thinnest wall.' },
       { label: 'Accessibility', icon: 'Flashlight', action: 'inspect:accessibility', tip: 'Can a tool coming from these directions reach each face? Reached, blocked or facing away.', use: 'Check if a tool can reach each face from specific directions to spot blocked or facing-away areas.' },
       { label: 'Component colours', icon: 'Palette', action: 'inspect:components', tip: 'One colour per component, to tell the parts of an assembly apart.', use: 'Use it to assign one colour per component so you can visually distinguish the parts of an assembly.' },
-      { label: 'Geometry check', icon: 'ShieldCheck', action: 'inspect:geometry', tip: 'Valid shape, closed skin, small and strip faces, tolerances, self-intersection and what each body is made of.', use: 'Run it to verify a single body\'s validity, closed skin, and self-intersections before exporting.' },
       { label: 'Self-intersection', icon: 'Bug', action: 'inspect:self-intersection', tip: 'Find faces of a body that cross each other: a broken solid that will not export or print properly.', use: 'Use it to find faces of a single body that cross each other, unlike Interference which finds overlapping parts.' },
       { label: 'Repair report', icon: 'Hammer', action: 'inspect:repair', tip: 'What repair would change: validity, tolerances, small faces and small solids, and the module that fixes it.', use: 'Use it after a geometry check to see which specific repair fixes validity, tolerances, or small faces.' },
       { label: 'Sheet check', icon: 'ShieldCheck', action: 'inspect:sheet-check', tip: 'Sheet-metal parts against their sheet rule: failing bends drawn as red lines, holes too near a bend or too small as markers.' },   // audit SM-015
       { label: 'Sweep', icon: 'Waves', action: 'parameters:sweep', tip: 'Rebuild the model across a parameter range and report what fails.', use: 'Run it to rebuild the model across a parameter range and report what fails.' },
     ] },
-    { label: 'Surface Quality', commands: [
+    { label: 'Surface', commands: [
       { label: 'Zebra', icon: 'SeparatorVertical', action: 'inspect:zebra', tip: 'Zebra stripes on the exact normals: a kink in the stripes is a kink in the surface.', use: 'Use it to spot kinks in surface normals; for curvature values use Curvature map, for edge continuity use Continuity.' },
       { label: 'Curvature map', icon: 'Activity', action: 'inspect:curvature', tip: 'Colour the surface by its Gaussian, mean, largest or smallest curvature.', use: 'Use it to see where a surface is flat or curved, unlike Zebra which shows kinks in the normals.' },
+      { label: 'Continuity', icon: 'Tangent', action: 'inspect:continuity', tip: 'How faces meet along each edge: G0 at an angle, G1 tangent, G2 curvature continuous.', use: 'Check how faces meet along an edge to see if they are G0, G1, or G2 continuous.' },
       { label: 'Curvature comb', icon: 'Spline', action: 'inspect:comb', tip: 'Combs on the curved edges: tooth length is the curvature there.', use: 'Use it to see how curvature changes along a specific edge, unlike Curvature map which colours the whole surface.' },
       { label: 'Isocurves', icon: 'Grid3x3', action: 'inspect:isocurves', tip: 'Draw each face\'s own u and v grid lines: shows how a surface is built and where it bunches or twists.', use: 'Use it to see how a surface is built and where it bunches or twists, unlike Zebra which shows normal kinks.' },
       { label: 'Minimum radius', icon: 'Radius', action: 'inspect:min-radius', tip: 'The tightest radius of curvature on the part and where it is; places under a limit (a bend radius, a cutter) in red.', use: 'Check if the tightest bend radius meets a manufacturing limit, highlighting areas that are too sharp in red.' },
       { label: 'Environment map', icon: 'Globe', action: 'inspect:environment', tip: 'A mirror finish that reflects a room: uneven reflections show uneven surfaces.', use: 'Use it to check if a mirror finish reflects evenly, revealing uneven surfaces that other maps might miss.' },
-      { label: 'Continuity', icon: 'Tangent', action: 'inspect:continuity', tip: 'How faces meet along each edge: G0 at an angle, G1 tangent, G2 curvature continuous.', use: 'Check how faces meet along an edge to see if they are G0, G1, or G2 continuous.' },
     ] },
     { label: 'History', commands: [
       { label: 'Play history', icon: 'Play', action: 'inspect:history-play', tip: 'Replay the build step by step in the 3D view.', use: 'Use it to watch the model build step by step in the 3D view to understand the creation order.' },
@@ -628,12 +674,10 @@ export const COMMAND_TABS = [
     { label: 'Parameters', commands: [
       { label: 'Parameters', icon: 'FunctionSquare', action: 'parameters', tip: 'The values that drive the model (lengths, angles, counts): change one and every feature that uses it follows. Also sweeps, configurations and the parameter graph.' },
       { label: 'Parameter graph', icon: 'Network', action: 'parameters:graph', tip: 'Which parameter drives which other parameters and modules.', use: 'Use it to see which parameters drive other parameters and modules, rather than editing the values themselves.' },
-    ] },
-    { label: 'Configurations', commands: [
-      { label: 'Configuration table', group: 'Configuration table', icon: 'TableProperties', action: 'parameters:table', tip: 'Every configuration as a row and every parameter as a column; preview or apply a row.' },
+      { label: 'Configuration table', caption: 'Config table', group: 'Configuration table', icon: 'TableProperties', action: 'parameters:table', tip: 'Every configuration as a row and every parameter as a column; preview or apply a row.' },
+      { label: 'Preview configuration', group: 'Configuration table', icon: 'Play', action: 'parameters:table', tip: 'Build a configuration in the 3D view without making it current: Keep it or go Back.', use: 'Use it to check a parameter set in the 3D view before saving it as a named configuration.' },
       { label: 'Configure', icon: 'SlidersHorizontal', action: 'parameters:configurations', tip: 'Save and apply named sets of parameter values.' },
       { label: 'Configuration rules', icon: 'ShieldCheck', action: 'parameters:rules', tip: 'Rules every configuration must keep, such as length >= 2 * width; a configuration that breaks one is not applied.', use: 'Set rules every configuration must keep, such as length >= 2 * width, so invalid sets are not applied.' },
-      { label: 'Preview configuration', group: 'Configuration table', icon: 'Play', action: 'parameters:table', tip: 'Build a configuration in the 3D view without making it current: Keep it or go Back.', use: 'Use it to check a parameter set in the 3D view before saving it as a named configuration.' },
     ] },
     { label: 'Materials', commands: [
       { label: 'Material', icon: 'Palette', action: 'manage:material', tip: 'Give a part a physical material: its density, strength and colour.', use: 'Assign physical properties like density and strength to a part for mass or stress calculations, not just visual colour.' },
@@ -644,8 +688,29 @@ export const COMMAND_TABS = [
       { label: 'Import EduPack table', icon: 'FileInput', action: 'materials:import', tip: 'Choose a CSV or text table exported from Granta EduPack (Tools, Export). It stays on this computer and only adds materials.', use: 'Use it to add materials from a CSV or text table exported from Granta EduPack to this computer.' },
       { label: 'Remove imports', icon: 'RotateCcw', action: 'materials:clear', tip: 'Delete every imported EduPack material from this machine. The built-in materials stay.', use: 'Use it to delete every imported EduPack material from this machine, leaving built-in materials intact.' },
       { label: 'Export library', icon: 'Upload', action: 'manage:export-library', tip: 'The User Library and your custom materials as ZIP or JSON, to share or back up.', use: 'Use it to save your custom materials and the User Library as a ZIP or JSON file for sharing or backup.' },
+      { label: 'Pack and go', icon: 'Package', action: 'manage:pack', tip: 'One zip with every file this model reads, and the list of them.', use: 'Use it to send a model to someone else, or to keep it apart with everything it needs.' },
       { label: 'Library', icon: 'Database', action: 'materials:browse', tip: 'Browse the materials library, including recycled and bio-based options, and import an EduPack table.' },
       { label: 'Property', icon: 'Info', class: 'Geometry.Operations.SetProperty', tip: 'A named text property on a part: part number, stock, finish. Listed in the bill of materials.' },
+    ] },
+    { label: 'Tolerances', commands: [
+      { label: 'Surface finish', icon: 'Check', class: 'Geometry.Operations.SurfaceFinish', tip: 'Say how smooth a face must be, such as Ra 0.8 on a bearing seat. Click the face.' },
+      { label: 'Datum', icon: 'Crosshair', class: 'Geometry.Operations.DatumFeature', tip: 'Name a face A, B or C: the faces the part is located from.' },
+      { label: 'Geometric tolerance', icon: 'Frame', class: 'Geometry.Operations.GeometricTolerance', tip: 'How flat, round, square or well placed a face or a hole must be, measured from the datums.' },
+    ] },
+    { label: 'Rules', commands: [
+      { label: 'Sheet metal rules', icon: 'Settings2', action: 'rules:sheet', tip: 'See, change and add the sheet rules Base flange offers.', use: 'Use it to set the base flange limits that sheet metal features follow, unlike Plastic rules which govern moulded parts.' },
+      { label: 'Plastic rules', icon: 'Settings2', action: 'rules:plastic', tip: 'See, change and add the plastic rules Mould check judges by.', use: 'Use it to define the wall, draft, and rib limits that Mould check uses to judge parts.' },
+      { label: 'Assign plastic rule', icon: 'Settings2', class: 'Geometry.Operations.AssignPlasticRule', tip: 'Click the moulded part, then choose its plastic rule (wall range, least draft, rib limits). Mould check then judges the part by that rule; the shape does not change.' },
+    ] },
+    { label: 'Links', commands: [
+      { label: 'Update links', group: 'Links', icon: 'Link2', action: 'manage:links', tip: 'The files this model reads (STEP, DXF, Gerber): see which changed and rebuild from them.' },
+      { label: 'Break link', group: 'Links', icon: 'Link', action: 'manage:links', tip: 'Make a linked file the model\'s own copy, so later changes to the original do not reach it.' },
+      { label: 'Used in', icon: 'List', action: 'manage:used-in', tip: 'The assemblies, drawings and documents that use this file.', use: 'Use it before you change a part that several assemblies share.' },
+      { label: 'Open parts', icon: 'Boxes', action: 'manage:open-parts', tip: 'Choose which parts of this assembly are built and shown. Checks and exports use them all.', use: 'Use it to work quickly on one corner of a large assembly.' },
+      { label: 'Copy design', icon: 'Copy', action: 'manage:copy-design', tip: 'A new assembly where the parts you tick become new files. The others stay shared.', use: 'Use it to start a new version of an assembly without changing the parts of the first one.' },
+      { label: 'Insert PCB', icon: 'Cpu', class: 'Geometry.Import.PcbFromGerber', tip: 'Browse for the board outline Gerber (Edge.Cuts, GKO or GM1: the one file needed), then if you have them the drill file and the placement CSV; you get the board with its holes and parts as boxes, to design its enclosure round.' },
+      { label: 'PCB layer sketch', icon: 'PenLine', action: 'manage:pcb-sketch', tip: 'Create an editable sketch from a copper, silkscreen or solder mask layer.', use: 'Use it to create an editable sketch from a copper, silkscreen, or solder mask layer.' },
+      { label: 'Glue parts', icon: 'Combine', class: 'Geometry.Assembly.GlueParts', tip: 'Click the part to keep, then the parts that sit face to face on it. You get them joined on the faces they share: quicker and steadier than a union. Parts that overlap need Union.' },
     ] },
     { label: 'Design', commands: [
       { label: 'Checkpoint', icon: 'Save', action: 'manage:checkpoint', tip: 'Save the whole project as a version you can go back to.', use: 'Save the current project state to create a version you can return to later.' },
@@ -656,45 +721,36 @@ export const COMMAND_TABS = [
       { label: 'Preferences', icon: 'Cog', action: 'preferences', tip: 'Settings for the whole app: units, view and mouse, toolbar and panels, sketching, assistant models, and more (Ctrl+,).', use: 'Change global app settings like units, view, mouse, or panels, not the specific design units of the current file.' },
       { label: 'Shortcuts', icon: 'Keyboard', action: 'shortcuts', tip: 'Every keyboard shortcut, searchable, and where to change them.', use: 'Look it up when you need to find or change a keyboard shortcut, rather than adjusting app-wide settings in Preferences.' },
     ] },
-    { label: 'Rules', commands: [
-      { label: 'Sheet metal rules', icon: 'Settings2', action: 'rules:sheet', tip: 'See, change and add the sheet rules Base flange offers.', use: 'Use it to set the base flange limits that sheet metal features follow, unlike Plastic rules which govern moulded parts.' },
-      { label: 'Plastic rules', icon: 'Settings2', action: 'rules:plastic', tip: 'See, change and add the plastic rules Mould check judges by.', use: 'Use it to define the wall, draft, and rib limits that Mould check uses to judge parts.' },
-      { label: 'Assign plastic rule', icon: 'Settings2', class: 'Geometry.Operations.AssignPlasticRule', tip: 'Click the moulded part, then choose its plastic rule (wall range, least draft, rib limits). Mould check then judges the part by that rule; the shape does not change.' },
-    ] },
-    { label: 'Links', commands: [
-      { label: 'Update links', group: 'Links', icon: 'Link2', action: 'manage:links', tip: 'The files this model reads (STEP, DXF, Gerber): see which changed and rebuild from them.' },
-      { label: 'Break link', group: 'Links', icon: 'Link', action: 'manage:links', tip: 'Make a linked file the model\'s own copy, so later changes to the original do not reach it.' },
-      { label: 'Insert PCB', icon: 'Cpu', class: 'Geometry.Import.PcbFromGerber', tip: 'Browse for the board outline Gerber (Edge.Cuts, GKO or GM1: the one file needed), then if you have them the drill file and the placement CSV; you get the board with its holes and parts as boxes, to design its enclosure round.' },
-      { label: 'PCB layer sketch', icon: 'PenLine', action: 'manage:pcb-sketch', tip: 'Create an editable sketch from a copper, silkscreen or solder mask layer.', use: 'Use it to create an editable sketch from a copper, silkscreen, or solder mask layer.' },
-      { label: 'Glue parts', icon: 'Combine', class: 'Geometry.Assembly.GlueParts', tip: 'Click the part to keep, then the parts that sit face to face on it. You get them joined on the faces they share: quicker and steadier than a union. Parts that overlap need Union.' },
-    ] },
   ] },
   { id: 'view', label: 'View', panels: [
-    { label: 'Views', commands: [
+    { label: 'Views', columns: 6, commands: [
       { label: 'Fit', icon: 'Maximize', action: 'fit', tip: 'Zoom and pan so the whole model fills the view (F6).', use: 'Use it when the model is off-screen or too small to see, to quickly centre and scale the entire view.' },
+      { label: 'Isometric', icon: 'Cuboid', action: 'view:iso', tip: 'The standard three-quarter view, with X, Y and Z equally foreshortened: the usual way to see a whole part.', use: 'Choose it to see the whole part in a standard three-quarter view, unlike Front or Top which show only one face.' },
+      { label: 'Normal To', icon: 'Target', action: 'view:normal-to', tip: 'Look straight at the flat face picked, or the sketch or plane selected in the Browser (Ctrl+8). Press again to look from the other side.', use: 'Use it to see a face or a sketch plane square on, for example before sketching on it or to check its outline.' },
       { label: 'Front', icon: 'Square', action: 'view:front', tip: 'Look at the model from the front (along +Y, XZ plane facing you).', use: 'Use it to view the model from the front, facing the XZ plane along the +Y direction.' },
+      { label: 'Top', icon: 'Square', action: 'view:top', tip: 'Look straight down on the model (XY plane facing you).', use: 'Use it to view the model from directly above, showing the XY plane facing you.' },
+      { label: 'Right', icon: 'Square', action: 'view:right', tip: 'Look at the model from the right side (along -X, YZ plane facing you).', use: 'Use it to view the model from the right side, looking along the negative X axis.' },
       { label: 'Back', icon: 'Square', action: 'view:back', tip: 'Look at the model from the back (along -Y).', use: 'Use it to view the model from the back, along the negative Y axis.' },
       { label: 'Left', icon: 'Square', action: 'view:left', tip: 'Look at the model from the left side (along +X).', use: 'Use it to view the model from the left side, looking along the +X axis.' },
-      { label: 'Right', icon: 'Square', action: 'view:right', tip: 'Look at the model from the right side (along -X, YZ plane facing you).', use: 'Use it to view the model from the right side, looking along the negative X axis.' },
-      { label: 'Top', icon: 'Square', action: 'view:top', tip: 'Look straight down on the model (XY plane facing you).', use: 'Use it to view the model from directly above, showing the XY plane facing you.' },
       { label: 'Bottom', icon: 'Square', action: 'view:bottom', tip: 'Look straight up at the underside of the model.', use: 'Use it to view the underside of the model directly, for the top surface use Top.' },
-      { label: 'Normal To', icon: 'Target', action: 'view:normal-to', tip: 'Look straight at the flat face picked, or the sketch or plane selected in the Browser (Ctrl+8). Press again to look from the other side.', use: 'Use it to see a face or a sketch plane square on, for example before sketching on it or to check its outline.' },
-      { label: 'Isometric', icon: 'Cuboid', action: 'view:iso', tip: 'The standard three-quarter view, with X, Y and Z equally foreshortened: the usual way to see a whole part.', use: 'Choose it to see the whole part in a standard three-quarter view, unlike Front or Top which show only one face.' },
       { label: 'Save view', icon: 'Camera', action: 'view:save', tip: 'Save the current camera under a name; it appears in the Browser and the Views menu.', use: 'Save the current camera angle under a name to return to it later, rather than just fitting or rotating the view.' },
       { label: 'Named views', icon: 'List', action: 'app:palette:Go to view', tip: 'Go to a saved view: the list of named views (rename or delete them in the Browser under Named Views).', use: 'Use it to jump to a previously saved camera position, rather than setting a new one with Save view.' },
       { label: 'Home', icon: 'Home', action: 'view:iso', tip: 'Back to the home view: the isometric view with the whole model in sight.', use: 'Use it to reset the camera to the default isometric view with the entire model in sight.' },
-    ] },
-    { label: 'Display', commands: [
-      { label: 'Grid', icon: 'Grid3x3', action: 'setting:graphics.grid', tip: 'Show or hide the floor grid; its cell size follows the zoom and is shown in the corner.', use: 'Use it to show or hide the floor grid, which helps gauge distances and alignment while viewing the model.' },
-      { label: 'Ground shadow', icon: 'Sun', action: 'setting:graphics.groundShadow', tip: 'Show or hide the soft shadow under the model, which helps read how high things sit.', use: 'Use it to see the soft shadow under the model, which helps read how high things sit.' },
-      { label: 'Projection', icon: 'Box', action: 'projection', tip: 'Switch between perspective and orthographic.', use: 'Use it to switch the view between perspective and orthographic modes.' },
     ] },
     { label: 'Style', commands: [
       { label: 'Shaded and edges', icon: 'Box', action: 'style:shaded-edges', tip: 'Solid colours with the edges drawn: the default look, good for most work.', use: 'Use it for the default view to see solid colours with visible edges, choosing Shaded with hidden edges to see inside.' },
       { label: 'Shaded', icon: 'Cuboid', action: 'style:shaded', tip: 'Solid colours without edges: closest to how the part will look.', use: 'Choose it to see the part\'s final appearance with solid colours and no edge lines, unlike the default Shaded and edges.' },
       { label: 'Wireframe', icon: 'Frame', action: 'style:wireframe', tip: 'Edges only, see-through: find hidden features and check what is behind a face.', use: 'Use it to see through faces and find hidden features, unlike Shaded with hidden edges which keeps the solid shape visible.' },
-      { label: 'Shaded with hidden edges', icon: 'SquareDashed', action: 'style:shaded-hidden', tip: 'Solid colours, with the edges behind faces drawn faint: see the inside layout while keeping the shape.', use: 'Use it to see the inside layout of a solid while keeping the outer shape, unlike Wireframe which shows only edges.' },
+      { label: 'Shaded with hidden edges', caption: 'Hidden edges', icon: 'SquareDashed', action: 'style:shaded-hidden', tip: 'Solid colours, with the edges behind faces drawn faint: see the inside layout while keeping the shape.', use: 'Use it to see the inside layout of a solid while keeping the outer shape, unlike Wireframe which shows only edges.' },
       { label: 'Hidden line', icon: 'SquareDashed', action: 'style:hidden-line', tip: 'White faces with black visible edges, like a drawing: good for screenshots and checking outlines.', use: 'Choose it for screenshots or checking outlines when you want white faces with black visible edges, like a drawing.' },
+    ] },
+    { label: 'Display', commands: [
+      { label: 'Grid', icon: 'Grid3x3', action: 'setting:graphics.grid', tip: 'Show or hide the floor grid; its cell size follows the zoom and is shown in the corner.', use: 'Use it to show or hide the floor grid, which helps gauge distances and alignment while viewing the model.' },
+      { label: 'Ground shadow', icon: 'Sun', action: 'setting:graphics.groundShadow', tip: 'Show or hide the soft shadow under the model, which helps read how high things sit.', use: 'Use it to see the soft shadow under the model, which helps read how high things sit.' },
+      { label: 'Model sizes', icon: 'Ruler', action: 'dimensions', tip: 'Sizes on the model: the selected feature, all, or none. Each click goes to the next.', use: 'Use it to read and change the sizes of a model on the model itself.' },
+      { label: 'Projection', icon: 'Box', action: 'projection', tip: 'Switch between perspective and orthographic.', use: 'Use it to switch the view between perspective and orthographic modes.' },
+      { label: 'Theme', icon: 'SunMoon', action: 'theme', tip: 'Switch the look of the app between system, light and dark.', use: 'Use it to change the app interface colours to system, light, or dark mode.' },
+      { label: 'Render', icon: 'Aperture', action: 'view:studio-render', tip: 'Render with environment lighting and soft shadows. Save a PNG, JPEG or OpenEXR at the size you choose.', use: 'Use it to save a final image of your model with soft shadows and environment lighting.' },
     ] },
     { label: 'Navigate', commands: [
       { label: 'Orbit', icon: 'Orbit', action: 'view:nav:orbit', tip: 'The left mouse button turns the view (the usual mapping).', use: 'Select it to rotate the view with the left mouse button; for a fixed pivot use Orbit around a point.' },
@@ -707,11 +763,11 @@ export const COMMAND_TABS = [
       { label: 'Ribbon tabs only', icon: 'ArrowUp', action: 'ribbon:tabs-only', tip: 'Fold the ribbon to its tabs; click a tab to open it again.', use: 'Use it to hide the ribbon panels and keep only the tabs visible to maximise your 3D view space.' },
     ] },
     { label: 'Select', commands: [
-      { label: 'Bodies', icon: 'Box', action: 'setting:select.bodies', tip: 'Selection filter: can a click in the 3D view select a body.', use: 'Turn it on to select whole bodies in the 3D view; for faces or edges use their respective filters.' },
-      { label: 'Components', icon: 'Layers', action: 'setting:select.components', tip: 'Select the visible bodies of a component together.', use: 'Use it to select all visible bodies of a component at once, instead of picking individual bodies or using a lasso.' },
       { label: 'Faces', icon: 'Square', action: 'setting:select.faces', tip: 'Selection filter: allow or stop picking faces in the 3D view.', use: 'Turn it on to pick faces in the 3D view, or off to stop selecting them.' },
       { label: 'Edges', icon: 'Slash', action: 'setting:select.edges', tip: 'Selection filter: allow or stop picking edges in the 3D view.', use: 'Use it to toggle picking edges in the 3D view, for faces use Faces, for corners use Corners.' },
       { label: 'Corners', icon: 'Dot', action: 'setting:select.vertices', tip: 'Selection filter: do picked points snap to corners.', use: 'Turn it on to make clicks snap to corners instead of faces or edges.' },
+      { label: 'Bodies', icon: 'Box', action: 'setting:select.bodies', tip: 'Selection filter: can a click in the 3D view select a body.', use: 'Turn it on to select whole bodies in the 3D view; for faces or edges use their respective filters.' },
+      { label: 'Components', icon: 'Layers', action: 'setting:select.components', tip: 'Select the visible bodies of a component together.', use: 'Use it to select all visible bodies of a component at once, instead of picking individual bodies or using a lasso.' },
       // Audit PF-055 (2026-12-08): reference geometry and sketches in the filter too (selectFilters.js)
       { label: 'Planes', icon: 'Layers2', action: 'setting:select.planes', tip: 'Selection filter: can a click pick a plane (the origin planes too). Off: the click goes through to the body behind.' },
       { label: 'Axes', icon: 'Slash', action: 'setting:select.axes', tip: 'Selection filter: can a click pick a construction line or axis.' },
@@ -721,13 +777,9 @@ export const COMMAND_TABS = [
       { label: 'Lasso', icon: 'Lasso', action: 'view:lasso', tip: 'Window selection: fully enclose bodies with a loop. Shift adds to the selection.', use: 'Select bodies fully inside a drawn loop; for bodies intersecting the loop use Crossing lasso.' },
       { label: 'Crossing lasso', icon: 'Lasso', action: 'view:lasso-crossing', tip: 'Draw a loop to select every body it intersects. Shift adds to the selection.', use: 'Use it to select bodies that a loop crosses, unlike Lasso which requires fully enclosing them.' },
     ] },
-    { label: 'Appearance', commands: [
-      { label: 'Theme', icon: 'SunMoon', action: 'theme', tip: 'Switch the look of the app between system, light and dark.', use: 'Use it to change the app interface colours to system, light, or dark mode.' },
-      { label: 'Render', icon: 'Aperture', action: 'view:studio-render', tip: 'Render with environment lighting and soft shadows. Save a PNG, JPEG or OpenEXR at the size you choose.', use: 'Use it to save a final image of your model with soft shadows and environment lighting.' },
-    ] },
   ] },
   { id: 'threads', label: 'Threads', context: ['Geometry.Hardware.IsoThreadedRod', 'Geometry.Hardware.ThreadOnFace', 'Geometry.Hardware.IsoTappedHole', 'Geometry.Hardware.IsoScrew', 'Geometry.Hardware.IsoHexBolt', 'Geometry.Hardware.IsoNut', 'Geometry.Hardware.IsoWasher', 'Geometry.Hardware.IsoFastenerStack', 'Geometry.Hardware.IsoHoleSeries', 'Geometry.Hardware.IsoTappedHoleSeries', 'Geometry.Hardware.IsoFastenerSeries'], panels: [
-    { label: 'Threads', commands: [
+    { label: 'Make', commands: [
       { label: 'Threaded rod', icon: 'Cable', class: 'Geometry.Hardware.IsoThreadedRod', tip: 'Click the rim of the hole it goes in (or a round face or an edge), then choose the size and length; you get a threaded rod. Inch, pipe and power-screw threads and more starts wait under Thread form.' },
       { label: 'Thread on face', icon: 'Cable', class: 'Geometry.Hardware.ThreadOnFace', tip: 'Click the round face of a shaft or bore, then type the length (0: the whole face); you get a thread of the size that fits. Other forms and starts wait under Thread form.' },
       { label: 'Tapped hole', icon: 'CircleDot', class: 'Geometry.Hardware.IsoTappedHole', tip: 'Click the face where the hole goes, choose the size (M6, 1/4, G1/4) and the depth (0 goes through). You get a threaded hole: the tap drill bore with the thread noted, or modelled when asked.' },
@@ -743,48 +795,67 @@ export const COMMAND_TABS = [
       { label: 'Series', icon: 'Grid3x3', class: 'Geometry.Hardware.IsoFastenerSeries', tip: 'Click the face round each hole (the click lands on the middle of the hole), or Bolt circle first. One module, one line in the tree, a line each in the bill of materials.' },
       { label: 'Stack', icon: 'Layers3', class: 'Geometry.Hardware.IsoFastenerStack', tip: 'Screw or bolt with washer and nut through a grip; listed in the bill of materials. Click the top rim of the hole through the stack.' },
     ] },
-    { label: 'Data', commands: [
+    { label: 'Check and output', commands: [
       { label: 'Fit check', icon: 'Scan', action: 'export:fastenercheck', tip: 'Check every screw, bolt and nut: clearance holes, thread match, engagement, and the bolt standing a pitch beyond its nut. CSV.', use: 'Use it to verify clearance, thread match, and engagement for every fastener in your design, outputting a CSV report.' },
       { label: 'Thread table', icon: 'TableProperties', action: 'export:threadtable', tip: 'The thread series as CSV: ISO metric, Unified inch (UNC, UNF) and pipe (G, R, NPT), every size and pitch with its diameters, tap drill and stress area.', use: 'Use it to look up standard thread dimensions, tap drill sizes, and stress areas for ISO, Unified, or pipe series.' },
     ] },
   ] },
   { id: 'drilling', label: 'Drilling', context: ['Geometry.Hardware.HoleWizard', 'Geometry.Hardware.IsoHoleSeries', 'Geometry.Hardware.IsoTappedHole', 'Geometry.Hardware.IsoTappedHoleSeries', 'Geometry.Points.BoltCircle', 'Geometry.Points.LinePoints'], panels: [
-    { label: 'Holes', commands: [
+    { label: 'Make', commands: [
       { label: 'Hole wizard', group: 'Hole', kind: 'Standard sizes', icon: 'CircleDot', class: 'Geometry.Hardware.HoleWizard', tip: 'Simple, counterbore, counterdrill, countersink or tapped holes by standard size (M1.6-M64): click the face, and more points under Positions. Each leaves a hole record for the table, the check and the G-code.' },
       { label: 'Tapped hole', group: 'Hole', kind: 'Tapped', icon: 'CircleDot', class: 'Geometry.Hardware.IsoTappedHole', tip: 'Click the face where the hole goes, choose the size (M6, 1/4, G1/4) and the depth (0 goes through). You get a threaded hole: the tap drill bore with the thread noted, or modelled when asked.' },
-      { label: 'Hole', group: 'Hole', kind: 'By coordinates', icon: 'CircleDot', class: 'Geometry.Operations.HoleSolid', tip: 'Click the face where the hole goes (inside a round face it takes the centre), then set the diameter and the depth: the hole goes square into that face. Typed x, y, z (under More) drill straight down instead. Hole wizard gives standard sizes.' },
+      { label: 'Hole by coordinates', group: 'Hole', kind: 'By coordinates', icon: 'CircleDot', class: 'Geometry.Operations.HoleSolid', tip: 'Click the face where the hole goes (inside a round face it takes the centre), then set the diameter and the depth: the hole goes square into that face. Typed x, y, z (under More) drill straight down instead. Hole wizard gives standard sizes.' },
       { label: 'Hole series', group: 'Hole', kind: 'Series at many points', icon: 'Grid3x3', class: 'Geometry.Hardware.IsoHoleSeries', tip: 'Click the face at each spot a hole goes (or use the points of a Bolt circle), then choose the size and kind; you get the same hole at every spot as one module: a bolt circle, a row or a grid.' },
       { label: 'Tapped series', group: 'Hole', kind: 'Tapped series', icon: 'Grid3x3', class: 'Geometry.Hardware.IsoTappedHoleSeries', tip: 'Click the face at each spot a threaded hole goes (or use the points of a Bolt circle), then choose the thread size and depth; you get the same tapped hole at every spot as one module.' },
-    ] },
-    { label: 'Patterns', commands: [
       { label: 'Bolt circle', icon: 'Disc', class: 'Geometry.Points.BoltCircle', tip: 'Click the centre (a click inside a round face takes its centre), then the radius, how many and the first angle. You get points round a circle; Then makes holes, tapped holes or fasteners at them.' },
       { label: 'Line of points', icon: 'MoveHorizontal', class: 'Geometry.Points.LinePoints', tip: 'Click the first point (a corner, edge or face), then the step in X, Y and Z and how many. You get points in a row; Then makes holes, tapped holes or fasteners at them.' },
       { label: 'Grid', icon: 'Grid3x3', class: 'Geometry.Points.RectangularGrid', tip: 'Type how many rows and columns of points (they count points, not gaps) and the spacing in X and Y. You get a grid of points from the origin; Then makes holes, tapped holes or fasteners at them.' },
     ] },
-    { label: 'Check and output', commands: [
-      { label: 'Hole table', icon: 'TableProperties', action: 'export:holetable', tip: 'Every hole as CSV: place in mm, way in, kind, size, diameter, depth, thread, the metric drill and the nearest inch drill.', use: 'Export a CSV listing every hole\'s position, size, and thread details for documentation or manual drilling.' },
+    { label: 'Check', commands: [
       { label: 'Hole check', icon: 'ShieldCheck', action: 'export:holecheck', tip: 'Edge distance, spacing between holes, depth to diameter, thread engagement and whether a standard drill exists.', use: 'Run it to verify edge distances, spacing, depth, and thread engagement before drilling.' },
+      { label: 'Fit check', icon: 'Scan', action: 'export:fastenercheck', tip: 'Check every screw, bolt and nut: clearance holes, thread match, engagement.' },
+      { label: 'Thread table', icon: 'TableProperties', action: 'export:threadtable', tip: 'The thread series as CSV: ISO metric, Unified inch and pipe, with tap drills.' },
+      { label: 'Drill chart', icon: 'ListOrdered', action: 'export:drillchart', tip: 'Every standard drill: metric, number, letter and fractional, in mm and inches.', use: 'Look up the standard drill size for a specific metric, number, letter, or fractional hole.' },
+    ] },
+    { label: 'Output', commands: [
+      { label: 'Hole table', icon: 'TableProperties', action: 'export:holetable', tip: 'Every hole as CSV: place in mm, way in, kind, size, diameter, depth, thread, the metric drill and the nearest inch drill.', use: 'Export a CSV listing every hole\'s position, size, and thread details for documentation or manual drilling.' },
       { label: 'G-code', icon: 'FileDown', action: 'export:holegcode', tip: 'Drill, ream, counterbore, countersink and tap cycles from the hole records, one setup per face the holes go in from, one tool per operation. Speeds and feeds from the machining pack by material: check them.', use: 'Generate G-code cycles for drilling, tapping, and reaming from hole records, using one setup per face and tool per operation.' },
       { label: 'Excellon', icon: 'FileDown', action: 'export:holeexcellon', tip: 'Excellon drill files (metric) in a zip: one per part and per face the holes go in from, the part turned so that face is on top, one tool per drill diameter.', use: 'Export metric drill files in a zip for CNC machines, with one file per part and face.' },
       { label: 'Tool list', icon: 'ListOrdered', action: 'export:holetools', tip: 'Every tool the drilling needs with its number and length offset from the tool library (Specs/tools.json), or a free number where the library does not list it.', use: 'View the specific tool numbers and length offsets required for your drilling operations, sourced from the tool library or free entries.' },
-      { label: 'Drill chart', icon: 'ListOrdered', action: 'export:drillchart', tip: 'Every standard drill: metric, number, letter and fractional, in mm and inches.', use: 'Look up the standard drill size for a specific metric, number, letter, or fractional hole.' },
-      { label: 'Fit check', icon: 'Scan', action: 'export:fastenercheck', tip: 'Check every screw, bolt and nut: clearance holes, thread match, engagement.' },
-      { label: 'Thread table', icon: 'TableProperties', action: 'export:threadtable', tip: 'The thread series as CSV: ISO metric, Unified inch and pipe, with tap drills.' },
     ] },
   ] },
   { id: 'sheetmetal', label: 'Sheet', context: ['Geometry.SheetMetal.'], panels: [
-    { label: 'Create', commands: [
+    { label: 'Make', columns: 6, commands: [
       { label: 'Base flange', icon: 'Square', class: 'Geometry.SheetMetal.BaseFlange', tip: 'Click a closed sketch or outline (an open sketch: Path flange), then type the thickness, bend radius and K-factor; you get a flat sheet whose rules every later flange, hem and jog uses. A shop rule or bend method waits under Sheet rules.' },
       { label: 'Edge flange', icon: 'FoldVertical', class: 'Geometry.SheetMetal.EdgeFlange', tip: 'Click sheet edges: each gets a true bend and a flange. The face you click decides the direction. Inset flanges get a relief; corner closed mitres flanges that meet.' },
       { label: 'Miter flange', icon: 'FoldVertical', class: 'Geometry.SheetMetal.MiterFlange', tip: 'Click the edges of a chain: each gets a flange, and flanges that meet at a corner are mitred.' },
-      { label: 'Path flange', icon: 'Spline', class: 'Geometry.SheetMetal.PathFlange', tip: 'A sheet made along a path: choose an open sketch of lines (or give the corner points of its centre line); every corner gets a bend. Give a sheet and an edge point to run it off that edge.' },
       { label: 'Contour flange', icon: 'Spline', class: 'Geometry.SheetMetal.ContourFlange', tip: 'Run a sketched profile (lines, drawn square to an edge) off a sheet edge: the whole edge long, a bend at every corner. Pick more edges to run it round a chain, mitred at the corners.' },
+      { label: 'Lofted bend', icon: 'Layers', class: 'Geometry.SheetMetal.LoftedBend', tip: 'Sheet lofted from one closed polygon profile to another.' },
+      { label: 'From DXF', icon: 'FileInput', class: 'Geometry.SheetMetal.SheetFromDxf', tip: 'A base flange from a DXF drawing in the library: the largest loop is the outline, the rest are holes.' },
+      { label: 'Path flange', icon: 'Spline', class: 'Geometry.SheetMetal.PathFlange', tip: 'A sheet made along a path: choose an open sketch of lines (or give the corner points of its centre line); every corner gets a bend. Give a sheet and an edge point to run it off that edge.' },
       { label: 'Swept flange', icon: 'Spline', class: 'Geometry.SheetMetal.SweptFlange', tip: 'Run a sketched profile (lines, drawn square to the edge where you picked it) along a chain of sheet edges, curved or straight: a bend at every corner, mitred where edges meet.' },
-      { label: 'Normal cut', icon: 'Scissors', class: 'Geometry.SheetMetal.NormalCut', tip: 'Cut a profile all the way through the sheet along its plane normal, through bends and flanges too.' },
-      { label: 'Cross break', icon: 'X', class: 'Geometry.SheetMetal.CrossBreak', tip: 'Push a rectangle of a flat panel up to a shallow pyramid so its diagonals stiffen it.' },
-      { label: 'Bridge', icon: 'Waypoints', class: 'Geometry.SheetMetal.Bridge', tip: 'Slit a strip of the sheet along both sides and raise it in the middle.' },
+      { label: 'Rolled wall', icon: 'Cylinder', class: 'Geometry.SheetMetal.RolledWall', tip: 'A cylinder of sheet with a slit down one side.' },
+      { label: 'Conical bend', icon: 'Cone', class: 'Geometry.SheetMetal.ConicalBend', tip: 'A cone of sheet with a slit down one side.' },
+      { label: 'Hopper', icon: 'Filter', class: 'Geometry.SheetMetal.Hopper', tip: 'Sheet from one rectangle to another above it, open at both ends, mitred corners.' },
+      { label: 'Convert to sheet metal', icon: 'Box', class: 'Geometry.SheetMetal.ConvertToSheet', tip: 'Turn a solid that is sheet metal in shape into a sheet-metal part: a flat plate, a bent part (panels and round bends, as from STEP) or a shelled box (sharp corners become bends, wall corners are ripped). An imported bent part gets its thickness, bends and flanges found, so it unfolds like one made here.' },
+      { label: 'Bent bracket', icon: 'FoldVertical', class: 'Geometry.SheetMetal.SheetMetalFlange', tip: 'Click where its corner goes, or click a face to stand it on (it rises along the face normal), then type the thickness, bend radius, leg lengths and width, or choose a sheet rule. You get an L bracket that is a sheet-metal part: Edge flange, Hem and Flat pattern work on it. Base flange starts one from your own sketch.' },
+    ] },
+    { label: 'Features', commands: [
+      // Audit SM-023 (2026-12-08): the typed-xyz Hole left this tab (Hole wizard places holes by a click), and the paired Tab and slot came
+      // here from the Solid tab (as did Convert to sheet metal, SM-016: one button per job).
+      { label: 'Hole wizard', icon: 'CircleDot', class: 'Geometry.Hardware.HoleWizard', tip: 'Standard sized holes placed by a click; through holes in a sheet are cut in the flat pattern too.' },
       { label: 'Flanged hole', icon: 'CircleDot', class: 'Geometry.SheetMetal.FlangedHole', tip: 'A hole with a collar standing up round it.' },
+      { label: 'Vent', icon: 'Grid2x2', class: 'Geometry.SheetMetal.Vent', tip: 'A grid of slots, rectangles or round holes through the base flange.' },
+      { label: 'Slot', icon: 'Minus', class: 'Geometry.SheetMetal.Slot', tip: 'Click the face of the sheet where the middle of the opening goes, then choose slot, rectangle or round and its size; you get an opening cut through the sheet.' },
       { label: 'Flanged cutout', icon: 'CircleDot', class: 'Geometry.SheetMetal.FlangedCutout', tip: 'Cut a profile of any shape through the sheet with a flange standing round its whole rim.' },
+      { label: 'Tab', icon: 'Plug', class: 'Geometry.SheetMetal.Tab', tip: 'A tab standing out of a sheet edge, in the sheet plane. Pair it with a Slot in the mating sheet.' },
+      { label: 'Tab and slot', icon: 'Box', class: 'Geometry.SheetMetal.TabAndSlot', tip: 'Tabs on one part through matching slots in the part it stands on, both made at once: pick the tab part and the slot part, the count and width. In an assembly, right-click the step to write it into the part files.' },
+      { label: 'Clinch fasteners', icon: 'CircleDot', class: 'Geometry.SheetMetal.ClinchFasteners', tip: 'Press-in nuts, studs and standoffs: click the sheet, or a hole that is there, and choose the part. The hole it needs is drilled, and a sheet too thin or a hole too near the edge is reported.' },
+      { label: 'Rivets', icon: 'CircleDot', class: 'Geometry.Hardware.Rivets', tip: 'Blind or solid rivets through two or more sheets: click the sheet where one goes, or a hole that is there. The length comes from the sheets.' },
+      { label: 'Dimple', icon: 'Mountain', class: 'Geometry.SheetMetal.Dimple', tip: 'A conical cup pressed out of the sheet. The blank has no hole where it was.' },
+      { label: 'Bead', icon: 'Waves', class: 'Geometry.SheetMetal.Bead', tip: 'Click the sheet, then Sketch it now to draw the line on it (or choose a line). You get a half-round stiffening ridge along it; the blank stays flat.' },
+      { label: 'Louver', icon: 'Grid2x2', class: 'Geometry.SheetMetal.Louver', tip: 'An opening with a tab hinged along one side and lifted. The blank has a U-shaped slit.' },
+      { label: 'Bridge', icon: 'Waypoints', class: 'Geometry.SheetMetal.Bridge', tip: 'Slit a strip of the sheet along both sides and raise it in the middle.' },
       { label: 'Stiffening rib', icon: 'Minus', class: 'Geometry.SheetMetal.StiffeningRib', tip: 'A raised strip with sloping sides and ends pressed along a line.' },
       { label: 'Stamp', icon: 'Stamp', class: 'Geometry.SheetMetal.Stamp', tip: 'Press a punch solid of your own into the sheet: where it is drawn, or at points you click (its insertion point on each), turned as you set.' },
       { label: 'Dished hole', icon: 'CircleDot', class: 'Geometry.SheetMetal.DishedHole', tip: 'A conical dish pressed up from the sheet with a hole through its top: a lightening hole.' },
@@ -792,162 +863,186 @@ export const COMMAND_TABS = [
       { label: 'Standard die', icon: 'Stamp', class: 'Geometry.SheetMetal.FormingDie', tip: 'A standard die by name pressed into the sheet: louvre, lance, dimple, bead, or a round, square or slot emboss.' },
       { label: 'Forming tool', icon: 'Hammer', class: 'Geometry.SheetMetal.FormingTool', tip: 'Press a ready-made punch (round, square or slot) into the sheet at a point.' },
       { label: 'Tool catalogue', icon: 'Library', action: 'sheet-tools:open', tip: 'Open the forming tools drawer: embosses, counter-sink embosses, extruded holes M3 to M6, lances, card guides, louvres, ribs and your own. Pick one, then click a point on the sheet.' },
-      { label: 'Rolled wall', icon: 'Cylinder', class: 'Geometry.SheetMetal.RolledWall', tip: 'A cylinder of sheet with a slit down one side.' },
-      { label: 'Conical bend', icon: 'Cone', class: 'Geometry.SheetMetal.ConicalBend', tip: 'A cone of sheet with a slit down one side.' },
-      { label: 'Hopper', icon: 'Filter', class: 'Geometry.SheetMetal.Hopper', tip: 'Sheet from one rectangle to another above it, open at both ends, mitred corners.' },
-      { label: 'Lofted bend', icon: 'Layers', class: 'Geometry.SheetMetal.LoftedBend', tip: 'Sheet lofted from one closed polygon profile to another.' },
-      { label: 'Convert to sheet metal', icon: 'Box', class: 'Geometry.SheetMetal.ConvertToSheet', tip: 'Turn a solid that is sheet metal in shape into a sheet-metal part: a flat plate, a bent part (panels and round bends, as from STEP) or a shelled box (sharp corners become bends, wall corners are ripped). An imported bent part gets its thickness, bends and flanges found, so it unfolds like one made here.' },
-      { label: 'Bent bracket', icon: 'FoldVertical', class: 'Geometry.SheetMetal.SheetMetalFlange', tip: 'Click where its corner goes, or click a face to stand it on (it rises along the face normal), then type the thickness, bend radius, leg lengths and width, or choose a sheet rule. You get an L bracket that is a sheet-metal part: Edge flange, Hem and Flat pattern work on it. Base flange starts one from your own sketch.' },
     ] },
-    { label: 'Bend', commands: [
-      { label: 'Hem', icon: 'Undo2', class: 'Geometry.SheetMetal.Hem', tip: 'Click the sheet edges to hem, then type the return length and the gap; you get each edge folded right back over the sheet: stiffer, with no sharp edge.' },
-      { label: 'Jog', icon: 'Waypoints', class: 'Geometry.SheetMetal.Jog', tip: 'Click an edge: the sheet steps up and runs on flat, two bends turning opposite ways.' },
-      { label: 'Sheet gusset', icon: 'Triangle', class: 'Geometry.SheetMetal.SheetGusset', tip: 'Click a bend: a stiffening dent is pressed across it, a flat ramp inside joining the two panels.' },
-      { label: 'Wall bend', icon: 'FoldVertical', class: 'Geometry.SheetMetal.WallBend', tip: 'Join a separate plate standing on a sheet edge to the sheet with a true bend.' },
-      { label: 'Sketched bend', icon: 'Slash', class: 'Geometry.SheetMetal.SketchedBend', tip: 'Click the sheet, then the sketch with the bend line, then the side that stays flat; type the angle. The other side bends up or down and the flat length is kept.' },
-    ] },
-    { label: 'Corners', commands: [
-      { label: 'Rip', icon: 'Scissors', class: 'Geometry.SheetMetal.Rip', tip: 'A slit through the base flange along a line, so the part can unfold. (Reliefs are options of Edge flange; Closed corner closes a corner between flanges.)' },
-      { label: 'Break corner', icon: 'Square', class: 'Geometry.SheetMetal.BreakCorner', tip: 'Round or chamfer corners of the base flange in the sheet plane. Put a point at each corner; the flat pattern and DXF keep a true arc.' },
-      { label: 'Corner relief', icon: 'Square', class: 'Geometry.SheetMetal.CornerRelief', tip: 'Click corners where two flanges meet: a relief (rectangular, round or a tear) is cut so the corner bends without tearing.' },
-      { label: 'Closed corner', icon: 'SquareDashed', class: 'Geometry.SheetMetal.ClosedCorner', tip: 'Click two flanges made separately that meet at a corner: both run into it, butt (mitred), overlap or underlap, a gap apart. The flat pattern follows.', use: 'Use it to close a box corner between flanges added one feature at a time; flanges of one Edge flange close with its own corner option.' },   // audit SM-009
-      { label: 'Corner trim', icon: 'Scissors', class: 'Geometry.SheetMetal.CornerTrim', tip: 'Reliefs at the bend-line ends, or broken corners, cut on the flat pattern only.' },
-    ] },
-    { label: 'Features', commands: [
-      { label: 'From DXF', icon: 'FileInput', class: 'Geometry.SheetMetal.SheetFromDxf', tip: 'A base flange from a DXF drawing in the library: the largest loop is the outline, the rest are holes.' },
-      // Audit SM-023 (2026-12-08): the typed-xyz Hole left this tab (Hole wizard places holes by a click), and the paired Tab and slot came
-      // here from the Solid tab (as did Convert to sheet metal, SM-016: one button per job).
-      { label: 'Hole wizard', icon: 'CircleDot', class: 'Geometry.Hardware.HoleWizard', tip: 'Standard sized holes placed by a click; through holes in a sheet are cut in the flat pattern too.' },
-      { label: 'Vent', icon: 'Grid2x2', class: 'Geometry.SheetMetal.Vent', tip: 'A grid of slots, rectangles or round holes through the base flange.' },
-      { label: 'Slot', icon: 'Minus', class: 'Geometry.SheetMetal.Slot', tip: 'Click the face of the sheet where the middle of the opening goes, then choose slot, rectangle or round and its size; you get an opening cut through the sheet.' },
-      { label: 'Tab', icon: 'Plug', class: 'Geometry.SheetMetal.Tab', tip: 'A tab standing out of a sheet edge, in the sheet plane. Pair it with a Slot in the mating sheet.' },
-      { label: 'Tab and slot', icon: 'Box', class: 'Geometry.SheetMetal.TabAndSlot', tip: 'Tabs on one part through matching slots in the part it stands on, both made at once: pick the tab part and the slot part, the count and width.' },
-      { label: 'Dimple', icon: 'Mountain', class: 'Geometry.SheetMetal.Dimple', tip: 'A conical cup pressed out of the sheet. The blank has no hole where it was.' },
-      { label: 'Bead', icon: 'Waves', class: 'Geometry.SheetMetal.Bead', tip: 'Click the sheet, then Sketch it now to draw the line on it (or choose a line). You get a half-round stiffening ridge along it; the blank stays flat.' },
-      { label: 'Louver', icon: 'Grid2x2', class: 'Geometry.SheetMetal.Louver', tip: 'An opening with a tab hinged along one side and lifted. The blank has a U-shaped slit.' },
+    { label: 'Change', commands: [
+      { label: 'Hem', section: 'Bends', icon: 'Undo2', class: 'Geometry.SheetMetal.Hem', tip: 'Click the sheet edges to hem, then type the return length and the gap; you get each edge folded right back over the sheet: stiffer, with no sharp edge.' },
+      { label: 'Sketched bend', section: 'Bends', icon: 'Slash', class: 'Geometry.SheetMetal.SketchedBend', tip: 'Click the sheet, then the sketch with the bend line, then the side that stays flat; type the angle. The other side bends up or down and the flat length is kept.' },
+      { label: 'Corner relief', section: 'Corners', group: 'Corner', icon: 'Square', class: 'Geometry.SheetMetal.CornerRelief', tip: 'Click corners where two flanges meet: a relief (rectangular, round or a tear) is cut so the corner bends without tearing.' },
+      { label: 'Rip', section: 'Corners', icon: 'Scissors', class: 'Geometry.SheetMetal.Rip', tip: 'A slit through the base flange along a line, so the part can unfold. (Reliefs are options of Edge flange; Closed corner closes a corner between flanges.)' },
+      { label: 'Closed corner', section: 'Corners', group: 'Corner', icon: 'SquareDashed', class: 'Geometry.SheetMetal.ClosedCorner', tip: 'Click two flanges made separately that meet at a corner: both run into it, butt (mitred), overlap or underlap, a gap apart. The flat pattern follows.', use: 'Use it to close a box corner between flanges added one feature at a time; flanges of one Edge flange close with its own corner option.' },   // audit SM-009
+      { label: 'Corner of two sheets', section: 'Corners', group: 'Corner', icon: 'SquareDashed', class: 'Geometry.SheetMetal.SheetCorner', tip: 'The corner between two separate sheets, such as two panels of a box: click the broad face of each wall. One runs over the other, or both stop for a weld.' },
+      { label: 'Corner trim', section: 'Corners', group: 'Corner', icon: 'Scissors', class: 'Geometry.SheetMetal.CornerTrim', tip: 'Reliefs at the bend-line ends, or broken corners, cut on the flat pattern only.' },
+      { label: 'Break corner', section: 'Corners', group: 'Corner', icon: 'Square', class: 'Geometry.SheetMetal.BreakCorner', tip: 'Round or chamfer corners of the base flange in the sheet plane. Put a point at each corner; the flat pattern and DXF keep a true arc.' },
+      { label: 'Jog', section: 'Bends', icon: 'Waypoints', class: 'Geometry.SheetMetal.Jog', tip: 'Click an edge: the sheet steps up and runs on flat, two bends turning opposite ways.' },
+      { label: 'Wall bend', section: 'Bends', icon: 'FoldVertical', class: 'Geometry.SheetMetal.WallBend', tip: 'Join a separate plate standing on a sheet edge to the sheet with a true bend.' },
+      { label: 'Sheet gusset', section: 'Bends', icon: 'Triangle', class: 'Geometry.SheetMetal.SheetGusset', tip: 'Click a bend: a stiffening dent is pressed across it, a flat ramp inside joining the two panels.' },
+      { label: 'Normal cut', icon: 'Scissors', class: 'Geometry.SheetMetal.NormalCut', tip: 'Cut a profile all the way through the sheet along its plane normal, through bends and flanges too.' },
+      { label: 'Cross break', icon: 'X', class: 'Geometry.SheetMetal.CrossBreak', tip: 'Push a rectangle of a flat panel up to a shallow pyramid so its diagonals stiffen it.' },
     ] },
     { label: 'Flat', commands: [
-      { label: 'Flatten', icon: 'Layers2', action: 'sheet:flatten', tip: 'Show the sheet-metal parts flat, or folded again. Display only: no Flat pattern is added to the model.', use: 'Use it to look at the flat blank while you design the folded part; add Flat pattern when the model itself needs the flat solid.' },
       { label: 'Flat view', icon: 'Layers2', action: 'sheet:flat-view', tip: 'The parts drawn flat beside the 3D view, with the bend list: number, direction, angle, radius and length. Pick a bend in the list, the drawing or the 3D view and it is shown in all three.', use: 'Use it to check the blank and each bend while the 3D view stays folded; Flatten shows the part itself flat instead.' },   // audit SM-012
       { label: 'Flat pattern', icon: 'Layers2', class: 'Geometry.SheetMetal.FlatPattern', tip: 'The part laid flat as it is cut, each bend taking its allowance.' },
       { label: 'Unfold', icon: 'Layers3', class: 'Geometry.SheetMetal.Unfold', tip: 'Lay the part flat in place to add holes and cuts that run across the bends; then Refold it.' },
       { label: 'Refold', icon: 'FoldVertical', class: 'Geometry.SheetMetal.Refold', tip: 'Fold an unfolded part back: cuts made on the flat go onto the base, the flanges and around the bends.' },
+      { label: 'Flatten', icon: 'Layers2', action: 'sheet:flatten', tip: 'Show the sheet-metal parts flat, or folded again. Display only: no Flat pattern is added to the model.', use: 'Use it to look at the flat blank while you design the folded part; add Flat pattern when the model itself needs the flat solid.' },
       { label: 'Map point', icon: 'Crosshair', class: 'Geometry.SheetMetal.SheetMapPoint', tip: 'A point on the flat pattern placed on the folded part, or the other way.' },
       { label: 'Map curve', icon: 'Spline', class: 'Geometry.SheetMetal.SheetMapCurve', tip: 'A curve on the flat pattern wrapped onto the folded part round its bends, or the other way.' },
+    ] },
+    { label: 'Check', commands: [
+      { label: 'Sheet check', icon: 'ShieldCheck', action: 'export:sheetcheck', tip: 'Design-for-manufacture check as CSV: bend radius against the thickness, flange length, hole near a bend, hole size.', use: 'Run it to verify bend radii, flange lengths, and hole placements against thickness before manufacturing.' },
+      { label: 'Sheet check in 3D', icon: 'ShieldCheck', action: 'inspect:sheet-check', tip: 'The sheet check drawn on the part: failing bends as red lines, holes too near a bend or too small as markers. Its limits come from the sheet rule.' },   // audit SM-015
+      { label: 'Radius check', icon: 'Radius', action: 'export:radiuscheck', tip: 'Each bend\'s inside radius against the thickness (also for bent parts read from STEP) and the smallest radius of every part, as CSV.', use: 'Use it to verify if bend radii meet thickness requirements and find the smallest radius in a part.' },
+    ] },
+    { label: 'Output', commands: [
       { label: 'Export flat pattern…', icon: 'FileDown', action: 'sheet:flat-export', tip: 'The flat-pattern DXF with every option in one dialog: layers, curves as arcs, part names, bend notes, form marks, one file per part.' },   // audit SM-014: the one flat DXF entry (round 3 removed the five option buttons)
       { label: 'Bend table', icon: 'TableProperties', action: 'export:bends', tip: 'Download each bend as CSV: direction, angle, radius, allowance, deduction and length.', use: 'Download a CSV list of each bend\'s direction, angle, radius, allowance, deduction, and length for external processing.' },
       { label: 'Sheet cut list', icon: 'TableProperties', action: 'export:sheetlist', tip: 'Download each sheet-metal part as CSV: blank size, cut length, pierces, bends, flat area and mass.', use: 'Use it to quote or order sheet parts: blank size and cutting length per part.' },
-      { label: 'Sheet check', icon: 'ShieldCheck', action: 'export:sheetcheck', tip: 'Design-for-manufacture check as CSV: bend radius against the thickness, flange length, hole near a bend, hole size.', use: 'Run it to verify bend radii, flange lengths, and hole placements against thickness before manufacturing.' },
-      { label: 'Sheet check in 3D', icon: 'ShieldCheck', action: 'inspect:sheet-check', tip: 'The sheet check drawn on the part: failing bends as red lines, holes too near a bend or too small as markers. Its limits come from the sheet rule.' },   // audit SM-015
       { label: 'Nest', icon: 'LayoutGrid', action: 'export:nest', tip: 'Flat patterns packed onto stock sheets as an SVG layout, with the share of each sheet used.', use: 'Use it to pack flat patterns onto stock sheets as an SVG layout, showing the share of each sheet used.' },
       { label: 'Nest table', icon: 'TableProperties', action: 'export:nestcsv', tip: 'Where each flat part sits on which sheet, as CSV.', use: 'Use it to get a CSV listing where each flat part sits on which sheet, for tracking or external processing.' },
     ] },
-    { label: 'Rules', commands: [
+    { label: 'Set up', commands: [
       { label: 'Sheet metal rules', icon: 'Settings2', action: 'rules:sheet', tip: 'See, change and add the named sheet rules (material, thickness, bend radius, K-factor) that Base flange offers.' },
-      { label: 'Radius check', icon: 'Radius', action: 'export:radiuscheck', tip: 'Each bend\'s inside radius against the thickness (also for bent parts read from STEP) and the smallest radius of every part, as CSV.', use: 'Use it to verify if bend radii meet thickness requirements and find the smallest radius in a part.' },
-    ] },
-    { label: 'Configure', commands: [
       { label: 'Parameters', icon: 'FunctionSquare', action: 'parameters', tip: 'The values that drive the model (lengths, angles, counts): change one and every feature that uses it follows. Also sweeps, configurations and the parameter graph.' },
-      { label: 'Configuration table', icon: 'TableProperties', action: 'parameters:table', tip: 'Every configuration as a row and every parameter as a column: type the values, preview a row, apply it.' },
+      { label: 'Configuration table', caption: 'Config table', icon: 'TableProperties', action: 'parameters:table', tip: 'Every configuration as a row and every parameter as a column: type the values, preview a row, apply it.' },
       { label: 'Configure', icon: 'SlidersHorizontal', action: 'parameters:configurations', tip: 'Save the current values as a named configuration, preview or apply one.' },
     ] },
   ] },
   { id: 'weldments', label: 'Weldments', context: ['Geometry.Solids.RectBeam', 'Geometry.Solids.HollowTube', 'Geometry.Weldments.'], panels: [
-    { label: 'Members', commands: [
+    { label: 'Make', commands: [
       { label: 'Structural member', icon: 'Frame', class: 'Geometry.Weldments.StructuralMember', tip: 'Click a sketch of the frame (or Sketch it now): one member along each line. Pick a standard size (SHS, RHS, CHS, L, UPN, IPE, HEA, flat, round bar) or give your own; mitred or butted where they meet.' },
       { label: 'Custom member', icon: 'Frame', class: 'Geometry.Weldments.CustomStructuralMember', tip: 'Click the closed sketch of your section, then the sketch of the frame lines (Sketch it now draws either). Your section runs along each line; cut list and weld table follow.' },
       { label: 'Beam', icon: 'Frame', class: 'Geometry.Solids.RectBeam', tip: 'Click the edge it runs along (or a round face for its axis), type the width, height and wall (0 gives a solid bar). You get a rectangular beam or tube: frames and weldments.' },
-    ] },
-    { label: 'Details', commands: [
-      { label: 'Trim/extend', icon: 'Scissors', class: 'Geometry.Weldments.TrimExtendMember', tip: 'Click the member, then a flat face to take its end to (or choose a plane, or click a member to butt against): it is run on or cut back. Updates the cut list.' },
       { label: 'Bent tube', icon: 'Cable', class: 'Geometry.Weldments.BentTube', tip: 'Click a sketch or 3D sketch of straight lines (or Sketch it now): each corner is a bend. Carries the bender data and the developed length.' },
+    ] },
+    { label: 'Fasteners', commands: [
+      { label: 'End plate joint', icon: 'Square', class: 'Geometry.Weldments.EndPlateJoint', tip: 'Bolt a beam to a column: click the end of the beam, then the part it meets. The plate, the holes in both and the bolts are made at once.' },
+      { label: 'Splice', icon: 'Layers2', class: 'Geometry.Weldments.SpliceJoint', tip: 'Join two I beams end to end with bolted plates: click one beam, then the other.' },
+      { label: 'Clip angles', icon: 'CornerDownRight', class: 'Geometry.Weldments.ClipAngleJoint', tip: 'Bolt the web of a beam to a column with two angles: click the end of the beam, then the part it meets.' },
+    ] },
+    { label: 'Welds', commands: [
+      { label: 'Weld bead', icon: 'Spline', class: 'Geometry.Weldments.WeldBeadAtFaces', tip: 'A fillet weld in the corner where two parts meet: click the side of the column (or member), then the plate it stands on, and set the leg size. It runs the length the two faces share and is listed in the weld table. (Along a line you give: Weld bead in All modules.)' },
+      { label: 'Groove weld', icon: 'Triangle', class: 'Geometry.Weldments.GrooveWeld', tip: "A V or square groove weld between two plates butted edge to edge: pick the seam line, click the plates' top face beside it, set the angle and root gap. Listed in the Weld table by type." },   // audit WD-002
+      { label: 'Intermittent weld', icon: 'Waypoints', class: 'Geometry.Weldments.IntermittentWeldAtFaces', tip: 'Short welds at a pitch along the corner where two parts meet (a 50-100 weld): click the two faces, then set the bead length and pitch. As many as fit, centred on the seam; listed in the weld table. (Along a line you give: Intermittent weld in All modules.)' },
+      { label: 'Plug weld', icon: 'CircleDot', class: 'Geometry.Weldments.PlugWeld', tip: "A round plug of weld through the top plate of a lap joint: click the hole's centre on the plate, set the diameter. Listed in the Weld table by type." },   // audit WD-002
+      { label: 'Spot welds', icon: 'CircleDot', class: 'Geometry.Weldments.SpotWelds', tip: 'A row of spot welds or clinch points: click the edge of a flange, then the sheet it lies on, and type the pitch and the distance from the edge.' },
+      { label: 'Weld line', icon: 'Spline', class: 'Geometry.Curves.IntersectionCurve', tip: 'The exact seam where two parts meet, and its length: the run a weld all round would take.' },
+      { label: 'Bond layer', icon: 'Layers', class: 'Geometry.Weldments.BondLayer', tip: 'Glue, braze, solder or sealant between two faces that stand a little apart: click one face, then the other.' },
+    ] },
+    { label: 'Parts', commands: [
+      { label: 'Ladder', icon: 'Rows4', class: 'Geometry.Weldments.Ladder', tip: 'A fixed ladder with rungs, side rails and wall brackets: click where it stands and give the height. Its rungs and side rails are checked by hand formulas.' },
+      { label: 'Handrail', icon: 'Fence', class: 'Geometry.Weldments.Handrail', tip: 'Posts, a top rail and a middle rail of round tube: click the points on the floor it runs along. Checked for 300 N per metre sideways.' },
+      { label: 'Stair', icon: 'ArrowUpRight', class: 'Geometry.Weldments.StairFlight', tip: 'A straight steel stair with plate stringers and treads: click its foot and give the height it climbs. Its treads and stringers are checked by hand formulas.' },
+    ] },
+    { label: 'Change', commands: [
+      { label: 'Trim/extend', icon: 'Scissors', class: 'Geometry.Weldments.TrimExtendMember', tip: 'Click the member, then a flat face to take its end to (or choose a plane, or click a member to butt against): it is run on or cut back. Updates the cut list.' },
       { label: 'Gusset', icon: 'Triangle', class: 'Geometry.Weldments.GussetAtFaces', tip: 'A triangular plate that braces a corner: click the side of the column (or member), then the plate it stands on, and set how far each leg runs. You get a separate plate in the cut list. (By three points: Gusset in All modules.)' },
       { label: 'End cap', icon: 'Square', class: 'Geometry.Weldments.EndCap', tip: 'Click the end of a member: a plate of its outline closes it, outside, inside or set in, optionally pulled in from the edge.' },
       { label: 'Base plate', icon: 'Layers2', class: 'Geometry.Weldments.BasePlate', tip: 'A plate wider than a column end, with a bolt hole in each corner. Click the end face.' },
-      { label: 'Weld bead', icon: 'Spline', class: 'Geometry.Weldments.WeldBeadAtFaces', tip: 'A fillet weld in the corner where two parts meet: click the side of the column (or member), then the plate it stands on, and set the leg size. It runs the length the two faces share and is listed in the weld table. (Along a line you give: Weld bead in All modules.)' },
-      { label: 'Intermittent weld', icon: 'Waypoints', class: 'Geometry.Weldments.IntermittentWeldAtFaces', tip: 'Short welds at a pitch along the corner where two parts meet (a 50-100 weld): click the two faces, then set the bead length and pitch. As many as fit, centred on the seam; listed in the weld table. (Along a line you give: Intermittent weld in All modules.)' },
-      { label: 'Groove weld', icon: 'Triangle', class: 'Geometry.Weldments.GrooveWeld', tip: "A V or square groove weld between two plates butted edge to edge: pick the seam line, click the plates' top face beside it, set the angle and root gap. Listed in the Weld table by type." },   // audit WD-002
-      { label: 'Plug weld', icon: 'CircleDot', class: 'Geometry.Weldments.PlugWeld', tip: "A round plug of weld through the top plate of a lap joint: click the hole's centre on the plate, set the diameter. Listed in the Weld table by type." },   // audit WD-002
-      { label: 'Weld line', icon: 'Spline', class: 'Geometry.Curves.IntersectionCurve', tip: 'The exact seam where two parts meet, and its length: the run a weld all round would take.' },
+      { label: 'Join', icon: 'Combine', class: 'Geometry.Boolean.BooleanUnion', tip: 'Click the first body, then the bodies to add to it. You get one solid of them all; they must touch or overlap.' },
       { label: 'Tube centre line', icon: 'Cable', class: 'Geometry.Weldments.TubeCentreLine', tip: 'The centre line of an imported tube or bar: its corner points, bend radius, diameter and wall, ready to rebuild it as a Bent tube.' },
     ] },
-    { label: 'Join', commands: [
-      { label: 'Join', icon: 'Combine', class: 'Geometry.Boolean.BooleanUnion', tip: 'Click the first body, then the bodies to add to it. You get one solid of them all; they must touch or overlap.' },
+    { label: 'Strength', commands: [
+      { label: 'Weld strength', icon: 'Spline', class: 'Geometry.Weldments.WeldStrength', tip: 'Click the weld beads, type the load in kN and the strength of the steel: the stress on the throat of the fillet welds against EN 1993-1-8. A hand calculation.' },
+      { label: 'Bolt strength', icon: 'Pin', class: 'Geometry.Weldments.BoltStrength', tip: 'Click the bolts and type the load in kN: shear, tension, both together, bearing and tear-out at the edge, by EN 1993-1-8. A hand calculation.' },
+      { label: 'Rivet strength', icon: 'CircleDot', class: 'Geometry.Weldments.RivetStrength', tip: 'Click the rivets and type the load in kN: shear, tension, bearing and tear-out at the edge. Blind rivets need the force their maker gives. A hand calculation.' },
+      { label: 'Glue strength', icon: 'Layers', class: 'Geometry.Weldments.BondStrength', tip: 'Click a bond layer (glue, solder or braze), type the load in kN and the strength from the data sheet. A hand calculation.' },
+      { label: 'Point strength', icon: 'Grid3x3', class: 'Geometry.Weldments.PointStrength', tip: 'Clinch points and spot welds: click them, type the load in kN and the force one point held in a test. There is no reliable formula for a clinch point.' },
+      { label: 'Strength check', icon: 'ShieldCheck', action: 'export:strengthcheck', tip: 'Every strength check of the model as CSV: the joints you gave a load, and ladders, stairs and handrails, which check themselves. Formula, assumption, load, stress, limit and how much of it is used. Hand calculations: they do not replace a design check by a responsible engineer.', use: 'Use it to see every strength check with its formula, assumption and source in one table.' },
     ] },
-    { label: 'Output', commands: [
+    { label: 'Check and output', commands: [
       { label: 'Cut list', icon: 'TableProperties', action: 'export:cutlist', tip: 'Download the members as CSV: stock, cut length, end cuts, quantity and mass, with the total length and mass of each stock.', use: 'Use it to download member data like stock, cut length, and mass as a CSV for ordering.' },
+      { label: 'Cut list by component', caption: 'Cut list, split', icon: 'TableProperties', action: 'export:cutlistparts', tip: 'The cut list with a list of its own for each component of the assembly, instead of one for all of them.', use: 'Use it when each welded unit is sawn and built on its own.' },
       { label: 'Cut plan', icon: 'Scissors', action: 'export:cutplan', tip: 'Download the bars to buy as CSV: the cuts on each stock bar, what is left, and the waste, from the stock length and saw kerf set on the members.', use: 'Use it to get a CSV of stock bar cuts, leftovers, and waste, rather than the member list or weld details.' },
       { label: 'Weld check', icon: 'ShieldCheck', action: 'export:weldcheck', tip: 'Every weld bead against the parts it touches: leg size between the smallest the thicker part asks for and the thickness of the thinner, shortest bead, and members that touch with no weld. Proportions only, not strength.', use: 'Run it to check if weld leg sizes and bead lengths meet minimum proportions, rather than exporting data.' },
       { label: 'Weld table', icon: 'ClipboardList', action: 'export:weldtable', tip: 'Download every weld bead as CSV: size, length, process, quantity, total run and mass.', use: 'Download weld bead data like size, length, and mass as CSV; for member stock details use Cut list.' },
+      { label: 'Weld points', icon: 'ClipboardList', action: 'export:weldpoints', tip: 'The place of every spot weld and clinch point as CSV, with the way into the sheets and the parts it joins.', use: 'Use it to give the points to a robot or a press.' },
     ] },
-    { label: 'Configure', commands: [
+    { label: 'Set up', commands: [
+      { label: 'Profile sizes', icon: 'Settings2', action: 'rules:profiles', tip: 'See, change and add the sizes Structural member offers: your own sections stand in the list with the standard ones.', use: 'Use it to add the sections your shop buys to the size list of Structural member.' },
       { label: 'Parameters', icon: 'FunctionSquare', action: 'parameters', tip: 'The values that drive the model (lengths, angles, counts): change one and every feature that uses it follows. Also sweeps, configurations and the parameter graph.' },
-      { label: 'Configuration table', icon: 'TableProperties', action: 'parameters:table', tip: 'Every configuration as a row and every parameter as a column: type the values, preview a row, apply it.' },
+      { label: 'Configuration table', caption: 'Config table', icon: 'TableProperties', action: 'parameters:table', tip: 'Every configuration as a row and every parameter as a column: type the values, preview a row, apply it.' },
       { label: 'Configure', icon: 'SlidersHorizontal', action: 'parameters:configurations', tip: 'Save the current values as a named configuration, preview or apply one.' },
     ] },
   ] },
-  { id: 'pipes', label: 'Pipes', context: ['Geometry.Pipes.PipeRun', 'Geometry.Pipes.PipeRoute', 'Geometry.Pipes.PipeClose', 'Geometry.Pipes.CursorAt', 'Geometry.Pipes.CursorGo', 'Geometry.Pipes.CursorTurn', 'Geometry.Pipes.CursorRoute', 'Geometry.Pipes.Port', 'Geometry.Pipes.PortAt', 'Geometry.Pipes.PortIn', 'Geometry.Pipes.PipeFittings', 'Geometry.Pipes.PipeTee', 'Geometry.Pipes.PipeBranch', 'Geometry.Pipes.PipeFlange', 'Geometry.Pipes.PipeCap', 'Geometry.Pipes.PipeReducer', 'Geometry.Pipes.RouteStation'], panels: [
+  { id: 'pipes', label: 'Pipes', context: ['Geometry.Pipes.PipeRun', 'Geometry.Pipes.PipeRoute', 'Geometry.Pipes.PipeClose', 'Geometry.Pipes.CursorAt', 'Geometry.Pipes.CursorGo', 'Geometry.Pipes.CursorTurn', 'Geometry.Pipes.CursorRoute', 'Geometry.Pipes.Port', 'Geometry.Pipes.PortAt', 'Geometry.Pipes.PortIn', 'Geometry.Pipes.PipeFittings', 'Geometry.Pipes.PipeTee', 'Geometry.Pipes.PipeBranch', 'Geometry.Pipes.PipeFlange', 'Geometry.Pipes.PipeCap', 'Geometry.Pipes.PipeReducer', 'Geometry.Pipes.RouteStation', 'Geometry.Pipes.PipeSpec', 'Geometry.Pipes.PipeSlope', 'Geometry.Pipes.PipeLengths', 'Geometry.Pipes.FlangeJoint', 'Geometry.Pipes.PipeValve', 'Geometry.Pipes.PipeInline', 'Geometry.Pipes.PipeSupports', 'Geometry.Pipes.HoseAssembly'], panels: [
     { label: 'Ports', commands: [
       { label: 'Port', icon: 'CircleDot', class: 'Geometry.Pipes.Port', tip: 'Click the pipe end or connector face: you get a loose connection point on its middle, square to the face, with a size and kind, for a route to start or end on. It stays where it was clicked; Port on part gives the part a named port that moves with it, and Port in reads that port back.' },
       { label: 'Port on part', icon: 'Plug', class: 'Geometry.Pipes.PortAt', tip: 'Click the face of the part where the pipe or cable joins, then name the port and give its size; you get a connection point that leaves square to the face and moves with the part.' },
       { label: 'Port in', icon: 'LocateFixed', class: 'Geometry.Pipes.PortIn', tip: 'Read a port of a part as it is placed now, to start or end a route: click its marker in the 3D view, or click the part and choose the port from the list. (Pipe route and Close take the marker click themselves.)' },
     ] },
-    { label: 'Route', commands: [
+    { label: 'Make', commands: [
+      { label: 'Pipe route', icon: 'Spline', class: 'Geometry.Pipes.PipeRoute', bindings: { standard: '"EN 10255 medium"', size: '"DN25"' }, tip: 'Click the port marker the pipe starts at and the one it ends at, then the points it passes on the way; you get the route, leaving and arriving along the ports, with its length, bends and end gap; feed it to Pipe run or Fittings. (Walking a route step by step: Cursor, Go, Turn and Cursor route in All modules.)' },
+      { label: 'Line class', icon: 'SlidersHorizontal', class: 'Geometry.Pipes.PipeSpec', tip: 'Click a route, choose the class of the line and its size. Every piece you then put on its route takes size, wall, material, elbow, flange and gasket from it: change the size here and the whole line follows.' },
+      { label: 'Slope', icon: 'ArrowDown', class: 'Geometry.Pipes.PipeSlope', tip: 'Click a route and type the fall in millimetres per metre. You get the route with every level leg falling, and the route check checks it.' },
+      { label: 'Pipe run', icon: 'Cable', class: 'Geometry.Pipes.PipeRun', tip: 'A tube or pipe on a route: click the route (a Pipe route or a 3D sketch), then pick a standard and size to fill the diameter, wall and bend radius. Hollow wall, true bends, bender data. No route yet: the panel offers to make one first.' },
+      { label: 'Tube', icon: 'Cable', class: 'Geometry.Weldments.BentTube', tip: 'Click a sketch or 3D sketch of straight lines (or Sketch it now): each corner is a bend. Carries the tube bender data.' },
       // Tool guide batch D (2026-12-09): the cursor walk (Cursor, Go, Turn, Cursor route) is in All modules only. It is a route written as steps,
       // each a module naming the one before, for typed MT and agents; Pipe route does the same job by clicks (port markers, then the corners).
       { label: 'Close', icon: 'CornerDownRight', class: 'Geometry.Pipes.PipeClose', tip: 'Click the port marker the gap starts at, then the one it ends at. You get the route that closes it: straight out of each port, one cross leg between, and a bend at each corner.' },
-      { label: 'Pipe route', icon: 'Spline', class: 'Geometry.Pipes.PipeRoute', bindings: { standard: '"EN 10255 medium"', size: '"DN25"' }, tip: 'Click the port marker the pipe starts at and the one it ends at, then the points it passes on the way; you get the route, leaving and arriving along the ports, with its length, bends and end gap; feed it to Pipe run or Fittings. (Walking a route step by step: Cursor, Go, Turn and Cursor route in All modules.)' },
-    ] },
-    { label: 'Run', commands: [
-      { label: 'Pipe run', icon: 'Cable', class: 'Geometry.Pipes.PipeRun', tip: 'A tube or pipe on a route: click the route (a Pipe route or a 3D sketch), then pick a standard and size to fill the diameter, wall and bend radius. Hollow wall, true bends, bender data. No route yet: the panel offers to make one first.' },
-      { label: 'Tube', icon: 'Cable', class: 'Geometry.Weldments.BentTube', tip: 'Click a sketch or 3D sketch of straight lines (or Sketch it now): each corner is a bend. Carries the tube bender data.' },
     ] },
     { label: 'Fittings', commands: [
       { label: 'Fittings', icon: 'Combine', class: 'Geometry.Pipes.PipeFittings', tip: 'Click a route: you get every straight and every elbow of it as a fitted pipeline in one module, each a line of the bill of materials. No route yet: the panel offers to make one first.' },
       { label: 'Piece', icon: 'Cable', class: 'Geometry.Pipes.PipePiece', tip: 'Click the route, then click the straight or the bend you want; you get that one piece of pipe on its own. (Every piece at once: Fittings.)' },
       { label: 'Tee', icon: 'Network', class: 'Geometry.Pipes.PipeTee', tip: 'Click the point on the header where the branch leaves, then set Header along and Branch toward from the list or by a click on a pipe edge or face; you get a tee with a port at each of its three ends. A branch bigger than the header is refused.' },
-    ] },
-    { label: 'Branch and ends', commands: [
-      { label: 'Station', icon: 'LocateFixed', class: 'Geometry.Pipes.RouteStation', tip: 'Click a route, then click on it where the point goes: you get a point there, with the direction a branch or a clip leaves in. The distance along the route can be typed too.' },
-      { label: 'Stations', icon: 'Stamp', class: 'Geometry.Pipes.RouteStations', bindings: { pitch: '300 mm' }, tip: 'Points at a pitch along a route, 300 mm apart to start: click the route, then click on it where the first goes. Then feed the points to Series (Threads tab) to put a clip or a hanger at each one.' },
-      { label: 'Branch', icon: 'Network', class: 'Geometry.Pipes.PipeBranch', tip: 'Click the header route, then click on it where the branch goes, and choose the branch size: a tee, a reducing tee or an olet by the size table.' },
-      { label: 'Flange', icon: 'Disc', class: 'Geometry.Pipes.PipeFlange', tip: 'Click the end face of the pipe, choose its standard and size and the flange size. You get a weld-neck flange with bolt holes on that end, with a face port to mate with.' },
+      { label: 'Pipe flange', icon: 'Disc', class: 'Geometry.Pipes.PipeFlange', tip: 'Click the end face of the pipe, choose its standard and size and the flange size. You get a weld-neck or slip-on flange with bolt holes on that end, with a face port to mate with.' },
+      { label: 'Flange joint', icon: 'Layers2', class: 'Geometry.Pipes.FlangeJoint', tip: 'Click the route, then click on it where the joint goes: two flanges, a gasket and the bolts, and the pipe is cut for them. Or one flange to a pump, or a blind end.' },
       { label: 'Cap', icon: 'CircleDot', class: 'Geometry.Pipes.PipeCap', tip: 'Click the end face of the pipe, then choose its standard and size (or type the diameter and wall). You get an end cap that closes the pipe, with a port where the run is welded on.' },
       { label: 'Reducer', icon: 'Cone', class: 'Geometry.Pipes.PipeReducer', tip: 'Click the end face of the pipe, type the small diameter. You get a reducer stepping the pipe down to that size, with a port at each end. Going up is refused.' },
+    ] },
+    { label: 'Branch', commands: [
+      { label: 'Station', icon: 'LocateFixed', class: 'Geometry.Pipes.RouteStation', tip: 'Click a route, then click on it where the point goes: you get a point there, with the direction a branch or a clip leaves in. The distance along the route can be typed too.' },
+      { label: 'Stations', icon: 'Stamp', class: 'Geometry.Pipes.RouteStations', bindings: { pitch: '300 mm' }, tip: 'Points at a pitch along a route, 300 mm apart to start: click the route, then click on it where the first goes. Then feed the points to Series (Threads tab) to put a clip or a hanger at each one.' },
+      { label: 'Branch', icon: 'Network', class: 'Geometry.Pipes.PipeBranch', tip: 'Click the header route, then click on it where the branch goes, and choose the branch size: a tee, a reducing tee or an olet by the size table. The pipe on that route is cut for a tee and drilled for an olet.' },
+    ] },
+    { label: 'Parts', commands: [
+      { label: 'Valve', icon: 'Diamond', class: 'Geometry.Pipes.PipeValve', tip: 'Click the route, then click on it where the valve goes, and choose its kind: a valve of standard length with flanges, gaskets and bolts, and the pipe is cut for it. Its body is a stand-in.' },
+      { label: 'Part in line', icon: 'Gauge', class: 'Geometry.Pipes.PipeInline', tip: 'Click the route, then click on it where the part goes, then click the part. It needs a port at each end (Port on part). The pipe is cut for it and joined to it.' },
+      { label: 'Supports', icon: 'Anchor', class: 'Geometry.Pipes.PipeSupports', tip: 'Click the route: clamps or hangers for the pipe along it, at the pitch you type or the one suggested for steel pipe full of water.' },
+      { label: 'Hose', icon: 'Waves', class: 'Geometry.Pipes.HoseAssembly', tip: 'Click a route between two ports, choose the hose and its size: a flexible hose with an end fitting at each end, cut to a round length.' },
+      { label: 'Pipe lengths', icon: 'Scissors', class: 'Geometry.Pipes.PipeLengths', tip: 'Click the route and choose its pieces of pipe: straights longer than the pipe you buy are cut, with a weld or a coupling between. (Fittings does this by itself when Longest is typed.)' },
     ] },
     { label: 'Check and output', commands: [
       { label: 'Route check', icon: 'ShieldCheck', action: 'export:routecheck', tip: 'Do the pipes and cables connect? Ends on ports, bends above the minimum radius, straights, dies and clearance, as CSV with the place and the number.', use: 'Run it to verify pipe and cable connections, minimum bend radii, and clearances, outputting a CSV report of any issues.' },
       { label: 'Bend table', icon: 'TableProperties', action: 'export:tubebends', tip: 'Each bend of every run as CSV: straight length, rotation, angle and radius.', use: 'Export a CSV of every bend\'s straight length, rotation, angle, and radius for each pipe run.' },
       { label: 'Line list', icon: 'ClipboardList', action: 'export:linelist', tip: 'Pipes by line tag as CSV: size, length, bends, mass and the fittings by part number.', use: 'Use it to export a CSV summary of pipe sizes, lengths, bends, mass, and fittings by part number.' },
-      { label: 'PCF', icon: 'FileDown', action: 'export:pcf', tip: 'The pipe runs as an ISOGEN piping component file (millimetres): a PIPE for each straight, an ELBOW for each bend. For an isometric tool.', use: 'Export the pipe run as an ISOGEN file with PIPE and ELBOW components for isometric tools.' },
+      { label: 'PCF', icon: 'FileDown', action: 'export:pcf', tip: 'Every pipe, fitting, flange, gasket, bolt set, valve, weld and support as an ISOGEN piping component file, with a list of materials. For an isometric tool.', use: 'Export the pipe lines as an ISOGEN file for isometric tools.' },
+      { label: 'Isometric', icon: 'DraftingCompass', action: 'export:isometric', tip: 'An isometric drawing of every line as SVG: lengths, welds, spool numbers, parts and cut lengths.', use: 'Use it to get a shop drawing of each pipe line.' },
+      { label: 'Spool list', icon: 'ClipboardList', action: 'export:spoollist', tip: 'The pieces that are welded together in the workshop, numbered per line, and what is fitted on site, as CSV.', use: 'Use it to order and weld the spools of a line.' },
+      { label: 'Support list', icon: 'ClipboardList', action: 'export:supportlist', tip: 'The clamps and hangers of every line as CSV: where they stand and how far apart.', use: 'Use it to order and set out pipe supports.' },
+      { label: 'Line list check', icon: 'Scale', action: 'pipes:lines', tip: 'Read the line list of a P&ID from a CSV or Excel file and see what differs in the model: size, ends, tags and fittings. The P&ID drawing itself is not read.', use: 'Use it to check the model against the line list of a P&ID.' },
+      { label: 'Line list check as CSV', icon: 'FileDown', action: 'export:linecompare', tip: 'The differences between the kept line list and the model as a CSV file.', use: 'Use it to send the differences to somebody.' },
     ] },
   ] },
-  { id: 'cables', label: 'Cables', context: ['Geometry.Cables.CableRun', 'Geometry.Cables.Harness', 'Geometry.Cables.HarnessSegment', 'Geometry.Cables.SplineCable', 'Geometry.Cables.CableTravel'], panels: [
-    { label: 'Cable', commands: [
+  { id: 'cables', label: 'Cables', context: ['Geometry.Cables.CableRun', 'Geometry.Cables.Harness', 'Geometry.Cables.HarnessSegment', 'Geometry.Cables.SplineCable', 'Geometry.Cables.CableTravel', 'Geometry.Cables.Connector', 'Geometry.Cables.CableClip', 'Geometry.Cables.CableTray', 'Geometry.Cables.RibbonCable'], panels: [
+    { label: 'Make', columns: 6, commands: [
+      { label: 'Port', icon: 'CircleDot', class: 'Geometry.Pipes.Port', tip: 'Click the connector face: you get a loose connection point on its middle, square to the face, for a cable route to start or end on. It stays where it was clicked; Port on part gives the part a named port that moves with it when the part moves.' },
+      { label: 'Route', icon: 'Spline', class: 'Geometry.Pipes.PipeRoute', bindings: { radius: '30 mm' }, tip: 'Click the port marker the cable starts at and the one it ends at, then the points it passes; you get the path of the cable between the two connectors. Feed it to Cable run or Cable travel.' },
       { label: 'Cable run', icon: 'Cable', class: 'Geometry.Cables.CableRun', tip: 'Click a route (a Route or a sketch line) and choose the cable type: it sets the diameter, colour and least bend radius (static, or dynamic for a cable that moves with a joint). No route yet: the panel offers to make one first.' },
+      { label: 'Connector', icon: 'Plug', class: 'Geometry.Cables.Connector', tip: 'Click the face where the connector sits, name it and type its pins. The harness ends on its pins and follows it.', use: 'Add a connector with named pins for a harness, or give pins to a connector model you already have.' },   // TR-122
+      { label: 'Cable clip', icon: 'Link', class: 'Geometry.Cables.CableClip', tip: 'Click the face where the clip sits and name it. A harness runs through it, and follows it when it moves.', use: 'Hold a harness on a wall, so its way between two connectors is set.' },   // TR-123
+      { label: 'Harness', icon: 'Network', class: 'Geometry.Cables.Harness', tip: 'Click the connectors and clips, join them with segments and fill the wire table (or read it from a file). You get a bundle for each segment, with smooth bends, that follows the parts. Points work as nodes too.' },
+      { label: 'Spline cable', icon: 'Spline', class: 'Geometry.Cables.SplineCable', tip: 'Click the connector the cable starts at and the one it ends at (their port markers), then the points it passes: one smooth curve, never tighter than its least bend radius.' },
+      { label: 'Segment', icon: 'Cable', class: 'Geometry.Cables.HarnessSegment', tip: 'One segment of a harness on its own: click the node points and name them, click two nodes to join them, then choose which segment (from 0) to show. You get a round bundle that carries the whole harness.' },
       { label: 'Cable travel', icon: 'MoveHorizontal', class: 'Geometry.Cables.CableTravel', tip: 'A cable across a joint: click the route made with the joint at one pose, then the route at the other pose (or use Cable travel from cable, which makes both from one cable and the joint values). It is cut to the longer of the two plus an allowance, with the bend radius checked at both.' },
       { label: 'Cable travel from cable', icon: 'MoveHorizontal', action: 'module:cableTravel', tip: 'Select a Cable run (or its route) in the Browser, then type the joint it crosses and the joint value at each pose (hinge, 0, 90): the route is copied at both poses and a Cable travel sizes the cable over the motion.' },   // TG-014 (2026-12-09)
-      { label: 'Spline cable', icon: 'Spline', class: 'Geometry.Cables.SplineCable', tip: 'Click the connector the cable starts at and the one it ends at (their port markers), then the points it passes: one smooth curve, never tighter than its least bend radius.' },
-      { label: 'Port', icon: 'CircleDot', class: 'Geometry.Pipes.Port', tip: 'Click the connector face: you get a loose connection point on its middle, square to the face, for a cable route to start or end on. It stays where it was clicked; Port on part gives the part a named port that moves with it when the part moves.' },
       { label: 'Port on part', icon: 'Plug', class: 'Geometry.Pipes.PortAt', tip: 'Click the face of the part where the cable joins, then name the port; you get a connection point that moves with the part, for a route to start or end on.' },
-      { label: 'Route', icon: 'Spline', class: 'Geometry.Pipes.PipeRoute', bindings: { radius: '30 mm' }, tip: 'Click the port marker the cable starts at and the one it ends at, then the points it passes; you get the path of the cable between the two connectors. Feed it to Cable run or Cable travel.' },
-    ] },
-    { label: 'Harness', commands: [
-      { label: 'Harness', icon: 'Network', class: 'Geometry.Cables.Harness', tip: 'A wiring harness in one module: click the node points, name them, then click two nodes at a time to join them with segments, and list the wires. Every segment is a bundle of the packed diameter.' },
-      { label: 'Segment', icon: 'Cable', class: 'Geometry.Cables.HarnessSegment', tip: 'One segment of a harness on its own: click the node points and name them, click two nodes to join them, then choose which segment (from 0) to show. You get a round bundle that carries the whole harness.' },
+      { label: 'Cable tray', icon: 'Box', class: 'Geometry.Cables.CableTray', tip: 'Click a route and type the width and height. You get an open tray or a closed duct, and how full the cables make it.', use: 'Hold cables along a wall or under a ceiling, and check that they fit.' },   // TR-130
+      { label: 'Ribbon cable', icon: 'Waves', class: 'Geometry.Cables.RibbonCable', tip: 'Click a route and type how many wires. You get a flat cable; it tells where the route turns it sideways.', use: 'Join two boards with a flat cable.' },   // TR-129
     ] },
     { label: 'Check and output', commands: [
       { label: 'Route check', icon: 'ShieldCheck', action: 'export:routecheck', tip: 'Ends on ports, bends above the minimum radius and clearance, as CSV.' },
       { label: 'Wire list', icon: 'ListOrdered', action: 'export:wirelist', tip: 'Every wire as CSV: from, to, cable, colour, length with slack and the segments it runs over.', use: 'Export a CSV listing every wire\'s endpoints, cable, colour, length, and segments, rather than a bill of materials or VEC file.' },
-      { label: 'VEC', icon: 'FileDown', action: 'export:vec', tip: 'The harness as a VEC 1.1.3 file (a subset): wire part masters, the harness description with its wires, topology, 3D geometry and routing. Lengths in millimetres; no connectors, terminals or signals.', use: 'Export the harness to a VEC 1.1.3 file containing wire masters, topology, and 3D geometry, excluding connectors and signals.' },
-      { label: 'KBL', icon: 'FileDown', action: 'export:kbl', tip: 'The harness as a KBL 2.4 file (VDA 4964) for harness tools: nodes, segments, wires and the routing of each wire. Lengths in millimetres; no connectors or terminals.', use: 'Export the harness as a KBL 2.4 file for external harness tools, containing nodes, segments, and wire routing.' },
       { label: 'Harness bill', icon: 'ClipboardList', action: 'export:harnessbill', tip: 'The cable by type, the bundle segments and the coverings as CSV.', use: 'Export a summary of cable types, bundle segments, and coverings as CSV, rather than individual wire details or KBL files.' },
       { label: 'Nailboard', icon: 'FileImage', action: 'export:nailboard', tip: 'The harness laid flat at true segment lengths, with the wire list beside it (SVG).', use: 'Use it to see the harness laid flat at true segment lengths with the wire list, for a visual check before exporting.' },
+      { label: 'Harness sheet', icon: 'FileText', action: 'export:harnesspdf', tip: 'A drawing sheet with a title block: the harness laid flat to scale, the wire list and a pin table for each connector (PDF).', use: 'Print the board, the wires and the pins on one sheet for the person who builds the harness.' },   // TR-125
+      { label: 'VEC', icon: 'FileDown', action: 'export:vec', tip: 'The harness as a VEC 1.1.3 file (a subset): wire part masters, the harness description with its wires, topology, 3D geometry and routing. Lengths in millimetres; with the connectors and their pins.', use: 'Export the harness to a VEC 1.1.3 file with the wires, connectors, topology and 3D geometry.' },
+      { label: 'KBL', icon: 'FileDown', action: 'export:kbl', tip: 'The harness as a KBL 2.4 file (VDA 4964) for harness tools: nodes, segments, wires and the routing of each wire. Lengths in millimetres; with the connectors and their pins.', use: 'Export the harness as a KBL 2.4 file for external harness tools, containing nodes, segments, and wire routing.' },
     ] },
   ] },
-  { id: 'plastic', label: 'Plastic', context: ['Geometry.Operations.Boss', 'Geometry.Operations.Lip', 'Geometry.Operations.Groove', 'Geometry.Operations.SnapHook', 'Geometry.Operations.Web', 'Geometry.Operations.Rest'], panels: [
-    { label: 'Features', commands: [
+  { id: 'plastic', label: 'Plastic', context: ['Geometry.Operations.Boss', 'Geometry.Operations.Lip', 'Geometry.Operations.Groove', 'Geometry.Operations.SnapHook', 'Geometry.Operations.Web', 'Geometry.Operations.Rest', 'Geometry.Operations.LipGroovePair', 'Geometry.Operations.BossPair', 'Geometry.Operations.WallVent', 'Geometry.Operations.LivingHinge', 'Geometry.Operations.ShutOffMould', 'Geometry.Operations.SideCore'], panels: [
+    { label: 'Make', columns: 6, commands: [
       { label: 'Boss', icon: 'CircleDot', class: 'Geometry.Operations.Boss', tip: 'Click the face where the boss stands, at its middle, then the diameter, height and hole. You get a round post square to that face with a blind hole for a screw or insert.' },
+      { label: 'Boss pair', icon: 'Pin', class: 'Geometry.Operations.BossPair', tip: 'Click the two halves as they stand closed, then a point inside and the screw size. You get a post in each half, the holes and the screw.', use: 'Screw the two halves of a case together.' },   // TR-136
       { label: 'Rib', icon: 'Cuboid', class: 'Geometry.Solids.Rib', tip: 'Click an open sketch line between walls, type the thickness and depth, then choose whether it stands out of the sketch plane or grows in it; you get a thin wall: a stiffener or web. Join it with Union.' },
       { label: 'Web', icon: 'Triangle', class: 'Geometry.Operations.Web', tip: 'Click a sketch of the free edge (or Sketch it now); its plane comes with it. You get a thin wall from that edge out to the walls it meets: a gusset in a corner, one rib of a rib network.' },
       { label: 'Rest', icon: 'Layers2', class: 'Geometry.Operations.Rest', tip: 'Click the case, then the plane at the top of the ledge (an offset plane at the height the lid or board sits), type the width and depth. You get a ledge round the inside of the case.' },
@@ -955,45 +1050,49 @@ export const COMMAND_TABS = [
       { label: 'Emboss', icon: 'ArrowUpToLine', class: 'Geometry.Operations.Emboss', tip: 'Raise a closed profile out of a face: logos, labels, pads. Engrave cuts it in instead.' },
       { label: 'Revolved rib', icon: 'RotateCw', class: 'Geometry.Operations.RevolvedRib', tip: 'Click the hub for the axis, then a sketch of the rib edge on a plane through the axis (or Sketch it now). You get a rib from the hub out to the flange.' },
       { label: 'Engrave', icon: 'SquareDashed', class: 'Geometry.Operations.Engrave', tip: 'Cut a closed profile into a face: shallow pockets and recessed labels.' },
+      { label: 'Vent', icon: 'Grid2x2', class: 'Geometry.Operations.WallVent', tip: 'Click the wall where the middle goes, then the size, ribs and rings. You get an air grille; the part tells how much stays open.', use: 'Let air or sound through a plastic wall. For sheet metal use Vent on the Sheet metal tab.' },   // TR-137
+      { label: 'Living hinge', icon: 'FoldVertical', class: 'Geometry.Operations.LivingHinge', tip: 'Draw the two parts flat, side by side, and click the face they fold toward. A thin strip joins them; the angle folds them.', use: 'Mould a lid and a box in one piece.' },   // TR-138
     ] },
     { label: 'Fit', commands: [
       { label: 'Lip', icon: 'Frame', class: 'Geometry.Operations.Lip', tip: 'Click the face, where the middle of the rectangle goes, then its size, wall and height. You get a thin wall round the rectangle: the tongue of a lid-and-case joint. Groove is the mating slot.' },
       { label: 'Groove', icon: 'Minus', class: 'Geometry.Operations.Groove', tip: 'Click the face, where the middle of the rectangle goes, then its size, wall and depth (match the Lip). You get a thin channel cut round the rectangle: the slot a Lip fits into.' },
+      { label: 'Lip and groove', icon: 'Frame', class: 'Geometry.Operations.LipGroovePair', tip: 'Click the two halves as they stand closed. The lip follows the wall where they touch, and the groove takes its size from the lip.', use: 'Line up a lid and a case with one set of sizes.' },   // TR-132
       { label: 'Snap hook', icon: 'CornerUpRight', class: 'Geometry.Operations.SnapHook', tip: 'Click the face where the hook stands, at the middle of its base, then its size and catch. You get a cantilever snap-fit arm with a ramped catch, square to that face.' },
-      { label: 'Snap groove', icon: 'Minus', planned: true, tip: 'The pocket a snap hook latches into. Planned.' },
+      { label: 'Snap groove', icon: 'Minus', class: 'Geometry.Operations.SnapPocket', tip: 'Put the hook in its latched place, then click the wall and the part with the hook. The wall gets a pocket round the catch, with room on every side.' },
     ] },
-    { label: 'Shape', commands: [
+    { label: 'Change', commands: [
       { label: 'Shell', icon: 'SquareDashed', class: 'Geometry.Operations.ShellSolid', tip: 'Click the part, then the faces to remove as openings, or choose Open (top, bottom or both); type the wall. You get the part hollowed to a uniform wall.' },
       { label: 'Draft', icon: 'Triangle', class: 'Geometry.Operations.DraftFaces', tip: 'Click the part, the faces to tilt, then the neutral plane they tilt about (often the parting plane); type the angle. The part then leaves the mould square to that plane.' },
       { label: 'Fillet', icon: 'CornerUpRight', class: 'Geometry.Operations.FilletEdges', tip: 'Round edges: the outside radius is the inside radius plus the wall.' },
     ] },
-    { label: 'Rules', commands: [
+    { label: 'Mould', commands: [
+      { label: 'Parting surface', icon: 'Layers', class: 'Geometry.Surfaces.PartingSurface', tip: 'Click the part, then the parting plane (through its widest outline). You get the surface the mould parts along: a flat skirt out from the part, or a shut-off wall along the pull.' },
+      { label: 'Core and cavity', icon: 'SquareSplitVertical', class: 'Geometry.Operations.CoreCavity', tip: 'Click the part, then the parting plane (through its widest outline), type the margin. You get a mould block round the part split there into its core and cavity halves.' },
+      { label: 'Shut-offs', icon: 'SquareSplitVertical', class: 'Geometry.Operations.ShutOffMould', tip: 'Click a part with holes, then the parting plane. Each hole is closed with a patch, and you get the core and the cavity.', use: 'Split the mould of a part with holes through its walls.' },   // TR-142
+      { label: 'Side core', icon: 'MoveHorizontal', class: 'Geometry.Operations.SideCore', tip: 'Click the mould half, the part, then the outside face close to a side hole. The steel in the hole comes out as a slider.', use: 'Mould a hole in the side of a part.' },   // TR-142
+      { label: 'Angle pin', icon: 'Slash', class: 'Geometry.Operations.AnglePin', tip: 'Click the side core, the half that moves away, the other half and the parting plane. The slanted pin draws the side core out as the mould opens.', use: 'Let the mould itself move a side core.' },
+      { label: 'Lifter', icon: 'ArrowUpRight', class: 'Geometry.Operations.MouldLifter', tip: 'Click the half inside the part, the part, the parting plane, then a catch that holds it. The steel there comes out as a slanted bar.', use: 'Free a catch on the inside of a part.' },
+      // TG-039 (2026-12-09): Boundary fill is a Solid tab tool (cells of space between bodies), not a plastic-part step: Plastic no longer repeats it
       { label: 'Plastic rules', icon: 'Settings2', action: 'rules:plastic', tip: 'See, change and add the plastic rules: wall band, least draft, pull direction, sink and rib ratios.' },
       { label: 'Assign rule', icon: 'Settings2', class: 'Geometry.Operations.AssignPlasticRule', tip: 'Click the moulded part, then choose its plastic rule from the list (wall band, least draft, rib limits). Mould check then judges the part by that rule; the shape does not change.' },
       { label: 'Mould check', icon: 'Scan', action: 'export:moldcheck', tip: 'The smallest and largest wall of every part against a 1 to 4 mm band, and the side faces with no draft or under 1 degree along the pull direction (+Z). The rules are the plastic_rules spec pack.', use: 'Run it to flag parts with walls outside the 1 to 4 mm band or side faces lacking draft along the pull direction.' },
     ] },
-    { label: 'Mould', commands: [
-      { label: 'Parting surface', icon: 'Layers', class: 'Geometry.Surfaces.PartingSurface', tip: 'Click the part, then the parting plane (through its widest outline). You get the surface the mould parts along: a flat skirt out from the part, or a shut-off wall along the pull.' },
-      { label: 'Core and cavity', icon: 'SquareSplitVertical', class: 'Geometry.Operations.CoreCavity', tip: 'Click the part, then the parting plane (through its widest outline), type the margin. You get a mould block round the part split there into its core and cavity halves.' },
-      // TG-039 (2026-12-09): Boundary fill is a Solid tab tool (cells of space between bodies), not a plastic-part step: Plastic no longer repeats it
-    ] },
   ] },
   { id: 'make', label: 'Make', panels: [
-    { label: 'Check', commands: [
-      { label: 'Radius check', icon: 'Radius', action: 'export:radiuscheck', tip: 'The smallest radius of every part, and each bend\'s inside radius against its thickness (bent parts from STEP too), as CSV.' },
-      { label: 'Shop check', icon: 'ShieldCheck', action: 'export:shopcheck', tip: 'Every check that applies to the model in one table: sheet, weld, mould (plastic parts), hole, route and fit checks, each with its counts of ok, warnings and failures and the first problem. The detail is in each export of its own.', use: 'Use it to see a summary of all sheet, weld, mould, hole, route, and fit check results in one table.' },
-    ] },
     { label: 'Sheet', commands: [
       { label: 'Flat pattern DXF', icon: 'FileDown', action: 'export:dxf', tip: 'Every sheet-metal part laid flat as a DXF in millimetres: cut outline and holes, bend lines on their own layers.', use: 'Export a flat DXF with cut outlines and bend lines on separate layers for laser cutting or CNC.' },
       { label: 'Bend table', icon: 'TableProperties', action: 'export:bends', tip: 'Each bend as CSV: direction, angle, radius, allowance, deduction and length.' },
       { label: 'Sheet cut list', icon: 'TableProperties', action: 'export:sheetlist', tip: 'Each sheet-metal part as CSV: blank size, cut length, pierces, bends, flat area and mass.' },
-      { label: 'Sheet check', icon: 'Scan', action: 'export:sheetcheck', tip: 'Design-for-manufacture check as CSV: bend radius, flange length, hole near bend.' },
+      { label: 'Nest flats', icon: 'Grid2x2', action: 'export:nest', tip: 'Flat patterns, and plates that carry a Stock size, packed onto stock sheets as an SVG layout.', use: 'Use it to pack flat patterns or plates with stock sizes onto sheets as an SVG layout.' },
+      { label: 'Nest table', icon: 'TableProperties', action: 'export:nestcsv', tip: 'Where each part sits on which sheet, as CSV.' },
     ] },
     { label: 'Frame', commands: [
       { label: 'Cut list', icon: 'TableProperties', action: 'export:cutlist', tip: 'Frame members as CSV: stock, cut length, end cuts, quantity and mass, totalled per stock.' },
       { label: 'Cut plan', icon: 'Scissors', action: 'export:cutplan', tip: 'The bars to buy as CSV: the cuts on each stock bar, what is left, and the waste.' },
       { label: 'Weld table', icon: 'ClipboardList', action: 'export:weldtable', tip: 'Every weld bead as CSV: size, length, process, quantity, total run and mass.' },
       { label: 'Tube bends', icon: 'Cable', action: 'export:tubebends', tip: 'Each bend of every bent tube as CSV: straight length, rotation, angle and radius.', use: 'Export a CSV listing straight length, rotation, angle, and radius for every bend in bent tubes.' },
+      { label: 'Ply table', icon: 'ListOrdered', action: 'export:plytable', tip: 'Every ply as CSV: material, thickness, angle, area and mass.', use: 'Hand the lay-up to the person who cuts the plies.' },
+      { label: 'Ply shear', icon: 'Grid3x3', action: 'export:plyshear', tip: 'The shear of every cell of each draped ply as CSV, with its place on the face.', use: 'Check where a draped ply shears too much.' },
     ] },
     { label: 'Parts', commands: [
       { label: 'Bill of materials', group: 'Bill of materials', icon: 'ClipboardList', action: 'inspect:bom', tip: 'Every part of the model with its size, volume, material and mass, grouped by what is the same: the list to order or make from.' },
@@ -1003,50 +1102,41 @@ export const COMMAND_TABS = [
       { label: 'Bounding box', icon: 'BoxSelect', class: 'Geometry.Solids.BoundingSolid', tip: 'The smallest box round a part as a solid, turned with it or along the axes.' },
       { label: 'Fabrication sheet', icon: 'FileImage', action: 'export:fabdrawing', tip: 'An A3 drawing: views, balloons, bill of materials, cut list, welds and flat patterns.', use: 'Generate an A3 drawing with views, balloons, bill of materials, cut list, welds, and flat patterns for fabrication.' },
     ] },
-    { label: 'Files', commands: [
+    { label: 'Check', commands: [
+      { label: 'Shop check', icon: 'ShieldCheck', action: 'export:shopcheck', tip: 'Every check that applies to the model in one table: sheet, weld, mould (plastic parts), hole, route, fit and strength checks, each with its counts of ok, warnings and failures and the first problem. The detail is in each export of its own.', use: 'Use it to see a summary of all sheet, weld, mould, hole, route, and fit check results in one table.' },
+      { label: 'Radius check', icon: 'Radius', action: 'export:radiuscheck', tip: 'The smallest radius of every part, and each bend\'s inside radius against its thickness (bent parts from STEP too), as CSV.' },
+      { label: 'Sheet check', icon: 'Scan', action: 'export:sheetcheck', tip: 'Design-for-manufacture check as CSV: bend radius, flange length, hole near bend.' },
+    ] },
+    { label: 'Output', commands: [
       { label: 'Export', group: 'Export', icon: 'Download', action: 'app:export', tip: 'Download the model, or only the selected parts, as STEP, STL, IGES, glTF, VRML, BREP or XBF; STL in the unit you choose. The arrow beside it has the one-click STEP, STL and 3MF downloads.' },
       { label: 'STEP', group: 'Export', icon: 'FileDown', action: 'export:step', tip: 'Download the model as a STEP file (exact geometry, with the assembly structure).', use: 'Choose it to export exact geometry with assembly structure; for 3D printing use STL or 3MF, for drawings use Drawing.' },
       { label: 'STL', group: 'Export', icon: 'Download', action: 'export:stl', tip: 'Download the model as an STL triangle mesh, for 3D printing or another program. Curves become small flat facets.', use: 'Choose it to export a triangle mesh for 3D printing or other programs, unlike STEP which keeps exact geometry.' },
       { label: '3MF', group: 'Export', icon: 'Download', action: 'export:3mf', tip: 'Download the model as 3MF for 3D printing: millimetres, a part per object, colours per face.', use: 'Choose it to export a 3D print file with colours per face, unlike STL which loses colour.' },
       { label: 'Send to slicer', icon: 'Send', action: 'make:slicer', tip: 'Open the model as 3MF in the slicer on this machine (PrusaSlicer, OrcaSlicer, Bambu Studio or Cura); downloads the 3MF when none is found.' },
       { label: 'Drawing', icon: 'Printer', action: 'export:pdf', tip: 'Download an ISO drawing sheet as PDF: standard views, border and zones, title block and scale. For a full drawing with dimensions, use Documents > Drawing.' },
-    ] },
-    { label: 'Nest', commands: [
-      { label: 'Nest flats', icon: 'Grid2x2', action: 'export:nest', tip: 'Flat patterns, and plates that carry a Stock size, packed onto stock sheets as an SVG layout.', use: 'Use it to pack flat patterns or plates with stock sizes onto sheets as an SVG layout.' },
-      { label: 'Nest table', icon: 'TableProperties', action: 'export:nestcsv', tip: 'Where each part sits on which sheet, as CSV.' },
-    ] },
-    { label: 'CAM', commands: [
       { label: 'Laser kerf DXF', icon: 'FileDown', action: 'export:kerfdxf', tip: 'Flat patterns as cut paths with the kerf (0.2 mm) taken off: outlines offset out, holes in.', use: 'Use it to generate flat pattern cut paths for laser cutting, offsetting outlines out and holes in by the kerf.' },
       { label: 'Milling G-code', icon: 'Cog', action: 'export:camgcode', tip: '2.5D milling with a 6 mm tool: pockets cleared by offsets and finished on their medial axis, then holes and outline cut outside the part.', use: 'Generate toolpaths for 2.5D milling with a 6 mm tool, including pockets, holes, and outlines.' },
     ] },
   ] },
   // Documents: reading and writing engineering documents, all held as MT (`docs:<page>[:<command>]`); see docs/architecture/MT_DOCUMENTS.md.
-  { id: 'doc_library', label: 'Library', panels: [
+  // Five tabs, by what a person does (step 9, choice A, 2026-12-13). Reading and writing are one page: Document, Code and Split in the top bar choose between them.
+  { id: 'doc_document', label: 'Document', panels: [
+    { label: 'New', columns: 6, commands: [
+      { label: 'Standard', icon: 'Landmark', action: 'docs:new:standard', tip: 'Start a standard: rules that hold for more than one product.' },
+      { label: 'Specification', icon: 'ClipboardList', action: 'docs:new:specification', tip: 'Start a specification: what the product must achieve, checked against its model.' },
+      { label: 'Report', icon: 'ScrollText', action: 'docs:new:report', tip: 'Start a report: what was tested, how, and the results.' },
+      { label: 'Email', icon: 'Mail', action: 'docs:new:email', tip: 'Start an email thread by hand. An email file comes in through Import file.' },
+      { label: 'Note', icon: 'NotebookPen', action: 'docs:new:note', tip: 'Start a note, on notebook paper.' },
+      { label: 'More types', icon: 'Ellipsis', action: 'docs:new', tip: 'Start any type of document, in any project: change orders, drawings, manuals and lists as well.' },
+    ] },
     { label: 'Bring in', commands: [
-      { label: 'Import file', icon: 'FileInput', action: 'docs:library:import', tip: 'Bring in a file: Markdown, text, email, CSV/TSV, XLSX, DOCX, HTML or ReqIF is translated into MT; any other file (a PDF, say) is stored as a record. The raw file is kept as it came, with the MT beside it for people and agents to read.', use: 'Use it to add a document file to the library, keeping the original and adding an MT translation, or a record for formats it cannot read.' },
-      { label: 'Import PDF', icon: 'FileDown', planned: true, tip: 'A PDF already comes in through Import file: it is stored as it is, and you cite a place in it from the viewer beside the document. Reading its text and tables into MT is planned.' },
+      { label: 'Import file', icon: 'FileInput', action: 'docs:library:import', tip: 'Bring in a file: Markdown, text, email, CSV/TSV, XLSX, DOCX, HTML or ReqIF is translated into MT; any other file (a PDF, say) is stored as a record. The raw file is kept as it came, with the MT beside it for people and agents to read.' },
+      { label: 'Search all', icon: 'Search', action: 'docs:library:search', tip: 'Search every document of the project and the shared Standards; each hit names its document, anchor and line.' },
     ] },
-    { label: 'Write', commands: [
-      { label: 'New specification', icon: 'FilePlus', action: 'docs:library:new', tip: 'Start a draft specification for the project, about its model.', use: 'Use it to start a draft document describing the project model, found in the Library.' },
-      { label: 'Manual', icon: 'BookOpen', planned: true, tip: 'A manual or work instruction whose steps are tied to model values. Planned.' },
-      { label: 'Report', icon: 'ScrollText', planned: true, tip: 'A test or analysis report whose results verify requirements. Planned.' },
-    ] },
-    { label: 'Find', commands: [
-      { label: 'Search', icon: 'Search', action: 'docs:library:search', tip: 'Search every document of the project and the shared Standards; each hit names its document, anchor and line.', use: 'Use it to find text across all project documents and shared Standards, unlike Refresh which only reloads the library list.' },
-      { label: 'Refresh', icon: 'RefreshCw', action: 'docs:library:refresh', tip: 'Read the document library again, after documents were added or changed outside the app.', use: 'Use it to reload the library list after adding or changing files outside the app, for searching inside documents use Search.' },
-    ] },
-  ] },
-  { id: 'doc_read', label: 'Read', panels: [
-    { label: 'Document', commands: [
-      { label: 'Units', icon: 'ListOrdered', action: 'docs:read', tip: 'The open document unit by unit: each with its anchor, where it came from, its confidence and its review state.', use: 'Use it to inspect the anchor, origin, confidence, and review state of a specific unit within an open document.' },
+    { label: 'This document', commands: [
       { label: 'Next to review', icon: 'CheckCheck', action: 'docs:read:next', tip: 'Go to the next unit that was extracted and nobody has reviewed yet.', use: 'Use it to move to the next unreviewed unit in the document list.' },
-      { label: 'Use this value', icon: 'Link', planned: true, tip: 'A table value can already be bound to a model parameter: look it up in the table and use Cite for this parameter. Setting a Brief requirement or a document value from a cited unit is planned.' },
-    ] },
-  ] },
-  { id: 'doc_write', label: 'Write', panels: [
-    { label: 'Source', commands: [
-      { label: 'Edit', icon: 'PencilLine', action: 'docs:write', tip: 'Edit the document as MT source; it is checked before it is saved.', use: 'Use it to modify the MT source code directly, checking for errors before saving the document.' },
-      { label: 'Save', icon: 'Save', action: 'docs:write:save', tip: 'Check the document for errors, then save it to the library.', use: 'Use it to check the document for errors and save it to the library; for editing the source, use Edit.' },
+      { label: 'Check against model', icon: 'ShieldCheck', action: 'docs:requirements:check', tip: 'Judge the requirements of the document against its model, in the Requirements tab. The Brief is not changed.' },
+      { label: 'Print', icon: 'Printer', action: 'docs:read:print', tip: 'Print the page, or keep it as a PDF. A drawing is printed at its true size from the Drawings tab.' },
     ] },
   ] },
   { id: 'doc_requirements', label: 'Requirements', panels: [
@@ -1058,22 +1148,39 @@ export const COMMAND_TABS = [
       { label: 'Publish revision', icon: 'Send', action: 'docs:requirements:publish', tip: 'Write the agreed Brief requirements that come from no document into the next revision of this specification.', use: 'Use it to save agreed requirements that exist only in the Brief into the next revision of the specification.' },
       { label: 'Open Brief', icon: 'ClipboardList', action: 'agentic:brief', tip: 'Go to the Brief in the Agentic workspace.', use: 'Select it to view the project requirements in the Agentic workspace, rather than importing them from a document.' },
     ] },
-    { label: 'Later', commands: [
-      { label: 'Ask', icon: 'MessageSquare', planned: true, tip: 'Questions over every document, answered with cited units only. Planned.' },
-      { label: 'Correspondence', icon: 'Mail', planned: true, tip: 'Emails and minutes turned into proposed decisions and requirement changes. Planned.' },
-      { label: 'Release', icon: 'Stamp', planned: true, tip: 'Release a revision: freeze its values and verdicts, and mark it out of date when the model moves on. Planned.' },
-    ] },
   ] },
-  { id: 'drawing', label: 'Drawing', panels: [
+  { id: 'drawing', label: 'Drawings', panels: [
     { label: 'Drawing', commands: [
-      { label: 'New drawing', icon: 'DraftingCompass', action: 'drawing:new', tip: "A drawing of the open model: an MT file in the project's Drawings folder with the standard views, a title block and notes. Edit its source to change the sheet." },
+      { label: 'New drawing', icon: 'DraftingCompass', action: 'drawing:new', tip: "A drawing of the open model: an MT file in the project's Drawings folder with the standard views, a title block and notes. Its sheet, scale and views are set in Inspect." },
+      { label: 'Pipe isometrics', icon: 'Network', action: 'drawing:piping', tip: 'A piping isometric of every pipe line of the open model: lengths, welds, spool numbers, parts list and cut lengths, one drawing for each line.', use: 'Use it to make the shop drawings of pipe lines.' },
       { label: 'Save', icon: 'Save', action: 'drawing:save', tip: "Save the drawing's source (Ctrl S while the drawing is open)." },
       { label: 'Draw again', icon: 'RefreshCw', action: 'drawing:render', tip: 'Render the sheet again from the source, for example after the model changed.', use: 'Use it to refresh the drawing sheet after the source model changes.' },
       { label: 'Fit sheet', icon: 'Maximize', action: 'drawing:fit', tip: 'Zoom so the whole drawing sheet fits the view.' },
     ] },
+    { label: 'Views', commands: [
+      { label: 'Sheet and scale', icon: 'Settings2', action: 'drawing:sheet', tip: "The drawing's sheet size, scale, projection and tolerance, in the Inspect tab." },
+      { label: 'Standard views', icon: 'LayoutGrid', action: 'drawing:standard', tip: 'Put the four usual views back: front, top, left and isometric. Sections and details stay.' },
+      { label: 'Section', icon: 'Scissors', action: 'drawing:section', tip: 'Cut one of the views at a place you give, in the Inspect tab.' },
+      { label: 'Detail', icon: 'CircleDot', action: 'drawing:detail', tip: 'Enlarge a small part of one of the views, in the Inspect tab.' },
+    ] },
+    { label: 'Annotate', commands: [
+      { label: 'Size', icon: 'Ruler', action: 'drawing:add:dim', tip: 'Put a size on the sheet: click two corners or centres in one view.' },
+      { label: 'Radius', icon: 'Radius', action: 'drawing:add:radius', tip: 'Put the radius of an arc on the sheet: click the arc.' },
+      { label: 'Diameter', icon: 'Circle', action: 'drawing:add:diameter', tip: 'Put the diameter of a circle on the sheet: click the circle.' },
+      { label: 'Datum letter', icon: 'Crosshair', action: 'drawing:add:datum', tip: 'Name a face A, B or C on this sheet.' },
+      { label: 'Finish symbol', icon: 'Check', action: 'drawing:add:finish', tip: 'Say how smooth a face must be, on this sheet.' },
+      { label: 'Tolerance frame', icon: 'Frame', action: 'drawing:add:gdt', tip: 'Say how flat, round or well placed a face must be, on this sheet.' },
+      { label: 'Leader note', icon: 'Info', action: 'drawing:add:leader', tip: 'Write a note with an arrow to a place on the part.' },
+      { label: 'Hole size', icon: 'CircleDot', action: 'drawing:add:hole', tip: 'Write the size and depth of a hole, read from the part: click the hole.' },
+      { label: 'Edge symbol', icon: 'SquareDashed', action: 'drawing:add:edge', tip: 'Say how an edge is finished: a minus is material off, a plus is burr allowed.' },
+      { label: 'Balloon', icon: 'Circle', action: 'drawing:add:balloon', tip: 'Put the parts list number of a part on the sheet: click the part.' },
+    ] },
     { label: 'Export', commands: [
       { label: 'PDF', icon: 'Printer', action: 'drawing:pdf', tip: 'Download the saved drawing as a PDF, at true paper size.', use: 'Choose this to save a drawing as a PDF at true paper size, for a vector file in millimetres use SVG.' },
+      { label: 'Size list', icon: 'ListOrdered', action: 'drawing:inspection', tip: 'Every size on the sheet with its number and limits, as CSV, for measuring the part.' },
+      { label: 'Number sizes', icon: 'CircleDot', action: 'drawing:numbers', tip: 'Put the number of each size on the sheet, the same as in the size list. Click again to take them off.' },
       { label: 'SVG', icon: 'FileImage', action: 'drawing:svg', tip: 'Download the saved drawing as SVG, sized in millimetres.', use: 'Choose it to save the drawing as an SVG file sized in millimetres, instead of a PDF at true paper size.' },
+      { label: 'DXF', icon: 'FileDown', action: 'drawing:dxf', tip: 'Download the saved drawing as DXF, for other CAD, laser and CNC software.' },
     ] },
     { label: 'Quick sheet', commands: [
       { label: 'Drawing sheet (PDF)', icon: 'FileDown', action: 'export:pdf', tip: 'An ISO drawing sheet for printing: first- or third-angle views with hidden lines and an isometric view, ISO 5457 border and zones, ISO 7200 title block, the largest standard scale that fits A4 or A3. Options in Preferences > Design > Drawing sheets.', use: 'Use it to generate a printable PDF of an ISO drawing sheet with standard views and title block.' },
@@ -1120,7 +1227,7 @@ export const COMMAND_TABS = [
       { label: 'STEP as a feature', icon: 'FileInput', class: 'Geometry.Import.ImportStep', tip: 'Add a STEP file kept in the model library to this model as one feature: type its path (User Library/Parts/bracket.step), then check its unit. You get the part as a plain body, no feature history, ready for holes and fillets.' },
       { label: 'IGES as a feature', icon: 'FileInput', class: 'Geometry.Import.ImportIges', tip: 'A solid from an IGES file in the model library, added to this model; surface models are sewn closed.' },
       { label: 'BREP as a feature', icon: 'FileInput', class: 'Geometry.Import.ImportBrep', tip: 'Type the path of a .brep file kept in the model library, then check its unit. You get the solid in it as a plain body, ready for holes, fillets and cuts.' },
-      { label: 'XBF as a feature', icon: 'FileInput', class: 'Geometry.Import.ImportDocument', tip: 'The parts of an LOOM native document (.xbf) in the model library, added to this model.' },
+      { label: 'XBF as a feature', icon: 'FileInput', class: 'Geometry.Import.ImportDocument', tip: 'The parts of a LOOM native document (.xbf) in the model library, added to this model.' },
       { label: 'Surfaces', icon: 'FileInput', class: 'Geometry.Surfaces.ImportSurfaceFile', tip: 'The faces of an IGES, BREP or STEP file in the model library as a surface.' },
       { label: 'Mesh', icon: 'Triangle', class: 'Geometry.Surfaces.InsertMesh', tip: 'Browse for an STL, OBJ or glTF file in the model library, then say its unit; you get the mesh shown as it is (Convert mesh makes it a solid).' },
       { label: 'Point cloud', icon: 'Scan', class: 'Geometry.Surfaces.InsertPointCloud', tip: 'Fit a surface through a point cloud file in the model library.' },
@@ -1134,7 +1241,7 @@ export const COMMAND_TABS = [
     { label: 'Tutorials', commands: [
       { label: 'Tutorials', icon: 'GraduationCap', action: 'learn:home', tip: 'Step-by-step tutorials in a panel beside the model: the fuselage course (views, files, the MT language) and workshops on sketching, drilling, pipes, welding, sheet metal and moulding.', use: 'Use it to follow the fuselage course or a workshop on one set of tools, step by step beside the model.' },
       { label: 'A tour', icon: 'Compass', action: 'learn:t0', tip: 'Tutorial 0: explore a finished fuselage in every view. Nothing to build yet.', use: 'Use it to explore a finished fuselage in every view before building anything, for step-by-step building use Tutorials.' },
-      { label: 'GitLab', icon: 'GitBranch', action: 'learn:git', tip: 'Before you log out: push this folder to your own GitLab repository.', use: 'Click it to push your current folder to your own GitLab repository before you log out.' },
+      { label: 'GitHub', icon: 'GitBranch', action: 'learn:git', tip: 'Before you log out: push this folder to your own GitHub repository.', use: 'Click it to push your current folder to your own GitHub repository before you log out.' },
     ] },
     { label: 'Study', commands: [
       { label: 'Knowledge graph', icon: 'Network', action: 'app:knowledge', tip: 'See how the model, its modules and the library connect.', use: 'Use it to see how the model, its modules and the library connect.' },
@@ -1168,7 +1275,7 @@ export const COMMAND_TABS = [
   { id: 'sim_flight', label: 'Flight', panels: [
     { label: 'Plane', commands: [
       { label: 'Paper plane', icon: 'Triangle', action: 'flight:example', tip: 'Open the example: a paper dart folded from one A4 sheet, with a paper clip on its nose.', use: 'Open it to load the A4 paper dart example with a nose clip, then adjust its geometry in Setup.' },
-      { label: 'Setup', icon: 'Settings2', action: 'parameters', tip: 'Length, span, dihedral, and where the paper clip sits: the clip moves the centre of mass.', use: 'Set the plane\'s length, span, and clip position to adjust its centre of mass before running a flight simulation.' },
+      { label: 'Parameters', icon: 'FunctionSquare', action: 'parameters', tip: 'Length, span, dihedral, and where the paper clip sits: the clip moves the centre of mass.', use: 'Set the plane\'s length, span, and clip position to adjust its centre of mass before running a flight simulation.' },
       { label: 'Mass and balance', icon: 'Weight', action: 'inspect:properties', tip: 'Mass, centre of mass, size and moments of inertia of the model or a selected part.' },
     ] },
     { label: 'Fly', commands: [
@@ -1203,7 +1310,7 @@ export const COMMAND_TABS = [
   // What exists today is the model, its parameters and the sampling in Optimise; the time-dependent surrogate is planned and says so.
   { id: 'sim_forming', label: 'Forming', panels: [
     { label: 'Process', commands: [
-      { label: 'Setup', icon: 'Settings2', action: 'parameters', tip: 'Sheet size and thickness, crease-wheel drop, and the left and right cone speeds (deg/s).' },
+      { label: 'Parameters', icon: 'FunctionSquare', action: 'parameters', tip: 'Sheet size and thickness, crease-wheel drop, and the left and right cone speeds (deg/s).' },
       { label: 'Play fold', icon: 'Play', action: 'forming:play', tip: 'Watch the wheel drop, the cones turn and the sheet fold in the 3D view, with a time slider. Open DielessFolding first.', use: 'Use it to watch the sheet fold in the 3D view with a time slider after opening DielessFolding.' },
       { label: 'Time steps', icon: 'Timer', action: 'forming:predict', tip: 'The five snapshots t = 0, 0.1, 1, 2, 3 s of the forming run: see the sheet at each.', use: 'Use it to inspect the sheet geometry at specific instants (0, 0.1, 1, 2, 3 s) during the forming run.' },
     ] },
@@ -1232,7 +1339,7 @@ export const COMMAND_TABS = [
   ] },
   { id: 'prod_packaging', label: 'Packaging', panels: [
     { label: 'Container', commands: [
-      { label: 'Setup', icon: 'Settings2', action: 'parameters', tip: 'Container size, wall thickness, lid and material: the dimensions that set capacity and mass.' },
+      { label: 'Parameters', icon: 'FunctionSquare', action: 'parameters', tip: 'Container size, wall thickness, lid and material: the dimensions that set capacity and mass.' },
       { label: 'Sizes', icon: 'TableProperties', action: 'parameters:configurations', tip: 'Save the standard sizes of one container (for example small, medium, large) and apply them by name.', use: 'Use it to save and apply standard container sizes by name, for a range of sizes use Sweep sizes.' },
       { label: 'Sweep sizes', icon: 'Waves', action: 'parameters:sweep', tip: 'Rebuild across a size range and report which sizes fail.', use: 'Use it to test a container design across a range of sizes and identify which ones fail, rather than saving specific named sizes.' },
     ] },
@@ -1290,21 +1397,30 @@ export const COMMAND_TABS = [
     ] },
   ] },
   // Agents comes first in the Agentic workspace: agent runs on drafts (Proposals), the skills and the model behind them.
-  { id: 'ag_agents', label: 'Agents', panels: [
+  { id: 'ag_agents', label: 'Orchestrate', panels: [   // the tab was 'Agents', the same name as the Agents button in its Assistants group (2026-12-09)
     { label: 'Runs', commands: [
-      { label: 'Proposals', icon: 'Inbox', action: 'agentic:proposals', tip: 'Ask an agent to change a model on a draft, then review what it did and apply or reject it. Nothing is saved until you apply.', use: 'Use it to ask an agent to modify a model draft, then review and apply or reject the changes before saving.' },
-      { label: 'Missions', icon: 'Rocket', action: 'agentic:missions', tip: 'Every ask to an agent and the runs it started, as a tree: variants side by side, continued and handed-over runs under the run they continued.', use: 'Review the history of agent requests and their resulting runs, including variants and continued executions.' },
+      { label: 'Proposals', icon: 'Inbox', action: 'agentic:proposals', tip: 'What agents and the Chat did in this project, as a list or as a tree (missions): see what each run changed, then apply or reject it, or ask an agent for a change. Nothing is saved until you apply.', use: 'Use it to review, apply or reject what an agent did, to see variants side by side, or to ask an agent to change a model on a draft.' },
     ] },
     { label: 'Assistants', commands: [
       { label: 'Agents', icon: 'Bot', action: 'agentic:agents', tip: 'Every assistant LOOM runs: its job, the model it uses and why, what it may do, its limits, and how that model did on the agent benchmarks. Choose the models here.', use: 'Use it to see or change which model each assistant uses, and to spot a model nobody has measured.' },
-      { label: 'Skills', icon: 'Sparkles', action: 'agentic:skills', tip: 'The skills a design agent uses, read from their files, with evals that build every worked example and check it; and the built-in skills of the chat assistant.', use: 'Review the capabilities and built-in examples an agent uses, or check how it performs on benchmarks.' },
-      { label: 'Models', icon: 'Plug', action: 'agentic:models', tip: 'The model agent runs use, the bigger ones a stuck run is handed to, and how each model did on the agent benchmarks.', use: 'Check which model runs a stuck agent task, or compare how different models perform on agent benchmarks.' },
+      { label: 'Skills', icon: 'Sparkles', action: 'agentic:skills', tip: 'The skills a design agent uses, read from their files, with evals that build every worked example and check it. New skill: say what one should teach, a model writes the draft, and you check, try and save it; and the tools of the chat assistant.', use: 'Review the capabilities and built-in examples an agent uses, or check how it performs on benchmarks.' },
+      { label: 'Models', icon: 'Cpu', action: 'agentic:models', tip: 'The model agent runs use, the bigger ones a stuck run is handed to, and how each model did on the agent benchmarks.', use: 'Check which model runs a stuck agent task, or compare how different models perform on agent benchmarks.' },
     ] },
     { label: 'Project', commands: [
       { label: 'Project memory', icon: 'BookOpen', action: 'agentic:project', tip: 'What every assistant knows about this project: your standing instructions and remembered facts, the Brief and your rules. The Chat and agent runs read it before they propose.', use: 'Use it to see or edit what the assistants are told about this project, in one place.' },
     ] },
     { label: 'Automate', commands: [
-      { label: 'Automations', icon: 'Workflow', action: 'agentic:automations', tip: 'What the harness does on its own in a project: check a saved model against the Brief in the background, with what it found.', use: 'Use it to have every save of a model checked against the Brief without asking.' },
+      { label: 'Automations', icon: 'Workflow', action: 'agentic:automations', tip: 'What the harness does on its own in a project: checks and Studio commands run on save, on Run now or on a schedule, written by you or a plugin. Commands only propose; you apply.', use: 'Use it to have every save of a model checked against the Brief or your own checks without asking, or to add a workflow of your own.' },
+    ] },
+    { label: 'Extend', commands: [
+      { label: 'Plugins', icon: 'Plug', action: 'agentic:plugins', tip: 'Plugins found beside the library and in the app: what each adds (classes, buttons, commands, skills, automations), checked before it is switched on. New plugin: say what one should add and a model writes the draft.', use: 'Use it to make a plugin, to switch one on or off, or to see what one adds, without opening Preferences.' },
+      { label: 'Outside agents', icon: 'Network', action: 'agentic:mcp', tip: 'MCP access for agents outside LOOM (Claude Code, Claude Desktop): off, look only, or propose changes; and how to connect them.', use: 'Use it to let an outside agent read this Studio or propose changes, or to copy the connect command.' },
+    ] },
+  ] },
+  { id: 'ag_trial', label: 'Documents trial', panels: [   // a document's MT file beside the document, before anything moves to Documents (mtstudio/documents/trial.py)
+    { label: 'Files', commands: [
+      { label: 'Choose files', icon: 'Upload', action: 'agentic:trial:open', tip: 'Choose documents to try: PDF, Word, Excel, email or text. Nothing is saved to the project.', use: 'Use it to see what an MT file would keep of a document, and what it would leave out, before you import it.' },
+      { label: 'Clear', icon: 'X', action: 'agentic:trial:clear', tip: 'Take all the tried documents away. The files on your computer are not touched.', use: 'Use it to start again with an empty list.' },
     ] },
   ] },
   // Agentic: work with the assistant. `agent:ask:<text>` asks at once; `agent:draft:<text>` fills the message box for you to edit; `agent:open` brings the chat forward.
@@ -1466,6 +1582,7 @@ export const COMMAND_TABS = [
     ] },
   ] },
 ];
+applyShared(COMMAND_TABS);
 applySketchFlyouts(COMMAND_TABS);      // audit SK-067: the kinds of a sketch shape under one split button (sketch/sketchFlyouts.js)
 
 // The tabs with only the commands whose class is in the catalog; a panel or tab left empty disappears.
@@ -1477,7 +1594,7 @@ export function buildRibbon(catalog = []) {
       ...panel,
       commands: panel.commands.filter(command => command.action || command.planned || known.has(command.class)).map(command => ({ ...command, entry: known.get(command.class) })),
     })).filter(panel => panel.commands.length),
-  })).filter(tab => tab.panels.length);
+  })).filter(tab => tab.panels.some(panel => panel.commands.some(command => !command.shared)));   // a tab with only another tab's buttons left is empty
 }
 
 // One-key shortcuts: { 'e': 'insert:Geometry.Solids.ExtrudedProfile', 'p': 'parameters' }.
@@ -1506,7 +1623,7 @@ const SHEET_RULES = { thickness: 'sheet_thickness', bendRadius: 'bend_radius', k
 
 export function prefillBindings(entry, suggestions = [], document = null) {
   if (!entry) return {};
-  const used = new Map(), values = {};
+  const used = new Map(), values = { ...startsWith(entry) };
   if (/SheetMetal/i.test(entry.class || '')) {
     for (const input of entry.inputs || []) if (SHEET_RULES[input.name] && document?.[SHEET_RULES[input.name]]) values[input.name] = document[SHEET_RULES[input.name]];
   }
@@ -1521,11 +1638,15 @@ export function prefillBindings(entry, suggestions = [], document = null) {
   // A single point that places the thing on geometry (a pipe fitting, a port, a plane through a point) is clicked too: insertGuesses.PICK_ONLY_POINTS (TG re-check batch B)
   if (pointInputs.length === 1 && pointInputs[0].type === 'Point' && !onABody && !pointPickedOnly(entry.class) && origin) values[pointInputs[0].name] = origin.text;
   // the one body a profile is worked into, when the model has one body (TG-204, TG-210): the context decides, not the newest body
+  const clamped = clampedBodies(entry, suggestions);   // what a bolted joint measures its grip from
+  if (clamped) values.clamped = clamped;
   const sole = soleBodyInput(entry), onlyBody = sole && soleBody(suggestions);
   if (onlyBody) values[sole.name] = onlyBody;
   for (const input of entry.inputs || []) {
     if (!input.required || values[input.name]) continue;
     if (input.type === 'Point' || input.type === 'List<Point>') continue;   // see above: clicked, not guessed
+    const line = lineRoute(entry, input, suggestions);
+    if (line) { values[input.name] = line; continue; }
     if (!mayGuess(entry, input) || input === sole) continue;   // a meaning-bearing plane, surface or body: a click (insertGuesses.js, TG re-check batches A and C)
     const fits = suggestions.filter(item => item.type === input.type && !item.text.startsWith('inputs.')).reverse();
     // what a later feature already uses comes last (a solid is used up by the feature that reads it); a plane is not used up: the newest one,
@@ -1606,6 +1727,13 @@ export function insertBindings(entry, suggestions = [], document = null, selecte
   if (Object.keys(chosen).length) for (const input of entry?.inputs || []) if (input.type === 'List<Solid>') delete base[input.name];
   // a Mate's Part and Parent are filled by its face clicks, not guessed or taken from a body left selected (Hands-on HA-11, matePicks.js)
   const values = withoutGuessedMateBodies(entry?.class, { ...base, ...picked, ...chosen, ...carried }, carried);
+  // GAP-056 (2026-12-13): one part selected is the part to move, so it fills Part and the panel waits for its face. The part's own origin point went into
+  // Face on the part before and left Part empty: only a click fills a face. A first click on another part takes over (matePicks.mateClickRow).
+  if (isClickMate(entry?.class)) {
+    for (const port of ['fromPoint', 'toPoint']) if (!(port in (carried || {}))) delete values[port];
+    const parts = [...new Set(selected)].map(name => suggestions.filter(item => item.type === 'Solid' && item.text.startsWith(`${name}.`))).filter(rows => rows.length === 1);
+    if (parts.length === 1 && new Set(selected).size === 1 && !('solid' in (carried || {}))) values.solid = parts[0][0].text;
+  }
   return { ...values, ...(('operation' in carried) ? cutBindings(entry, values, suggestions) : joinBindings(entry, values, suggestions, scene)) };
 }
 
@@ -1660,7 +1788,7 @@ export const WORKSPACES = [
   // Make (checks, flat patterns, cut lists, bills) reads the model and reports, like Inspect: it sits in Review, not in a workspace of its own
   { id: 'review', label: 'Review', tabs: ['inspect', 'make', 'manage', 'view', 'drawing_check', 'ag_assist'] },
   { id: 'explore', label: 'Explore', tabs: ['explore'] },
-  { id: 'documents', label: 'Documents', tabs: ['doc_library', 'doc_read', 'doc_write', 'doc_requirements', 'drawing', 'ag_diagrams', 'doc_presentations'] },
+  { id: 'documents', label: 'Documents', tabs: ['doc_document', 'doc_requirements', 'drawing', 'ag_diagrams', 'doc_presentations'] },
   { id: 'exchange', label: 'Exchange', tabs: ['exchange'] },
   { id: 'learn', label: 'Learn', tabs: ['learn', 'ag_feedback'] },   // Feedback is about LOOM itself: it opens in a window (FeedbackWindow.jsx)
   { id: 'lighting', label: 'Lighting', tabs: ['light_scene'] },
@@ -1669,7 +1797,7 @@ export const WORKSPACES = [
   { id: 'robotics', label: 'Robotics', tabs: ['robo_joints', 'robo_twin', 'robo_camera'] },
   { id: 'optimise', label: 'Optimise', tabs: ['ag_act', 'opt_study', 'opt_run', 'opt_results'] },
   // Agentic is last: it is a different kind of work (AI agents acting on the model), not another stage of the design
-  { id: 'agentic', label: 'Agentic', tabs: ['ag_agents', 'ag_brief', 'ag_versions'] },   // the agents, their runs and the project they work on; Ask is in Review, Set up in Optimise
+  { id: 'agentic', label: 'Agentic', tabs: ['ag_agents', 'ag_trial', 'ag_brief', 'ag_versions'] },   // the agents, their runs and the project they work on; Ask is in Review, Set up in Optimise
 ];
 
 
@@ -1687,7 +1815,10 @@ export function gainedTab(before, now, workspaceId) {
 export const workspaceOf = tabId => WORKSPACES.find(item => item.tabs.includes(tabId))?.id;
 export const workspaceTabs = (workspaceId, tabs) => {
   const space = WORKSPACES.find(item => item.id === workspaceId);
-  return space ? tabs.filter(item => space.tabs.includes(item.id) || !workspaceOf(item.id)) : tabs;
+  if (!space) return tabs;
+  // in the workspace's own order (2026-12-13): in the order of the whole table, Review opened on Drawing check, an empty page for a model with no drawing
+  const place = item => (at => at === -1 ? space.tabs.length : at)(space.tabs.indexOf(item.id));
+  return tabs.filter(item => space.tabs.includes(item.id) || !workspaceOf(item.id)).sort((a, b) => place(a) - place(b));
 };
 
 // The "kind" of each insert command that has one ("Whole body", "A feature", "Several features"), by class: what tells Mirror, Mirror feature and Mirror features apart.
@@ -1699,12 +1830,25 @@ export function kindsByClass() {
 
 
 // The ribbon commands that run a model action (Drive joints, Interference, Capture position ...), once each, for the command palette: { action, label, tab, panel, tip }.
-// Only the actions that work on the open model: parameters:*, inspect:*, manage:*, and the file exports (export:*, except the ones that need a picked sketch).
+// Only the actions that work on the open model: parameters:*, inspect:*, manage:*, pipes:* (Line list check), and the file exports (export:*, except the ones that need a picked sketch).
+// The pages of the Agentic workspace for the search (Ctrl+K): each ribbon button that opens one, and two ways into Proposals that have no button.
+export function agenticPages() {
+  const rows = COMMAND_TABS.flatMap(tab => tab.panels || []).flatMap(panel => panel.commands || []).filter(command => /^agentic:[a-z]+$/.test(command.action || ''));
+  const pages = [...new Map(rows.map(command => [command.action, { action: command.action, label: `Agentic: ${command.label}`, tip: command.tip || '' }])).values()];
+  return [...pages,
+    { action: 'agentic:proposals:tree', label: 'Agentic: Missions (the runs as a tree)', tip: 'The runs on Proposals, one entry per ask: variants side by side, continued and handed-over runs under the run they continued.' },
+    { action: 'agentic:proposals:ask', label: 'Agentic: Ask an agent', tip: 'Ask an agent to change the open model on a draft; you apply or reject what it proposes.' }];
+}
+
+// The ribbon's actions that Ctrl+K lists. Model sizes and the display styles were missing, so a search for "Model sizes" found only "Close tab: Sizes" (2026-12-14).
+// Actions that need something picked first (module:, sketch:) and the view commands with their own rows stay out.
+const PALETTE_ACTIONS = /^(parameters:|inspect:|manage:|export:|pipes:|style:|rules:|dimensions$|projection$|setting:graphics\.|setting:layout\.nav|motion:(clashes|sweep|drop)$)/;
+
 export function ribbonActions() {
   const seen = new Set(), out = [];
   for (const tab of COMMAND_TABS) for (const panel of tab.panels || []) for (const command of panel.commands || []) {
     const action = command.action;
-    if (!action || !/^(parameters:|inspect:|manage:|export:)/.test(action) || action === 'export:sketchdxf' || seen.has(action)) continue;
+    if (!action || !PALETTE_ACTIONS.test(action) || action === 'export:sketchdxf' || seen.has(action)) continue;
     seen.add(action); out.push({ action, label: command.label, tab: tab.label, panel: panel.label, tip: command.tip });
   }
   return out;

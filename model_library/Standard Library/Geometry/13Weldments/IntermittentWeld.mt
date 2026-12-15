@@ -1,11 +1,10 @@
 MT IntermittentWeld {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "Intermittent fillet weld: count beads of segment length along the line path, one every pitch from its start (a 50-100 weld is segment 50 mm, pitch 100 mm). sideA and sideB name the two surfaces as in WeldBead. Every bead must fit on the line: count x pitch less the gap after the last bead may not run past its end. Each bead is its own solid with Weld size, Weld length and Process, and Weld table groups them."; useWhen "Use it to place discrete beads along a line path with a specific segment length and pitch."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> beads source algorithm.beads;
+  about { summary "Intermittent fillet weld: count beads of segment length along the line path, one every pitch from its start (a 50-100 weld is segment 50 mm, pitch 100 mm). sideA and sideB name the two surfaces as in WeldBead. Every bead must fit on the line: count x pitch less the gap after the last bead may not run past its end. Each bead is its own solid with Weld size, Weld length and Process, and Weld table groups them."; useWhen "Use it to place discrete beads along a line path with a specific segment length and pitch."; }
+  outputs {
+    output List<Solid> beads source steps.beads;
   }
-  configuration {
+  parameters {
     parameter Line path required;
     parameter Point sideA required;
     parameter Point sideB required;
@@ -17,7 +16,7 @@ MT IntermittentWeld {
     parameter String material default "Steel";
     parameter String colour default "";
   }
-  algorithm {
+  steps {
     let List<Solid> beads = [];
     for each i in range(inputs.count) {
       module Geometry.Weldments.WeldBead bead;

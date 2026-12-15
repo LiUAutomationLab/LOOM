@@ -4,14 +4,13 @@
 // Screw length: plate 6 + engagement 2 d (12) in aluminium = 18 -> standard 20, so 14 mm (2.3 d) of thread holds it; the thread goes 16 deep, past the tip.
 MT ScrewedBracket {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (fasteners-and-standard-parts): a steel clamp plate held to an aluminium block by two M6 socket head cap screws in blind tapped holes. Thread engagement in aluminium is 1.5 to 2 d, so the screw length is the plate thickness plus about 2 d, rounded to a standard length; the tapped hole is threaded deeper than the screw tip reaches. The screw centres are one sketch of points; one tapped hole series in the block, one clearance hole series in the plate, one screw series: no copies, no mates."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> block source algorithm.blockPart.parts;
-    output Solid plate source algorithm.plateOnBlock.solid;
-    output List<Solid> screws source algorithm.screws.parts;
+  about { summary "Skill example (fasteners-and-standard-parts): a steel clamp plate held to an aluminium block by two M6 socket head cap screws in blind tapped holes. Thread engagement in aluminium is 1.5 to 2 d, so the screw length is the plate thickness plus about 2 d, rounded to a standard length; the tapped hole is threaded deeper than the screw tip reaches. The screw centres are one sketch of points; one tapped hole series in the block, one clearance hole series in the plate, one screw series: no copies, no mates."; }
+  outputs {
+    output List<Solid> block source steps.blockPart.parts;
+    output Solid plate source steps.plateOnBlock.solid;
+    output List<Solid> screws source steps.screws.parts;
   }
-  configuration {
+  parameters {
     parameter Length blockLength domain [0.02 m,1 m] default 60 mm;
     parameter Length blockWidth domain [0.01 m,1 m] default 30 mm;
     parameter Length blockHeight domain [0.01 m,0.5 m] default 20 mm;
@@ -21,7 +20,7 @@ MT ScrewedBracket {
     parameter Length screwLength domain [0.006 m,0.2 m] default 20 mm;
     parameter Length threadDepth domain [0.003 m,0.1 m] default 16 mm;
   }
-  algorithm {
+  steps {
     module Geometry.Planes.StandardPlane footprint;
     footprint.orientation = "XY";
 

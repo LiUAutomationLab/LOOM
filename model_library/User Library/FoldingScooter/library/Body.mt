@@ -1,16 +1,15 @@
 MT Body {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "The scooter's body hardware, in world coordinates around the deck (rear end deckX0, top face at deckTop): two rear stays from the rear axle to the frame, each with a dropout boss; eight screws holding the deck to the under-frame; fourteen rubber grip strips across the deck; and the kickstand on the left, with a bracket, a pivot lug, a bolt, a return spring, the leg and a rubber foot."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
+  about { summary "The scooter's body hardware, in world coordinates around the deck (rear end deckX0, top face at deckTop): two rear stays from the rear axle to the frame, each with a dropout boss; eight screws holding the deck to the under-frame; fourteen rubber grip strips across the deck; and the kickstand on the left, with a bracket, a pivot lug, a bolt, a return spring, the leg and a rubber foot."; }
+  outputs {
+    output List<Solid> parts source steps.parts;
   }
-  configuration {
+  parameters {
     parameter Length deckX0 domain [0.05 m,1 m] default 0.16 m;
     parameter Length deckTop domain [0.03 m,0.4 m] default 0.097 m;
     parameter Length axleZ domain [0.03 m,0.4 m] default 0.108 m;
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     // ---- rear stays and dropout bosses
     module Geometry.Points.PointXYZ stayLP0;

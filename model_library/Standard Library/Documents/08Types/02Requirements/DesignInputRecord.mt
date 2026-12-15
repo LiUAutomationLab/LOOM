@@ -1,6 +1,6 @@
 MT DesignInputRecord extends Documents.Profiles.FormProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "form"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "The design inputs agreed for a project, recorded and signed.";
     concepts {
       Documents.Type;

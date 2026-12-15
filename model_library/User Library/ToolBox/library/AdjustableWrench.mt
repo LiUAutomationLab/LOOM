@@ -1,13 +1,13 @@
 MT AdjustableWrench {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A 250 mm adjustable wrench lying flat on the plane z = 0, handle along +X from the origin: a forged body (one sketch of lines and splines: tapered handle with a hang hole, head with the fixed jaw turned 20 degrees and a window for the worm), a recessed panel on both faces of the handle (Engrave), a sliding jaw and a worm screw (a core with a square helical thread, Coil). Three bodies."; }
-  methodSignature {
-    output Solid body source algorithm.bodyTagged.solid;
-    output Solid jaw source algorithm.jawTagged.solid;
-    output Solid worm source algorithm.wormTagged.solid;
+  about { summary "A 250 mm adjustable wrench lying flat on the plane z = 0, handle along +X from the origin: a forged body (one sketch of lines and splines: tapered handle with a hang hole, head with the fixed jaw turned 20 degrees and a window for the worm), a recessed panel on both faces of the handle (Engrave), a sliding jaw and a worm screw (a core with a square helical thread, Coil). Three bodies."; }
+  outputs {
+    output Solid body source steps.bodyTagged.solid;
+    output Solid jaw source steps.jawTagged.solid;
+    output Solid worm source steps.wormTagged.solid;
   }
-  configuration { }
-  algorithm {
+  parameters { }
+  steps {
     module Geometry.Planes.StandardPlane ground;
     ground.orientation = "XY";
     module Geometry.Planes.OffsetPlane topFace;

@@ -2,17 +2,29 @@
 // Run: node test-part-of-output.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { partFromChain, partOfOutput } from './src/partOfOutput.js';
+import { partFromChain, partOfBody, partOfModule, partOfOutput } from './src/partOfOutput.js';
 
 const read = path => readFileSync(new URL(`../model_library/${path}`, import.meta.url), 'utf8');
 const check = (path, label, expected) => assert.equal(partOfOutput(read(path), label, path), expected, `${path}: ${label}`);
 
-// a placed part of the wing beam (tracked in the repo): Nose_P0001_1.solid = part_Nose_P0001.solid
-check('User Library/WingBeamStepOnly/WingBeamStepOnly.mt', 'Nose_P0001_1', 'User Library/WingBeamStepOnly/stepparts/Nose_P0001_WingBeamStepOnly.mt');
-check('User Library/WingBeamStepOnly/WingBeamStepOnly.mt', 'Bracket_M0007_2', 'User Library/WingBeamStepOnly/stepparts/Bracket_M0007_WingBeamStepOnly.mt');
-// a fastener: a list output read straight from a module (`output ... source algorithm.part_Fasteners.X`), clicked as item 3
-const step = 'User Library/WingBeamStepOnly/WingBeamStepOnly.mt', fastener = /output\s+List<Solid>\s+(Fastener_\w+)\s+source\s+algorithm\.part_Fasteners/.exec(read(step))?.[1];
-if (fastener) check(step, `${fastener} 3`, 'User Library/WingBeamStepOnly/fasteners/Fasteners_WingBeamStepOnly.mt');
+// an assembly as the STEP import writes it: a placed part is a moved copy, part_Nose the module that reads its file
+const imported = `MT Beam { outputs {
+    output Solid Nose_1 source steps.Nose_1.solid;
+    output Solid Bracket_2 source steps.Bracket_2.solid;
+    output List<Solid> Fastener_CY3 source steps.part_Fasteners.Fastener_CY3;
+  }
+  steps {
+    module Beam.stepparts.Bracket part_Bracket;
+    module Beam.stepparts.Nose part_Nose;
+    module Beam.fasteners.Fasteners part_Fasteners;
+    module Geometry.Operations.TranslateSolid Nose_1;
+    Nose_1.solid = part_Nose.solid;
+    module Geometry.Operations.TranslateSolid Bracket_2;
+    Bracket_2.solid = part_Bracket.solid;
+  } }`, beam = label => partOfOutput(imported, label, 'User Library/Beam/Beam.mt');
+assert.equal(beam('Nose_1'), 'User Library/Beam/stepparts/Nose.mt');
+assert.equal(beam('Bracket_2'), 'User Library/Beam/stepparts/Bracket.mt');
+assert.equal(beam('Fastener_CY3 3'), 'User Library/Beam/fasteners/Fasteners.mt');   // a list output read straight from a module, clicked as item 3
 // GamingSet: each body is item n of a placed list built with `let` and `append` from the desk, chair and cabinet parts
 check('User Library/GamingSet/GamingSetup.mt', 'desk 0', 'User Library/GamingSet/GamingDesk.mt');
 check('User Library/GamingSet/GamingSetup.mt', 'chair 12', 'User Library/GamingSet/GamingChair.mt');
@@ -20,8 +32,8 @@ check('User Library/GamingSet/GamingSetup.mt', 'cabinet 4', 'User Library/Gaming
 
 // a list filled item by item with append (as ChessSet was before it became an assembly): every body opened the first item's part
 const set = `MT Set {
-  methodSignature { output List<Solid> white source algorithm.white; }
-  algorithm {
+  outputs { output List<Solid> white source steps.white; }
+  steps {
     module Chess.library.Rook rookShape;
     module Chess.library.Pawn pawnShape;
     module Chess.library.Knight knightShape;
@@ -44,8 +56,8 @@ assert.equal(partOfOutput(looped, 'white 2', setPath), 'User Library/Chess/libra
 
 // small cases: an output named after a different module, comments, and a standard class that is not a part
 const src = `MT A {
-  methodSignature { output List<Solid> things source algorithm.placed.placed; }
-  algorithm {
+  outputs { output List<Solid> things source steps.placed.placed; }
+  steps {
     module Proj.Wheel wheel;   // the part
     module Proj.Frame thing;   // shares no name with the output on purpose
     module Geometry.Operations.PlaceSolids placed;
@@ -65,4 +77,23 @@ assert.equal(partFromChain(chain, 'User Library/ChessSet/ChessSet.mt'), 'User Li
 assert.equal(partFromChain(chain, 'User Library/Other/Other.mt'), '');            // another project's files are not this model's parts
 assert.equal(partFromChain(chain.slice(0, 1), 'User Library/ChessSet/ChessSet.mt'), '');
 assert.equal(partFromChain(undefined, 'User Library/ChessSet/ChessSet.mt'), '');
+// bug report 20261213-b7e1ffe6: eyes cut into the knight in the assembly; "Open part in new tab" opened the felt pad under it
+const cutKnight = `MT ChessSet { outputs { output List<Solid> white source steps.white; output List<Solid> felts source steps.felts; } steps {
+  module ChessSet.library.KnightCarved knightCarved; module ChessSet.library.Felt pieceFelt;
+  module Geometry.Solids.Sphere eye; eye.radius = 2 mm;
+  module Geometry.Boolean.BooleanDifference knightEyes; knightEyes.tool = eye.solid; knightEyes.target = knightCarved.solid;
+  module Geometry.Operations.AssignMaterial knightWood; knightWood.solid = knightEyes.solid;
+  module Geometry.Solids.Box plate; plate.sizeX = 10 mm;
+  module Geometry.Boolean.BooleanDifference plateCut; plateCut.target = plate.solid; plateCut.tool = knightCarved.solid;
+  let List<Solid> white = []; let List<Solid> felts = [];
+  for each i in [0, 1] { module Geometry.Assembly.Component whiteKnight; whiteKnight.solids = [knightWood.solid, pieceFelt.solid];
+    module Geometry.Joints.RigidJoint onSquare; onSquare.solids = whiteKnight.parts; append onSquare.solids[0] to white; append onSquare.solids[1] to felts; } } }`;
+const chessPath = 'User Library/ChessSet/ChessSet.mt', standard = 'Standard Library/Geometry/X.mt';
+const madeBy = (...names) => [...names.map(name => ({ instance_path: `make_output.${name}`, output_port: 'solid', source_path: standard })), { instance_path: 'make_output', output_port: 'white', source_path: chessPath }];
+const body = (chain, label = 'white 0') => partOfBody({ chain, source: cutKnight, label, libraryPath: chessPath });
+assert.equal(body(madeBy('knightEyes', 'knightWood', 'each_i[0].whiteKnight', 'each_i[0].onSquare')), 'User Library/ChessSet/library/KnightCarved.mt');
+assert.equal(body([{ instance_path: 'make_output.pieceFelt', output_port: 'solid', source_path: 'User Library/ChessSet/library/Felt.mt' }, ...madeBy('each_i[0].onSquare')], 'felts 0'), 'User Library/ChessSet/library/Felt.mt');
+assert.equal(body(madeBy('plateCut')), '');   // made in this file: the part it was cut with is not its part
+assert.equal(partOfModule(cutKnight, 'whiteKnight', chessPath), 'User Library/ChessSet/library/KnightCarved.mt');   // Open part on the component's row
+assert.equal(partOfModule(cutKnight, 'nothing', chessPath), '');
 console.log('partOfOutput: ok');

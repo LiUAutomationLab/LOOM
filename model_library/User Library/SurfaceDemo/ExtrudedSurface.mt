@@ -1,11 +1,11 @@
 MT ExtrudedSurface {
   descriptor { usage Template; }
-  naturalLanguage { summary "How to extrude a surface (the CATIA GSD Extrude): an OPEN sketch (a wavy spline, no closed loop) on the XZ plane is swept 200 mm along Y by Surface > Create > Extrude surface. The result is a zero-thickness surface. Thicken surface then turns it into a 2 mm solid panel; delete that step if you only want the surface."; }
-  methodSignature {
-    output Solid panel source algorithm.thicken_1.solid;
+  about { summary "How to extrude a surface (the CATIA GSD Extrude): an OPEN sketch (a wavy spline, no closed loop) on the XZ plane is swept 200 mm along Y by Surface > Create > Extrude surface. The result is a zero-thickness surface. Thicken surface then turns it into a 2 mm solid panel; delete that step if you only want the surface."; }
+  outputs {
+    output Solid panel source steps.thicken_1.solid;
   }
-  configuration { }
-  algorithm {
+  parameters { }
+  steps {
     module Geometry.Planes.StandardPlane plane_xz;
     plane_xz.orientation = "XZ";
     module Geometry.Sketches.Sketch sketch_1;

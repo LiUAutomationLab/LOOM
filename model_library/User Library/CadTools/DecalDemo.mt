@@ -1,11 +1,11 @@
 MT DecalDemo {
   descriptor { version "0.1"; usage Instance; }
-  naturalLanguage { summary "A 120 x 80 x 30 mm product box with printed artwork: SALE 20% text on the lid and the logo image (DecalLogo.svg) on the front. Decals are records on the part, not geometry, so the volume does not change. Production > Decal list gives the print shop the artwork, size and place of each."; }
-  methodSignature {
-    output Solid box source algorithm.logo.solid;
+  about { summary "A 120 x 80 x 30 mm product box with printed artwork: SALE 20% text on the lid and the logo image (DecalLogo.svg) on the front. Decals are records on the part, not geometry, so the volume does not change. Production > Decal list gives the print shop the artwork, size and place of each."; }
+  outputs {
+    output Solid box source steps.logo.solid;
   }
-  configuration { }
-  algorithm {
+  parameters { }
+  steps {
     module Geometry.Points.PointXYZ origin;
     origin.x = 0 m;
     origin.y = 0 m;
@@ -25,7 +25,7 @@ MT DecalDemo {
     sale.at = lidSpot.point;
     sale.artwork = "text:SALE 20%";
     sale.width = 70 mm;
-    sale.color = "#c92a2a";
+    sale.colour = "#c92a2a";
     module Geometry.Points.PointXYZ frontSpot;
     frontSpot.x = 60 mm;
     frontSpot.y = 0 m;

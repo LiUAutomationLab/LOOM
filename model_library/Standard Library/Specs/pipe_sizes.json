@@ -2,7 +2,7 @@
   "EN 10255 medium": {
     "note": "Threaded and weldable steel pipe, medium series (nominal size DN: outside diameter mm, wall mm). minBendRatio is a default cold-bend centreline radius as a multiple of the outside diameter: confirm with the bender.",
     "minBendRatio": 3.0,
-    "sizes": {"DN15": [21.3, 2.65], "DN20": [26.9, 2.65], "DN25": [33.7, 3.25], "DN32": [42.4, 3.25], "DN40": [48.3, 3.25], "DN50": [60.3, 3.65], "DN65": [76.1, 3.65], "DN80": [88.9, 4.05], "DN100": [114.3, 4.5]}
+    "sizes": {"DN15": [21.3, 2.65], "DN20": [26.9, 2.65], "DN25": [33.7, 3.25], "DN32": [42.4, 3.25], "DN40": [48.3, 3.25], "DN50": [60.3, 3.65], "DN65": [76.1, 3.65], "DN80": [88.9, 4.05], "DN100": [114.3, 4.5], "DN125": [139.7, 5.0], "DN150": [165.1, 5.0]}
   },
   "EN 10305 tube": {
     "note": "Precision steel tube (outside diameter x wall, mm). minBendRatio is a default (draw bender, 1.5 x OD): confirm with the die.",
@@ -12,7 +12,12 @@
   "ASME B36.10 sch 40": {
     "note": "Welded and seamless steel pipe, schedule 40 (nominal pipe size NPS: outside diameter mm, wall mm). minBendRatio is a default: confirm.",
     "minBendRatio": 3.0,
-    "sizes": {"NPS 1/2": [21.3, 2.77], "NPS 3/4": [26.7, 2.87], "NPS 1": [33.4, 3.38], "NPS 1-1/4": [42.2, 3.56], "NPS 1-1/2": [48.3, 3.68], "NPS 2": [60.3, 3.91], "NPS 2-1/2": [73.0, 5.16], "NPS 3": [88.9, 5.49], "NPS 4": [114.3, 6.02]}
+    "sizes": {"NPS 1/2": [21.3, 2.77], "NPS 3/4": [26.7, 2.87], "NPS 1": [33.4, 3.38], "NPS 1-1/4": [42.2, 3.56], "NPS 1-1/2": [48.3, 3.68], "NPS 2": [60.3, 3.91], "NPS 2-1/2": [73.0, 5.16], "NPS 3": [88.9, 5.49], "NPS 4": [114.3, 6.02], "NPS 5": [141.3, 6.55], "NPS 6": [168.3, 7.11], "NPS 8": [219.1, 8.18], "NPS 10": [273.0, 9.27], "NPS 12": [323.8, 10.31]}
+  },
+  "EN 10220 normal wall": {
+    "note": "Steel pipe with the outside diameters of EN 10220 series 1 and the normal wall of DIN 2448 (nominal size DN: outside diameter mm, wall mm). minBendRatio is a default cold-bend centreline radius: confirm with the bender.",
+    "minBendRatio": 3.0,
+    "sizes": {"DN15": [21.3, 2.0], "DN20": [26.9, 2.3], "DN25": [33.7, 2.6], "DN32": [42.4, 2.6], "DN40": [48.3, 2.6], "DN50": [60.3, 2.9], "DN65": [76.1, 2.9], "DN80": [88.9, 3.2], "DN100": [114.3, 3.6], "DN125": [139.7, 4.0], "DN150": [168.3, 4.5], "DN200": [219.1, 6.3], "DN250": [273.0, 6.3], "DN300": [323.9, 7.1]}
   },
   "Scooter frame tube": {
     "note": "The folding scooter's aluminium-style frame tubes (outside diameter x wall, mm).",

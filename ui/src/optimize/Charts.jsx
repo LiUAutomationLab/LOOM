@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import InfoTip from '../InfoTip.jsx';
 import { CLASS_LABEL, bestSoFar, columns, designClass, extent, formatNumber, niceTicks, numericKeys, pearson, valueOf } from './optimizeModel.js';
 
 const W = 640, H = 400, M = { l: 62, r: 16, t: 14, b: 44 };
@@ -71,7 +72,7 @@ export function Parallel({ study, designs, selected, onSelect }) {
   const toggleBand = (k, f) => setBrush(prev => { const cur = prev[k]; const band = [Math.max(0, f - 0.15), Math.min(1, f + 0.15)]; const next = { ...prev }; if (cur && f >= cur[0] && f <= cur[1]) delete next[k]; else next[k] = band; return next; });
   const sorted = [...designs].filter(d => d.status === 'ok').sort((a, b) => (selected === a.id) - (selected === b.id) || (designClass(a) === 'front') - (designClass(b) === 'front'));
   return <div className="opt-chart">
-    <p className="opt-hint">Click an axis to keep only the designs near that point; click the band again to clear it.{Object.keys(brush).length > 0 && <button className="button" onClick={() => setBrush({})}>Clear filters</button>}</p>
+    <p className="opt-hint">Click an axis to filter. <InfoTip about="filtering">It keeps only the designs near that point. Click the band again to clear it.</InfoTip>{Object.keys(brush).length > 0 && <button className="button" onClick={() => setBrush({})}>Clear filters</button>}</p>
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Parallel coordinates of all inputs and outputs">
       {keys.map((k, i) => <g key={k} className="opt-axes">
         <line x1={px(i)} x2={px(i)} y1={M.t} y2={H - M.b} className="axis-line" />
@@ -127,7 +128,7 @@ export function Correlation({ study, designs }) {
   const [hover, setHover] = useState(null);
   if (ok.length < 3) return <p className="opt-empty">Needs at least three valid designs.</p>;
   return <div className="opt-chart">
-    <p className="opt-hint">Pearson correlation between every input and output. Strong blue = rise together; strong orange = one rises as the other falls. Grey = constant column.</p>
+    <p className="opt-hint">Blue rises together, orange opposite. <InfoTip about="the colours">Pearson correlation between every input and output. A stronger colour is a stronger link. Grey is a column that does not change.</InfoTip></p>
     <svg viewBox={`0 0 ${left + keys.length * cell + 10} ${top + keys.length * cell + 10}`} role="img" aria-label="Correlation matrix">
       {keys.map((k, i) => <g key={k} className="opt-axes">
         <text x={left + i * cell + cell / 2} y={top - 8} transform={`rotate(-35 ${left + i * cell + cell / 2} ${top - 8})`} className="title">{labelOf(study, k).slice(0, 12)}</text>

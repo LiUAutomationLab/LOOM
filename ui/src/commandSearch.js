@@ -16,6 +16,8 @@ export function scoreCommand(query, command) {
     if (labelWords.includes(word)) score += 4;   // the whole word: "table" finds Open Table before Open TableTop
     score += Math.max(0, 5 - at / 10);
   }
+  // closing the model is the first answer only to someone who asks for it: typing the model's own name and Enter must not close it
+  if (command.id === 'tab-close' && !wanted.some(word => word === 'tab' || (word.length > 1 && 'close'.startsWith(word)))) return 0.1;
   return score;
 }
 
@@ -125,4 +127,32 @@ export function addKindNotes(commands, kindByClass) {
   const count = new Map();
   for (const command of commands) if (command.cls) count.set(labelRoot(command.label), (count.get(labelRoot(command.label)) || 0) + 1);
   return commands.map(command => { const kind = command.cls && kindByClass.get(command.cls); return kind && count.get(labelRoot(command.label)) > 1 ? { ...command, detail: kind } : command; });
+}
+
+// ---- palette layout (2026-12-11): one row of chips, commands before models, one line a row ----
+// Scopes: '' is All, '@commands' and '@models' split by kind, any other is a family (Help, "Insert" for "Insert · Solids"). The chip row shows
+// All, Commands, Models and the FRONT_CHIPS families; every other family sits under More.
+export const FRONT_CHIPS = ['Help', 'Learn'];
+export const isModel = command => String(command?.id || '').startsWith('open:');
+export function inScope(command, scope) {
+  if (!scope) return true;
+  if (scope === '@commands') return !isModel(command);
+  if (scope === '@models') return isModel(command);
+  return command.group === scope || String(command.group || '').startsWith(`${scope} · `);
+}
+export function chipRows(families) {
+  const front = FRONT_CHIPS.filter(name => families.includes(name));
+  return { front: ['@commands', '@models', ...front], more: families.filter(name => !front.includes(name)) };
+}
+export const scopeLabel = scope => (scope === '@commands' ? 'Commands' : scope === '@models' ? 'Models' : scope);
+// A search's hits under headings: commands whose name holds every word typed, then models, then commands found only by their keywords or id
+// ("Other commands"), each in its ranked order; one kind alone gets no heading.
+const named = (command, words) => words.every(word => String(command.label || '').toLowerCase().includes(word));
+export function kindRows(results, query = '') {
+  const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);
+  const all = results.filter(command => !isModel(command)), models = results.filter(isModel);
+  const commands = words.length ? all.filter(command => named(command, words)) : all, others = all.filter(command => !commands.includes(command));
+  const sections = [['Commands', commands], ['Models', models], ['Other commands', others]].filter(([, list]) => list.length);
+  if (sections.length < 2) return { rows: results.map(command => ({ command })), order: results };
+  return { rows: sections.flatMap(([head, list]) => [{ head }, ...list.map(command => ({ command }))]), order: sections.flatMap(([, list]) => list) };
 }

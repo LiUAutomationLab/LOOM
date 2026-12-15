@@ -11,6 +11,7 @@ annotation in a model, a PLM cross-reference) is one more provider and nothing e
 
   declared     derivedFrom, verifies, from, quotes, when, binds, controls, requirement checks, about, supersedes, inReplyTo, attachments
   mentioned    the id of another document written in a unit's text ("Install per STD 3292") or in a model's source
+  cells        a document, a rule or a part named in a cell of a table (cell_links.py); the link keeps the row and the column
   (planned)    a model's own annotation, a PLM or OSLC cross-reference
 
 Direction matters: a document points at the model, never the other way. A model needs no change to be governed by a document, and a
@@ -23,11 +24,12 @@ import os
 import re
 from pathlib import Path
 
-from mtstudio.documents import library
+from mtstudio.disk_cache import just_saved, unchanged
+from mtstudio.documents import cell_links, library
 from mtstudio.documents.parser import DocumentError
 
 LINK_KINDS = {
-    'ABOUT': 'a document is about a model',
+    'ABOUT': 'a document is about a model, or a statement is about a part, a document or a model',
     'SUPERSEDES': 'a revision replaces an earlier one',
     'CONSTRAINS': 'a requirement limits a model parameter or an evaluator quantity',
     'BINDS': 'a cited value is meant for a model parameter',
@@ -39,7 +41,7 @@ LINK_KINDS = {
     'WHEN': 'a requirement holds under an assumption of the same document',
     'REPLIES_TO': 'a message answers another message',
     'ATTACHES': 'a message carries a stored file',
-    'MENTIONS': 'the id of a document is written in a unit or in a model',
+    'MENTIONS': 'the id of a document is written in a unit or in a model, or a cell of a table names a document, a rule or a part',
     'REQUIRES': 'a document cannot be applied without another (its normative references)',
 }
 NORMATIVE = re.compile(r'normative\s+references?|referenced\s+documents?|applicable\s+documents?|^references?$', re.I)
@@ -128,6 +130,7 @@ class Index:
             paths.sort(key=lambda p: revision_key(self.docs[p]['revision']))
         self.models = self._project_models()
         self._mention_pattern = self._mentions_regex()
+        self.cells = cell_links.Finder(self)
         for doc in self.docs.values():
             self._declared(doc)
             self._mentions_in_document(doc)
@@ -280,7 +283,8 @@ class Index:
 
     def _source(self, doc, unit=None):
         return {'type': 'unit' if unit else 'doc', 'path': doc['path'], 'anchor': unit['anchor'] if unit else None, 'ref': ref_text(doc['ref'], unit['anchor'] if unit else None),
-                'title': unit.get('title') or unit.get('text', '')[:80] if unit else doc['title'], 'line': unit['locator'].get('mt_line') if unit else None}
+                'title': unit.get('title') or unit.get('text', '')[:80] if unit else doc['title'], 'line': unit['locator'].get('mt_line') if unit else None,
+                'standing': (unit.get('state') or unit.get('role') or ('assumption' if unit.get('statementType') == 'assumption' else None)) if unit else None}   # a rejected decision must not read as a rule
 
     def _reference_link(self, doc, unit, kind, text, via):
         found = self.resolve(text, doc['path'])
@@ -310,6 +314,12 @@ class Index:
             for key, kind in (('derivedFrom', 'DERIVES'), ('verifies', 'VERIFIES')):
                 if unit.get(key):
                     self._reference_link(doc, unit, kind, unit[key], key)
+            for name in unit.get('about') or []:
+                targets = self.cells.things(name)
+                for target in targets:
+                    self._add('ABOUT', self._source(doc, unit), target, 'about')
+                if not targets:
+                    self._add('ABOUT', self._source(doc, unit), {'type': 'thing', 'ref': name, 'title': name}, 'about', 'dangling', f'Nothing in this project is named {name!r}: no parts list, document or model has it.')
             source = unit.get('from')
             if source and '(' not in source and ('#' in source or '@' in source or id_key(source.split('#')[0]) in self.by_id):
                 self._reference_link(doc, unit, 'CITES', source, 'from')
@@ -441,10 +451,19 @@ class Index:
     def _mentions_in_document(self, doc):
         for unit in doc['parsed']['units']:
             text = ' '.join(str(part) for part in (unit.get('title'), unit.get('text'), unit.get('statement'), unit.get('rationale')) if part)
-            if unit['kind'] == 'table':
-                text += ' ' + ' '.join(cell.get('text', '') for row in unit.get('rows', []) for cell in row['cells'])
             for target, matched in self._mention_targets(text, doc['id']):
                 self._add('MENTIONS', self._source(doc, unit), {'type': 'doc', 'path': target['path'], 'ref': target['ref'], 'title': target['title']}, matched, 'mentioned')
+            if unit['kind'] == 'table':
+                self._cell_links(doc, unit)
+
+    def _cell_links(self, doc, unit):
+        """One link from a table to each thing its cells name, with the cells that name it."""
+        grouped: dict = {}
+        for hit in self.cells.in_table(doc, unit):
+            grouped.setdefault((hit['target']['ref'], hit['status']), []).append(hit)
+        for hits in grouped.values():
+            self._add('MENTIONS', self._source(doc, unit), hits[0]['target'], hits[0]['text'], hits[0]['status'], hits[0]['note'])
+            self.links[-1]['cells'] = [{key: hit[key] for key in ('row', 'column', 'heading', 'key', 'text')} for hit in hits]
 
     def _mentions_in_model(self, model: str):
         try:
@@ -479,6 +498,13 @@ class Index:
             if (name is None and key == f'model:{model}') or (key.startswith(f'element:{model}:') and (name is None or key == f'element:{model}:{name}')):
                 rows += links
         return rows
+
+    def about(self, name: str) -> dict:
+        """What the documents say about one thing, such as the part `P-118`: `says`, the statements that name it with `about`, and `named`, the tables with a cell that only has its name in it."""
+        key = id_key(name)
+        says = [link for link in self.links if link['kind'] == 'ABOUT' and link['from'].get('anchor') and key in {id_key(link['to'].get('part')), id_key(link['to'].get('ref'))}]
+        named = [link for link in self.links if link.get('cells') and id_key(link['to'].get('part')) == key]
+        return {'is': self.cells.parts.get(key) or [], 'says': says, 'named': named}
 
     def mentions_of(self, text: str) -> list[dict]:
         """Every link whose target document has this id (how a standard is referred to across the library)."""
@@ -611,8 +637,9 @@ def index_for(root: Path, project: str | None = None) -> Index:
     stamp = _stamp(root, project)
     key = (str(root), project)
     hit = _CACHE.get(key)
-    if hit and hit[0] == stamp:
+    if hit and hit[0] == stamp and unchanged(hit[2]):
         return hit[1]
+    held = just_saved(stamp)      # before the files are read
     index = Index(root, project).build()
-    _CACHE[key] = (stamp, index)
+    _CACHE[key] = (stamp, index, held)
     return index

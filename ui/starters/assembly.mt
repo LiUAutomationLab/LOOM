@@ -1,22 +1,21 @@
 MT NewModel {
-  // This file's kind (role) and whether it is reusable (Template).
+  // What this file is: an assembly others can use with their own sizes.
   descriptor { role Assembly; usage Template; }
 
-  // One plain sentence for the library. Rewrite it for your assembly.
-  naturalLanguage { summary "A new assembly: bring in the parts, ground one, connect the rest."; }
+  // What the assembly is and what it is for, as the library shows it.
+  about { summary "A new assembly: bring in the parts, ground one, connect the rest."; }
 
-  // Each part you insert becomes an output; this empty list then goes. The Assembly role also gives the file a `parts` port
-  // (every part output, in order), so another assembly can insert this one as a single sub-assembly. Until a part is in, this
-  // empty list is that port: a file needs one output.
-  methodSignature {
-    output List<Solid> parts source algorithm.parts;
+  // Every part in the assembly, one output each. Another assembly that
+  // inserts this one gets them together, as its `parts`.
+  outputs {
+    output List<Solid> parts source steps.parts;   // empty for now: the first part you insert takes its place
   }
 
-  // Changeable inputs, e.g.  parameter Angle open default 0 deg;
-  configuration { }
+  // Values you can change, such as: parameter Angle open default 0 deg;
+  parameters { }
 
-  // Steps: add parts, ground one, connect the rest with joints or mates.
-  algorithm {
+  // How it goes together: the parts, one grounded, the rest joined to it.
+  steps {
     let List<Solid> parts = [];
   }
 }

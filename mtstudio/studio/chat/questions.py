@@ -22,32 +22,30 @@ CONTRACT = {
     'label': 'Questions for you',
     'requires': [],
     'produces': ['QuestionCard'],
+    # (shortened 2026-12-10, audit CS-019: the schema was 2.2 k characters on every change call)
     'description': (
-        'Ask the person what you need to know before you can make or change something, as one card they answer with clicks. Use this '
-        'instead of writing questions in your answer whenever the request leaves a size, a place, a count or a choice open. Up to 4 '
-        'questions of a few words, each with 2 to 4 answers of 2 to 4 words to choose from (no explanations in brackets); put the answer your measurements support first and mark it recommended '
-        '(for example the size of the existing holes). When the answer is a place on the part (where to put a hole, which face to cut '
-        'from), add `point` so the person can click it in the 3D view, and give each place-like option `at_mm`, the points it means in '
-        'model coordinates taken from your tool results, so it can be previewed. The person can always type their own answer. After '
-        'calling this, stop: their answers come back as the next message.'),
+        'Ask the person what you must know before you can make or change something (a size, a place, a count, a choice) as one card '
+        'they answer with clicks, instead of writing questions in your answer. Up to 4 questions of a few words, each with 2 to 4 answers '
+        'of 2 to 4 words; put the one your measurements support first, marked recommended. For a place on the part add `point` (they click '
+        'it in 3D) and give place options `at_mm` from your tool results. Then stop: the answers come back as the next message.'),
     'parameters': {
         'type': 'object',
         'properties': {
-            'intro': {'type': 'string', 'description': 'One short sentence: what you are about to do and why you ask'},
+            'intro': {'type': 'string', 'description': 'One sentence: what you are about to do'},
             'questions': {
                 'type': 'array', 'maxItems': MAX_QUESTIONS,
                 'items': {
                     'type': 'object',
                     'properties': {
-                        'text': {'type': 'string', 'description': 'The question in at most 6 words, such as "Which edges to fillet?"'},
+                        'text': {'type': 'string', 'description': 'At most 6 words'},
                         'options': {
                             'type': 'array', 'maxItems': MAX_OPTIONS,
                             'items': {
                                 'type': 'object',
                                 'properties': {
-                                    'label': {'type': 'string', 'description': 'The answer in 2 to 4 words, such as "6 mm" or "Bottom corners"'},
+                                    'label': {'type': 'string', 'description': '2 to 4 words, such as "6 mm"'},
                                     'recommended': {'type': 'boolean'},
-                                    'at_mm': {'type': 'array', 'description': 'For a place: points [x, y, z] in mm in model coordinates',
+                                    'at_mm': {'type': 'array', 'description': 'Points [x, y, z] in mm',
                                               'items': {'type': 'array', 'items': {'type': 'number'}}},
                                 },
                                 'required': ['label'],
@@ -55,11 +53,11 @@ CONTRACT = {
                         },
                         'point': {
                             'type': 'object',
-                            'description': 'Let the person answer by clicking the part in 3D',
+                            'description': 'Answer by clicking the part in 3D',
                             'properties': {
                                 'kind': {'type': 'string', 'enum': list(POINT_KINDS)},
-                                'many': {'type': 'boolean', 'description': 'Several clicks (one per hole, say)'},
-                                'label': {'type': 'string', 'description': 'The button in 2 to 4 words, such as "Pick in 3D"'},
+                                'many': {'type': 'boolean', 'description': 'Several clicks'},
+                                'label': {'type': 'string', 'description': 'The button, such as "Pick in 3D"'},
                             },
                         },
                     },

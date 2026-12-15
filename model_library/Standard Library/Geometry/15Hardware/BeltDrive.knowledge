@@ -1,0 +1,12 @@
+knowledge Geometry.Hardware.BeltDrive {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "A belt or a chain round the wheels you click (at), two or more, in any order: a flat belt, a V belt (SPZ, SPA, SPB, SPC), a toothed belt (T2.5, T5, T10) or a roller chain (05B to 16B)";
+  input pulleys "the pulleys or sprockets it runs on";
+  input at "a click on the round outside of each wheel";
+  input kind "the belt or chain";
+  input width "the width of a flat or toothed belt; 0 takes 20 or 10 mm";
+  input thickness "the thickness of a flat belt; 0 takes 3 mm";
+  input material "the material, for the weight; empty takes Rubber, or Steel for a chain";
+  aliases { "v belt"; "timing belt"; "toothed belt"; "roller chain"; "flat belt"; "belt length"; "chain length"; }
+  shows { section component; kind add; why "a machine part of its own"; }
+}

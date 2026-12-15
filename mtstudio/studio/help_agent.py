@@ -28,7 +28,7 @@ FACTS = 8               # facts shown to the model in one round
 SECONDS = 12.0          # the whole loop's budget (a warm 3B model takes well under 1 s a step)
 FOR_PEOPLE = ('ribbon', 'setting', 'behaviour', 'class')   # what a person can use; 'command' and 'tool' records are the agents' command layer (parameter.add)
 CORE_TABS = ('Solid', 'Sketch', 'Surface', 'Reference', 'Insert', 'Assemble')   # a button on one of these is the general one (Shell, not the Plastic tab's Shell)
-MT_WORDS = re.compile(r'\b(mt|class|classes|module|modules|method|methods|parameter|parameters|type|types|loop|list|lists|syntax|code|declare|configuration|methodsignature|algorithm|binding|expression|collection)\b', re.I)
+MT_WORDS = re.compile(r'\b(mt|class|classes|module|modules|method|methods|parameter|parameters|type|types|loop|list|lists|syntax|code|declare|configuration|methodsignature|algorithm|outputs|steps|binding|expression|collection)\b', re.I)
 JUDGE = ('You pick the facts that answer a question about LOOM, a CAD program. You get the question and numbered facts (buttons, settings, '
          'classes, help passages). Reply with JSON only: {"pick": [the numbers of the facts that answer it, best first, at most 2], "search": "<3 to 6 '
          'other words to look for, only when no fact answers it>"}. Pick a fact only when it says how to do what is asked, where it is, or what the '
@@ -62,7 +62,18 @@ def _record_fact(row: dict) -> dict:
             'use_when': (detail.get('use_when') or '').strip(), 'class': detail.get('class') or '', 'status': row.get('status') or 'built', 'keys': row.get('keys') or ''}
 
 
+def _ribbon_record(passage: dict) -> dict | None:
+    """The feature record of the button a ribbon passage is about: the passage names only its tab and group, the record its whole place."""
+    from mtstudio.studio import feature_registry
+    tab = passage['source'][len('Ribbon: '):].strip().lower()
+    return next((row for row in feature_registry.load()['features'] if row['kind'] == 'ribbon' and row['name'] == passage['title']
+                 and tab in [part.strip().lower() for part in feature_registry.where(row).split(' > ')]), None)
+
+
 def _passage_fact(row: dict) -> dict:
+    record = _ribbon_record(row) if row['source'].startswith('Ribbon: ') else None
+    if record:
+        return _record_fact(record)
     return {'id': f"help:{row['source']}#{row['title']}", 'kind': 'passage', 'name': row['title'], 'where': row['source'], 'summary': row['text'],
             'source': row['source'], 'passage': row}
 

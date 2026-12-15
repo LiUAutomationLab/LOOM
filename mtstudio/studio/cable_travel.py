@@ -23,7 +23,7 @@ from pathlib import Path
 TRAVEL = 'Geometry.Cables.CableTravel'
 CABLE_RUN = 'Geometry.Cables.CableRun'
 DRIVES = ('angle', 'offset', 'position', 'angle1', 'tilt', 'driverAngle')      # the input that moves a joint, in the order tried
-CABLE_KEYS = ('cableType', 'motion', 'outsideDiameter', 'label', 'color', 'material', 'colour')
+CABLE_KEYS = ('cableType', 'motion', 'outsideDiameter', 'label', 'material', 'colour')
 REFERENCE = re.compile(r'(?<![\w.])([A-Za-z_]\w*)\.\w+')
 NUMBER = re.compile(r'\s*[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?\s*')
 

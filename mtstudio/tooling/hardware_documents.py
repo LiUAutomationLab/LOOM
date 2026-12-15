@@ -63,7 +63,7 @@ def render(spec: dict, today: str | None = None) -> str:
     lines = ['MT ' + spec['name'] + ' {', '  descriptor {', '    role Document;', f"    id {_mt(spec['id'])};", f"    title {_mt(spec['title'])};", '    revision "snapshot";', '    status draft;',
              f'    date {_mt(today)};', '    profile norm;', '    genre specification;' if external else '    genre description;', f"    origin {spec['origin']};",
              *([f'    rights {_mt(RIGHTS)};'] if external else []), '  }',
-             f"  naturalLanguage {{ summary {_mt(spec['title'] + ': the values LOOM uses, as a typed table.')}; }}", '  document {', '    section "1 Values used by LOOM" {',
+             f"  about {{ summary {_mt(spec['title'] + ': the values LOOM uses, as a typed table.')}; }}", '  document {', '    section "1 Values used by LOOM" {',
              f'      paragraph {_mt(intro)};', f"      table T-1 {_mt(spec['table'])} {{", '        columns ' + ', '.join(_mt(column) for column in spec['columns']) + ';']
     for size, *values in spec['rows']:
         lines.append(f'        row {_mt(size)}, ' + ', '.join(f'{value:g}' for value in values) + f'{tail};')

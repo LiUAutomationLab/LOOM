@@ -1,4 +1,5 @@
 import { lengthValue } from '../format.js';
+import { sizeBody } from './sizeName.js';
 import { angleSideChoice } from './sketchInput.js';
 import { ORIGIN, ANGLE_DIMS, addDimension, dimensionText, addMidpoint, addPoint, addRule, appendItems, arcGeometry, edgesOf, mergePoints, pointAt, readSketch, setFixed } from './sketchModel.js';
 
@@ -55,12 +56,23 @@ export function arcReadout(draft, cursor, arcThrough) {
 // `display`: the document's units and decimals (format.js, audit SK-007); without it millimetres to 2 decimals, as before.
 export const arcReadoutText = (readout, display = { units: 'mm', decimals: 2 }) => !readout ? null : `R ${lengthValue(readout.radius, display)}${readout.degrees == null ? '' : `  ${Number(readout.degrees.toFixed(1))}°`}`;
 
+// What a run of dimensions measures on a line or a round shape: { point, along } or { problem }. `along`: the way the run goes already ('dx' or 'dy'), or nothing.
+export function runPick(model, edge, along = null) {
+  if (edge.c) return { point: pointAt(model, edge.c), along };
+  const a = pointAt(model, edge.a), b = pointAt(model, edge.b);
+  if (!a || !b || (edge.t !== 'line' && edge.t !== 'axis')) return { problem: 'Click a point, a straight line, a circle or an arc.' };
+  const du = Math.abs(b.u - a.u), dv = Math.abs(b.v - a.v), square = du < dv * 1.7e-4 ? 'dx' : dv < du * 1.7e-4 ? 'dy' : null;
+  if (!square) return { problem: 'That line is slanted, so it has no one distance along the run. Click a point on it.' };
+  if (along && along !== square) return { problem: 'That line runs the same way as the run. Click a line square to it, or a point.' };
+  return { point: a, along: square };
+}
+
 // A dimension that holds the doubled distance (to a centreline): the value typed is the whole width, the dimension written holds half of it. Null for a named
 // value ("w = 40 mm"), which would name the half.
 // The whole width a doubled dimension was typed as (halfText's inverse): "(60 mm)/2" -> "60 mm"; null for any other text. The sketch shows the
 // whole, as Ø60 mm across the centre line, not the half it holds (pass 4: a revolved shaft's diameter read 30 mm).
 export function wholeOfHalf(text) {
-  const match = /^\((.+)\)\/2$/.exec(String(text ?? '').trim());
+  const match = /^\((.+)\)\/2$/.exec(sizeBody(text).trim());
   return match ? match[1] : null;
 }
 export function halfText(text) {
@@ -128,6 +140,14 @@ export const EXTRA_RELATIONS = [{ name: 'concentric', label: 'Concentric', mark:
   // Audit SK-057 (round 3): Path length (the lengths along several lines and arcs, as one dimension) and Doubled angle (a line and its mirror
   // in a centre line: the included angle of a cone, drawn as a half section). Both hold what the drawing has now; double-click to change.
   { name: 'pathlength', label: 'Path length', mark: '⤳' }, { name: 'doubleangle', label: 'Doubled angle about the centre line', mark: '2∠' }];
+// Two shapes of one kind and the line between them (SK-042): { pair: [a, b], line } or null. The line is the axis or construction line of the three, else the last picked.
+function mirrorTrio(edges) {
+  if (edges.length !== 3 || new Set(edges.map(row => row.name)).size !== 3) return null;
+  const straight = edges.filter(STRAIGHT_EDGE), line = straight.length === 1 ? straight[0] : straight.filter(row => row.t === 'axis' || row.construction).length === 1 ? straight.find(row => row.t === 'axis' || row.construction) : straight.length === 3 ? edges[2] : null;
+  const pair = edges.filter(row => row !== line);
+  const same = pair.length === 2 && (pair.every(STRAIGHT_EDGE) || pair[0].t === pair[1].t && ['arc', 'circle', 'spline'].includes(pair[0].t)) && (pair[0].points?.length ?? 0) === (pair[1].points?.length ?? 0);
+  return line && same ? { pair, line } : null;
+}
 const ROUND_EDGE = row => row?.t === 'circle' || row?.t === 'arc', STRAIGHT_EDGE = row => row?.t === 'line' || row?.t === 'axis';
 const endsOf = row => [row?.a, row?.b].filter(Boolean);
 export function extraRelations(points = [], edges = []) {
@@ -136,10 +156,11 @@ export function extraRelations(points = [], edges = []) {
   if (points.length && !edges.length && points.some(name => name !== ORIGIN)) out.push('fix');
   if (!points.length && edges.length === 2 && edges.every(row => row.t === 'line' || row.t === 'axis') && edges[0].name !== edges[1].name) out.push('collinear');
   if (points.length === 2 && edges.length === 1 && points[0] !== points[1] && (edges[0].t === 'line' || edges[0].t === 'axis') && !points.includes(edges[0].a) && !points.includes(edges[0].b)) out.push('symmetric');
+  if (!points.length && mirrorTrio(edges)) out.push('symmetric');
   if (!points.length && edges.length === 2 && edges.every(ROUND_EDGE) && edges[0].c && edges[1].c && edges[0].name !== edges[1].name) out.push('coradial');
   if (points.length === 1 && points[0] !== ORIGIN && edges.length === 2 && edges[0].name !== edges[1].name && edges.every(row => ROUND_EDGE(row) || STRAIGHT_EDGE(row)) && !edges.every(row => endsOf(row).includes(points[0]))) out.push('intersection');
-  if (!points.length && edges.length === 2 && edges[0].name !== edges[1].name && edges.every(row => ROUND_EDGE(row) || STRAIGHT_EDGE(row)) && !edges.every(STRAIGHT_EDGE)) out.push('equallength');
-  if (!points.length && edges.length >= 2 && new Set(edges.map(row => row.name)).size === edges.length && edges.every(row => ROUND_EDGE(row) || STRAIGHT_EDGE(row))) out.push('pathlength');
+  if (!points.length && edges.length === 2 && edges[0].name !== edges[1].name && edges.every(row => ROUND_EDGE(row) || STRAIGHT_EDGE(row) || row.t === 'spline') && !edges.every(STRAIGHT_EDGE)) out.push('equallength');
+  if (!points.length && (edges.length >= 2 || edges[0]?.t === 'spline') && new Set(edges.map(row => row.name)).size === edges.length && edges.every(row => ROUND_EDGE(row) || STRAIGHT_EDGE(row) || row.t === 'spline')) out.push('pathlength');
   if (!points.length && edges.length === 2 && edges[0].name !== edges[1].name && edges.every(STRAIGHT_EDGE)) out.push('doubleangle');
   return out;
 }
@@ -148,6 +169,7 @@ export function applyExtraRelation(model, name, points = [], edges = []) {
   if (name === 'fix') return points.filter(point => point !== ORIGIN).reduce((current, point) => setFixed(current, point, true), model);
   if (name === 'collinear' && edges.length === 2) return appendItems(model, readSketch([`collinear ${edges[0].name} ${edges[1].name}`]).items);
   if (name === 'symmetric' && points.length === 2 && edges.length === 1) return appendItems(model, [{ t: 'symmetric', a: points[0], b: points[1], line: edges[0].name }]);
+  if (name === 'symmetric' && !points.length) { const trio = mirrorTrio(edges); return trio ? appendItems(model, [{ t: 'symmetric', a: trio.pair[0].name, b: trio.pair[1].name, line: trio.line.name }]) : model; }
   if (name === 'coradial' && edges.length === 2) {      // the centres made one (unless they are already), then the radii held equal
     const merged = edges[0].c !== edges[1].c ? mergePoints(model, edges[0].c, edges[1].c) : model;
     return addRule(merged, 'equal', [edges[0].name, edges[1].name]);
@@ -190,6 +212,7 @@ export function markMenuItems(model, index) {
       item.driven ? action('mark-driving', 'Make driving', 'markDriving') : action('mark-driven', 'Make reference (driven)', 'markDriven'),
       action('mark-delete', item.driven ? 'Delete reference dimension' : 'Delete dimension', 'markDelete'),
       // audit SK-060 / SK-058 (2026-12-08): this one hidden (written `... at DU DV hidden`), its arrowheads turned; hiding all of them is the last
+      action('mark-note', 'Tolerance and text…', 'markNote'),      // DM-089, 093, 095
       action('mark-hide-one', 'Hide this dimension', 'markHideOne'),      // angles too (round 3)
       ...(['dx', 'dy', 'distance', 'gap', 'between'].includes(item.kind) ? [action('mark-flip', 'Flip arrows', 'markFlip')] : []),
       ...(hidden ? [action('mark-show-hidden', `Show hidden dimensions (${hidden})`, 'showHiddenDims')] : []),
@@ -214,6 +237,7 @@ export function promptHelp(prompt) {
   if (!prompt) return { line: '', syntax: '' };
   if (prompt.pattern) return { line: 'Copies, step across, step up (mm): 3, 20, 0',
     syntax: 'Add 2, 0, 15 for a second direction. End with centre or right to place the original, reversed to turn round. Up to a reference: to p3, 20 (a point or line name; the copies stop at it). Vary: vary 2 makes each copy 2 mm larger across; vary w 4 changes only the dimension named w, by 4 mm a copy. Click a dot on the sketch to skip that copy (skipped and varied copies are not linked).' };
+  if (prompt.fixed) return { line: prompt.driven ? 'Other sizes already fix this one, so it is added as a reference.' : 'Other sizes already fix this one. Driven adds it as a reference.', syntax: 'A size the sketch already fixes cannot be changed here. Change or delete one of the others first.' };
   const half = prompt.axis === 'major' ? 'long' : 'short';
   const [context, syntax] = prompt.angleLine ? ["The line's angle to the horizontal.", 'Type 30 deg, or tilt = 30 deg to name it.']      // audit SK-057
     : prompt.angleOf ? ['The angle between the lines.', 'Type 65 deg, or tilt = 65 deg to name it. Other side measures the rest of the half turn.']
@@ -221,8 +245,9 @@ export function promptHelp(prompt) {
     : prompt.arcAngle ? ['How far the arc sweeps.', 'Type 90 deg, or sweep = 90 deg to name it.']
     : prompt.gapOf ? [`From ${prompt.gapOf.point} to line ${prompt.gapOf.line}, square to it.`, 'Type 45 mm, or a parameter such as inputs.height.']
     : prompt.betweenOf ? [`Between lines ${prompt.betweenOf.line} and ${prompt.betweenOf.other}.`, 'Type 45 mm, or a parameter such as inputs.gap.']
+    : prompt.pathOf ? ['Length along the curve.', 'Type 45 mm, or a parameter such as inputs.length.']
     : prompt.arcLength ? ['Length along the arc.', 'Type 45 mm, or a parameter such as inputs.length.']
-    : prompt.ellipseAxis ? [`The ${half} half-axis of the ellipse.`, 'Type 45 mm, or a parameter such as inputs.reach.']
+    : prompt.ellipseAxis ? [prompt.doubled ? `The whole ellipse across its ${half} axis.` : `The ${half} half-axis of the ellipse.`, 'Type 45 mm, or a parameter such as inputs.reach.']
     : ['', 'Type 45 mm, a parameter such as inputs.height, or height = 120 mm to make a new parameter.'];
   const fresh = prompt.index === undefined;
   const next = !fresh ? '' : prompt.line ? 'Click another line for the angle between them (or the distance, if parallel).'

@@ -1,3 +1,4 @@
+import { away } from './stillness.js';
 import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -128,7 +129,7 @@ export default function HeroFilm({ film, time, paused, onToggle }) {
     const watcher = typeof IntersectionObserver === 'function' ? new IntersectionObserver(([row]) => { clock.current.visible = row.isIntersecting; }) : null;
     watcher?.observe(host.current);
     const loop = () => {   // drawn every frame, paused or not, so the mouse can turn the model while the film holds still
-      if (built && clock.current.visible && !document.hidden) built.draw(clock.current.time);
+      if (built && clock.current.visible && !document.hidden && !away()) built.draw(clock.current.time);
       frame = window.requestAnimationFrame(loop);
     };
     frame = window.requestAnimationFrame(loop);

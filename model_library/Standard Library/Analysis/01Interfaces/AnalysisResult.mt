@@ -1,6 +1,6 @@
 MT AnalysisResult {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries the values an analysis returns, with units, and the run they came from.";
     concepts {
       Interfaces.AnalysisInterface;

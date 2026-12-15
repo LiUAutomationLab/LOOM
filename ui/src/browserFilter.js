@@ -30,6 +30,8 @@ export const filterParameters = (parameters, query) => parameters.filter(paramet
 
 // "Showing 2 of 14" for the line under the tools while a filter is on.
 export const filterSummary = (shown, total) => `Showing ${shown} of ${total}`;
+// While only what has a problem is shown: how many, or that nothing has one (GAP-052: "0 of 6" beside "No features have problems", above three marked parts)
+export const problemSummary = shown => (shown ? `${shown} with ${shown === 1 ? 'a problem' : 'problems'}` : 'Nothing has a problem');
 
 // One click on the eye: hide every body, or when some are hidden, show them all. Returns what to set, only for the bodies that must change.
 export function toggleAllBodies(bodies) {

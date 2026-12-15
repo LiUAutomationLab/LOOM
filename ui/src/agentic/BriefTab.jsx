@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ClipboardCheck, Pencil, Plus, Save, ShieldCheck, Trash2, X } from 'lucide-react';
+import InfoTip from '../InfoTip.jsx';
+import { PageActions } from './PageHead.jsx';
 import { api } from '../model.js';
 import useCommand from './useCommand.js';
 import './brief.css';
@@ -70,7 +72,7 @@ function RequirementForm({ initial, evaluators, units, onSave, onCancel }) {
           <input value={item.unit || ''} onChange={event => setCondition(index, { unit: event.target.value })} placeholder="unit" aria-label="Condition unit" /></>}
         <button type="button" className="button" onClick={() => set('applies_when', conditions.filter((_, at) => at !== index))} aria-label={`Remove condition ${index + 1}`}><X size={13} /></button></div>)}
       <button type="button" className="button" onClick={() => set('applies_when', [...conditions, { text: '' }])}><Plus size={14} /> Add a condition</button>
-      <p className="ag-muted">A measured condition is judged by the same tools as a requirement. If it is false the requirement does not apply and is not counted; if it cannot be measured or nobody has answered, the requirement is still judged and you are asked. An agent cannot make a requirement stop applying.</p></fieldset>
+      <p className="ag-muted">If false, the requirement does not count. <InfoTip about="conditions">A measured condition is judged by the same tools as a requirement. If it is false the requirement does not apply and is not counted; if it cannot be measured or nobody has answered, the requirement is still judged and you are asked. An agent cannot make a requirement stop applying.</InfoTip></p></fieldset>
     <div className="br-actions"><button type="submit" className="button primary"><Save size={14} /> Save requirement</button><button type="button" className="button" onClick={onCancel}><X size={14} /> Cancel</button></div>
   </form>;
 }
@@ -137,7 +139,7 @@ export default function BriefTab({ projects, project, setProject, Picker, source
     try { setRules(await api('/api/harness/lessons/remove', { method: 'POST', body: JSON.stringify({ project, id }) })); setNotice('Forgotten. Agents will not be told about it again.'); }
     catch (failure) { setProblems([failure.message]); }
   };
-  const PROTECTED_EXAMPLE = JSON.stringify([{ pattern: 'configuration.minBendRadius', reason: 'shop tooling' }, { pattern: '*.status', forbid: ['released'], reason: 'release is a person\'s decision' }], null, 2);
+  const PROTECTED_EXAMPLE = JSON.stringify([{ pattern: 'parameters.minBendRadius', reason: 'shop tooling' }, { pattern: '*.status', forbid: ['released'], reason: 'release is a person\'s decision' }], null, 2);
   const ALLOW_EXAMPLE = JSON.stringify([{ a: 'deckScrew*', b: 'underframe*', max_volume_m3: 4e-8, reason: 'screws engage the tube wall' }], null, 2);
   const loadHistory = useCallback(() => { if (project) api(`/api/harness/evidence?project=${encodeURIComponent(project)}${sourcePath?.startsWith(`User Library/${project}/`) ? `&source_path=${encodeURIComponent(sourcePath)}` : ''}&limit=40`).then(setHistory).catch(() => setHistory(null)); }, [project, sourcePath]);
   const load = useCallback(async () => {
@@ -166,25 +168,25 @@ export default function BriefTab({ projects, project, setProject, Picker, source
   };
   useCommand(command, Boolean(data) || !project, name => {   // the Brief ribbon tab
     if (!project) { setNotice('Choose a project first, at the top of the page.'); return; }
-    if (name === 'add') setEditing({});
+    if (name === 'add') setEditing(command?.text ? { statement: String(command.text).slice(0, 500) } : {});   // /brief <words> in the Chat: the words, to finish
     else if (name === 'verify') verify();
     else if (name === 'refresh') load();
   });
   const saveText = () => post('/api/harness/brief/save', { brief: { ...brief, title, purpose } }, 'Brief saved.');
   const saveList = (key, items) => post('/api/harness/brief/save', { brief: { ...brief, title, purpose, [key]: items } });
   const addNote = (key, kind) => { if (!text.trim() || note !== key) return; saveList(key, [...brief[key], { id: `${kind}${Date.now().toString(36).slice(-5)}`.replace(/^./, c => c.toUpperCase()), text: text.trim() }]).then(() => { setText(''); setNote(''); }); };
-  if (!project) return <div className="ag-pane"><Picker projects={projects} project={project} onChange={setProject} /><p className="ag-muted">Open a model from a User Library project, or choose a project.</p></div>;
-  if (!data) return <div className="ag-pane"><Picker projects={projects} project={project} onChange={setProject} /><p className="ag-muted">Reading the brief…</p></div>;
+  if (!project) return <div className="ag-pane"><PageActions><Picker projects={projects} project={project} onChange={setProject} /></PageActions><p className="ag-muted">Open a model from a User Library project, or choose a project.</p></div>;
+  if (!data) return <div className="ag-pane"><PageActions><Picker projects={projects} project={project} onChange={setProject} /></PageActions><p className="ag-muted">Reading the brief…</p></div>;
   const summary = report?.summary;
   const outdated = Boolean(report?.brief_hash && data.hash && report.brief_hash !== data.hash);   // a requirement was changed after the model was measured
   return <div className="ag-pane br-page">
-    <header className="ag-bar">
+    <PageActions>
       <Picker projects={projects} project={project} onChange={setProject} />
       <button type="button" className="button" onClick={() => setEditing({})} disabled={busy}><Plus size={14} /> Add requirement</button>
       <button type="button" className="button" onClick={sign} disabled={busy || !brief.requirements.length} title="Record what the open model measures now, signed with your name, to compare later changes with"><ShieldCheck size={14} /> Sign off baseline</button>
       <button type="button" className="button primary" onClick={verify} disabled={busy || !brief.requirements.length} title={inThisProject ? `Measure ${sourcePath.split('/').pop()} against the brief` : 'Open a model of this project first'}><ShieldCheck size={14} /> Verify the open model</button>
       {!data.exists && <span className="ag-chip">No brief yet: it is created when you save</span>}
-    </header>
+    </PageActions>
     {summary && <div className={`br-summary ${summary.overall}`} role="status"><ClipboardCheck size={18} /><div><b>{OVERALL[summary.overall]}</b> <span>{summary.explanation}</span>
       <small>{sourcePath.split('/').pop()} at revision <code>{report.revision}</code> · {Object.entries(summary.counts).filter(([, count]) => count).map(([key, count]) => `${count} ${VERDICT[key].toLowerCase()}`).join(' · ')}</small></div></div>}
     {report?.baseline && <section aria-label="Against the baseline"><h3>Against the signed baseline</h3><BaselineDelta delta={report.baseline} /></section>}
@@ -193,11 +195,11 @@ export default function BriefTab({ projects, project, setProject, Picker, source
       <label>Title<input value={title} onChange={event => setTitle(event.target.value)} onBlur={() => (title !== brief.title || purpose !== brief.purpose) && saveText()} placeholder="Name of the design problem" /></label>
       <label>Purpose, in plain words<textarea rows={3} value={purpose} onChange={event => setPurpose(event.target.value)} onBlur={() => (title !== brief.title || purpose !== brief.purpose) && saveText()} placeholder="What is this for, who uses it, and what would make it a success?" /></label>
     </section>
-    {editing && <RequirementForm initial={editing.id ? editing : null} evaluators={data.evaluators} units={data.units} onCancel={() => setEditing(null)}
+    {editing && <RequirementForm initial={editing.id || editing.statement ? editing : null} evaluators={data.evaluators} units={data.units} onCancel={() => setEditing(null)}
       onSave={async row => { const result = await post('/api/harness/requirement', { requirement: row }, 'Requirement saved.'); if (result) setEditing(null); }} />}
     <section aria-label="Requirements">
       <h3>Requirements <small className="ag-muted">{brief.requirements.length}</small></h3>
-      {brief.requirements.length === 0 ? <p className="ag-muted">Nothing is written down yet. A requirement says what must be true, how much, and what measures it. An agent can propose requirements; they stay <i>proposed</i> until you agree.</p>
+      {brief.requirements.length === 0 ? <p className="ag-muted">No requirements yet. Add one, or let an agent propose some. <InfoTip about="requirements">A requirement says what must be true, how much, and what measures it. One from an agent stays <i>proposed</i> until you agree.</InfoTip></p>
         : <ul className="br-list">{brief.requirements.map(row => <li key={row.id} className={`br-row ${row.status}`}>
           <div className="br-head"><code>{row.id}</code><b>{row.title}</b><span className={`br-chip ${row.priority}`}>{row.priority}</span><span className={`br-chip status ${row.status}`}>{row.status}</span></div>
           <p className="br-limit">{row.quantity} {limitText(row)}{row.check ? <span className="ag-muted"> · measured by {row.check.evaluator}</span> : <span className="ag-muted"> · not measured yet</span>}</p>
@@ -216,7 +218,7 @@ export default function BriefTab({ projects, project, setProject, Picker, source
     </section>
     {signed?.baselines?.length > 0 && <details className="br-signed"><summary>Signed baselines ({signed.baselines.length})</summary>
       <ul className="br-lessons">{signed.baselines.map(row => <li key={row.n}>{row.damaged ? <><b>Baseline {row.n}</b> <small>damaged: {row.damaged}</small></> : <><b>Baseline {row.n}</b> signed by {row.signed_by}, {String(row.signed_at).replace('T', ' ').slice(0, 16)} <small className="ag-muted">{row.source_path.split('/').pop()} at <code>{row.revision}</code>, {row.overall.replace('_', ' ')}{row.note ? `: ${row.note}` : ''}</small></>}</li>)}</ul>
-      <p className="ag-muted">A green check means a rule was applied by a tool on that revision. It is not proof that the design is right. A signed baseline is never rewritten: signing again makes a new one.</p></details>}
+      <p className="ag-muted">Green means a tool checked a rule, not that the design is right. <InfoTip about="baselines">The check was made on that revision. A signed baseline is never rewritten: signing again makes a new one.</InfoTip></p></details>}
     <div className="br-two">
       {[['assumptions', 'Assumptions', 'A', 'What was taken as given, for example “steel only”.'], ['questions', 'Open questions', 'Q', 'What is still undecided and may change a requirement.']].map(([key, heading, kind, hint]) => <section key={key}>
         <h3>{heading}</h3><ul className="br-notes">{brief[key].map(item => <li key={item.id}><span>{item.text}</span><button type="button" aria-label={`Remove ${item.text}`} disabled={busy} onClick={() => saveList(key, brief[key].filter(row => row.id !== item.id))}><X size={13} /></button></li>)}
@@ -225,37 +227,35 @@ export default function BriefTab({ projects, project, setProject, Picker, source
           <button type="submit" className="button" disabled={busy || note !== key || !text.trim()}><Plus size={14} /></button></form></section>)}
     </div>
     {report && <section aria-label="Evidence">
-      <h3>What was measured <small className="ag-muted">{report.results.length} values</small></h3>
+      <h3>What was measured <small className="ag-muted">{report.results.length} values</small> <InfoTip about="the values">Each number says which tool made it, on which revision of the model, with which settings. “Estimate” figures are indicative, never a quote.</InfoTip></h3>
       <table className="br-evidence"><thead><tr><th>Quantity</th><th>Value</th><th>Range</th><th>Tool</th><th>Trust</th><th>Took</th></tr></thead>
         <tbody>{report.results.map((row, index) => <tr key={index} className={row.status}><td>{row.quantity}</td>
           <td>{row.status !== 'ok' ? <i>{row.status.replace('_', ' ')}</i> : typeof row.value === 'boolean' ? String(row.value) : `${number(row.value)} ${row.unit}`}</td>
           <td>{row.low !== null && row.high !== null ? `${number(row.low)}–${number(row.high)}` : '—'}</td><td><code>{row.evaluator}</code> <small>v{row.provenance.version}</small></td>
           <td>{['rule', 'estimate', 'analytic', 'simulation'][row.fidelity]}</td><td>{row.provenance.seconds}s</td></tr>)}</tbody></table>
-      <p className="ag-muted">Each number says which tool made it, on which revision of the model, with which settings. “Estimate” figures are indicative, never a quote.</p>
     </section>}
     <details className="br-tools" onToggle={event => event.currentTarget.open && loadCases()}><summary>Load cases for structural checks{cases ? ` (${Object.keys(cases.cases).length})` : ''}</summary>
-      <p className="ag-muted">A load case says where a frame is held and what it carries, in metres and newtons. A requirement can then ask the Frame under load check for the largest stress, the deflection or the safety factor under a case, for example {'{'}"case": "lift"{'}'}. Points can be anywhere on a member; fixity is fixed, pinned or a roller.</p>
+      <p className="ag-muted">Where the frame is held and what it carries. <InfoTip about="load cases">A load case says where a frame is held and what it carries, in metres and newtons. A requirement can then ask the Frame under load check for the largest stress, the deflection or the safety factor under a case, for example {'{'}"case": "lift"{'}'}. Points can be anywhere on a member; fixity is fixed, pinned or a roller.</InfoTip></p>
       {cases && <ul className="br-notes">{Object.keys(cases.cases).map(name => <li key={name}><button type="button" className="pr-link" onClick={() => { setCaseName(name); setCaseText(JSON.stringify(cases.cases[name], null, 2)); }}>{name}</button><button type="button" aria-label={`Remove load case ${name}`} onClick={() => removeCase(name)}><X size={13} /></button></li>)}{Object.keys(cases.cases).length === 0 && <li className="ag-muted">None yet</li>}</ul>}
       <div className="ag-inline"><input value={caseName} onChange={event => setCaseName(event.target.value)} placeholder="lift" aria-label="Load case name" /><button type="button" className="button" onClick={() => setCaseText(CASE_TEMPLATE)}>Start from an example</button></div>
       <textarea className="br-case" rows={9} value={caseText} onChange={event => setCaseText(event.target.value)} spellCheck={false} aria-label="Load case as JSON" placeholder="Choose a case, or start from an example" />
       <div className="br-actions"><button type="button" className="button primary" disabled={!caseName.trim() || !caseText.trim()} onClick={saveCase}><Save size={14} /> Save load case</button></div></details>
     <details className="br-tools" onToggle={event => event.currentTarget.open && loadRules()}><summary>Rules the agent may not change{rules ? ` (${rules.protected.length} protected, ${rules.allow.length} allowed)` : ''}</summary>
-      <p className="ag-muted">These are yours. An agent can read them and cannot change them: a step that touches a protected value is undone, and a clash you have allowed is not counted. Nothing the agent can call writes this page's rules.</p>
-      <h4>Protected values</h4>
-      <p className="ag-muted">A pattern over names in the model, such as <code>configuration.minBendRadius</code> or <code>hammer.sizeX</code>. With <code>forbid</code> it refuses only those new values, for example <code>released</code>.</p>
-      <textarea className="br-case" rows={6} value={protText} onChange={event => setProtText(event.target.value)} spellCheck={false} aria-label="Protected values as JSON" placeholder="[]" />
+      <p className="ag-muted">Agents can read these, not change them. <InfoTip about="these rules">These are yours. A step that touches a protected value is undone, and a clash you have allowed is not counted. Nothing the agent can call writes this page's rules.</InfoTip></p>
+      <h4>Protected values <InfoTip about="protected values">A pattern over names in the model, such as <code>parameters.minBendRadius</code> or <code>hammer.sizeX</code>. With <code>forbid</code> it refuses only those new values, for example <code>released</code>.</InfoTip></h4>
+      <textarea className="br-case" rows={6} value={protText} onChange={event => setProtText(event.target.value)} spellCheck={false} aria-label="Protected values as JSON" placeholder={PROTECTED_EXAMPLE} />
       <div className="ag-inline"><button type="button" className="button" onClick={() => setProtText(PROTECTED_EXAMPLE)}>Start from an example</button></div>
       <h4>Allowed engagements</h4>
-      <p className="ag-muted">Parts that are meant to overlap, such as a screw in a hole. Two part-name patterns and, optionally, the largest overlap allowed in cubic metres.</p>
+      <p className="ag-muted">Parts meant to overlap, such as a screw in a hole. <InfoTip about="allowed engagements">Two part-name patterns and, optionally, the largest overlap allowed in cubic metres.</InfoTip></p>
       <textarea className="br-case" rows={6} value={allowText} onChange={event => setAllowText(event.target.value)} spellCheck={false} aria-label="Allowed engagements as JSON" placeholder="[]" />
       <div className="ag-inline"><button type="button" className="button" onClick={() => setAllowText(ALLOW_EXAMPLE)}>Start from an example</button></div>
       <div className="br-actions"><button type="button" className="button primary" disabled={!rules} onClick={saveRules}><Save size={14} /> Save rules</button></div>
       <h4>Rejected before{rules?.lessons?.length ? ` (${rules.lessons.length})` : ''}</h4>
-      <p className="ag-muted">What you chose to remember when you rejected a proposal. Agents are told, and a new proposal that touches the same things carries your reason. It persuades; it does not forbid. To forbid, use a protected value.</p>
+      <p className="ag-muted">What you asked agents not to propose again. <InfoTip about="rejected proposals">What you chose to remember when you rejected a proposal. Agents are told, and a new proposal that touches the same things carries your reason. It persuades; it does not forbid. To forbid, use a protected value.</InfoTip></p>
       {rules?.lessons?.length ? <ul className="br-lessons">{rules.lessons.map(row => <li key={row.id}><b>{row.pattern}</b>{row.reason && <> <small>because {row.reason}</small></>} <small className="ag-muted">{row.by}{row.run ? `, run ${row.run}` : ''}{row.symbols?.length ? `, about ${row.symbols.slice(0, 3).join(', ')}` : ''}</small> <button type="button" className="pr-link" onClick={() => removeLesson(row.id)}>Forget</button></li>)}</ul> : <p className="ag-muted">Nothing yet. Reject a proposal and say what not to propose again.</p>}</details>
     <details className="br-tools" onToggle={event => event.currentTarget.open && loadHistory()}><summary>History: what was measured, and when{history ? ` (${history.records.length} recent)` : ''}</summary>
       {!history ? <p className="ag-muted">Reading the ledger…</p> : <>
-        <p className="ag-muted">{history.chain.ok ? `The ledger is intact (${history.chain.records} records). Each record is chained to the one before, so an edit or a deletion would show here.` : `The ledger was changed after it was written, at ${history.chain.broken_at}: ${history.chain.reason}.`}</p>
+        <p className="ag-muted">{history.chain.ok ? <>Ledger intact ({history.chain.records} records) <InfoTip about="the ledger">Each record is chained to the one before, so an edit or a deletion would show here.</InfoTip></> : `The ledger was changed after it was written, at ${history.chain.broken_at}: ${history.chain.reason}.`}</p>
         {history.records.length === 0 ? <p className="ag-muted">Nothing has been recorded yet. Verify the open model and its measurements and verdicts are kept here.</p> : <table className="br-evidence"><thead><tr><th>When</th><th>What</th><th>Result</th><th>Model</th><th>Kind</th></tr></thead><tbody>
           {history.records.map(row => <tr key={row.id}><td>{row.at.replace('T', ' ').slice(0, 16)}</td><td><code>{row.quantity}</code></td>
             <td>{row.kind === 'verdict' ? <b>{VERDICT[row.verdict]}</b> : null} {typeof row.value === 'number' ? number(row.value) : row.value === null ? '' : String(row.value)} {row.unit}{history.known.find(item => item.id === row.id)?.stale ? <em className="br-stale"> · out of date</em> : ''}</td>

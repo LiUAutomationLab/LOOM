@@ -17,20 +17,20 @@
 /* header: one quiet line with the conversation's title and three icons */
 .mt-chat.mtc .chat-heading { position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; margin: 0; padding: 6px 6px 6px 12px;
   border: 0; border-bottom: 1px solid var(--k-rule, var(--k-line)); border-radius: 0; background: transparent; box-shadow: none; }
-.mt-chat.mtc .chat-heading h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--mtc-text, 14px); font-weight: 600; color: var(--k-text); }
+.mt-chat.mtc .chat-heading h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--mtc-body); font-weight: 600; color: var(--k-text); }
 .mtc-icon, .mtc-tool, .mtc-plus { display: inline-grid; place-items: center; flex: 0 0 auto; padding: 0; border: 0; background: transparent; color: var(--k-dim); cursor: pointer; }
 .mtc-icon { width: 28px; height: 28px; border-radius: 7px; }
 .mtc-tool { width: 26px; height: 26px; border-radius: 6px; }
 .mtc-icon:hover:not(:disabled), .mtc-tool:hover:not(:disabled), .mtc-icon.on { background: var(--mtc-hover); color: var(--k-text); }
 .mtc-icon:disabled, .mtc-tool:disabled { opacity: .45; cursor: default; }
 .mtc-dim { color: var(--k-dim); }
-.mtc-small { font-size: calc(var(--mtc-text, 14px) - 2px); }
-.mtc-pad { margin: 6px 8px; font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mtc-small { font-size: var(--mtc-small); }
+.mtc-pad { margin: 6px 8px; font-size: var(--mtc-small); }
 
 /* popovers: conversations, the + menu, the working context */
 .mtc-pop { z-index: 20; background: var(--k-panel); border: 1px solid var(--k-line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18), 0 2px 6px rgba(0, 0, 0, .1); color: var(--k-text); }
 .mtc-history { position: absolute; top: calc(100% + 4px); right: 6px; width: min(360px, calc(100% - 12px)); max-height: min(460px, 70vh); overflow-y: auto; padding: 4px; }
-.mtc-row { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 6px 8px; border: 0; border-radius: 7px; background: transparent; color: var(--k-text); font-size: calc(var(--mtc-text, 14px) - 1px); text-align: left; cursor: pointer; }
+.mtc-row { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 6px 8px; border: 0; border-radius: 7px; background: transparent; color: var(--k-text); font-size: var(--mtc-small); text-align: left; cursor: pointer; }
 .mtc-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mtc-row > svg { flex: 0 0 auto; color: var(--k-dim); }
 .mtc-row.on, .mtc-row:hover:not(:disabled) { background: var(--mtc-hover); }
@@ -41,7 +41,7 @@ div.mtc-row { padding: 0 2px 0 0; }
 .mtc-row-main > svg { flex: 0 0 auto; color: var(--k-dim); }
 div.mtc-row .mtc-tool { opacity: 0; }
 div.mtc-row:hover .mtc-tool, div.mtc-row .mtc-tool:focus-visible { opacity: 1; }
-.mtc-row.mtc-danger { margin-top: 4px; border-top: 1px solid var(--k-line); border-radius: 0 0 7px 7px; color: var(--ca33a35); }
+.mtc-row.mtc-danger { margin-top: 4px; border-top: 1px solid var(--k-line); border-radius: 0 0 7px 7px; color: var(--mtc-bad); }
 .mtc-row.mtc-danger > svg { color: currentColor; }
 .mt-chat.mtc .chat-context, .mt-chat.mtc.compact .chat-context { display: none; position: absolute; z-index: 20; inset: 42px 8px auto auto; width: min(320px, calc(100% - 16px));
   max-height: calc(100% - 60px); overflow-y: auto; padding: 14px; border: 1px solid var(--k-line); border-radius: 10px; background: var(--k-panel); }
@@ -52,16 +52,19 @@ div.mtc-row:hover .mtc-tool, div.mtc-row .mtc-tool:focus-visible { opacity: 1; }
 .mt-chat.mtc .chat-turn { max-width: var(--mtc-width, 760px); margin: 0 auto 28px; }
 .mt-chat.mtc .chat-question { width: fit-content; max-width: 80%; margin: 0 0 18px auto; padding: 9px 14px; border: 0; border-radius: 18px; background: var(--mtc-bubble); box-shadow: none; }
 .mt-chat.mtc .chat-question > span { display: none; }
-.mt-chat.mtc .chat-question > p { margin: 0; font-size: var(--mtc-text, 14px); line-height: 1.5; }
+.mt-chat.mtc .chat-question > p { margin: 0; font-size: var(--mtc-body); line-height: 1.5; }
 .mt-chat.mtc .chat-answer { display: block; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
 .mt-chat.mtc .chat-answer > :not(span) { margin-left: 0; margin-right: 0; }
 .mt-chat.mtc .chat-answer > * + * { margin-top: 8px; }
-.mt-chat.mtc .chat-md { font-size: var(--mtc-text, 14px); line-height: 1.65; color: var(--k-text); }
+.mt-chat.mtc .chat-md { font-size: var(--mtc-body); line-height: 1.65; color: var(--k-text); }
 .mtc-streaming .chat-md > :last-child::after { content: ''; display: inline-block; width: .5em; height: .95em; margin-left: 2px; vertical-align: -.15em; border-radius: 1px; background: var(--k-dim); animation: mtc-caret 1s steps(2) infinite; }
+.mtc-streaming .chat-md > :is(.chat-code, ul, ol):last-child::after { content: none; }   /* at the end of the code or the list itself, not on a line below it */
+.mtc-streaming .chat-md > .chat-code:last-child :is(pre:not(.mt-code) > code, .mt-code > .mt-code-line:last-child)::after,
+.mtc-streaming .chat-md > :is(ul, ol):last-child > li:last-child::after { content: ''; display: inline-block; width: .5em; height: .95em; margin-left: 2px; vertical-align: -.15em; border-radius: 1px; background: var(--k-dim); animation: mtc-caret 1s steps(2) infinite; }
 @keyframes mtc-caret { 50% { opacity: 0; } }
 
 /* the steps of an answer: a folded line when done, a box ticking off steps while working */
-.mtc-steps { font-size: calc(var(--mtc-text, 14px) - 1.5px); color: var(--k-dim); }
+.mtc-steps { font-size: var(--mtc-small); color: var(--k-dim); }
 .mtc-steps > summary { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 2px; border-radius: 6px; cursor: pointer; list-style: none; user-select: none; }
 .mtc-steps > summary::-webkit-details-marker { display: none; }
 .mtc-steps > summary:hover { background: var(--mtc-hover); color: var(--k-text); }
@@ -72,26 +75,26 @@ div.mtc-row:hover .mtc-tool, div.mtc-row .mtc-tool:focus-visible { opacity: 1; }
 .mtc-steps.live { padding: 8px 10px; border: 1px solid var(--k-line); border-radius: 9px; }
 .mtc-steps-head { display: flex; align-items: center; gap: 6px; color: var(--k-text); }
 .mtc-steps.live .mtc-step-list { margin-top: 6px; }
-.mtc-slow { margin: 6px 0 0; color: var(--k-muted); font-size: 11px; line-height: 1.4; }
+.mtc-slow { margin: 6px 0 0; color: var(--k-muted); font-size: var(--mtc-caption); line-height: 1.4; }
 .mtc-step-list { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
 .mtc-step-list li { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .mtc-step-list li > span { min-width: 0; overflow-wrap: anywhere; }
 .mtc-step-list li[data-status="done"] > svg { color: #25b886; }
-.mtc-step-list li[data-status="error"] { color: var(--ca33a35); }
+.mtc-step-list li[data-status="error"] { color: var(--mtc-bad); }
 .mtc-spin { animation: mtc-spin 1s linear infinite; }
 @keyframes mtc-spin { to { transform: rotate(360deg); } }
 
 /* under an answer: copy, ask again, and a note on what it was built from */
-.mtc-tools { display: flex; align-items: center; gap: 2px; margin-top: 4px; font-size: calc(var(--mtc-text, 14px) - 2px); }
+.mtc-tools { display: flex; align-items: center; gap: 2px; margin-top: 4px; font-size: var(--mtc-small); }
 .mtc-tools .mtc-dim { margin-left: 6px; }
 
 /* the empty chat: a greeting and three suggestions as rows */
 .mt-chat.mtc .chat-empty.mtc-empty { display: flex; flex-direction: column; justify-content: center; max-width: 440px; min-height: 100%; margin: 0 auto; padding: 0 6px; border: 0; background: transparent; box-shadow: none; text-align: center; }
 .mt-chat.mtc .mtc-empty h3 { margin: 0 0 4px; font-size: calc(var(--mtc-text, 14px) + 6px); font-weight: 600; color: var(--k-text); }
-.mt-chat.mtc .mtc-empty p { margin: 0 0 4px; font-size: calc(var(--mtc-text, 14px) - 1px); }
+.mt-chat.mtc .mtc-empty p { margin: 0 0 4px; font-size: var(--mtc-small); }
 .mt-chat.mtc .mtc-starters { display: grid; gap: 0; margin-top: 18px; text-align: left; }
 .mt-chat.mtc .mtc-starters .chat-starter { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 9px 6px; border: 0; border-top: 1px solid var(--k-line);
-  border-radius: 0; background: transparent; color: var(--k-text); font-size: var(--mtc-text, 14px); text-align: left; cursor: pointer; }
+  border-radius: 0; background: transparent; color: var(--k-text); font-size: var(--mtc-body); text-align: left; cursor: pointer; }
 .mt-chat.mtc .mtc-starters .chat-starter:last-child { border-bottom: 1px solid var(--k-line); }
 .mt-chat.mtc .mtc-starters .chat-starter:hover:not(:disabled) { background: var(--mtc-hover); }
 .mt-chat.mtc .mtc-starters .chat-starter:disabled { opacity: .55; cursor: default; }
@@ -101,18 +104,18 @@ div.mtc-row:hover .mtc-tool, div.mtc-row .mtc-tool:focus-visible { opacity: 1; }
 .mt-chat.mtc .chat-composer { position: relative; display: grid; gap: 6px; margin: 0; padding: 4px 10px 10px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .mt-chat.mtc .chat-composer:focus-within { box-shadow: none; }
 .mt-chat.mtc .chat-composer .chat-error { margin: 0 4px; }
-.mtc-notice { margin: 0 4px; font-size: calc(var(--mtc-text, 14px) - 2px); color: var(--k-dim); }
+.mtc-notice { margin: 0 4px; font-size: var(--mtc-small); color: var(--k-dim); }
 .mt-chat.mtc .chat-composer form.mtc-box { display: grid; align-items: stretch; gap: 4px; padding: 8px 8px 6px 12px; border: 1px solid var(--k-line); border-radius: 16px; background: var(--k-panel);
   box-shadow: 0 1px 6px rgba(0, 0, 0, .08); transition: border-color .15s, box-shadow .15s; }
 .mt-chat.mtc .chat-composer form.mtc-box:focus-within { border-color: color-mix(in srgb, var(--k-accent) 55%, var(--k-line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-accent) 14%, transparent); }
 .mt-chat.mtc.compact .chat-composer .mtc-box textarea, .mt-chat.mtc .chat-composer .mtc-box textarea { display: block; width: 100%; min-height: 22px; max-height: 200px; margin: 0; padding: 2px 0; border: 0; outline: 0; resize: none;
-  flex: none; background: transparent; box-shadow: none; color: var(--k-text); font: inherit; font-size: var(--mtc-text, 14px); line-height: 1.5; }
+  flex: none; background: transparent; box-shadow: none; color: var(--k-text); font: inherit; font-size: var(--mtc-body); line-height: 1.5; }
 .mtc-bar { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .mtc-grow { flex: 1; }
 .mtc-plus { width: 28px; height: 28px; border: 1px solid var(--k-line); border-radius: 50%; }
 .mtc-plus:hover, .mtc-plus.on { background: var(--mtc-hover); color: var(--k-text); }
 .mtc-chip { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 46%; height: 24px; padding: 0 8px; border: 1px solid var(--k-line); border-radius: 999px;
-  background: transparent; color: var(--k-dim); font-size: calc(var(--mtc-text, 14px) - 2px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  background: transparent; color: var(--k-dim); font-size: var(--mtc-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mtc-chip > button { display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
 .mtc-chip > button:hover { background: var(--mtc-hover); }
 .mtc-model { cursor: pointer; }
@@ -124,15 +127,15 @@ div.mtc-row:hover .mtc-tool, div.mtc-row .mtc-tool:focus-visible { opacity: 1; }
 /* the + menu (and the / list): actions first, then the settings they use */
 .mt-chat.mtc .chat-composer > .mtc-menu { display: block; margin: 0; position: absolute; left: 10px; bottom: calc(100% - 2px); width: min(300px, calc(100% - 20px)); padding: 4px; }
 .mt-chat.mtc .mtc-menu .chat-actions { display: grid; flex-wrap: nowrap; gap: 0; margin: 0; }
-.mtc-menu .mtc-row kbd { flex: 0 0 auto; color: var(--k-dim); font: 10.5px var(--code-font); }
-.mtc-menu-head { display: block; padding: 6px 8px 2px; font-size: calc(var(--mtc-text, 14px) - 2.5px); color: var(--k-dim); }
+.mtc-menu .mtc-row kbd { flex: 0 0 auto; color: var(--k-dim); font: var(--mtc-caption) var(--code-font); }
+.mtc-menu-head { display: block; padding: 6px 8px 2px; font-size: var(--mtc-caption); color: var(--k-dim); }
 .mtc-menu-more { margin-top: 4px; border-top: 1px solid var(--k-line); }
-.mtc-menu-more > summary { padding: 6px 8px; font-size: calc(var(--mtc-text, 14px) - 2.5px); color: var(--k-dim); cursor: pointer; }
+.mtc-menu-more > summary { padding: 6px 8px; font-size: var(--mtc-caption); color: var(--k-dim); cursor: pointer; }
 .mtc-menu-more > summary:hover { color: var(--k-text); }
-.mtc-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 8px; padding: 4px 8px; font-size: calc(var(--mtc-text, 14px) - 1px); }
-.mtc-field select { min-width: 0; height: 26px; font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mtc-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 8px; padding: 4px 8px; font-size: var(--mtc-small); }
+.mtc-field select { min-width: 0; height: 26px; font-size: var(--mtc-small); }
 .mt-chat.mtc .mtc-starters .chat-starter::after { content: none; }
-.mtc-metrics { margin: 6px 0 0 8px; font-size: calc(var(--mtc-text, 14px) - 2px); color: var(--k-dim); }
+.mtc-metrics { margin: 6px 0 0 8px; font-size: var(--mtc-small); color: var(--k-dim); }
 
 /* a change the assistant proposed (studio_chat_edit): what it does, the app commands, the measured effect, the exact text, Apply */
 .mt-chat.mtc .mtc-proposal { display: grid; gap: 6px; margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--k-line); border-radius: 10px; background: var(--mtc-bubble); }
@@ -142,38 +145,38 @@ div.mtc-row:hover .mtc-tool, div.mtc-row .mtc-tool:focus-visible { opacity: 1; }
 .mt-chat.mtc button.mtc-link:not(.button) { padding: 0; border: 0; background: none; color: var(--k-accent); font: inherit; text-decoration: underline; cursor: pointer; }
 .mtc-proposal-head { display: flex; align-items: center; gap: 6px; }
 .mtc-proposal-head svg { color: var(--k-accent); flex: 0 0 auto; }
-.mtc-proposal-steps { margin: 0; padding-left: 18px; font-size: calc(var(--mtc-text, 14px) - 1.5px); color: var(--k-text); }
-.mtc-proposal-measures { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 10px; margin: 0; font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mtc-proposal-steps { margin: 0; padding-left: 18px; font-size: var(--mtc-small); color: var(--k-text); }
+.mtc-proposal-measures { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 10px; margin: 0; font-size: var(--mtc-small); }
 .mtc-proposal-measures dt { color: var(--k-dim); }
 .mtc-proposal-measures dd { margin: 0; }
 .mtc-proposal-measures dd.changed { color: var(--k-text); font-weight: 600; }
 .mtc-proposal-measures s { color: var(--k-dim); font-weight: 400; }
-.mtc-diff { max-height: 260px; overflow: auto; margin: 4px 0 0; padding: 6px 8px; font: 11px/1.45 var(--code-font); white-space: pre; background: var(--k-panel); border-radius: 6px; }
+.mtc-diff { max-height: 260px; overflow: auto; margin: 4px 0 0; padding: 6px 8px; font: var(--mtc-caption)/1.45 var(--code-font); white-space: pre; background: var(--k-panel); border-radius: 6px; }
 .mtc-proposal-actions { display: flex; gap: 8px; }
-.mtc-proposal ul { margin: 0; padding-left: 18px; font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mtc-proposal ul { margin: 0; padding-left: 18px; font-size: var(--mtc-small); }
 .mtc-proposal-new { align-items: center; flex-wrap: wrap; }
-.mtc-proposal-new label { display: flex; align-items: center; gap: 6px; flex: 1 1 160px; min-width: 0; font-size: calc(var(--mtc-text, 14px) - 1.5px); color: var(--k-dim); }
-.mtc-proposal-new input { flex: 1; min-width: 0; height: 26px; font: 12px var(--code-font); }
+.mtc-proposal-new label { display: flex; align-items: center; gap: 6px; flex: 1 1 160px; min-width: 0; font-size: var(--mtc-small); color: var(--k-dim); }
+.mtc-proposal-new input { flex: 1; min-width: 0; height: 26px; font: var(--mtc-small) var(--code-font); }
 
 /* guided part creation (chat/GuidedPart.jsx): the plan, its questions and assumptions, then the part step by step */
-.mtc-plan .mtc-proposal-head .mtc-dim { margin-left: auto; font-size: calc(var(--mtc-text, 14px) - 2px); font-weight: 400; }
-.mtc-plan-steps { margin: 0; padding-left: 18px; font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mtc-plan .mtc-proposal-head .mtc-dim { margin-left: auto; font-size: var(--mtc-small); font-weight: 400; }
+.mtc-plan-steps { margin: 0; padding-left: 18px; font-size: var(--mtc-small); }
 .mtc-plan-steps li { display: flex; justify-content: space-between; gap: 8px; }
 .mtc-plan-steps li small { flex: 0 0 auto; }
-.mtc-plan-questions { display: grid; gap: 6px; font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mtc-plan-questions { display: grid; gap: 6px; font-size: var(--mtc-small); }
 .mtc-plan-questions label { display: grid; gap: 3px; }
-.mtc-plan-questions input { height: 26px; font-size: calc(var(--mtc-text, 14px) - 1px); }
-.mtc-plan-assumptions summary { cursor: pointer; font-size: calc(var(--mtc-text, 14px) - 1.5px); color: var(--k-dim); }
-.mtc-plan-assumptions textarea { width: 100%; margin-top: 4px; font: 11.5px/1.45 inherit; resize: vertical; }
+.mtc-plan-questions input { height: 26px; font-size: var(--mtc-small); }
+.mtc-plan-assumptions summary { cursor: pointer; font-size: var(--mtc-small); color: var(--k-dim); }
+.mtc-plan-assumptions textarea { width: 100%; margin-top: 4px; font: var(--mtc-caption)/1.45 inherit; resize: vertical; }
 .mtc-steps-card { display: grid; gap: 6px; margin-top: 4px; padding: 8px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-panel); }
-.mtc-step-nav { display: flex; align-items: center; justify-content: space-between; font-size: calc(var(--mtc-text, 14px) - 1px); }
-.mtc-step-label { margin: 0; font-size: calc(var(--mtc-text, 14px) - 1px); }
+.mtc-step-nav { display: flex; align-items: center; justify-content: space-between; font-size: var(--mtc-small); }
+.mtc-step-label { margin: 0; font-size: var(--mtc-small); }
 .mtc-step-image { width: 100%; max-width: 360px; justify-self: center; border-radius: 6px; background: #fff; }
 .mtc-step-dots { display: inline-flex; gap: 4px; margin: 0 auto 0 8px; }
 .mtc-step-dots i { width: 8px; height: 8px; border-radius: 50%; cursor: pointer; background: var(--k-dim); }
 .mtc-step-dots i[data-ok="yes"] { background: #3aa66a; }
 .mtc-step-dots i[data-ok="no"] { background: #d9534f; }
-.mtc-step-check { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: calc(var(--mtc-text, 14px) - 1.5px); color: var(--k-dim); }
+.mtc-step-check { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: var(--mtc-small); color: var(--k-dim); }
 .mtc-step-check.bad { color: #d9534f; }
 .mtc-pick { color: var(--k-text); border-color: var(--k-accent); }
 /* cards never widen the conversation: rows of buttons wrap in a narrow dock, and the message list may shrink below its content's widest row */
@@ -197,20 +200,20 @@ div.mtc-row:hover .mtc-tool, div.mtc-row .mtc-tool:focus-visible { opacity: 1; }
 .mtc-agent-card .mtc-step-nav { gap: 8px; }
 
 /* The request card (docs/harness/23 stages 1-2): sizes with where they came from, questions as choices, the product tree. */
-.mtc-request-sizes { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mtc-request-sizes { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--mtc-small); }
 .mtc-request-sizes li { padding: 1px 6px; border: 1px solid var(--k-line); border-radius: 10px; }
 .mtc-request-sizes li[data-status="guessed"] { border-style: dashed; }
 .mtc-request-sizes li small { color: var(--k-dim); }
 .mtc-request-questions fieldset { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .mtc-request-questions legend { padding: 0; margin-bottom: 3px; }
 .mtc-request-options { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.mtc-request-options .button { height: 24px; padding: 0 8px; font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mtc-request-options .button { height: 24px; padding: 0 8px; font-size: var(--mtc-small); }
 .mt-chat.mtc .mtc-request-options input { width: 80px; min-width: 0; }
-.mtc-request-tree { font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mtc-request-tree { font-size: var(--mtc-small); }
 .mtc-request-tree ul { margin: 2px 0 0; padding: 0; list-style: none; }
-.mtc-request-assembly { display: grid; gap: 4px; font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mtc-request-assembly { display: grid; gap: 4px; font-size: var(--mtc-small); }
 .mtc-request-assembly p { margin: 0; display: flex; gap: 4px; align-items: center; }
-.mtc-request-source { max-height: 220px; overflow: auto; font-size: calc(var(--mtc-text, 14px) - 2.5px); white-space: pre; }
+.mtc-request-source { max-height: 220px; overflow: auto; font-size: var(--mtc-caption); white-space: pre; }
 
 /* attached files and the STEP card */
 .mtc-files { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -234,8 +237,8 @@ div.mtc-row:hover .mtc-tool, div.mtc-row .mtc-tool:focus-visible { opacity: 1; }
 .mt-chat.mtc .chat-md > :last-child { margin-bottom: 0; }
 .mt-chat.mtc .chat-md ul, .mt-chat.mtc .chat-md ol { margin: 0 0 12px; padding-left: 22px; }
 .mt-chat.mtc .chat-md li { margin: 3px 0; }
-.mt-chat.mtc .chat-md h1, .mt-chat.mtc .chat-md h2, .mt-chat.mtc .chat-md h3 { margin: 18px 0 8px; font-size: calc(var(--mtc-text, 14px) + 1px); font-weight: 600; line-height: 1.35; }
-.mt-chat.mtc .chat-md code { font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mt-chat.mtc .chat-md h1, .mt-chat.mtc .chat-md h2, .mt-chat.mtc .chat-md h3 { margin: 18px 0 8px; font-size: var(--mtc-title); font-weight: 600; line-height: 1.35; }
+.mt-chat.mtc .chat-md code { font-size: var(--mtc-small); }
 .mtc-tools { opacity: 0; transition: opacity .12s; }
 .chat-turn:hover .mtc-tools, .mtc-tools:focus-within, .chat-turn:last-of-type .mtc-tools { opacity: 1; }
 .mtc-tool { width: 28px; height: 28px; }
@@ -246,17 +249,17 @@ div.mtc-row:hover .mtc-tool, div.mtc-row .mtc-tool:focus-visible { opacity: 1; }
 .mt-chat.mtc .chat-composer .mtc-box textarea { min-height: 24px; line-height: 1.55; }
 .mtc-note { cursor: default; }
 .mtc-note-text { flex: 1 0 100%; max-height: 160px; margin: 2px 0 0; padding: 6px 8px; overflow: auto; border-radius: 8px; background: var(--mtc-bubble); color: var(--k-dim);
-  font: 12px/1.45 var(--code-font); white-space: pre-wrap; overflow-wrap: anywhere; }
+  font: var(--mtc-small)/1.45 var(--code-font); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* a STEP file as a quiet block: no frame, text buttons */
 .mtc-step { margin: 6px 0 14px; padding: 8px 10px; border: 0; border-radius: 12px; background: var(--mtc-bubble); gap: 4px; }
 .mtc-step header strong { font-weight: 600; }
 .mtc-step .mtc-step-row strong { flex: 1; font-weight: 500; }
 .mtc-step .mtc-step-row { flex-wrap: wrap; gap: 2px 4px; }
-.mtc-step .mtc-link.button { height: 26px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: var(--k-accent); font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mtc-step .mtc-link.button { height: 26px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: var(--k-accent); font-size: var(--mtc-small); }
 .mtc-step .mtc-link.button:hover:not(:disabled) { background: var(--mtc-hover); }
 .mtc-step .mtc-link.button:disabled { color: var(--k-dim); }
 .mtc-step ul { max-height: none; }
-.mtc-step p.mtc-dim { font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mtc-step p.mtc-dim { font-size: var(--mtc-small); }
 
 /* round 2: jump to latest, suggestions, continue */
 .mtc-down { position: absolute; top: -40px; right: 10px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0;   /* in the corner: in the middle it sat over the last lines of the answer */
@@ -264,21 +267,21 @@ div.mtc-row:hover .mtc-tool, div.mtc-row .mtc-tool:focus-visible { opacity: 1; }
 .mtc-down:hover { background: color-mix(in srgb, var(--k-text) 10%, var(--k-panel)); }
 .mtc-suggest { display: flex; flex-wrap: nowrap; gap: 6px; margin: 0 2px; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 85%, transparent); }
 .mtc-suggest::-webkit-scrollbar { display: none; }
-.mtc-suggest button { flex: 0 0 auto; white-space: nowrap; padding: 5px 11px; border: 1px solid var(--k-line); border-radius: 999px; background: transparent; color: var(--k-dim); font-size: calc(var(--mtc-text, 14px) - 1.5px); text-align: left; cursor: pointer; }
+.mtc-suggest button { flex: 0 0 auto; white-space: nowrap; padding: 5px 11px; border: 1px solid var(--k-line); border-radius: 999px; background: transparent; color: var(--k-dim); font-size: var(--mtc-small); text-align: left; cursor: pointer; }
 .mtc-suggest button:hover { background: var(--mtc-hover); color: var(--k-text); }
-.mtc-link-btn { margin-left: 4px; padding: 3px 10px; border: 1px solid var(--k-line); border-radius: 999px; background: transparent; color: var(--k-text); font-size: calc(var(--mtc-text, 14px) - 1.5px); cursor: pointer; }
+.mtc-link-btn { margin-left: 4px; padding: 3px 10px; border: 1px solid var(--k-line); border-radius: 999px; background: transparent; color: var(--k-text); font-size: var(--mtc-small); cursor: pointer; }
 .mtc-link-btn:hover:not(:disabled) { background: var(--mtc-hover); }
 .mtc-chip.mtc-model { flex: 0 0 auto; max-width: none; }
 .mt-chat.mtc .mtc-pad { font-family: inherit; }
 
 /* group 3: answers as objects. Code blocks with a header, tables that sort and copy, the side view */
-.mt-chat.mtc .chat-md h4, .mtc-side .chat-md h4 { margin: 18px 0 8px; font-size: calc(var(--mtc-text, 14px) + 1px); font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--k-text); }
+.mt-chat.mtc .chat-md h4, .mtc-side .chat-md h4 { margin: 18px 0 8px; font-size: var(--mtc-title); font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--k-text); }
 .chat-code { margin: 0 0 12px; overflow: hidden; border: 1px solid var(--k-line); border-radius: 10px; background: var(--k-bar); }
 .chat-code-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 6px 3px 12px; border-bottom: 1px solid var(--k-line);
-  color: var(--k-dim); font: 12px var(--code-font); }
+  color: var(--k-dim); font: var(--mtc-small) var(--code-font); }
 .chat-md .chat-code pre { margin: 0; border: 0; border-radius: 0; background: transparent; }
 .chat-md-tool { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--k-dim);
-  font: 12px var(--ui-font, inherit); cursor: pointer; }
+  font: var(--mtc-small) var(--ui-font, inherit); cursor: pointer; }
 .chat-md-tool:hover { background: var(--mtc-hover, rgba(127, 127, 127, .12)); color: var(--k-text); }
 .chat-table-wrap { margin: 0 0 12px; }
 .chat-table-wrap .chat-table { margin: 0; }
@@ -291,21 +294,23 @@ div.mtc-row:hover .mtc-tool, div.mtc-row .mtc-tool:focus-visible { opacity: 1; }
   background: var(--k-panel, #1f2329); color: var(--k-text); box-shadow: 0 16px 48px rgba(0, 0, 0, .35), 0 2px 8px rgba(0, 0, 0, .2); animation: mtc-side-in .16s ease-out; }
 @keyframes mtc-side-in { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
 .mtc-side > header { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 6px 8px; border-bottom: 1px solid var(--k-line); }
-.mtc-side > header strong { flex: 1; min-width: 0; margin: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(var(--mtc-text, 14px) - 0.5px); font-weight: 600; }
-.mtc-side-count { color: var(--k-dim); font-size: calc(var(--mtc-text, 14px) - 2px); font-variant-numeric: tabular-nums; }
+.mtc-side > header strong { flex: 1; min-width: 0; margin: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--mtc-body); font-weight: 600; }
+.mtc-side-count { color: var(--k-dim); font-size: var(--mtc-small); font-variant-numeric: tabular-nums; }
 .mtc-side-body { overflow: auto; padding: 20px 28px 28px; }
-.mtc-side-body .chat-md { max-width: 680px; margin: 0 auto; font-size: calc(var(--mtc-text, 14px) + 1px); line-height: 1.7; }
+.mtc-side-body .chat-md { max-width: 680px; margin: 0 auto; font-size: var(--mtc-title); line-height: 1.7; }
 .mtc-side-body .chat-md p { margin: 0 0 14px; }
 .mtc-side-body .chat-md ul, .mtc-side-body .chat-md ol { margin: 0 0 14px; padding-left: 24px; }
-.mtc-side-body .chat-md code { font-size: calc(var(--mtc-text, 14px) - 1px); }
+.mtc-side-body .chat-md code { font-size: var(--mtc-small); }
 .mtc-side-body > img { display: block; max-width: 100%; max-height: 100%; margin: 0 auto; border-radius: 8px; object-fit: contain; }
+.mtc-side-picture .mtc-side-body { display: grid; place-items: center; padding: 16px; overflow: hidden; }
+.mtc-side-picture .mtc-side-body > img { width: 100%; height: 100%; }
 .mtc-side .mtc-tool { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--k-dim); cursor: pointer; }
 .mtc-side .mtc-tool:hover:not(:disabled) { background: var(--mtc-hover, rgba(127, 127, 127, .12)); color: var(--k-text); }
 .mtc-side .mtc-tool:disabled { opacity: .35; cursor: default; }
 /* tables at reading size: sentence-case heads, body text a step below the answer's */
-.mt-chat.mtc .chat-table table { font-size: calc(var(--mtc-text, 14px) - 1px); line-height: 1.5; }
-.mt-chat.mtc .chat-table th, .mtc-side .chat-table th { font-size: calc(var(--mtc-text, 14px) - 1.5px); letter-spacing: 0; text-transform: none; color: var(--k-text); }
-.mtc-side .chat-table table { font-size: var(--mtc-text, 14px); line-height: 1.55; }
+.mt-chat.mtc .chat-table table { font-size: var(--mtc-small); line-height: 1.5; }
+.mt-chat.mtc .chat-table th, .mtc-side .chat-table th { font-size: var(--mtc-small); letter-spacing: 0; text-transform: none; color: var(--k-text); }
+.mtc-side .chat-table table { font-size: var(--mtc-body); line-height: 1.55; }
 .mtc-side .chat-table th, .mtc-side .chat-table td { padding: 8px 12px; }
 
 /* Group 5: the turn's plan as a checklist, background work and auto-apply in the header */
@@ -314,12 +319,13 @@ div.mtc-row:hover .mtc-tool, div.mtc-row .mtc-tool:focus-visible { opacity: 1; }
 .mtc-plan-list li { display: flex; align-items: baseline; gap: 7px; min-width: 0; color: var(--k-dim); }
 .mtc-plan-list li > svg { flex: none; position: relative; top: 2px; }
 .mtc-plan-list li > span { min-width: 0; overflow-wrap: anywhere; }
-.mtc-plan-list li[data-state="running"] { color: var(--k-text); font-weight: 500; }
-.mtc-plan-list li[data-state="done"] { color: var(--k-text); }
-.mtc-plan-list li[data-state="done"] > svg { color: #25b886; }
-.mtc-plan-list li[data-state="error"] > svg, .mtc-plan-list .mtc-failed { color: light-dark(#b42318, #ff8a80); }
-.mtc-plan-list li[data-state="pending"] { opacity: .7; }
-.mtc-plan-list li[data-state="error"] { color: var(--ca33a35); }
+.mtc-plan-list li[data-state="running"] { color: var(--k-text); font-weight: 600; }
+.mtc-plan-list li[data-state="running"] > svg { color: var(--mtc-run); }
+.mtc-plan-list li[data-state="done"] { color: var(--k-dim); }
+.mtc-plan-list li[data-state="done"] > svg { color: var(--mtc-ok); }
+.mtc-plan-list li[data-state="error"], .mtc-plan-list li[data-state="error"] > svg, .mtc-plan-list .mtc-failed { color: var(--mtc-bad); }
+.mtc-plan-list li[data-state="pending"] { color: var(--k-dim); }
+.mtc-plan-list li[data-state="pending"] > svg { color: var(--mtc-wait); }
 .mtc-plan-list small { font-weight: 400; }
 .mtc-head .mtc-chip { flex: 0 1 auto; max-width: 38%; height: 24px; }
 .mtc-chip.mtc-task { cursor: pointer; color: var(--k-text); }
@@ -345,16 +351,16 @@ div.mtc-row:hover .mtc-tool, div.mtc-row .mtc-tool:focus-visible { opacity: 1; }
 }
 
 /* the empty chat: carry on with the latest conversation of this file, set apart from the starters */
-.mt-chat.mtc .mtc-starters .chat-starter.mtc-resume { margin-top: 10px; border-top: 0; border-bottom: 0; color: var(--k-dim); font-size: calc(var(--mtc-text, 14px) - 1px); }
+.mt-chat.mtc .mtc-starters .chat-starter.mtc-resume { margin-top: 10px; border-top: 0; border-bottom: 0; color: var(--k-dim); font-size: var(--mtc-small); }
 .mt-chat.mtc .mtc-starters .chat-starter.mtc-resume > span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mt-chat.mtc .mtc-starters .chat-starter:nth-last-child(2):has(+ .mtc-resume) { border-bottom: 1px solid var(--k-line); }
 .mt-chat.mtc .mtc-empty p strong { color: var(--k-text); font-weight: 600; }
 
 /* Conversations: search with a scope, groups (Pinned, named groups, Recent), tools on hover, inline rename */
 .mtc-history-search { position: sticky; top: -4px; z-index: 1; display: flex; align-items: center; gap: 6px; margin: -4px -4px 4px; padding: 8px 8px 6px; border-bottom: 1px solid var(--k-line); background: var(--k-panel); color: var(--k-dim); }
-.mtc-history-search input { flex: 1; min-width: 0; height: 26px; padding: 0 4px; border: 0; outline: 0; background: transparent; color: var(--k-text); font: inherit; font-size: calc(var(--mtc-text, 14px) - 1px); }
-.mtc-history-search select { flex: 0 0 auto; height: 24px; font-size: calc(var(--mtc-text, 14px) - 2px); }
-.mtc-group-head { display: flex; align-items: center; justify-content: space-between; margin: 8px 8px 2px; font-size: calc(var(--mtc-text, 14px) - 2.5px); font-weight: 600; color: var(--k-dim); }
+.mtc-history-search input { flex: 1; min-width: 0; height: 26px; padding: 0 4px; border: 0; outline: 0; background: transparent; color: var(--k-text); font: inherit; font-size: var(--mtc-small); }
+.mtc-history-search select { flex: 0 0 auto; height: 24px; font-size: var(--mtc-small); }
+.mtc-group-head { display: flex; align-items: center; justify-content: space-between; margin: 8px 8px 2px; font-size: var(--mtc-caption); font-weight: 600; color: var(--k-dim); }
 .mtc-group-head .mtc-tool { width: 20px; height: 20px; opacity: 0; }
 .mtc-group-head:hover .mtc-tool, .mtc-group-head .mtc-tool:focus-visible { opacity: 1; }
 .mtc-row-tools { display: inline-flex; flex: 0 0 auto; }
@@ -365,23 +371,23 @@ div.mtc-row:hover .mtc-row-tools .mtc-tool, div.mtc-row .mtc-row-tools:focus-wit
 .mtc-row.mtc-hit { align-items: flex-start; }
 .mtc-row.mtc-hit > span { display: grid; gap: 1px; white-space: normal; }
 .mtc-row.mtc-hit strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.mtc-row.mtc-hit em { display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-size: calc(var(--mtc-text, 14px) - 2.5px); color: var(--k-accent); }
-.mtc-row.mtc-hit small { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: calc(var(--mtc-text, 14px) - 2.5px); color: var(--k-dim); }
+.mtc-row.mtc-hit em { display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-size: var(--mtc-caption); color: var(--k-accent); }
+.mtc-row.mtc-hit small { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: var(--mtc-caption); color: var(--k-dim); }
 
 /* Share: a small menu under the header */
 .mtc-share { position: absolute; top: calc(100% + 4px); right: 6px; width: min(260px, calc(100% - 12px)); padding: 4px; }
 .mtc-share .mtc-pad { margin: 4px 8px 6px; white-space: normal; }   /* the pop-over sets nowrap for its rows */
 
 /* "Saved to memory" under an answer, and the project's instructions and memory in the context panel */
-.mtc-remembered { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: calc(var(--mtc-text, 14px) - 1.5px); color: var(--k-dim); }
+.mtc-remembered { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: var(--mtc-small); color: var(--k-dim); }
 .mtc-remembered > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mtc-notes { display: grid; gap: 6px; margin: 12px 0; padding-top: 10px; border-top: 1px solid var(--k-line); }
 .mtc-notes h3 { display: flex; justify-content: space-between; margin: 4px 0 0; }
-.mtc-notes h3 .mtc-dim { font-weight: 400; font-size: 12px; }
-.mtc-notes textarea { width: 100%; box-sizing: border-box; min-height: 64px; resize: vertical; font: inherit; font-size: 12.5px; }
+.mtc-notes h3 .mtc-dim { font-weight: 400; font-size: var(--mtc-small); }
+.mtc-notes textarea { width: 100%; box-sizing: border-box; min-height: 64px; resize: vertical; font: inherit; font-size: var(--mtc-small); }
 .mtc-facts { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .mtc-facts li, .mtc-fact-add { display: flex; align-items: center; gap: 4px; }
-.mtc-facts input, .mtc-fact-add input { flex: 1; min-width: 0; height: 26px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--k-text); font: inherit; font-size: 12.5px; }
+.mtc-facts input, .mtc-fact-add input { flex: 1; min-width: 0; height: 26px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--k-text); font: inherit; font-size: var(--mtc-small); }
 .mtc-facts input:hover, .mtc-facts input:focus, .mtc-fact-add input { border-color: var(--k-line); }
 .mtc-notes-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .mtc-notes-foot .mtc-small { display: inline-flex; align-items: center; gap: 4px; }
@@ -390,24 +396,31 @@ div.mtc-row:hover .mtc-row-tools .mtc-tool, div.mtc-row .mtc-row-tools:focus-wit
 /* Citations: [n] in an answer is a small numbered link to the turn's n-th tool result; module names link to the code. */
 .mtc-cites { display: inline-flex; gap: 2px; margin: 0 1px; vertical-align: 1px; }
 .mtc-cite { min-width: 16px; height: 16px; padding: 0 4px; border: 1px solid var(--k-line); border-radius: 8px; background: transparent; color: var(--k-dim);
-  font-size: calc(var(--mtc-text, 14px) - 4px); line-height: 14px; font-variant-numeric: tabular-nums; cursor: pointer; }
+  font-size: var(--mtc-caption); line-height: 14px; font-variant-numeric: tabular-nums; cursor: pointer; }
 .mtc-cite:hover, .mtc-cite:focus-visible { border-color: var(--k-accent); color: var(--k-accent); }
+/* a line of a document, named: [DRW-1120@B#N-4a] (DocumentSources.jsx) */
+.mtc-ref { display: inline-flex; align-items: center; gap: 4px; margin: 0 1px; padding: 1px 7px; border: 1px solid var(--k-line); border-radius: 5px; background: var(--k-bar); color: var(--k-accent);
+  font: inherit; font-size: var(--mtc-small); font-weight: 600; line-height: 1.35; white-space: nowrap; vertical-align: baseline; cursor: pointer; }
+.mtc-ref:hover, .mtc-ref:focus-visible { border-color: var(--k-accent); }
+.mt-chat.mtc .chat-md p.mtc-gap { padding: 8px 12px; border-radius: 8px; background: light-dark(#fff3cf, #40351a); color: light-dark(#6a4f00, #f1d67a); }
+.mtc-doc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 8px; }
+.mtc-doc-actions .button { display: inline-flex; align-items: center; gap: 6px; }
 .mtc-name-link { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; }
 .mtc-name-link code { text-decoration: underline dotted; text-underline-offset: 3px; }
 .mtc-name-link:hover code, .mtc-name-link:focus-visible code { color: var(--k-accent); text-decoration-style: solid; }
 .mtc-sources { margin: 8px 0 0; }
-.mtc-sources-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: calc(var(--mtc-text, 14px) - 2px); color: var(--k-dim); }
+.mtc-sources-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: var(--mtc-small); color: var(--k-dim); }
 .mtc-source-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 240px; padding: 2px 8px 2px 3px; border: 1px solid var(--k-line); border-radius: 11px;
-  background: transparent; color: var(--k-text); font-size: calc(var(--mtc-text, 14px) - 2.5px); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mtc-source-chip b, .mtc-source-head b { display: inline-grid; place-items: center; min-width: 16px; height: 16px; border-radius: 8px; background: var(--k-line); font-size: calc(var(--mtc-text, 14px) - 4px); }
+  background: transparent; color: var(--k-text); font-size: var(--mtc-caption); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mtc-source-chip b, .mtc-source-head b { display: inline-grid; place-items: center; min-width: 16px; height: 16px; border-radius: 8px; background: var(--k-line); font-size: var(--mtc-caption); }
 .mtc-source-chip:hover, .mtc-source-chip.on { border-color: var(--k-accent); }
 .mtc-source-chip.on b { background: var(--k-accent); color: #fff; }
-.mtc-source-view { margin-top: 6px; padding: 8px 10px; border: 1px solid var(--k-line); border-radius: 8px; font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mtc-source-view { margin-top: 6px; padding: 8px 10px; border: 1px solid var(--k-line); border-radius: 8px; font-size: var(--mtc-small); }
 .mtc-source-head { display: flex; align-items: center; gap: 6px; } .mtc-source-head strong { flex: 1; }
 .mtc-source-view dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 6px 0; }
 .mtc-source-view dt { color: var(--k-dim); } .mtc-source-view dd { margin: 0; overflow-wrap: anywhere; }
-.mtc-source-view pre { max-height: 260px; overflow: auto; font-size: calc(var(--mtc-text, 14px) - 3px); }
-.mtc-hit-meaning { font-style: normal; color: var(--k-dim); font-size: calc(var(--mtc-text, 14px) - 3px); }
+.mtc-source-view pre { max-height: 260px; overflow: auto; font-size: var(--mtc-caption); }
+.mtc-hit-meaning { font-style: normal; color: var(--k-dim); font-size: var(--mtc-caption); }
 
 .mtc-remembered .mtc-link-btn { flex: none; white-space: nowrap; }
 /* the starters take the column's width: a long "Carry on: ..." title is cut with an ellipsis, it never widens the grid past the panel */
@@ -415,7 +428,15 @@ div.mtc-row:hover .mtc-row-tools .mtc-tool, div.mtc-row .mtc-row-tools:focus-wit
 .mt-chat.mtc .mtc-starters .chat-starter > span { min-width: 0; }
 /* The model chip's menu: above the box, at its right where the chip is */
 .mt-chat.mtc .chat-composer > .mtc-models { display: block; margin: 0; position: absolute; right: 10px; bottom: calc(100% - 2px); width: min(320px, calc(100% - 20px)); max-height: min(60vh, 420px); overflow-y: auto; padding: 4px; }
-.mtc-models .mtc-row > small { flex: 0 0 auto; font-size: calc(var(--mtc-text, 14px) - 3px); }
+.mtc-menu-fold { display: flex; align-items: center; gap: 6px; width: 100%; padding: 5px 8px; border: 0; border-radius: 7px; background: none; text-align: left; cursor: pointer; }
+.mtc-menu-fold:hover { background: var(--mtc-hover); }
+.mtc-menu-fold > svg { flex: 0 0 auto; color: var(--k-dim); }
+.mtc-menu-fold > small { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--mtc-caption); font-weight: 400; color: var(--k-dim); }
+.mtc-menu-fold.mtc-menu-head { padding-left: 14px; }
+.mtc-menu-title { font-size: var(--mtc-small); font-weight: 500; color: var(--k-text); }
+.mtc-menu-second { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--k-line); }
+.mtc-model-name { min-width: 0; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mtc-models .mtc-row > small { flex: 0 0 auto; font-size: var(--mtc-caption); }
 .mtc-models .mtc-current { font-weight: 600; }
 .mtc-models .mtc-current > svg { color: var(--k-accent); }
 .mtc-models .mtc-more { margin-top: 4px; border-top: 1px solid var(--k-line); border-radius: 0 0 7px 7px; }
@@ -424,7 +445,7 @@ div.mtc-row:hover .mtc-row-tools .mtc-tool, div.mtc-row .mtc-row-tools:focus-wit
 /* Buttons and fields in answer cards, sized from the chat box (2026-12-07): the model chip's height, type, pill shape and outline, so a
    card never looks louder than the box you type in. One filled button per card; the STEP card's text links keep their own look. */
 .mt-chat.mtc .chat-messages .button:not(.mtc-link) { min-height: 26px; height: auto; padding: 3px 10px; gap: 5px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--k-text) 18%, transparent);
-  background: transparent; color: var(--k-text); font-size: calc(var(--mtc-text, 14px) - 2px); font-weight: 500; line-height: 1.3; }
+  background: transparent; color: var(--k-text); font-size: var(--mtc-small); font-weight: 500; line-height: 1.3; }
 .mt-chat.mtc .chat-messages .button:not(.mtc-link) svg { width: 13px; height: 13px; flex: none; color: var(--k-dim); }
 .mt-chat.mtc .chat-messages .button:not(.mtc-link):hover:not(:disabled) { background: var(--mtc-hover); border-color: color-mix(in srgb, var(--k-text) 28%, transparent); }
 .mt-chat.mtc .chat-messages .button:not(.mtc-link).primary { border-color: transparent; background: var(--k-accent); color: #fff; font-weight: 600; }
@@ -438,35 +459,35 @@ div.mtc-row:hover .mtc-row-tools .mtc-tool, div.mtc-row .mtc-row-tools:focus-wit
 .mt-chat.mtc .mtc-plan .mtc-proposal-head { flex-wrap: wrap; row-gap: 0; }
 .mt-chat.mtc .mtc-plan .mtc-proposal-head .mtc-dim { margin-left: 0; flex-basis: 100%; padding-left: 19px; }
 .mt-chat.mtc .mtc-plan-questions { gap: 8px; }
-.mt-chat.mtc .mtc-plan-questions > strong { font-size: calc(var(--mtc-text, 14px) - 2px); font-weight: 600; color: var(--k-dim); }
+.mt-chat.mtc .mtc-plan-questions > strong { font-size: var(--mtc-small); font-weight: 600; color: var(--k-dim); }
 .mt-chat.mtc .mtc-plan-questions label { gap: 4px; }
-.mt-chat.mtc .mtc-plan-questions input, .mt-chat.mtc .mtc-proposal-new input { height: 26px; min-height: 26px; padding: 0 8px; border-radius: 8px; font-size: calc(var(--mtc-text, 14px) - 2px); }
+.mt-chat.mtc .mtc-plan-questions input, .mt-chat.mtc .mtc-proposal-new input { height: 26px; min-height: 26px; padding: 0 8px; border-radius: 8px; font-size: var(--mtc-small); }
 
 /* the step card: no box inside the plan's box (a rule above it); nav and quiet icon tools in one row, a capped picture,
    measurements on one line, then the part name and a right-aligned footer */
 .mt-chat.mtc .mtc-steps-card { gap: 6px; margin-top: 2px; padding: 6px 0 0; border: 0; border-top: 1px solid var(--k-line); border-radius: 0; background: transparent; }
 .mt-chat.mtc .mtc-step-nav { justify-content: flex-start; gap: 0; }
-.mt-chat.mtc .mtc-step-nav strong { font-size: calc(var(--mtc-text, 14px) - 1.5px); font-weight: 600; }
+.mt-chat.mtc .mtc-step-nav strong { font-size: var(--mtc-small); font-weight: 600; }
 .mt-chat.mtc .mtc-step-nav .mtc-icon { width: 24px; height: 24px; }
 .mt-chat.mtc .mtc-step-image { width: auto; max-width: 100%; max-height: 180px; object-fit: contain; justify-self: stretch; border-radius: 8px; }
-.mt-chat.mtc .mtc-step-measures { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 0; font-size: calc(var(--mtc-text, 14px) - 2px); color: var(--k-dim); font-variant-numeric: tabular-nums; }
+.mt-chat.mtc .mtc-step-measures { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 0; font-size: var(--mtc-small); color: var(--k-dim); font-variant-numeric: tabular-nums; }
 .mt-chat.mtc .mtc-step-measures span + span::before { content: '·'; margin-right: 4px; }
-.mt-chat.mtc .mtc-part-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: calc(var(--mtc-text, 14px) - 2px); color: var(--k-dim); white-space: nowrap; }
-.mt-chat.mtc .mtc-part-name input { flex: 1; min-width: 0; height: 26px; padding: 0 8px; border-radius: 8px; font: calc(var(--mtc-text, 14px) - 2px) var(--code-font); }
+.mt-chat.mtc .mtc-part-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--mtc-small); color: var(--k-dim); white-space: nowrap; }
+.mt-chat.mtc .mtc-part-name input { flex: 1; min-width: 0; height: 26px; padding: 0 8px; border-radius: 8px; font: var(--mtc-small) var(--code-font); }
 .mt-chat.mtc .mtc-card-foot { justify-content: flex-end; flex-wrap: wrap; }
 
 /* card text a step under the answer's, as the chat box's chips are */
-.mt-chat.mtc .mtc-plan-questions, .mt-chat.mtc .mtc-plan-steps, .mt-chat.mtc .mtc-step-label { font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mt-chat.mtc .mtc-plan-questions, .mt-chat.mtc .mtc-plan-steps, .mt-chat.mtc .mtc-step-label { font-size: var(--mtc-small); }
 
 /* Round 2 (2026-12-07): one card anatomy for the cards in an answer (request and plan cards so far): head, facts, numbered questions
    with choice chips, and a foot with what is left on the left and the one action on the right */
 /* the card: the panel's own colour with a hairline, not a grey slab; head, body and foot with even spacing */
 .mt-chat.mtc .mtc-card { gap: 12px; padding: 12px 14px; border: 1px solid var(--k-line); border-radius: 12px; background: var(--k-panel); }
 .mt-chat.mtc .mtc-card-head { display: grid; gap: 1px; min-width: 0; }
-.mt-chat.mtc .mtc-card-head strong { font-size: var(--mtc-text, 14px); font-weight: 600; line-height: 1.35; }
-.mt-chat.mtc .mtc-card-head .mtc-dim { font-size: calc(var(--mtc-text, 14px) - 2px); }
+.mt-chat.mtc .mtc-card-head strong { font-size: var(--mtc-body); font-weight: 600; line-height: 1.35; }
+.mt-chat.mtc .mtc-card-head .mtc-dim { font-size: var(--mtc-small); }
 /* facts (sizes) as quiet lines: who set them, then name and value */
-.mt-chat.mtc .mtc-card-facts { display: grid; gap: 2px; font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mt-chat.mtc .mtc-card-facts { display: grid; gap: 2px; font-size: var(--mtc-small); }
 .mt-chat.mtc .mtc-card-facts p { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; }
 .mt-chat.mtc .mtc-card-facts p > .mtc-dim:first-child { min-width: 62px; }
 .mt-chat.mtc .mtc-card-facts b { font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -474,21 +495,21 @@ div.mtc-row:hover .mtc-row-tools .mtc-tool, div.mtc-row .mtc-row-tools:focus-wit
 .mt-chat.mtc .mtc-card-questions { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: q; }
 .mt-chat.mtc .mtc-card-questions li { counter-increment: q; }
 .mt-chat.mtc .mtc-card-questions fieldset { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.mt-chat.mtc .mtc-card-questions legend { display: flex; gap: 6px; padding: 0; margin-bottom: 6px; font-size: calc(var(--mtc-text, 14px) - 1px); font-weight: 500; }
+.mt-chat.mtc .mtc-card-questions legend { display: flex; gap: 6px; padding: 0; margin-bottom: 6px; font-size: var(--mtc-small); font-weight: 500; }
 .mt-chat.mtc .mtc-card-questions legend::before { content: counter(q); flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
-  background: var(--mtc-hover); color: var(--k-dim); font-size: calc(var(--mtc-text, 14px) - 4px); font-weight: 600; }
+  background: var(--mtc-hover); color: var(--k-dim); font-size: var(--mtc-caption); font-weight: 600; }
 .mt-chat.mtc .mtc-choices { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 24px; }
 .mt-chat.mtc .mtc-choice { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--k-text) 16%, transparent); border-radius: 8px;
-  background: transparent; color: var(--k-text); font: inherit; font-size: calc(var(--mtc-text, 14px) - 1.5px); cursor: pointer; transition: background .12s, border-color .12s; }
+  background: transparent; color: var(--k-text); font: inherit; font-size: var(--mtc-small); cursor: pointer; transition: background .12s, border-color .12s; }
 .mt-chat.mtc .mtc-choice:hover:not(:disabled) { background: var(--mtc-hover); }
 .mt-chat.mtc .mtc-choice[aria-pressed="true"] { border-color: var(--k-accent); background: color-mix(in srgb, var(--k-accent) 10%, transparent); font-weight: 500; }
 .mt-chat.mtc .mtc-choice[aria-pressed="true"] svg { color: var(--k-accent); }
 .mt-chat.mtc .mtc-choice:disabled { opacity: .55; cursor: default; }
-.mt-chat.mtc .mtc-choice-other { width: 88px; height: 28px; min-height: 28px; padding: 0 10px; border-radius: 8px; font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mt-chat.mtc .mtc-choice-other { width: 88px; height: 28px; min-height: 28px; padding: 0 10px; border-radius: 8px; font-size: var(--mtc-small); }
 /* foot: what is left on the left, the one action on the right */
 .mt-chat.mtc .mtc-card-foot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
-.mt-chat.mtc .mtc-card-foot > .mtc-dim:first-child { margin-right: auto; font-size: calc(var(--mtc-text, 14px) - 2px); }
-.mt-chat.mtc .mtc-card-foot .button { min-height: 28px; padding: 4px 12px; border-radius: 8px; font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mt-chat.mtc .mtc-card-foot > .mtc-dim:first-child { margin-right: auto; font-size: var(--mtc-small); }
+.mt-chat.mtc .mtc-card-foot .button { min-height: 28px; padding: 4px 12px; border-radius: 8px; font-size: var(--mtc-small); }
 /* a primary that cannot act yet is neutral, not a faded accent */
 .mt-chat.mtc .chat-messages .button.primary:disabled { opacity: 1; background: color-mix(in srgb, var(--k-text) 9%, transparent); color: var(--k-dim); }
 /* the plan's questions and steps in the same rhythm */
@@ -504,12 +525,12 @@ div.mtc-row:hover .mtc-row-tools .mtc-tool, div.mtc-row .mtc-row-tools:focus-wit
 .mtc-result-head > img, .mtc-result-icon { flex: none; width: 32px; height: 32px; border-radius: 7px; object-fit: contain; background: #fff; border: 1px solid var(--k-line); }
 .mtc-result-icon { display: grid; place-items: center; background: var(--mtc-hover); color: var(--k-dim); }
 .mtc-result-title { display: grid; flex: 1; min-width: 0; gap: 0; padding: 0; border: 0; background: transparent; color: var(--k-text); font: inherit; text-align: left; cursor: pointer; }
-.mtc-result-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(var(--mtc-text, 14px) - 0.5px); font-weight: 600; }
-.mtc-result-title small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(var(--mtc-text, 14px) - 2.5px); color: var(--k-dim); }
-.mtc-result-away { display: flex; align-items: center; gap: 6px; margin: 0; font-size: calc(var(--mtc-text, 14px) - 2px); }
+.mtc-result-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--mtc-body); font-weight: 600; }
+.mtc-result-title small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--mtc-caption); color: var(--k-dim); }
+.mtc-result-away { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--mtc-small); }
 .mtc-result-body { display: grid; gap: 8px; min-width: 0; }
 .mtc-result-body .mtc-step-nav { display: flex; align-items: center; gap: 2px; min-width: 0; }
-.mtc-result-body .mtc-step-label { min-width: 0; margin: 0 4px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mtc-result-body .mtc-step-label { min-width: 0; margin: 0 4px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--mtc-small); }
 .mtc-result-body .mtc-step-image { display: block; width: 100%; max-height: 170px; object-fit: contain; border-radius: 8px; background: #fff; border: 1px solid var(--k-line); }
 /* beside the chat: the side view's frame, sized to its content */
 .mtc-float { --mtc-hover: color-mix(in srgb, var(--k-text) 7%, transparent); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; padding: 10px 12px 12px; overflow: hidden; }
@@ -518,33 +539,33 @@ div.mtc-row:hover .mtc-row-tools .mtc-tool, div.mtc-row .mtc-row-tools:focus-wit
 .mtc-float .mtc-result-body .mtc-step-image { max-height: 240px; }
 .mtc-float .mtc-tool { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--k-dim); cursor: pointer; }
 .mtc-float .mtc-tool:hover:not(:disabled) { background: var(--mtc-hover); color: var(--k-text); }
-.mtc-float .mtc-step-measures { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 0; font-size: calc(var(--mtc-text, 14px) - 2px); color: var(--k-dim); }
+.mtc-float .mtc-step-measures { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 0; font-size: var(--mtc-small); color: var(--k-dim); }
 .mtc-float .mtc-step-measures span + span::before { content: '·'; margin-right: 4px; }
-.mtc-float .mtc-step-check { display: flex; gap: 6px; margin: 0; font-size: calc(var(--mtc-text, 14px) - 2px); color: var(--k-dim); }
+.mtc-float .mtc-step-check { display: flex; gap: 6px; margin: 0; font-size: var(--mtc-small); color: var(--k-dim); }
 .mtc-float .mtc-step-dots { display: inline-flex; gap: 4px; margin-left: 4px; }
 .mtc-float .mtc-step-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--k-dim); }
 .mtc-float .mtc-step-dots i[data-ok="yes"] { background: #3aa66a; } .mtc-float .mtc-step-dots i[data-ok="no"] { background: #d9534f; }
-.mtc-float .mtc-part-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: calc(var(--mtc-text, 14px) - 2px); color: var(--k-dim); white-space: nowrap; }
-.mtc-float .mtc-part-name input { flex: 1; min-width: 0; height: 26px; min-height: 26px; padding: 0 8px; border-radius: 8px; font: calc(var(--mtc-text, 14px) - 2px) var(--code-font); }
+.mtc-float .mtc-part-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--mtc-small); color: var(--k-dim); white-space: nowrap; }
+.mtc-float .mtc-part-name input { flex: 1; min-width: 0; height: 26px; min-height: 26px; padding: 0 8px; border-radius: 8px; font: var(--mtc-small) var(--code-font); }
 .mtc-float .mtc-card-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .mtc-float .button { min-height: 28px; padding: 4px 12px; gap: 5px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--k-text) 18%, transparent);
-  background: transparent; color: var(--k-text); font-size: calc(var(--mtc-text, 14px) - 1.5px); font-weight: 500; }
+  background: transparent; color: var(--k-text); font-size: var(--mtc-small); font-weight: 500; }
 .mtc-float .button:hover:not(:disabled) { background: var(--mtc-hover); }
 .mtc-float .button.primary { border-color: transparent; background: var(--k-accent); color: #fff; font-weight: 600; }
 .mtc-float .button.primary:disabled { background: color-mix(in srgb, var(--k-text) 9%, transparent); color: var(--k-dim); }
-.mtc-float .chat-hint, .mtc-float .chat-error { margin: 0; font-size: calc(var(--mtc-text, 14px) - 2px); }
+.mtc-float .chat-hint, .mtc-float .chat-error { margin: 0; font-size: var(--mtc-small); }
 
 /* Round 4 (2026-12-07): less frame, more conversation. A 34 px header, one 12 px gutter, closer turns, a slimmer box to type in
    (8 px around it, 14 px corners, borderless tools, the model as plain text), quiet suggestions, and card fields as hairlines. */
 .mt-chat.mtc .chat-heading { min-height: 34px; padding: 2px 4px 2px 12px; }
-.mt-chat.mtc .chat-heading h2 { font-size: calc(var(--mtc-text, 14px) - 1px); }
+.mt-chat.mtc .chat-heading h2 { font-size: var(--mtc-small); }
 .mt-chat.mtc .chat-heading .mtc-icon { width: 26px; height: 26px; }
 .mt-chat.mtc .chat-messages { padding: 12px 12px 8px; }
 .mt-chat.mtc .chat-turn { margin-bottom: 20px; }
 .mt-chat.mtc .chat-question { margin-bottom: 10px; padding: 6px 12px; border-radius: 14px; }
 .mt-chat.mtc .chat-answer > * + * { margin-top: 6px; }
 .mt-chat.mtc .chat-md { line-height: 1.6; }
-.mt-chat.mtc .mtc-steps { font-size: calc(var(--mtc-text, 14px) - 2px); }
+.mt-chat.mtc .mtc-steps { font-size: var(--mtc-small); }
 .mt-chat.mtc .mtc-tools { margin-top: 2px; }
 .mt-chat.mtc .mtc-tools .mtc-tool { width: 26px; height: 26px; }
 .mt-chat.mtc .mtc-card { gap: 10px; padding: 10px 12px; }
@@ -559,12 +580,12 @@ div.mtc-row:hover .mtc-row-tools .mtc-tool, div.mtc-row .mtc-row-tools:focus-wit
 .mt-chat.mtc .mtc-bar { gap: 0; margin-left: -6px; }
 .mt-chat.mtc .mtc-bar .mtc-plus { width: 28px; height: 28px; border: 0; border-radius: 7px; }
 .mt-chat.mtc .mtc-bar .mtc-plus:first-child { margin-right: 2px; border: 1px solid var(--k-line); border-radius: 50%; }
-.mt-chat.mtc .mtc-bar .mtc-chip.mtc-model { height: 26px; gap: 4px; border: 0; color: var(--k-dim); font-size: calc(var(--mtc-text, 14px) - 2px); }
+.mt-chat.mtc .mtc-bar .mtc-chip.mtc-model { height: 26px; gap: 4px; border: 0; color: var(--k-dim); font-size: var(--mtc-small); }
 .mt-chat.mtc .mtc-suggest { gap: 4px; margin: 0 4px; }
-.mt-chat.mtc .mtc-suggest button { padding: 3px 9px; border: 0; border-radius: 7px; background: var(--mtc-hover); font-size: calc(var(--mtc-text, 14px) - 2px); }
+.mt-chat.mtc .mtc-suggest button { padding: 3px 9px; border: 0; border-radius: 7px; background: var(--mtc-hover); font-size: var(--mtc-small); }
 /* Preferences > Assistant > Chat > Answer font: Serif sets the answers (in the chat and the side view) in a reading serif */
 .pref-chat-serif .mt-chat.mtc .chat-md, .pref-chat-serif .mtc-side .chat-md {
-  font-family: "Source Serif 4", Charter, "Iowan Old Style", Georgia, ui-serif, "Times New Roman", serif; font-size: calc(var(--mtc-text, 14px) + 1px); line-height: 1.6; font-optical-sizing: auto; }
+  font-family: "Source Serif 4", Charter, "Iowan Old Style", Georgia, ui-serif, "Times New Roman", serif; font-size: var(--mtc-title); line-height: 1.6; font-optical-sizing: auto; }
 .pref-chat-serif .mt-chat.mtc .chat-md :is(code, pre), .pref-chat-serif .mtc-side .chat-md :is(code, pre) { font-family: var(--code-font); }
 .pref-chat-serif .mt-chat.mtc .chat-md :is(h1, h2, h3, h4, table), .pref-chat-serif .mtc-side .chat-md :is(h1, h2, h3, h4, table) { font-family: var(--ui-font); }
 
@@ -574,7 +595,7 @@ div.mtc-row:hover .mtc-row-tools .mtc-tool, div.mtc-row .mtc-row-tools:focus-wit
 .mt-chat.mtc .mtc-bar .mtc-plus.on { color: var(--k-accent); background: color-mix(in srgb, var(--k-accent) 12%, transparent); }
 /* Older answers fold their cards behind one line (what they were about); the newest answer keeps them open */
 .mtc-fold { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 8px 3px 4px; border: 1px solid var(--k-line); border-radius: 8px; background: transparent;
-  color: var(--k-dim); font: inherit; font-size: calc(var(--mtc-text, 14px) - 2px); text-align: left; cursor: pointer; }
+  color: var(--k-dim); font: inherit; font-size: var(--mtc-small); text-align: left; cursor: pointer; }
 .mtc-fold > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mtc-fold:hover { background: var(--mtc-hover); color: var(--k-text); }
 .mtc-fold .mtc-chev { flex: none; transition: transform .15s; }
@@ -585,28 +606,28 @@ div.mtc-row:hover .mtc-row-tools .mtc-tool, div.mtc-row .mtc-row-tools:focus-wit
 /* One type scale for everything inside an answer: card text a step under the answer, meta two steps under, all from the chat text size
    (cards used to inherit the page's 16 px, so a card's title was bigger than the answer, and hints were a fixed 11 px) */
 .mt-chat.mtc .mtc-proposal p, .mt-chat.mtc .mtc-proposal li, .mt-chat.mtc .mtc-proposal dd, .mt-chat.mtc .mtc-proposal dt, .mt-chat.mtc .mtc-proposal summary {
-  font-size: calc(var(--mtc-text, 14px) - 1px); line-height: 1.5; }
+  font-size: var(--mtc-small); line-height: 1.5; }
 .mt-chat.mtc .mtc-proposal strong { font-weight: 600; }
-.mt-chat.mtc .mtc-proposal-head strong, .mt-chat.mtc .mtc-card-head strong, .mt-chat.mtc .mtc-failed-head strong { font-size: calc(var(--mtc-text, 14px) - 0.5px); line-height: 1.4; }
-.mt-chat.mtc .chat-hint, .mt-chat.mtc .chat-error { font-size: calc(var(--mtc-text, 14px) - 2px); line-height: 1.5; }
+.mt-chat.mtc .mtc-proposal-head strong, .mt-chat.mtc .mtc-card-head strong, .mt-chat.mtc .mtc-failed-head strong { font-size: var(--mtc-body); line-height: 1.4; }
+.mt-chat.mtc .chat-hint, .mt-chat.mtc .chat-error { font-size: var(--mtc-small); line-height: 1.5; }
 /* a change that did not pass its checks: one quiet card, a soft alert icon, the reason in plain words, the checker's words folded */
 .mt-chat.mtc .mtc-failed { gap: 6px; }
 .mtc-failed-head { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
 .mtc-failed-head > svg { flex: none; margin-top: 2px; color: #c4503f; }
 .mtc-failed-head > div { display: grid; min-width: 0; }
-.mt-chat.mtc .mtc-failed-head .mtc-dim { font-size: calc(var(--mtc-text, 14px) - 2px); line-height: 1.45; }
+.mt-chat.mtc .mtc-failed-head .mtc-dim { font-size: var(--mtc-small); line-height: 1.45; }
 .mtc-failed-details > summary { width: fit-content; color: var(--k-dim); cursor: pointer; }
-.mt-chat.mtc .mtc-failed-details > summary { font-size: calc(var(--mtc-text, 14px) - 2px); }
+.mt-chat.mtc .mtc-failed-details > summary { font-size: var(--mtc-small); }
 .mtc-failed-details > summary:hover { color: var(--k-text); }
 .mtc-failed-details ol { display: grid; gap: 8px; margin: 6px 0 0; padding-left: 18px; }
-.mt-chat.mtc .mtc-failed-details li { font-size: calc(var(--mtc-text, 14px) - 2px); }
+.mt-chat.mtc .mtc-failed-details li { font-size: var(--mtc-small); }
 .mtc-failed-details pre { max-height: 120px; margin: 3px 0 0; padding: 6px 8px; overflow: auto; border-radius: 6px; background: var(--mtc-hover); color: var(--k-dim);
-  font: calc(var(--mtc-text, 14px) - 3px)/1.45 var(--code-font); white-space: pre-wrap; overflow-wrap: anywhere; }
+  font: var(--mtc-caption)/1.45 var(--code-font); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* How an answer worked (chat/Working.jsx), as Claude shows it: while it runs, the to-dos (kept in view while the chat scrolls), one
    rolling line with a shimmer, the latest thought and a row per tool; when done, one folded line that opens on all of it */
-.mtc-work { font-size: calc(var(--mtc-text, 14px) - 1.5px); color: var(--k-dim); }
-.mtc-work > summary { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 2px; border-radius: 6px; cursor: pointer; list-style: none; user-select: none; font-size: calc(var(--mtc-text, 14px) - 2px); }
+.mtc-work { font-size: var(--mtc-small); color: var(--k-dim); }
+.mtc-work > summary { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 2px; border-radius: 6px; cursor: pointer; list-style: none; user-select: none; font-size: var(--mtc-small); }
 .mtc-work > summary::-webkit-details-marker { display: none; }
 .mtc-work > summary:hover { background: var(--mtc-hover); color: var(--k-text); }
 .mtc-work[open] > summary .mtc-chev { transform: rotate(90deg); }
@@ -614,7 +635,7 @@ div.mtc-row:hover .mtc-row-tools .mtc-tool, div.mtc-row .mtc-row-tools:focus-wit
 .mtc-work.live { display: grid; gap: 8px; }
 .mtc-todo { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--k-line); border-radius: 10px; background: var(--k-panel); }
 .mtc-work.live > .mtc-todo { position: sticky; top: -12px; z-index: 2; box-shadow: 0 4px 10px -6px rgba(0, 0, 0, .25); }
-.mtc-todo > header { display: flex; justify-content: space-between; color: var(--k-text); font-weight: 600; font-size: calc(var(--mtc-text, 14px) - 2px); }
+.mtc-todo > header { display: flex; justify-content: space-between; color: var(--k-text); font-weight: 600; font-size: var(--mtc-small); }
 .mtc-todo .mtc-plan-list { margin: 0; }
 .mtc-thinking { display: flex; align-items: center; gap: 6px; color: var(--k-text); }
 /* The live thinking bar (Working.jsx LiveWork): what it does now, the seconds, the to-dos as a short progress bar; it drops down to the to-dos, its notes and the steps */
@@ -622,34 +643,39 @@ div.mtc-row:hover .mtc-row-tools .mtc-tool, div.mtc-row .mtc-row-tools:focus-wit
 .mt-chat.mtc .mtc-thinking-bar:hover { background: var(--mtc-hover); }
 .mt-chat.mtc .mtc-thinking-bar .mtc-chev { margin-left: auto; }
 .mt-chat.mtc .mtc-thinking-bar[aria-expanded="true"] .mtc-chev { transform: rotate(90deg); }
-.mtc-progress { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--k-dim); font-size: calc(var(--mtc-text, 14px) - 2.5px); white-space: nowrap; }
+.mtc-progress { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--k-dim); font-size: var(--mtc-caption); white-space: nowrap; }
 .mtc-progress + .mtc-chev { margin-left: 0 !important; }
 .mtc-progress-bars { display: inline-flex; gap: 2px; }
 .mtc-progress-bars i { width: 14px; height: 4px; border-radius: 2px; background: var(--k-line); }
-.mtc-progress-bars i[data-state="done"] { background: #1d9e75; }
-.mtc-progress-bars i[data-state="running"] { background: #d85a30; animation: mtc-armed 1.4s ease-in-out infinite; }
+.mtc-progress-bars i[data-state="done"] { background: var(--mtc-ok); }
+.mtc-progress-bars i[data-state="error"] { background: var(--mtc-bad); }
+.mtc-progress-bars i[data-state="running"] { background: var(--mtc-run); animation: mtc-armed 1.4s ease-in-out infinite; }
 .mt-chat.mtc .mtc-livedrop { display: grid; gap: 0; margin: 6px 0 0; padding: 4px 14px; border: 1px solid var(--k-line); border-radius: 12px; background: var(--mtc-bubble); }
 .mt-chat.mtc .mtc-livedrop > section { display: grid; gap: 6px; padding: 10px 0; }
 .mt-chat.mtc .mtc-livedrop > section + section { border-top: 1px solid color-mix(in srgb, var(--k-line) 70%, transparent); }
-.mt-chat.mtc .mtc-livedrop h4 { margin: 0; font-size: calc(var(--mtc-text, 14px) - 3px); font-weight: 600; letter-spacing: .03em; color: var(--k-dim); }
+.mt-chat.mtc .mtc-livedrop h4 { margin: 0; font-size: var(--mtc-caption); font-weight: 600; letter-spacing: .03em; color: var(--k-dim); }
 .mt-chat.mtc .mtc-livedrop .mtc-plan-list { gap: 5px; }
 .mt-chat.mtc .mtc-livedrop .mtc-thoughts p { color: var(--k-text); }
-.mt-chat.mtc .mtc-livedrop > section > .mtc-dim { margin: 0; font-size: calc(var(--mtc-text, 14px) - 2px); line-height: 1.5; }
-.mt-chat.mtc .mtc-livedrop .mtc-tool-rows { gap: 5px; font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mt-chat.mtc .mtc-livedrop > section > .mtc-dim { margin: 0; font-size: var(--mtc-small); line-height: 1.5; }
+.mt-chat.mtc .mtc-livedrop .mtc-tool-rows { gap: 5px; font-size: var(--mtc-small); }
 .mtc-spark { flex: none; color: var(--k-accent); animation: mtc-spark 1.6s ease-in-out infinite; }
 @keyframes mtc-spark { 0%, 100% { transform: scale(1) rotate(0); opacity: .75; } 50% { transform: scale(1.18) rotate(20deg); opacity: 1; } }
 .mtc-shimmer { background: linear-gradient(90deg, var(--k-dim) 0%, var(--k-text) 45%, var(--k-dim) 90%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text;
   color: transparent; animation: mtc-shimmer 1.8s linear infinite, mtc-roll .25s ease-out; }
 @keyframes mtc-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @keyframes mtc-roll { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
-.mtc-thought-now { display: -webkit-box; margin: 0 0 0 19px; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: calc(var(--mtc-text, 14px) - 2px); line-height: 1.5; font-style: italic; }
+.mtc-thought-now { display: -webkit-box; margin: 0 0 0 19px; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: var(--mtc-small); line-height: 1.5; font-style: italic; }
+.mtc-thought-now p, .mtc-thought-now ul, .mtc-thought-now ol { display: inline; margin: 0; padding: 0; }   /* two folded lines, also from markdown */
+.mtc-thought-now li { display: inline; margin-right: 6px; }
 .mtc-thoughts { display: grid; gap: 6px; }
-.mtc-thoughts p { margin: 0; font-size: calc(var(--mtc-text, 14px) - 2px); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mtc-thoughts p { margin: 0; font-size: var(--mtc-small); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .mtc-tool-rows { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
 .mtc-tool-rows li { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .mtc-tool-rows li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mtc-tool-rows li[data-status="complete"] > svg, .mtc-tool-rows li[data-status="done"] > svg { color: #25b886; }
-.mtc-tool-rows li[data-status="error"] { color: var(--ca33a35); }
+.mtc-tool-rows li[data-status="complete"] > svg, .mtc-tool-rows li[data-status="done"] > svg { color: var(--mtc-ok); }
+.mtc-tool-rows li[data-status="running"] > svg { color: var(--mtc-run); }
+.mtc-tool-rows li[data-status="running"] { color: var(--k-text); }
+.mtc-tool-rows li[data-status="error"], .mtc-tool-rows li[data-status="error"] > svg { color: var(--mtc-bad); }
 .mtc-work.live .mtc-tool-rows { margin-left: 2px; }
 .pref-chat-calm .mtc-shimmer { color: var(--k-text); background: none; }
 @media (prefers-reduced-motion: reduce) { :root:not(.pref-chat-motion) .mtc-shimmer { color: var(--k-text); background: none; } }
@@ -679,7 +705,7 @@ div.mtc-row:hover .mtc-row-tools .mtc-tool, div.mtc-row .mtc-row-tools:focus-wit
 /* under an answer: thumbs; down asks what was wrong in one line */
 .mtc-tools .mtc-tool.on { color: var(--k-accent); }
 .mtc-vote-form { display: flex; flex: 1 1 100%; align-items: center; gap: 4px; margin-top: 4px; }
-.mtc-vote-form input { flex: 1; min-width: 0; height: 26px; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--k-text) 14%, transparent); border-radius: 7px; background: transparent; font-size: calc(var(--mtc-text, 14px) - 2px); }
+.mtc-vote-form input { flex: 1; min-width: 0; height: 26px; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--k-text) 14%, transparent); border-radius: 7px; background: transparent; font-size: var(--mtc-small); }
 .mtc-tools { flex-wrap: wrap; }
 
 /* The working marks (chat/Marks.jsx): think (a pair), look (a tilted orbit), tool (a comet), build (two moons), in the chat's accent */
@@ -706,57 +732,57 @@ div.mtc-row:hover .mtc-row-tools .mtc-tool, div.mtc-row .mtc-row-tools:focus-wit
 .mtc-work-body > .mtc-todo::before { top: 12px; }
 .mtc-work-body .mtc-tool-rows li > svg { display: none; }
 .mtc-work-body .mtc-tool-rows li[data-status="complete"]::before, .mtc-work-body .mtc-tool-rows li[data-status="done"]::before { background: #25b886; border-color: #25b886; }
-.mtc-work-body .mtc-tool-rows li[data-status="error"]::before { background: var(--ca33a35, #c4503f); border-color: var(--ca33a35, #c4503f); }
+.mtc-work-body .mtc-tool-rows li[data-status="error"]::before { background: var(--mtc-bad); border-color: var(--mtc-bad); }
 .mtc-work-body .mtc-tool-rows li[data-status="running"]::before { background: var(--k-accent); border-color: var(--k-accent); }
 .mtc-work-body .mtc-tool-rows { gap: 5px; }
 /* What the Chat may do with a change it proposes: a quiet select beside the model chip (assistant.chatChanges) */
 .mt-chat.mtc .mtc-bar .mtc-chip.mtc-changes { height: 26px; padding: 0 2px; border: 0; background: transparent; }
-.mt-chat.mtc .mtc-changes select { height: 24px; max-width: 150px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; color: var(--k-dim); font: inherit; font-size: calc(var(--mtc-text, 14px) - 2px); cursor: pointer; }
+.mt-chat.mtc .mtc-changes select { height: 24px; max-width: 150px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; color: var(--k-dim); font: inherit; font-size: var(--mtc-small); cursor: pointer; }
 .mt-chat.mtc .mtc-changes select:hover, .mt-chat.mtc .mtc-changes select:focus-visible { background: var(--mtc-hover); color: var(--k-text, inherit); }
 
 /* Code in answers a step under the answer text (an MT block used to take the page's 16 px), in the code font, long blocks scrolling in place */
 .mt-chat.mtc .chat-md .chat-code pre, .mt-chat.mtc .chat-md .chat-code .mt-code, .mtc-side .chat-md .chat-code pre {
-  max-height: 360px; overflow: auto; padding: 10px 12px; font: calc(var(--mtc-text, 14px) - 2.5px)/1.55 var(--code-font); }
+  max-height: 360px; overflow: auto; padding: 10px 12px; font: var(--mtc-caption)/1.55 var(--code-font); }
 .mt-chat.mtc .chat-md .chat-code pre code { font: inherit; }
 /* Answers in the rhythm of the thinking block (the user's pick, 2026-12-08): Plex Sans a step under the chat text size (13 px at the
    default), 1.55 line height, closer paragraphs and list items. The Serif answer font keeps its own size. */
-.mt-chat.mtc .chat-md { font-size: calc(var(--mtc-text, 14px) - 1px); line-height: 1.55; }
+.mt-chat.mtc .chat-md { font-size: var(--mtc-small); line-height: 1.55; }
 .mt-chat.mtc .chat-md p, .mt-chat.mtc .chat-md ul, .mt-chat.mtc .chat-md ol, .mt-chat.mtc .chat-md blockquote { margin-bottom: 9px; }
 .mt-chat.mtc .chat-md li { margin: 2px 0; }
-.mt-chat.mtc .chat-md h4 { margin: 14px 0 6px; font-size: var(--mtc-text, 14px); }
+.mt-chat.mtc .chat-md h4 { margin: 14px 0 6px; font-size: var(--mtc-body); }
 .mt-chat.mtc .chat-answer > * + * { margin-top: 5px; }
-.mt-chat.mtc .chat-question > p { font-size: calc(var(--mtc-text, 14px) - 1px); line-height: 1.5; }
+.mt-chat.mtc .chat-question > p { font-size: var(--mtc-small); line-height: 1.5; }
 /* The empty Chat asks once what to call you (chat/NameAsk.jsx) */
 .mtc-name-ask { display: grid; gap: 6px; margin: 14px auto 0; max-width: 320px; text-align: left; }
-.mtc-name-ask label { font-size: calc(var(--mtc-text, 14px) - 1px); color: var(--k-text); }
+.mtc-name-ask label { font-size: var(--mtc-small); color: var(--k-text); }
 .mtc-name-ask > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .mtc-name-ask input { flex: 1 1 120px; min-width: 0; height: 30px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--k-text) 16%, transparent); border-radius: 8px; background: transparent; }
-.mtc-name-ask .button { min-height: 30px; padding: 0 12px; border-radius: 8px; font-size: calc(var(--mtc-text, 14px) - 1.5px); }
-.mtc-name-ask small { font-size: calc(var(--mtc-text, 14px) - 2.5px); }
-.mtc-menu .mtc-row-gap { flex: none; width: 14px; }
+.mtc-name-ask .button { min-height: 30px; padding: 0 12px; border-radius: 8px; font-size: var(--mtc-small); }
+.mtc-name-ask small { font-size: var(--mtc-caption); }
+.mtc-row > .mtc-row-gap { flex: none; width: 14px; }
 .mtc-menu .mtc-choice-row.on > svg { color: var(--k-accent); }
 /* Questions for you (chat/QuestionCard.jsx): one card, every question; purple marks it as the plan, amber marks what waits for your hand (pointing) */
-.mt-chat.mtc .mtc-questions { display: grid; gap: 10px; margin: 8px 0 0; padding: 12px 14px; border: 1px solid color-mix(in srgb, #7f77dd 45%, var(--k-line)); border-radius: 10px; background: var(--mtc-bubble); }
+.mt-chat.mtc .mtc-questions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 8px 0 0; padding: 12px 14px; border: 1px solid color-mix(in srgb, #7f77dd 45%, var(--k-line)); border-radius: 10px; background: var(--mtc-bubble); }
 .mt-chat.mtc .mtc-questions.sent { opacity: .75; }
 .mtc-questions-head { display: flex; align-items: center; gap: 7px; margin: 0; color: #7f77dd; }
 .mtc-questions-head strong { color: var(--k-text); font-weight: 600; }
-.mtc-questions-head .mtc-dim { margin-left: auto; font-size: calc(var(--mtc-text, 14px) - 2px); }
+.mtc-questions-head .mtc-dim { margin-left: auto; font-size: var(--mtc-small); }
 .mtc-question { display: grid; gap: 6px; }
 .mtc-question-text { display: flex; gap: 8px; align-items: baseline; margin: 0; font-weight: 600; color: var(--k-text); }
-.mtc-question-text .mtc-dim { margin-left: auto; font-weight: 400; font-size: calc(var(--mtc-text, 14px) - 2.5px); white-space: nowrap; }
+.mtc-question-text .mtc-dim { margin-left: auto; font-weight: 400; font-size: var(--mtc-caption); white-space: nowrap; }
 .mt-chat.mtc .mtc-questions:focus { outline: none; }
 .mt-chat.mtc .mtc-questions-head .mtc-progress-bars { margin-left: auto; }
 .mtc-qrows { display: grid; gap: 5px; }
-.mt-chat.mtc .mtc-qrow { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 9px; border: 1px solid var(--k-line); border-radius: 8px; background: transparent; color: var(--k-text); font: inherit; font-size: calc(var(--mtc-text, 14px) - 1px); text-align: left; cursor: pointer; }
+.mt-chat.mtc .mtc-qrow { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 9px; border: 1px solid var(--k-line); border-radius: 8px; background: transparent; color: var(--k-text); font: inherit; font-size: var(--mtc-small); text-align: left; cursor: pointer; }
 .mt-chat.mtc .mtc-qrow:hover:not(:disabled) { background: var(--mtc-hover); }
 .mt-chat.mtc .mtc-qrow > span { flex: 1; min-width: 0; }
-.mt-chat.mtc .mtc-qrow kbd { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; background: color-mix(in srgb, var(--k-text) 9%, transparent); color: var(--k-dim); font: inherit; font-size: 11px; }
+.mt-chat.mtc .mtc-qrow kbd { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; background: color-mix(in srgb, var(--k-text) 9%, transparent); color: var(--k-dim); font: inherit; font-size: var(--mtc-caption); }
 .mt-chat.mtc .mtc-qrow.on { border-color: #7f77dd; background: color-mix(in srgb, #7f77dd 16%, transparent); }
 .mt-chat.mtc .mtc-qrow.place:not(.on) { border-style: dashed; }
 .mt-chat.mtc .mtc-qrow.point { border-style: dashed; border-color: color-mix(in srgb, #ef9f27 60%, var(--k-line)); color: #ef9f27; }
 .mt-chat.mtc .mtc-qrow.point.on, .mt-chat.mtc .mtc-qrow.point.armed { border-style: solid; border-color: #ef9f27; background: color-mix(in srgb, #ef9f27 14%, transparent); }
 .mt-chat.mtc .mtc-qrow.point.armed { animation: mtc-armed 1.4s ease-in-out infinite; }
-.mt-chat.mtc .mtc-qline { display: flex; align-items: baseline; gap: 7px; width: 100%; padding: 5px 8px; border: 0; border-radius: 7px; background: color-mix(in srgb, var(--k-text) 5%, transparent); color: var(--k-text); font: inherit; font-size: calc(var(--mtc-text, 14px) - 1.5px); text-align: left; cursor: pointer; }
+.mt-chat.mtc .mtc-qline { display: flex; align-items: baseline; gap: 7px; width: 100%; padding: 5px 8px; border: 0; border-radius: 7px; background: color-mix(in srgb, var(--k-text) 5%, transparent); color: var(--k-text); font: inherit; font-size: var(--mtc-small); text-align: left; cursor: pointer; }
 .mt-chat.mtc .mtc-qline:hover:not(:disabled) { background: var(--mtc-hover); }
 .mt-chat.mtc .mtc-qline:disabled { cursor: default; }
 .mt-chat.mtc .mtc-qline svg { flex: none; align-self: center; }
@@ -764,13 +790,13 @@ div.mtc-row:hover .mtc-row-tools .mtc-tool, div.mtc-row .mtc-row-tools:focus-wit
 .mt-chat.mtc .mtc-qline.later { background: none; color: var(--k-dim); opacity: .7; }
 .mtc-qline-text { flex: 1 1 40%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--k-dim); }
 .mtc-qline-answer { flex: 1 1 60%; min-width: 0; overflow-wrap: anywhere; }
-.mtc-qkeys { margin: -4px 0 0; font-size: calc(var(--mtc-text, 14px) - 3px); }
+.mtc-qkeys { margin: -4px 0 0; font-size: var(--mtc-caption); }
 .mt-chat.mtc .mtc-questions .mtc-proposal-actions { align-items: center; justify-content: space-between; }
-.mt-chat.mtc .mtc-questions .mtc-proposal-actions > .mtc-dim { font-size: calc(var(--mtc-text, 14px) - 2px); }
-.mt-chat.mtc .mtc-questions button.mtc-link:not(.button) { flex: 1; min-width: 0; text-align: left; text-decoration: none; font-size: calc(var(--mtc-text, 14px) - 2px); }
+.mt-chat.mtc .mtc-questions .mtc-proposal-actions > .mtc-dim { font-size: var(--mtc-small); }
+.mt-chat.mtc .mtc-questions button.mtc-link:not(.button) { flex: 1; min-width: 0; text-align: left; text-decoration: none; font-size: var(--mtc-small); }
 .mt-chat.mtc .mtc-questions button.mtc-link:not(.button):hover { text-decoration: underline; }
 .mtc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.mt-chat.mtc .mtc-qchip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border: 1px solid var(--k-line); border-radius: 999px; background: transparent; color: var(--k-text); font: inherit; font-size: calc(var(--mtc-text, 14px) - 1.5px); cursor: pointer; }
+.mt-chat.mtc .mtc-qchip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border: 1px solid var(--k-line); border-radius: 999px; background: transparent; color: var(--k-text); font: inherit; font-size: var(--mtc-small); cursor: pointer; }
 .mt-chat.mtc .mtc-qchip:hover:not(:disabled) { background: var(--mtc-hover); }
 .mt-chat.mtc .mtc-qchip.on { border-color: #7f77dd; background: color-mix(in srgb, #7f77dd 16%, transparent); }
 .mt-chat.mtc .mtc-qchip.place { border-style: dashed; }
@@ -779,12 +805,78 @@ div.mtc-row:hover .mtc-row-tools .mtc-tool, div.mtc-row .mtc-row-tools:focus-wit
 .mt-chat.mtc .mtc-qchip.point.on, .mt-chat.mtc .mtc-qchip.point.armed { border-color: #ef9f27; background: color-mix(in srgb, #ef9f27 16%, transparent); }
 .mt-chat.mtc .mtc-qchip.point.armed { animation: mtc-armed 1.4s ease-in-out infinite; }
 @keyframes mtc-armed { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, #ef9f27 45%, transparent); } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, #ef9f27 15%, transparent); } }
-.mtc-rec { padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, #7f77dd 22%, transparent); color: var(--k-text); font-size: 10.5px; }
+.mtc-rec { padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, #7f77dd 22%, transparent); color: var(--k-text); font-size: var(--mtc-caption); }
 .mtc-pins { display: flex; flex-wrap: wrap; gap: 5px; }
-.mt-chat.mtc .mtc-pin { display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px 2px 9px; border-radius: 999px; background: color-mix(in srgb, #ef9f27 18%, transparent); color: var(--k-text); font-size: calc(var(--mtc-text, 14px) - 2.5px); }
+.mt-chat.mtc .mtc-pin { display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px 2px 9px; border-radius: 999px; background: color-mix(in srgb, #ef9f27 18%, transparent); color: var(--k-text); font-size: var(--mtc-caption); }
 .mt-chat.mtc .mtc-pin button { display: inline-flex; padding: 2px; border: 0; background: none; color: inherit; cursor: pointer; border-radius: 50%; }
-.mt-chat.mtc .mtc-qother { height: 28px; padding: 0 8px; border: 1px solid var(--k-line); border-radius: 7px; background: transparent; color: var(--k-text); font: inherit; font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mt-chat.mtc .mtc-qother { height: 28px; padding: 0 8px; border: 1px solid var(--k-line); border-radius: 7px; background: transparent; color: var(--k-text); font: inherit; font-size: var(--mtc-small); }
 /* History: how long a conversation is and when it was last used, under its name */
-.mtc-row-main > span > .mtc-row-sub { display: block; margin-top: 1px; color: var(--k-dim); font-size: calc(var(--mtc-text, 14px) - 3px); font-weight: 400; }
+.mtc-row-main > span > .mtc-row-sub { display: block; margin-top: 1px; color: var(--k-dim); font-size: var(--mtc-caption); font-weight: 400; }
 /* a project left out of the assistant: the way in, under the note that says so */
 .mtc-notice .mtc-turn-on { display: block; margin-top: 6px; }
+/* the quiet line where a long thread was cut for the model (chat/threadCut.js) */
+.mtc-cut { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; font-size: var(--mtc-small); }
+.mtc-cut::before, .mtc-cut::after { content: ''; flex: 1; border-top: 1px solid var(--k-line, rgba(127, 127, 127, 0.25)); }
+/* Save as command on a turn (chat/SaveCommandForm.jsx): a small form over the panel */
+.mtc-save-cmd-back { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0, 0, 0, .18); }
+.mtc-save-cmd { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; padding: 12px 14px; display: grid; gap: 8px; font-size: var(--mtc-small); }
+.mtc-save-cmd header, .mtc-save-cmd footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mtc-save-cmd footer { justify-content: flex-end; }
+.mtc-save-cmd label { display: grid; gap: 3px; }
+.mtc-save-cmd input:where(:not([type="checkbox"], [type="radio"])), .mtc-save-cmd textarea, .mtc-save-cmd select { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; }
+.mtc-save-cmd textarea { resize: vertical; font-family: var(--k-mono, monospace); }
+.mtc-save-cmd-found { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mtc-save-cmd-found .mtc-chip { cursor: pointer; }
+.mtc-save-cmd-args { width: 100%; border-collapse: collapse; }
+.mtc-save-cmd-args th { text-align: left; font-weight: 500; opacity: .7; }
+.mtc-save-cmd-args td { padding: 2px 4px 2px 0; }
+.mtc-save-cmd-problem { margin: 0; color: var(--k-danger, #c0392b); }
+
+/* Coloured answers (assistant.chatColour, on unless "Plain"; user 2026-12-11, after OpenCode): headings and list numbers in orange, each
+   point's bold label in orange, tool, file and module names (inline code) in green, so a person and an agent reading along can follow. */
+.mt-chat, .mtc-side { --mtc-head: light-dark(#c2560c, #f0883e); --mtc-name: light-dark(#1a7f37, #56d364); }
+:root:not(.pref-chat-plain) .chat-md :is(h1, h2, h3, h4) { color: var(--mtc-head); }
+:root:not(.pref-chat-plain) .chat-md ol > li::marker { color: var(--mtc-head); font-weight: 700; }
+:root:not(.pref-chat-plain) .chat-md ul > li::marker { color: var(--mtc-head); }
+:root:not(.pref-chat-plain) .chat-md li > strong:first-child, :root:not(.pref-chat-plain) .chat-md li > p:first-child > strong:first-child,
+:root:not(.pref-chat-plain) .chat-md p > strong:first-child:not(:only-child) { color: var(--mtc-head); }
+:root:not(.pref-chat-plain) .chat-md :not(pre) > code { color: var(--mtc-name); background: color-mix(in srgb, var(--mtc-name) 10%, transparent); }
+:root:not(.pref-chat-plain) .chat-live-todos code { color: var(--mtc-name); }
+.mtc-answer-foot { margin: 6px 0 0; font-size: var(--mtc-caption); color: var(--k-dim); }
+.mtc-answer-foot b { color: var(--mtc-head); font-weight: 600; }
+:root.pref-chat-plain .mtc-answer-foot b { color: inherit; }
+.mtc-work.live > .mtc-plan-list { margin: 0 0 0 4px; font-size: var(--mtc-small); line-height: var(--mtc-leading-rows); }
+/* the live build card folds to its header line (LiveBuildCard.jsx) */
+.chat-live-build .chat-live-fold svg { transition: transform .15s ease; }
+.chat-live-build.is-folded .chat-live-fold svg { transform: rotate(-90deg); }
+
+/* Chat look review E (2026-12-11, the user: "like Claude Desktop"): what a person reads in a card is the answer's size; only labels, times
+   and paths are smaller. Headings inside an answer are small and bold. Prose at one line height, rows at another; cards at one radius. */
+.mt-chat.mtc .mtc-plan-questions, .mt-chat.mtc .mtc-plan-steps, .mt-chat.mtc .mtc-step-label, .mt-chat.mtc .mtc-steps,
+.mt-chat.mtc .mtc-questions .mtc-question-text, .mt-chat.mtc .mtc-card-facts, .mt-chat.mtc .mtc-web-sizes label { font-size: var(--mtc-body); }
+.mt-chat.mtc .chat-md, .mtc-side .chat-md { line-height: var(--mtc-leading); }
+/* the compact panel reads its answers a step smaller (chatCards.css): the cards follow the answer, not the full size */
+.mt-chat.mtc.compact { --mtc-body: var(--mtc-small); }
+.mt-chat.mtc .chat-md :is(h1, h2, h3, h4) { margin: 16px 0 6px; font-size: 1em; font-weight: 600; line-height: var(--mtc-leading-rows); letter-spacing: 0; text-transform: none; color: var(--k-text); }
+.mt-chat.mtc .chat-md :is(h1, h2, h3, h4):first-child { margin-top: 0; }
+.mt-chat.mtc .chat-md code, .mt-chat.mtc .mtc-card code { font-family: var(--mtc-mono); font-size: .92em; }
+.mt-chat.mtc .chat-md td, .mt-chat.mtc .mtc-card-facts b { font-variant-numeric: tabular-nums; }
+.mt-chat.mtc .mtc-card, .mt-chat.mtc .mtc-questions, .mt-chat.mtc .mtc-todo, .mt-chat.mtc .mtc-web { border-radius: var(--mtc-radius); }
+.mt-chat.mtc :is(.mtc-plan-list, .mtc-tool-rows) { line-height: var(--mtc-leading-rows); }
+
+/* every card takes the answer's size: the answer block had none, so a card's untyped text (a title, a label) fell back to the browser's
+   16 px and stood out larger than the answer (the user, 2026-12-11: "font sizing is mismatching and inorderly", the web card) */
+.mt-chat.mtc .chat-answer { font-size: var(--mtc-body); }
+.mt-chat.mtc .mtc-web { font-size: var(--mtc-body); line-height: var(--mtc-leading-rows); }
+.mt-chat.mtc .mtc-web-head strong { font-size: inherit; font-weight: 600; }
+.mt-chat.mtc .mtc-web-sizes label { font-size: inherit; font-weight: 400; }
+.mt-chat.mtc .mtc-web-sizes label strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.mt-chat.mtc .mtc-web-sizes input[type="checkbox"] { width: 13px; height: 13px; margin: 0; }
+.mt-chat.mtc .mtc-web :is(.chat-hint, legend, .mtc-web-open, small) { font-size: var(--mtc-small); }
+.mt-chat.mtc .mtc-web .chat-hint { margin: 0; color: var(--k-dim); }
+/* answers sent from a question card, shown as a list (ChatPanel.jsx QuestionText) */
+.mt-chat.mtc .mtc-answers { display: grid; gap: 4px; }
+.mt-chat.mtc .mtc-answers p { margin: 0; }
+.mt-chat.mtc .mtc-answers-head { font-size: var(--mtc-small); color: var(--k-dim); }
+.mt-chat.mtc .mtc-answers ul { margin: 0; padding-left: 16px; display: grid; gap: 2px; }
+.mt-chat.mtc .mtc-answers strong { font-weight: 600; }

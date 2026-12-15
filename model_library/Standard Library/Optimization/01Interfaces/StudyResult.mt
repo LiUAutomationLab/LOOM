@@ -1,6 +1,6 @@
 MT StudyResult {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries every design run of a study, with its inputs, outputs and status.";
     concepts {
       Interfaces.OptimizationInterface;

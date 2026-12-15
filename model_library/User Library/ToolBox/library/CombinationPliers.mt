@@ -1,18 +1,18 @@
 MT CombinationPliers {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "180 mm combination pliers, closed, lying along X with the pivot at the origin and the jaws towards +X: two identical halves that cross at a lap joint, a rivet through the pivot, and a dipped grip on each handle. One half is a serrated jaw (sketch), a pivot disc and a bowed handle (Sweep along a rounded path), halved in thickness around the pivot; the other is the same half turned over. Five bodies. The lowest points (rivet head and grips) are 1 mm below z = 0."; }
-  methodSignature {
-    value String gripMaterial source configuration.gripMaterial;
-    output Solid halfA source algorithm.halfATagged.solid;
-    output Solid halfB source algorithm.halfB.solid;
-    output Solid rivet source algorithm.rivetTagged.solid;
-    output Solid gripA source algorithm.gripATagged.solid;
-    output Solid gripB source algorithm.gripB.solid;
+  about { summary "180 mm combination pliers, closed, lying along X with the pivot at the origin and the jaws towards +X: two identical halves that cross at a lap joint, a rivet through the pivot, and a dipped grip on each handle. One half is a serrated jaw (sketch), a pivot disc and a bowed handle (Sweep along a rounded path), halved in thickness around the pivot; the other is the same half turned over. Five bodies. The lowest points (rivet head and grips) are 1 mm below z = 0."; }
+  outputs {
+    value String gripMaterial source parameters.gripMaterial;
+    output Solid halfA source steps.halfATagged.solid;
+    output Solid halfB source steps.halfB.solid;
+    output Solid rivet source steps.rivetTagged.solid;
+    output Solid gripA source steps.gripATagged.solid;
+    output Solid gripB source steps.gripB.solid;
   }
-  configuration {
+  parameters {
     parameter String gripMaterial default "TPU 95A #1d4f9c";
   }
-  algorithm {
+  steps {
     module Geometry.Planes.StandardPlane ground;
     ground.orientation = "XY";
     module Geometry.Planes.StandardPlane front;

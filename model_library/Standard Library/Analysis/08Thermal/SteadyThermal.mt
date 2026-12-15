@@ -1,13 +1,13 @@
 MT SteadyThermal {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Predicts the temperature field of a design at steady state.";
     concepts {
       Analysis.Thermal;
     }
   }
 
-  configuration {
+  parameters {
     parameter Real ambientTemperature default 20;
   }
 

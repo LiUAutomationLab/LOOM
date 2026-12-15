@@ -4,6 +4,7 @@ knowledge Geometry.Weldments.FrameMember {
   input corner "joint where two members end at one point: miter, butt, butt2 or none";
   input curves "extra members along open curves, numbered after the lines; the section follows without twisting";
   input gap "space left between joined members for the weld";
+  input fitTo "bodies of other features the members fit between; each end stops where it meets one";
   input kerf "saw kerf for the cut plan";
   input material "material of the part, kept for the cut list";
   input mirror "flips the section side for side (horizontal) or up for down (vertical)";
@@ -13,6 +14,7 @@ knowledge Geometry.Weldments.FrameMember {
   input tee "joint where a member ends on the side of another: square or cope";
   input flange "flange thickness of channel, I and T sections; 0 means the same as wall";
   input height "section height side, pointing up (world Z; X for a vertical member)";
+  input radii "draws the corner radii of the standard section, for the right mass; off draws sharp corners";
   input profile "section type: SHS, RHS, CHS, angle, channel, I, T or flat";
   input size "standard section name that sets the whole section; empty uses profile, width, height, wall";
   input wall "web or tube wall thickness; 0 makes SHS, RHS and CHS solid";

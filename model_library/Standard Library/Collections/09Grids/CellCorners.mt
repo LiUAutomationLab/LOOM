@@ -1,16 +1,16 @@
 MT CellCorners<T> {
   descriptor { usage Template; }
-  naturalLanguage { summary "Ordered corners and integer addresses of every cell in a rectangular point/item grid. No wrapping or duplicated boundary cells."; useWhen "Use it to extract the four corner items and their integer addresses from a rectangular grid."; }
-  methodSignature {
-    value List<List<T>> grid source configuration.grid;
-    output List<T> corner00 source algorithm.corner00;
-    output List<T> corner10 source algorithm.corner10;
-    output List<T> corner01 source algorithm.corner01;
-    output List<T> corner11 source algorithm.corner11;
-    output List<List<Integer>> addresses source algorithm.addresses;
+  about { summary "Ordered corners and integer addresses of every cell in a rectangular point/item grid. No wrapping or duplicated boundary cells."; useWhen "Use it to extract the four corner items and their integer addresses from a rectangular grid."; }
+  outputs {
+    value List<List<T>> grid source parameters.grid;
+    output List<T> corner00 source steps.corner00;
+    output List<T> corner10 source steps.corner10;
+    output List<T> corner01 source steps.corner01;
+    output List<T> corner11 source steps.corner11;
+    output List<List<Integer>> addresses source steps.addresses;
   }
-  configuration { parameter List<List<T>> grid required; }
-  algorithm {
+  parameters { parameter List<List<T>> grid required; }
+  steps {
     check count(inputs.grid) >= 2;
     let Integer columns = count(inputs.grid[0]);
     check columns >= 2;

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { helperTucked, launcherStyle } from './helperTuck.js';
+import { HELPER_BOX, HELPER_SIZE, besideDialog, helperTucked, launcherStyle } from './helperTuck.js';
 import { BookOpen, Bug, ChevronDown, ChevronUp, ChevronsDown, ChevronsUp, Download, Lightbulb, MessageSquarePlus, Send, Share2, ThumbsDown, ThumbsUp, Users, Volume2, VolumeX, X } from 'lucide-react';
+import InfoTip from '../InfoTip.jsx';
 import { api } from '../model.js';
 import { runAction } from '../actions.js';
 import { getSetting, subscribe as subscribeSettings, updateSetting } from '../settings.js';
@@ -9,8 +10,8 @@ import { PERSONAS, PERSONA_IDS, kokoroVoiceFor, personaOf } from './personas.js'
 import { byline, handoffLine, planHandoff } from './handoff.js';
 import { current as guideStep, onEvent as guideEvent, startGuide, toggle as guideToggle } from './guide.js';
 import ChatMarkdown from '../chat/ChatMarkdown.jsx';
-import { lastError, onFriction, recentErrors, recentTrail, startRecorder, subscribe } from './recorder.js';
-import { captureViewSnapshot } from './snapshot.js';
+import { lastError, onFriction, startRecorder, subscribe } from './recorder.js';
+import ReportForm, { context } from './ReportForm.jsx';
 import { greeting, speak, stopSpeaking } from './voice.js';
 import './helpbot.css';
 
@@ -23,68 +24,15 @@ export function downloadJson(name, value) {
   window.setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-let appCommit = '';   // which build of LOOM a report came from
-api('/api/about').then(info => { appCommit = [info.branch, info.commit].filter(Boolean).join('@'); }).catch(() => {});
-
-function context() {
-  // file: the tab in front (with two open, the first one's, a hidden tab, was reported)
-  return { commit: appCommit, workspace: document.querySelector('.ribbon[data-space]')?.dataset.space || '', view: document.querySelector('[aria-pressed="true"].view-tab, .view-tabs [aria-selected="true"]')?.textContent?.trim() || '',
-    file: ([...document.querySelectorAll('[data-source-path]')].find(el => el.getClientRects().length > 0) || document.querySelector('[data-source-path]'))?.dataset.sourcePath || '', browser: navigator.userAgent.replace(/\s+\S+\/[\d.]+\s*$/, '').slice(0, 120), screen: `${window.innerWidth}x${window.innerHeight}` };
-}
-
-/** A title that needs no typing: the error if there is one, else where you are right now. Always short, never guessed from what you typed. */
-function autoTitle(kind, error) {
-  const firstLine = (error || lastError() || '').split('\n')[0].trim();
-  if (firstLine) return firstLine.slice(0, 120);
-  const here = context();
-  return (kind === 'idea' ? 'An idea from ' : 'A problem in ') + (here.workspace || 'LOOM') + (here.view ? ` / ${here.view}` : '');
-}
-
-function ReportForm({ kind: initialKind, error, onDone, onCancel, getSource }) {
-  const [kind, setKind] = useState(initialKind), [title, setTitle] = useState(''), [description, setDescription] = useState('');
-  const [expected, setExpected] = useState(''), [withTrail, setWithTrail] = useState(true), [withSource, setWithSource] = useState(true);
-  const [shot, setShot] = useState(''), [withShot, setWithShot] = useState(true), [problem, setProblem] = useState(''), [busy, setBusy] = useState(false);
-  const trail = recentTrail(), errors = recentErrors();
-  useEffect(() => { if (kind === 'bug') captureViewSnapshot().then(setShot); }, []);   // taken once, right away: whatever the 3D view showed when you clicked Report
-  const save = async event => {
-    event.preventDefault();
-    setBusy(true);
-    try {
-      const source = withSource ? getSource() : '';
-      const report = await api('/api/feedback/create', { method: 'POST', body: JSON.stringify({ kind, title: title.trim() || autoTitle(kind, error), description, expected,
-        errors: kind === 'bug' ? errors.slice(0, 5) : [], trail: withTrail ? trail : [], context: context(), include_source: Boolean(source), source,
-        screenshot: withShot ? shot : '' }) });
-      onDone(report);
-      window.dispatchEvent(new CustomEvent('mt-feedback-changed'));
-    } catch (failure) { setProblem(failure.message); } finally { setBusy(false); }
-  };
-  return <form className="hb-form" onSubmit={save}>
-    <div className="hb-kinds" role="radiogroup" aria-label="Kind of report">
-      {[['bug', Bug, 'Problem'], ['idea', Lightbulb, 'Idea']].map(([value, Icon, label]) => <button key={value} type="button" role="radio" aria-checked={kind === value} className={kind === value ? 'on' : ''} onClick={() => setKind(value)}><Icon size={14} /> {label}</button>)}
-    </div>
-    <label>Title (optional — left blank, it's named for you)<input value={title} onChange={event => setTitle(event.target.value)} placeholder={autoTitle(kind, error)} /></label>
-    {problem && <p className="hb-problem" role="alert">{problem}</p>}
-    <label>{kind === 'bug' ? 'What happened (optional)' : 'What would help, and why'}<textarea rows={2} value={description} onChange={event => setDescription(event.target.value)} placeholder={kind === 'bug' ? "Only if you can say more than what's attached below" : ''} /></label>
-    {kind === 'bug' && <label>What you expected (optional)<textarea rows={1} value={expected} onChange={event => setExpected(event.target.value)} /></label>}
-    {kind === 'bug' && trail.length > 0 && <details className="hb-attach"><summary><input type="checkbox" checked={withTrail} onChange={event => setWithTrail(event.target.checked)} onClick={event => event.stopPropagation()} aria-label="Include the recent steps" /> Include the last {trail.length} steps{errors.length ? ` and ${Math.min(errors.length, 5)} error${errors.length === 1 ? '' : 's'}` : ''}</summary>
-      <ol>{trail.slice(-12).map((row, index) => <li key={index}><code>{row.t}</code> {row.kind}: {row.what}</li>)}</ol></details>}
-    {kind === 'bug' && <label className="hb-check"><input type="checkbox" checked={withSource} onChange={event => setWithSource(event.target.checked)} /> Attach the open model's MT text</label>}
-    {kind === 'bug' && shot && <label className="hb-check hb-shot-check"><input type="checkbox" checked={withShot} onChange={event => setWithShot(event.target.checked)} /> Include a picture of the 3D view, as it looked just now <img className="hb-shot-preview" src={shot} alt="" /></label>}
-    <p className="hb-fine">Saved on this computer, with names and paths removed. Nothing you did not check above is attached. Shared only if set up in Agentic, Feedback.</p>
-    <div className="hb-row"><button type="button" className="button" onClick={onCancel}>Cancel</button><button type="submit" className="button primary" disabled={busy}><Send size={14} /> Save report</button></div>
-  </form>;
-}
-
 /** The right-hand dock (the Inspect panel), if there is one on screen: its left edge is the divider Oscar sits at the foot of. */
 const findDock = () => [...document.querySelectorAll('aside, .inspector, .three-parameters, .dock-chat-surface')].map(el => el.getBoundingClientRect())
   .filter(r => r.width > 120 && r.height > 120 && r.left > window.innerWidth * 0.45).sort((a, b) => a.left - b.left)[0];
 
 /** At its own place the helper steps up out of the way of a dialog's buttons it would cover (it sat on the insert dialog's OK at the foot
  * of the Inspect divider, so OK could not be clicked). A place the user dragged it to is left as it is. */
-const HELPER_BOX = { width: 60, height: 72 };
 // A docked dialog (the plane picker, a feature's dialog) stands against the Inspect divider, where the helper sits: the helper steps above
 // the whole dialog (beside it when there is no room above), not only off its buttons (it covered the plane picker's 'Start with editable face outline', sketch pass 6).
-// Full-window dialogs are left alone: there is no outside to step to.
+// Beside a large dialog he has one fixed place (besideDialog, helperTuck.js).
 const onViewControls = place => {     // the view cube and its home button, the view bar: the helper is not put over them
   const left = window.innerWidth - place.right - HELPER_BOX.width, top = window.innerHeight - place.bottom - HELPER_BOX.height;
   return [...document.querySelectorAll('.three-gizmo, .three-toolbar, .view-bar')].map(el => el.getBoundingClientRect())
@@ -93,6 +41,7 @@ const onViewControls = place => {     // the view cube and its home button, the 
 // Never the helper's own window (it is a role="dialog" too): with it counted, the open window "covered" the helper, who stepped up above it, the window
 // followed him up, he was clear and dropped back, and so on twice a second: the helper jumped up and down whenever he was clicked open.
 const NOT_MINE = ':not(.hb-panel):not(.hb-panel *)';
+const largeDialog = () => besideDialog([...document.querySelectorAll(`[role="dialog"]${NOT_MINE}`)].map(el => el.getBoundingClientRect()), { width: window.innerWidth });
 const clearOfPanels = place => {
   const panels = [...document.querySelectorAll(`.module-form, [role="dialog"]${NOT_MINE}, .feature-slot, .sk-prompt`)]     // .sk-prompt: a sketch value or options box (its Cancel, pass 7)
     .map(el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0 && r.width < window.innerWidth * 0.5);
@@ -147,7 +96,7 @@ function AnswerModes() {
     } catch (failure) { setNote(failure.message); }
   };
   return <div className="hb-modes" role="group" aria-label="Quick settings">
-    <label>Answers</label>
+    <label>Answers <InfoTip about="the answers">{mode === 'app' ? 'The app looks the answer up; the model only picks among what it found.' : mode === 'assistant' ? 'The app checks the question first (errors, spelling, changes for Chat, made-up names), then the model reads the app’s pages and answers from them; it can ask what you mean or send you to Chat.' : mode === 'graph' ? 'The model finds its way through the app’s pages (buttons, classes, tutorials, FAQ) and answers from what it read. Needs a model that uses tools.' : 'Not checked against the app: for comparing. Switching the model unloads the last one.'}</InfoTip></label>
     <select value={mode} aria-label="How the helper answers" onChange={event => { updateSetting('assistant.helperAnswers', event.target.value); setMode(event.target.value); }}>
       <option value="app">From the app</option><option value="assistant">Assistant (app checks + graph)</option><option value="graph">Model + knowledge graph</option><option value="manual">Model + whole manual</option><option value="bare">Model alone</option></select>
     <label>Model</label>
@@ -156,7 +105,6 @@ function AnswerModes() {
       {model && !(models || []).some(row => row.name === model) && <option value={model}>{model}</option>}
       {(models || []).map(row => <option key={row.name} value={row.name}>{row.name} · {row.gb} GB{row.loaded ? ' · loaded' : ''}</option>)}</select>
     {note && <small className="hb-fine">{note}</small>}
-    <small className="hb-fine">{mode === 'app' ? 'The app looks the answer up; the model only picks among what it found.' : mode === 'assistant' ? 'The app checks the question first (errors, spelling, changes for Chat, made-up names), then the model reads the app’s pages and answers from them; it can ask what you mean or send you to Chat.' : mode === 'graph' ? 'The model finds its way through the app’s pages (buttons, classes, tutorials, FAQ) and answers from what it read. Needs a model that uses tools.' : 'Not checked against the app: for comparing. Switching the model unloads the last one.'}</small>
   </div>;
 }
 
@@ -211,8 +159,9 @@ export default function HelpBot({ getSource }) {
   };
   const follow = () => {   // keep the helper at the foot of the divider, on the workspace side of it (not straddling the line), wherever it is dragged to
     if (!anchored.current || drag.current?.moved) return;
+    const beside = largeDialog();
     const dock = findDock(), place = dock ? { right: Math.round(window.innerWidth - dock.left + 2), bottom: Math.round(window.innerHeight - dock.bottom - 2) } : { right: 18, bottom: 30 };
-    const next = clampPos(clearOfButtons(clearOfPanels(place))), now = posRef.current;
+    const next = clampPos(beside ? { right: beside.right, bottom: beside.bottom } : clearOfButtons(clearOfPanels(place))), now = posRef.current;
     if (next.right !== now.right || next.bottom !== now.bottom) moveTo(next);
   };
   useEffect(() => {
@@ -225,7 +174,7 @@ export default function HelpBot({ getSource }) {
   const [inert, setInert] = useState(false), [tucked, setTucked] = useState(false);
   useEffect(() => {
     const picking = { on: false };
-    const look = () => { setInert(picking.on || Boolean(document.querySelector('.sketch-editor, .picking-face'))); setTucked(helperTucked(document)); };   // SK-089: out of the way of a sketch or a feature panel
+    const look = () => { setInert(picking.on || Boolean(document.querySelector('.sketch-editor, .picking-face'))); setTucked(helperTucked(document) || Boolean(anchored.current && largeDialog()?.hidden)); };   // SK-089: out of the way of a sketch or a feature panel
     const onPick = event => { picking.on = event.detail?.active === true; look(); };
     window.addEventListener('mt-pick-points', onPick);
     const timer = window.setInterval(() => { if (!document.hidden) look(); }, 400);
@@ -288,7 +237,7 @@ export default function HelpBot({ getSource }) {
   const notedVoice = useRef(new Set());
   useEffect(() => { if (!open) stopSpeaking(); }, [open]);   // closing the panel stops the voice
   useEffect(() => stopSpeaking, []);
-  const voiceOptions = as => ({ engine: getSetting('assistant.voiceEngine'), url: getSetting('assistant.voiceUrl'), model: getSetting('assistant.voiceModel'), voice: getSetting('assistant.voiceName'), kokoroVoice: kokoroVoiceFor(as, getSetting('assistant.voiceKokoro')), persona: as });
+  const voiceOptions = as => ({ engine: getSetting('assistant.voiceEngine'), url: getSetting('assistant.voiceUrl'), model: getSetting('assistant.voiceModel'), voice: getSetting('assistant.voiceName'), kokoroVoice: kokoroVoiceFor(as, getSetting('assistant.voiceKokoro'), getSetting(`assistant.voiceOf.${as.id}`)), persona: as });
   const speakLine = (text, as) => new Promise(resolve => {   // a helper says a line and we wait until it is finished (a short pause with the voice off)
     if (!getSetting('assistant.voice')) { window.setTimeout(resolve, 1500); return; }
     const limit = window.setTimeout(resolve, 9000);
@@ -492,7 +441,7 @@ export default function HelpBot({ getSource }) {
       {quick && <AnswerModes />}
       {picking && <div className="hb-people" role="radiogroup" aria-label="Who helps">
         {PERSONA_IDS.map(id => <button key={id} type="button" role="radio" aria-checked={id === who.id} className={id === who.id ? 'on' : ''} title={PERSONAS[id].blurb} onClick={() => choose(id)}>
-          <Mascot persona={id} mood="idle" size={38} follow={false} animate={false} /><span>{PERSONAS[id].name}</span></button>)}
+          <Mascot persona={id} mood="idle" size={32} follow={false} animate={false} /><span>{PERSONAS[id].name}</span></button>)}
       </div>}
       <div className="hb-list" ref={listRef}>
         {!items.length && !form && <p className="hb-hello">Ask me about LOOM or .mt. For your model, use the Chat panel.</p>}
@@ -527,7 +476,7 @@ export default function HelpBot({ getSource }) {
           </div>}
         </article>)}
         {voiceNote && <p className="hb-fine hb-voice-note" role="status">{voiceNote} <button type="button" className="hb-link" onClick={() => setVoiceNote('')}>Dismiss</button></p>}
-        {form && (form.done ? <div className="hb-item hb-done"><p><b>Saved.</b> {form.done.share_problem ? `Not shared: ${form.done.share_problem}` : form.done.shared?.length ? 'And shared to the destination set up in Agentic, Feedback.' : 'It is on this computer. Share it from Agentic, Feedback, or download it.'}</p>
+        {form && (form.done ? <div className="hb-item hb-done"><p><b>Saved.</b> {form.done.share_problem ? `Not shared: ${form.done.share_problem}` : form.done.shared?.length ? 'And shared to the destination set up in Learn › Feedback.' : 'It is on this computer. Share it from Learn › Feedback, or download it.'}</p>
           <div className="hb-row"><button type="button" className="button" onClick={async () => downloadJson(`mt-feedback-${form.done.id}.json`, await api(`/api/feedback/bundle?ids=${form.done.id}`))}><Download size={14} /> Download</button>
             <button type="button" className="button" onClick={() => { setOpen(false); setForm(null); runAction('feedback'); }}><Share2 size={14} /> Open Feedback</button>
             <button type="button" className="button" onClick={() => { setForm(null); setMood('idle'); }}>Ask something else</button></div></div>
@@ -549,7 +498,7 @@ export default function HelpBot({ getSource }) {
     <button ref={launcherRef} type="button" className="hb-launcher" aria-expanded={open} aria-label={open ? `Hide ${NAME}` : `Ask ${NAME} for help`} title={`${NAME}: quick help and bug reports. Drag to move; double-click to put back.`}
       onPointerDown={dragStart} onPointerMove={dragMove} onPointerUp={dragEnd} onPointerCancel={dragEnd} onDoubleClick={resetPos}
       onClick={() => { if (suppressClick.current) return; setOpen(value => !value); if (!open && mood === 'alert') setMood('idle'); if (!open) sayIt({ kind: 'answer', answer: greeting(getSetting('assistant.voiceGreeting'), who.greeting), mood: 'happy' }); }}>
-      <Mascot persona={who.id} mood={open ? (mood === 'idle' ? 'happy' : mood) : mood} size={54} />
+      <Mascot persona={who.id} mood={open ? (mood === 'idle' ? 'happy' : mood) : mood} size={HELPER_SIZE} />
     </button>
     </div>
   </>;

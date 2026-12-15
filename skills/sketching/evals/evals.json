@@ -1,0 +1,141 @@
+{
+  "skill": "sketching",
+  "tasks": [
+    {
+      "id": "revolve-profile",
+      "prompt": "A flanged hub turned about one axis: a flange 40 mm in diameter and 10 mm thick, a hub 20 mm in diameter and 15 mm long on one side of it, and a 6 mm bore right through. Draw the revolve profile as half the section on one side of a centre line, fully defined.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          16571.9,
+          0.5
+        ],
+        "tree_issues": 0
+      },
+      "why": "pi*(20^2 - 3^2)*10 + pi*(10^2 - 3^2)*15 = 12283.6 + 4288.3 = 16571.9 mm3"
+    },
+    {
+      "id": "offset-wall",
+      "prompt": "A rectangular sleeve 80 x 60 mm outside and 40 mm tall with a constant 3 mm wall, open at both ends: one sketch of the outline and its offset wall, extruded once.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          32160.0,
+          0.5
+        ],
+        "tree_issues": 0
+      },
+      "why": "(80*60 - 74*54)*40 = 804*40 = 32160 mm3"
+    },
+    {
+      "id": "edit-slots-keep-names",
+      "start": "examples/plate_symmetric_slots.mt",
+      "prompt": "Edit the sketch: make both slots 40 mm long overall and 12 mm wide, and keep the names of the sketch, its slots and the plate as they are.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          50414.4,
+          0.5
+        ],
+        "tree_issues": 0,
+        "keeps": [
+          "outline",
+          "plate"
+        ]
+      },
+      "why": "centres 40 - 12 = 28 mm apart: 57600 - 2*(28*12 + pi*6^2)*8 = 57600 - 7185.6 = 50414.4 mm3"
+    },
+    {
+      "id": "loft-two-sections",
+      "prompt": "A transition block lofted between two sections: a 50 mm square at the bottom and a 30 mm square 60 mm above it, centred on the same axis, each section on its own plane with the same entity count and start corner.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          98000.0,
+          0.5
+        ],
+        "tree_issues": 0
+      },
+      "why": "frustum 60/3 * (2500 + 900 + sqrt(2500*900)) = 20 * 4900 = 98000 mm3"
+    },
+    {
+      "id": "layout-two-parts",
+      "prompt": "A base and a lid that must line up, both driven by one layout sketch: a 100 x 60 mm footprint with 8 mm corner radii and four 6 mm holes on an 84 x 44 mm pattern, centred on the origin. The base is 10 mm thick on the XY plane; the lid is 4 mm thick with its underside 30 mm above the XY plane.",
+      "expect": {
+        "builds": true,
+        "bodies": 2,
+        "volume_mm3": [
+          81647.5,
+          0.5
+        ],
+        "tree_issues": 0
+      },
+      "why": "area 100*60 - 4*(8^2 - pi*8^2/4) - 4*pi*3^2 = 5831.96 mm2; * (10 + 4) = 81647.5 mm3"
+    },
+    {
+      "id": "flex-survives",
+      "start": "evals/plate_typed_holes.mt",
+      "prompt": "The four 6 mm holes are typed at fixed coordinates, so they break out of the plate when its width changes. Rework the sketch so each hole centre stays 5 mm in from its long edge and 10 mm in from its short edge whatever the length and width are, keeping the sizes it has now: the sketch must survive a flex test on width and length.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          35321.4,
+          0.5
+        ],
+        "flex": [
+          "width",
+          "length"
+        ],
+        "keeps": [
+          "plate"
+        ]
+      },
+      "why": "the shape is unchanged: 100*60*6 - 4*pi*3^2*6 = 35321.4 mm3; the start fails the flex on width (54 mm: holes 4 -> 0)"
+    },
+    {
+      "id": "pitch-keeps-margins",
+      "start": "examples/tooth_pattern_linked.mt",
+      "prompt": "Change the pitch global variable to 10 mm. The strip must still leave 6 mm at each end, and the sketches and features keep their names.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [7560.0, 0.5],
+        "tree_issues": 0,
+        "keeps": ["stripSketch", "toothSketch", "strip", "teeth"]
+      },
+      "why": "strip 2*6 + 9*10 + 4 = 106 mm: 106*12*5 + 10*4*6*5 = 6360 + 1200 = 7560 mm3"
+    },
+    {
+      "id": "datum-holes",
+      "prompt": "A plate 90 x 50 x 8 mm with four 8 mm holes in one row. Use baseline dimensions from the left and bottom edges as the datum: the hole centres 15, 35, 55 and 75 mm from the left edge, 25 mm up. One sketch, every size a global variable.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [34391.5, 0.5],
+        "tree_issues": 0,
+        "flex": "all"
+      },
+      "why": "90*50*8 - 4*pi*4^2*8 = 36000 - 1608.5 = 34391.5 mm3"
+    },
+    {
+      "id": "symmetric-slotted-plate",
+      "prompt": "A 120 x 60 x 8 mm plate, symmetric about both centre lines, with two slots 10 mm wide and 30 mm long overall running across the width, their centres 70 mm apart along the length. Make the sketch fully defined, with every size a parameter.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          53143.4,
+          0.5
+        ],
+        "tree_issues": 0,
+        "flex": "all"
+      },
+      "why": "120*60*8 - 2*(20*10 + pi*5^2)*8 = 57600 - 4456.6 = 53143.4 mm3; every parameter must keep the shape at +-10 %"
+    }
+  ]
+}

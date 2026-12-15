@@ -18,9 +18,9 @@ NOT_FEATURES = re.compile(r'^Geometry\.(Points|Planes)\.')
 RESTS_ON = re.compile(r'^Geometry\.(Points|Planes|Sketches)\.')
 OUTPUT_NAME = re.compile(r'\boutput\s+[\w<>, ]+?\s+(\w+)\s*(?:source\b|;)')
 OUTPUT_STATEMENT = re.compile(r'\boutput\b[^;]*;')
-# An output that reads a variable of the algorithm, not a module's port: `output List<Solid> white source algorithm.white;` (a list the
+# An output that reads a variable of the algorithm, not a module's port: `output List<Solid> white source steps.white;` (a list the
 # pieces are appended to, as ChessSet does); a `let` that makes such a variable; a `for each` whose modules are made once per round.
-OUTPUT_VARIABLE = re.compile(r'\boutput\s+[\w<>, ]+?\s+\w+\s+source\s+algorithm\.(\w+)\s*;')
+OUTPUT_VARIABLE = re.compile(r'\boutput\s+[\w<>, ]+?\s+\w+\s+source\s+(?:steps|algorithm)\.(\w+)\s*;')
 LET = re.compile(r'\s*let\s+[\w<>, ]+?\s+(\w+)\s*=')
 LOOP = re.compile(r'\bfor\s+each\b[^{;]*\{')
 
@@ -42,7 +42,7 @@ def history_upto(root: Path, source: str, params: dict) -> dict:
     rows = _rows(source)
     section = next((row for row in sections(source) if row['name'] == 'methodSignature'), None)
     if not section:
-        raise ValueError('The model has no methodSignature to show results through')
+        raise ValueError('The model has no outputs section to show results through')
     masked = mask(source)
     found = list(OUTPUT_LINE.finditer(masked, section['open'], section['end']))
     dropped = [m for m in found if m.group(4) in later]
@@ -106,7 +106,7 @@ def history_upto(root: Path, source: str, params: dict) -> dict:
         while label in taken:
             label, count = f'{module}{count}', count + 1
         taken.add(label)
-        lines.append(f"output {port['type']} {label} source algorithm.{module}.{port['name']};")
+        lines.append(f"output {port['type']} {label} source steps.{module}.{port['name']};")
         shown.append(module)
     if not exposed and not lines and not variables:
         raise ValueError(f"Nothing to show in 3D yet at '{name}'")
@@ -117,7 +117,9 @@ def history_upto(root: Path, source: str, params: dict) -> dict:
             last = statements[-1]
             indent = source[source.rfind('\n', 0, last.start()) + 1:last.start()]
             indent = indent if not indent.strip() else '    '      # an output that shares its line with other text
-            edits.append((last.end(), last.end(), ''.join('\n' + indent + line for line in lines)))
+            from mtstudio.studio.studio_commands import past_comment
+            at = past_comment(source, last.end())
+            edits.append((at, at, ''.join('\n' + indent + line for line in lines)))
         else:                                          # every output read a later module: the new ones go just before the signature closes
             close = section['end'] - 1
             edits.append((close, close, ''.join('\n    ' + line for line in lines) + '\n  '))

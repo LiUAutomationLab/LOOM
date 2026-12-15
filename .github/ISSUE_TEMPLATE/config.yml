@@ -1,0 +1,3 @@
+blank_issues_enabled: true
+contact_links:
+  - {name: A security problem, url: "https://github.com/LiUAutomationLab/LOOM/security", about: Report it privately.}

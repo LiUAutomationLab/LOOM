@@ -168,7 +168,7 @@ class _TooMany(ValueError):
 COARSEN_STEPS = 6      # each step doubles the deflection and widens the angle
 
 
-def solid_mesh(shape, *, deflection=0.015, angular=0.15, surface_check=True):
+def solid_mesh(shape, *, deflection=0.015, angular=0.15, interior=None, surface_check=True):
     """The preview mesh of a solid. A body too detailed for the preview limit (a sculpted figure, a fine lattice) is meshed again coarser,
     the deflection doubled each time, instead of failing; `preview_coarsened` then says by how much. The exact solid is not changed: only its
     picture is lighter (APP_GAPS_FROM_BIKE_WORK_2026-11-29.md, "What the app needs", 15)."""
@@ -176,7 +176,7 @@ def solid_mesh(shape, *, deflection=0.015, angular=0.15, surface_check=True):
     factor = 1
     for step in range(COARSEN_STEPS + 1):
         try:
-            result = _solid_mesh_once(shape, deflection=deflection * factor, angular=min(angular * (1 + step * 0.5), 1.0), surface_check=surface_check)
+            result = _solid_mesh_once(shape, deflection=deflection * factor, angular=min(angular * (1 + step * 0.5), 1.0), interior=interior and min(interior * (1 + step * 0.5), 1.5), surface_check=surface_check)
         except _TooMany:
             if step == COARSEN_STEPS:
                 raise ValueError('Native tessellation exceeds the preview limit even meshed coarsely') from None
@@ -188,14 +188,14 @@ def solid_mesh(shape, *, deflection=0.015, angular=0.15, surface_check=True):
         return result
 
 
-def _solid_mesh_once(shape, *, deflection=0.015, angular=0.15, surface_check=True):
+def _solid_mesh_once(shape, *, deflection=0.015, angular=0.15, interior=None, surface_check=True):
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.TopExp import TopExp_Explorer
     from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED
     from OCP.TopLoc import TopLoc_Location
     from OCP.BRep import BRep_Tool
     box,area,volume=_checked(shape)
-    triangulate(shape, deflection, angular, surface_check=surface_check)
+    triangulate(shape, deflection, angular, interior=interior, surface_check=surface_check)
     explorer=TopExp_Explorer(shape,TopAbs_FACE);vertices,triangles,face_count=[],[],0;face_ends=[]
     while explorer.More():
         face=occ_face(explorer.Current());location=TopLoc_Location()

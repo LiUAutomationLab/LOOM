@@ -25,7 +25,7 @@ try {
     }
     await page.locator('[data-library-root="Standard Library"] .library-folder').nth(1).waitFor();
     assert.equal(await page.locator('[data-library-root="User Library"]').count(), 1);
-    assert.equal(await page.locator('[data-library-root]').count(), 4, 'Standard, Samples, Projects and References');
+    assert.equal(await page.locator('[data-library-root]').count(), 5, 'Standard, Samples, Drafts, Projects and References');
     assert.ok(await page.locator('[data-library-root="Standard Library"] .library-folder').count() > 1);
     assert.ok(await page.locator('[data-library-root="User Library"] .library-folder').count() > 1);
     // The New menu is now the top bar's File menu.

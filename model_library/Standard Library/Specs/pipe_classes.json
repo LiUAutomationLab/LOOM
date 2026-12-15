@@ -1,0 +1,5 @@
+{
+  "Carbon steel PN16": {"note": "An example line class: change it or add your own in User Library/Specs/pipe_classes.json. longest is the pipe length you buy, in mm.", "standard": "EN 10220 normal wall", "material": "Steel", "elbow": "long radius (1.5D)", "flangeStandard": "EN 1092-1 PN16", "flangeType": "weld neck", "gasket": "EPDM", "longest": 6000, "join": "butt weld"},
+  "Carbon steel PN40": {"note": "An example line class.", "standard": "EN 10220 normal wall", "material": "Steel", "elbow": "long radius (1.5D)", "flangeStandard": "EN 1092-1 PN40", "flangeType": "weld neck", "gasket": "PTFE", "longest": 6000, "join": "butt weld"},
+  "Carbon steel Class 150": {"note": "An example line class.", "standard": "ASME B36.10 sch 40", "material": "Steel", "elbow": "long radius (1.5D)", "flangeStandard": "ASME B16.5 Class 150", "flangeType": "weld neck", "gasket": "PTFE", "longest": 6000, "join": "butt weld"}
+}

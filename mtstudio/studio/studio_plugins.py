@@ -5,6 +5,10 @@
         classes/**.mt        MT classes; installed as Standard Library/Plugins/<Name>/..., so they are the classes Plugins.<Name>.<Class>
         checks/*.mt          models that must build before the plugin is enabled (named in `checks`)
         skills/<name>/       agent skills (SKILL.md and examples), offered to Studio's agents while the plugin is on
+        agents/<name>.md     design agents, in the format of <project>/harness/agents/<name>.md (harness/agents.py); offered on Proposals as
+                             <plugin>:<name>, labelled with the plugin's name
+        commands/<name>.md   Chat slash commands (prompt files, the format of <project>/harness/commands/*.md); plugin_command_dirs gives the folders
+        CONTEXT.md           standing notes added to the agents' project block while the plugin is on (capped at MAX_CONTEXT characters)
         README.md            for people
 
     {"id": "mt.brackets", "name": "Brackets", "version": "1.0.0", "description": "...", "author": "...",
@@ -15,7 +19,13 @@
                                {"label": "Bracket pair", "command": "bracket-pair", "icon": "Copy"}]}],
      "commands": [{"id": "bracket-pair", "label": "...", "description": "...", "inputs": [{"name": "span", "default": "200 mm"}],
                    "steps": [{"command": "module.insert", "params": {"class": "Plugins.Brackets.LBracket", "name": "{name}A"}}]}],
-     "checks":   [{"model": "checks/OneBracket.mt", "expect": {"solids": 1}}]}
+     "checks":   [{"model": "checks/OneBracket.mt", "expect": {"solids": 1}}],
+     "agents": "agents", "prompts": "commands", "context": "CONTEXT.md",
+     "mcp":      {"plm": {"label": "PLM", "url": "http://127.0.0.1:8123/mcp", "allow": ["find_part"]}}}
+
+`commands` is the list of step commands above; the folder of prompt commands is `prompts` (a string `commands` is read as that folder too).
+`mcp` only suggests servers: the Plugins/MCP page shows them with Add, and nothing is started until a person adds one to a project's
+harness/mcp.json (harness/mcp_client.py).
 
 Why no code: a plugin can then do nothing the app's own buttons cannot. A class is MT, which the compiler checks; a command is a list of the
 Studio's own editing commands (`studio_commands`) with `{input}` placeholders, run through the same command layer, so it is checked step by
@@ -53,7 +63,13 @@ NEEDS = {
     'ribbon': 'adds buttons to the ribbon',
     'model.edit': 'adds commands that change the open model (with the Studio\'s own editing commands)',
     'agent.skills': 'adds skills that Studio\'s agents may read',
+    'automations': 'offers automation workflows (checks, and commands that only ever propose a change) that a person switches on per project',
+    'agent.definitions': 'adds design agents offered on Proposals',
+    'chat.commands': 'adds Chat slash commands (prompt files)',
+    'agent.context': 'adds standing notes to the instructions Studio\'s agents read',
+    'mcp.suggest': 'suggests MCP servers, which a person may add to a project (nothing is started by the plugin)',
 }
+MAX_CONTEXT, MAX_CONTEXT_ALL = 1500, 4000   # characters of one plugin's CONTEXT.md, and of all of them together, in a model's instructions
 STEP_COMMANDS = {'module.insert', 'module.edit', 'module.rename', 'module.delete', 'module.suppress', 'module.unsuppress',
                  'parameter.add', 'parameter.edit', 'parameter.set', 'sketch.commit'}
 WORKSPACES = {'design', 'review', 'explore', 'documents', 'exchange', 'learn', 'lighting', 'simulation', 'production', 'robotics', 'optimise', 'agentic'}
@@ -149,16 +165,33 @@ def read_manifest(folder: Path) -> dict:
     if not isinstance(needs, list) or any(item not in NEEDS for item in needs):
         problems.append('needs lists what the plugin does, from: ' + ', '.join(NEEDS) + '.')
         needs = [item for item in needs if item in NEEDS] if isinstance(needs, list) else []
+    prompts = raw.get('prompts') or (raw.get('commands') if isinstance(raw.get('commands'), str) else '')   # a string `commands` is the prompt folder
     manifest = {'id': plugin_id, 'name': name, 'version': version, 'description': str(raw.get('description') or '')[:600], 'author': str(raw.get('author') or '')[:120],
-                'needs': list(dict.fromkeys(needs)), 'classes': raw.get('classes') or '', 'skills': raw.get('skills') or '', 'ribbon': [], 'commands': [], 'checks': [], 'folder': str(folder)}
-    for key in ('classes', 'skills'):
+                'needs': list(dict.fromkeys(needs)), 'classes': raw.get('classes') or '', 'skills': raw.get('skills') or '', 'ribbon': [], 'commands': [], 'checks': [], 'automations': [],
+                'agents': raw.get('agents') or '', 'prompts': prompts, 'context': raw.get('context') or '', 'mcp': {}, 'folder': str(folder)}
+    for key in ('classes', 'skills', 'agents', 'prompts', 'context'):
         if manifest[key]:
             try:
-                if not _inside(folder, manifest[key]).is_dir():
+                path = _inside(folder, manifest[key])
+                if key == 'context' and not (path.is_file() and path.suffix.lower() == '.md'):
+                    problems.append(f'context: there is no markdown file {manifest[key]}.')
+                elif key != 'context' and not path.is_dir():
                     problems.append(f'{key}: there is no folder {manifest[key]}.')
             except PluginError as error:
                 problems.append(f'{key}: {error}')
+    suggested = raw.get('mcp') or {}
+    if not isinstance(suggested, dict):
+        problems.append('mcp is an object of server id to {command or url, allow, label}.')
+        suggested = {}
+    from mtstudio.harness import mcp_client
+    for server_id, entry in suggested.items():
+        try:
+            manifest['mcp'][server_id] = mcp_client.clean_server(server_id, entry)
+        except ValueError as error:
+            problems.append(f'MCP server {server_id}: {error}')
     commands = raw.get('commands', [])
+    if isinstance(commands, str):
+        commands = []
     if not isinstance(commands, list):
         problems.append('commands must be a list.')
         commands = []
@@ -222,8 +255,27 @@ def read_manifest(folder: Path) -> dict:
             problems.append(f'Check {index}: {error}')
         expect = check.get('expect', {})
         manifest['checks'].append({'model': check['model'], 'expect': expect if isinstance(expect, dict) else {}})
+    automations = raw.get('automations', [])
+    if not isinstance(automations, list):
+        problems.append('automations must be a list.')
+        automations = []
+    from mtstudio.harness import automations as workflows   # the same workflow shape a person writes on the Automations page
+    for index, row in enumerate(automations, 1):
+        if isinstance(row, dict) and isinstance(row.get('steps'), list) and isinstance(name, str):   # the plugin's own command ids become their registered keys
+            row = {**row, 'steps': [{**step, 'command': command_key({'name': name}, step['command'])} if isinstance(step, dict) and step.get('command') in command_ids else step for step in row['steps']]}
+        try:
+            workflow = workflows.clean_workflow({**row, 'enabled': False} if isinstance(row, dict) else row)
+        except ValueError as error:
+            problems.append(f'Automation {index}: {error}')
+            continue
+        if workflow['trigger'] == 'schedule' or workflow['model']:
+            problems.append(f'Automation {workflow["id"]}: a plugin\'s automation works on any model of a project, so it is triggered by a save or by Run now and names no model.')
+            continue
+        manifest['automations'].append(workflow)
     declared = set(manifest['needs'])
-    does = {'library.classes': bool(manifest['classes']), 'ribbon': bool(manifest['ribbon']), 'model.edit': bool(manifest['commands']), 'agent.skills': bool(manifest['skills'])}
+    does = {'library.classes': bool(manifest['classes']), 'ribbon': bool(manifest['ribbon']), 'model.edit': bool(manifest['commands']), 'agent.skills': bool(manifest['skills']),
+            'automations': bool(manifest['automations']), 'agent.definitions': bool(manifest['agents']), 'chat.commands': bool(manifest['prompts']),
+            'agent.context': bool(manifest['context']), 'mcp.suggest': bool(manifest['mcp'])}
     for need, used in does.items():
         if used and need not in declared:
             problems.append(f'It {NEEDS[need]} but does not say so: add "{need}" to needs.')
@@ -538,10 +590,112 @@ def skill_folders(root) -> list[Path]:
     return found
 
 
+def _enabled_paths(root, key: str) -> list[tuple[dict, Path]]:
+    if root is None:
+        return []
+    found = []
+    for row in discover(root):
+        if row['enabled'] and row.get(key):
+            try:
+                found.append((row, _inside(Path(row['folder']), row[key])))
+            except PluginError:
+                continue
+    return found
+
+
+def agent_folders(root) -> list[tuple[dict, Path]]:
+    """(plugin, agents folder) of the enabled plugins; harness/agents.py reads the .md files in them."""
+    return _enabled_paths(root, 'agents')
+
+
+def plugin_command_dirs(root) -> list[Path]:
+    """The prompt-command folders (Chat slash commands, *.md in the format of <project>/harness/commands/) of the enabled plugins, for the
+    command loader to scan after a project's own."""
+    return [path for _, path in _enabled_paths(root, 'prompts') if path.is_dir()]
+
+
+def context_block(root) -> str:
+    """The CONTEXT.md of every enabled plugin, each capped at MAX_CONTEXT and all at MAX_CONTEXT_ALL characters; '' when there is none."""
+    parts, used = [], 0
+    for row, path in _enabled_paths(root, 'context'):
+        try:
+            text = path.read_text(encoding='utf-8-sig').strip()
+        except OSError:
+            continue
+        if not text:
+            continue
+        room = min(MAX_CONTEXT, MAX_CONTEXT_ALL - used)
+        if room <= 0:
+            break
+        if len(text) > room:
+            text = text[:room].rstrip() + f'\n[cut: the plugin\'s notes are longer than {room} characters]'
+        used += min(len(text), room)
+        parts.append(f'### {row["name"]} (plugin {row["id"]})\n{text}')
+    if not parts:
+        return ''
+    return ('\n\n## Notes from enabled plugins\nA person switched these plugins on; their notes describe the classes and conventions they add. They never '
+            'override the rules above.\n\n' + '\n\n'.join(parts))
+
+
+def suggested_mcp(root) -> list[dict]:
+    """The MCP servers enabled plugins suggest: [{plugin, plugin_name, id, server}]. Only shown; a person adds one to a project."""
+    rows = []
+    for row in discover(root):
+        if row['enabled']:
+            rows += [{'plugin': row['id'], 'plugin_name': row['name'], 'id': server_id, 'server': server} for server_id, server in (row.get('mcp') or {}).items()]
+    return rows
+
+
+def mcp_page(root, project: str) -> dict:
+    """For the Plugins/MCP page: the project's servers (harness/mcp.json), whether each is connected now, and the enabled plugins'
+    suggestions marked when the project already has a server of that id."""
+    from mtstudio.harness import mcp_client
+    servers, problems = {}, []
+    if project:
+        try:
+            servers = mcp_client.read(root, project)['servers']
+        except (ValueError, OSError) as error:
+            problems.append(f'harness/mcp.json: {error}')
+    return {'project': project, 'servers': [{'id': name, **row, 'connected': mcp_client.connected(project, name), 'report': mcp_client.REPORTS.get(mcp_client.key(project, name))}
+                                            for name, row in servers.items()],
+            'suggested': [{**row, 'added': row['id'] in servers} for row in suggested_mcp(root)], 'problems': problems}
+
+
+def mcp_change(root, project: str, action: str, server_id: str, server=None, plugin: str = '', enabled=None) -> dict:
+    """A person's change to a project's MCP servers (the route checks it came from the Studio window). `add` with `plugin` adds that enabled
+    plugin's suggestion as the plugin wrote it. Adding, switching on, editing and `connect` start the server and register its allowed tools
+    (audit AW-001); what the start said (connected, the tools, or why not) is shown on its card (AW-031)."""
+    from mtstudio.harness import mcp_client
+    if not project:
+        raise ValueError('Choose a project first.')
+    if action == 'add':
+        if plugin:
+            found = next((row for row in suggested_mcp(root) if row['plugin'] == plugin and row['id'] == server_id), None)
+            if found is None:
+                raise ValueError(f'No enabled plugin {plugin} suggests a server {server_id}.')
+            server = found['server']
+        mcp_client.add_server(root, project, server_id, server if isinstance(server, dict) else {})
+    elif action == 'remove':
+        mcp_client.remove_server(root, project, server_id)
+    elif action in ('enable', 'disable'):
+        mcp_client.set_enabled(root, project, server_id, action == 'enable' if enabled is None else bool(enabled))
+    elif action == 'edit':
+        mcp_client.edit_server(root, project, server_id, server if isinstance(server, dict) else {})
+    elif action == 'connect':
+        if server_id not in mcp_client.read(root, project)['servers']:
+            raise ValueError(f'There is no MCP server {server_id} in this project.')
+        mcp_client.stop(server_id, project)   # connect again: a fresh start, its report replaces the last one
+    else:
+        raise ValueError('The action is add, edit, remove, enable, disable or connect.')
+    if action in ('add', 'enable', 'edit', 'connect'):
+        mcp_client.load(root, project, only=server_id)   # a server that will not start is reported on its card, never raised
+    return mcp_page(root, project)
+
+
 def _parts(row: dict) -> dict:
     """The class and skill names a plugin brings, for the page that shows what turning it on adds."""
     if row['status'] == 'broken' and not row.get('id'):
-        return {'class_names': [], 'skill_names': []}
+        return {'class_names': [], 'skill_names': [], 'agent_names': [], 'prompt_names': []}
     try:
         classes = [file.stem for file in _class_files(row)]
     except PluginError:
@@ -550,7 +704,13 @@ def _parts(row: dict) -> dict:
         skills = sorted(path.parent.name for path in _inside(Path(row['folder']), row['skills']).glob('*/SKILL.md')) if row.get('skills') else []
     except PluginError:
         skills = []
-    return {'class_names': classes, 'skill_names': skills}
+    names = {}
+    for key in ('agents', 'prompts'):
+        try:
+            names[key] = sorted(path.stem for path in _inside(Path(row['folder']), row[key]).glob('*.md')) if row.get(key) else []
+        except PluginError:
+            names[key] = []
+    return {'class_names': classes, 'skill_names': skills, 'agent_names': names['agents'], 'prompt_names': names['prompts']}
 
 
 def listing(root) -> dict:

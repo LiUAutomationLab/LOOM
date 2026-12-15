@@ -23,7 +23,7 @@ BEARINGS = {
 # Basic assembly dimensions in mm (not manufacturing tolerances): coarse pitch, width across flats, head height, nut height.
 # GOST 7798-70 table 1 and GOST 5915-70 main table (amended editions, main series).
 GOST_HEX = {'M6': (1, 10, 4, 5.2), 'M8': (1.25, 13, 5.3, 6.8), 'M10': (1.5, 16, 6.4, 8.4), 'M12': (1.75, 18, 7.5, 10.8)}
-FAMILIES = ('dowel pin', 'ball bearing', 'gost 7798-70 hex bolt', 'gost 5915-70 hex nut')
+FAMILIES = ('dowel pin', 'ball bearing', 'gost 7798-70 hex bolt', 'gost 5915-70 hex nut')      # more in geometry_standard_families
 
 
 def _rings(spec):
@@ -68,8 +68,11 @@ def make_part(spec):
 def standard_part(raw):
     from mtstudio.kernel.geometry_kernel import _line, _num, native_solid, op_assign_material
     family = str(raw.get('family') or 'dowel pin').strip().lower()
+    from mtstudio.kernel import geometry_standard_families as more
+    if family in more.FAMILIES:
+        return more.family_part(raw, family)
     if family not in FAMILIES:
-        raise ValueError(f"family must be one of: {', '.join(FAMILIES)}")
+        raise ValueError(f"family must be one of: {', '.join((*FAMILIES, *more.FAMILIES))}")
     size = str(raw.get('size') or '').strip().upper().lstrip('D')
     start, end = _line(raw['axis'], 'axis')
     along = [b - a for a, b in zip(start, end)]
@@ -88,9 +91,15 @@ def standard_part(raw):
     elif family == 'ball bearing':
         if size not in BEARINGS:
             raise ValueError(f"A deep groove ball bearing is one of {', '.join(BEARINGS)} (got {raw.get('size')!r})")
+        from mtstudio.kernel.bearing_ratings import rating_properties
         d, outside, width = BEARINGS[size]
         spec = {'op': 'p13_standard_part', 'origin': list(start), 'axis': axis, 'outer': outside / 2000, 'inner': d / 2000, 'length': width / 1000, 'chamfer': 0.0}
-        properties = {'Part number': f'{size}', 'Description': f'Deep groove ball bearing {d} x {outside} x {width} mm', 'Standard': 'ISO 15'}
+        detail = str(raw.get('detail') or 'balls').strip().lower()
+        if detail not in ('balls', 'envelope'):
+            raise ValueError('detail is balls (two rings and the balls) or envelope (one solid ring)')
+        if detail == 'balls':      # two rings and balls: the mass and the shoulders are right (audit TR-086)
+            spec = {'op': 'ball_bearing', 'row': [d, outside, width], 'origin': list(start), 'axis': axis}
+        properties = {'Part number': f'{size}', 'Description': f'Deep groove ball bearing {d} x {outside} x {width} mm', 'Standard': 'ISO 15', **rating_properties(size)}
     else:
         size = 'M' + size.removeprefix('M')
         if size not in GOST_HEX:

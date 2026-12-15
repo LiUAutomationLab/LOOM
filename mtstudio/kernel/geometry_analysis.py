@@ -1,8 +1,9 @@
 """Mass properties and interference/clearance checks for an evaluated model.
 
-Works on the exact shapes rebuilt from build specs. Parts that touch by design
-(for example a hub and its own spokes) are normally *not* a defect, so by
-default only parts from different output groups are compared.
+Works on the exact shapes rebuilt from build specs. Every part is compared with
+every other, inside a sub-assembly too; only the bodies of one and the same part
+are left out (mesh_origin.mark_parts says which part a body is of), and the report
+says how many pairs that were. Parts marked Reference only are not counted.
 """
 import time
 
@@ -12,6 +13,13 @@ MAX_CANDIDATES = 6000
 
 def _group(mesh):
     return str(mesh.get('output_port', '')).split('[')[0]
+
+
+def _together(a, b, ignore_same_group):
+    """Whether a pair is left out: None (the default) the bodies of one part, True every pair of one output, False none."""
+    if ignore_same_group is None:
+        return bool(a.get('part_instance')) and a.get('part_instance') == b.get('part_instance')
+    return ignore_same_group and _group(a) == _group(b)
 
 
 def _name(mesh, index):
@@ -69,7 +77,11 @@ def _boxes_overlap(a, b, margin):
 
 
 def mass_properties(parts):
-    """parts: [(mesh, shape)] -> totals, per-material breakdown and centres."""
+    """parts: [(mesh, shape)] -> totals, per-material breakdown and centres. Reference parts are left out, and counted."""
+    given = len(parts)
+    parts = [row for row in parts if not row[0].get('reference_only')]
+    if not parts:
+        raise ValueError('Every part of the model is for reference only, so there is nothing to weigh')
     by_material, total_volume, volume_moment = {}, 0.0, [0.0, 0.0, 0.0]
     mass_total, mass_moment, unassigned, weighted = 0.0, [0.0, 0.0, 0.0], 0, []
     for mesh, shape in parts:
@@ -90,7 +102,7 @@ def mass_properties(parts):
             unassigned += 1
     bounds = [min(m['bounds'][i] for m, _ in parts) for i in range(3)] + [max(m['bounds'][i + 3] for m, _ in parts) for i in range(3)]
     return {
-        'parts': len(parts), 'parts_without_material': unassigned,
+        'parts': len(parts), 'parts_without_material': unassigned, 'reference_parts_left_out': given - len(parts),
         'total_volume_m3': total_volume,
         'total_mass_kg': mass_total,
         'centre_of_mass_m': [m / mass_total for m in mass_moment] if mass_total else None,
@@ -102,27 +114,32 @@ def mass_properties(parts):
     }
 
 
-def interference(parts, *, ignore_same_group=True, clearance=0.0, time_budget=30.0, exclude=None):
+def interference(parts, *, ignore_same_group=None, clearance=0.0, time_budget=30.0, exclude=None, keep_shapes=False):
     """Pairs whose volumes overlap (and, if clearance > 0, pairs closer than that distance). `exclude`: pairs of part names never checked
-    (a press fit, a thread engaged on purpose), either order; `time_budget` seconds caps the exact checks (the report says truncated)."""
+    (a press fit, a thread engaged on purpose), either order; `time_budget` seconds caps the exact checks (the report says truncated).
+    `keep_shapes`: each row also carries 'shape', the exact overlap, for drawing it (never part of a report that is written out)."""
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
     from mtstudio.kernel.kernel_options import tuned_boolean
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from mtstudio.kernel.true_distance import distance as true_distance
+    given = len(parts)
+    parts = [row for row in parts if not row[0].get('reference_only')]
     margin = max(clearance, 0.0)
     order = sorted(range(len(parts)), key=lambda i: parts[i][0]['bounds'][0])
-    candidates = []
+    candidates, same_group = [], 0
     for pos, i in enumerate(order):
         bi = parts[i][0]['bounds']
         for j in order[pos + 1:]:
             bj = parts[j][0]['bounds']
             if bj[0] - margin > bi[3]:
                 break
-            if ignore_same_group and _group(parts[i][0]) == _group(parts[j][0]):
+            if _together(parts[i][0], parts[j][0], ignore_same_group):
+                same_group += _boxes_overlap(bi, bj, margin)      # told in the report: two real clashes inside a sub-assembly read "0 of 0 pairs" (2026-12-13)
                 continue
             if exclude and not _allowed(parts[i][0], parts[j][0], exclude):
                 continue
             if _boxes_overlap(bi, bj, margin):
                 candidates.append((i, j))
+    from mtstudio.kernel.interference import meant
     started, overlaps, close, checked, unmeasured = time.monotonic(), [], [], 0, 0
     truncated = len(candidates) > MAX_CANDIDATES
     for i, j in candidates[:MAX_CANDIDATES]:
@@ -145,14 +162,16 @@ def interference(parts, *, ignore_same_group=True, clearance=0.0, time_budget=30
                              'note': 'overlap found on the meshes; the exact boolean could not measure its volume'})
             continue
         if volume > TOLERANCE_VOLUME:
-            overlaps.append({'a': a, 'b': b, 'overlap_m3': volume, 'centre_m': list(where), 'box_m': box})   # where it is, so a fix can move the right way
+            overlaps.append({'a': a, 'b': b, 'overlap_m3': volume, 'centre_m': list(where), 'box_m': box,   # where it is, so a fix can move the right way
+                             **({'meant': why} if (why := meant(parts[i], parts[j], common.Shape())) else {}), **({'shape': common.Shape()} if keep_shapes else {})})
         elif margin > 0:
-            measure = BRepExtrema_DistShapeShape(parts[i][1], parts[j][1])
+            measure = true_distance(parts[i][1], parts[j][1])
             if measure.IsDone() and measure.Value() < clearance:
-                close.append({'a': a, 'b': b, 'distance_m': measure.Value()})
+                near = [[point.X(), point.Y(), point.Z()] for point in (measure.PointOnShape1(1), measure.PointOnShape2(1))] if keep_shapes and measure.NbSolution() else None
+                close.append({'a': a, 'b': b, 'distance_m': measure.Value(), **({'points_m': near} if near else {})})
     overlaps.sort(key=lambda row: (not row.get('unmeasured'), -row['overlap_m3']))     # unmeasured ones first: their size is unknown
     return {'pairs_checked': checked, 'unmeasured_overlaps': unmeasured, 'candidate_pairs': len(candidates), 'truncated': truncated,
-            'ignored_same_group': ignore_same_group, 'interferences': overlaps,
+            'ignored_same_group': ignore_same_group is not False, 'same_group_pairs_left_out': same_group, 'reference_parts_left_out': given - len(parts), 'interferences': overlaps,
             **({'clearance_m': clearance, 'too_close': sorted(close, key=lambda r: r['distance_m'])} if margin else {})}
 
 
@@ -219,20 +238,21 @@ def overlap_without_volume(a, b):
         return False
 
 
-def min_clearance(parts, *, ignore_same_group=True, time_budget=20.0):
+def min_clearance(parts, *, ignore_same_group=None, time_budget=20.0):
     """Smallest gap in metres between two parts (0 when they touch or overlap); None with fewer than two parts to compare."""
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from mtstudio.kernel.true_distance import distance as true_distance
 
     def box_gap(a, b):   # a lower bound on the distance: the gap between the bounding boxes
         return sum(max(a[i] - b[i + 3], b[i] - a[i + 3], 0.0) ** 2 for i in range(3)) ** 0.5
 
+    parts = [row for row in parts if not row[0].get('reference_only')]
     pairs = [(box_gap(parts[i][0]['bounds'], parts[j][0]['bounds']), i, j) for i in range(len(parts)) for j in range(i + 1, len(parts))
-             if not (ignore_same_group and _group(parts[i][0]) == _group(parts[j][0]))]
+             if not _together(parts[i][0], parts[j][0], ignore_same_group)]
     best, started = None, time.monotonic()
     for gap, i, j in sorted(pairs):
         if (best is not None and gap >= best) or time.monotonic() - started > time_budget:
             break   # every remaining pair is further apart than the best found
-        measure = BRepExtrema_DistShapeShape(parts[i][1], parts[j][1])
+        measure = true_distance(parts[i][1], parts[j][1])
         if measure.IsDone() and (best is None or measure.Value() < best):
             best = measure.Value()
             if best <= 0:
@@ -246,13 +266,14 @@ def _has_solid(shape):
     return TopExp_Explorer(shape, TopAbs_SOLID).More()
 
 
-def analyze_model(root, source_path, *, ignore_same_group=True, clearance=0.0, time_budget=30.0, meshes=None, exclude=None):
+def analyze_model(root, source_path, *, ignore_same_group=None, clearance=0.0, time_budget=30.0, meshes=None, exclude=None):
     """Mass properties and interference of the model's solids: all of them, or `meshes` when given (the export's body subset)."""
     from mtstudio.kernel.geometry_export import evaluated_meshes, _shapes
     warnings = []
     if meshes is None:
         meshes, warnings = evaluated_meshes(root, source_path)
-    parts, skipped = _shapes(meshes)
+    from mtstudio.kernel.mesh_origin import mark_parts
+    parts, skipped = _shapes(mark_parts(meshes, root))
     if not parts:
         raise ValueError('Nothing to analyse: the model produced no reconstructible solids')
     return {'source_path': source_path, 'skipped': skipped, 'warnings': warnings,

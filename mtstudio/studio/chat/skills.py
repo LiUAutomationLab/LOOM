@@ -21,10 +21,10 @@ from mtstudio.studio.chat.completion import trace_geometry_completion
 # drawing ones measure a drawing). tests/test_chat_measure.py keeps this list equal to the registry.
 MEASURE_EVALUATORS = (
     'part.topology', 'part.shape', 'geometry.mass', 'model.builds', 'geometry.interference', 'geometry.stability', 'assembly.connected',
-    'assembly.mates', 'cost.material', 'fabrication.cost', 'sketch.validity', 'model.tree_style', 'model.lint', 'model.feature_volume',
+    'assembly.mates', 'assembly.holes', 'cost.material', 'fabrication.cost', 'sketch.validity', 'model.tree_style', 'model.lint', 'model.quality', 'model.feature_volume',
     'model.parameter', 'faces.coplanar', 'sheet.bends', 'sheet.manufacturability', 'nesting.yield', 'fasteners.fit', 'routing.connections',
-    'weld.coverage', 'structure.frame', 'flight.glide', 'motion.tip_margin', 'motion.stands', 'motion.joint_reach', 'motion.sweep_clear',
-    'motion.joint_load',
+    'weld.coverage', 'strength.hand_checks', 'structure.frame', 'flight.glide', 'motion.tip_margin', 'motion.stands', 'motion.joint_reach', 'motion.sweep_clear',
+    'motion.joint_load', 'geometry.gap', 'geometry.wall', 'bodies.values', 'section.properties', 'shape.symmetry', 'print.check', 'tolerance.stack', 'watch.values',
 )
 
 SCOPE_KEYS = {'project', 'project_id', 'source_path', 'path', 'file', 'folder', 'root', 'library', 'library_root', 'scope'}
@@ -73,7 +73,7 @@ SKILLS = {
         'label': 'Group matcher',
         'requires': ['inspect_model'],
         'produces': ['ExactConstructionMatches', 'BoundaryMaps', 'ConsumerMaps'],
-        'description': 'Find exact constructions replaceable by the selected reusable group in the active project. Return boundary maps, consumer references and matching evidence; never change files.',
+        'description': 'Find exact constructions replaceable by the selected reusable group in the active project. Return boundary maps, consumer references and matching evidence; it changes nothing itself.',
         'parameters': {
             'type': 'object',
             'properties': {
@@ -86,7 +86,7 @@ SKILLS = {
         'label': 'Construction check',
         'requires': ['inspect_model'],
         'produces': ['MethodContract', 'TargetObject', 'MissingDecisions'],
-        'description': 'Resolve a requested library method and target in the active MT file. Report required inputs and missing placement decisions; do not edit the source.',
+        'description': 'Resolve a requested library method and target in the active MT file. Report required inputs and missing placement decisions: evidence for the change, it changes nothing itself.',
         'parameters': {
             'type': 'object',
             'properties': {
@@ -100,7 +100,7 @@ SKILLS = {
         'label': 'Geometry selection',
         'requires': ['inspect_model'],
         'produces': ['CandidateElements', 'SelectedElement', 'ConsumerEvidence'],
-        'description': 'Identify the library method and existing MT elements involved in an unclear addition or replacement request. Ask the user to select an exact element; never edit MT source.',
+        'description': 'Identify the library method and existing MT elements involved in an unclear addition or replacement request. Ask the user to select an exact element; it changes nothing itself.',
         'parameters': {
             'type': 'object',
             'properties': {
@@ -162,20 +162,22 @@ SKILLS = {
         'label': 'Measure with an evaluator',
         'requires': [],
         'produces': ['Measurements'],
-        'description': ('Build the open model (the draft as it is now) and measure one thing with a Studio evaluator, the same measurements the design '
-                        'agent and project briefs use. Each result is a value with a unit and a status; a failed measurement gives no number. '
-                        'Choose by the question: faces, edges, vertices, holes, which faces are flat or cylindrical, which edges are circles -> '
+        'description': ('Build the open model (the draft as it is now) and measure one thing with a Studio evaluator: values with units; a failed '
+                        'measurement gives no number. Choose by the question: faces, edges, vertices, holes, flat or cylindrical faces, circle edges -> '
                         'part.topology; separate bodies and bounding-box sides -> part.shape; mass, volume, size -> geometry.mass; does it build, '
                         'warnings -> model.builds; parts that overlap -> geometry.interference; is the assembly connected -> assembly.connected; '
-                        'mates -> assembly.mates; would it tip over -> geometry.stability; material cost -> cost.material; sketches not fully '
-                        'defined -> sketch.validity; how the feature tree is written -> model.tree_style; sheet metal -> sheet.bends, '
-                        'sheet.manufacturability; fasteners -> fasteners.fit; welds -> weld.coverage; frame strength (slow) -> structure.frame; '
+                        'mates -> assembly.mates; holes of two parts in line -> assembly.holes; shortest distance between two named parts -> geometry.gap; '
+                        'thinnest wall -> geometry.wall; heaviest parts, parts without a material -> bodies.values; beam section, second moment, '
+                        'section modulus -> section.properties; left and right the same -> shape.symmetry; 3D printing, overhangs, support -> print.check; '
+                        'tolerances adding up to a gap or fit -> tolerance.stack; the values the user watches -> watch.values; would it tip over -> geometry.stability; material cost -> cost.material; sketches not fully '
+                        'defined -> sketch.validity; how the feature tree is written -> model.tree_style; is it well built, easy to change, what breaks when a size changes (slow on a large model) -> model.quality; sheet metal -> sheet.bends, '
+                        'sheet.manufacturability; fasteners -> fasteners.fit; welds -> weld.coverage; strength of joints, ladders and stairs -> strength.hand_checks; frame strength (slow) -> structure.frame; '
                         'motion (slow simulations) -> motion.tip_margin, motion.stands, motion.joint_reach, motion.sweep_clear, motion.joint_load.'),
         'parameters': {
             'type': 'object',
             'properties': {
                 'evaluator': {'type': 'string', 'enum': list(MEASURE_EVALUATORS), 'description': 'The evaluator id, such as part.topology'},
-                'args': {'type': 'object', 'description': 'Its own arguments, rarely needed; a wrong one returns what it takes'},
+                'args': {'type': 'object', 'description': 'Its own arguments, rarely needed'},
             },
             'required': ['evaluator'],
             'additionalProperties': False,
@@ -190,21 +192,57 @@ SKILLS = {
         'parameters': {'type': 'object', 'properties': {'query': {'type': 'string', 'description': 'What the class should do, or its name'}},
                        'required': ['query'], 'additionalProperties': False},
     },
+    'read_skill': {   # offered on a change turn whose prompt carries the skills' short form only (audit CS-019, agent.py)
+        'label': 'Read a skill',
+        'requires': [],
+        'produces': ['SkillNotes'],
+        'description': 'The how-to of a skill named in your instructions, with a worked example in MT. Read it before writing a change of a kind you are unsure of.',
+        'parameters': {'type': 'object', 'properties': {'name': {'type': 'string', 'description': 'The skill name, as listed in your instructions'}},
+                       'required': ['name'], 'additionalProperties': False},
+    },
+    'flex_check': {
+        'label': 'Flex a parameter',
+        'requires': [],
+        'produces': ['FlexCheck'],
+        'description': ('The flex check: set one parameter to nearby values (10 % down and up, or the values given), rebuild each on a copy and '
+                        'compare: it holds when the model still builds with the same bodies, holes, faces and edges. Runs on your last checked '
+                        'change if there is one, else on the open model; nothing is changed. Use it after a sketch or feature change to show it '
+                        'keeps its intent when a size changes.'),
+        'parameters': {'type': 'object', 'properties': {'name': {'type': 'string', 'description': 'The parameter, such as width'},
+                                                        'values': {'type': 'array', 'items': {'type': 'string'},
+                                                                   'description': 'Values to try instead of 10 % either way (optional)'}},
+                       'required': ['name'], 'additionalProperties': False},
+    },
+    'ask_helper': {
+        'label': 'Ask a helper',
+        'requires': [],
+        'produces': ['HelperAnswer'],
+        'description': ('Ask a helper one narrow question about the open model (where something is, what a part measures, which step makes a face, '
+                        'whether the Brief holds). The helper reads and measures in a fresh context, without this conversation, and cannot change '
+                        'anything; you get its short answer and the tool results behind it, marked as the helper\'s.'),
+        'parameters': {'type': 'object', 'properties': {'task': {'type': 'string', 'description': 'The question, in one or two sentences'},
+                                                        'names': {'type': 'string', 'description': 'Modules, faces or parameters it is about, comma separated (optional)'}},
+                       'required': ['task'], 'additionalProperties': False},
+    },
     'read_source': {
         'label': 'Read the source',
         'requires': [],
         'produces': ['SourceLines'],
-        'description': ('Exact, numbered lines of the open MT file: every line about one module (give module), or a range (give lines "40-90"). '
-                        'Use it when the source in your prompt is only an outline, to copy SEARCH text exactly.'),
-        'parameters': {'type': 'object', 'properties': {'module': {'type': 'string', 'description': 'A module (instance) name in this file'},
-                                                         'lines': {'type': 'string', 'description': 'A line range, "start-end"'}},
+        'description': ('Exact, numbered lines of the open MT file: one module\'s lines (module), a range (lines "40-90"), the lines that use a '
+                        'parameter, module or value (users_of), or what one is built from (inputs_of). component reads a part file of this assembly '
+                        'instead, with the same options. Find before you read: the outline, then one module. Copy SEARCH text exactly from what it returns.'),
+        'parameters': {'type': 'object', 'properties': {'module': {'type': 'string', 'description': 'A module name in this file'},
+                                                         'lines': {'type': 'string', 'description': '"start-end"'},
+                                                         'users_of': {'type': 'string', 'description': 'A parameter, module or value'},
+                                                         'inputs_of': {'type': 'string', 'description': 'A module or value'},
+                                                         'component': {'type': 'string', 'description': 'A component of this assembly (module name, class or path)'}},
                        'additionalProperties': False},
     },
     'trace_geometry_completion': {
         'label': 'Geometry review',
         'requires': ['inspect_model'],
         'produces': ['ProfileTopology', 'DependencyClosure', 'MissingGeometryCandidates'],
-        'description': 'Review selected project points and lines against the requested library profile. Report whether the boundary is complete, incomplete, ambiguous, or unmatched; suggest existing missing objects without editing MT source.',
+        'description': 'Review selected project points and lines against the requested library profile. Report whether the boundary is complete, incomplete, ambiguous, or unmatched; suggest existing missing objects; it changes nothing itself.',
         'parameters': {
             'type': 'object',
             'properties': {'request': {'type': 'string', 'description': 'The requested library method and replacement intent'}},
@@ -216,6 +254,14 @@ SKILLS = {
 
 from mtstudio.studio.chat.questions import CONTRACT as _ASK_PERSON   # noqa: E402  (ask_person: questions as one card)
 SKILLS['ask_person'] = _ASK_PERSON
+REPORT_TOOLS = {'feedback_find': 'feedback.find', 'feedback_draft': 'feedback.draft'}   # offered only on a bug report's turns (agent.py _bind, skill report-a-bug)
+
+
+def report_contracts() -> dict:
+    from mtstudio.harness import feedback_tools, tools as harness_tools  # noqa: F401  (registers them)
+    return {row['function']['name']: {'label': harness_tools.REGISTRY[REPORT_TOOLS[row['function']['name']]].label, 'requires': [], 'produces': ['BugReportDraft'],
+                                      'description': row['function']['description'], 'parameters': {**row['function']['parameters'], 'additionalProperties': False}}
+            for row in harness_tools.schemas(list(REPORT_TOOLS.values()), access=('screen',))}
 
 
 class StudioSkills:
@@ -231,14 +277,47 @@ class StudioSkills:
         self.eyes = None    # the view tools' state for this turn (studio_chat_sight)
         self.slim = False   # the MT source is in the model's prompt: inspect_model leaves out what the source says plainly
         self._measured = None   # the evaluator context of this turn: the draft is built once for every measurement
+        self.helper_client = None   # () -> (client, model, problem) for ask_helper; None: the Chat's own local model (helper_agent.chat_client)
+        self.helpers_asked = 0
+        self._outside = None   # the project's MCP tools as contracts, found once per turn (outside_contracts)
 
     def contracts(self) -> dict:
-        """The skills this chat turn may request: the model skills, and the document skills when the question or workspace is about documents."""
+        """The skills this chat turn may request: the model skills, and the document skills when the question or workspace is about documents,
+        and the project's allow-listed MCP tools (audit AW-001)."""
         from mtstudio.studio.chat import sight as studio_chat_sight
         if not self.documents:
-            return {**SKILLS, **studio_chat_sight.contracts()}
+            return {**SKILLS, **studio_chat_sight.contracts(), **report_contracts(), **self.outside_contracts()}
         from mtstudio.studio.chat import documents as studio_chat_documents
-        return {**SKILLS, **studio_chat_documents.contracts()}
+        return {**SKILLS, **studio_chat_documents.contracts(), **self.outside_contracts()}
+
+    def outside_contracts(self) -> dict:
+        """The tools of the project's MCP servers a person switched on and allow-listed (harness/mcp_client.offered), as read tools of this
+        turn: mcp_<server>_<tool>. A server not running yet is started the first time a turn asks. Their results are marked untrusted."""
+        if self._outside is None:
+            self._outside = {}
+            project = (self.context or {}).get('project')
+            if project:
+                from mtstudio.harness import mcp_client, tools as harness_tools
+                try:
+                    ids = mcp_client.offered(self.root, project)
+                except Exception:   # noqa: BLE001  an MCP server never ends a Chat turn
+                    ids = []
+                for row in harness_tools.schemas(ids, access=('reach',)):
+                    function = row['function']
+                    self._outside[function['name']] = {'label': harness_tools.get(harness_tools.resolve_name(function['name'])).label, 'description': function['description'],
+                                                       'parameters': function['parameters'], 'requires': [], 'outside': True}
+        return self._outside
+
+    def outside_call(self, name: str, arguments: dict) -> dict:
+        """Run one allow-listed MCP tool through the harness tool contract (checked arguments, the untrusted mark, the server as the source)."""
+        from mtstudio.harness import tools as harness_tools
+        identifier = harness_tools.resolve_name(name)
+        context = harness_tools.ToolContext(self.root, project=(self.context or {}).get('project'), allow=('read',))
+        context.granted.add(identifier)
+        envelope = harness_tools.call(identifier, context, arguments)
+        if not envelope['ok']:
+            return {'error': envelope['error'] + (f' {envelope["hint"]}' if envelope.get('hint') else '')}
+        return {**(envelope['data'] if isinstance(envelope['data'], dict) else {'data': envelope['data']}), 'sources': envelope['sources']}
 
     def execute(self, name: str, arguments: dict, observations: list, trace: list, counted: bool = True):
         """Validate arguments, run prerequisites, and record the resulting evidence."""
@@ -283,21 +362,38 @@ class StudioSkills:
             result = self.measure(arguments.get('evaluator', ''), arguments.get('args') or {})
         elif name == 'read_source':
             from mtstudio.studio.chat.edit import read_source
-            result = read_source(self.context.get('source') or '', arguments.get('module', ''), arguments.get('lines', ''))
+            result = read_source(self.context.get('source') or '', arguments.get('module', ''), arguments.get('lines', ''),
+                                 users_of=arguments.get('users_of', ''), inputs_of=arguments.get('inputs_of', ''), component=arguments.get('component', ''),
+                                 root=self.root, source_path=self.context.get('source_path') or '')
         elif name in ('look_up', 'open_page'):
             result = self.model_pages(name, arguments)
+        elif name == 'ask_helper':
+            result = self.ask_helper(arguments.get('task', ''), arguments.get('names', ''))
         elif name == 'find_class':
             from mtstudio.studio.chat.edit import find_class
             result = find_class(self.root, arguments.get('query', ''))
+        elif name == 'read_skill':
+            result = self.read_skill(arguments.get('name', ''))
+        elif name == 'flex_check':
+            result = self.flex_check(arguments.get('name', ''), arguments.get('values') or [], observations)
         elif name.startswith('view_'):
             from mtstudio.studio.chat import sight as studio_chat_sight
             self.eyes = self.eyes or studio_chat_sight.Eyes(self.root, self.context)
             result = self.eyes.run(name, arguments)
+        elif name in REPORT_TOOLS:   # a bug report: looked through and drafted, never saved (harness/feedback_tools.py)
+            from mtstudio.harness import feedback_tools, tools as harness_tools
+            context = feedback_tools.grant(harness_tools.ToolContext(self.root, allow=('read',)), (self.context or {}).get('_recent'))
+            envelope = harness_tools.call(REPORT_TOOLS[name], context, arguments)
+            if not envelope['ok']:
+                raise ValueError(envelope['error'] + (f' {envelope["hint"]}' if envelope.get('hint') else ''))
+            result = envelope['data']
         elif name == 'ask_person':   # questions for the person as a card; the turn ends after it (agent.py)
             from mtstudio.studio.chat import questions as studio_chat_questions
             result = studio_chat_questions.clean(arguments, self.context)
         elif name == 'trace_geometry_completion':
             result = trace_geometry_completion(self.index, self.context, arguments.get('request'))
+        elif contract.get('outside'):   # an MCP server's tool (audit AW-001)
+            result = self.outside_call(name, arguments)
         elif name.startswith('doc_'):
             from mtstudio.studio.chat import documents as studio_chat_documents
             result = studio_chat_documents.run(self.root, self.context.get('project'), name, arguments)
@@ -307,6 +403,44 @@ class StudioSkills:
         observations.append({'skill': name, 'result': result, 'args': arguments})
         trace.append({'skill': name, 'label': contract['label'], 'status': 'complete'})
         return result
+
+    def read_skill(self, name: str) -> dict:
+        """A skill's how-to and the worked example nearest the request, capped as the full notes were (chat/sight.notes)."""
+        from mtstudio.studio.chat import sight as studio_chat_sight
+        found, _ = studio_chat_sight.discover(self.root, (self.context or {}).get('project'))
+        skill = found.get(str(name or '').strip())
+        if skill is None:
+            raise ValueError(f'There is no skill {name!r}. The skills: ' + ', '.join(sorted(found)[:30]))
+        asked = (self.context or {}).get('request') or (self.context or {}).get('_question') or ''
+        return {'name': skill.name, 'notes': studio_chat_sight.notes(skill, asked).strip()}
+
+    def flex_check(self, name: str, values: list, observations: list) -> dict:
+        """The flex check (harness/flex.py) on the change this turn last checked (propose_edit's proposed source), else on the open draft."""
+        from mtstudio.harness import flex
+        proposed = next((item['result'].get('proposed_source') for item in reversed(observations)
+                         if item.get('skill') == 'propose_edit' and (item.get('result') or {}).get('proposed_source')), None)
+        found = flex.flex_source(self.root, self.context['source_path'], proposed or self.context.get('source') or '', str(name or ''),
+                                 [str(value) for value in values] or None)
+        return {**found, 'on': 'the proposed change' if proposed else 'the open model'}
+
+    MAX_HELPERS = 2   # helpers one Chat turn may ask: each costs up to a minute of the model
+
+    def ask_helper(self, task: str, names: str = '') -> dict:
+        """A read-only helper answers one question in a fresh context: only the task, the file and the draft as it is now, never this conversation
+        (harness/helper_agent.py). A failure (no local model, model off) is an error result the Chat model reads, never a crash."""
+        from mtstudio.harness import agents, helper_agent
+        if self.helpers_asked >= self.MAX_HELPERS:
+            raise ValueError(f'This turn has asked {self.MAX_HELPERS} helpers already: answer from what they found.')
+        self.helpers_asked += 1
+        seconds = agents.HELPER['seconds']
+        client, model, problem = (self.helper_client or (lambda: helper_agent.chat_client(self.root, seconds)))()
+        if client is None:
+            return {'by': 'helper', 'task': task, 'error': problem or 'No local model is available for a helper.'}
+        answer = helper_agent.delegate(self.root, task=task, names=[item.strip() for item in str(names or '').split(',') if item.strip()],
+                                       source_path=self.context['source_path'], source=self.context.get('source') or '', client=client, model=model,
+                                       thread=str(self.context.get('_thread') or ''), caller='chat')
+        out = {key: answer.get(key) for key in ('by', 'task', 'answer', 'evidence', 'steps', 'seconds', 'model', 'note', 'run', 'stopped')}
+        return out if answer.get('ok') else {**out, 'error': answer.get('error') or 'The helper gave no answer.'}
 
     def model_pages(self, name: str, arguments: dict) -> dict:
         """The open model as pages (mtstudio/harness/model_graph), and the class pages they lead to (help_graph): one walk."""
@@ -377,7 +511,7 @@ class StudioSkills:
         result['parameters'] = [clean(row) for row in result['parameters']]
         if slim:
             result['objects'] = [{key: row[key] for key in ('symbol_path', 'mt_type', 'construction_name') if key in row} for row in result['objects']]
-            result.pop('parameters')   # the configuration section of the source lists them, with domains and defaults
+            result.pop('parameters')   # the parameters section of the source lists them, with domains and defaults
         if not result.get('available_templates'):
             result.pop('available_templates', None)
             result.pop('template_path', None)

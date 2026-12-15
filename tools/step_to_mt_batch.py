@@ -1,7 +1,7 @@
 """Convert every part listed in a parts.json (from step_parts.py) with step_to_mt.py, build each MT file the way the Studio does
 and compare it with its STEP solid: volume, bounding box, and the symmetric-difference volume the converter reports.
 
-    python tools/step_to_mt_batch.py "model_library/User Library/WingBeamAssy" [Part ...]
+    python tools/step_to_mt_batch.py "model_library/User Library/ExampleBeam" [Part ...]
 """
 import json
 import subprocess
@@ -30,7 +30,7 @@ for slug, part in index['parts'].items():
     step = project / 'reference' / part['file']
     out = project / 'library' / f'{slug}.mt'
     command = isolated_command(ROOT / 'tools' / 'step_to_mt.py', step, out, '--name', slug,
-                               '--seconds', '240', '--summary', f"{part['name']} ({slug.split('_')[1]}) of the imported assembly.")
+                               '--seconds', '240', '--summary', f"{' '.join((part['name'] or slug).replace(chr(34), chr(39)).split())}, rebuilt from its STEP file.")
     # a bent sheet is first read as a sheet-metal part (BaseFlange and EdgeFlanges, editable and unfoldable): kept when it builds and matches; then, for a
     # sheet whose flanges follow curved edges, as a BaseFlange with SweptFlanges (step_curved_sheet.py); else slabs and lofts (step_to_mt.py)
     sheet, attempts = None, []      # what each converter said, for the report: the user sees why a part is slabs and not a sheet

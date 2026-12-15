@@ -29,8 +29,8 @@ def _vertex(point):
 
 
 def _gap(a, b):
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-    measure = BRepExtrema_DistShapeShape(a, b)
+    from mtstudio.kernel.true_distance import distance as true_distance
+    measure = true_distance(a, b)
     return measure.Value() if measure.IsDone() else math.inf
 
 
@@ -146,17 +146,21 @@ def _axis_gap(first, second):
 def measure_between(first, second):
     """How two picked items sit to each other: the shortest distance and its two points, the offsets along x, y and z, the angle where both
     have a direction (two planes, two lines or axes, a line and a plane), and the distance between centres or parallel axes."""
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from mtstudio.kernel.true_distance import distance as true_distance
     (kind_a, item_a, row_a), (kind_b, item_b, row_b) = first, second
-    measure = BRepExtrema_DistShapeShape(item_a, item_b)
+    measure = true_distance(item_a, item_b)
     result = {}
     if measure.IsDone() and measure.NbSolution() > 0:
         a, b = _xyz(measure.PointOnShape1(1)), _xyz(measure.PointOnShape2(1))
         result.update(distance_m=measure.Value(), points_m=[a, b], delta_m=[y - x for x, y in zip(a, b)])
     if row_a.get('normal') and row_b.get('normal'):
         between = _angle(row_a['normal'], row_b['normal'])
-        result['angle_deg'] = between
         result['parallel'] = between < 1e-6 or abs(180 - between) < 1e-6
+        # as a person reads it (audit DM-120): the angle through the material between the two faces, then the other one. Faces point out of the part, so a
+        # 30 degree wedge has directions 150 degrees apart.
+        result['angle_deg'] = 0.0 if result['parallel'] else 180 - between
+        if not result['parallel']:
+            result['other_angle_deg'] = between
         if result['parallel']:
             result['plane_gap_m'] = abs(_dot([y - x for x, y in zip(row_a['origin_m'], row_b['origin_m'])], row_a['normal']))
     line_a, line_b = _line_of(row_a), _line_of(row_b)

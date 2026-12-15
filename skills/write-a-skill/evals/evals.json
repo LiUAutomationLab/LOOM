@@ -1,0 +1,7 @@
+{
+  "skill": "write-a-skill",
+  "tasks": [
+    {"id": "one-tool", "kind": "reply", "prompt": "Make a skill for fillet.", "expect": {"questions": 1}, "why": "It names one tool: the reply asks which job it is for and writes nothing yet."},
+    {"id": "only-a-topic", "kind": "reply", "prompt": "I want a skill about how we do lifting lugs.", "expect": {"questions": 2}, "why": "Only a topic: how they do it and what must never happen are theirs to say."}
+  ]
+}

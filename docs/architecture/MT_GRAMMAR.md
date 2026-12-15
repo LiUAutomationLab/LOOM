@@ -6,6 +6,9 @@ when the parser and this file disagree, one of them has a bug. Words and units c
 drawings and sketches add sections of their own: see [MT_DOCUMENT_GRAMMAR.md](MT_DOCUMENT_GRAMMAR.md) and
 [MT_SKETCH_LANGUAGE.md](MT_SKETCH_LANGUAGE.md).
 
+Each statement form, with its meaning and an example the parser reads, is also kept as data in
+`mtstudio/language/mt_grammar.py` (the table tools and agents read; page: MT_STATEMENTS.md).
+
 Notation: `'x'` is a literal token, `a b` is a sequence, `a | b` is a choice, `[ a ]` is optional, `{ a }` repeats zero or more times.
 
 ## Tokens
@@ -22,7 +25,7 @@ comment    = '//' { any character } end_of_line | '/*' { any character } '*/' ;
 
 Space and comments separate tokens and are otherwise ignored. MT has no reserved-word lexer: a keyword means something
 by where it stands, so a port may be called `value` or `input`. The names a person may not choose are
-`mt_names.RESERVED`. A Declaration's `configuration` may use any engineering unit (`kg`, `N`, `MPa`, ...).
+`mt_names.RESERVED`. A Declaration's `parameters` may use any engineering unit (`kg`, `N`, `MPa`, ...).
 
 ## File
 
@@ -30,7 +33,7 @@ by where it stands, so a port may be called `value` or `input`. The names a pers
 file          = { use } 'MT' name [ '<' type_parameters '>' ] [ 'extends' class ] '{' { section } '}' ;
 use           = 'use' qualified [ '.' '*' ] ';' ;
 qualified     = name { '.' name } ;
-section       = descriptor | natural_language | method_signature | configuration | engineering | algorithm
+section       = descriptor | about | outputs | parameters | engineering | steps
               | contract | declarations | constraints | knowledge | annotation | layout | diagram | implementation ;
 ```
 
@@ -41,20 +44,19 @@ section       = descriptor | natural_language | method_signature | configuration
 
 ```ebnf
 descriptor       = 'descriptor' '{' { name expression ';' } '}' ;          (* version "1.0"; usage Instance; role Document; *)
-natural_language = 'naturalLanguage' '{' { 'summary' string ';' | name string ';' | name '{' { any statement } '}' } '}' ;
+about            = 'about' '{' { 'summary' string ';' | name string ';' | name '{' { any statement } '}' } '}' ;
 
-method_signature = 'methodSignature' '{' { signature_line } '}' ;
-signature_line   = 'values' 'configuration' ';'
-                 | ( 'value' | 'static' ) type name [ 'source' reference ] [ 'optional' ] ';'
+outputs          = 'outputs' '{' { signature_line } '}' ;             (* every parameter is an input of the same name *)
+signature_line   = ( 'value' | 'static' ) type name [ 'source' reference ] [ 'optional' ] ';'
                  | 'input' type name 'cardinality' '[' digits ',' ( digits | '*' ) ']' ';'
                  | 'output' type name [ 'source' reference ] ';'
                  | 'expose' type name 'source' 'geometry' '.' qualified ';'
                  | 'objectMapping' '{' { name '=' name { '[' digits ']' } ';' } '}' ;
 
-configuration    = 'configuration' '{' { parameter } '}' ;
+parameters       = 'parameters' '{' { parameter } '}' ;
 parameter        = 'parameter' type name [ 'domain' expression ] ( 'default' expression | 'required' | 'optional' ) ';' ;
 
-algorithm        = 'algorithm' '{' ( primitive_body | { statement } ) '}' ;
+steps            = 'steps' '{' ( primitive_body | { statement } ) '}' ;
 primitive_body   = 'operation' name ';' [ 'arguments' '{' { name '=' expression ';' } '}' ] ;   (* no arguments: every input by its own name *)
 ```
 
@@ -74,7 +76,7 @@ field       = 'field' name name ( 'optional' [ 'placeholder' expression ] | 'pla
 A required `contract` field needs a `placeholder`. The `engineering` rule above is for ordinary files; a Declaration's or
 Interface's `engineering` block is described below.
 
-A Declaration's `configuration` may also hold `derived type name [ 'domain' expression ] ';'`,
+A Declaration's `parameters` may also hold `derived type name [ 'domain' expression ] ';'`,
 `relations { name = expression; }` and `constraints { expression; }`, and its `engineering` block holds
 `module qualified name;` and `( expose | require ) interface name.contract as name cardinality [ m, n ];` lines.
 Declarations are checked, never built.
@@ -106,23 +108,28 @@ statement   = module | binding | let | check | for_each | if | append ;
 module      = 'module' class name [ '(' [ name ':' expression { ',' name ':' expression } [ ',' ] ] ')' ] ';' ;   (* a(p: v) is a.p = v; *)
 binding     = name '.' name '=' expression ';' ;
 let         = 'let' type name '=' expression ';' ;
-check       = 'check' expression ';' ;
+check       = 'check' expression [ ',' string ] ';' ;                        (* the string is what a failed check says *)
 for_each    = 'for' 'each' name 'in' expression '{' { statement } '}' [ ';' ] ;
-if          = 'if' expression '{' { statement } '}' [ 'else' '{' { statement } '}' ] [ ';' ] ;
+if          = 'if' expression '{' { statement } '}' [ 'else' ( if | '{' { statement } '}' ) ] [ ';' ] ;
 append      = 'append' expression 'to' name ';' ;
 class       = qualified [ '<' type { ',' type } '>' ] ;
 type        = name [ '<' type { ',' type } '>' ] ;                         (* Length, List<Point>, Method<Solid> *)
 ```
 
-Statements run in the order their values need, not the order they are written: a binding may come before the module it
-reads. A module input that is not bound takes the class's default.
+Modules run in the order their values need, not the order they are written: a binding may come before the module it
+reads. `let`, `append`, `check`, `for each` and `if` run in the order they are written, so a `let` may read only the `let`s
+above it. A module input that is not bound takes the class's default.
+
+A part of an inserted assembly is read by its own output name (`cart.frame`). `cart.parts` is the list of them all in the order they are
+declared, so the number of a part in it changes when a part before it is suppressed or deleted: use it for the whole list.
 
 **Place bindings** (audit AS-014, 2026-12-09). Any module whose class has a `Solid` or `List<Solid>` output also takes four
 optional bindings that no class declares: `placeDx`, `placeDy`, `placeDz` (Length) and `placeAngle` (Angle). An absent one is
 0. After the module runs, each of its Solid and List<Solid> outputs is moved rigidly as `Geometry.Operations.PlaceSolid`
 moves a solid: turned by `placeAngle` about the vertical (world Z) axis through the origin, then shifted by
-(`placeDx`, `placeDy`, `placeDz`). Every reader of the module (`cup.solid`) sees the moved solid; Point and other outputs are
-not moved. So an inserted part is one statement with its place on it:
+(`placeDx`, `placeDy`, `placeDz`). Every reader of the module (`cup.solid`) sees the moved solid. The Point,
+Plane, Line and Port outputs of the same module are turned and moved with its solids (2026-12-13), so a joint on a point the
+part gives is on the part where it stands; curves, surfaces, profiles and numbers are not moved. So an inserted part is one statement with its place on it:
 
 ```
 module Kitchen.Cup cup;
@@ -160,16 +167,37 @@ A number with a length unit is a `Length` (stored in metres), with an angle unit
 `Integer` or `Real`. `+`, `-` and comparisons need the same dimension on both sides (`w + 5` is refused, `w + 5 mm` is
 not). `*` and `/` by a plain number keep the dimension; lengths multiply into an `Area` and a `Volume` and divide back
 (`span * chord` is an Area, `sqrt(area)` a Length, a Volume over an Area a Length); `/` of like dimensions is a plain number. A value bound to an input must have
-the input's type: a `Real` does not become a `Length`. A `List<Length>` of three values binds to a `Point` input (`corner: [0, 0, 0] mm`). The functions are listed in `mtstudio/language/mt_math.py`. The
+the input's type: a `Real` does not become a `Length`. A `List<Length>` of three values binds to a `Point` input (`corner: [0, 0, 0] mm`). The functions are listed in `mtstudio/language/mt_math.py`.
+Two numbers that agree to one part in 1e9 are equal for `==`, `!=`, `<`, `<=`, `>`, `>=` and for a domain's limits (`300 mm == 100 mm + 200 mm`).
+The two limits of a domain may be in different units of one kind: `domain [1 mm, 1 m]`.
+`floor`, `ceil`, `round` and `trunc` take a plain number and give an `Integer` (`range(floor(inputs.w / (20 mm)))`); a length is
+rounded to a step you say: `ceil(x / 1 mm) * 1 mm`. A parameter's default may be an expression of numbers and the parameters above it
+(`default parameters.w / 2`). The
 cases both the server and the editor are checked against are in `tests/fixtures/mt_arithmetic_cases.json`.
 
 ## Compatibility forms
 
+Four sections were renamed on 2026-12-14. Both words are read; LOOM writes the new one (`mtstudio/language/mt_words.py` holds the table, and
+`python tools/rename_mt_words.py <files>` rewrites files).
+
+| Before | Now |
+| --- | --- |
+| `naturalLanguage { summary "..."; }` | `about { summary "..."; }` (a document's summary and object stand in the one `about`) |
+| `methodSignature { values configuration; output Solid solid source algorithm.base.solid; }` | `outputs { output Solid solid source steps.base.solid; }` |
+| `configuration { parameter Length width default 60 mm; }`, `configuration.width` | `parameters { parameter Length width default 60 mm; }`, `parameters.width` |
+| `algorithm { ... }`, `algorithm.base.solid` | `steps { ... }`, `steps.base.solid` |
+| `boss.reverse = true;` (the 21 classes whose input turns a feature the other way, such as Extrude and the patterns) | `boss.flip = true;` |
+| `run.color = "blue";` (cables and decals) | `run.colour = "blue";` |
+
+Inside the app the older words remain the ids of these sections (symbol paths such as `algorithm.base`, keys such as `body:algorithm.base`).
+
+A file with the older words opens and builds as it is; `python tools/rename_mt_words.py <files or folders>` rewrites it.
+
 No library file uses the older forms, and new files must not. When a file in one of them is read, `mtstudio/language/mt_upgrade.py`
 rewrites it into the current form, so it opens and saving it writes the current form: `collections`, `primitive`, and
-`components` with `expressions` become `algorithm`; `compute` and local `components`/`expressions` groups are unwrapped;
+`components` with `expressions` become `steps`; `compute` and local `components`/`expressions` groups are unwrapped;
 `module Class name { port = value; };` becomes `module Class name; name.port = value;`; split `geometryObjects`/`geometryMethods`
 blocks become one `geometry` block. The parser itself reads only the sections above, plus the older object-form `geometry` block,
 which the recipe rewrite of older models still writes. Inside that `geometry` block `map Class name over list as item { ... };`
-is still read; in `algorithm` it is refused ("Use a declared MT module or an explicit for each loop"). In `algorithm` the parser
+is still read; in `steps` it is refused ("Use a declared MT module or an explicit for each loop"). In `steps` the parser
 refuses `module Class name { port = value; };` too: it opens only because `mt_upgrade.py` rewrites it first.

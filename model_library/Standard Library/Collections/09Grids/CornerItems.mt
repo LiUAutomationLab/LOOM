@@ -1,12 +1,12 @@
 MT CornerItems<T> {
   descriptor { usage Template; }
-  naturalLanguage { summary "Four ordered outer grid corners: 00, last-row/0, last-row/last-column, 0/last-column. Requires a rectangular grid with at least two rows and columns."; useWhen "Use it to retrieve the four outer corners of a grid, for individual cell corners use CellCorners."; }
-  methodSignature {
-    value List<List<T>> grid source configuration.grid;
-    output List<T> items source algorithm.items;
+  about { summary "Four ordered outer grid corners: 00, last-row/0, last-row/last-column, 0/last-column. Requires a rectangular grid with at least two rows and columns."; useWhen "Use it to retrieve the four outer corners of a grid, for individual cell corners use CellCorners."; }
+  outputs {
+    value List<List<T>> grid source parameters.grid;
+    output List<T> items source steps.items;
   }
-  configuration { parameter List<List<T>> grid required; }
-  algorithm {
+  parameters { parameter List<List<T>> grid required; }
+  steps {
     check count(inputs.grid) >= 2;
     let Integer lastRow = count(inputs.grid) - 1;
     let Integer lastColumn = count(inputs.grid[0]) - 1;

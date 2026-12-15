@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Save } from 'lucide-react';
+import InfoTip from '../InfoTip.jsx';
 import { api } from '../model.js';
 import MermaidView from '../agentic/MermaidView.jsx';
 import useCommand from '../agentic/useCommand.js';
@@ -67,9 +68,8 @@ function Diagrams({ projects, project, setProject, sourcePath, source, setNotice
           {item('model', 'This model\'s dependencies', { kind: 'model' }, !sourcePath || !source, 'Open a model first')}
           {item('history', 'Version history', { kind: 'history' }, !projects.find(row => row.name === project)?.tracking, 'Start a version history first')}
           {item('lifecycle', 'Agent run states', { kind: 'lifecycle' })}</ul>
-        <h4>New</h4><ul>{item('state', 'State chart', { kind: 'state' })}{item('flow', 'Flowchart', { kind: 'flow' })}{item('sequence', 'Sequence', { kind: 'sequence' })}</ul>
+        <h4>New <InfoTip about="asking for a diagram">Ask the assistant for a diagram too: a reply with a <code>```mermaid</code> block is drawn in the chat.</InfoTip></h4><ul>{item('state', 'State chart', { kind: 'state' })}{item('flow', 'Flowchart', { kind: 'flow' })}{item('sequence', 'Sequence', { kind: 'sequence' })}</ul>
         <h4>Saved in {project || 'the project'}</h4><ul>{saved.length ? saved.map(row => item(row.name, row.name, { kind: 'saved', name: row.name })) : <li className="ag-muted">None yet</li>}</ul>
-        <p className="ag-muted">Ask the assistant for a diagram too: a reply with a <code>```mermaid</code> block is drawn in the chat.</p>
       </nav>
       <section className="ag-diagram-editor">
         <textarea value={text} onChange={event => setText(event.target.value)} spellCheck={false} aria-label="Mermaid text" />

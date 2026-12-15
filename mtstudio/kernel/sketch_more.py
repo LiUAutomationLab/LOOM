@@ -32,7 +32,8 @@ def split(text):
 
 def unquote(token):
     if len(token) >= 2 and token[0] == token[-1] == '"':
-        return bytes(token[1:-1], 'utf-8').decode('unicode_escape') if '\\' in token else token[1:-1]
+        from mtstudio.language.mt_source_document import quoted_text
+        return quoted_text(token[1:-1])
     return token
 
 
@@ -421,6 +422,56 @@ def _text_shape(string, size, path):
     return StdPrs_BRepTextBuilder().Perform(font, NCollection_String(string), gp_Ax3(), Graphic3d_HTA_LEFT, Graphic3d_VTA_BOTTOM)
 
 
+def _joined_marks(shape):
+    """A letter whose parts overlap (the ring on an \u00c5, the hook under a \u00c7) with those parts as one outline. A font fills them as one, but two
+    outlines that cross inside a third, as in a plate, were refused as a profile (2026-12-14). Any other letter comes back as it is."""
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Fuse
+    from OCP.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
+    from OCP.TopAbs import TopAbs_FACE
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.BRep import BRep_Builder
+    from OCP.TopoDS import TopoDS_Compound
+    from OCP.BRepGProp import BRepGProp
+    from OCP.GProp import GProp_GProps
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRepBndLib import BRepBndLib
+    faces, found = [], TopExp_Explorer(shape, TopAbs_FACE)
+    while found.More():
+        faces.append(found.Current())
+        found.Next()
+    if len(faces) < 2:
+        return shape
+
+    def box(face):
+        around = Bnd_Box()
+        BRepBndLib.Add_s(face, around)
+        return around
+
+    def shared(a, b):
+        if box(a).IsOut(box(b)):
+            return False
+        props = GProp_GProps()
+        BRepGProp.SurfaceProperties_s(BRepAlgoAPI_Common(a, b).Shape(), props)
+        return abs(props.Mass()) > 1e-4
+    parts, joined = [], False
+    for face in faces:
+        for at, part in enumerate(parts):
+            if shared(part, face):
+                one = ShapeUpgrade_UnifySameDomain(BRepAlgoAPI_Fuse(part, face).Shape(), True, True, False)
+                one.Build()
+                parts[at], joined = one.Shape(), True
+                break
+        else:
+            parts.append(face)
+    if not joined:
+        return shape
+    whole, builder = TopoDS_Compound(), BRep_Builder()
+    builder.MakeCompound(whole)
+    for part in parts:
+        builder.Add(whole, part)
+    return whole
+
+
 def text_contours(string, height, font=None, bold=False, italic=False):
     """The closed outlines of `string` with capital letters `height` tall, baseline from (0, 0) along +u: [{'polygon': [[u, v], ...],
     'segments': [loop segments at z = 0]}]. Cached."""
@@ -445,6 +496,7 @@ def text_contours(string, height, font=None, bold=False, italic=False):
     scale = height / cap_height
     shape = _text_shape(string, reference, path)
     BRepLib.BuildCurves3d_s(shape)
+    shape = _joined_marks(shape)
     contours = []
     faces = TopExp_Explorer(shape, TopAbs_FACE)
     while faces.More():
@@ -459,11 +511,13 @@ def text_contours(string, height, font=None, bold=False, italic=False):
         faces.Next()
     if not contours:
         raise SketchError(f'the text {string!r} has no outline to draw (only spaces?)')
+    # from the left, then from below: the kernel gives them in another order each time the server starts, and their names (T.g1 ...) went with it
+    contours.sort(key=lambda row: tuple(round(min(spot[way] for spot in row['polygon']) / height, 5) for way in (0, 1)))
     _TEXT_CACHE[key] = contours
     return contours
 
 
-TEXT_ALIGN, TEXT_VALIGN = ('left', 'centre', 'center', 'right'), ('baseline', 'bottom', 'middle', 'top')
+TEXT_ALIGN, TEXT_VALIGN = ('left', 'centre', 'center', 'right', 'both'), ('baseline', 'bottom', 'middle', 'top')
 
 
 def _cap_scale(path):
@@ -476,11 +530,8 @@ def _cap_scale(path):
     return 1.0 / ((bbox_limits(box)[4] - bbox_limits(box)[1]) or 71.6)
 
 
-def text_glyphs(string, font=None, bold=False, italic=False, align='left', valign='baseline', spacing=1.0, line_spacing=1.0):
-    """Sketch text laid out letter by letter, capitals 1 tall: [{'contour', 'shift': (du, dv), 'width'}] where each letter's outlines
-    are drawn about its own left end and moved by `shift`. Lines break at a newline; each is aligned left, centre or right on the anchor;
-    the block sits on the anchor by its first baseline, its bottom, middle or top. `spacing` scales the advance from letter to letter,
-    `line_spacing` the font's distance from line to line."""
+def _outline_font(font, bold, italic):
+    """(the step from a letter to the next, the outlines of a letter, the distance from line to line) of a TrueType font, capitals 1 tall."""
     from OCP.NCollection import NCollection_String
     from OCP.StdPrs import StdPrs_BRepFont
     path = font_path(font, bold, italic)
@@ -490,24 +541,44 @@ def text_glyphs(string, font=None, bold=False, italic=False, align='left', valig
     metrics = StdPrs_BRepFont()
     if not metrics.Init(NCollection_String(path), 100.0, 0):
         raise SketchError(f'the font file {path} could not be read')
-    pitch = metrics.LineSpacing() * scale * line_spacing
+
+    def drawn(char):
+        try:
+            return text_contours(char, 1.0, font, bold, italic)
+        except SketchError:      # a letter with no outline
+            return []
+    return (lambda char, after: metrics.AdvanceX(char, after) * scale), drawn, metrics.LineSpacing() * scale
+
+
+def text_glyphs(string, font=None, bold=False, italic=False, align='left', valign='baseline', spacing=1.0, line_spacing=1.0):
+    """Sketch text laid out letter by letter, capitals 1 tall: [{'contour', 'shift': (du, dv), 'width'}] where each letter's outlines
+    are drawn about its own left end and moved by `shift`. Lines break at a newline; each is aligned left, centre or right on the anchor;
+    the block sits on the anchor by its first baseline, its bottom, middle or top. `spacing` scales the advance from letter to letter,
+    `line_spacing` the font's distance from line to line."""
+    from mtstudio.kernel import sketch_strokes
+    if sketch_strokes.is_strokes(font):      # single lines for engraving (SK-027)
+        if bold or italic:
+            raise SketchError('the single-line font has no bold or italic: each stroke is one line')
+        pitch = sketch_strokes.PITCH / sketch_strokes.CAP * line_spacing
+        tail = sketch_strokes.GAP / sketch_strokes.CAP      # the room after the last letter is not part of the line
+        step, drawn = (lambda char, _: sketch_strokes.letter(char)[1]), (lambda char: sketch_strokes.letter(char)[0])
+    else:
+        step, drawn, pitch = _outline_font(font, bold, italic)
+        pitch, tail = pitch * line_spacing, 0.0
     glyphs = []
     for row, line in enumerate(string.replace('\r', '').split('\n')):
         placed, u = [], 0.0
         for i, char in enumerate(line):
             nxt = line[i + 1] if i + 1 < len(line) else ' '
-            advance = metrics.AdvanceX(char, nxt) * scale
+            advance = step(char, nxt)
             if not char.isspace():
-                try:
-                    for contour in text_contours(char, 1.0, font, bold, italic):
-                        placed.append({'contour': contour, 'shift': [u, -row * pitch], 'width': advance})
-                except SketchError:      # a letter with no outline
-                    pass
+                placed += [{'contour': contour, 'shift': [u, -row * pitch], 'width': advance - tail, 'letter': i, 'letters': len(line)} for contour in drawn(char)]
             u += advance * spacing
-        width = u - (advance * (spacing - 1.0) if line else 0.0) if line else 0.0
-        move = {'left': 0.0, 'centre': -width / 2, 'center': -width / 2, 'right': -width}[align]
+        width = u - advance * (spacing - 1.0) - tail if line else 0.0
+        move = {'left': 0.0, 'centre': -width / 2, 'center': -width / 2, 'right': -width}.get(align, 0.0)
         for glyph in placed:
             glyph['shift'][0] += move
+            glyph['line'], glyph['round'] = width, u      # how long the line is, and with the room after its last letter
         glyphs += placed
     if not glyphs:
         raise SketchError(f'the text {string!r} has no outline to draw (only spaces?)')
@@ -540,8 +611,12 @@ def path_frame(samples, distance):
         if step <= 1e-15:
             continue
         if run + step >= distance or b is samples[-1]:
-            t = (distance - run) / step
-            return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], math.atan2(b[1] - a[1], b[0] - a[0])
+            t, angle = (distance - run) / step, math.atan2(b[1] - a[1], b[0] - a[0])
+            at = samples.index(b, 1)      # the samples of a curve are short straight pieces: its way turns evenly from corner to corner
+            side = lambda p, q: math.remainder(math.atan2(q[1] - p[1], q[0] - p[0]) - angle, 2 * math.pi) / 2 if math.dist(p, q) > 1e-15 else 0.0
+            before = side(samples[at - 2], a) if at > 1 else 0.0
+            after = side(b, samples[at + 1]) if at + 1 < len(samples) else 0.0
+            return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], angle + (before * (1 - t) + after * t if 0 <= t <= 1 and max(abs(before), abs(after)) < 0.3 else 0.0)
         run += step
     return list(samples[-1]), 0.0
 
@@ -645,15 +720,14 @@ def naca_points(code, chord, count=40):
 
 
 # ---------------------------------------------------------------- closed regions of crossing lines (F1)
-def region_faces(edges3d, picks, to3d):
-    """The faces the sketch's curves cut the plane into (any crossings and loose ends allowed), and those holding each picked point:
-    [(face, pick index)]. `edges3d` are Open CASCADE edges on the sketch plane."""
+def closed_faces(edges3d, to3d):
+    """The closed faces the sketch's curves cut the plane into (any crossings and loose ends allowed; the outside left out). `edges3d` are Open
+    CASCADE edges on the sketch plane."""
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Splitter
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
-    from OCP.BRepClass import BRepClass_FaceClassifier
     from OCP.Bnd import Bnd_Box
     from OCP.BRepBndLib import BRepBndLib
-    from OCP.TopAbs import TopAbs_FACE, TopAbs_IN
+    from OCP.TopAbs import TopAbs_FACE
     from OCP.TopExp import TopExp_Explorer
     from OCP.gp import gp_Dir, gp_Pln, gp_Pnt
     from mtstudio.kernel.occ_compat import bbox_limits, list_of_shape, occ_face
@@ -685,18 +759,76 @@ def region_faces(edges3d, picks, to3d):
     while explorer.More():
         faces.append(occ_face(explorer.Current()))
         explorer.Next()
-    chosen = []
-    for index, pick in enumerate(picks):
-        spot = gp_Pnt(*to3d(pick))
-        for face in faces:
-            if BRepClass_FaceClassifier(face, spot, 1e-7).State() == TopAbs_IN:
-                if _touches_sheet_edge(face, reach, centre, n, u):
-                    raise SketchError(f'region {pick[0]:g} {pick[1]:g}: the point is outside every closed region of the sketch')
-                chosen.append((face, index))
-                break
-        else:
-            raise SketchError(f'region {pick[0]:g} {pick[1]:g}: the point is on a curve, not inside a region')
-    return chosen
+    return [face for face in faces if not _touches_sheet_edge(face, reach, centre, n, u)]
+
+
+def in_face(face, spot):
+    """Whether a point in space lies inside a face (not on its boundary)."""
+    from OCP.BRepClass import BRepClass_FaceClassifier
+    from OCP.TopAbs import TopAbs_IN
+    from OCP.gp import gp_Pnt
+    return BRepClass_FaceClassifier(face, gp_Pnt(*spot), 1e-8).State() == TopAbs_IN
+
+
+def face_sides(face, named, normal):
+    """What lies round a closed region: {(edge name, 'left' | 'right')}, the side of each drawn edge the region is on, as the edge runs (inside
+    a circle is left). `named` is [(name, Open CASCADE edge)] on the plane with that normal."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from OCP.GeomAPI import GeomAPI_ProjectPointOnCurve
+    from OCP.TopAbs import TopAbs_EDGE
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.gp import gp_Pnt, gp_Vec
+    from mtstudio.kernel.occ_compat import occ_edge
+    curves = [(name, BRepAdaptor_Curve(edge)) for name, edge in named]
+    sides, explorer = set(), TopExp_Explorer(face, TopAbs_EDGE)
+    while explorer.More():
+        piece = occ_edge(explorer.Current())
+        explorer.Next()
+        if BRep_Tool.Degenerated_s(piece):
+            continue
+        run = BRepAdaptor_Curve(piece)
+        first, last = run.FirstParameter(), run.LastParameter()
+        middle = run.Value((first + last) / 2)
+        length = sum(run.Value(first + (last - first) * i / 8).Distance(run.Value(first + (last - first) * (i + 1) / 8)) for i in range(8))
+        for name, curve in curves:
+            low, high = curve.FirstParameter(), curve.LastParameter()
+            foot = GeomAPI_ProjectPointOnCurve(middle, curve.Curve().Curve(), low, high)
+            if not foot.NbPoints() or foot.LowerDistance() > 1e-7:
+                continue
+            spot, along = gp_Pnt(), gp_Vec()
+            curve.D1(foot.LowerDistanceParameter(), spot, along)
+            size = along.Magnitude() or 1.0
+            a = [along.X() / size, along.Y() / size, along.Z() / size]
+            left = [normal[1] * a[2] - normal[2] * a[1], normal[2] * a[0] - normal[0] * a[2], normal[0] * a[1] - normal[1] * a[0]]
+            step = min(1e-5, length * 1e-2)
+            for side, sign in (('left', 1), ('right', -1)):
+                if in_face(face, [p + sign * step * q for p, q in zip((middle.X(), middle.Y(), middle.Z()), left)]):
+                    sides.add((name, side))
+    return frozenset(sides)
+
+
+def inner_spot(polygons, wanted):
+    """A place (u, v) well inside a region given by its outlines (outer first, then holes): `wanted` itself when it is clear of the edges, else
+    the sampled place furthest from them."""
+    from mtstudio.kernel.sketch import _inside
+    inside = lambda p: sum(_inside(p, polygon) for polygon in polygons) % 2 == 1
+    sides = [(a, b) for polygon in polygons for a, b in zip(polygon, polygon[1:] + polygon[:1])]
+
+    def clear(p):
+        best = math.inf
+        for a, b in sides:
+            du, dv = b[0] - a[0], b[1] - a[1]
+            t = max(0.0, min(1.0, ((p[0] - a[0]) * du + (p[1] - a[1]) * dv) / (du * du + dv * dv or 1e-30)))
+            best = min(best, math.hypot(p[0] - a[0] - t * du, p[1] - a[1] - t * dv))
+        return best
+    us, vs = [p[0] for p in polygons[0]], [p[1] for p in polygons[0]]
+    size = max(max(us) - min(us), max(vs) - min(vs))
+    if inside(wanted) and clear(wanted) > size * 0.02:
+        return list(wanted)
+    spots = [[min(us) + (max(us) - min(us)) * (i + 0.5) / 24, min(vs) + (max(vs) - min(vs)) * (j + 0.5) / 24] for i in range(24) for j in range(24)]
+    spots = [p for p in spots if inside(p)]
+    return max(spots, key=clear) if spots else list(wanted)
 
 
 def _touches_sheet_edge(face, reach, centre, n, u):
@@ -708,6 +840,26 @@ def _touches_sheet_edge(face, reach, centre, n, u):
     BRepBndLib.Add_s(face, box)
     low, high = bbox_limits(box)[:3], bbox_limits(box)[3:]
     return any(abs(high[i] - low[i]) > reach * 1.5 for i in range(3))
+
+
+def _boundary(wire):
+    """The part of a face's wire that bounds it, or None: an open line that ends inside the face is an internal edge of it. The kernel was asked to walk
+    such a line as an outline, and the whole server went down (2026-12-14)."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeWire
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_EXTERNAL, TopAbs_INTERNAL
+    from OCP.TopExp import TopExp_Explorer
+    from mtstudio.kernel.occ_compat import occ_edge
+    edges, explorer = [], TopExp_Explorer(wire, TopAbs_EDGE)
+    while explorer.More():
+        edges.append(explorer.Current())
+        explorer.Next()
+    bounding = [edge for edge in edges if edge.Orientation() not in (TopAbs_INTERNAL, TopAbs_EXTERNAL)]
+    if len(bounding) == len(edges) or not bounding:
+        return wire if bounding else None
+    made = BRepBuilderAPI_MakeWire()
+    for edge in bounding:
+        made.Add(occ_edge(edge))
+    return made.Wire() if made.IsDone() else None
 
 
 def face_loops(face, from3d):
@@ -723,6 +875,7 @@ def face_loops(face, from3d):
         if not wire.IsSame(outer):
             wires.append(wire)
         explorer.Next()
+    wires = [kept for kept in map(_boundary, wires) if kept is not None]
     out = []
     for wire in wires:
         from OCP.BRepAdaptor import BRepAdaptor_CompCurve
@@ -855,7 +1008,7 @@ def inspect(sketch, points, samples):
     loose = sorted(name for name, touching in ends.items() if len(touching) == 1)
     branches = sorted(name for name, touching in ends.items() if len(touching) > 2)
     crossings = []
-    names = [name for name, edge in sketch['edges'].items() if not edge.get('builtin') and not edge.get('construction') and name in samples]
+    names = [name for name, edge in sketch['edges'].items() if not edge.get('builtin') and not edge.get('construction') and not edge.get('stroke') and name in samples]
     boxes = {}
     for name in names:
         run = samples[name]
@@ -867,6 +1020,8 @@ def inspect(sketch, points, samples):
             a, b = boxes[first], boxes[second]
             if a[0] > b[2] or b[0] > a[2] or a[1] > b[3] or b[1] > a[3]:
                 continue
+            if sketch['edges'][first].get('text') is not None and sketch['edges'][first].get('text') == sketch['edges'][second].get('text'):
+                continue      # two letters of one text: how they sit is the font's doing
             ignore = [points[n] for n in shared_points[first] & shared_points[second] if n in points]
             hit = _polylines_cross(samples[first], samples[second], ignore)
             if hit:
@@ -877,6 +1032,19 @@ def inspect(sketch, points, samples):
 
 
 def _polylines_cross(first, second, ignore, tolerance=1e-9):
+    if len(first) * len(second) > 400:      # all pairs at once; only where two pieces meet is it looked at one by one
+        import numpy as np
+        a, b = np.asarray(first, float), np.asarray(second, float)
+        (p, dp), (r, dr) = (a[:-1, None], np.diff(a, axis=0)[:, None]), (b[None, :-1], np.diff(b, axis=0)[None])
+        d = dp[..., 0] * dr[..., 1] - dp[..., 1] * dr[..., 0]
+        with np.errstate(divide='ignore', invalid='ignore'):
+            t = ((r[..., 0] - p[..., 0]) * dr[..., 1] - (r[..., 1] - p[..., 1]) * dr[..., 0]) / d
+            w = ((r[..., 0] - p[..., 0]) * dp[..., 1] - (r[..., 1] - p[..., 1]) * dp[..., 0]) / d
+        for i, j in np.argwhere((np.abs(d) >= 1e-20) & (t >= -tolerance) & (t <= 1 + tolerance) & (w >= -tolerance) & (w <= 1 + tolerance)):
+            at = [first[i][0] + float(t[i, j]) * (first[i + 1][0] - first[i][0]), first[i][1] + float(t[i, j]) * (first[i + 1][1] - first[i][1])]
+            if all(math.dist(at, spot) > 1e-6 for spot in ignore):
+                return at
+        return None
     for p, q in zip(first, first[1:]):
         for r, s in zip(second, second[1:]):
             d = (q[0] - p[0]) * (s[1] - r[1]) - (q[1] - p[1]) * (s[0] - r[0])

@@ -1,9 +1,9 @@
-/* Notices (2026-12-07 redesign, proposal A). Routine news is a one-line pill at the bottom centre of the 3D view; problems,
-   warnings and notices with buttons are cards at the bottom right of the view that fold into the status bar's bell; the bell
+/* Notices (2026-12-07 redesign, proposal A; one line for problems too since 2026-12-12). Everything that shows by itself is a line at the
+   bottom centre of the 3D view: routine news, and above it one problem in its colour, which folds into the status bar's bell; the bell
    opens the session's notice list. Same tokens as the dock, chat and Optimise cards, so light and dark follow the theme.
    "Notices appear at the" (Preferences) can still put them top centre, bottom right or bottom centre of the window. */
 
-.notice, .notice-pill, .notice-row { --tone: var(--sc-accent, #2f9e75); }
+.notice-pill, .notice-row { --tone: var(--sc-accent, #2f9e75); }
 .notice-success { --tone: light-dark(#1f7a58, #5fd3a6); }
 .notice-info    { --tone: light-dark(#2a6fd0, #7fb2f7); }
 .notice-warning { --tone: light-dark(#a86a00, #e8bd6a); }
@@ -12,18 +12,13 @@
 /* ---- where they go ---- */
 .notice-stack { position: fixed; z-index: 60; display: grid; gap: 8px; justify-items: stretch; pointer-events: none;
   right: min(var(--notice-inset-right, 18px), max(18px, calc(100vw - 448px))); bottom: 42px; width: min(400px, calc(100vw - 28px)); }
-.notice-cards { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.notice-pill-holder { display: flex; justify-content: center; }
+.notice-pill-holder { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .pref-notices-centre .notice-stack { right: auto; left: 50%; transform: translateX(-50%); }
 /* top centre: just under the ribbon, over the middle of the 3D view (the stack measures the ribbon's lower edge) */
 .pref-notices-top .notice-stack { right: auto; bottom: auto; left: 50%; transform: translateX(-50%); top: calc(var(--notice-top, 120px) + 10px); }
-.pref-notices-top .notice-pill-holder { order: -1; }
-/* in the 3D view (the default): the pill at the bottom centre, the cards at the bottom right, both above the view toolbar,
-   the history strip and the helper; with no 3D view on screen, the bottom of the window */
+/* in the 3D view (the default): the bottom centre, above the view toolbar, the history strip and the helper; with no 3D view on
+   screen, the bottom of the window */
 .pref-notices-view .notice-stack { display: contents; }
-.pref-notices-view .notice-cards { position: fixed; z-index: 60; pointer-events: none; width: min(360px, calc(100vw - 28px));
-  right: var(--nv-right, min(var(--notice-inset-right, 18px), max(18px, calc(100vw - 388px)))); bottom: var(--nv-bottom, 42px); }
-.pref-notices-view .notice-cards:has(~ .notice-pill-holder) { bottom: calc(var(--nv-bottom, 42px) + var(--nv-cards-lift, 42px)); }   /* narrow view: above the line, not under it */
 .pref-notices-view .notice-pill-holder { position: fixed; z-index: 60; pointer-events: none; left: var(--nv-centre, 50%); transform: translateX(-50%);
   bottom: var(--nv-bottom, 42px);
   max-width: min(620px, calc(100vw - 28px), var(--nv-pill-max, 620px)); }
@@ -39,26 +34,24 @@
 .notice-pill:hover .notice-close, .notice-pill:focus-within .notice-close { opacity: 1; }
 @keyframes notice-pill-in { from { opacity: 0; transform: translateY(6px); } }
 
-/* ---- the card ---- */
-.notice { position: relative; overflow: hidden; pointer-events: auto;
-  border: 1px solid color-mix(in srgb, var(--tone) 34%, var(--sc-border, #3f4552)); border-radius: 10px;
-  background: var(--sc-panel, #272b34); color: var(--sc-text, #dee2e8);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .28); font-size: 12.5px; line-height: 1.5;
-  animation: notice-in .22s ease-out both; }
-.notice.is-folding { animation: notice-fold .26s ease-in forwards; }
+/* ---- a problem's line ---- */
+.notice-line { border-color: color-mix(in srgb, var(--tone) 55%, var(--sc-border, #3f4552)); border-radius: 12px; }
+.notice-line .notice-pill-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
+.notice-line strong { font-weight: 650; }
+.notice-line .notice-link { flex: 0 0 auto; font-weight: 600; }
+.notice-pill.notice-line .notice-close { opacity: 1; }
+.notice-pill.is-folding { animation: notice-fold .26s ease-in forwards; }
 @keyframes notice-in { from { opacity: 0; transform: translateY(8px); } }
-@keyframes notice-fold { to { opacity: 0; transform: translate(24px, 40px) scale(.6); } }   /* down and right, towards the bell */
-.notice-head { display: flex; align-items: center; gap: 8px; padding: 6px 6px 2px 11px; }
+@keyframes notice-fold { to { opacity: 0; transform: translateY(26px) scale(.9); } }   /* down, towards the status bar */
+
+/* ---- parts the lines and the list share ---- */
 .notice-icon { display: grid; place-items: center; flex: 0 0 auto; color: var(--tone); }
-.notice-head strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 650; }
 .notice-count { flex: 0 0 auto; padding: 0 7px; border-radius: 999px; font-style: normal; font-size: 10.5px; font-weight: 600; background: color-mix(in srgb, var(--sc-text, #dee2e8) 10%, transparent); color: var(--sc-text, #dee2e8); }
 .notice-close { display: grid; place-items: center; flex: 0 0 auto; width: 24px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--sc-dim, #949ba8); cursor: pointer; }
 .notice-close:hover { background: color-mix(in srgb, var(--sc-text, #dee2e8) 10%, transparent); color: var(--sc-text, #dee2e8); }
-.notice-body { padding: 0 12px 10px 34px; }
-.notice-body p, .notice-row p { margin: 0; overflow-wrap: anywhere; }
-.notice details { margin-top: 6px; font-size: 11.5px; color: var(--sc-dim, #949ba8); }
-.notice summary, .notice-row summary { cursor: pointer; width: fit-content; }
-.notice pre, .notice-row pre { max-height: 140px; margin: 6px 0; padding: 8px 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--sc-rule, #353b47); border-radius: 8px;
+.notice-row p { margin: 0; overflow-wrap: anywhere; }
+.notice-row summary { cursor: pointer; width: fit-content; }
+.notice-row pre { max-height: 140px; margin: 6px 0; padding: 8px 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--sc-rule, #353b47); border-radius: 8px;
   background: color-mix(in srgb, var(--sc-text, #dee2e8) 6%, transparent); color: var(--sc-text, #dee2e8); font: 11px/1.45 ui-monospace, 'Cascadia Code', Consolas, monospace; }
 .notice-link { display: inline-flex; align-items: center; gap: 5px; padding: 2px 0; border: 0; background: none; color: var(--tone, var(--sc-accent)); font: inherit; font-size: 11.5px; cursor: pointer; }
 .notice-link:hover { text-decoration: underline; }
@@ -66,9 +59,7 @@
 .notice-action { min-height: 26px; padding: 0 11px; border: 1px solid color-mix(in srgb, var(--tone) 42%, var(--sc-border, #3f4552)); border-radius: 7px; cursor: pointer;
   background: color-mix(in srgb, var(--tone) 12%, var(--sc-panel, #272b34)); color: var(--sc-text, #dee2e8); font: inherit; font-size: 12px; font-weight: 550; transition: background .15s; }
 .notice-action:hover { background: color-mix(in srgb, var(--tone) 22%, var(--sc-panel, #272b34)); }
-.notice :focus-visible, .notice-pill :focus-visible, .notice-list :focus-visible { outline: 2px solid var(--tone, var(--sc-accent)); outline-offset: 2px; }
-.notice-timer { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; transform-origin: left; background: color-mix(in srgb, var(--tone) 55%, transparent); animation: notice-run linear forwards; }
-@keyframes notice-run { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.notice-pill :focus-visible, .notice-list :focus-visible { outline: 2px solid var(--tone, var(--sc-accent)); outline-offset: 2px; }
 
 /* ---- the notice list, above the status bar's bell ---- */
 .notice-list { position: fixed; z-index: 70; right: 12px; bottom: 30px; width: min(400px, calc(100vw - 24px)); max-height: min(60vh, 520px); display: flex; flex-direction: column;
@@ -89,5 +80,5 @@
 .notice-row.is-fresh { background: color-mix(in srgb, var(--tone) 9%, transparent); }
 .notice-time { color: var(--sc-dim, #949ba8); font-size: 11px; font-variant-numeric: tabular-nums; }
 
-@media (prefers-contrast: more) { .notice, .notice-pill, .notice-list { border-color: var(--sc-text, #dee2e8); } }
-@media (prefers-reduced-motion: reduce) { .notice, .notice-pill, .notice-list, .notice.is-folding { animation: none; } .notice-timer { display: none; } .notice-action, .notice-pill .notice-close { transition: none; } }
+@media (prefers-contrast: more) { .notice-pill, .notice-list { border-color: var(--sc-text, #dee2e8); } }
+@media (prefers-reduced-motion: reduce) { .notice-pill, .notice-list, .notice-pill.is-folding { animation: none; } .notice-action, .notice-pill .notice-close { transition: none; } }

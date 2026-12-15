@@ -2,18 +2,17 @@ MT DivideInteger {
   descriptor {
     version "0.8"; usage Template;
   }
-  methodSignature {
-    values configuration;
-    output Real quotient source algorithm.quotient;
+  outputs {
+    output Real quotient source steps.quotient;
   }
-  configuration {
+  parameters {
     parameter Integer numerator required;
     parameter Integer denominator required;
   }
-  algorithm {
+  steps {
     let Real quotient = inputs.numerator / inputs.denominator;
   }
-  naturalLanguage {
+  about {
     summary "Divide two integers and return a real quotient; reject a zero denominator."; useWhen "Use it to divide two integers and return a real quotient, rejecting a zero denominator.";
   }
 }

@@ -1,16 +1,12 @@
 MT MountingBracket {
-  descriptor { usage Template; }
-  naturalLanguage { summary "A new model: one point at the origin. Sketch or build from the Origin section of the Browser."; }
-  methodSignature {
-    output Point origin source algorithm.origin.point;
-    output Solid extrude_closed_profile1 source algorithm.fillet_edges1.solid;
+  descriptor { version "0.1"; usage Instance; }
+  about { summary "A flat mounting bracket built by hand in the Studio: an 80 x 50 mm plate 6 mm thick, with two 6 mm bolt holes for M6 screws (at 40, 10 mm and 60, 30 mm from its corner) and its four corners rounded 5 mm. The step names are the ones the Studio gave while it was drawn."; }
+  outputs {
+    output Solid extrude_closed_profile1 source steps.fillet_edges1.solid;
   }
-  configuration { }
-  algorithm {
-    module Geometry.Points.PointXYZ origin;
-    origin.x = 0 m;
-    origin.y = 0 m;
-    origin.z = 0 m;
+  parameters { }
+  steps {
+    // Plate: an 80 x 50 mm rectangle from the origin, extruded 6 mm up.
     module Geometry.Planes.StandardPlane plane_xy;
     plane_xy.orientation = "XY";
     module Geometry.Sketches.Sketch sketch_1;
@@ -38,6 +34,7 @@ MT MountingBracket {
     extrude_closed_profile1.profile = sketch_1.profile;
     extrude_closed_profile1.plane = sketch_1.plane;
     extrude_closed_profile1.distance = 6 mm;
+    // Two 6 mm holes for M6 screws, each at a point on the top face; 10 mm deep, so through the 6 mm plate.
     module Geometry.Points.DirectedPoint pick;
     pick.x = 40 mm;
     pick.y = 10 mm;
@@ -74,10 +71,11 @@ MT MountingBracket {
     hole_wizard2.plated = "no";
     hole_wizard2.slotAngle = 0 deg;
     hole_wizard2.solid = hole_wizard1.solid;
+    hole_wizard2.diameter = 6 mm;
+    hole_wizard2.depth = 10 mm;
     hole_wizard2.slotLength = 0 mm;
-    hole_wizard2.depth = 0 mm;
-    hole_wizard2.diameter = 0 mm;
     hole_wizard2.at = pick_2.point;
+    // Round the four upright corners of the plate.
     module Geometry.Operations.FilletEdges fillet_edges1;
     fillet_edges1.solid = hole_wizard2.solid;
     fillet_edges1.radius = 5 mm;

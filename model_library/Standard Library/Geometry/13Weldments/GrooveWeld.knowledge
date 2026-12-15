@@ -4,12 +4,16 @@ knowledge Geometry.Weldments.GrooveWeld {
   input solid "one of the two plates";
   input face "a click on the plates' top face beside the seam: the side the groove opens to";
   input depth "how deep the groove runs; 0 is the whole plate thickness";
-  input angle "included angle of the V; 0 is a square groove";
+  input angle "included angle of a V or U, the lean of the one prepared side of a bevel or J; 0 is a square groove";
   input rootGap "gap between the plates at the root of the groove";
   input reinforcement "height of the cap above the face";
+  input shape "V cuts both plates; bevel and J cut the clicked plate only; U and J are round at the root";
+  input rootRadius "radius at the root of a U or J groove";
+  input cut "the groove is cut out of both plates, so their volume and mass are right";
+  input other "the second plate, needed when cut is on";
   input process "welding process";
   input material "material of the weld";
   aliases { "groove weld"; "butt weld"; "V weld"; "full penetration weld"; }
-  works "a single-V or square groove section run along the seam between two butted plates";
+  works "a V, bevel, U, J or square groove section run along the seam between two butted plates";
   notFor "corner and tee joints: use WeldBead or WeldBeadAtFaces";
 }

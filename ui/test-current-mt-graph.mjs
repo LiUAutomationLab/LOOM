@@ -25,7 +25,7 @@ test('algorithm bodies and scripted statements survive both knowledge projection
     {element_id:'loop',kind:'Loop',section:'algorithm',parent_element_id:'root',symbol_path:'algorithm.each_item'},
     {element_id:'list',kind:'ComputedValue',section:'algorithm',parent_element_id:'root',symbol_path:'algorithm.results'}];
   const model=currentMtGraph(files,files[0].source_path,files[0].source_path,{...graph,nodes});
-  assert.equal(mtSections(model).find(s=>s.name==='algorithm').label,'Algorithm');
+  assert.equal(mtSections(model).find(s=>s.name==='algorithm').label,'Steps');
   assert.equal(mtSections(model).find(s=>s.name==='algorithm').nodes.length,3);
 });
 

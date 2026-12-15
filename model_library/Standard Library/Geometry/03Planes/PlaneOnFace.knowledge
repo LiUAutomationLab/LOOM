@@ -11,7 +11,7 @@ knowledge Geometry.Planes.PlaneOnFace {
   input axis "the line whose direction is the normal when directionFrom is line or edge";
   input axisSolid "the solid carrying the straight edge or round face that gives the direction";
   input axisAt "a point picked on that edge or round face";
-  input reverse "turns the normal the other way";
+  input flip "turns the normal the other way";
   needs "directionFrom=plane normal: plane";
   aliases { "plane from point and normal"; "plane by numbers"; }
   works "makes a plane through typed x, y, z with a typed or picked normal direction; it does not follow a face";

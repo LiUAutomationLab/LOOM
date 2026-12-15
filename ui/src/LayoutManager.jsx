@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import InfoTip from './InfoTip.jsx';
 import { SETTINGS, getValues, setValues } from './settings.js';
 import { WORKSPACES } from './commandMap.js';
 import { markFileLayoutAnswered } from './FileLayoutBar.jsx';
@@ -36,7 +37,7 @@ export default function LayoutManager({ values, file = null, onError, onApplied 
   return <div className="layout-manager">
     <form className="layout-save" onSubmit={event => { event.preventDefault(); save(); }}>
       <input aria-label="Layout name" placeholder="Name this arrangement, for example Code focus" maxLength={40} value={name} onChange={event => setName(event.target.value)} />
-      <button type="submit" className="button" disabled={!name.trim()}>Save the layout as it is now</button>
+      <button type="submit" className="button" disabled={!name.trim()}>Save the layout as it is now</button> <InfoTip about="layouts">A layout keeps the panel widths, the Browser's place and state, the right-hand pane, the ribbon pins and the layout settings on this page. Not the models that are open, the theme or the mouse. Changes you make inside a workspace last until it is opened again; save the layout under the same name to keep them.</InfoTip>
     </form>
     <ul className="layout-list" aria-label="Saved layouts">
       <li><span className="layout-name">{DEFAULT_LAYOUT.name}<small>panel widths, Browser, ribbon pins and the layout settings, back to the factory</small></span>
@@ -55,12 +56,11 @@ export default function LayoutManager({ values, file = null, onError, onApplied 
     </ul>
     {file?.path && <p className="layout-file-line">{kept ? <>{fileName} keeps the layout <strong>{kept.name}</strong>.
       <button type="button" className="button" onClick={() => use(kept)}>Apply</button><button type="button" className="link-button" onClick={unkeep}>Stop keeping it</button></>
-      : <>{fileName} keeps no layout. Save one above, then press Keep with this file.</>} The file changes like any edit: save it to keep the layout.</p>}
+      : <>{fileName} keeps no layout. Save one above, then press Keep with this file.</>} Save the file to keep it.</p>}
     <h4 className="layout-subhead">Apply automatically when a workspace opens</h4>
     <div className="layout-assign">{WORKSPACES.map(space => <label key={space.id}><span>{space.label}</span>
       <select aria-label={`Layout for the ${space.label} workspace`} value={assigned[space.id] || ''} onChange={event => assign(space.id, event.target.value)}>
         <option value="">None (keep what I have)</option><option value={DEFAULT_LAYOUT.id}>{DEFAULT_LAYOUT.name}</option>
         {layouts.map(layout => <option key={layout.id} value={layout.id}>{layout.name}</option>)}</select></label>)}</div>
-    <p className="gesture-note">A layout keeps the panel widths, the Browser's place and state, the right-hand pane, the ribbon pins and the layout settings on this page. Not the models that are open, the theme or the mouse. Changes you make inside a workspace last until it is opened again; save the layout under the same name to keep them.</p>
   </div>;
 }

@@ -1,6 +1,6 @@
 MT WiringSchematic extends Documents.Profiles.ListProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "list"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "The wires, connectors and signals of a product.";
     concepts {
       Documents.Type;

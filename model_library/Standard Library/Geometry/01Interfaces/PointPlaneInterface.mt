@@ -1,6 +1,6 @@
 MT PointPlaneInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries a point and reference plane as one composite geometric connection.";
     concepts {
       Interfaces.GeometryInterface;

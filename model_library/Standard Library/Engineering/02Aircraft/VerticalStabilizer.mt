@@ -1,13 +1,13 @@
 MT VerticalStabilizer {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Represents the vertical tail surface providing directional stability and yaw control.";
     concepts {
       PhysicalArchitecture.SteeringSurface;
     }
   }
 
-  configuration {
+  parameters {
     parameter Length height domain [0.5 m, 20 m] default 4 m;
     parameter Length rootChord domain [0.2 m, 15 m] default 3 m;
     parameter Angle sweep domain [-10 deg, 70 deg] default 35 deg;

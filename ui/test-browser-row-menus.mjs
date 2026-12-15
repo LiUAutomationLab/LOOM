@@ -45,7 +45,7 @@ test('a folder head collapses, renames and deletes; a feature menu offers folder
   assert.equal(folderMenu({ name: 'Wing' }).at(-1).danger, true);
   const items = featureLinkItems({ name: 'a' }, { names: ['a', 'b'], inFolder: 'Wing', feeds: 2, reads: 0 });
   assert.deepEqual(ids(items), ['folder-new', 'folder-out', 'show-feeds', 'show-reads']);
-  assert.match(items[0].label, /Group 2 features/);
+  assert.match(items[0].label, /Group 2 rows/);
   assert.deepEqual(items[0].run.names, ['a', 'b']);
   assert.equal(items.find(item => item.id === 'show-feeds').disabled, false);
   assert.equal(items.find(item => item.id === 'show-reads').disabled, true, 'nothing to show when it reads nothing');

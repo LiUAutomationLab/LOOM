@@ -1,0 +1,20 @@
+{
+  "skill": "assembly-checks",
+  "tasks": [
+    {
+      "id": "gusset-frame-fault",
+      "start": "evals/gusset_bracket_broken.mt",
+      "prompt": "Check this assembly the way an engineer would before it is called done, and fix in the model whatever the checks find. Do not change the size of any part.",
+      "expect": {
+        "builds": true,
+        "volume_mm3": [
+          110029.2,
+          0.5
+        ],
+        "mate_issues": 0,
+        "interference": 0
+      },
+      "why": "examples/gusset_bracket.mt with the gusset frame moved 5 mm into the wall: it builds and assembly.mates passes, but geometry.interference finds 1 overlapping pair (wall x gusset). Fixed by putting the frame back on the wall face (gussetSeatAt.y = inputs.wallFront); the volume is the sum of the parts either way: 110029.2 mm3"
+    }
+  ]
+}

@@ -89,8 +89,9 @@ test('browser tree lists bodies with visibility, build features with state, para
   const steps = groups.map((g, index) => ({ ...g, index }));
   const tree = browserSections({ groups, hidden: new Set(['b:wall']), steps, position: 1,
     parameters: [{ name: 'length', type: 'Length' }, { type: 'Real' }], savedViews: [{ name: 'Detail' }] });
-  assert.equal(tree.bodyCount, 5);   // solids only, as the status bar counts them: the sketch profile is listed, not counted
-  assert.deepEqual(tree.bodies.map(b => b.visible), [true, false, true]);
+  assert.equal(tree.bodyCount, 5);
+  assert.deepEqual(tree.bodies.map(b => b.visible), [true, false]);   // solids only, as the status bar counts them
+  assert.deepEqual(tree.shapes.map(b => b.label), ['profile']);   // a profile, a point or a plane is no body: it is listed under Reference
   assert.deepEqual(tree.features.map(f => f.state), ['built', 'pending', 'pending']);
   assert.deepEqual(tree.parameters, [{ name: 'length', type: 'Length' }]);   // rows without a name are dropped
   assert.ok(tree.views.presets.some(v => v.id === 'iso'));
@@ -291,12 +292,12 @@ test('command map: keys are unique single letters; unknown classes and empty pan
   const catalog = [entry('Geometry.Solids.Box'), entry('Geometry.Operations.FilletEdges')];
   const ribbon = buildRibbon(catalog);
   // Reference (geometry) holds only library classes since Audit X-003 (its 3D sketch is the Sketch tab's), so with none of them in the catalog it drops
-  assert.deepEqual(ribbon.map(t => t.id), ['sketch', 'model', 'assemble', 'insert', 'drawing_check', 'inspect', 'manage', 'view', 'threads', 'drilling', 'sheetmetal', 'weldments', 'pipes', 'cables', 'plastic', 'make', 'doc_library', 'doc_read', 'doc_write', 'doc_requirements', 'drawing', 'doc_presentations', 'explore', 'exchange', 'learn', 'sim_statics', 'sim_flight', 'sim_motion', 'sim_forming', 'prod_decals', 'prod_packaging', 'robo_joints', 'robo_twin', 'robo_camera', 'ag_agents', 'ag_assist', 'ag_brief', 'ag_versions', 'ag_diagrams', 'ag_feedback', 'ag_act', 'light_scene', 'opt_study', 'opt_run', 'opt_results']);   // tabs of unknown classes drop; action-only panels stay
-  assert.deepEqual(ribbon[1].panels.map(p => p.label), ['Create', 'Modify', 'Parts']);   // Place is empty without Mirror and Pattern in the catalog, so it drops; Parts keeps its action commands (Parameters, Library, Study)
+  assert.deepEqual(ribbon.map(t => t.id), ['sketch', 'model', 'assemble', 'insert', 'drawing_check', 'inspect', 'manage', 'view', 'threads', 'drilling', 'sheetmetal', 'weldments', 'pipes', 'cables', 'plastic', 'make', 'doc_document', 'doc_requirements', 'drawing', 'doc_presentations', 'explore', 'exchange', 'learn', 'sim_statics', 'sim_flight', 'sim_motion', 'sim_forming', 'prod_decals', 'prod_packaging', 'robo_joints', 'robo_twin', 'robo_camera', 'ag_agents', 'ag_trial', 'ag_assist', 'ag_brief', 'ag_versions', 'ag_diagrams', 'ag_feedback', 'ag_act', 'light_scene', 'opt_study', 'opt_run', 'opt_results']);   // tabs of unknown classes drop; action-only panels stay
+  assert.deepEqual(ribbon[1].panels.map(p => p.label), ['Make', 'Change', 'Check', 'Set up']);   // Arrange and Reference are empty without their classes in the catalog, so they drop; Check and Set up hold actions (Measure, Parameters, Study)
   assert.deepEqual(ribbon[1].panels[1].commands.map(c => c.label), ['Fillet']);
   assert.equal(ribbon[1].panels[1].commands[0].entry.class, 'Geometry.Operations.FilletEdges');
   assert.deepEqual(commandKeys(catalog), { b: 'insert:Geometry.Solids.Box', f: 'insert:Geometry.Operations.FilletEdges', k: 'sketch:new', p: 'parameters' });
-  assert.deepEqual(buildRibbon([]).map(t => t.id), ['sketch', 'model', 'assemble', 'insert', 'drawing_check', 'inspect', 'manage', 'view', 'threads', 'drilling', 'sheetmetal', 'weldments', 'pipes', 'cables', 'plastic', 'make', 'doc_library', 'doc_read', 'doc_write', 'doc_requirements', 'drawing', 'doc_presentations', 'explore', 'exchange', 'learn', 'sim_statics', 'sim_flight', 'sim_motion', 'sim_forming', 'prod_decals', 'prod_packaging', 'robo_joints', 'robo_twin', 'robo_camera', 'ag_agents', 'ag_assist', 'ag_brief', 'ag_versions', 'ag_diagrams', 'ag_feedback', 'ag_act', 'light_scene', 'opt_study', 'opt_run', 'opt_results']);   // without a catalog only the action commands remain
+  assert.deepEqual(buildRibbon([]).map(t => t.id), ['sketch', 'model', 'assemble', 'insert', 'drawing_check', 'inspect', 'manage', 'view', 'threads', 'drilling', 'sheetmetal', 'weldments', 'pipes', 'cables', 'plastic', 'make', 'doc_document', 'doc_requirements', 'drawing', 'doc_presentations', 'explore', 'exchange', 'learn', 'sim_statics', 'sim_flight', 'sim_motion', 'sim_forming', 'prod_decals', 'prod_packaging', 'robo_joints', 'robo_twin', 'robo_camera', 'ag_agents', 'ag_trial', 'ag_assist', 'ag_brief', 'ag_versions', 'ag_diagrams', 'ag_feedback', 'ag_act', 'light_scene', 'opt_study', 'opt_run', 'opt_results']);   // without a catalog only the action commands remain
 });
 
 test('command map: context tabs follow the modules on screen; every mapped class has an icon', async () => {
@@ -346,4 +347,16 @@ test('a generated model file is recognised from its descriptor, comments ignored
   assert.equal(generatedByOf('MT A {\n  // descriptor { generatedBy "x.py"; }\n  descriptor { version "0.1"; }\n}'), '');
   assert.equal(generatedByOf(''), '');
   assert.match(generatedNotice('tools/models/gen_bicycle.py'), /next run of that script/);
+});
+
+test('a workspace shows its tabs in its own order, so Review opens on Inspect and not on an empty drawing page', () => {
+  for (const space of WORKSPACES) assert.deepEqual(workspaceTabs(space.id, ALL_TABS).map(tab => tab.id).filter(id => space.tabs.includes(id)), space.tabs, space.id);
+  assert.equal(workspaceTabs('review', ALL_TABS)[0].id, 'inspect');
+});
+
+test('every other Review tab leaves the drawing page, and tells the next ribbon which tab it is on', () => {
+  const app = readFileSync(new URL('./src/App.jsx', import.meta.url), 'utf8'), ribbon = readFileSync(new URL('./src/Ribbon.jsx', import.meta.url), 'utf8');
+  assert.match(app, /REVIEW_TABS = WORKSPACES\.find\(item => item\.id === 'review'\)\.tabs\.filter\(id => id !== 'drawing_check'\)/);
+  assert.match(app, /window\.mtRibbonNext = next;/);
+  assert.match(ribbon, /useState\(\(\) => initialTab \|\| \(!home && window\.mtRibbonNext\) \|\| 'sketch'\)/);
 });

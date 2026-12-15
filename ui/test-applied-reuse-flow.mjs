@@ -19,7 +19,7 @@ try {
   page.on('dialog', dialog => dialog.accept());
   await page.goto('http://127.0.0.1:' + port + '/');
   await openByName(page, 'RibFrameRectangles');
-  await page.getByRole('button', { name: '3D', exact: true }).click();
+  await page.locator('.lens-switch button[data-view="three"]').click();
   await page.getByRole('tab', { name: 'Chat' }).click();
   await page.waitForFunction(chatIsReady);
   await page.getByRole('textbox', { name: 'Chat message' }).fill('Can ds be reused between the other ribs?');
@@ -48,7 +48,7 @@ try {
     pending: Boolean(document.querySelector('.mtc-live')),
     contextError: document.querySelector('.chat-context .chat-error')?.textContent || '',
     planError: document.querySelector('.chat-composer .chat-error')?.textContent || '',
-    warnings: [...document.querySelectorAll('.workspace-warnings')].map(node => node.textContent),
+    warnings: [...document.querySelectorAll('.notice-line')].map(node => node.textContent),
     actions: [...document.querySelectorAll('.chat-actions button')].map(node => ({ text: node.textContent, disabled: node.disabled })),
     undo: document.querySelector('.chat-undo')?.textContent || '',
     latestAnswer: [...document.querySelectorAll('.chat-answer')].at(-1)?.textContent?.slice(0, 260) || '',

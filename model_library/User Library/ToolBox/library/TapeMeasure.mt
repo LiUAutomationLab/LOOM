@@ -1,17 +1,17 @@
 MT TapeMeasure {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A 5 m pocket tape measure lying on its side on the plane z = 0, in the corner x >= 0, y >= 0: a case 72 x 68 x 36 mm with a different radius on each corner (Fillet at points) and softened faces, the blade coming out of the mouth with its end hook, a slide lock on the front and a round label on the side. Four bodies: case, blade, lock and label. The case is cut by the other three, so nothing overlaps."; }
-  methodSignature {
-    value String caseMaterial source configuration.caseMaterial;
-    output Solid body source algorithm.caseTagged.solid;
-    output Solid blade source algorithm.bladeTagged.solid;
-    output Solid lock source algorithm.lockTagged.solid;
-    output Solid label source algorithm.labelTagged.solid;
+  about { summary "A 5 m pocket tape measure lying on its side on the plane z = 0, in the corner x >= 0, y >= 0: a case 72 x 68 x 36 mm with a different radius on each corner (Fillet at points) and softened faces, the blade coming out of the mouth with its end hook, a slide lock on the front and a round label on the side. Four bodies: case, blade, lock and label. The case is cut by the other three, so nothing overlaps."; }
+  outputs {
+    value String caseMaterial source parameters.caseMaterial;
+    output Solid body source steps.caseTagged.solid;
+    output Solid blade source steps.bladeTagged.solid;
+    output Solid lock source steps.lockTagged.solid;
+    output Solid label source steps.labelTagged.solid;
   }
-  configuration {
+  parameters {
     parameter String caseMaterial default "ABS Plastic #f4c20d";
   }
-  algorithm {
+  steps {
     // case: the blade leaves at the bottom front corner (x = 72, y = 0), so that corner is the sharpest
     module ToolBox.library.TbBlock caseBlock;
     caseBlock.sizeX = 72 mm; caseBlock.sizeY = 68 mm; caseBlock.sizeZ = 36 mm;

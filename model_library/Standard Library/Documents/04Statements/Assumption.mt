@@ -1,6 +1,6 @@
 MT Assumption {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L2"; keyword "assumption"; }
-  naturalLanguage {
+  about {
     summary "What is taken as true without being shown.";
     concepts {
       Documents.Statement;

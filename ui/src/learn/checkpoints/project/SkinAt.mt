@@ -1,23 +1,23 @@
 MT SkinAt {
   descriptor { usage Template; }
-  naturalLanguage { summary "The radius and centre height of the fuselage at any station, read from MyFuselage's section lists. Between two neighbouring sections the skin is straight, so a straight-line interpolation is exact."; }
-  methodSignature {
-    value List<Length> positions source configuration.positions;
-    value List<Length> radii source configuration.radii;
-    value List<Length> heights source configuration.heights;
-    value Length station source configuration.station;
-    output Length radius source algorithm.radius;
-    output Length height source algorithm.height;
-    output Point skinTop source algorithm.marker.point;
-    output Curve topLine source algorithm.topLine.curve;
+  about { summary "The radius and centre height of the fuselage at any station, read from MyFuselage's section lists. Between two neighbouring sections the skin is straight, so a straight-line interpolation is exact."; }
+  outputs {
+    value List<Length> positions source parameters.positions;
+    value List<Length> radii source parameters.radii;
+    value List<Length> heights source parameters.heights;
+    value Length station source parameters.station;
+    output Length radius source steps.radius;
+    output Length height source steps.height;
+    output Point skinTop source steps.marker.point;
+    output Curve topLine source steps.topLine.curve;
   }
-  configuration {
+  parameters {
     parameter List<Length> positions default [0 m, 2.5 m, 8 m, 12 m];
     parameter List<Length> radii default [0.25 m, 1 m, 1 m, 0.2 m];
     parameter List<Length> heights default [0 m, 0 m, 0 m, 0.6 m];
     parameter Length station default 6 m;
   }
-  algorithm {
+  steps {
     let Integer last = count(inputs.positions) - 1;
     check inputs.station >= inputs.positions[0];
     check inputs.station <= inputs.positions[last];

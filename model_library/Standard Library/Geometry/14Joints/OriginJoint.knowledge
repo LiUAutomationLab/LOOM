@@ -5,11 +5,11 @@ knowledge Geometry.Joints.OriginJoint {
   input parent "the part carrying the target joint origin";
   input parentOrigin "name of the joint origin on the parent";
   input kind "motion left: rigid, revolute, slider, cylindrical, ball, planar or pinSlot";
-  input flip "turns the part's axis against the parent's";
+  input flip "turns the part over, so the two origins face each other";
   input angle "the joint's current turn about the shared axis";
   input angleMin "lower stop of the angle; a value outside is an error";
   input angleMax "upper stop of the angle; a value outside is an error";
-  input offset "the joint's current slide along the shared axis";
+  input offset "how far the part has slid now: plus moves it away from the other part's face";
   input offsetMin "lower stop of the offset";
   input offsetMax "upper stop of the offset";
   input relation "parallel, perpendicular, pointOnPlane or pointOnLine instead of coincident";

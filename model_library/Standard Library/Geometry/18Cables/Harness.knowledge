@@ -11,4 +11,11 @@ knowledge Geometry.Cables.Harness {
   aliases { "wiring harness"; "harness"; "wire list"; "cable harness"; }
   works "every segment of a harness from nodes, segments and wires as bundle solids";
   input name "name of the harness, kept on every bundle";
+  input parts "the connectors and clips the harness runs to and through; it follows them";
+  input partNames "other names for the parts, in their order";
+  input path "how the bundles run: smooth curves or straight lines";
+  input coverings "a covering for one segment, written SEGMENT|covering|wall";
+  input splices "the nodes where wires are joined";
+  input twists "wires wound round each other, written WIRE+WIRE|length of one turn";
+  input minBendRadius "the least bend radius, for wires whose table has none";
 }

@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpRight, Check, Copy, Download, FileText } from 'lucide-react';
+import { isGap } from './documentSources.js';
 import { looksLikeMt, parseBlocks, plainText, sortRows, tableCsv } from './chatMarkdown.js';
 import MtCode from '../MtCode.jsx';
 
@@ -10,6 +11,7 @@ const MermaidView = lazy(() => import('../agentic/MermaidView.jsx'));   // a ```
 // A library file named in an answer (`User Library/Table/SimpleTable.mt`) opens that file; a web link opens in the browser, never in the app.
 const LIBRARY_FILE = /^(?:User|Standard) Library\/[^\n`]+\.mt$/;
 const openFile = path => window.dispatchEvent(new CustomEvent('mt-open-model', { detail: { path } }));
+const refBefore = (parts, i) => { let at = i - 1; while (at >= 0 && parts[at].t === 'text' && !parts[at].v.trim()) at--; return parts[at]?.t === 'ref' ? parts[at].v : ''; };   // two lines of one document side by side: the second chip leaves its name out
 const inline = (parts, key = '', links = null) => parts.map((part, i) => part.t === 'bold' ? <strong key={key + i}>{inline(part.children, `${key}${i}.`, links)}</strong>
   : part.t === 'italic' ? <em key={key + i}>{inline(part.children, `${key}${i}.`, links)}</em>
   : part.t === 'link' ? <a key={key + i} className="chat-link" href={part.href} target="_blank" rel="noopener noreferrer" title={part.href}>{inline(part.children, `${key}${i}.`, links)}<ArrowUpRight size={11} aria-hidden="true" /></a>
@@ -17,6 +19,7 @@ const inline = (parts, key = '', links = null) => parts.map((part, i) => part.t 
       <FileText size={12} aria-hidden="true" /><code>{part.v.split('/').pop()}</code></button>
   : part.t === 'code' ? (links?.code?.(part.v, key + i) || <code key={key + i}>{part.v}</code>)
   : part.t === 'cite' ? (links?.cite?.(part.v, key + i) || <React.Fragment key={key + i}>[{part.v.join(', ')}]</React.Fragment>)
+  : part.t === 'ref' ? (links?.ref?.(part.v, key + i, refBefore(parts, i)) || <React.Fragment key={key + i}>[{part.v}]</React.Fragment>)
   : <React.Fragment key={key + i}>{part.v}</React.Fragment>);
 
 /** A small copy button with a tick for a moment after. */
@@ -69,7 +72,7 @@ export default function ChatMarkdown({ text, links }) {
     if (block.type === 'quote') return <blockquote key={i}>{block.lines.map((line, j) => <p key={j}>{inline(line, `${j}.`, links)}</p>)}</blockquote>;
     if (block.type === 'ul') return <ul key={i}>{block.items.map((item, j) => <li key={j}>{inline(item, `${j}.`, links)}</li>)}</ul>;
     if (block.type === 'ol') return <ol key={i} start={block.start}>{block.items.map((item, j) => <li key={j}>{inline(item, `${j}.`, links)}</li>)}</ol>;
-    return <p key={i}>{block.lines.map((line, j) => <React.Fragment key={j}>{j > 0 && <br />}{inline(line, `${j}.`, links)}</React.Fragment>)}</p>;
+    return <p key={i} className={links?.gap && isGap(plainText(block.lines[0])) ? 'mtc-gap' : undefined}>{block.lines.map((line, j) => <React.Fragment key={j}>{j > 0 && <br />}{inline(line, `${j}.`, links)}</React.Fragment>)}</p>;
   })}</div>;
 }
 

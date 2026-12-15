@@ -1,6 +1,6 @@
 MT DOEGenerator {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Defines a reusable design-of-experiments request over selected configurable parameters.";
     aliases {
       "design of experiments";
@@ -11,7 +11,7 @@ MT DOEGenerator {
     }
   }
 
-  configuration {
+  parameters {
     parameter Integer sampleCount domain [2, 100000] default 100;
     parameter String method default "LatinHypercube";
     parameter Integer randomSeed domain [0, 2147483647] default 0;
@@ -19,9 +19,9 @@ MT DOEGenerator {
 
   implementation mock {
     operation = "generateDesignPoints";
-    samples = configuration.sampleCount;
-    method = configuration.method;
-    seed = configuration.randomSeed;
+    samples = parameters.sampleCount;
+    method = parameters.method;
+    seed = parameters.randomSeed;
   }
 
 }

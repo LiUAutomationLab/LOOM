@@ -1,13 +1,16 @@
 knowledge Geometry.Hardware.StandardPart {
   source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
-  input family "part kind: dowel pin or ball bearing";
-  input size "dowel diameter in mm, or bearing number such as 6000 or 6200";
+  input family "what the part is: a pin, a bearing, a retaining ring, a seal, a key, a screw kind and so on";
+  input size "a size of the family: a diameter in mm, a bearing number such as 6204, a thread such as M8";
+  input grade "strength class of a screw, such as 8.8 or A2-70; a nut or washer gets the class that goes with it";
+  input coating "the coating to order, such as zinc plated";
+  input detail "ball bearing: balls draws two rings and the balls, envelope one solid ring";
   input length "the part's standard length along the axis";
   input axis "the line the part starts on and runs along";
   input material "the material of the part, Steel by default";
   input axisSolid "the solid you click to take the axis from, used together with axisAt";
   input axisAt "clicks on axisSolid that give the axis: a hole rim, round face or straight edge";
-  aliases { "standard part"; "dowel pin"; "parallel pin"; }
+  aliases { "standard part"; "dowel pin"; "parallel pin"; "circlip"; "retaining ring"; "snap ring"; "o-ring"; "shaft seal"; "parallel key"; "countersunk screw"; "button head screw"; "set screw"; "grub screw"; "lock nut"; "nyloc nut"; "spring washer"; "split pin"; "roll pin"; "helicoil"; "thrust bearing"; "plain bush"; "flange bolt"; "flange nut"; "stud"; }
   works "a non-ISO-fastener library part along an axis line from its start";
   input colour "display colour of the part; empty uses the default";
   shows { section component; kind add; why "a standard part: it goes into an assembly as a component"; }

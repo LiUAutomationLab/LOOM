@@ -1,0 +1,16 @@
+{
+  "skill": "repair-a-model",
+  "pick": [
+    "The model does not build any more.",
+    "Fix the build error in the fillet step.",
+    "Why is this model broken?",
+    "It stopped building and shows an error.",
+    "There are errors and the part is no longer built."
+  ],
+  "skip": [
+    "Make the plate thicker.",
+    "Two parts collide: fix the overlap.",
+    "Break the sharp edges 0.5 mm.",
+    "Break the corner with a chamfer."
+  ]
+}

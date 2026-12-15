@@ -1,6 +1,6 @@
 MT SolidPairInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries a target solid and a tool solid as one Boolean-operation connection.";
     concepts {
       Interfaces.GeometryInterface;

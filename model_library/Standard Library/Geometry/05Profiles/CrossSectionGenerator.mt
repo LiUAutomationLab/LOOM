@@ -1,21 +1,20 @@
 MT CrossSectionGenerator {
   descriptor { implementation Primitive; }
-  naturalLanguage {
+  about {
     summary "Transforms any supplied closed profile into a positioned and scaled cross-section."; useWhen "Use it to position and scale any existing closed profile onto a specific plane with offsets and rotation.";
     concepts {
       Geometry.ClosedProfile;
     }
   }
 
-  methodSignature {
+  outputs {
     input Profile profile cardinality [1, 1];
     input Plane plane cardinality [1, 1];
-    values configuration;
     output Profile crossSection;
     output Plane transformedPlane;
   }
 
-  configuration {
+  parameters {
     parameter Real scaleX domain [0.001, 1000] default 1;
     parameter Real scaleY domain [0.001, 1000] default 1;
     parameter Length offsetX domain [-1000 m, 1000 m] default 0 m;
@@ -24,7 +23,7 @@ MT CrossSectionGenerator {
     parameter Angle rotation domain [-360 deg, 360 deg] default 0 deg;
   }
 
-  algorithm {
+  steps {
     operation transformProfile;
     arguments {
       profile = inputs.profile;

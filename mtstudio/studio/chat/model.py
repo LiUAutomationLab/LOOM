@@ -8,7 +8,8 @@ network (loopback, 192.168.x.x, 10.x.x.x, 172.16-31.x.x and their IPv6 equivalen
 address or a cloud metadata address is refused before anything is sent.
 
 Claude (provider ``anthropic``) is the one choice that leaves the network: it is an optional add-on, chosen on purpose in
-Preferences, which says so before saving. Its API key is kept in the same file and never sent back to the browser.
+Preferences, which says so before saving. Its API key is kept in the same file and never sent back to the browser. Provider ``compatible``
+(chat/compatible.py) is any other server with the common chat format; one outside the network is named and confirmed before it is used.
 """
 import ipaddress
 import json
@@ -21,7 +22,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 LOCAL_URL = 'http://127.0.0.1:11434'
-PROVIDERS = {'', 'ollama', 'anthropic'}   # '' means library tools only, no model; anthropic is the optional Claude add-on
+PROVIDERS = {'', 'ollama', 'anthropic', 'compatible'}   # '' means library tools only, no model; anthropic is the optional Claude add-on
 PROBE_TIMEOUT = 8
 PING_TIMEOUT = 240           # a cold 27B model can take a while to load into memory
 
@@ -142,21 +143,29 @@ def load_saved(root):
     return value if isinstance(value, dict) else None
 
 
-def save(root, provider, model='', base_url='', include_source=True, api_key=''):
+def save(root, provider, model='', base_url='', include_source=True, api_key='', confirm_host=''):
     """Validate and store the choice. ``provider`` '' turns the model off (library tools only).
 
     Switching keeps what the other choice needs: the Ollama address (the help bot still uses Ollama) and a saved Claude key."""
     provider = str(provider or '').strip().lower()
     if provider not in PROVIDERS:
-        raise ValueError('Choose Ollama or Claude, or turn the model off')
+        raise ValueError('Choose Ollama, Claude or another model server, or turn the model off')
     before = load_saved(root) or {}
     value = {'provider': provider, 'model': '', 'base_url': before.get('base_url', '') if provider != 'ollama' else '',
              'include_source': bool(include_source)}
     key = str(api_key or '').strip()
-    if key and (len(key) < 20 or any(character.isspace() for character in key)):
+    if provider != 'compatible' and key and (len(key) < 20 or any(character.isspace() for character in key)):
         raise ValueError('That does not look like an Anthropic API key. Copy it again from console.anthropic.com.')
-    if key or before.get('anthropic_api_key'):
-        value['anthropic_api_key'] = key or before['anthropic_api_key']
+    if before.get('source_budget'):   # the source budget (chat/source.py MT_CHAT_SOURCE_BUDGET) is kept when the model is changed
+        value['source_budget'] = before['source_budget']
+    value.update({name: before[name] for name in before if name.startswith('compatible_')})   # kept when another choice is made, as the Claude key is
+    claude_key = key if provider != 'compatible' else ''
+    if claude_key or before.get('anthropic_api_key'):
+        value['anthropic_api_key'] = claude_key or before['anthropic_api_key']
+    if provider == 'compatible':
+        from mtstudio.studio.chat import compatible
+        value.pop('compatible_api_key', None)   # it belongs to the address it was given for
+        value.update(compatible.to_save(root, before, model, base_url, key, confirm_host))
     if provider == 'ollama':
         value['model'] = str(model or '').strip()
         if not value['model']:
@@ -180,8 +189,9 @@ def public(saved):
     """The saved choice as the browser may see it: never the key itself, only whether one is kept."""
     if saved is None:
         return None
-    shown = {name: value for name, value in saved.items() if name != 'anthropic_api_key'}
+    shown = {name: value for name, value in saved.items() if not name.endswith('api_key')}
     shown['has_api_key'] = bool(saved.get('anthropic_api_key'))
+    shown['has_compatible_key'] = bool(saved.get('compatible_api_key'))
     return shown
 
 
@@ -189,9 +199,12 @@ def to_environment_names(saved):
     """The saved choice in the names ModelConfig reads. Ollama's OpenAI-compatible API lives under /v1."""
     provider = saved.get('provider', '')
     base = saved.get('base_url', '') if provider == 'ollama' else ''
+    ours = provider == 'compatible'
     return {'MT_CHAT_PROVIDER': provider, 'MT_CHAT_MODEL': saved.get('model', ''),
-            'MT_CHAT_BASE_URL': (base.rstrip('/') + '/v1') if base else '',
-            'MT_CHAT_API_KEY': saved.get('anthropic_api_key', '') if provider == 'anthropic' else '',
+            'MT_CHAT_BASE_URL': saved.get('compatible_url', '') if ours else (base.rstrip('/') + '/v1') if base else '',
+            'MT_CHAT_API_KEY': saved.get('anthropic_api_key', '') if provider == 'anthropic' else saved.get('compatible_api_key', '') if ours else '',
+            'MT_CHAT_TOOLS': '0' if ours and not saved.get('compatible_tools', True) else '1',
+            'MT_CHAT_VISION': '1' if ours and saved.get('compatible_vision') else '',
             'MT_CHAT_INCLUDE_SOURCE': '1' if saved.get('include_source', True) else '0'}
 
 

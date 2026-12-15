@@ -64,8 +64,8 @@ test('mark menus: a dimension, a reference dimension and a relation', () => {
   const names = index => markMenuItems(m, index).map(item => item.run.name);
   const dim = m.items.findIndex(i => i.t === 'dim' && !i.driven), rule = m.items.findIndex(i => i.t === 'horizontal'), driven = m.items.findIndex(i => i.driven);
   // audit SK-060 / SK-058 (2026-12-08): hide this one and flip its arrows come before hiding them all
-  assert.deepEqual(names(dim), ['markEdit', 'markDriven', 'markDelete', 'markHideOne', 'markFlip', 'markHide']);
-  assert.deepEqual(names(driven), ['markDriving', 'markDelete', 'markHideOne', 'markFlip', 'markHide']);
+  assert.deepEqual(names(dim), ['markEdit', 'markDriven', 'markDelete', 'markNote', 'markHideOne', 'markFlip', 'markHide']);
+  assert.deepEqual(names(driven), ['markDriving', 'markDelete', 'markNote', 'markHideOne', 'markFlip', 'markHide']);
   assert.deepEqual(names(rule), ['markDelete', 'markHide']);
   assert.deepEqual(markMenuItems(m, 99), []);
   assert.deepEqual(markMenuItems(m, rule).map(i => i.run.arg), [rule, 'rules']);

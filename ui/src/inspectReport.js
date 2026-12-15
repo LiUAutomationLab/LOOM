@@ -31,29 +31,6 @@ export const propertyNotes = report => [
   ...(report?.skipped?.length ? [`Not analysed (no exact shape): ${report.skipped.join(', ')}`] : []),
 ].filter(Boolean);
 
-// Overlaps and too-close pairs as table rows.
-export function interferenceRows(report, units = 'mm', decimals = 2, display = null) {
-  const data = report?.interference;
-  if (!data) return { rows: [], summary: '' };
-  const rows = [
-    ...(data.interferences || []).map(row => ({ a: row.a, b: row.b, kind: 'Overlap', amount: row.unmeasured ? 'volume not measured' : formatVolume(row.overlap_m3, units, decimals) })),
-    ...(data.too_close || []).map(row => ({ a: row.a, b: row.b, kind: 'Too close', amount: lengthLabel(row.distance_m, units, decimals, display) })),
-  ];
-  const checked = `${data.pairs_checked} of ${data.candidate_pairs} candidate pair(s) checked${data.truncated ? ' (stopped early: very many parts)' : ''}`;
-  return { rows, summary: rows.length ? `${rows.length} problem(s) found; ${checked}.` : `No interference; ${checked}.` };
-}
-
-/** The export query of the interference check (P15): the clearance and same-group switch as before, and only when set the parts to check
- * (`only`: body ids), the pairs to leave out (`exclude`: [[a, b], ...], by name) and the time budget in seconds. */
-// `clearance` is typed in the document's length unit; `unitScale` is that unit in metres (0.001 for mm), the server's unit (audit AS-007: the box said m).
-export function interferenceQuery({ clearance = 0, unitScale = 1, sameGroup = false, only = [], exclude = [], budget = 0 } = {}) {
-  const query = { clearance: String(Number((Math.max(0, Number(clearance) || 0) * unitScale).toPrecision(12))), sameGroup: sameGroup ? 'check' : 'ignore' };
-  if (only.length) query.only = only.join(',');
-  if (exclude.length) query.exclude = JSON.stringify(exclude);
-  if (Number(budget) > 0) query.budget = String(Number(budget));
-  return query;
-}
-
 /** The export query of the bill of materials: levels (parts | top | indented) and group by (part | material | none), sent only when not the default;
  * columns, the columns kept (the column chooser, audit AS-023), only when some are left out. */
 export function bomQuery({ levels = 'parts', groupby = 'part', columns = null } = {}) {
@@ -65,12 +42,6 @@ export function shownBom(bom, hidden = []) {
   if (!bom || !hidden.length) return bom;
   const keep = bom.header.map((name, at) => (name === 'item' || !hidden.includes(name) ? at : -1)).filter(at => at >= 0);
   return { ...bom, header: keep.map(at => bom.header[at]), rows: bom.rows.map(row => keep.map(at => row[at])) };
-}
-
-/** The excluded pairs after "skip" on a result row, or "check again" when the pair is skipped already. */
-export function toggledPair(exclude, a, b) {
-  const key = pair => [...pair].map(String).sort().join('\u0000');
-  return exclude.some(pair => key(pair) === key([a, b])) ? exclude.filter(pair => key(pair) !== key([a, b])) : [...exclude, [a, b]];
 }
 
 // A small CSV reader for the bill of materials: quoted fields, and `#` note lines kept apart.

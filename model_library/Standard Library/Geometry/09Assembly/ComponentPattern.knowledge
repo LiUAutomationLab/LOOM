@@ -1,0 +1,27 @@
+knowledge Geometry.Assembly.ComponentPattern {
+  source "written by Claude with the class, 2026-12-13; not reviewed by a person";
+  works "copies the parts from where they stand; the copies follow the first part";
+  notFor "a feature or a body inside one part: use LinearPattern, CircularPattern or PatternAtPoints";
+  input solids "the parts to copy, read after their mates (the mate's solid), so the copies stand like them";
+  input kind "row, round, points, holes or curve: what decides where the copies go";
+  input count "how many there are in all, the first one included (row, round and curve)";
+  input dx "x of the step from one to the next (row)";
+  input dy "y of the step from one to the next (row)";
+  input dz "z of the step from one to the next (row)";
+  input angle "the turn from one to the next (round); 0 spreads them evenly round";
+  input axis "the line they turn about (round)";
+  input axisSolid "the part whose round face or edge is clicked as the axis";
+  input axisAt "the click on a round face, a hole rim or a straight edge of axisSolid: the axis";
+  input centre "a point on the upright axis they turn about, when no axis is given";
+  input points "where the copies go; the first point is where the first part stands, unless from is given (points)";
+  input from "the point of the first part that lands on each of the points";
+  input holeSolid "the part with the holes (holes)";
+  input holeAt "the click on the hole the first part stands in; every other hole of that size gets a copy";
+  input path "the curve the copies go along, from where the first part stands (curve)";
+  input spacing "how far apart they are along the curve; 0 spreads them evenly over it (curve)";
+  input turnWithCurve "each copy turns with the curve; off keeps them all the same way round";
+  input flip "start from the other end of the curve";
+  input skip "numbers of the copies to leave out; 1 is the first copy";
+  aliases { "component pattern"; "pattern a part"; "repeat a part"; "copy parts in a row"; "bolts in every hole"; "pattern driven"; "fill holes"; "chain links along a path"; "pattern along a curve"; }
+  shows { kind pattern; why "copies of parts, not a part of its own"; }
+}

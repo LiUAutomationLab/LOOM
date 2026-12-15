@@ -14,7 +14,7 @@ import { PLACE_LABELS, PLACE_PROMPTS } from './placeBindings.js';   // a part's 
 // A hint says what to click or type, in the user's words, and what it is for: "Click the side of the column", not "Click a face".
 const OWN_PROMPTS = {
   GussetAtFaces: {
-    faceA: 'Click the first face the gusset joins: the side of the column (or member) it braces.',
+    faceA: 'Click the first face the gusset joins: the side of the column (or member) it braces. A round tube works too.',
     faceB: 'Click the second face: the plate or member it stands on (the top of the base plate). The gusset fills the corner between the two.',
     solid: 'The body with the first face. Clicking the face fills it.',
     other: 'Only when the second face is on another body: click that body (or its face).',

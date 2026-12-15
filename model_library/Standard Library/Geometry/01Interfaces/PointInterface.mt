@@ -1,6 +1,6 @@
 MT PointInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries one three-dimensional point as a geometric connection contract.";
     concepts {
       Interfaces.GeometryInterface;

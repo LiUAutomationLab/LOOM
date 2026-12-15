@@ -18,7 +18,7 @@ test('a feature is coloured by what its class does; a project class claims nothi
     'Geometry.Operations.HoleSolid': 'cut', 'Geometry.Operations.FilletEdges': 'modify', 'Geometry.Operations.ShellSolid': 'modify',
     'Geometry.Operations.LinearPattern': 'pattern', 'Geometry.Operations.AssignMaterial': 'material',
     'Geometry.Points.PointXYZ': 'reference', 'Geometry.Points.PointOffset': 'reference', 'Geometry.Planes.OffsetPlane': 'reference',
-    'IPhone18Pro.library.Slab': 'other', '': 'other',
+    'Smartphone.library.Slab': 'other', '': 'other',
     'Flatten<Point>': 'layout', 'Geometry.Points.RectangularGrid': 'layout', 'Geometry.Points.MovePoints': 'layout', 'Collections.Lists.Flatten': 'layout', 'Collections.Sequences.AffineIntegers': 'layout',
   };
   for (const [className, kind] of Object.entries(kinds)) assert.equal(featureKind(className), kind, className);
@@ -26,7 +26,7 @@ test('a feature is coloured by what its class does; a project class claims nothi
 
 test('a failure on a line of this file marks the module named there; a module-prefixed note is a warning', () => {
   const modules = [{ name: 'block' }, { name: 'rounded' }, { name: 'tray' }];
-  const source = ['MT Demo {', '  algorithm {',
+  const source = ['MT Demo {', '  steps {',
     '    module Geometry.Operations.FilletEdges rounded; rounded.solid = block.solid; rounded.radius = 5 m;', '  }', '}'].join('\n');
   const problems = moduleProblems(modules, [
     'Unresolved inputs: User Library/P/Demo.mt:3: Fillet failed: size 5.0 is too large for an edge',
@@ -80,7 +80,7 @@ test('a Ribbon command takes the colour of the kind it inserts', () => {
   assert.equal(commandColour({ action: 'view:fit' }), '');
   assert.equal(commandColour({ action: 'inspect:mass' }), KIND_COLOURS.output);   // a measurement reads the model: the report colour
   assert.equal(commandColour({ action: 'export:dxf' }), KIND_COLOURS.output);
-  assert.equal(commandColour({ class: 'IPhone18Pro.library.Slab' }), '');
+  assert.equal(commandColour({ class: 'Smartphone.library.Slab' }), '');
 });
 
 test('a body shows the colours the 3D view draws it in, and its material when it has one', () => {

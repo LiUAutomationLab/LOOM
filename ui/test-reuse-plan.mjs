@@ -12,7 +12,7 @@ try {
   page.setDefaultTimeout(60000);
   await page.goto(base);
   await openByName(page, 'RibFrameRectangles');
-  await page.getByRole('button', { name: '3D', exact: true }).click();
+  await page.locator('.lens-switch button[data-view="three"]').click();
   await page.getByRole('tab', { name: 'Chat' }).click();
   await page.waitForFunction(chatIsReady);
   await page.getByRole('textbox', { name: 'Chat message' }).fill('Can ds be reused between the other ribs?');

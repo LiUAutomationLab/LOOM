@@ -7,6 +7,7 @@ const clashes = [];
 for (const tab of COMMAND_TABS) {
   const seen = new Map();
   for (const panel of tab.panels || []) for (const command of panel.commands || []) {
+    if (command.shared) continue;   // another tab's button; on the Sketch tab it never shows beside the drawing tools
     const does = command.action || command.class || (command.planned ? 'planned' : '');
     const before = seen.get(command.label);
     if (before !== undefined && before !== does) clashes.push(`${tab.id}: "${command.label}" is both ${before} and ${does}`);

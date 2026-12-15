@@ -2,28 +2,28 @@
 .proposal {
   --tone: var(--k-tone, #a98bf0);
   margin: 10px 0 4px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--tone) 35%, var(--sc-border, #3a4448)); border-radius: 12px;
-  background: var(--sc-panel, var(--cffffff)); color: var(--sc-text, var(--c20282c)); font-size: 12px; line-height: 1.45;
+  background: var(--sc-panel, var(--cffffff)); color: var(--sc-text, var(--c20282c)); font-size: var(--mtc-small); line-height: 1.45;
 }
 .proposal > header { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: color-mix(in srgb, var(--tone) 14%, var(--sc-panel, var(--cffffff))); border-bottom: 1px solid color-mix(in srgb, var(--tone) 25%, var(--sc-border, #3a4448)); }
 .proposal > header svg { color: var(--tone); flex: 0 0 auto; }
-.proposal > header strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
-.proposal-chip { padding: 1px 8px; border-radius: 999px; font-size: 10.5px; background: color-mix(in srgb, var(--sc-text, #20282c) 8%, transparent); color: var(--sc-dim, #5a666b); }
+.proposal > header strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--mtc-small); }
+.proposal-chip { padding: 1px 8px; border-radius: 999px; font-size: var(--mtc-caption); background: color-mix(in srgb, var(--sc-text, #20282c) 8%, transparent); color: var(--sc-dim, #5a666b); }
 .proposal-body { display: grid; gap: 4px; padding: 10px 12px 8px; }
-.proposal h5 { margin: 6px 0 2px; font-size: 10px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--sc-dim, #5a666b); }
+.proposal h5 { margin: 6px 0 2px; font-size: var(--mtc-caption); font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--sc-dim, #5a666b); }
 .proposal h5:first-child { margin-top: 0; }
 .proposal-rows { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .proposal-rows li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--sc-rule, color-mix(in srgb, var(--sc-text, #20282c) 10%, transparent)); }
 .proposal-rows li:last-child { border-bottom: 0; }
 .proposal-rows li > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 550; }
-.proposal-pill { flex: 0 0 auto; padding: 1px 9px; border-radius: 999px; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; background: color-mix(in srgb, var(--sc-text, #20282c) 8%, transparent); }
+.proposal-pill { flex: 0 0 auto; padding: 1px 9px; border-radius: 999px; font-size: var(--mtc-caption); font-variant-numeric: tabular-nums; white-space: nowrap; background: color-mix(in srgb, var(--sc-text, #20282c) 8%, transparent); }
 .proposal-pill.min, .proposal-pill.max { background: color-mix(in srgb, #e0883a 22%, transparent); }          /* results are orange elsewhere in the app */
 .proposal-pill.limit { background: color-mix(in srgb, #4c8dff 20%, transparent); }
-.proposal-pill.calc { max-width: 60%; overflow: hidden; text-overflow: ellipsis; font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; }
+.proposal-pill.calc { max-width: 60%; overflow: hidden; text-overflow: ellipsis; font-family: ui-monospace, Consolas, monospace; font-size: var(--mtc-caption); }
 .proposal-line { margin: 6px 0 0; color: var(--sc-dim, #5a666b); }
 .proposal-notes { margin: 4px 0 0; padding-left: 16px; color: var(--sc-dim, #5a666b); }
 .proposal-warn { margin: 4px 0 0; padding: 6px 9px; border-radius: 8px; background: color-mix(in srgb, #e0a63a 16%, transparent); }
-.proposal-error { margin: 4px 0 0; color: var(--ca33a35, #b3261e); }
+.proposal-error { margin: 4px 0 0; color: var(--mtc-bad); }
 .proposal > footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px 10px; border-top: 1px solid var(--sc-rule, color-mix(in srgb, var(--sc-text, #20282c) 10%, transparent)); }
 .proposal-saved { display: inline-flex; align-items: center; gap: 6px; color: var(--sc-accent, #126a51); }
-.proposal-bad { --tone: var(--ca33a35, #b3261e); }
+.proposal-bad { --tone: var(--mtc-bad); }
 .proposal-bad ul { margin: 0; padding: 8px 12px 10px 28px; }

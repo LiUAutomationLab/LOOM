@@ -307,8 +307,30 @@ def recover_calls(message: dict, allowed: set[str]) -> dict:
     return {**message, 'content': re.sub(chr(10) + '{3,}', chr(10) * 2, text).strip(), 'tool_calls': calls}
 
 
+class _Tracked(urllib.request.HTTPHandler):
+    """Opens plain HTTP connections and keeps each one's socket in `seen`, so another thread can cut it (OllamaClient.abort). The socket,
+    not the connection: urllib lets go of the connection's socket once the headers are in, while the answer is still being read."""
+
+    def __init__(self, seen: set, lock):
+        super().__init__()
+        self.seen, self.lock = seen, lock
+
+    def http_open(self, req):
+        import http.client
+        seen, lock = self.seen, self.lock
+
+        class Connection(http.client.HTTPConnection):
+            def connect(self):
+                super().connect()
+                with lock:
+                    seen.add(self.sock)
+        return self.do_open(Connection, req)
+
+
 class OllamaClient:
     """The one HTTP call: Ollama's /api/chat with tools. The address must be this PC or a private network, as for the chat."""
+
+    abortable = False   # True: requests go through tracked connections that abort() can cut (a Stop or Cancel then ends the generation)
 
     def __init__(self, base_url: str, model: str, *, think: bool = False, temperature: float = 0.0, timeout: int = 300, seed: int = 1, context: int = 0,
                  max_tokens: int = 0):
@@ -316,13 +338,46 @@ class OllamaClient:
         self.context = int(context or 0)   # num_ctx; 0 leaves the server's default (4096 on a plain `ollama serve`)
         self.max_tokens = int(max_tokens or 0)   # num_predict; 0 = no cap. A reply that loops at temperature 0 otherwise runs to the timeout (the validator, 2026-12-07)
         self.url, self.model, self.think, self.temperature, self.timeout, self.seed = normalise_host(base_url) + '/api/chat', model, think, temperature, timeout, seed
+        import threading
+        self._open, self._lock = set(), threading.Lock()
+
+    def _post(self, body: dict) -> dict:
+        request = urllib.request.Request(self.url, data=json.dumps(body).encode('utf-8'), headers={'Content-Type': 'application/json'})
+        if not self.abortable:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:   # private-network address only (checked in __init__)
+                return json.load(response)
+        mine = set()
+        opener = urllib.request.build_opener(_Tracked(mine, self._lock))
+        with self._lock:
+            self._open.add(id(mine))
+            self._sockets = getattr(self, '_sockets', {})
+            self._sockets[id(mine)] = mine
+        try:
+            with opener.open(request, timeout=self.timeout) as response:   # private-network address only (checked in __init__)
+                return json.load(response)
+        finally:
+            with self._lock:
+                self._open.discard(id(mine))
+                self._sockets.pop(id(mine), None)
+
+    def abort(self) -> int:
+        """Cut every request of this client still in flight (only an abortable client's): Ollama stops generating when its client goes, so
+        a Stop in the Chat or a Cancel on a proposal frees the GPU at once instead of after the answer is written (audit AW-020, CS-023).
+        Returns how many were cut."""
+        import socket
+        with self._lock:
+            open_now = [sock for key in self._open for sock in getattr(self, '_sockets', {}).get(key, ())]
+        for sock in open_now:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+        return len(open_now)
 
     def chat(self, messages: list, tool_schemas: list) -> dict:
         body = {'model': self.model, 'stream': False, 'think': self.think, 'messages': messages, 'tools': tool_schemas, 'options': {'temperature': self.temperature, 'seed': self.seed, **({'num_ctx': self.context} if self.context else {}),
                                                                                                                        **({'num_predict': self.max_tokens} if self.max_tokens else {})}}
-        request = urllib.request.Request(self.url, data=json.dumps(body).encode('utf-8'), headers={'Content-Type': 'application/json'})
-        with urllib.request.urlopen(request, timeout=self.timeout) as response:   # private-network address only (checked in __init__)
-            message = json.load(response)['message']
+        message = self._post(body)['message']
         return recover_calls(message, {row['function']['name'] for row in tool_schemas})
 
     def answer(self, messages: list, schema: dict | None = None, variant: int = 0) -> dict:
@@ -331,11 +386,121 @@ class OllamaClient:
         body = {'model': self.model, 'stream': False, 'think': self.think, 'messages': messages, **({'format': schema} if schema else {}),
                 'options': {'temperature': self.temperature if not variant else max(self.temperature, 0.6), 'seed': self.seed + variant,  # best of N: other samples
                             **({'num_ctx': self.context} if self.context else {})}}
-        request = urllib.request.Request(self.url, data=json.dumps(body).encode('utf-8'), headers={'Content-Type': 'application/json'})
-        with urllib.request.urlopen(request, timeout=self.timeout) as response:   # private-network address only (checked in __init__)
-            reply = json.load(response)
+        reply = self._post(body)
         return {'content': reply.get('message', {}).get('content') or '', 'tokens_in': reply.get('prompt_eval_count'), 'tokens_out': reply.get('eval_count'),
                 'server_seconds': round((reply.get('total_duration') or 0) / 1e9, 2)}
+
+
+def to_openai_messages(messages: list) -> list:
+    """The harness's messages (Ollama's shape: `images` beside the text, tool results named by `tool_name`, arguments as objects) in the
+    OpenAI chat shape a hosted model takes: pictures as image parts, arguments as JSON text, each tool result tied to its call's id."""
+    out, waiting = [], []
+    for row in messages:
+        role, text = row.get('role'), row.get('content') or ''
+        if role == 'tool':
+            call_id = waiting.pop(0) if waiting else f"call_{len(out)}"
+            out.append({'role': 'tool', 'tool_call_id': call_id, 'content': text})
+            continue
+        if role == 'assistant' and row.get('tool_calls'):
+            calls = []
+            for index, call in enumerate(row['tool_calls']):
+                function = call.get('function') or {}
+                arguments = function.get('arguments')
+                call_id = call.get('id') or f'call_{len(out)}_{index}'
+                calls.append({'id': call_id, 'type': 'function', 'function': {'name': function.get('name', ''),
+                              'arguments': arguments if isinstance(arguments, str) else json.dumps(arguments or {})}})
+            waiting = [call['id'] for call in calls]
+            out.append({'role': 'assistant', 'content': text or None, 'tool_calls': calls})
+            continue
+        if row.get('images'):
+            parts = ([{'type': 'text', 'text': text}] if text else []) + [{'type': 'image_url', 'image_url': {'url': f'data:image/png;base64,{image}'}} for image in row['images']]
+            out.append({'role': role, 'content': parts})
+            continue
+        out.append({'role': role, 'content': text})
+    return out
+
+
+class CompatibleClient:
+    """A hosted model behind an OpenAI-compatible /chat/completions (OpenRouter, DeepSeek, Together ...), with the same two calls as
+    OllamaClient, so a bench can score a cloud model against the local ones (2026-12-10). The key is read from an environment variable,
+    never from the command line. Free tiers limit requests per minute: a 429 or 5xx waits and tries again."""
+
+    def __init__(self, base_url: str, model: str, *, api_key: str, temperature: float = 0.0, timeout: int = 300, seed: int = 1, max_tokens: int = 0,
+                 retries: int = 6, think: bool = False, **_ignored):
+        if not api_key:
+            raise ValueError('No API key: set the environment variable the bench names (--api-key-env) before running it')
+        self.url = base_url.rstrip('/') + '/chat/completions'
+        self.model, self.api_key, self.temperature, self.timeout, self.seed = model, api_key, temperature, timeout, seed
+        self.max_tokens, self.retries, self.think = int(max_tokens or 0), retries, think
+        self.usage = {'calls': 0, 'tokens_in': 0, 'tokens_out': 0}
+
+    def _post(self, body: dict) -> dict:
+        import urllib.error
+        data = json.dumps(body).encode('utf-8')
+        for attempt in range(self.retries + 1):
+            request = urllib.request.Request(self.url, data=data, headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {self.api_key}',
+                                                                          'X-Title': 'LOOM bench'})
+            try:
+                with urllib.request.urlopen(request, timeout=self.timeout) as response:   # the address the user chose for the cloud run
+                    reply = json.load(response)
+            except urllib.error.HTTPError as error:
+                said = error.read().decode('utf-8', 'replace')[:300]
+                if (error.code == 429 or error.code >= 500) and attempt < self.retries:
+                    time.sleep(min(60, 5 * 2 ** attempt))
+                    continue
+                raise RuntimeError(f'{self.model}: HTTP {error.code}: {said}') from None
+            if reply.get('error'):   # some services answer 200 with an error body
+                if attempt < self.retries:
+                    time.sleep(min(60, 5 * 2 ** attempt))
+                    continue
+                raise RuntimeError(f"{self.model}: {str(reply['error'])[:300]}")
+            used = reply.get('usage') or {}
+            self.usage['calls'] += 1
+            self.usage['tokens_in'] += int(used.get('prompt_tokens') or 0)
+            self.usage['tokens_out'] += int(used.get('completion_tokens') or 0)
+            return reply
+        raise RuntimeError(f'{self.model}: no answer after {self.retries} retries')
+
+    def _body(self, messages: list) -> dict:
+        return {'model': self.model, 'messages': to_openai_messages(messages), 'temperature': self.temperature, 'seed': self.seed,
+                **({'max_tokens': self.max_tokens} if self.max_tokens else {})}
+
+    def chat(self, messages: list, tool_schemas: list) -> dict:
+        reply = self._post({**self._body(messages), **({'tools': tool_schemas} if tool_schemas else {})})
+        choice = ((reply.get('choices') or [{}])[0].get('message')) or {}
+        calls = []
+        for call in choice.get('tool_calls') or []:
+            function = call.get('function') or {}
+            arguments = function.get('arguments') or '{}'
+            try:
+                arguments = json.loads(arguments) if isinstance(arguments, str) else arguments
+            except ValueError:
+                arguments = {}
+            calls.append({'id': call.get('id') or '', 'function': {'name': function.get('name', ''), 'arguments': arguments}})
+        message = {'role': 'assistant', 'content': choice.get('content') or '', **({'tool_calls': calls} if calls else {})}
+        return recover_calls(message, {row['function']['name'] for row in tool_schemas})
+
+    def answer(self, messages: list, schema: dict | None = None, variant: int = 0) -> dict:
+        started = time.monotonic()
+        body = self._body(messages)
+        if variant:
+            body.update(temperature=max(self.temperature, 0.6), seed=self.seed + variant)
+        if schema:
+            body['response_format'] = {'type': 'json_schema', 'json_schema': {'name': 'answer', 'schema': schema}}
+        reply = self._post(body)
+        used = reply.get('usage') or {}
+        return {'content': (((reply.get('choices') or [{}])[0].get('message')) or {}).get('content') or '', 'tokens_in': used.get('prompt_tokens'),
+                'tokens_out': used.get('completion_tokens'), 'server_seconds': round(time.monotonic() - started, 2)}
+
+
+def bench_client(provider: str, base_url: str, model: str, *, api_key_env: str = '', **options):
+    """The client a bench talks to: `ollama` (this PC or the local network) or `compatible` (a hosted OpenAI-compatible service; the key
+    from the environment variable `api_key_env`, then MT_BENCH_API_KEY)."""
+    if provider == 'compatible':
+        import os
+        key = os.environ.get(api_key_env or 'MT_BENCH_API_KEY', '') or os.environ.get('MT_BENCH_API_KEY', '')
+        return CompatibleClient(base_url, model, api_key=key, **options)
+    return OllamaClient(base_url, model, **options)
 
 
 class ModelAnswerer:

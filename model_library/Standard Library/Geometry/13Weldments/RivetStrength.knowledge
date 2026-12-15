@@ -1,0 +1,24 @@
+knowledge Geometry.Weldments.RivetStrength {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person; where each formula was read stands in mtstudio/physics/hand_checks.py";
+  works "solid and blind rivets, the load through the middle of the group";
+  notFor "sheets that buckle between rivets, fatigue, loads that turn the group: not checked";
+  input joint "the rivets that share the load";
+  input shear "the whole force along the joint, in kN, with your load factors in it";
+  input tension "the whole force that pulls the parts apart, in kN, with your load factors in it";
+  input strength "the ultimate strength of the rivet in MPa; 0 takes it from the material when it has one";
+  input shearEach "the shear force one rivet carries, in kN, from its maker; needed for blind rivets";
+  input tensionEach "the tension one rivet carries, in kN, from its maker; needed for blind rivets";
+  input shearPlanes "how many cuts go through each one: 1 in a lap joint, 2 with a plate on both sides";
+  input plateThickness "of the thinnest plate that carries the load; with a plate on both sides, half of the middle one if that is less";
+  input plateMaterial "a material of the app that has an ultimate strength; or give plateStrength";
+  input plateStrength "the ultimate strength of that plate in MPa";
+  input edgeDistance "from the middle of the hole to the edge the load points at";
+  input sideDistance "from the middle of the hole to the edge beside it; 0 takes the same as edgeDistance";
+  input pitch "from hole to hole along the load; 0 when there is one, or they stand at least 3.75 holes apart";
+  input partialFactor "1.25 is the value EN 1993-1-8 recommends; your country may ask another";
+  input count "how many rivets share the load; 0 counts the ones clicked";
+  returns "changed";
+  effects "volume same, bodies same";
+  shows { kind output; why "a check: the joint stays as it was"; }
+  aliases { "rivet strength"; "rivet shear"; "riveted joint check"; "pop rivet strength"; }
+}

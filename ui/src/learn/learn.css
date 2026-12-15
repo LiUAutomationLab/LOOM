@@ -103,7 +103,7 @@ ol.steps > li.done .learn-done { border-color: transparent; color: var(--sc-acce
 .learn-doc button[data-act][data-armed="yes"] { border-color: var(--learn-break); color: var(--learn-break); background: none; }
 .learn-doc button[data-act]:disabled { opacity: .6; cursor: default; }
 
-/* GitLab page */
+/* GitHub page */
 .learn-git h3 { font-size: 14.5px; margin: 0 0 6px; font-weight: 650; }
 .learn-git p { margin: 0 0 9px; }
 .learn-git code { font-family: var(--code-font); font-size: .9em; background: var(--learn-code); border: 1px solid var(--sc-rule); border-radius: 4px; padding: 0 .28em; overflow-wrap: anywhere; }

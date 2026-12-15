@@ -23,10 +23,12 @@ import math
 import threading
 from fractions import Fraction
 
+from mtstudio.kernel.drawing_standards import INCH_FIELDS, INCH_MARGIN, INCH_SIZES, beside, broken_line, papers as paper_series, title_block
+
 # ---------------------------------------------------------------- paper (ISO 216 / ISO 5457)
-SIZES = {'A0': (1189.0, 841.0), 'A1': (841.0, 594.0), 'A2': (594.0, 420.0), 'A3': (420.0, 297.0), 'A4': (297.0, 210.0)}   # landscape
+SIZES = {'A0': (1189.0, 841.0), 'A1': (841.0, 594.0), 'A2': (594.0, 420.0), 'A3': (420.0, 297.0), 'A4': (297.0, 210.0), **INCH_SIZES}   # landscape; A to E are the inch papers (drawing_standards.py)
 DEFAULT_ORIENTATION = {'A4': 'portrait'}            # everything else defaults to landscape
-FIELDS_ALONG = {'A0': (24, 16), 'A1': (16, 12), 'A2': (12, 8), 'A3': (8, 6), 'A4': (6, 4)}   # zones along the long, short edge
+FIELDS_ALONG = {'A0': (24, 16), 'A1': (16, 12), 'A2': (12, 8), 'A3': (8, 6), 'A4': (6, 4), **INCH_FIELDS}   # zones along the long, short edge
 MARGIN_LEFT, MARGIN = 20.0, 10.0
 ZONE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'           # ISO 5457: no I and no O
 
@@ -51,7 +53,7 @@ def parse_scale(text):
 
 # ---------------------------------------------------------------- line conventions (ISO 128-20)
 def line_group(size):
-    return (0.7, 0.35) if size in ('A0', 'A1', 'A2') else (0.5, 0.25)
+    return (0.7, 0.35) if size in ('A0', 'A1', 'A2', 'C', 'D', 'E') else (0.5, 0.25)
 
 
 def dash_pattern(line_type, narrow):
@@ -71,8 +73,9 @@ class DisplayList:
     """Items in paper millimetres. Every item names its `layer` (an ISO 13567-style object class) and
     the `role` of what it belongs to, so a canvas can map a click back to the source."""
 
-    def __init__(self):
+    def __init__(self, upright=False):
         self.items = []
+        self.upright = upright      # ASME: every size reads from the bottom of the sheet
 
     def add(self, kind, layer, role='', **fields):
         self.items.append({'kind': kind, 'layer': layer, 'role': role, **fields})
@@ -110,7 +113,9 @@ def sheet_box(size, orientation=None):
     return (long, short, orientation) if orientation == 'landscape' else (short, long, orientation)
 
 
-def frame_rect(width, height):
+def frame_rect(width, height, size=None):
+    if size in INCH_SIZES:
+        return INCH_MARGIN, INCH_MARGIN, width - INCH_MARGIN, height - INCH_MARGIN
     return MARGIN_LEFT, MARGIN, width - MARGIN, height - MARGIN
 
 
@@ -123,7 +128,8 @@ def zone_edges(lo, hi, count):
 
 
 def draw_frame(out, size, width, height):
-    x0, y0, x1, y1 = frame_rect(width, height)
+    x0, y0, x1, y1 = frame_rect(width, height, size)
+    inch = size in INCH_SIZES
     out.rect(x0, y0, x1, y1, 0.7, 'frame', 'frame')
     # centring marks: from the trimmed edge to 5 mm inside the frame, at the middle of each side
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
@@ -131,7 +137,8 @@ def draw_frame(out, size, width, height):
         out.line(a, b, 0.7, 'frame', 'centring-mark')
     along_long, along_short = FIELDS_ALONG[size]
     nx, ny = (along_long, along_short) if width >= height else (along_short, along_long)
-    xs, ys = zone_edges(x0, x1, nx), zone_edges(y0, y1, ny)
+    edges = (lambda lo, hi, count: [lo + (hi - lo) * k / count for k in range(count + 1)]) if inch else zone_edges
+    xs, ys = edges(x0, x1, nx), edges(y0, y1, ny)
     narrow = 0.35
     for x in xs[1:-1]:                                  # ticks in the margins, top and bottom
         if abs(x - cx) > 1e-6:
@@ -141,7 +148,11 @@ def draw_frame(out, size, width, height):
         if abs(y - cy) > 1e-6:
             out.line((x0, y), (x0 - 5, y), narrow, 'frame', 'zone')
             out.line((x1, y), (width - 5, y), narrow, 'frame', 'zone')
-    # labels: numbers left to right, letters top to bottom (counted from the corner opposite the title block)
+    if nx * ny == 1:                                    # an A sheet has no zones
+        return xs, ys
+    # labels: numbers left to right, letters top to bottom (counted from the corner opposite the title block); on an inch sheet from the title block: right to left, bottom to top
+    if inch:
+        xs, ys = xs[::-1], ys[::-1]
     for index in range(len(xs) - 1):
         mid = (xs[index] + xs[index + 1]) / 2
         for y in ((y1 + height) / 2 - 1.75, y0 / 2 - 1.75):
@@ -156,8 +167,9 @@ def draw_frame(out, size, width, height):
 
 def zone_of(point, xs, ys):
     """The zone reference ('C4') of a point on the sheet."""
-    column = next((i for i in range(len(xs) - 1) if xs[i] <= point[0] <= xs[i + 1]), None)
-    row = next((i for i in range(len(ys) - 1) if ys[-1 - i] >= point[1] >= ys[-2 - i]), None)
+    column = next((i for i in range(len(xs) - 1) if min(xs[i:i + 2]) <= point[0] <= max(xs[i:i + 2])), None)
+    ys = ys[::-1]
+    row = next((i for i in range(len(ys) - 1) if min(ys[i:i + 2]) <= point[1] <= max(ys[i:i + 2])), None)
     return None if column is None or row is None else f'{ZONE_LETTERS[row]}{column + 1}'
 
 
@@ -549,6 +561,8 @@ def linear_dimension(out, a, b, offset, value_mm, narrow, role, text_size=3.5, d
         return
     ux, uy = dx / length, dy / length
     nx, ny = uy, -ux                                   # normal on the right of a->b
+    words = format_mm(value_mm, decimals)
+    upright = out.upright and abs(uy) > 1e-6           # ASME: a size beside a slanted or an upright line still reads from the bottom
     pa = (ax + nx * offset, ay + ny * offset)
     pb = (bx + nx * offset, by + ny * offset)
     sign = 1 if offset >= 0 else -1
@@ -556,15 +570,22 @@ def linear_dimension(out, a, b, offset, value_mm, narrow, role, text_size=3.5, d
         start = (base[0] + nx * EXT_GAP * sign, base[1] + ny * EXT_GAP * sign)
         end = (foot[0] + nx * EXT_OVERSHOOT * sign, foot[1] + ny * EXT_OVERSHOOT * sign)
         out.line(start, end, narrow, 'dimension', role)
-    out.line(pa, pb, narrow, 'dimension', role)
+    wide = text_width(words, text_size)
+    pieces = broken_line(pa, pb, (ux, uy), wide, text_size) if upright else None
+    for piece in pieces or ((pa, pb),):
+        out.line(*piece, narrow, 'dimension', role)
     arrowhead(out, pa, (-ux, -uy), role)
     arrowhead(out, pb, (ux, uy), role)
+    if upright:
+        away = 0.0 if pieces else beside((nx, ny), wide, text_size) * sign
+        out.text(((pa[0] + pb[0]) / 2 + nx * away, (pa[1] + pb[1]) / 2 + ny * away - text_size / 2), words, text_size, 'dimension', role, anchor='middle')
+        return
     angle = math.degrees(math.atan2(uy, ux))
     if angle <= -90 or angle > 90:                     # keep text readable from the bottom or the right
         angle += 180 if angle <= -90 else -180
     up = (-math.sin(math.radians(angle)), math.cos(math.radians(angle)))
     mid = ((pa[0] + pb[0]) / 2 + up[0] * 1.0, (pa[1] + pb[1]) / 2 + up[1] * 1.0)
-    out.text(mid, format_mm(value_mm, decimals), text_size, 'dimension', role, anchor='middle', rotate=angle)
+    out.text(mid, words, text_size, 'dimension', role, anchor='middle', rotate=angle)
 
 
 def format_mm(value, decimals=1):
@@ -576,7 +597,7 @@ def format_mm(value, decimals=1):
 def default_fields(name, meshes):
     from mtstudio.kernel.geometry_export import bom_groups
     materials = sorted({m.get('material') for m in meshes if m.get('material')})
-    mass = sum(row['volume'] * row['quantity'] * (row['density'] or 0.0) for _, row in bom_groups(meshes))
+    mass = sum(row['volume'] * row['quantity'] * (row['density'] or 0.0) for _, row in bom_groups([mesh for mesh in meshes if not mesh.get('reference_only')], listed=False))
     ident = ''.join(ch if ch.isalnum() else '-' for ch in name).strip('-').upper() or 'DRAWING'
     return {
         'drawing.id': ident, 'drawing.revision': 'A', 'drawing.date': datetime.date.today().isoformat(), 'drawing.language': 'en',
@@ -679,19 +700,21 @@ def _without_flats(compound, asked, meshes, hand, spacing, cache, grow):
 
 
 def compose_sheet(compound, name, meshes=(), size='auto', orientation=None, projection='first', scale='auto',
-                  hidden=True, iso=True, dimensions=True, fields=None, template=TITLE_BLOCK_ISO7200, diagonal=None,
-                  views=None, notes=(), sections=True, details=True, spacing=None, hand=None, hole_table=False, ordinate=False, references=(), _cache=None, _grow=True):
+                  hidden=True, iso=True, dimensions=True, fields=None, template=None, diagonal=None,
+                  views=None, notes=(), sections=True, details=True, spacing=None, hand=None, hole_table=False, ordinate=False, references=(), toleranced=(), tables=(), _cache=None, _grow=True):
     """Lay out one drawing sheet of `compound`. `views` lists view specs ({id, direction, scale?, at?, hidden?,
     label?}; directions front, top, bottom, left, right, back, iso) and defaults to the standard views of the
-    projection (with an isometric view when `iso`). `notes` are general notes, numbered above the title block.
+    projection (with an isometric view when `iso`). `notes` are general notes, numbered above the title block; `tables` are tables of text of the drawing itself (its revisions).
     `spacing` widens the gaps between views and the room kept for dimensions (1.0 is the default; the sheet retries
     with more when its layout check finds errors). `_cache` shares the projections between those retries.
     Returns a dict with the paper size, the chosen scale, the views' paper rectangles, the zone edges and the display list."""
     cache = _cache if _cache is not None else {}
     asked = dict(name=name, meshes=meshes, size=size, orientation=orientation, projection=projection, scale=scale, hidden=hidden,
                  iso=iso, dimensions=dimensions, fields=fields, template=template, diagonal=diagonal, views=views, notes=notes,
-                 sections=sections, details=details, hand=hand, hole_table=hole_table, ordinate=ordinate, references=references)
+                 sections=sections, details=details, hand=hand, hole_table=hole_table, ordinate=ordinate, references=references, toleranced=toleranced, tables=tables)
     hand = hand or {}
+    standard = hand.get('standard', 'ISO')
+    template, series = template or title_block(standard), paper_series(standard)
     if projection not in ARRANGEMENTS:
         raise ValueError(f'Projection must be first or third, not {projection!r}')
     if compound is None or compound.IsNull():
@@ -705,6 +728,11 @@ def compose_sheet(compound, name, meshes=(), size='auto', orientation=None, proj
         if any(m.get('build') for m in meshes):
             if 'extraction' not in cache:
                 cache['extraction'] = extract(list(meshes))
+                cache['not_placed'] = []
+                if toleranced:               # the sizes of the model that have a tolerance, each with the part built a little larger in that size (DM-156)
+                    from mtstudio.kernel.drawing_tolerances import mark, settle
+                    cache['not_placed'] = [row for row in toleranced if not row.get('meshes') or not mark(cache['extraction'], extract(list(row['meshes'])), row)]
+                    settle(cache['extraction'])
             extraction = cache['extraction']
         else:
             mode = 'overall'
@@ -850,7 +878,7 @@ def compose_sheet(compound, name, meshes=(), size='auto', orientation=None, proj
     if extraction:
         notes = [*notes, *[note for note in notes_of(extraction) if note not in notes]]
     note_rows, note_height = notes_layout(notes, template['width'])
-    sheet_tables = list(extraction.get('tables') or ()) if extraction else []
+    sheet_tables = [*tables, *(extraction.get('tables') or () if extraction else ())]
     if extraction and hole_table:   # tag every hole and list them
         from mtstudio.kernel.drawing_features import hole_table_for
         listed = hole_table_for(extraction)
@@ -886,7 +914,7 @@ def compose_sheet(compound, name, meshes=(), size='auto', orientation=None, proj
 
     def attempt(paper, orient, scale_value):
         width, height, orient = sheet_box(paper, orient)
-        fx0, fy0, fx1, fy1 = frame_rect(width, height)
+        fx0, fy0, fx1, fy1 = frame_rect(width, height, paper)
         keep = (fx1 - template['width'], fy0, fx1, fy0 + title_block_height(template) + (note_height + 2 if note_height else 0))
         area = (fx0 + 4, fy0 + 4, fx1 - 4, fy1 - 4)
         corners = ('below', 'above') if projection == 'first' else ('above', 'below')
@@ -986,11 +1014,11 @@ def compose_sheet(compound, name, meshes=(), size='auto', orientation=None, proj
     def choose(asked_size):
         """(size, scale, layout) for the sheet asked for, or None when nothing fits."""
         if asked_size == 'auto':             # A4 when the part fits at full size or larger, otherwise A3
-            for paper, orient in (('A4', orientation), ('A3', orientation)):
-                value, found = best(paper, orient)
-                if found and (value >= 1 or paper == 'A3'):
+            for paper in series[:2]:
+                value, found = best(paper, orientation)
+                if found and (value >= 1 or paper == series[1]):
                     return paper, value, found
-            for paper in ('A2', 'A1', 'A0'):
+            for paper in series[2:]:
                 value, found = best(paper, orientation)
                 if found:
                     return paper, value, found
@@ -1016,6 +1044,18 @@ def compose_sheet(compound, name, meshes=(), size='auto', orientation=None, proj
         return order
 
     chosen, left_out = choose(size), []
+    if chosen and size != 'auto' and scale == 'auto' and mode == 'auto' and chosen[1] < Fraction(1, 2):
+        # A small sheet that was asked for, and the room kept for sizes pushes the part to 1:5 or smaller (a 60 mm block on A4 was drawn 12 mm wide):
+        # with the views closer together it may take a larger scale. Kept only when it does.
+        wide = gap, pad
+        gap, pad = gap * 0.6, pad * 0.6
+        floors.clear()
+        closer = choose(size)
+        if closer and closer[1] > chosen[1]:
+            chosen = closer
+        else:
+            gap, pad = wide
+            floors.clear()
     while chosen is None and (cuts or auxes or table_blocks):
         kind, item = droppable()[0]
         if kind == 'aux':
@@ -1035,7 +1075,7 @@ def compose_sheet(compound, name, meshes=(), size='auto', orientation=None, proj
         if flats:
             return _without_flats(compound, asked, meshes, hand, spacing, cache, _grow)
         if size == 'auto':
-            raise ValueError('The views do not fit any sheet up to A0 at a standard scale')
+            raise ValueError(f'The views do not fit any sheet up to {series[-1]} at a standard scale')
         if scale != 'auto':
             raise ValueError(f'The views do not fit {size} at {scale}; choose a smaller scale or a larger sheet')
         raise ValueError(f'The views do not fit {size} at any standard scale down to 1:1000')
@@ -1048,9 +1088,10 @@ def compose_sheet(compound, name, meshes=(), size='auto', orientation=None, proj
         warnings.append('The isometric view was left out: it does not fit beside the principal views on this sheet')
     wide, narrow = line_group(size)
 
-    out = DisplayList()
+    values['sheet.size'] = size
+    out = DisplayList(upright=standard == 'ASME')
     xs, ys = draw_frame(out, size, width, height)
-    fx0, fy0, fx1, fy1 = frame_rect(width, height)
+    fx0, fy0, fx1, fy1 = frame_rect(width, height, size)
     values['sheet.scale'] = scale_label(scale_value) + (f' ({scale_label(iso_scale)})' if iso_scale and iso_scale != scale_value else '')
     draw_title_block(out, template, (fx1, fy0), values, projection)
     if note_rows:
@@ -1117,6 +1158,8 @@ def compose_sheet(compound, name, meshes=(), size='auto', orientation=None, proj
                 cache['members'] = dw.member_axes(meshes)
             geometry_rows = dw.draw_geometry(out, front, cache['members'], narrow, linear_dimension, arrowhead)
     redraw = None
+    from mtstudio.kernel.drawing_hand import balloon_items
+    hand_items = balloon_items(hand.get('placed'), frames, parts, bom_lines)
     drawn_sections, drawn_auxiliary = [], []
     if extraction is not None:
         from mtstudio.kernel.drawing_dimensions import ViewFrame, annotate
@@ -1174,7 +1217,7 @@ def compose_sheet(compound, name, meshes=(), size='auto', orientation=None, proj
         if bom_lines:                        # a balloon on the front view for every line of the bill of materials
             balloons, extra_zones, extra_rows = dfab.place_balloons(frames, parts, bom_lines, (fx0, fy0, fx1, fy1), keep_rect,
                                                                    [*section_rects.values(), *(r for k, r in placed.items() if (k != exploded_frame.id if exploded_frame else (frames.get(k) is None or frames[k].direction != 'front')))],
-                                                 view=exploded_frame, moved=cache['exploded']['moved'] if exploded_frame else None)
+                                                 view=exploded_frame, moved=cache['exploded']['moved'] if exploded_frame else None, taken=hand_items)
             for role, centre, number, tail, pin in balloons:
                 out.circle(centre, dfab.BALLOON_RADIUS, narrow * 2, 'balloon', role)
                 out.text((centre[0], centre[1] - 1.3), str(number), 3.5, 'text', role, anchor='middle', bold=True)
@@ -1189,11 +1232,20 @@ def compose_sheet(compound, name, meshes=(), size='auto', orientation=None, proj
                             'detail': 'not understood by the drawing engine yet'} for reason in flat['unchecked']]
         used = {c['letter'] for c in cuts} | {d['letter'] for d in hand_details} | {a['letter'] for a in hand_aux} | {a['letter'] for a in auxes}
         spare = [chr(c) for c in range(65, 91) if chr(c) not in used]
+        from mtstudio.kernel import drawing_face_marks as face_marks
+        if hand.get('placed'):
+            from mtstudio.kernel.drawing_hand import place as place_by_hand
+            by_hand = lambda annotator: place_by_hand(annotator, hand['placed'], compound, parts, bom_lines)
+        else:
+            by_hand = None
         redraw = annotate(out, extraction, frames, narrow, keep_rect, (fx0, fy0, fx1, fy1), letters=spare, details=bool(details),
                           manual_details=hand_details, auto_details=bool(details), ordinate=ordinate, references=resolved_references,
                           extra_rows=extra_rows + geometry_rows, extra_zones=extra_zones,
-                          welds=dfab.weld_records(meshes) if hand.get('welds', True) else (), mates=mates if bom_lines else ())
+                          welds=dfab.weld_records(meshes) if hand.get('welds', True) else (), mates=mates if bom_lines else (),
+                          marks=((), ()) if bom_lines else face_marks.of_part(meshes), inspection=bool(hand.get('inspection')), by_hand=by_hand, standard=standard, placed=hand.get('placed') or (),
+                          general=(fields or {}).get('sheet.generalTolerance', 'ISO 2768-m'))      # a part's own drawing: an assembly sheet does not repeat them
         warnings.extend(redraw.pop('problems', []))
+        warnings += [f'{row["name"]} ' + (f'has the tolerance {row["tolerance"]}' if row['tolerance'] else 'is marked for the drawing') + ', but no dimension on the sheet is that size. Add a view or a note for it.' for row in cache.get('not_placed', ())]
         redraw['sections'] = drawn_sections
         redraw['auxiliary'] = drawn_auxiliary
     else:   # overall sizes or none: the tables, flat patterns and balloons are still the drawing's content (they were drawn only with
@@ -1207,12 +1259,20 @@ def compose_sheet(compound, name, meshes=(), size='auto', orientation=None, proj
         if bom_lines:
             balloons, _, _ = dfab.place_balloons(frames, parts, bom_lines, (fx0, fy0, fx1, fy1), keep_rect,
                                                  [*section_rects.values(), *(r for k, r in placed.items() if (k != exploded_frame.id if exploded_frame else (frames.get(k) is None or frames[k].direction != 'front')))],
-                                                 view=exploded_frame, moved=cache['exploded']['moved'] if exploded_frame else None)
+                                                 view=exploded_frame, moved=cache['exploded']['moved'] if exploded_frame else None, taken=hand_items)
             for role, centre, number, tail, pin in balloons:
                 out.circle(centre, dfab.BALLOON_RADIUS, narrow * 2, 'balloon', role)
                 out.text((centre[0], centre[1] - 1.3), str(number), 3.5, 'text', role, anchor='middle', bold=True)
                 out.line(tail, pin, narrow, 'balloon', role)
                 out.circle(pin, 0.6, narrow, 'balloon', role)
+    if hand.get('placed') and redraw is None:      # overall sizes or none: what a person placed is drawn all the same
+        from mtstudio.kernel.drawing_dimensions import Annotator
+        from mtstudio.kernel.drawing_hand import place as place_by_hand
+        placer = Annotator(out, frames, narrow, keep_rect, (fx0, fy0, fx1, fy1))
+        from mtstudio.kernel.drawing_hand_holes import from_model
+        placer.hand_holes = from_model(hand['placed'], frames, parts, toleranced)
+        place_by_hand(placer, hand['placed'], compound, parts, bom_lines)
+        warnings.extend(placer.problems)
     notes_rect = None
     if note_rows:
         base = fy0 + title_block_height(template) + 2
@@ -1222,7 +1282,7 @@ def compose_sheet(compound, name, meshes=(), size='auto', orientation=None, proj
             'views': placed, 'zones': (xs, ys), 'frame': (fx0, fy0, fx1, fy1),
             'title_block': (fx1 - template['width'], fy0, fx1, fy0 + title_block_height(template)), 'notes': notes_rect,
             'fields': values, 'items': out.items, 'line_group': (wide, narrow), 'warnings': warnings, 'title': name,
-            'dimensions': mode, 'redraw': redraw}
+            'dimensions': mode, 'redraw': redraw, 'frames': frames, 'compound': compound}
     if redraw is not None:                 # what the automatic choices came to, for Bake (they become statements of the source)
         result['bake'] = {
             'size': size, 'scale': scale_label(scale_value), 'spacing': factor,
@@ -1247,7 +1307,7 @@ def compose_sheet(compound, name, meshes=(), size='auto', orientation=None, proj
             if retry and retry.get('layout') and retry['layout']['score'] < result['layout']['score']:
                 result = retry
         # still not clean on a sheet size left on auto: try the next paper size up (only from the first call)
-        papers = ['A4', 'A3', 'A2', 'A1', 'A0']
+        papers = list(series)
         lost = lambda sheet: sum('no room on the sheet' in w for w in sheet.get('warnings', ()))      # details written in the source that found no space
         if _grow and asked['size'] == 'auto' and (result['layout']['errors'] or lost(result)) and result['size'] in papers[:-1]:
             bigger = compose_sheet(compound, **{**asked, 'meshes': meshes, 'size': papers[papers.index(result['size']) + 1]},

@@ -13,7 +13,7 @@ assert.equal(constraintClick('tangent', step.draft, { point: null, edge: line })
 step = constraintClick('tangent', null, { point: null, edge: circle });
 assert.deepEqual(constraintClick('tangent', step.draft, { point: null, edge: arc }), { apply: { t: 'tangent', refs: ['c1', 'k1'] } });
 assert.equal(constraintClick('tangent', null, { point: 'p', edge: null }), null, 'a point is not an edge');
-assert.equal(constraintClick('tangent', null, { point: null, edge: { name: 's1', t: 'spline' } }), null);
+assert.deepEqual(constraintClick('tangent', step.draft, { point: null, edge: { name: 's1', t: 'spline' } }), { apply: { t: 'tangent', refs: ['c1', 's1'] } }, 'a spline can be touched (SK-058)');
 // from the selection
 assert.deepEqual(constraintFromSelection('tangent', [], [line, circle]), { t: 'tangent', refs: ['l1', 'c1'] });
 assert.equal(constraintFromSelection('tangent', [], [line, other]), null);

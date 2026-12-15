@@ -15,7 +15,7 @@ const LOOK = {
 
 export const PRESETS = [
   { name: 'Default', note: 'The look and the keys the app comes with.', kind: 'default' },
-  { name: 'SolidWorks keys', note: 'The keys of SolidWorks: X, E and V pick faces, edges and corners; S opens the S bar; F fits; Ctrl+1 to Ctrl+8 are the views; in a sketch T is Select over geometry and G the magnifier. Mirror, Extrude, Show/hide, Fillet, Perpendicular and Tangent lose those letters.', kind: 'keys' },
+  { name: 'SolidWorks keys', note: 'The keys of SolidWorks', about: 'X, E and V pick faces, edges and corners; S opens the S bar; F fits; Ctrl+1 to Ctrl+8 are the views; in a sketch T is Select over geometry and G the magnifier. Mirror, Extrude, Show/hide, Fillet, Perpendicular and Tangent lose those letters.', kind: 'keys' },
   { name: 'Teaching', note: 'Larger interface and code, labelled buttons, no minimap: for a projector.', kind: 'look', values: LOOK.Teaching },
   { name: 'Laptop', note: 'Smaller interface and code, icons only, no minimap: more model on a small screen.', kind: 'look', values: LOOK.Laptop },
 ];

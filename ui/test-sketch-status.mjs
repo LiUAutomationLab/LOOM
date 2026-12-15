@@ -68,6 +68,6 @@ test('SK-079: the status bar counts the sketch while it is open', () => {
   assert.equal(counts.text, '1 shape · 2 points · 1 dimension · 2 degrees free');
   const bar = read('./src/StatusBar.jsx');
   assert.match(bar, /'mt-sketch-stats'/);
-  assert.match(bar, /\{stats && !sketchStats && <>/, 'the 3D counts step aside');
+  assert.match(bar, /\{stats && name && !sketchStats && <>/, 'the 3D counts step aside');
   assert.match(read('./src/sketch/SketchEditor.jsx'), /new CustomEvent\('mt-sketch-stats', \{ detail: null \}\)/, 'and come back when the sketch closes');
 });

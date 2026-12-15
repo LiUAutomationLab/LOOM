@@ -39,6 +39,10 @@ const NO_GUESS = {
   SketchedBend: ['path'], Bead: ['path'],                                               // the bend line: a click on the sketch line (TG-053)
   MirrorFeature: ['feature'],                                                           // the feature to mirror: a click in the Browser (TG-223)
   ExplodeTrail: ['solid', 'exploded'],                                                  // one click on the exploded part fills both (TG-102)
+  // which half or part is which: a guess took the new screw for a half of the case (2026-12-14)
+  LipGroovePair: ['lipPart', 'groovePart'], BossPair: ['threadPart', 'headPart'], SideCore: ['half', 'part'], AnglePin: ['slider', 'half', 'other'], MouldLifter: ['half', 'part'],
+  SpliceJoint: ['member', 'other'], EndPlateJoint: ['support'], ClipAngleJoint: ['support'],   // which beam, which column: clicked (audit TR-029)
+  WeldStrength: ['joint'], BoltStrength: ['joint'], RivetStrength: ['joint'], BondStrength: ['joint'], PointStrength: ['joint'],   // which bolts or beads carry the load: a guess took a stair for bolts
   ContactSet: ['solid'],                                                                // the parts are one clicked list; solid is the older first-part row (TG-107)
 };
 
@@ -73,6 +77,11 @@ export function mayGuess(entry, input) {
   return inputs.filter(row => row.required).every(row => row === input);
 }
 
+// What a new feature starts with where the class's own default only keeps older files as they are (audit TR-011, TR-017, 2026-12-13): a cap or base plate
+// is a body of its own with its line in the lists, and a standard section has its corner radii.
+export const NEW_STARTS_WITH = { EndCap: { separate: 'true' }, BasePlate: { separate: 'true' }, StructuralMember: { radii: 'true' }, GrooveWeld: { cut: 'true' }, PlugWeld: { cut: 'true' }, StairFlight: { treadThickness: '12 mm' } };      // an 8 mm tread bends too far across 800 mm (strength check)
+export const startsWith = entry => Object.fromEntries(Object.entries(NEW_STARTS_WITH[short(entry?.class)] || {}).filter(([name]) => (entry.inputs || []).some(input => input.name === name)));
+
 // Batch C (TG-204, TG-210 and their kin): a feature that works a profile into a solid (Extrude cut, Extrude up to next, Cut up to next, Emboss ...)
 // takes the model's one body when there is only one: then no other body could be meant. With two or more it is a click, not the newest.
 export function soleBodyInput(entry) {
@@ -83,6 +92,22 @@ export function soleBodyInput(entry) {
 export function soleBody(suggestions = []) {
   const bodies = suggestions.filter(item => item.type === 'Solid' && !item.consumed && !text(item.text).startsWith('inputs.') && !text(item.text).startsWith('Origin.'));
   return bodies.length === 1 ? bodies[0].text : null;
+}
+
+// The parts a new Fastener stack clamps (audit TR-064, 2026-12-13): the bodies of the model that are not fasteners themselves. The grip is measured from
+// those that lie round its axis, so nut and washer stay on the faces when a plate gets thicker. Emptied, the typed grip counts as before.
+const FASTENER = /Hardware\.(Fastener\w*|Iso(Screw|HexBolt|Nut|Washer|FastenerSeries|FastenerStack|ThreadedRod)|StandardPart|TurnedFastener\w*)$/;
+export function clampedBodies(entry, suggestions = []) {
+  if (short(entry?.class) !== 'IsoFastenerStack' || !(entry.inputs || []).some(input => input.name === 'clamped')) return null;
+  const bodies = suggestions.filter(item => item.type === 'Solid' && !item.consumed && !/^(inputs|Origin)\./.test(text(item.text)) && !FASTENER.test(item.from || ''));
+  return bodies.length ? `[${bodies.map(item => item.text).join(', ')}]` : null;
+}
+
+// A tool that works on a pipe line reads its route from Line class or Slope when there is one: size, wall and flange come with it. The plain curve it was made
+// from has the same shape and no class, so a valve on it took the default pipe standard (seen in the app 2026-12-14).
+export function lineRoute(entry, input, suggestions = []) {
+  if (input.name !== 'route' || input.type !== 'Curve' || !/\.Pipes\./.test(entry?.class || '')) return null;
+  return suggestions.filter(item => item.type === 'Route' && /\.Pipe(Spec|Slope)$/.test(item.from || '')).at(-1)?.text || null;
 }
 
 // Guard (batch A): no two Plane inputs start with the same plane. The later one is left to a click.
@@ -157,7 +182,7 @@ export function plasticRuleOptions(rows = []) {
 // Other statements (points, lines, dimensions typed as a Sketch writes them) are kept as they are.
 export const REFERENCE_KINDS = [['project', 'its outline seen square on'], ['silhouette', 'its outline, hidden edges too'], ['intersect', 'where the plane cuts it'],
   ['include', 'all its edges, flattened'], ['face', 'the edges of the face the sketch is on']];
-const REFERENCE_STATEMENT = /^(project|silhouette|intersect|include|face)\s+\S+\s+(\d+)(\s+profile)?\s*$/;
+const REFERENCE_STATEMENT = /^(project|silhouette|intersect|include|face)\s+\S+\s+(\d+)(\s+profile)?(?:\s+was\s.*)?\s*$/;
 export const referenceStepRow = (cls, port) => short(cls) === 'ReferenceSketch' && port === 'references';
 // the items of a list written in MT ([a.solid, b.solid] or ["line l1 a b", ...]); null when it is not a plain list
 export function listItems(textValue) {
@@ -179,6 +204,7 @@ export function referenceRows(entities, references) {
 // The entities with the reference statements written from the rows (one per body that brings something in), the other statements kept first.
 export function referenceEntities(entities, rows) {
   const kept = (listItems(entities) || []).filter(line => !REFERENCE_STATEMENT.test(line));
-  const made = rows.filter(row => row.kind).map(row => `${row.kind} ref${row.index} ${row.index}${row.profile ? ' profile' : ''}`);
+  const asIs = row => (listItems(entities) || []).find(line => (([, kind, index, profile] = []) => kind === row.kind && Number(index) === row.index && Boolean(profile) === Boolean(row.profile) && /\swas\s/.test(line))(REFERENCE_STATEMENT.exec(line) || []));      // with where its edges lie (`was`): kept word for word
+  const made = rows.filter(row => row.kind).map(row => asIs(row) || `${row.kind} ref${row.index} ${row.index}${row.profile ? ' profile' : ''}`);
   return JSON.stringify([...kept, ...made]).replaceAll('","', '", "');
 }

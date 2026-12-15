@@ -23,5 +23,8 @@ knowledge Geometry.SheetMetal.EdgeFlange {
   input startTaper "the angle the flange start is tapered by";
   input endTaper "the angle the flange end is tapered by";
   input outline "points of a sketched flange outline";
+  input upToFace "a click on a flat face of another part: the flange stops where it first touches it";
+  input upToSolid "the body of that face; the click fills it";
+  input merge "join the flange to the flat sheet it runs up to: the two become one sheet with one flat pattern";
   aliases { "edge flange"; "sheet flange"; "bend up an edge"; "flange"; }
 }

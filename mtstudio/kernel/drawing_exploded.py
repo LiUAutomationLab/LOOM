@@ -73,9 +73,9 @@ def _meets(screw, body, gap=0.0005):
     (a bottle resting on the cage screws' heads is not held by them). The head is the wider end of the screw's long axis."""
     try:
         import numpy
-        from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+        from mtstudio.kernel.true_distance import distance as true_distance
         from mtstudio.kernel.geometry_kernel import shape_of
-        measure = BRepExtrema_DistShapeShape(shape_of(screw), shape_of(body))
+        measure = true_distance(shape_of(screw), shape_of(body))
         if not (measure.IsDone() and measure.Value() <= gap):
             return False
         v = numpy.asarray(screw.get('vertices') or (), dtype=float).reshape(-1, 3)

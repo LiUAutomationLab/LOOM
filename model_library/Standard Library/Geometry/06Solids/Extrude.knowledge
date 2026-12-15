@@ -7,7 +7,7 @@ knowledge Geometry.Solids.Extrude {
   input from "where the extrusion starts: the sketch plane, an offset from it, or another plane";
   input fromOffset "how far off the sketch plane the extrusion starts, along its normal (from offset)";
   input fromPlane "the plane the extrusion starts on (from plane)";
-  input reverse "true turns Direction 1 the other way along the normal";
+  input flip "true turns Direction 1 the other way along the normal";
   input end "how Direction 1 ends: blind, through all, up to next, up to vertex, up to face, offset from surface, up to body, up to plane or mid plane";
   input distance "the depth of a blind end, or the whole thickness for mid plane";
   input upTo "the body an end reads: the body to stop at, the body that holds the face; empty uses the targets";

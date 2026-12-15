@@ -1,0 +1,15 @@
+{
+  "skill": "manufacturability-review",
+  "pick": [
+    "Can this part be made on a 3-axis mill?",
+    "Review the design for manufacturability.",
+    "How can I make this part cheaper to produce?",
+    "Would a machine shop have trouble making this?",
+    "Is this design easy to manufacture?"
+  ],
+  "skip": [
+    "Make the part 10 mm longer.",
+    "Model a milled block with a pocket.",
+    "Make the wall 3 mm."
+  ]
+}

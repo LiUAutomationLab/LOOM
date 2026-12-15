@@ -1,0 +1,11 @@
+knowledge Geometry.Hardware.KeyJoint {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "Put a parallel key between a shaft and the hub on it: click the round face of the shaft on the side where the key goes";
+  input shaft "the shaft";
+  input hub "the part on the shaft, in place";
+  input at "a click on the round face of the shaft, on the side of the key";
+  input length "the key length; 0 takes the longest standard one that fits the hub";
+  input material "the material, for the weight";
+  aliases { "parallel key"; "keyway"; "keyseat"; "feather key"; "shaft hub connection"; }
+  shows { kind cut; why "cuts shaft and hub and adds the key"; }
+}

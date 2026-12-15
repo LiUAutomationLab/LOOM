@@ -1,0 +1,14 @@
+{
+  "skill": "colours-and-materials",
+  "tasks": [
+    {
+      "id": "handle-on-board",
+      "prompt": "Give these two parts their materials and colours: a 200 x 120 x 18 mm oak board lying flat in its wood colour, and an 80 x 20 x 25 mm plastic block painted black with a satin finish, centred on top of the board.",
+      "expect": {
+        "builds": true,
+        "volume_mm3": [472000.0, 0.5]
+      },
+      "why": "200*120*18 + 80*20*25 = 432000 + 40000 = 472000 mm3; the colour must not change a volume"
+    }
+  ]
+}

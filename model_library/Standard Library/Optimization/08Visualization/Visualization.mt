@@ -1,21 +1,21 @@
 MT Visualization {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Defines how optimization histories and candidate trade-offs should be presented.";
     concepts {
       Optimization.Visualization;
     }
   }
 
-  configuration {
+  parameters {
     parameter String view default "ParetoFront";
     parameter Boolean showInfeasible default false;
   }
 
   implementation web {
     operation = "renderOptimizationView";
-    view = configuration.view;
-    showInfeasible = configuration.showInfeasible;
+    view = parameters.view;
+    showInfeasible = parameters.showInfeasible;
   }
 
 }

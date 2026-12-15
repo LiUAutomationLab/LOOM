@@ -14,10 +14,11 @@
 #           --port N, --background, --open / --no-open, --restart (stop this checkout's Studio first), --build (rebuild the interface first),
 #           --host H (default 127.0.0.1)
 #   stop    stops the Studio on --port (default 3031)
+#           stop, update and start --restart refuse while an agent run or a Chat build is working there, and say which one; --force stops it all the same
 #   update  pulls (merging origin into a checkout with commits of its own), rebuilds ui/dist and restarts, for every Studio of this checkout or
 #           just --port N. Never touches another checkout's Studio, never pushes; stops, changing nothing, when a file the pull would change has
 #           uncommitted edits, or undoes a merge that conflicts.
-#           --check (only report), --dry-run, --no-pull, --no-build, --no-restart, --no-merge, --force (rebuild the interface anyway)
+#           --check (only report), --dry-run, --no-pull, --no-build, --no-restart, --no-merge, --force (rebuild and restart anyway)
 #   stable  --port N: make the stable checkout (<this folder>-stable, following origin/main) and move that Studio into it. --path DIR, --ref REF.
 set -euo pipefail
 
@@ -27,7 +28,7 @@ cd "$ROOT_DIR"
 command="start"
 case "${1:-}" in
     start|stop|update|list|stable) command="$1"; shift ;;
-    help|-h|--help) sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    help|-h|--help) sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     ''|-*) ;;
     *) printf 'Unknown command "%s". Use one of: start, stop, update, list, stable, help.\n' "$1" >&2; exit 2 ;;
 esac

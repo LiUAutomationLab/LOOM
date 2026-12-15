@@ -78,7 +78,7 @@ export default function LearnPanel({ page, step, openPath = '', onPage, onClose,
       <strong>Learn</strong>
       <nav className="learn-tabs" aria-label="Learn pages">
         <button type="button" className={page !== 'git' ? 'active' : ''} aria-pressed={page !== 'git'} onClick={() => onPage(page === 'git' ? (progress.last || 'home') : 'home')}>Tutorials</button>
-        <button type="button" className={page === 'git' ? 'active' : ''} aria-pressed={page === 'git'} onClick={() => onPage('git')}><GitBranch size={13} />GitLab</button>
+        <button type="button" className={page === 'git' ? 'active' : ''} aria-pressed={page === 'git'} onClick={() => onPage('git')}><GitBranch size={13} />GitHub</button>
       </nav>
       <button type="button" className="icon-button" title="Close Learn" aria-label="Close Learn" onClick={onClose}><X size={15} /></button>
     </header>

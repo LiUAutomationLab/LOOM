@@ -2,19 +2,18 @@ MT Stem {
   // A part of the RoadBike: drawn with the top of the headset's cover on the origin, z up the steering axis, x forward.
   descriptor { role Part; version "0.2"; usage Template; }
 
-  naturalLanguage { summary "A road stem as bought, on its spacers: two 10 mm spacers, a body with a steerer clamp bored 28.6 mm and split at the back with two M5 pinch screws, a sketched neck, and a 31.8 mm bar clamp whose front half is a separate faceplate held by four ISO 4762 M5 x 16 cap screws into tapped holes in the body. The faceplate stands 1 mm off the body, so the bar is clamped."; }
+  about { summary "A road stem as bought, on its spacers: two equal spacers making up the spacer stack (spacers, 20 mm by default: two 10 mm rings), a body with a steerer clamp bored 28.6 mm and split at the back with two M5 pinch screws, a sketched neck, and a 31.8 mm bar clamp whose front half is a separate faceplate held by four ISO 4762 M5 x 16 cap screws into tapped holes in the body. The faceplate stands 1 mm off the body, so the bar is clamped."; }
 
-  methodSignature {
-    values configuration;
-    output List<Solid> solids source algorithm.solids;
+  outputs {
+    output List<Solid> solids source steps.solids;
   }
 
-  configuration {
+  parameters {
     parameter Length reach domain [0.07 m,0.13 m] default 0.1 m;
-    parameter Length spacers domain [0 m,0.04 m] default 0.02 m;
+    parameter Length spacers domain [0.005 m,0.04 m] default 0.02 m;   // the whole stack, at least two 2.5 mm spacers
   }
 
-  algorithm {
+  steps {
     let Length clampBottom = inputs.spacers;
     let Length clampZ = inputs.spacers + 0.02 m;
     module Geometry.Planes.StandardPlane front;
@@ -22,7 +21,7 @@ MT Stem {
     module Geometry.Planes.StandardPlane top;
     top.orientation = "XY";
 
-    // ---- spacers: 10 mm rings on the steerer below the stem
+    // ---- spacers: two equal rings on the steerer below the stem, each half the stack
     module Geometry.Sketches.Sketch spacerRing;
     spacerRing.plane = top.plane;
     spacerRing.entities = ["circle outside O 19mm", "circle bore O 14.3mm"];
@@ -173,15 +172,15 @@ MT Stem {
     module Geometry.Operations.AssignMaterial faceplate;
     faceplate.solid = faceplateName.solid; faceplate.material = "Aluminium 6061"; faceplate.colour = "#26272a";
     module Geometry.Operations.SetProperty lowName;
-    lowName.solid = spacerLow.solid; lowName.name = "Name"; lowName.value = "Spacer 10 mm";
-    module Geometry.Operations.AssignMaterial spacer_1;
-    spacer_1.solid = lowName.solid; spacer_1.material = "Aluminium 6061"; spacer_1.colour = "#26272a";
+    lowName.solid = spacerLow.solid; lowName.name = "Name"; lowName.value = "Steerer spacer lower";
+    module Geometry.Operations.AssignMaterial lowerSpacer;
+    lowerSpacer.solid = lowName.solid; lowerSpacer.material = "Aluminium 6061"; lowerSpacer.colour = "#26272a";
     module Geometry.Operations.SetProperty highName;
-    highName.solid = spacerHigh.solid; highName.name = "Name"; highName.value = "Spacer 10 mm";
-    module Geometry.Operations.AssignMaterial spacer_2;
-    spacer_2.solid = highName.solid; spacer_2.material = "Aluminium 6061"; spacer_2.colour = "#26272a";
+    highName.solid = spacerHigh.solid; highName.name = "Name"; highName.value = "Steerer spacer upper";
+    module Geometry.Operations.AssignMaterial upperSpacer;
+    upperSpacer.solid = highName.solid; upperSpacer.material = "Aluminium 6061"; upperSpacer.colour = "#26272a";
 
-    let List<Solid> solids = [body.solid, faceplate.solid, spacer_1.solid, spacer_2.solid];
+    let List<Solid> solids = [body.solid, faceplate.solid, lowerSpacer.solid, upperSpacer.solid];
     for each screw in faceScrews { append screw to solids; }
     for each screw in pinchScrews { append screw to solids; }
   }

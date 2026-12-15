@@ -1,6 +1,6 @@
 MT Record {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; }
-  naturalLanguage {
+  about {
     summary "One row of a list or register (a part list, a test log, a change register), with a value per column.";
     concepts {
       Documents.Structure;

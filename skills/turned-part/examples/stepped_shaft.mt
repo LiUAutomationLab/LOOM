@@ -2,19 +2,18 @@
 // Volume = pi*10^2*50 + pi*6^2*30 - (pi*6^2*1 - pi*1*(6^2+6*5+5^2)/3) (end chamfer) = 15708.0 + 3392.9 - 17.8 = 19083.1 mm3 (the cosmetic thread adds none).
 MT TurnedShaft {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (turned-part): a stepped shaft turned on a lathe. One half section with its 45 degree end chamfer is sketched on the XY plane with the centre line on X and revolved once; the M12 thread on the small end is a thread feature."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.shaft.solid;
+  about { summary "Skill example (turned-part): a stepped shaft turned on a lathe. One half section with its 45 degree end chamfer is sketched on the XY plane with the centre line on X and revolved once; the M12 thread on the small end is a thread feature."; }
+  outputs {
+    output Solid solid source steps.shaft.solid;
   }
-  configuration {
+  parameters {
     parameter Length length domain [0.02 m,1 m] default 80 mm;
     parameter Length diameter domain [0.005 m,0.2 m] default 20 mm;
     parameter Length journalDiameter domain [0.003 m,0.2 m] default 12 mm;
     parameter Length journalLength domain [0.005 m,1 m] default 30 mm;
     parameter Length chamfer domain [0.0002 m,0.01 m] default 1 mm;
   }
-  algorithm {
+  steps {
     // Half section: centre line on X, the outline above it, the end chamfer drawn in the section
     module Geometry.Planes.StandardPlane side;
     side.orientation = "XY";

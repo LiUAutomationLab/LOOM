@@ -3,14 +3,13 @@ MT MudguardFront {
   // An angle phi round the axle is measured from +x (forward) toward +z (up).
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A 35 mm polycarbonate front mudguard: a channel section revolved round the axle 12 mm clear of the 28 mm tyre, from in front (phi 15 deg) over the top to behind the fork (phi 170 deg), a boss drilled 5 mm under the fork crown, and two 4 mm stainless stays from the guard's front edge to tabs drilled 5 mm for the fork dropout eyelets. Each body has its own material (solids). Angles are with the fork straight (steering 0)."; }
+  about { summary "A 35 mm polycarbonate front mudguard: a channel section revolved round the axle 12 mm clear of the 28 mm tyre, from in front (phi 15 deg) over the top to behind the fork (phi 170 deg), a boss drilled 5 mm under the fork crown, and two 4 mm stainless stays from the guard's front edge to tabs drilled 5 mm for the fork dropout eyelets. Each body has its own material (solids). Angles are with the fork straight (steering 0)."; }
 
-  methodSignature {
-    values configuration;
-    output List<Solid> solids source algorithm.parts;
+  outputs {
+    output List<Solid> solids source steps.parts;
   }
 
-  configuration {
+  parameters {
     parameter Length tyreRadius domain [0.3 m,0.37 m] default 0.34 m;
     parameter Angle phiStart domain [-30 deg,90 deg] default 15 deg;
     parameter Angle phiEnd domain [120 deg,240 deg] default 170 deg;
@@ -22,7 +21,7 @@ MT MudguardFront {
     parameter Length eyeletY domain [0.05 m,0.1 m] default 0.06 m;
   }
 
-  algorithm {
+  steps {
     // the guard's inner face clears the tyre by 12 mm; its section is 35 mm wide, 1.5 mm thick, its edges turned down 6 mm
     let Length inner = inputs.tyreRadius + 0.012 m;
     let Length outer = inner + 0.0015 m;

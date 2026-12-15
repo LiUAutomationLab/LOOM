@@ -1,6 +1,6 @@
 MT SolidInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries one solid geometric body as a connection contract.";
     concepts {
       Interfaces.GeometryInterface;

@@ -1,6 +1,6 @@
 MT ParetoFront {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "The runs no other run beats on every objective at once.";
     concepts {
       Optimization.ParetoFront;

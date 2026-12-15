@@ -144,7 +144,7 @@ def _literal(expression: str, defaults: dict) -> str | None:
     text = (expression or '').strip()
     if LITERAL.match(text):
         return text
-    named = re.fullmatch(r'(?:configuration\.|inputs\.)?([A-Za-z_]\w*)', text)
+    named = re.fullmatch(r'(?:(?:parameters|configuration)\.|inputs\.)?([A-Za-z_]\w*)', text)
     if named and LITERAL.match(defaults.get(named[1], '')):
         return defaults[named[1]]
     return None

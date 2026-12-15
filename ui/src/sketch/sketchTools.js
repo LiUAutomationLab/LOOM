@@ -2,11 +2,17 @@
 // docs/architecture/MT_SKETCH_LANGUAGE.md "Added in work package P3"): the solver stays the one place that decides where a point goes,
 // and the editor keeps a shorthand as the statement it is (a raw item), drawing what the solver returns for its parts. Plain data in
 // and out, so every tool is testable without a browser.
-import { ORIGIN, ORIGIN_AXES, addPoint, angleOf, appendItems, lengthOf, writeItem, copyEdges, edgesOf, endsOf, isConstruction, mirrorEdges, pointAt, readSketch, removeSelected, setConstruction } from './sketchModel.js';
+import { sizeName } from './sizeName.js';
+import { copyOf, metresOf, placeText, readCopy, toPlace, writeCopy } from './blockText.js';
+import { ORIGIN, ORIGIN_AXES, addPoint, angleOf, appendItems, evalAngle, evalCount, evalDimension, lengthOf, writeItem, copyEdges, edgesOf, endsOf, isConstruction, mirrorEdges, pointAt, writtenOut, readSketch, removeSelected, setConstruction } from './sketchModel.js';
 
-import { circularOrbs, circularPattern, restoreDims } from './sketchGaps.js';
+import { circularOrbs, restoreDims } from './sketchGaps.js';
+import { putPattern } from './sketchPatternItem.js';
+import { withPrefix } from '../expressionHints.js';
 import { conditionedDistance } from './sketchArcCondition.js';
 import { chamferCut } from './sketchCorners.js';
+import { ASK_LETTERS, askText, curveAnchor, curveClosed, onCurve, pathOptions } from './sketchText.js';
+import { shapeOutline, shapesBox, sweepOf } from './drawingRead.js';
 import { mtLength } from '../format.js';
 
 const mm = value => mtLength(value, 4);       // the one MT writer (format.js, audit X-001)
@@ -23,6 +29,7 @@ export function takenNames(model) {
     if (item.t === 'raw') { const head = item.text.split(/\s+/)[1]; if (head) taken.add(head); }
   }
   for (const name of Object.keys(model.derived || {})) taken.add(name);
+  for (const text of [...(model.dims || []), ...(model.angles || []), ...(model.counts || [])]) if (sizeName(text)) taken.add(sizeName(text));      // a size's name is no shape's
   return taken;
 }
 export function freshName(model, prefix) {
@@ -333,7 +340,7 @@ export const CLICK_TOOLS = {
       const size = Math.max(1e-4, Math.min(Math.abs(w), Math.abs(h)) * 0.2);
       return addStatements(m, [`rectangle ${freshName(m, 'R')} ${a} ${mm(w)} ${mm(h)} chamfer ${mm(size)}`]);
     } },
-  earc: { steps: ['point', 'place', 'place', 'place', 'place'],
+  earc: { steps: ['point', 'place', 'place', 'point', 'point'],
     hints: ['Click the centre.', 'Click the end of the long axis: its length and its turn.', 'Click to set the width across it.',
       'Click where the arc starts (it runs counter-clockwise).', 'Click where it ends.'],
     make(model, [centre, axisEnd, across, from, to]) {
@@ -345,7 +352,11 @@ export const CLICK_TOOLS = {
       const angle = w => { const [x, y] = local(w); return deg(Math.atan2(y / b, x / a)); };
       const t0 = angle(from.world), t1 = angle(to.world);
       if (Math.abs(t0 - t1) < 1e-6) return { error: 'The arc needs a start and an end apart.' };
-      return addStatements(m, [`earc ${freshName(m, 'ea')} ${c} ${mm(a)} ${mm(b)} ${num(deg(turn))} ${num(t0)} ${num(t1)}`]);
+      // its two ends are points of the sketch, held on the ellipse: sizes and relations drive the arc (audit SK-018)
+      const on = t => { const x = a * Math.cos(t * Math.PI / 180), y = b * Math.sin(t * Math.PI / 180); return [pc[0] + x * Math.cos(turn) - y * Math.sin(turn), pc[1] + x * Math.sin(turn) + y * Math.cos(turn)]; };
+      let p, q; [m, p] = pointOf(m, { ...from, world: on(t0) }); [m, q] = pointOf(m, { ...to, world: on(t1) });
+      if (p === q) return { error: 'The arc needs a start and an end apart.' };
+      return addStatements(m, [`earc ${freshName(m, 'ea')} ${c} ${mm(a)} ${mm(b)} ${num(deg(turn))} ${p} ${q}`]);
     } },
   'pattern:path': { steps: ['edge'], hints: ['With the shapes selected, click the path to copy them along.'],
     make(model, [path], { selection = new Set(), samples = {} } = {}) {
@@ -435,6 +446,12 @@ export const CLICK_TOOLS = {
       if (half < 1e-6 || half >= r) return { error: 'Click a little off the arc to set the width (less than the arc radius).' };
       return addStatements(m, [`slot ${freshName(m, 'S')} arc ${c} ${a} ${b} ${mm(half * 2)}`]);
     } },
+  // SK-014: round what is drawn. The chain is offset to both sides with round ends; the shapes themselves become construction, and one size is the width.
+  'slot:along': { steps: ['edge'], hints: ['Click the line, chain or curve the slot runs along.'],
+    make(model, [pick], opts = {}) {
+      const held = selectedEdgeNames(opts.selection || new Set()), names = chainFrom(model, held.includes(pick.edge) ? held : [pick.edge]);
+      return { title: 'Slot along a shape', ask: [{ key: 'width', label: 'Width', value: '10 mm' }], finish: (current, answers) => slotAlong(current, names, answers.width, opts.parameters) };
+    } },
   'slot:three': { steps: ['point', 'point', 'point', 'place'], hints: ['Click the centre of one round end.', 'Click a point the centre line passes through.', 'Click the centre of the other end.', 'Click to set the width.'],
     make(model, [p, mid, q, width]) {
       let m = model, a, b, c; [m, a] = pointOf(m, p); [m, b] = pointOf(m, mid); [m, c] = pointOf(m, q);
@@ -496,15 +513,14 @@ export const CLICK_TOOLS = {
       return addStatements(m, [`conic ${freshName(m, 'cn')} ${a} ${t} ${b} ${rho}`]);
     } },
   text: { steps: ['point'], hints: ['Click where the text starts (the left end of its baseline).'],
-    make(model, [p]) {
-      return { ask: [{ key: 'text', label: 'Text', value: 'MT' }, { key: 'height', label: 'Height', value: '10 mm' }, { key: 'font', label: 'Font (empty: Arial)', value: '' }],
-        finish(current, answers) {
-          const words = String(answers.text || '').replace(/"/g, "'").trim();
-          if (!words) return { error: 'Type the text first.' };
-          let m = current, a; [m, a] = pointOf(m, p);
-          const font = String(answers.font || '').replace(/"/g, '').trim();
-          return addStatements(m, [`text ${freshName(m, 'T')} ${a} ${lengthToken(answers.height, '10mm')} "${words}"${font ? ` font "${font}"` : ''}`]);
-        } };
+    make(model, [p], { parameters = [] } = {}) {
+      return askText((current, parts) => { const [m, a] = pointOf(current, p); return addStatements(m, [`text ${freshName(m, 'T')} ${a} ${parts.join(' ')}`]); }, parameters);
+    } },
+  'text:path': { steps: ['edge'], hints: ['Click the curve where the text starts, on its side.'],      // SK-025
+    make(model, [e], { parameters = [], samples = {} } = {}) {
+      const spot = onCurve(model, e.edge, e.world, samples);
+      if (!spot) return { error: 'Click a line, an arc, a circle or a curve.' };
+      return askText((m, parts, answers) => addStatements(m, [`text ${freshName(m, 'T')} ${curveAnchor(m, e.edge)} ${parts.join(' ')} ${pathOptions(spot, answers.align, curveClosed(m, e.edge)).join(' ')}`]), parameters, [ASK_LETTERS]);
     } },
   divide: { steps: ['edge'], hints: ['Click the line, arc or circle to divide.'],
     make(model, [e]) {
@@ -558,6 +574,8 @@ export const CLICK_TOOLS = {
     make(model, [a, b]) { return a.edge === b.edge ? { error: 'Pick two different lines.' } : addStatements(model, [`collinear ${a.edge} ${b.edge}`]); } },
   curvature: { steps: ['edge', 'edge'], hints: ['Click a curve.', { text: 'Click the curve sharing its end: same curvature (G2).', more: 'Click the curve that shares its end: they meet with the same tangent and the same curvature (G2).' }],
     make(model, [a, b]) { return a.edge === b.edge ? { error: 'Pick two different curves.' } : addStatements(model, [`curvature ${a.edge} ${b.edge}`]); } },
+  flow: { steps: ['edge', 'edge'], hints: ['Click a curve.', { text: 'Click the curve sharing its end: the bend flows on (G3).', more: 'Click the curve that shares its end: same tangent, same curvature, and the curvature changes at the same rate (G3).' }],
+    make(model, [a, b]) { return a.edge === b.edge ? { error: 'Pick two different curves.' } : addStatements(model, [`flow ${a.edge} ${b.edge}`]); } },
   smooth: { steps: ['edge', 'edge'], hints: ['Click a curve.', { text: 'Click the curve sharing its end: they meet smoothly.', more: 'Click the curve that shares its end: they meet smoothly (G1).' }],
     make(model, [a, b]) { return a.edge === b.edge ? { error: 'Pick two different curves.' } : addStatements(model, [`smooth ${a.edge} ${b.edge}`]); } },
   symmetric: { steps: ['point', 'point', 'line'], hints: ['Click the first point.', 'Click the point to mirror it.', 'Click the line they are symmetric about.'],
@@ -590,6 +608,12 @@ export const CLICK_TOOLS = {
   // P15: paste at a point, spline handles and points, canvas calibration
   'paste-at': { steps: ['place'], hints: ['Click where the copied shapes go (their middle lands there).'],
     make(model, [at]) { const clip = sharedClipboard(); return clip ? pasteAt(model, clip, at.world) : { error: 'Copy or cut some shapes first.' }; } },
+  // SK-114 / SK-030: the shape chosen in Insert shape, once for each click
+  'place-block': { steps: ['place'], hints: ['Click where the shape goes, or the point to join it to.'],
+    make(model, [at]) { return toPlace.now ? toPlace.now(model, at) : { error: 'Choose a shape first: Insert shape.' }; } },
+  // SK-073 / SK-079: the editor asks the server which edge of the part was clicked (SketchEditor.jsx partClick); nothing is made here
+  'convert-edge': { steps: ['part'], hints: ['Click an edge or corner. Ctrl+click: the whole loop.'] },
+  'pick-new-edge': { steps: ['part'], hints: ['Click the edge that takes the place of the lost one.'] },
   'spline-handle': { steps: ['point', 'place'], hints: ['Click a fit point of a spline.', 'Click the way the curve should leave it: a tangent handle.'],
     make(model, [at, toward]) {
       const spline = splineOfPoint(model, at.point), p = spot(model, at.point);
@@ -613,17 +637,16 @@ export const CLICK_TOOLS = {
   'canvas-straighten': { steps: ['place', 'place'], hints: ['Click a point on the picture on a line that should be level.', { text: 'Click a second point along that line to level it.', more: 'Click a second point along that line: the picture turns until it is level.' }],
     make(model, [first, second]) { const name = lastCanvas(model); return name ? straightenCanvas(model, name, first.world, second.world) : { error: 'There is no canvas in this sketch yet.' }; } },
   'pattern-circular': { steps: ['place'], hints: ['Click the centre to repeat the selection round.'],
-    make(model, [centre], { selection } = {}) {
+    make(model, [centre], { selection, parameters = [] } = {}) {
       const names = selectedEdgeNames(selection);
       // `orbs(answers, skip)`: the instances as the box has them now, for the orbs the editor draws (click one to skip it: answers.skip lists the skipped keys)
       return { ask: [{ key: 'count', label: 'Copies in all', value: '6' }, { key: 'angle', label: 'Total angle (deg)', value: '360' }],
-        orbs: (answers, skip = []) => circularOrbs(model, names, centre.world, Math.round(Number(answers?.count)), Number(answers?.angle), skip),
+        orbs: (answers, skip = []) => circularOrbs(model, names, centre.world, evalCount(withPrefix(String(answers?.count ?? ''), parameters), parameters), evalAngle(withPrefix(String(answers?.angle ?? ''), parameters), parameters) * 180 / Math.PI, skip),
         finish(current, answers) {
-          const count = Math.round(Number(answers.count)), total = Number(answers.angle);
-          if (!(count >= 2 && count <= 360) || !Number.isFinite(total)) return { error: 'Give 2 to 360 copies and the angle they spread over.' };
           if (!names.length) return { error: 'Select the shapes to copy first.' };
           const [m, centreName] = pointOf(current, centre);      // the copies are held round this point (linked, as SolidWorks does)
-          return circularPattern(m, names, centre.world, count, total, answers.skip || [], centreName);
+          const out = putPattern(m, { kind: 'circular', names, centre: centreName }, { count: answers.count, angle: answers.angle }, answers.skip || [], parameters);      // one statement: Edit pattern opens it again (SK-044)
+          return out.error ? out : out.model;
         } };
     } },
   aerofoil: { steps: ['point', 'place'], hints: ['Click the leading edge.', 'Click the trailing edge: the chord and its angle.'],
@@ -697,15 +720,30 @@ export function selectedPoints(model, selection = new Set()) {
   out.delete(ORIGIN);
   return out;
 }
+// The copies of blocks any of `names` belongs to, moved, turned and scaled whole: their other points join `names`.
+function movedCopies(model, names, map, factor) {
+  const copies = new Set([...names].map(name => copyOf(model, name)).filter(Boolean));
+  if (!copies.size) return model;
+  const derived = { ...model.derived }, turn = deg(Math.atan2(map(1, 0)[1] - map(0, 0)[1], map(1, 0)[0] - map(0, 0)[0]));
+  const items = model.items.map(item => {
+    if (!copies.has(item)) return item;
+    const row = readCopy(item.text), [u, v] = map(metresOf(row.u), metresOf(row.v));
+    for (const [name, point] of Object.entries(derived)) if (point.raw === row.name) { const [pu, pv] = map(point.u, point.v); derived[name] = { ...point, u: pu, v: pv }; names.add(name); }
+    return { ...item, text: writeCopy({ ...row, ...placeText(u, v), turn: row.turn + turn, scale: row.scale * factor }) };
+  });
+  return { ...model, items, derived };
+}
 const selectedEdgeNames = (selection = new Set()) => [...selection].filter(key => key.startsWith('e:')).map(key => key.slice(2));
 // Move, turn or scale the selection where it is: each of its points goes through `map`, a circle's radius is scaled by `factor`.
 // options.keep (P15): true (the default) keeps every rule and dimension; false lets go of the ones that tie the selection to the rest of the
 // sketch (a rule or dimension naming both a moved and an unmoved point or edge), and, when `turned`, of the level / upright rules and the
 // angles of the turned lines, so the selection lands where it was put instead of being pulled back.
 export function transformSelected(model, selection, map, factor = 1, options = {}) {
-  const names = selectedPoints(model, selection);
-  if (!names.size) return { error: 'Select the shapes first (Select, then click or Shift-click them).' };
   const scaled = new Set(selectedEdgeNames(selection));
+  model = writtenOut(model, scaled);      // a side of a shape kept as one statement: its points are plain points first
+  const names = selectedPoints(model, selection);
+  model = movedCopies(model, names, map, factor);      // a block's copy goes as one piece, and turns and scales with it (SK-114)
+  if (!names.size) return { error: 'Select the shapes first (Select, then click or Shift-click them).' };
   if (options.keep === false) model = letGo(model, names, scaled, Boolean(options.turned));
   const keep = options.keep !== false;
   const before = keep && options.turned ? turnFree(model, names) : model;
@@ -784,9 +822,10 @@ export function copySelected(model, selection, map) {
 }
 // What Copy puts on the sketch clipboard: the selected edges and their points, as items.
 export function clipboardOf(model, selection) {
-  const edges = selectedEdgeNames(selection).map(name => edgeItem(model, name)).filter(Boolean);
+  const picked = selectedEdgeNames(selection).map(name => edgeItem(model, name)).filter(Boolean), lines = new Set(picked.filter(edge => !edge.corner).flatMap(edge => drawnEnds(model, edge)));
+  const edges = picked.filter(edge => !edge.corner || edge.made !== edge.name || !drawnEnds(model, edge).every(end => lines.has(end)));      // a fillet goes with neither of its lines: those run to the corner
   const names = new Set(edges.flatMap(endsOf));
-  const points = model.items.filter(item => item.t === 'point' && names.has(item.name));
+  const points = [...names].filter(name => name !== ORIGIN).map(name => pointAt(model, name)).filter(Boolean).map(point => ({ t: 'point', name: point.name, u: point.u, v: point.v, fixed: Boolean(point.fixed) }));
   const origin = names.has(ORIGIN) ? [{ t: 'point', name: ORIGIN, u: 0, v: 0, fixed: false }] : [];
   return edges.length ? { edges, points: [...points, ...origin], construction: edges.filter(edge => isConstruction(model, edge.name)).map(edge => edge.name) } : null;      // construction shapes paste as construction
 }
@@ -837,7 +876,7 @@ export const cutSelection = (model, selection) => removeSelected(model, selectio
 // - a rule at the old far end (tangent, smooth or curvature with a shape that touches only that end) moves to the second piece;
 // - construction and fixed-curve marks are given to both pieces, and an offset that named the old edge names both, in chain order.
 const SPAN_RULES = { line: ['equal'], arc: [] };
-const AT_END_RULES = ['tangent', 'smooth', 'curvature'];
+const AT_END_RULES = ['tangent', 'smooth', 'curvature', 'flow'];
 export function breakEdge(model, name, at) {
   const edge = edgeItem(model, name);
   if (!edge || !(isLine(edge) || edge.t === 'arc')) return { error: 'Break works on lines and arcs.' };
@@ -906,7 +945,7 @@ const EDGE_RULE_NAMES = new Set(['horizontal', 'vertical', 'parallel', 'perpendi
 export function dynamicMirror(model, axisName, seen) {
   const all = edgesOf(model), names = new Set(all.map(edge => edge.name));
   if (!names.has(axisName) && !ORIGIN_AXES[axisName]) return { model, seen: new Set(names), gone: true };
-  const fresh = all.filter(edge => !seen.has(edge.name) && edge.name !== axisName).map(edge => edge.name);
+  const fresh = all.filter(edge => !seen.has(edge.name) && edge.name !== axisName && !edge.corner).map(edge => edge.name);
   if (!fresh.length) return { model, seen: new Set([...seen, ...names]), gone: false };
   const next = mirrorEdges(model, fresh, axisName, true);
   return { model: next, seen: new Set([...seen, ...edgesOf(next).map(edge => edge.name)]), gone: false };
@@ -914,11 +953,20 @@ export function dynamicMirror(model, axisName, seen) {
 
 // ---------------------------------------------------------------- offsets of a chain
 // The selected lines, arcs and circles in chain order (each shares an end with the next), for `offset NAME D E1 E2 ...`.
+// Where each edge ends as it is drawn: at the fillet or chamfer that cuts it back, as the solver gave it; the points of its statement when it has
+// not been solved yet (then all of them are read so: a mix would not meet).
+const drawnEnds = (model, edge) => model.made?.parts?.[edge.name]?.points || [edge.a, edge.b];
+const endsAmong = (model, edges) => (edges.every(edge => model.made?.parts?.[edge.name]?.points?.length === 2) ? edge => model.made.parts[edge.name].points : edge => [edge.a, edge.b]);
+// The fillets and chamfers between two of the named edges, with them: an offset follows them round the corner (audit SK-036: it had sharp corners).
+export function withCorners(model, names) {
+  const wanted = new Set(names), all = edgesOf(model), ends = new Set(all.filter(edge => wanted.has(edge.name)).flatMap(edge => drawnEnds(model, edge)));
+  return [...names, ...all.filter(edge => edge.corner && !wanted.has(edge.name) && drawnEnds(model, edge).every(end => ends.has(end))).map(edge => edge.name)];
+}
 export function chainOrder(model, names) {
   const edges = names.map(name => edgeItem(model, name)).filter(Boolean);
   const open = edges.filter(edge => edge.t !== 'circle'), circles = edges.filter(edge => edge.t === 'circle');
   if (open.length < 2) return [...open, ...circles].map(edge => edge.name);
-  const ends = edge => edge.t === 'arc' ? [edge.a, edge.b] : [edge.a, edge.b];
+  const ends = endsAmong(model, open);
   const count = new Map();
   for (const edge of open) for (const end of ends(edge)) count.set(end, (count.get(end) || 0) + 1);
   let current = open.find(edge => ends(edge).some(end => count.get(end) === 1)) || open[0];
@@ -942,9 +990,32 @@ export function offsetWords(options = {}) {
   const both = !!(options.both || options.cap);
   return [both ? 'symmetric' : '', both && options.cap === 'arc' ? 'caparc' : both && options.cap === 'line' ? 'capline' : '', options.free ? 'free' : '', options.copiesConstruction ? 'construction' : ''].filter(Boolean);
 }
+// What is typed in the Offset box: "2", "-2 mm" or an expression with the model's parameters ("inputs.wall / 2"), as the statement takes it; null when it is none.
+export function offsetDistance(text, unit, parameters = []) {
+  const typed = String(text ?? '').trim(), plain = /^(-?\d+(?:\.\d+)?)\s*(mm|cm|m|in|ft)?$/i.exec(typed);
+  if (plain) return `${plain[1]}${plain[2] || unit}`;
+  const body = withPrefix(typed.replace(/^-\s*/, ''), parameters), value = body && evalDimension(body, parameters);
+  return Number.isFinite(value) && value > 0 ? `${typed.startsWith('-') ? '-' : ''}${body}` : null;
+}
+// A slot of one width round a chain of lines and arcs, a closed outline, a circle, an ellipse or a spline.
+export function slotAlong(model, names, width, parameters = []) {
+  const typed = offsetDistance(width, 'mm', parameters), edges = names.map(name => edgeItem(model, name)).filter(Boolean);
+  if (!typed || typed.startsWith('-')) return { error: 'That is not a width. Type a length, or a parameter that holds one.' };
+  if (edges.length > 1 && edges.some(edge => !['line', 'arc'].includes(edge.t))) return { error: 'Pick one chain of lines and arcs, or one curve.' };
+  const chain = chainOrder(model, withCorners(model, names)), uses = new Map();
+  for (const name of chain) { const edge = edgeItem(model, name); if (edge?.a && edge?.b) for (const end of drawnEnds(model, edge)) uses.set(end, (uses.get(end) || 0) + 1); }
+  const open = edges[0]?.t === 'spline' ? edges[0].points[0] !== edges[0].points.at(-1) : [...uses.values()].some(count => count === 1);
+  const made = addStatements({ ...model, dims: [...model.dims, typed.replace(/^([\d.]+)(mm|cm|m|in|ft)$/, '$1 $2')] }, [`offset ${freshName(model, 'S')} #${model.dims.length}*0.5 ${chain.join(' ')} symmetric${open ? ' caparc' : ''}`]);
+  return madeConstruction(made, names);
+}
 export function offsetStatement(model, names, distance, options = {}) {
   const match = /^\s*(-?)(\d+(?:\.\d+)?)\s*(mm|cm|m|in|ft)?\s*$/i.exec(String(distance));
-  const chain = chainOrder(model, names).join(' '), tail = offsetWords(options).join(' '), more = tail ? ` ${tail}` : '';
+  const chain = chainOrder(model, withCorners(model, names)).join(' '), tail = offsetWords(options).join(' '), more = tail ? ` ${tail}` : '';
+  const value = match ? null : evalDimension(String(distance).replace(/^\s*-/, ''), options.parameters);
+  if (!match && Number.isFinite(value) && value > 0) {      // an expression: inputs.gap, wall/2 (gap audit SK-046)
+    const back = /^\s*-/.test(distance) ? '-' : '', made = addStatements({ ...model, dims: [...model.dims, String(distance).trim().replace(/^-\s*/, '')] }, [`offset ${freshName(model, 'of')} ${back}#${model.dims.length} ${chain}${more}`]);
+    return options.baseConstruction ? madeConstruction(made, names) : made;
+  }
   const statement = match ? `offset ${freshName(model, 'of')} ${match[1]}#${model.dims.length} ${chain}${more}` : `offset ${freshName(model, 'of')} ${distance} ${chain}${more}`;
   const made = match ? addStatements({ ...model, dims: [...model.dims, `${match[2]} ${match[3] || 'mm'}`] }, [statement]) : addStatements(model, [statement]);
   return options.baseConstruction ? madeConstruction(made, names) : made;
@@ -957,7 +1028,7 @@ export function madeConstruction(model, names = []) {
 }
 // Select chain (Offset): the lines and arcs joined to the named ones, end to end, through points where exactly two of them meet (a junction of three or more stops the chain).
 export function chainFrom(model, names) {
-  const open = edgesOf(model).filter(edge => edge.t === 'line' || edge.t === 'arc'), ends = edge => [edge.a, edge.b];
+  const open = edgesOf(model).filter(edge => edge.t === 'line' || edge.t === 'arc'), ends = endsAmong(model, open);
   const meets = new Map();
   for (const edge of open) for (const end of ends(edge)) meets.set(end, [...(meets.get(end) || []), edge]);
   const out = new Set(names.filter(name => open.some(edge => edge.name === name)));
@@ -978,7 +1049,7 @@ export function chainFrom(model, names) {
 export const applySuggestions = (model, texts = []) => texts.length ? addStatements(model, texts) : model;
 // Every rule and dimension of the sketch, for the Sketch Constrainer list: { index, text, kind }.
 const RULE_WORDS = new Set(['horizontal', 'vertical', 'coincident', 'parallel', 'perpendicular', 'equal', 'tangent', 'midpoint', 'online', 'symmetric', 'fix',
-  'concentric', 'collinear', 'bisect', 'along', 'smooth', 'curvature', 'construction', 'infinite', 'oneway', 'equallength']);
+  'concentric', 'collinear', 'bisect', 'along', 'smooth', 'curvature', 'flow', 'construction', 'infinite', 'oneway', 'equallength']);
 export function constraintRows(model, writeItem) {
   const out = [];
   model.items.forEach((item, index) => {
@@ -1040,95 +1111,8 @@ export function meshSpun(meshes = [], axes, a, b, stations = 120) {
 }
 
 // ---------------------------------------------------------------- DXF and SVG into the sketch
-// Shapes from a DXF file's ENTITIES: lines, arcs, circles, polylines (bulges become arcs) and splines (through their fit or control points).
-export function parseDxf(text) {
-  const rows = String(text).split(/\r?\n/), pairs = [];
-  for (let i = 0; i + 1 < rows.length; i += 2) pairs.push([rows[i].trim(), rows[i + 1].trim()]);
-  const shapes = [];
-  let inEntities = false, current = null;
-  const flush = () => {
-    if (!current) return;
-    const g = current.groups, val = code => Number((g[code] || [])[0]), all = code => (g[code] || []).map(Number);
-    if (current.type === 'LINE') shapes.push({ kind: 'line', a: [val(10), val(20)], b: [val(11), val(21)] });
-    else if (current.type === 'CIRCLE') shapes.push({ kind: 'circle', c: [val(10), val(20)], r: val(40) });
-    else if (current.type === 'ARC') shapes.push({ kind: 'arc', c: [val(10), val(20)], r: val(40), from: val(50) * Math.PI / 180, to: val(51) * Math.PI / 180 });
-    else if (current.type === 'LWPOLYLINE') {
-      const xs = all(10), ys = all(20), bulges = current.bulges, closed = (val(70) & 1) === 1;
-      const points = xs.map((x, i) => [x, ys[i]]);
-      for (let i = 0; i < points.length - (closed ? 0 : 1); i++) shapes.push(bulgeSegment(points[i], points[(i + 1) % points.length], bulges[i] || 0));
-    } else if (current.type === 'SPLINE') {
-      const fit = all(11).map((x, i) => [x, all(21)[i]]), control = all(10).map((x, i) => [x, all(20)[i]]);
-      if (fit.length >= 2) shapes.push({ kind: 'spline', points: fit });
-      else if (control.length >= 2) shapes.push({ kind: 'bspline', points: control, degree: val(71) || 3 });
-    }
-    current = null;
-  };
-  for (const [code, value] of pairs) {
-    if (code === '2' && value === 'ENTITIES') { inEntities = true; continue; }
-    if (!inEntities) continue;
-    if (code === '0') {
-      flush();
-      if (value === 'ENDSEC') { inEntities = false; continue; }
-      current = { type: value, groups: {}, bulges: [] };
-      continue;
-    }
-    if (!current) continue;
-    if (current.type === 'LWPOLYLINE' && code === '10') current.bulges.push(0);
-    if (current.type === 'LWPOLYLINE' && code === '42') { current.bulges[current.bulges.length - 1] = Number(value); continue; }
-    (current.groups[code] = current.groups[code] || []).push(value);
-  }
-  flush();
-  return shapes;
-}
-function bulgeSegment(a, b, bulge) {
-  if (Math.abs(bulge) < 1e-12) return { kind: 'line', a, b };
-  const chord = dist(a, b), sweep = 4 * Math.atan(bulge), r = chord / (2 * Math.sin(Math.abs(sweep) / 2));
-  const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], h = r * Math.cos(Math.abs(sweep) / 2), n = [-(b[1] - a[1]) / chord, (b[0] - a[0]) / chord];
-  const sign = bulge > 0 ? 1 : -1, c = [mid[0] + n[0] * h * sign * (Math.abs(sweep) > Math.PI ? -1 : 1), mid[1] + n[1] * h * sign * (Math.abs(sweep) > Math.PI ? -1 : 1)];
-  const from = Math.atan2(a[1] - c[1], a[0] - c[0]), to = Math.atan2(b[1] - c[1], b[0] - c[0]);
-  return bulge > 0 ? { kind: 'arc', c, r, from, to } : { kind: 'arc', c, r, from: to, to: from };
-}
-// Shapes from an SVG: path (M L H V C Q Z, A as arcs sampled into a spline), line, polyline, polygon, rect, circle, ellipse (sampled).
-// SVG y runs down: it is turned over so the drawing reads the right way up.
-export function parseSvg(text) {
-  const shapes = [], num = s => s.match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi)?.map(Number) || [];
-  const attr = (tag, name) => { const m = new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`, 'i').exec(tag); return m ? m[1] : null; };
-  const flip = p => [p[0], -p[1]];
-  for (const tag of String(text).match(/<(path|line|polyline|polygon|rect|circle|ellipse)\b[^>]*>/gi) || []) {
-    const kind = /^<(\w+)/.exec(tag)[1].toLowerCase(), A = name => Number(attr(tag, name) || 0);
-    if (kind === 'line') shapes.push({ kind: 'line', a: flip([A('x1'), A('y1')]), b: flip([A('x2'), A('y2')]) });
-    else if (kind === 'rect') { const x = A('x'), y = A('y'), w = A('width'), h = A('height'), p = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(flip); p.forEach((q, i) => shapes.push({ kind: 'line', a: q, b: p[(i + 1) % 4] })); }
-    else if (kind === 'circle') shapes.push({ kind: 'circle', c: flip([A('cx'), A('cy')]), r: A('r') });
-    else if (kind === 'ellipse') { const c = [A('cx'), A('cy')], rx = A('rx'), ry = A('ry'); shapes.push({ kind: 'spline', points: Array.from({ length: 33 }, (_, i) => flip([c[0] + rx * Math.cos(i / 32 * 2 * Math.PI), c[1] + ry * Math.sin(i / 32 * 2 * Math.PI)])), closed: true }); }
-    else if (kind === 'polyline' || kind === 'polygon') {
-      const values = num(attr(tag, 'points') || ''), p = [];
-      for (let i = 0; i + 1 < values.length; i += 2) p.push(flip([values[i], values[i + 1]]));
-      for (let i = 0; i < p.length - (kind === 'polygon' ? 0 : 1); i++) shapes.push({ kind: 'line', a: p[i], b: p[(i + 1) % p.length] });
-    } else shapes.push(...svgPath(attr(tag, 'd') || '').map(shape => ({ ...shape, ...(shape.a ? { a: flip(shape.a), b: flip(shape.b) } : {}), ...(shape.points ? { points: shape.points.map(flip) } : {}) })));
-  }
-  return shapes;
-}
-function svgPath(d) {
-  const tokens = String(d).match(/[a-zA-Z]|-?\d*\.?\d+(?:e[-+]?\d+)?/g) || [], out = [];
-  let i = 0, command = '', at = [0, 0], start = [0, 0];
-  const next = () => Number(tokens[i++]);
-  const more = () => i < tokens.length && !/^[a-zA-Z]$/.test(tokens[i]);
-  while (i < tokens.length) {
-    if (/^[a-zA-Z]$/.test(tokens[i])) command = tokens[i++];
-    const rel = command === command.toLowerCase(), base = rel ? at : [0, 0], C = command.toUpperCase();
-    if (C === 'Z') { if (dist(at, start) > 1e-12) out.push({ kind: 'line', a: at, b: start }); at = start; command = ''; continue; }
-    if (!more()) { i++; continue; }
-    if (C === 'M') { at = [base[0] + next(), base[1] + next()]; start = at; command = rel ? 'l' : 'L'; }
-    else if (C === 'L') { const p = [base[0] + next(), base[1] + next()]; out.push({ kind: 'line', a: at, b: p }); at = p; }
-    else if (C === 'H') { const p = [(rel ? at[0] : 0) + next(), at[1]]; out.push({ kind: 'line', a: at, b: p }); at = p; }
-    else if (C === 'V') { const p = [at[0], (rel ? at[1] : 0) + next()]; out.push({ kind: 'line', a: at, b: p }); at = p; }
-    else if (C === 'C') { const p1 = [base[0] + next(), base[1] + next()], p2 = [base[0] + next(), base[1] + next()], p = [base[0] + next(), base[1] + next()]; out.push({ kind: 'bspline', points: [at, p1, p2, p], degree: 3 }); at = p; }
-    else if (C === 'Q') { const p1 = [base[0] + next(), base[1] + next()], p = [base[0] + next(), base[1] + next()]; out.push({ kind: 'bspline', points: [at, p1, p], degree: 2 }); at = p; }
-    else if (C === 'A') { next(); next(); next(); next(); next(); const p = [base[0] + next(), base[1] + next()]; out.push({ kind: 'line', a: at, b: p }); at = p; }
-    else i++;
-  }
-  return out;
-}
+// The files are read in drawingRead.js.
+export { DXF_METRES, DXF_UNITS, dxfFacts, parseDxf, parseSvg, readDxf, readSvg } from './drawingRead.js';
 // Shapes (from parseDxf / parseSvg, in file units) as sketch statements, scaled to metres and placed at `offset`. Points that meet are
 // shared, so outlines close.
 export function shapesToStatements(model, shapes, scale = 0.001, offset = [0, 0], placement = {}) {
@@ -1136,21 +1120,7 @@ export function shapesToStatements(model, shapes, scale = 0.001, offset = [0, 0]
   const cos = Math.cos(angle), sin = Math.sin(angle);
   let anchor = [0, 0];
   if (placement.height || (placement.align && placement.align !== 'origin')) {
-    const min = [Infinity, Infinity], max = [-Infinity, -Infinity];
-    const include = p => {
-      for (let i = 0; i < 2; i++) { min[i] = Math.min(min[i], p[i]); max[i] = Math.max(max[i], p[i]); }
-    };
-    const wrap = a => (a % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
-    for (const shape of shapes) {
-      if (shape.c && shape.r > 0) {
-        const sample = a => include([shape.c[0] + shape.r * Math.cos(a), shape.c[1] + shape.r * Math.sin(a)]);
-        if (shape.kind === 'arc') { sample(shape.from); sample(shape.to); }
-        for (let k = 0; k < 4; k++) {
-          const a = k * Math.PI / 2;
-          if (shape.kind === 'circle' || wrap(a - shape.from) <= wrap(shape.to - shape.from)) sample(a);
-        }
-      } else (shape.points || [shape.a, shape.b]).filter(Boolean).forEach(include);
-    }
+    const [min, max] = shapesBox(shapes);
     if (placement.height) {
       if (!(max[1] > min[1])) throw new Error('This drawing has no height to scale. Leave Height blank to keep its file scale.');
       scale = placement.height / (max[1] - min[1]);
@@ -1167,7 +1137,7 @@ export function shapesToStatements(model, shapes, scale = 0.001, offset = [0, 0]
     const at = [cos * u - sin * v + offset[0], sin * u + cos * v + offset[1]];
     const found = points.find(row => dist(row.at, at) <= (placement.tolerance ?? 1e-7));
     if (found) return found.name;
-    const name = fresh('ip'); points.push({ at, name }); texts.push(`point ${name} ${mm(at[0])} ${mm(at[1])}${placement.fixed ? ' fixed' : ''}`); return name;
+    const name = fresh('ip'); points.push({ at, name }); texts.push(`point ${name} ${at.map(value => placement.fixed ? mtLength(value, 9) : mm(value)).join(' ')}${placement.fixed ? ' fixed' : ''}`); return name;      // fixed: exact, or an arc's ends are not at one distance from its centre
   };
   for (const shape of shapes) {
     if (shape.kind === 'line' && dist(shape.a, shape.b) > 1e-12) {
@@ -1177,7 +1147,15 @@ export function shapesToStatements(model, shapes, scale = 0.001, offset = [0, 0]
     else if (shape.kind === 'circle' && shape.r > 0) texts.push(`circle ${fresh('ic')} ${point(shape.c)} ${mm(shape.r * scale)}`);
     else if (shape.kind === 'arc' && shape.r > 0) {
       const a = [shape.c[0] + shape.r * Math.cos(shape.from), shape.c[1] + shape.r * Math.sin(shape.from)], b = [shape.c[0] + shape.r * Math.cos(shape.to), shape.c[1] + shape.r * Math.sin(shape.to)];
-      texts.push(`arc ${fresh('ik')} ${point(shape.c)} ${point(a)} ${point(b)}`);
+      const from = point(a), to = point(b);
+      texts.push(from === to ? `circle ${fresh('ic')} ${point(shape.c)} ${mm(shape.r * scale)}` : `arc ${fresh('ik')} ${point(shape.c)} ${from} ${to}`);      // a whole turn drawn as an arc
+    } else if (shape.kind === 'ellipse' && Math.hypot(...shape.q) > 0) {
+      const lean = num(deg(Math.atan2(shape.p[1], shape.p[0]) + angle)), axes = `${mm(Math.hypot(...shape.p) * scale)} ${mm(Math.hypot(...shape.q) * scale)} ${lean}`, c = point(shape.c);
+      if (shape.from === undefined) texts.push(`ellipse ${fresh('ie')} ${c} ${axes}`);
+      else {      // a part of one has ends of its own: the points the next shapes share are put on them
+        const sweep = sweepOf(shape), name = fresh('ie'), start = deg(Math.atan2(Math.sin(shape.from), Math.cos(shape.from))), end = deg(sweep) + start, ends = shapeOutline(shape, 1);
+        texts.push(`earc ${name} ${c} ${axes} ${num(start)} ${num(end)}`, `coincident ${point(ends[0])} ${name}.p0`, `coincident ${point(ends[1])} ${name}.p${Math.max(1, Math.ceil(sweep / (Math.PI / 2) - 1e-9))}`);
+      }
     } else if ((shape.kind === 'spline' || shape.kind === 'bspline') && shape.points.length >= 2) {
       const names = shape.points.map(point).filter((name, i, all) => i === 0 || name !== all[i - 1]);
       if (names.length >= 2) texts.push(shape.kind === 'spline' ? `spline ${fresh('is')} ${names.join(' ')}` : `bspline ${fresh('ib')} degree ${shape.degree || 3} ${names.join(' ')}`);
@@ -1247,16 +1225,18 @@ const splineItem = (model, name) => model.items.find(item => item.t === 'spline'
 export const splineOfPoint = (model, point) => model.items.find(item => item.t === 'spline' && item.points.includes(point)) || null;
 // A tangent handle at a fit point: the curve leaves it at `degrees` from the first axis; null (or '') takes the handle away (reset).
 // `pull` (audit SK-069): how hard the handle pulls, 1 the plain pull (left out of the statement), above 1 a fuller curve there.
-// handlePull sets only the pull of handles already there (Handle pull: selected fit points, one number), as SolidWorks' handle length.
+// handlePull sets only the pull of handles already there (Handle size gives the angle and the length too: sketchHandles.js).
 export function setSplineHandle(model, name, point, degrees, pull = 1) {
   const edge = splineItem(model, name);
   if (!edge || !edge.points.includes(point)) return { error: 'Pick a fit point of a spline.' };
   const reset = degrees === null || degrees === undefined || String(degrees).trim() === '';
-  if (!reset && !Number.isFinite(Number(degrees))) return { error: 'Type the direction in degrees, or leave it empty to take the handle away.' };
-  const weight = String(pull ?? '').trim() === '' ? 1 : Number(pull);
-  if (!reset && !(weight > 0 && Number.isFinite(weight))) return { error: 'The pull is a number above 0: 1 is the plain pull, 2 twice as hard.' };
+  if (!reset && !/^@\d+$/.test(String(degrees)) && !Number.isFinite(Number(degrees))) return { error: 'Type the direction in degrees, or leave it empty to take the handle away.' };
+  // an angle that is a size (@i) and a length instead of a pull (#i, 12mm) stay as they are written (DM-020, sketchHandles.js)
+  const turn = /^@\d+$/.test(String(degrees)) ? String(degrees) : null, long = /^(#\d+(\*[\d.]+)?|[\d.]+[a-z]+)$/i.test(String(pull ?? ''));
+  const weight = long ? String(pull) : String(pull ?? '').trim() === '' ? 1 : Number(pull);
+  if (!reset && !long && !(weight > 0 && Number.isFinite(weight))) return { error: 'The pull is a number above 0: 1 is the plain pull, 2 twice as hard.' };
   const handles = (edge.handles || []).filter(([p]) => p !== point);
-  if (!reset) handles.push(weight === 1 ? [point, num(Number(degrees))] : [point, num(Number(degrees)), num(weight)]);
+  if (!reset) handles.push([point, turn ?? num(Number(degrees)), ...(weight === 1 ? [] : [long ? weight : num(weight)])]);
   const next = { ...edge, handles };
   if (!handles.length) delete next.handles;
   return { ...model, items: model.items.map(item => item === edge ? next : item) };
@@ -1273,6 +1253,8 @@ export function reverseSpline(model, name) {
   if (!edge) return { error: 'Click a spline (Reverse works on fit-point splines).' };
   const turned = (edge.handles || []).map(([p, d, ...rest]) => Number.isFinite(Number(d)) ? [p, num(((Number(d) + 180) % 360 + 540) % 360 - 180), ...rest] : null);
   if (turned.includes(null)) return { error: 'A handle of this spline is not a plain number of degrees: type it in degrees first, then reverse.' };
+  const ends = [edge.points[0], edge.points.at(-1)], closed = ends[0] === ends[1];      // a length is read on the run after its point, which is another run once turned round
+  if ((edge.handles || []).some(([p, , pull]) => pull !== undefined && !Number.isFinite(Number(pull)) && (closed || !ends.includes(p)))) return { error: 'A handle between the ends has a length. Give it a plain pull first, then reverse.' };
   const next = { ...edge, points: [...edge.points].reverse(), ...(turned.length ? { handles: turned } : {}) };
   return { ...model, items: model.items.map(item => item === edge ? next : item) };
 }
@@ -1337,6 +1319,10 @@ export function scalePivot(model, row) {
 }
 export function scaleToFirstDimension(before, after, value) {
   if (before.items.some(item => item.t === 'dim' && !item.driven)) return after;
+  // edges taken from the model have their true size: scaling moved a projected 120 mm plate to 160 mm and saved it so (hand trial 2026-12-13)
+  if (before.items.filter(item => item.t === 'point' && item.fixed).length > 1 || before.items.some(item => item.t === 'fixcurve' || /^ref\d+\./.test(item.name || ''))) return after;
+  // a drawing brought in (DXF) and a sketch opened again have their true size too, and shapes written with lengths of their own (text, a slot) would not scale with the points
+  if (before.trueSize || before.items.some(item => item.t === 'raw' && !/^\s*(region|canvas)\b/.test(item.text) && /(?:^|\s)[-+]?[\d.]+(?:mm|cm|m|in|ft)\b/.test(item.text))) return after;
   const added = after.items.filter(item => item.t === 'dim' && !item.driven);
   if (added.length !== 1 || !(value > 0)) return after;
   const row = added[0], p = name => spot(after, name);

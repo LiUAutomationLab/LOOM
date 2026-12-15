@@ -1,16 +1,16 @@
 MT JuniorHacksaw {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A junior hacksaw lying flat on its handle, the rod 7.55 mm above the plane z = 0: the frame is one 6 mm steel rod bent into the bow, the handle and the hook that tensions the blade (Pipe along a Rounded polyline), the blade is a thin strip with 64 teeth drawn in one sketch, held in a slit at each end of the frame (the frame is cut by the blade), and a plastic grip covers the handle. The blade lies on the line y = 0 from x = -4 to 156 mm, teeth towards -Y. Three bodies: frame, blade and grip."; }
-  methodSignature {
-    value String gripMaterial source configuration.gripMaterial;
-    output Solid frame source algorithm.frameTagged.solid;
-    output Solid blade source algorithm.bladeTagged.solid;
-    output Solid grip source algorithm.gripTagged.solid;
+  about { summary "A junior hacksaw lying flat on its handle, the rod 7.55 mm above the plane z = 0: the frame is one 6 mm steel rod bent into the bow, the handle and the hook that tensions the blade (Pipe along a Rounded polyline), the blade is a thin strip with 64 teeth drawn in one sketch, held in a slit at each end of the frame (the frame is cut by the blade), and a plastic grip covers the handle. The blade lies on the line y = 0 from x = -4 to 156 mm, teeth towards -Y. Three bodies: frame, blade and grip."; }
+  outputs {
+    value String gripMaterial source parameters.gripMaterial;
+    output Solid frame source steps.frameTagged.solid;
+    output Solid blade source steps.bladeTagged.solid;
+    output Solid grip source steps.gripTagged.solid;
   }
-  configuration {
+  parameters {
     parameter String gripMaterial default "Cellulose Acetate #1f5aa8";
   }
-  algorithm {
+  steps {
     let Length zc = 7.55 mm;
     // frame: front leg, bow, handle, and the hook back up to the blade
     module Geometry.Points.PointXYZ f0;

@@ -113,7 +113,6 @@ export default function TypedConfiguration({parameters,onEdit,locked=false,focus
   const stop=()=>{if(!drag.current)return;drag.current.classList.remove('tc-dragging');drag.current=null;setNameWidth(width=>{saveNameWidth(globalThis.localStorage,width);return width;});};
   const groups=groupParameters(parameters);
   return <div className="typed-configuration" aria-label="Typed MT configuration" style={{'--tc-name':nameWidth+'%'}}>
-    <p>Changes update the MT draft. Save the MT file to keep them.</p>
     {groups.map((group,index)=>group.rows
       ? <div className="tc-group" key={'g'+index}>
         {group.rows.map(parameter=><ParameterControl key={parameter.name} {...{parameter,onEdit,locked}} row focusRow={focusRows[parameter.name] ?? null}/>)}

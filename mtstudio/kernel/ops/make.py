@@ -1,6 +1,6 @@
 """P6 kernel operations for manage, plastic, mould and make.
 
-    assignPlasticRule   a part names its plastic rule (Plastic > Rules); Mould check judges it by that rule, others by `default`
+    assignPlasticRule   a part names its plastic rule (Plastic > Mould); Mould check judges it by that rule, others by `default`
     faceAppearance      a colour on the faces nearest some points (Manage > Materials > Appearance); STEP and 3MF carry it per face
     (Bounding solid and Boundary fill are P1's Geometry.Solids classes; this package's copies were dropped when the packages merged)
     stockSize           the same box's sizes as properties of the part (Stock size, Stock thickness): the cost estimate and Nest read them
@@ -49,7 +49,7 @@ def op_assign_plastic_rule(raw):
     rule = str(raw.get('rule') or '').strip() or 'default'
     pack = optional_pack('plastic_rules.json')
     if rule not in pack:
-        raise ValueError(f"No plastic rule called {rule!r}. Rules: {', '.join(pack)} (add one in Plastic > Rules > Plastic rules)")
+        raise ValueError(f"No plastic rule called {rule!r}. Rules: {', '.join(pack)} (add one in Plastic > Mould > Plastic rules)")
     result = _copy(raw['solid'])
     if pack[rule].get('material'):
         from mtstudio.kernel.geometry_kernel import op_assign_material
@@ -68,14 +68,15 @@ def colour_hex(text):
 
 
 def op_face_appearance(raw):
-    from mtstudio.kernel.geometry_kernel import _point, _select_faces, shape_of
+    from mtstudio.kernel.geometry_kernel import _facing_of, _point, _select_faces, shape_of
     colour = colour_hex(raw.get('colour'))
     points = [list(_point(p, 'at')) for p in raw.get('at') or []]
     if not points:
         raise ValueError('Appearance needs a point on each face to colour (at)')
-    _select_faces(shape_of(raw['solid']), '', near=points)   # every point must name a face of this solid
+    ways = _facing_of(raw.get('at')) or [None] * len(points)
+    _select_faces(shape_of(raw['solid']), '', near=points, facing=ways)   # every point must name a face of this solid
     result = _copy(raw['solid'])
-    result['face_colours'] = [*(raw['solid'].get('face_colours') or []), *({'point': p, 'colour': colour} for p in points)]
+    result['face_colours'] = [*(raw['solid'].get('face_colours') or []), *({'point': p, 'colour': colour, **({'facing': way} if way else {})} for p, way in zip(points, ways))]
     return result
 
 
@@ -85,7 +86,7 @@ def face_colour_map(shape, records, *, appearances=False):
     found = []
     for record in records or []:
         try:
-            face = _select_faces(shape, '', near=[record['point']])[0]
+            face = _select_faces(shape, '', near=[record['point']], facing=[record['facing']] if record.get('facing') else None)[0]
         except (ValueError, IndexError):
             continue
         found = [(f, c) for f, c in found if not f.IsSame(face)] + [(face, record if appearances else record['colour'])]
@@ -380,19 +381,25 @@ def shell_mesh(shape):
 
 
 def op_core_cavity(raw):
-    from mtstudio.kernel.geometry_kernel import _num, native_solid, spec_of
+    from mtstudio.kernel.geometry_kernel import _num, build_shape, native_solid, spec_of
     origin, normal = _plane(raw)
     margin = _num(raw['margin'], 'margin', positive=True)
     common = {'solid': spec_of(raw['solid']), 'origin': origin, 'normal': normal, 'margin': margin}
     core = native_solid({'op': 'p6_mould_half', 'side': 'core', **common})
     cavity = native_solid({'op': 'p6_mould_half', 'side': 'cavity', **common})
+    part = build_shape(common['solid'])      # the two halves and the part fill the block, or the mould is wrong (audit TR-140)
+    block, body = _centre(_mould_block(part, normal, margin))[0], _centre(part)[0]
+    if abs(block - core['volume'] - cavity['volume'] - body) > 1e-4 * body + 1e-6 * block:
+        raise ValueError(f"The mould halves and the part do not fill the block ({(block - core['volume'] - cavity['volume'] - body) * 1e9:.1f} mm3 is missing or double): "
+                         'check the part for faults, or move the parting plane')
     for half, name in ((core, 'Core'), (cavity, 'Cavity')):
         half['properties'] = {'Mould half': name}
     return {'core': core, 'cavity': cavity}
 
 
-def _mould_block(part, normal, margin):
-    """A block around the part, its sides along the parting plane's normal, `margin` clear on every side."""
+def _mould_block(part, normal, margin, at=None):
+    """A block around the part, its sides along the parting plane's normal, `margin` clear on every side. With `at`, the parting plane's place along the
+    normal: the block cut there, ((the part under it, the part over it), a direction along the block's side); None for a side with nothing."""
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
     from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
     helper = [1.0, 0.0, 0.0] if abs(normal[0]) < 0.9 else [0.0, 1.0, 0.0]
@@ -408,62 +415,76 @@ def _mould_block(part, normal, margin):
     lo = bbox_limits(box)
     corners = [[lo[0 + 3 * i], lo[1 + 3 * j], lo[2 + 3 * k]] for i in (0, 1) for j in (0, 1) for k in (0, 1)] + points
     spans = [(min(_dot(p, a) for p in corners) - margin, max(_dot(p, a) for p in corners) + margin) for a in (x, y, normal)]
-    corner = [spans[0][0] * x[i] + spans[1][0] * y[i] + spans[2][0] * normal[i] for i in range(3)]
-    return BRepPrimAPI_MakeBox(gp_Ax2(gp_Pnt(*corner), gp_Dir(*normal), gp_Dir(*x)), *[hi - lo_ for lo_, hi in spans]).Shape()
+
+    def block(low, high):
+        if high - low <= 1e-7:
+            return None
+        corner = [spans[0][0] * x[i] + spans[1][0] * y[i] + low * normal[i] for i in range(3)]
+        return BRepPrimAPI_MakeBox(gp_Ax2(gp_Pnt(*corner), gp_Dir(*normal), gp_Dir(*x)), *[hi - lo_ for lo_, hi in spans[:2]], high - low).Shape()
+    bottom, top = spans[2]
+    if at is None:
+        return block(bottom, top)
+    return (block(bottom, min(at, top)), block(max(at, bottom), top)), x
+
+
+def _mould_parts(part, box, along):
+    """A part of the mould block with the part taken out: (the pieces that reach the block's side, the pieces closed in by the part)."""
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from OCP.TopAbs import TopAbs_SOLID
+    from OCP.TopExp import TopExp_Explorer
+    from mtstudio.kernel.geometry_frame import _span
+    from mtstudio.kernel.occ_compat import occ_solid
+    cut = BRepAlgoAPI_Cut(box, part)
+    if not cut.IsDone():
+        raise ValueError('The part could not be taken out of the mould block')
+    side = _span(box, along)[0]
+    outer, plugs, explorer = [], [], TopExp_Explorer(cut.Shape(), TopAbs_SOLID)
+    while explorer.More():
+        piece = occ_solid(explorer.Current())
+        (outer if _span(piece, along)[0] <= side + 1e-7 else plugs).append(piece)
+        explorer.Next()
+    return outer, plugs
 
 
 def _make_mould_half(s):
-    """The block split by the parting plane and the part into cells (BOPAlgo_CellsBuilder); the cells outside the part on the side the plane's normal
-    points to are the cavity, the others the core."""
-    from OCP.BOPAlgo import BOPAlgo_CellsBuilder
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
-    from OCP.BRepClass3d import BRepClass3d_SolidClassifier
-    from OCP.TopAbs import TopAbs_IN, TopAbs_SOLID
-    from OCP.TopExp import TopExp_Explorer
-    from OCP.gp import gp_Dir, gp_Pln, gp_Pnt
-    from mtstudio.kernel.geometry_kernel import _single_solid, build_shape
-    from mtstudio.kernel.occ_compat import list_of_shape, occ_solid
-    part = build_shape(s['solid'])
-    block = _mould_block(part, s['normal'], s['margin'])
-    big = 10.0
-    plane = BRepBuilderAPI_MakeFace(gp_Pln(gp_Pnt(*s['origin']), gp_Dir(*s['normal'])), -big, big, -big, big).Face()
-    cells = BOPAlgo_CellsBuilder()
-    arguments = list_of_shape()
-    for shape in (block, part, plane):
-        arguments.Append(shape)
-    cells.SetArguments(arguments)
-    cells.Perform()
-    if cells.HasErrors():
-        raise ValueError('The mould block could not be split at the parting plane')
-    keep = list_of_shape()
-    explorer = TopExp_Explorer(cells.GetAllParts(), TopAbs_SOLID)
-    while explorer.More():
-        cell = occ_solid(explorer.Current())
-        explorer.Next()
-        _, centre = _centre(cell)
-        inside = BRepClass3d_SolidClassifier(part, gp_Pnt(*centre), 1e-7)
-        if inside.State() == TopAbs_IN:
-            continue
-        above = _dot([c - o for c, o in zip(centre, s['origin'])], s['normal']) > 0
-        if above == (s['side'] == 'cavity'):
-            keep.Append(cell)
-    if keep.Size() == 0:
-        raise ValueError(f"The parting plane leaves no {s['side']}: put it through the part")
-    if keep.Size() == 1:
-        return keep.First()
+    """The block cut at the parting plane, less the part. The cavity is the side the plane's normal points to, the core the other. A piece the part closes
+    in on its own side (the inside of an open box below a plane through its walls) is held by nothing there: it goes with the other half, which
+    it stands on. (Until 2026-12-13 the halves were picked from cells by whether a cell's centre lies in the part; the centre of a box wall lies
+    in the hollow, so the walls stayed in the mould: audit TR-140.)"""
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Fuse
-    from mtstudio.kernel.kernel_options import tuned_boolean
     from OCP.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
-    first, rest = list_of_shape(), list_of_shape()
-    for i, cell in enumerate(keep):
-        (first if i == 0 else rest).Append(cell)
-    fuse = BRepAlgoAPI_Fuse()
-    fuse.SetArguments(first)
-    fuse.SetTools(rest)
-    fuse.Build()
-    unify = ShapeUpgrade_UnifySameDomain(fuse.Shape(), True, True, True)
+    from mtstudio.kernel.geometry_kernel import _single_solid, build_shape
+    from mtstudio.kernel.occ_compat import list_of_shape
+    part = build_shape(s['solid'])
+    boxes, along = _mould_block(part, s['normal'], s['margin'], _dot(s['origin'], s['normal']))
+    cavity = s['side'] == 'cavity'
+    if boxes[cavity] is None or boxes[not cavity] is None:
+        raise ValueError(f"The parting plane leaves no {'cavity' if boxes[1] is None else 'core'}: put it through the part or at its edge")
+    (outer, closed_in), (_, plugs) = _mould_parts(part, boxes[cavity], along), _mould_parts(part, boxes[not cavity], along)
+    if not outer:
+        raise ValueError(f"The parting plane leaves no {s['side']}: put it through the part or at its edge")
+    pieces = outer + plugs
+    if len(pieces) == 1:
+        shape = pieces[0]
+    else:
+        first, rest = list_of_shape(), list_of_shape()
+        for number, piece in enumerate(pieces):
+            (first if number == 0 else rest).Append(piece)
+        fuse = BRepAlgoAPI_Fuse()
+        fuse.SetArguments(first)
+        fuse.SetTools(rest)
+        fuse.Build()
+        shape = fuse.Shape()
+    unify = ShapeUpgrade_UnifySameDomain(shape, True, True, True)      # also where the part only touches a half: its outline is no edge of the mould
     unify.Build()
-    return _single_solid(unify.Shape(), s['side'].capitalize())
+    shape = unify.Shape()
+    try:
+        return _single_solid(shape, s['side'].capitalize())
+    except ValueError as error:
+        if 'separate solids' not in str(error):
+            raise
+        raise ValueError(f"The {s['side']} comes out in separate pieces: the part closes in a space that neither half of the mould reaches "
+                         '(a hollow inside it, or one that opens away from the parting plane)') from error
 
 
 def _centre(shape):

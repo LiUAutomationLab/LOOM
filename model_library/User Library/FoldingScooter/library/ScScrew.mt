@@ -1,15 +1,14 @@
 MT ScScrew {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A socket-head cap screw built along z: the head sits on z = 0 and reaches up, the threaded shank reaches down by its length. The head has a real hexagonal socket (across flats 0.8 of the nominal diameter) cut into it, and the shank end is chamfered. One solid, zinc-plated steel. Place it anywhere with ScrewAt."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.screw.solid;
+  about { summary "A socket-head cap screw built along z: the head sits on z = 0 and reaches up, the threaded shank reaches down by its length. The head has a real hexagonal socket (across flats 0.8 of the nominal diameter) cut into it, and the shank end is chamfered. One solid, zinc-plated steel. Place it anywhere with ScrewAt."; }
+  outputs {
+    output Solid solid source steps.screw.solid;
   }
-  configuration {
+  parameters {
     parameter Length diameter domain [0.001 m,0.05 m] default 0.005 m;
     parameter Length length domain [0.002 m,0.3 m] default 0.016 m;
   }
-  algorithm {
+  steps {
     let Length headH = inputs.diameter;
     let Length r = inputs.diameter * 0.4619;
     let Length rh = r * 0.5;

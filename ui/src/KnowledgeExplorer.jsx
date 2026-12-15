@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow } from '@xyflow/react';
 import { ArrowLeft, ArrowUpRight, Box, ChevronDown, CircleDot, GitBranch, Layers3, Minus, PanelLeft, RotateCcw, Search, X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 import { api } from './model.js';
 import { AFTER_NEW_FILE_MS } from './libraryLists.js';
 import { groupFor, libraryView } from './knowledgeGraphModel.js';
@@ -615,10 +616,10 @@ export default function KnowledgeExplorer({ sourcePath, onOpenSource, onSelectSy
       </div>}
       <div className="kg-footer"><GitBranch size={13} /><span>{view === 'atlas'
         ? atlasStyle === 'matrix'
-          ? atlas.mode === 'groups' ? 'Select a project row or a use count to inspect its class relationships.' : 'Select a class to inspect its dependencies and consumers.'
-          : 'Aggregate nodes summarize MT classes and their indexed references. Open a cluster to inspect its members and direct links.'
-        : view === 'method' ? 'Declared method signature from the MT library. Connections show required inputs and available outputs.'
-          : 'Where this file sits in the library: what it uses, what uses it, and the models it ends up in. Click a file to move to it; double-click opens it in Nodes, where its internals are.'}</span></div>
+          ? atlas.mode === 'groups' ? 'Select a row or a use count to see its classes.' : 'Select a class to see what uses it.'
+          : <>Open a cluster to see its classes. <InfoTip about="this map">Each large node stands for many MT classes and their links.</InfoTip></>
+        : view === 'method' ? <>The inputs and outputs of the method. <InfoTip about="this view">The method as the MT library declares it. The lines show the inputs it needs and the outputs it gives.</InfoTip></>
+          : <>Click a file to see what uses it. <InfoTip about="this view">Where the file sits in the library: what it uses, what uses it, and the models it ends up in. Double-click a file to open it in Nodes.</InfoTip></>}</span></div>
       </>}
     </div>
   </section>;

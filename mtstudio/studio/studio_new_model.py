@@ -1,12 +1,12 @@
 """Where a new model should go, and what to call it, worked out from what is on disk now (not from a list the page loaded earlier).
 
-New models start in the NewModel project when it exists (NewModel.mt, NewModel2.mt, ...); otherwise the first one creates a project of that name. A name is free when no
+A new model goes in the project that was chosen; with none chosen it is a draft (studio_drafts.py): a small project of its own, NewModel, NewModel2, ... A name is free when no
 file or folder of that name is there (Windows ignores case, so neither do we) and no standard-library class has it."""
 from __future__ import annotations
 
 from pathlib import Path
 
-PINNED = 'NewModel'
+PINNED = 'NewModel'      # the project every new model went in before drafts: its files keep their names
 STEM = 'NewModel'
 
 
@@ -15,7 +15,11 @@ def _taken_names(root: Path, project: str | None) -> set[str]:
     if project:
         folder = base / project
         return {path.stem.lower() for path in folder.rglob('*.mt')} if folder.is_dir() else set()
-    return {path.name.lower() for path in base.iterdir()} if base.is_dir() else set()   # a new project is a folder of its own
+    taken = {path.name.lower() for path in base.iterdir()} if base.is_dir() else set()   # a new project is a folder of its own
+    if (base / PINNED).is_dir():
+        taken |= {path.stem.lower() for path in (base / PINNED).rglob('*.mt')}
+    versions = Path(root).resolve().parent / 'output' / 'versions'      # a name used before has its history there: not for a new file
+    return taken | ({path.stem.lower() for path in versions.glob(f'{STEM}*.git')} if versions.is_dir() else set())
 
 
 def _standard_names(root: Path) -> set[str]:
@@ -24,11 +28,9 @@ def _standard_names(root: Path) -> set[str]:
 
 
 def suggest_new_model(root: Path, project: str | None = None, new_project: bool = False) -> dict:
-    """{'project': existing project to put the file in, or None for a new project of its own, 'name': a free class name, 'file': name + '.mt'}.
-    With `project` given the file goes there; with `new_project` it gets a project of its own; with neither, NewModel is used when it exists."""
+    """{'project': existing project to put the file in, or None for a project of its own, 'draft': that one is a draft, 'name': a free class name,
+    'file': name + '.mt'}. With `project` given the file goes there; with `new_project` it gets a project of its own; with neither, it is a draft."""
     root = Path(root)
-    if not new_project and not project and (root / 'User Library' / PINNED).is_dir():
-        project = PINNED
     if new_project:
         project = None
     taken = _taken_names(root, project) | _standard_names(root)
@@ -36,7 +38,7 @@ def suggest_new_model(root: Path, project: str | None = None, new_project: bool 
     while True:
         name = STEM if number == 1 else f'{STEM}{number}'
         if name.lower() not in taken:
-            return {'project': project, 'name': name, 'file': f'{name}.mt'}
+            return {'project': project, 'draft': not project and not new_project, 'name': name, 'file': f'{name}.mt'}
         number += 1
 
 
@@ -44,12 +46,12 @@ def suggest_new_model(root: Path, project: str | None = None, new_project: bool 
 # used only when that folder is missing. test_new_model_discard checks the server reads the same starters the app writes.
 STARTER = '''MT {name} {{
   descriptor {{ usage Template; }}
-  naturalLanguage {{ summary "A new model: one point at the origin. Sketch or build from the Origin section of the Browser."; }}
-  methodSignature {{
-    output Point origin source algorithm.origin.point;
+  about {{ summary "A new model: one point at the origin. Sketch or build from the Origin section of the Browser."; }}
+  outputs {{
+    output Point origin source steps.origin.point;
   }}
-  configuration {{ }}
-  algorithm {{
+  parameters {{ }}
+  steps {{
     module Geometry.Points.PointXYZ origin;
     origin.x = 0 m;
     origin.y = 0 m;
@@ -107,9 +109,33 @@ def _used_elsewhere(root: Path, name: str, own: Path) -> str | None:
     return None
 
 
-def discard_untouched(root: Path, relative: str) -> dict:
+STARTING_SECONDS = 120      # a run changed this recently counts as working: it may not have its worker yet
+
+
+def _being_built(root: Path, relative: str) -> bool:
+    """Is an agent run still working on this file? A live build's steps are in the browser's draft, so the file on disk stays the starter.
+    A run left `running` by a Studio that has since restarted works on nothing: it must not keep the file from being renamed for ever."""
+    from datetime import datetime, timezone
+    from mtstudio.harness import runs
+    from mtstudio.studio.open_files import _key
+    project = Path(relative).parts[1]
+    for row in runs.listing(root, project):
+        if row.get('status') not in runs.WORKING or _key(row.get('source_path') or '') != _key(relative):
+            continue
+        run = runs.read(root, project, row['id'])
+        try:
+            age = (datetime.now(timezone.utc) - datetime.fromisoformat(run['updated'])).total_seconds()
+        except (KeyError, TypeError, ValueError):
+            age = 0
+        if age < STARTING_SECONDS or runs._alive(run):
+            return True
+    return False
+
+
+def discard_untouched(root: Path, relative: str, page: str = '') -> dict:
     """Delete a new model that was never used: in a User Library project or its library/ folder (where New file puts parts; NewModel or any other), still exactly the
-    starter text for its name, not in git and not used by another model. Anything else is kept. Returns {'deleted': bool, 'reason': why it was kept or removed}."""
+    starter text for its name, not in git, not used by another model, not open in another Studio page (`page` is the one asking) and not being built by an agent.
+    Anything else is kept. Returns {'deleted': bool, 'reason': why it was kept or removed}."""
     root = Path(root)
     relative = str(relative or '').replace('\\', '/')
     parts = relative.split('/')
@@ -134,5 +160,15 @@ def discard_untouched(root: Path, relative: str) -> dict:
     user = _used_elsewhere(root, name, path)
     if user:
         return {'deleted': False, 'reason': f'{user} uses it'}
+    from mtstudio.studio.open_files import open_elsewhere
+    if open_elsewhere(relative, page):
+        return {'deleted': False, 'reason': 'it is open in another window'}
+    if _being_built(Path(root), relative):
+        return {'deleted': False, 'reason': 'a build is working on it'}
+    from mtstudio.studio.studio_drafts import clear_empty, holds_more, is_draft
+    project = Path(relative).parts[1]
+    if is_draft(root, project) and holds_more(root, project, path.resolve()):
+        return {'deleted': False, 'reason': 'it has drawings or builds'}
     path.unlink()
-    return {'deleted': True, 'reason': 'it was still the empty starter model'}
+    folder = clear_empty(Path(root), Path(relative).parts[1])
+    return {'deleted': True, 'folder': folder, 'reason': 'it was still the empty starter model'}

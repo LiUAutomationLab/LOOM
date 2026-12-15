@@ -5,6 +5,8 @@ knowledge Geometry.SheetMetal.CornerRelief {
   input shape "the relief shape: rectangular, round or tear";
   input size "how large the relief is beyond the bend zone";
   aliases { "corner relief"; "relief cut"; "bend relief corner"; }
+  input allCorners "a relief at every corner where two flange bends meet, instead of at";
+  needs "always: at | allCorners";
   works "cuts a relief at each open corner where two flange bends meet";
   notFor "cuts only on the flat blank: use CornerTrim";
   shows { kind cut; why "removes material (no volume effect is stated or measured)"; }

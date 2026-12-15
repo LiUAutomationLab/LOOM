@@ -1,0 +1,16 @@
+{
+  "skill": "working-with-the-designer",
+  "pick": [
+    "Ask me before you change anything important.",
+    "If a size is missing, ask me one question first.",
+    "Show me a plan before you build this.",
+    "Do not guess: ask if you are unsure.",
+    "Check with me before you build."
+  ],
+  "skip": [
+    "Make the plate 5 mm thicker.",
+    "Which screw fits this hole?",
+    "Model a spacer with a 6 mm bore.",
+    "Ask the kernel for the volume."
+  ]
+}

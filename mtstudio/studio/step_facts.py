@@ -196,16 +196,12 @@ def words(facts: dict) -> str:
 
 
 def rebuild_request(library, source_path) -> dict:
-    """The message the Chat puts in its box for Rebuild: `source_path` is the part's class file in an imported project's stepparts/."""
-    import re
+    """The message the Chat puts in its box for Rebuild: `source_path` is the class file of an imported part (step_import.exact_part)."""
+    from mtstudio.studio.step_import import exact_part
     library = Path(library).resolve()
-    path = (library / source_path).resolve()
-    parts = Path(source_path).parts
-    if not path.is_file() or len(parts) != 4 or parts[0] != 'User Library' or parts[2] != 'stepparts' or not path.is_relative_to(library):
-        raise ValueError('Rebuild works on a part in a project\'s stepparts folder')
-    match = re.search(r'body\.path = "User Library/[^/]+/reference/([^"/]+)\.step"', path.read_text(encoding='utf-8-sig'))
-    step = library / 'User Library' / parts[1] / 'reference' / f'{match.group(1)}.step' if match else None
-    if step is None or not step.is_file():
+    project, slug = exact_part(library, source_path, 'Rebuild')
+    step = library / 'User Library' / project / 'reference' / f'{slug}.step'
+    if not step.is_file():
         raise ValueError('The STEP file of this part is not in the project')
     facts = measure(step)
     head = ('Make this part again as a clean parametric model, with named parameters and features (extrude, revolve, hole, fillet, pattern), '

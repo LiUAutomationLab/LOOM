@@ -74,6 +74,8 @@ def _part_name(row):
     port = str((row.get('provenance') or {}).get('output_port') or '')
     if label and port and not label.startswith(port):       # a Name property, not the output's own name
         return label
+    if identifier.startswith('geometry_mt_outputs.'):      # a body that is an output of the model itself: its own name
+        return identifier.split('.', 1)[1]
     module = identifier.split('.' + port, 1)[0] if port and '.' + port in identifier else identifier.rsplit('.', 1)[0]
     return module.rsplit('.', 1)[-1] if '.' in identifier else label      # 'algorithm.cup' -> 'cup'
 

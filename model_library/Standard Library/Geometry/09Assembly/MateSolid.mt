@@ -1,23 +1,25 @@
 MT MateSolid {
   descriptor { version "0.1"; usage Template; implementation Primitive; }
-  naturalLanguage { summary "Puts a part onto its parent by matching a face, hole or edge on each (against, aligned, on axis): the part moves, the parent stays."; useWhen "Use it to position a part by matching a face, hole, or edge on it to a corresponding feature on a parent part."; }
-  methodSignature {
-    value Solid solid source configuration.solid;
-    value Point fromPoint source configuration.fromPoint;
-    value Real fromNx source configuration.fromNx;
-    value Real fromNy source configuration.fromNy;
-    value Real fromNz source configuration.fromNz;
-    value Point toPoint source configuration.toPoint;
-    value Real toNx source configuration.toNx;
-    value Real toNy source configuration.toNy;
-    value Real toNz source configuration.toNz;
-    values configuration;
-    value Solid parent source configuration.parent optional;
-    value Solid fromSolid source configuration.fromSolid optional;
+  about { summary "Puts a part onto its parent by matching a face, hole or edge on each (against, aligned, on axis): the part moves, the parent stays."; useWhen "Use it to position a part by matching a face, hole, or edge on it to a corresponding feature on a parent part."; }
+  outputs {
+    value Solid solid source parameters.solid;
+    value Point fromPoint source parameters.fromPoint;
+    value Real fromNx source parameters.fromNx;
+    value Real fromNy source parameters.fromNy;
+    value Real fromNz source parameters.fromNz;
+    value Point toPoint source parameters.toPoint;
+    value Real toNx source parameters.toNx;
+    value Real toNy source parameters.toNy;
+    value Real toNz source parameters.toNz;
+    value Solid parent source parameters.parent optional;
+    value Solid fromSolid source parameters.fromSolid optional;
+    value List<Solid> solids source parameters.solids;
     output Solid solid;
+    output List<Solid> solids;
   }
-  configuration {
+  parameters {
     parameter Solid solid required;
+    parameter List<Solid> solids default [];
     parameter Point fromPoint required;
     parameter Real fromNx default 0; parameter Real fromNy default 0; parameter Real fromNz default 1;
     parameter Point toPoint required;
@@ -31,9 +33,10 @@ MT MateSolid {
     parameter Boolean flip default false;
     parameter String axisEnds domain ["flip", "picks"] default "flip";
     parameter String toFrame domain ["world", "parent"] default "world";
+    parameter String fromFrame domain ["world", "part"] default "world";
     parameter Solid fromSolid optional;
   }
-  algorithm {
+  steps {
     operation mateSolid;
   }
 }

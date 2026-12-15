@@ -1,13 +1,13 @@
 MT Mesh {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "How a design is divided into elements for a numerical analysis.";
     concepts {
       Analysis.Mesh;
     }
   }
 
-  configuration {
+  parameters {
     parameter String elementType domain ["beam", "shell", "solid", "mixed"] default "solid";
     parameter Length targetSize domain [0.000001 m, 1000 m] default 0.02 m;
     parameter Integer order domain [1, 2] default 2;

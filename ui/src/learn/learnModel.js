@@ -1,8 +1,8 @@
 // Pure helpers for the Learn panel: progress that survives a restart, the steps of a tutorial page, and the Git commands
-// shown on the GitLab page. Nothing here touches the DOM or the network, so test-learn.mjs covers it.
+// shown on the GitHub page. Nothing here touches the DOM or the network, so test-learn.mjs covers it.
 
 const KEY = 'mt-learn.v1';
-const EMPTY = { done: {}, last: null, git: { user: '', project: 'my-MT', host: 'gitlab.liu.se' } };
+const EMPTY = { done: {}, last: null, git: { user: '', project: 'my-MT', host: 'github.com' } };
 
 export function readProgress(storage) {
   try {
@@ -44,27 +44,28 @@ export function nextTutorial(progress, tutorials) {
   return open.find(item => item.id === progress.last) || open[0] || null;
 }
 
-// ---- GitLab page ----
+// ---- GitHub page ----
 const USER = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,254}$/, PROJECT = /^[A-Za-z0-9_][A-Za-z0-9_. -]{0,254}$/, HOST = /^[A-Za-z0-9.-]+$/;
 
 export function gitProblems({ user, project, host }) {
   const out = [];
-  if (!user) out.push('Type your GitLab user name (your LiU-ID).');
+  if (!user) out.push('Type your GitHub user name.');
   else if (!USER.test(user)) out.push('A user name has letters, digits, dots, dashes and underscores only.');
-  if (!project) out.push('Type the name of the project you created on GitLab.');
+  if (!project) out.push('Type the name of the repository you created on GitHub.');
   else if (!PROJECT.test(project)) out.push('A project name has letters, digits, spaces, dots, dashes and underscores only.');
-  if (!HOST.test(host || '')) out.push('The GitLab address is not valid.');
+  if (!HOST.test(host || '')) out.push('The GitHub address is not valid.');
   return out;
 }
 
-// GitLab turns the project name into the last part of the address: lower case stays as typed, spaces become dashes.
+// GitHub turns the project name into the last part of the address: lower case stays as typed, spaces become dashes.
 export const projectSlug = project => String(project || '').trim().replace(/\s+/g, '-');
 
 export function remoteUrl({ user, project, host }) {
   return `https://${host}/${String(user || '').trim()}/${projectSlug(project)}.git`;
 }
 
-export const newProjectUrl = host => `https://${host}/projects/new#blank_project`;
+// github.com, or the address of a GitLab server
+export const newProjectUrl = host => host === 'github.com' ? 'https://github.com/new' : `https://${host}/projects/new#blank_project`;
 
 export function gitCommands(form, message = 'My modifications') {
   const safe = String(message || 'My modifications').replace(/["\\$`]/g, '').replace(/\s+/g, ' ').trim() || 'My modifications';
@@ -74,7 +75,7 @@ export function gitCommands(form, message = 'My modifications') {
     { id: 'add', title: 'Add your changes', command: 'git add .' },
     { id: 'commit', title: 'Commit them', command: `git commit -m "${safe}"` },
     { id: 'branch', title: 'Name the branch main', command: 'git branch -M main' },
-    { id: 'push', title: 'Push to your GitLab', command: 'git push -u origin main' },
+    { id: 'push', title: 'Push to your GitHub', command: 'git push -u origin main' },
   ];
 }
 

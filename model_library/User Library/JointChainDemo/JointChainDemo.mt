@@ -1,16 +1,15 @@
 MT JointChainDemo {
   descriptor { version "0.1"; usage Instance; }
-  naturalLanguage { summary "A three-link arm made of boxes, posed with RotateJoint: one statement per joint. q1 turns the whole arm about the vertical base axis, q2 turns link 2 and link 3 about the shoulder, q3 turns link 3 about the elbow."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> arm source algorithm.j1.posed;
+  about { summary "A three-link arm made of boxes, posed with RotateJoint: one statement per joint. q1 turns the whole arm about the vertical base axis, q2 turns link 2 and link 3 about the shoulder, q3 turns link 3 about the elbow."; }
+  outputs {
+    output List<Solid> arm source steps.j1.posed;
   }
-  configuration {
+  parameters {
     parameter Angle q1 domain [-360 deg,360 deg] default 0 deg;
     parameter Angle q2 domain [-360 deg,360 deg] default 0 deg;
     parameter Angle q3 domain [-360 deg,360 deg] default 0 deg;
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ o;
     o.x = 0 m;
     o.y = 0 m;

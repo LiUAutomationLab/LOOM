@@ -14,11 +14,15 @@ knowledge Geometry.Joints.SliderJoint {
   input fromEntity "what fromPoint was picked on: point, face or edge, which snaps the part frame onto it";
   input toEntity "what toPoint was picked on: point, face or edge, which snaps the parent frame onto it";
   input relation "coincident puts origin on origin; others only turn or only place the part";
-  input flip "turns the parent axis round, for faces put against each other";
+  input flip "turns the part over, for faces put against each other";
   input axisEnds "picks that choose the way round when both picks are round, instead of flip";
-  input offset "the joint's current slide along the shared axis";
+  input offset "how far the part has slid now: plus moves it away from the other part's face";
   input offsetMin "lower stop of the offset";
   input offsetMax "upper stop of the offset";
+  input fromFrame "whether fromPoint is in the part's own coordinates ('part', as a click writes it) or where the part stands ('world')";
+  input toFrame "whether toPoint is in the parent's own coordinates ('parent', as a click writes it, so the mate goes with the parent) or where the parent stands ('world')";
+  input parents "every body of the other part, when it has several: the named face says which one (a mate line writes it)";
+  input along "an edge or a line by its name that the part slides along, for two flat faces given by name (slide a.bottom on b.top along b.edge(top, front);)";
   aliases { "slider joint"; "prismatic joint"; "linear joint"; }
   works "puts the part frame on the parent frame and lets it slide along the shared axis within its stops";
   returns "new";

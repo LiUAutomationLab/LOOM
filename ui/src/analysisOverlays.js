@@ -168,7 +168,7 @@ function unitsPerPixel(camera, point, height) {
 }
 
 /** Wire the overlays into a viewer. Returns { dispose }. */
-export function attachAnalysisOverlays({ scene, getCamera, renderer, wake = () => {}, meshes = () => [], keeps = () => true }) {
+export function attachAnalysisOverlays({ scene, getCamera, renderer, wake = () => {}, meshes = () => [], keeps = () => true, solidOfMesh = () => '' }) {
   let group = null, environment = null, picking = false, down = null;
   const environmentMap = () => {
     if (environment) return environment;
@@ -201,7 +201,8 @@ export function attachAnalysisOverlays({ scene, getCamera, renderer, wake = () =
     raycaster.setFromCamera(pointer, camera);
     const hit = raycaster.intersectObjects(meshes().filter(mesh => mesh.visible && mesh.userData?.isNativeSolid), false).find(row => keeps(row.point));
     if (!hit) return;
-    window.dispatchEvent(new CustomEvent('mt-measure-pick', { detail: { body: hit.object.userData.objectId, point: fromScene(hit.point), snap: 6 * unitsPerPixel(camera, hit.point, rect.height) } }));
+    const way = hit.face ? fromScene(hit.face.normal.clone().transformDirection(hit.object.matrixWorld)) : null;
+    window.dispatchEvent(new CustomEvent('mt-measure-pick', { detail: { body: hit.object.userData.objectId, solid: solidOfMesh(hit.object), way, point: fromScene(hit.point), snap: 6 * unitsPerPixel(camera, hit.point, rect.height) } }));
   };
   const onPick = event => { picking = Boolean(event.detail?.active); renderer.domElement.style.cursor = picking ? 'crosshair' : ''; };
   window.addEventListener('mt-analysis-overlay', onOverlay);

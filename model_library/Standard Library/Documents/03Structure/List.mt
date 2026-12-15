@@ -1,6 +1,6 @@
 MT List {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; keyword "list"; }
-  naturalLanguage {
+  about {
     summary "A list in a document: items in a given order (steps, ranked items) or as a set where order does not matter.";
     concepts {
       Documents.Structure;

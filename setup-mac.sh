@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
 
-# ./setup-mac.sh                Studio and its app features (Motion, mesh tools, PDF drawings, Oscar's voice)
+# ./setup-mac.sh                Studio and its app features (Motion, mesh tools, PDF drawings, the helper's voice)
 # ./setup-mac.sh --extras       also the opt-in extras: Claude as the chat model, pytest for developers
 # ./setup-mac.sh --skip-models  Studio only: no app features, voice files or Ollama models
 SKIP_MODELS=0
@@ -17,8 +17,8 @@ for argument in "$@"; do
     esac
 done
 
-if [[ "$(uname -s)" != "Darwin" ]]; then
-    printf 'This script is for macOS.\n' >&2
+if [[ "$(uname -s)" != "Darwin" && "$(uname -s)" != "Linux" ]]; then
+    printf 'This script is for macOS and Linux. On Windows run setup.ps1.\n' >&2
     exit 1
 fi
 
@@ -48,7 +48,7 @@ fi
 
 VENV_PYTHON="$ROOT_DIR/.venv/bin/python"
 if [[ -e "$ROOT_DIR/.venv" && ! -x "$VENV_PYTHON" ]]; then
-    printf 'An existing .venv is not a usable macOS virtual environment.\n' >&2
+    printf 'An existing .venv is not a usable virtual environment.\n' >&2
     printf 'Preserve or remove it yourself, then rerun this script.\n' >&2
     exit 1
 fi
@@ -90,7 +90,7 @@ install_optional() {
 }
 
 if (( ! SKIP_MODELS )); then
-    # App features (`# optional:` lines): Motion, the mesh tools, PDF drawings, Oscar's Kokoro voice (which also needs its voice files).
+    # App features (`# optional:` lines): Motion, the mesh tools, PDF drawings, the helper's Kokoro voice (which also needs its voice files).
     packages="$(optional_lines optional)"
     if [[ -n "$packages" ]]; then
         printf '\nOptional app features (see the end of requirements.txt):\n'
@@ -102,7 +102,7 @@ if (( ! SKIP_MODELS )); then
             if [[ "$package" == kokoro-onnx* ]]; then kokoro_listed=1; kokoro=$ok; fi
         done <<< "$packages"
         if (( kokoro_listed )); then
-            printf "Oscar's Kokoro voice files (about 120 MB, once)...\n"
+            printf "The helper's Kokoro voice files (about 120 MB, once)...\n"
             if (( kokoro )) && "$VENV_PYTHON" -m mtstudio.studio.studio_voice --install-kokoro; then
                 printf '  Kokoro is ready: Oscar picks it automatically (Settings, Assistant, Oscar speaks).\n'
             else
@@ -111,7 +111,7 @@ if (( ! SKIP_MODELS )); then
         fi
     fi
 
-    # Ollama models (Oscar's Phonon voice: Apple Silicon and Ollama 0.40.9 or later).
+    # Ollama models (the helper's Phonon voice: Apple Silicon and Ollama 0.40.9 or later).
     models="$(optional_lines ollama)"
     if [[ -n "$models" ]]; then
         if ! command -v ollama >/dev/null 2>&1; then

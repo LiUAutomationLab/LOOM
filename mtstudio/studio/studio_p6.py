@@ -1,11 +1,16 @@
 """P6 server side: the rules dialogs (sheet metal and plastic rules), file links of a model (update, break) and the hand-off to a slicer.
 
 Routes (studio_server sends /api/p6/* here):
-    GET  /api/p6/rules?pack=sheet_rules|plastic_rules     built-in and user rules with the fields the dialog edits
+    GET  /api/p6/rules?pack=sheet_rules|plastic_rules|frame_profiles     built-in and user rules with the fields the dialog edits
     POST /api/p6/rules/save {pack, name, values}           add or change a rule in User Library/Specs/<pack>.json (a built-in name is overridden there)
     POST /api/p6/rules/delete {pack, name}                 remove a user rule (a built-in one comes back)
     POST /api/p6/links {source_path, source}               every file the model reads (STEP, DXF, Gerber, drills, placement), with its state
     POST /api/p6/links/break {source_path, source, module} the module's file copied beside the model and the module pointed at the copy
+    POST /api/p6/files {source_path, drawings}             every file the model reads, for Pack and go (the zip is the export format `pack`)
+    POST /api/p6/files/used {source_path}                  the files that use this one, and what uses those
+    POST /api/p6/files/copy {source_path, name, parts, project}   Copy design: the ticked parts become new files
+    POST /api/p6/files/parts {source_path}                 an assembly's parts and which the window opens with
+    POST /api/p6/files/open {source_path, only, page}      open it with only those parts (kept in the file)
     POST /api/p6/slicer {source_path}                      the model as 3MF in output/slicer, opened in the slicer found on this machine
 """
 from __future__ import annotations
@@ -29,14 +34,17 @@ FIELDS = {
                       ('rib_ratio', 'ratio', 0.05, 2.0), ('pull', 'vector', None, None), ('material', 'text', None, None),
                       ('nominalRadius', 'mm', 0, 500), ('clearance', 'mm', 0, 500), ('knifeEdge', 'mm', 0, 500),
                       ('revealHeight', 'mm', 0, 500), ('note', 'text', None, None)],
+    # the sizes of Structural member (audit TR-016, TR-018); outline: the corners of an own section, x y after x y
+    'frame_profiles': [('profile', 'text', None, None), ('width', 'mm', 0.5, 2000), ('height', 'mm', 0.5, 2000), ('wall', 'mm', 0, 100), ('flange', 'mm', 0, 100),
+                       ('rootRadius', 'mm', 0, 100), ('toeRadius', 'mm', 0, 100), ('cornerRadius', 'mm', 0, 100), ('outline', 'mm points', None, None), ('standard', 'text', None, None)],
 }
-REQUIRED = {'sheet_rules': ('material', 'thickness', 'bendRadius', 'kFactor'), 'plastic_rules': ('wall_min', 'wall_max', 'draft_min', 'pull')}
-RULE_CHOICES = {'cornerReliefShape': ['notch', 'round', 'rectangular', 'tear'], 'angleDisplay': ['bend', 'included']}
+REQUIRED = {'sheet_rules': ('material', 'thickness', 'bendRadius', 'kFactor'), 'plastic_rules': ('wall_min', 'wall_max', 'draft_min', 'pull'), 'frame_profiles': ()}
+RULE_CHOICES = {'cornerReliefShape': ['notch', 'round', 'rectangular', 'tear'], 'angleDisplay': ['bend', 'included'], 'profile': ['SHS', 'RHS', 'CHS', 'angle', 'channel', 'I', 'T', 'flat']}
 
 
 def _pack_name(pack):
     if pack not in FIELDS:
-        raise ValueError('pack must be sheet_rules or plastic_rules')
+        raise ValueError('pack must be sheet_rules, plastic_rules or frame_profiles')
     return pack + '.json'
 
 
@@ -92,6 +100,15 @@ def _clean(pack, values):
                 raise ValueError(f'{name} must be numbers from {low:g} to {high:g} mm')
             clean[name] = numbers
             continue
+        if unit == 'mm points':      # x y pairs: 0 0, 40 0, 40 5 ... (or the list of pairs the file holds)
+            try:
+                flat = [float(c) for c in (re.split(r'[\s,;]+', re.sub(r'[\[\]()]', ' ', str(value)).strip()))]
+            except (TypeError, ValueError):
+                raise ValueError(f'{name} must be the corners as numbers in mm, for example 0 0, 40 0, 40 5, 0 5')
+            if len(flat) < 6 or len(flat) % 2:
+                raise ValueError(f'{name} needs an x and a y for at least three corners')
+            clean[name] = [flat[k:k + 2] for k in range(0, len(flat), 2)]
+            continue
         if unit == 'vector':
             parts = value if isinstance(value, list) else re.split(r'[\s,]+', str(value).strip())
             try:
@@ -111,6 +128,11 @@ def _clean(pack, values):
         clean[name] = number
     if 'material' in clean:
         materials.get(clean['material'])   # an unknown material is refused with the list of known ones
+    if pack == 'frame_profiles':
+        from mtstudio.kernel.geometry_frame_sections import _checked, drawn_section
+        row = _checked('this one', clean)      # a size that cannot be drawn is refused here, not in the next model that uses it
+        if row['profile'] == 'custom':
+            drawn_section(row)
     if pack == 'plastic_rules' and clean['wall_max'] < clean['wall_min']:
         raise ValueError('wall_max must not be under wall_min')
     return clean
@@ -127,7 +149,10 @@ def save_rule(pack, name, values):
     name = _name(name)
     path = _user_file(pack)
     user = _read(path)
-    user[name] = _clean(pack, values or {})
+    if pack == 'frame_profiles' and (user.get(name) or {}).get('holes') and (values or {}).get('outline'):
+        user[name] = {**_clean(pack, values), 'holes': user[name]['holes']}      # the dialog shows no holes: they stay as the file has them
+    else:
+        user[name] = _clean(pack, values or {})
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(user, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
     return {**rules(pack), 'done': f'Saved the rule {name}'}
@@ -273,6 +298,9 @@ def handle_get(root, path, query):
         return rules(query.get('pack', 'sheet_rules'))
     if path == '/api/p6/slicers':     # the slicers found on this machine, for the Send to slicer choice
         return {'slicers': [name for name, _ in find_slicers()], 'formats': list(SLICER_FORMATS)}
+    if path == '/api/p6/harness/types':      # the cable types for the wire table of a harness
+        from mtstudio.studio import harness_import
+        return harness_import.types_listing()
     raise KeyError(path)
 
 
@@ -281,10 +309,28 @@ def handle_post(root, path, payload):
         return save_rule(payload.get('pack'), payload.get('name'), payload.get('values'))
     if path == '/api/p6/rules/delete':
         return delete_rule(payload.get('pack'), payload.get('name'))
+    if path == '/api/p6/harness/read':       # a from-to table or a KBL file as harness rows
+        from mtstudio.studio import harness_import
+        return harness_import.read_posted(payload)
+    if path == '/api/p6/pipes/lines':        # the line list of a P&ID beside the model, and what differs (TR-115)
+        from mtstudio.studio import line_list
+        return line_list.posted(root, payload)
     if path == '/api/p6/links':
         return links(root, payload['source_path'], payload['source'])
     if path == '/api/p6/links/break':
         return break_link(root, payload['source_path'], payload['source'], payload.get('module'), payload.get('input') or 'path')
+    if path.startswith('/api/p6/files'):
+        from mtstudio.studio import model_files, open_parts
+        if path == '/api/p6/files/parts':
+            return open_parts.parts_of(root, payload['source_path'])
+        if path == '/api/p6/files/open':
+            return open_parts.open_only(root, payload['source_path'], payload.get('only'), str(payload.get('page') or ''))
+        if path == '/api/p6/files':
+            return model_files.files_of(root, payload['source_path'], drawings=bool(payload.get('drawings')))
+        if path == '/api/p6/files/used':
+            return model_files.used_in(root, payload['source_path'])
+        if path == '/api/p6/files/copy':
+            return model_files.copy_design(root, payload['source_path'], str(payload.get('name') or ''), payload.get('parts'), payload.get('project') or None)
     if path == '/api/p6/slicer':
         return send_to_slicer(root, payload['source_path'], payload.get('launch', True) is not False, payload.get('slicer') or None, payload.get('format') or '3mf')
     raise KeyError(path)

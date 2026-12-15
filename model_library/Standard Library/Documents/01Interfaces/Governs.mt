@@ -1,6 +1,6 @@
 MT Governs {
   descriptor { role Interface; spsMapping "placeholder"; layer "L1"; }
-  naturalLanguage {
+  about {
     summary "Carries how a document constrains a model parameter: the clause, the parameter and the rule.";
     concepts {
       Interfaces.DocumentInterface;

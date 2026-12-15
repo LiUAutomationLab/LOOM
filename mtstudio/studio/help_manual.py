@@ -25,7 +25,9 @@ def _line(row: dict) -> str:
     use = (detail.get('use_when') or '').strip()
     summary = re.sub(r'\s+', ' ', str(row.get('summary') or '')).strip()
     if row.get('kind') == 'class':   # 700 classes: the name and what it is is enough to point at one (the class reference has the rest)
-        return f"- {row['name']}: {summary[:90]}"
+        return f"- {row['name']}: {summary[:60]}"
+    if len(summary) > 230:      # a setting's whole story: its first part is enough, and the manual must fit a 128K model
+        summary = summary[:230].rsplit(' ', 1)[0] + ' ...'
     return f"- {row['name']}{keys}: {where}. {summary}" + (f' Use when: {use}' if use and len(summary) < 60 else '')   # (to fit ~80K tokens)
 
 

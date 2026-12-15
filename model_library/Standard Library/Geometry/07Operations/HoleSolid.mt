@@ -1,22 +1,21 @@
 MT HoleSolid {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "Drills a round hole straight down (-Z) into a solid: the hole starts at the point x, y, z on the top face and goes depth deep. Use a depth larger than the part for a through hole. The tool overshoots the start by 1% of the depth so no coplanar faces remain. Material is kept. at (a click on any face of the solid) drills the hole there instead, square into that face (along the inward normal), so it is not only straight down; x, y, z are then not used."; useWhen "Use it to drill a plain round hole where you click on a face, or at typed x, y, z coordinates straight down."; }
-  methodSignature {
-    value Solid solid source configuration.solid;
-    value Length x source configuration.x;
-    value Length y source configuration.y;
-    value Length z source configuration.z;
-    values configuration;
-    output Solid solid source algorithm.cut.solid;
+  about { summary "Drills a round hole straight down (-Z) into a solid: the hole starts at the point x, y, z on the top face and goes depth deep. Use a depth larger than the part for a through hole. The tool overshoots the start by 1% of the depth so no coplanar faces remain. Material is kept. at (a click on any face of the solid) drills the hole there instead, square into that face (along the inward normal), so it is not only straight down; x, y, z are then not used."; useWhen "Use it to drill a plain round hole where you click on a face, or at typed x, y, z coordinates straight down."; }
+  outputs {
+    value Solid solid source parameters.solid;
+    value Length x source parameters.x;
+    value Length y source parameters.y;
+    value Length z source parameters.z;
+    output Solid solid source steps.cut.solid;
   }
-  configuration {
+  parameters {
     parameter Solid solid required;
     parameter Length x default 0 m; parameter Length y default 0 m; parameter Length z default 0 m;
     parameter Length diameter domain [0.0001 m,100 m] default 0.006 m;
     parameter Length depth domain [0.0001 m,1000 m] default 0.01 m;
     parameter List<Point> at default [];
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ top; module Geometry.Points.PointXYZ bottom;
     module Geometry.Curves.TwoPointLine axis;
     module Geometry.Solids.Cylinder drill;

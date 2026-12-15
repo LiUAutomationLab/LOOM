@@ -1,6 +1,6 @@
 MT Location {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Where something is: a site, a building, a room or a position in a product.";
     concepts {
       Systems.Location;

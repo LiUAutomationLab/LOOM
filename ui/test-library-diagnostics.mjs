@@ -29,6 +29,6 @@ test('a required input is not missing when the input it may be replaced by is se
   const classes = new Map([['Geometry.Joints.RigidJoint', { class: 'Geometry.Joints.RigidJoint', name: 'RigidJoint', inputs: [
     { name: 'solid', type: 'Solid', required: true, unless: 'solids' }, { name: 'solids', type: 'List<Solid>', required: false }, { name: 'toPoint', type: 'Point', required: true }] }]]);
   const check = text => localDiagnostics(text, indexSource(text), classes).filter(item => item.missing).map(item => item.missing.join(','));
-  assert.deepEqual(check('MT A { algorithm {\n module Geometry.Joints.RigidJoint j;\n j.solids = [];\n j.toPoint = p;\n} }'), []);
-  assert.deepEqual(check('MT A { algorithm {\n module Geometry.Joints.RigidJoint j;\n j.toPoint = p;\n} }'), ['solid']);
+  assert.deepEqual(check('MT A { steps {\n module Geometry.Joints.RigidJoint j;\n j.solids = [];\n j.toPoint = p;\n} }'), []);
+  assert.deepEqual(check('MT A { steps {\n module Geometry.Joints.RigidJoint j;\n j.toPoint = p;\n} }'), ['solid']);
 });

@@ -1,4 +1,4 @@
-// Audit SK-044 (2026-12-08): New sketch says "click a lit-up plane", and the origin's three tiles must show then. They are shown and lit
+// Audit SK-044 (2026-12-08): New sketch says "click ... a lit-up plane", and the origin's three tiles must show then. They are shown and lit
 // while choosing (originRig.setChoosing), drawn over a body that holds the origin, and a 3D view that mounts after the request still lights them.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

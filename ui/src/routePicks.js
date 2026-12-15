@@ -27,7 +27,7 @@ export function pickablesOf(wireframe) {
   for (const mesh of wireframe?.meshes || []) {
     for (const port of mesh?.ports || []) {
       if (!PORT_KINDS.has(port?.kind) || !Array.isArray(port.position) || !port.name) continue;
-      ports.push({ objectId: mesh.id, name: port.name, kind: port.kind, size: port.size || 0, at: port.position, direction: port.direction || null });
+      ports.push({ objectId: mesh.id, name: port.name, kind: port.kind, size: port.size || 0, at: port.position, direction: port.direction || null, pins: port.pins || null });
     }
   }
   for (const curve of wireframe?.curves || []) {
@@ -74,9 +74,18 @@ export const wantsPortMarkers = (className, row) => Boolean(row) && (row.type ==
 
 // ---- Along a route -----------------------------------------------------------------------------------------------------------------------------
 // The field a click on the route fills, per tool: the distance along it (Station, Branch), the first station (Stations), the piece (Piece).
-const ALONG_FIELDS = { RouteStation: 'distance', PipeBranch: 'distance', RouteStations: 'start', PipePiece: 'index' };
+const ALONG_FIELDS = { RouteStation: 'distance', PipeBranch: 'distance', RouteStations: 'start', PipePiece: 'index', FlangeJoint: 'distance', PipeValve: 'distance', PipeInline: 'distance', PipeSupports: 'start' };
 export const alongFieldFor = className => ALONG_FIELDS[short(className)] || null;
 const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+// The corners of the route a step gives (`cls.route`), read from the build's trace: a route that a pipe runs on is not drawn as a curve of its own, so it
+// was not there to click on (seen in the app 2026-12-14). null without one.
+export function routeInTrace(trace, reference) {
+  const [module, port] = String(reference ?? '').trim().split('.');
+  if (!module || !port || !Array.isArray(trace)) return null;
+  const row = trace.find(item => { const path = String(item?.instance_path || '').split('.'); return path.length === 2 && path[1] === module; });
+  const corners = (row?.outputs?.[port]?.points || []).map(coords).filter(Boolean);
+  return corners.length > 1 ? corners : null;
+}
 // A click on segment `segment` at `t` (0..1 along it) of a route through `corners`: the distance from the start along its straights (as Route
 // station measures it), and the piece: a click within `cornerShare` of a segment's length from an inner corner is that corner's bend.
 export function alongOf(corners = [], segment = 0, t = 0, cornerShare = 0.12) {

@@ -123,5 +123,95 @@
     1.5
    ]
   }
+ },
+ "D10": {
+  "kind": "reamed",
+  "grade": "IT10",
+  "note": "D10: a loose running fit (ISO 286-1, sizes to 500 mm). Modeled at the middle of the band."
+ },
+ "E9": {
+  "kind": "reamed",
+  "grade": "IT9",
+  "note": "E9: an easy running fit (ISO 286-1, sizes to 500 mm). Modeled at the middle of the band."
+ },
+ "F7": {
+  "kind": "reamed",
+  "grade": "IT7",
+  "note": "F7: a running fit (ISO 286-1, sizes to 500 mm). Modeled at the middle of the band."
+ },
+ "F8": {
+  "kind": "reamed",
+  "grade": "IT8",
+  "note": "F8: a running fit (ISO 286-1, sizes to 500 mm). Modeled at the middle of the band."
+ },
+ "G6": {
+  "kind": "reamed",
+  "grade": "IT6",
+  "note": "G6: a sliding fit (ISO 286-1, sizes to 500 mm). Modeled at the middle of the band."
+ },
+ "G7": {
+  "kind": "reamed",
+  "grade": "IT7",
+  "note": "G7: a sliding fit (ISO 286-1, sizes to 500 mm). Modeled at the middle of the band."
+ },
+ "H6": {
+  "kind": "reamed",
+  "grade": "IT6",
+  "note": "H6: a fine locating fit (ISO 286-1, sizes to 500 mm). Modeled at the middle of the band."
+ },
+ "H10": {
+  "kind": "reamed",
+  "grade": "IT10",
+  "note": "H10: a wide locating fit (ISO 286-1, sizes to 500 mm). Modeled at the middle of the band."
+ },
+ "H11": {
+  "kind": "reamed",
+  "grade": "IT11",
+  "note": "H11: a rough locating fit (ISO 286-1, sizes to 500 mm). Modeled at the middle of the band."
+ },
+ "JS7": {
+  "kind": "reamed",
+  "grade": "IT7",
+  "note": "JS7: a locating fit, the same both ways (ISO 286-1, sizes to 500 mm). Modeled at the middle of the band."
+ },
+ "K7": {
+  "kind": "reamed",
+  "grade": "IT7",
+  "note": "K7: a light push fit (ISO 286-1, sizes to 500 mm). Modeled at the middle of the band."
+ },
+ "M7": {
+  "kind": "reamed",
+  "grade": "IT7",
+  "note": "M7: a tight push fit (ISO 286-1, sizes to 500 mm). Modeled at the middle of the band."
+ },
+ "N7": {
+  "kind": "reamed",
+  "grade": "IT7",
+  "note": "N7: a tight push fit (ISO 286-1, sizes to 500 mm). Modeled at the middle of the band."
+ },
+ "N9": {
+  "kind": "reamed",
+  "grade": "IT9",
+  "note": "N9: a keyway fit (ISO 286-1, sizes to 500 mm). Modeled at the middle of the band."
+ },
+ "P7": {
+  "kind": "reamed",
+  "grade": "IT7",
+  "note": "P7: a press fit (ISO 286-1, sizes to 500 mm). Modeled at the middle of the band."
+ },
+ "P9": {
+  "kind": "reamed",
+  "grade": "IT9",
+  "note": "P9: a tight keyway fit (ISO 286-1, sizes to 500 mm). Modeled at the middle of the band."
+ },
+ "R7": {
+  "kind": "reamed",
+  "grade": "IT7",
+  "note": "R7: a press fit (ISO 286-1, sizes to 500 mm). Modeled at the middle of the band."
+ },
+ "S7": {
+  "kind": "reamed",
+  "grade": "IT7",
+  "note": "S7: a heavy press fit (ISO 286-1, sizes to 500 mm). Modeled at the middle of the band."
  }
 }

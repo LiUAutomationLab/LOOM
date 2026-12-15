@@ -22,12 +22,12 @@ function manyEdgesSketch(rows = 10, perRow = 50) {
   }
   const text = `MT ManyEdges {
   descriptor { usage Template; }
-  naturalLanguage { summary "Test fixture: an open sketch of ${edges} line and arc edges."; }
-  methodSignature {
-    output Point origin source algorithm.origin.point;
+  about { summary "Test fixture: an open sketch of ${edges} line and arc edges."; }
+  outputs {
+    output Point origin source steps.origin.point;
   }
-  configuration { }
-  algorithm {
+  parameters { }
+  steps {
     module Geometry.Points.PointXYZ origin;
     origin.x = 0 m;
     origin.y = 0 m;

@@ -12,7 +12,7 @@ knowledge Geometry.Solids.Torus {
   input nz "z component of the axis direction";
   input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
   input plane "the plane whose normal is the axis when directionFrom is plane normal";
-  input reverse "turns the axis direction the other way";
+  input flip "turns the axis direction the other way";
   input targets "the bodies the result is fused with, cut from or intersected with, picked in 3D";
   needs "directionFrom=plane normal: plane";
   needs "axisAt: axisSolid";

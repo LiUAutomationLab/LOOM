@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { escCloses } from './dialogEscape.js';
 import { Upload, X } from 'lucide-react';
 import { IMPORT_ACCEPT, importKind } from './exchangeModel.js';
 import ImportFileDialog from './ImportFileDialog.jsx';
@@ -15,7 +16,7 @@ export default function ImportAnyDialog({ onClose, onStepDone, onFileDone }) {
   };
   if (file && importKind(file.name) === 'step') return <ImportStepDialog file={file} onClose={onClose} onDone={onStepDone} />;
   if (file) return <ImportFileDialog file={file} onClose={onClose} onDone={onFileDone} />;
-  return <div className="modal-backdrop"><section className="modal" role="dialog" aria-modal="true" aria-labelledby="import-any-title">
+  return <div className="modal-backdrop" onKeyDown={escCloses}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="import-any-title">
     <div className="modal-heading"><h2 id="import-any-title">Import</h2><button type="button" className="icon-button" title="Close" onClick={onClose}><X size={16} /></button></div>
     <div className="modal-body">
       <label className={`import-drop ${over ? 'over' : ''}`} onDragOver={event => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}

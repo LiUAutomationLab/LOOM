@@ -1,6 +1,6 @@
 MT Table {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; keyword "table"; }
-  naturalLanguage {
+  about {
     summary "Cells along axes, with a signature that says how the table is read, and its marks.";
     concepts {
       Documents.Structure;

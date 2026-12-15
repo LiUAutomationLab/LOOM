@@ -1,6 +1,6 @@
 MT ResourceInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries a resource a step needs: a machine, tool, fixture or person, and for how long.";
     concepts {
       Interfaces.ProductionInterface;

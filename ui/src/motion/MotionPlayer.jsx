@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, RefreshCw, X } from 'lucide-react';
+import InfoTip from '../InfoTip.jsx';
 import ClashCheck from './ClashCheck.jsx';
 import SaveStudyButton from '../SaveStudyButton.jsx';
+import FilmButton from '../FilmButton.jsx';
 import { dropScene, loopTime, motionPoses, sampleAt, torquePlot } from './motionPose.js';
 import '../forming/forming.css';
 import '../flight/flight.css';
@@ -50,8 +52,8 @@ function JointList({ run, joints, movable, onShowCode }) {
         title={`${f.step}: ${plural(f.parts, 'part')}${f.parent ? `, rides on ${f.parent}` : ''}. Select it: it lights in 3D and the code opens at it`} /></React.Fragment>)}</p></>}
     {held.length > 0 && <><h4>Not simulated yet ({held.length})</h4>
       <ul>{held.map(h => <li key={h.step}><StepLink name={h.step} onShowCode={onShowCode} />{h.class ? ` (${h.class})` : ''}<small>{h.why}</small></li>)}</ul></>}
-    {skipped.length > 0 && <><h4>Not joints ({skipped.length})</h4>
-      <p>{skipped.map(s => s.parameter).join(', ')}<small>Design parameters: they drive no joint, or change the shape of a part.</small></p></>}
+    {skipped.length > 0 && <><h4>Not joints ({skipped.length}) <InfoTip about="these parameters">Design parameters: they drive no joint, or change the shape of a part.</InfoTip></h4>
+      <p>{skipped.map(s => s.parameter).join(', ')}</p></>}
   </details>;
 }
 
@@ -131,6 +133,7 @@ export default function MotionPlayer({ path, startMode = 'drop', startJoint = ''
   return <aside className="fold-player flight-player motion-player" aria-label="Motion" style={left != null ? { left } : undefined}>
     <header><b>Motion</b><span>{time.toFixed(2)} s</span>
       <SaveStudyButton workspace="motion" path={path} disabled={!run || busy} compact />
+      {mode !== 'clashes' && <FilmButton compact className="" name={`${(path || 'model').split('/').pop().replace(/\.mt$/, '')} ${mode}`} seconds={duration} disabled={!run || busy} before={() => setPlaying(false)} fail={setError} show={setTime} />}
       <button type="button" title="Find the joints of the saved model again" aria-label="Refresh" onClick={() => setRefresh(value => value + 1)}><RefreshCw size={13} /></button>
       <button type="button" aria-label="Close motion" onClick={onClose}><X size={14} /></button></header>
     <div className="fold-body">
@@ -146,7 +149,7 @@ export default function MotionPlayer({ path, startMode = 'drop', startJoint = ''
       {error && <p className="flight-error" role="alert">{error}</p>}
       {clashes && run && run.source_path === path && <ClashCheck path={path} joints={movable} onShowCode={onShowCode} />}
       {clashes && run && <JointList run={run} joints={joints} movable={movable} onShowCode={onShowCode} />}
-      {busy && <small aria-live="polite">{run?.source_path === path ? 'Running…' : 'Finding the joints: the model is built once for each angle and length parameter. The first time can take a few minutes; after that it is remembered for this saved file.'}</small>}
+      {busy && <small aria-live="polite">{run?.source_path === path ? 'Running…' : <>Finding the joints (a few minutes the first time)… <InfoTip about="the wait">The model is built once for each angle and length parameter. After that it is remembered for this saved file.</InfoTip></>}</small>}
       {run && !clashes && summary && <>
         <div className="fold-time">
           <button type="button" className="fold-play" aria-label={playing ? 'Pause' : 'Play'} onClick={() => setPlaying(value => !value)}>{playing ? <Pause size={15} /> : <Play size={15} />}</button>
@@ -176,8 +179,8 @@ export default function MotionPlayer({ path, startMode = 'drop', startJoint = ''
         {run.mode === 'motors' && <p className="dialog-hint">{motorContactText(summary.contacts)}</p>}
         <JointList run={run} joints={joints} movable={movable} onShowCode={onShowCode} />
         <small>
-          {summary.parts_without_material ? `${summary.parts_without_material} part${summary.parts_without_material === 1 ? ' has' : 's have'} no material and count as 1000 kg/m³. ` : ''}
-          {run.mode === 'motors' ? 'Rigid parts, the base held; parts collide with each other by their convex hulls.' : 'Rigid parts; each touches the floor by its convex hull and parts do not collide with each other here (Motor: they do).'} Runs the saved model: after a change, save, then refresh here.
+          {summary.parts_without_material ? `${summary.parts_without_material} part${summary.parts_without_material === 1 ? ' has' : 's have'} no material. ` : ''}
+          <InfoTip about="the simulation">{summary.parts_without_material ? 'A part without a material counts as 1000 kg/m³. ' : ''}{run.mode === 'motors' ? 'Rigid parts, the base held; parts collide with each other by their convex hulls.' : 'Rigid parts; each touches the floor by its convex hull and parts do not collide with each other here (Motor: they do).'} Runs the saved model: after a change, save, then refresh here.</InfoTip>
         </small>
       </>}
     </div>

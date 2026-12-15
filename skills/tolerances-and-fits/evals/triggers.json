@@ -1,0 +1,15 @@
+{
+  "skill": "tolerances-and-fits",
+  "pick": [
+    "What fit should I use for a bearing on this shaft?",
+    "Set the tolerances for the bore and the pin.",
+    "Do a tolerance stack-up for these four parts.",
+    "Is H7/g6 right for a sliding pin?",
+    "Which tolerance does the bearing seat need?"
+  ],
+  "skip": [
+    "Make the shaft 2 mm thicker.",
+    "A shaft with two steps.",
+    "Put the pin in the hole."
+  ]
+}

@@ -40,8 +40,7 @@ def cited_values_path(project: str, model: str) -> str:
 def _new_document(project: str, model: str, today: str) -> str:
     name = Path(model).stem
     return '\n'.join(['MT ' + name + 'CitedValues {', '  descriptor {', '    role Document;', f'    id {mt(name.upper() + "-CITED")};', f'    title {mt("Cited values for " + name)};', '    revision A;',
-                      '    status draft;', f'    date {mt(today)};', '    profile list;', '    genre record;', '    origin internal;', '  }', f'  about {{ object {name}; level type; }}',
-                      f'  naturalLanguage {{ summary {mt("Values taken from standards and other documents for parameters of " + name + ", each with where it came from.")}; }}',
+                      '    status draft;', f'    date {mt(today)};', '    profile list;', '    genre record;', '    origin internal;', '  }', f'  about {{ summary {mt("Values taken from standards and other documents for parameters of " + name + ", each with where it came from.")}; object {name}; level type; }}',
                       '  document {', '  }', '}', ''])
 
 

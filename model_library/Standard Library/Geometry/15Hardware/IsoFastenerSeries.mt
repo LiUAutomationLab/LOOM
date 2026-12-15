@@ -1,11 +1,10 @@
 MT IsoFastenerSeries {
   descriptor { version "0.2"; usage Template; }
-  naturalLanguage { summary "The same ISO fastener at every point of at, all pointing the way (dx, dy, dz) points, as a list of parts from one module: the fifty screws of a panel are one line in the tree, and each is still a line of the bill of materials. part is screw, bolt, nut or washer (the stack parts are for Fastener stack); size, length, detail and pitch work as in Fastener part. Pair it with Hole series of the same size."; useWhen "Place the same ISO fastener at multiple points in one module, like a row of screws, instead of defining each one individually."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
+  about { summary "The same ISO fastener at every point of at, all pointing the way (dx, dy, dz) points, as a list of parts from one module: the fifty screws of a panel are one line in the tree, and each is still a line of the bill of materials. part is screw, bolt, nut or washer (the stack parts are for Fastener stack); size, length, detail and pitch work as in Fastener part. Pair it with Hole series of the same size."; useWhen "Place the same ISO fastener at multiple points in one module, like a row of screws, instead of defining each one individually."; }
+  outputs {
+    output List<Solid> parts source steps.parts;
   }
-  configuration {
+  parameters {
     parameter List<Point> at required;
     parameter String part domain ["screw", "bolt", "nut", "washer"] default "screw";
     parameter String size domain ["M3", "M4", "M5", "M6", "M8", "M10", "M12", "M16", "M20", "1/4", "5/16", "3/8", "7/16", "1/2", "5/8", "3/4"] default "M6";
@@ -18,7 +17,7 @@ MT IsoFastenerSeries {
     parameter String detail domain ["cosmetic", "modeled"] default "cosmetic";
     parameter String pitch default "coarse";
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     for each spot in inputs.at {
       module Geometry.Points.PointOffset tip;

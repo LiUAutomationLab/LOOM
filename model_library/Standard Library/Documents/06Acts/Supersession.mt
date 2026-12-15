@@ -1,6 +1,6 @@
 MT Supersession extends Documents.Acts.Act {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L3"; family "13"; }
-  naturalLanguage {
+  about {
     summary "An act by which one document or revision replaces another.";
     concepts {
       Documents.Act;

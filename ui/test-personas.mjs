@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULT_PERSONA, PERSONAS, PERSONA_IDS, browserVoiceFor, greetingFor, kokoroVoiceFor, personaOf, phononVoiceFor } from './src/help/personas.js';
 import { BY_ID, clean, defaultValues } from './src/settings.js';
+import { KOKORO_VOICES, voiceChoices } from './src/help/kokoroVoices.js';
 
 test('Oscar is the default helper, and the colleagues are Aref, Mehdi and Hamideh', () => {
   assert.equal(DEFAULT_PERSONA, 'oscar');
@@ -49,6 +50,20 @@ test('a voice typed in Settings wins over the helper own voice; empty means thei
   assert.equal(kokoroVoiceFor(PERSONAS.hamideh, ' bf_emma '), 'bf_emma');
   assert.equal(kokoroVoiceFor(null, ''), 'bm_george');   // nobody chosen: Oscar
   assert.equal(defaultValues()['assistant.voiceKokoro'], '');
+  assert.equal(kokoroVoiceFor('aref', '', 'am_puck'), 'am_puck');           // picked for this helper
+  assert.equal(kokoroVoiceFor('aref', 'bf_emma', 'am_puck'), 'bf_emma');    // one voice for all wins
+});
+
+test('each helper can have another voice of the installed model, the newer ones first', () => {
+  assert.equal(KOKORO_VOICES.length, 28);
+  for (const person of Object.values(PERSONAS)) {
+    const options = voiceChoices(person), row = BY_ID.get(`assistant.voiceOf.${person.id}`);
+    assert.deepEqual(row.options.map(item => item.value), options.map(item => item.value));
+    assert.equal(row.default, '');
+    assert.match(options[0].label, /their own$/);
+    assert.ok(options.slice(1).every(item => item.value[1] === person.voice[1] && item.value !== person.voice), person.id);
+    assert.match(options[1].label, /, newer$/);
+  }
 });
 
 test('the three men get three different browser voices when the browser has several, and different pitches', () => {

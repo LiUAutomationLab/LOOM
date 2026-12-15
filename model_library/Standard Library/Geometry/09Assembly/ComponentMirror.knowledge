@@ -1,0 +1,17 @@
+knowledge Geometry.Assembly.ComponentMirror {
+  source "written by Claude with the class, 2026-12-13; not reviewed by a person";
+  works "makes the image of parts across a plane from where they stand; the first parts stay and the images follow them";
+  notFor "half of one part made whole: use MirrorSolid with keepOriginal";
+  input solids "the parts to mirror, read after their mates (the mate's solid)";
+  input hand "opposite: the mirror image, the opposite hand; copy: the same part the same way round; turned: the same part turned to face the first";
+  input plane "the plane between the part and its image";
+  input faceSolid "the part whose flat face is clicked as the plane";
+  input faceAt "the click on a flat face of faceSolid: the plane";
+  input point "a point on the plane, when no plane or face is given; the origin when left out";
+  input nx "x of the direction the plane faces";
+  input ny "y of the direction the plane faces";
+  input nz "z of the direction the plane faces";
+  input offset "how far the plane is moved out along its direction";
+  aliases { "mirror component"; "mirror a part"; "mirror sub-assembly"; "opposite hand"; "left and right hand"; "other side"; }
+  shows { kind pattern; why "copies of parts, not a part of its own"; }
+}

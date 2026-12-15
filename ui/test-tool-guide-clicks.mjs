@@ -134,7 +134,7 @@ test('Bolt circle, Line of points and Grid lead into a series at their points', 
   assert.deepEqual(leadBindings('Geometry.Points.RectangularGrid', 'grid1'), { at: 'grid1.all' });
   assert.equal(leadBindings('Geometry.Points.PointXYZ', 'p'), null);
   assert.deepEqual(SERIES_LEADS.map(lead => lead.class.split('.').pop()), ['IsoHoleSeries', 'IsoTappedHoleSeries', 'IsoFastenerSeries']);
-  assert.match(read('../model_library/Standard Library/Geometry/02Points/RectangularGrid.mt'), /output List<Point> all source algorithm\.all;/);
+  assert.match(read('../model_library/Standard Library/Geometry/02Points/RectangularGrid.mt'), /output List<Point> all source (?:steps|algorithm)\.all;/);
 });
 
 test('the ribbon: one Round tube (Solid), and the tips say to click', () => {

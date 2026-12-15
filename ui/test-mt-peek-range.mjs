@@ -5,8 +5,8 @@ import { declarationRange, lineSpan } from './src/mtPeekRange.js';
 
 const text = [
   'MT Demo {',
-  '  configuration { parameter Length w default 1 m; }',
-  '  algorithm {',
+  '  parameters { parameter Length w default 1 m; }',
+  '  steps {',
   '    let gap = 3 mm;',
   '    module Geometry.Solids.Box plate;',
   '    plate.width = inputs.w;',

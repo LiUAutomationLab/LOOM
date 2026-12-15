@@ -10,10 +10,9 @@ knowledge Geometry.Cables.SplineCable {
   input endStub "the straight length kept at the end port before the curve ends";
   input slack "extra cable length for strain relief and movement";
   input label "the wire's signal name";
-  input color "colour that overrides the cable type's colour";
+  input colour "the colour, over the cable type's own; empty keeps that";
   input material "the material given to the cable solid";
   aliases { "spline cable"; "flexible cable"; "cable between ports"; }
   works "a cable on a smooth cubic spline between two ports through via points";
   notFor "cable on a polyline route: use CableRun";
-  input colour "display colour of the part; empty uses the default";
 }

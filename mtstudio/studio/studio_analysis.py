@@ -20,7 +20,7 @@ from pathlib import Path
 
 KINDS = ('measure', 'section', 'mass', 'draft', 'thickness', 'accessibility', 'components', 'curvature', 'min-radius', 'zebra', 'environment',
          'isocurves', 'comb', 'continuity', 'contact', 'compare', 'self-intersection', 'proximity', 'geometry', 'repair', 'design', 'dependents', 'versions', 'bodies',
-         'sheet-check', 'sheet-flat')
+         'sheet-check', 'sheet-flat', 'interference', 'near-clash', 'hole-alignment', 'by-value', 'print-check', 'symmetry', 'stack', 'watched', 'quality', 'tolerance-status', 'size-scheme')
 SOURCE_ONLY = ('design', 'dependents', 'versions')
 
 
@@ -158,7 +158,8 @@ def _measure(bodies, options):
     if between:
         for key, label, unit in (('distance_m', 'Shortest distance', 'm'), ('plane_gap_m', 'Distance between the planes', 'm'),
                                  ('axis_gap_m', 'Distance between the axes', 'm'), ('centre_distance_m', 'Distance between the centres', 'm'),
-                                 ('angle_deg', 'Angle', 'deg')):
+                                 ('angle_deg', 'Angle', 'deg'),
+                                 ('other_angle_deg', 'Angle the other way', 'deg')):
             if key in between:
                 summary.append([label, between[key], unit])
         if 'delta_m' in between:
@@ -306,7 +307,7 @@ def _section(bodies, options):
     from mtstudio.kernel.geometry_surface_quality import analysis_mesh
     planes = section_planes(bodies, options)
     hatch = _float(options.get('hatch'), 0.0)
-    rows, lines, meshes, total_area, total_length = [], [], [], 0.0, 0.0
+    rows, lines, meshes, total_area, total_length, faces, outline = [], [], [], 0.0, 0.0, [], []
     for number, (origin, normal) in enumerate(planes, 1):
         for body, label, _, shape in bodies:
             cut = section(shape, origin, normal)
@@ -316,6 +317,9 @@ def _section(bodies, options):
                 rows.append({**({'section': number} if len(planes) > 1 else {}), 'body': label, 'area_m2': cut['area_m2'],
                              'perimeter_m': cut['perimeter_m'], 'centroid_m': cut['centroid_m']})
             lines.extend({'points': points, 'color': '#d9453b', 'width': 2} for points in cut['lines'])
+            if number == 1 and cut['face'] is not None:
+                faces.append(cut['face'])
+                outline.extend(point for points in cut['lines'] for point in points)
             if cut['face'] is not None:
                 meshes.append(_overlay_mesh(body if len(planes) == 1 else f'{body}#{number}', analysis_mesh(cut['face'], lambda node: 0, angular=0.3)))
                 if hatch > 0:
@@ -327,8 +331,19 @@ def _section(bodies, options):
         summary.append(['Sections', len(planes), ''])
     if hatch > 0:
         summary.append(['Hatch spacing', hatch, 'm'])
+    if faces:      # the beam numbers of the first cut; several parts cut together are taken as one section of one material
+        from mtstudio.kernel.geometry_section_properties import section_properties
+        found = section_properties(faces, normal, outline)
+        first, second = found['axis_names']
+        summary += [['Centroid', found['centroid_m'], 'point'],
+                    [f'Second moment about {first}', found['second_moment_m4'][0] * 1e12, 'mm4'], [f'Second moment about {second}', found['second_moment_m4'][1] * 1e12, 'mm4'],
+                    [f'Section modulus about {first}', found['section_modulus_m3'][0], 'm3'], [f'Section modulus about {second}', found['section_modulus_m3'][1], 'm3'],
+                    ['Largest and smallest second moment', [value * 1e12 for value in found['principal_m4']], 'mm4'], ['Polar moment', sum(found['second_moment_m4']) * 1e12, 'mm4']]
+        reach = max(math.dist(found['centroid_m'], point) for point in outline) * 1.15
+        for axis, tone in zip(found['principal_axes'], ('#2f6fd6', '#3aa05a')):
+            lines.append({'points': [[c - a * reach for c, a in zip(found['centroid_m'], axis)], [c + a * reach for c, a in zip(found['centroid_m'], axis)]], 'color': tone, 'width': 2})
     return {'title': 'Section', 'summary': summary, 'columns': (['section'] if len(planes) > 1 else []) + ['body', 'area_m2', 'perimeter_m', 'centroid_m'],
-            'rows': rows, 'overlay': {'meshes': meshes, 'lines': lines, 'legend': {'type': 'classes', 'classes': [{'label': 'Cut face', 'color': '#f08a5d'}]},
+            'rows': rows, 'overlay': {'meshes': meshes, 'lines': lines, 'legend': {'type': 'classes', 'classes': [{'label': 'Cut face', 'color': '#f08a5d'}] + ([{'label': 'Stiffest about this axis', 'color': '#2f6fd6'}, {'label': 'Weakest about this axis', 'color': '#3aa05a'}] if faces else [])},
                                       'section': {'origin': origin, 'normal': normal}}}
 
 
@@ -337,12 +352,21 @@ def component_of(mesh, depth=1):
     modules), with list items ([0]) dropped; the output it came out of when it has no path."""
     path = str(mesh.get('instance_path') or '')
     if not path:
+        from mtstudio.kernel.mesh_origin import ITEM, chain_of, last_name, top_link
+        link = top_link(mesh)
+        if link is not None:      # the part or sub-assembly put in, whatever output its bodies come out of (AS-154)
+            inner = str(chain_of(mesh)[0].get('instance_path') or '').split('.')[1:]
+            name = last_name(link['instance_path'])
+            return '.'.join(ITEM.sub('', part) for part in inner[:depth]) if depth > 1 and inner and ITEM.sub('', inner[0]) == name else name
         return str(mesh.get('output_port') or mesh.get('label') or 'body').split('[')[0]
     return '.'.join(re.sub(r'\[\d+\]$', '', part) for part in path.split('.')[:depth])
 
 
 def _mass(bodies, options):
     from mtstudio.kernel.geometry_body_checks import mass_properties_full
+    given, bodies = len(bodies), [row for row in bodies if not row[2].get('reference_only')]      # a neighbour or a space model has no mass here (AS-016)
+    if not bodies:
+        raise ValueError('These parts are for reference only, so they are not weighed')
     report = mass_properties_full([(label, shape, mesh.get('density')) for _, label, mesh, shape in bodies])
     whole = report['assembly']
     rows = [{key: row[key] for key in ('label', 'basis', 'mass_kg', 'volume_m3', 'area_m2', 'centre_of_mass_m', 'principal_moments', 'radii_of_gyration_m', 'relative_error')}
@@ -362,6 +386,8 @@ def _mass(bodies, options):
               'color': colours[i], 'width': 2} for i, axis in enumerate(whole['principal_axes'])]
     summary = [['Basis', whole['basis'], ''], ['Mass', whole['mass_kg'], 'kg'], ['Volume', whole['volume_m3'], 'm3'], ['Surface area', whole['area_m2'], 'm2'],
                ['Centre of mass', whole['centre_of_mass_m'], 'point']]
+    if given > len(bodies):
+        summary.append(['Reference bodies, not weighed', given - len(bodies), ''])
     unit = 'kg m2' if whole['mass_kg'] is not None else 'm5'
     for i, (moment, axis, radius) in enumerate(zip(whole['principal_moments'], whole['principal_axes'], whole['radii_of_gyration_m']), 1):
         summary.append([f'Principal moment {i}', moment, unit])
@@ -671,6 +697,91 @@ def _proximity(bodies, options):
             'rows': [{'a': row['a'], 'b': row['b'], 'gap_m': row['gap_m']} for row in report['close']], 'columns': ['a', 'b', 'gap_m'], 'overlay': {'lines': lines}}
 
 
+CLASH_CLASSES = [{'label': 'Open', 'color': '#d9453b'}, {'label': 'Accepted', 'color': '#8a949e'}]
+
+
+def _interference(root, path, bodies, options):
+    """The interference review: every overlap (and gap under the clearance), judged against the pairs a person accepted for this project
+    (harness/allowances.py, the same list the Brief's check and the agents use). Each row carries what the panel needs to show and accept it."""
+    from mtstudio.harness import allowances, guards
+    from mtstudio.kernel.geometry_analysis import interference
+    from mtstudio.kernel.mesh_origin import mark_parts
+    from mtstudio.kernel.geometry_surface_quality import analysis_mesh
+    project, damaged, rules = guards.project_of(path), '', []
+    try:
+        rules = allowances.read(root, project) if project else []
+    except ValueError as error:      # a damaged list must not hide a clash: every one is open, and the panel says why
+        damaged = str(error)
+    exclude = [pair for pair in options.get('exclude') or [] if isinstance(pair, (list, tuple)) and len(pair) == 2]
+    marked = mark_parts([mesh for _, _, mesh, _ in bodies], root)      # AS-124: every part against every other, inside a sub-assembly too
+    found = interference([(mesh, shape) for mesh, (_, _, _, shape) in zip(marked, bodies)], ignore_same_group=False if options.get('same_group') else None, clearance=max(_float(options.get('clearance'), 0.0), 0.0),
+                         time_budget=min(max(_float(options.get('budget_seconds'), 30.0), 1.0), 600.0), exclude=exclude, keep_shapes=True)
+    rows, meshes, markers, lines = [], [], [], []
+    near = found.get('too_close', [])
+    if not options.get('touching'):      # parts that rest on each other are how an assembly is held, not a missing clearance (Check contact lists them)
+        near = [item for item in near if item['distance_m'] > 1e-6]
+    touching = len(found.get('too_close', [])) - len(near)
+    for item in [*found['interferences'], *near]:
+        state, rule = allowances.judge(item, rules)
+        gap = 'distance_m' in item
+        row = {'a': item['a'], 'b': item['b'], 'problem': 'too close' if gap else 'overlap', 'state': state, 'reason': (rule or {}).get('reason', ''), 'on': (rule or {}).get('on', ''),
+               'rule': [rule['a'], rule['b']] if rule else None}
+        if gap:
+            points = item.get('points_m') or []
+            row.update(gap_m=item['distance_m'], at_m=[(p + q) / 2 for p, q in zip(*points)] if points else None, reach_m=max(item['distance_m'], 0.002))
+        else:
+            box = item['box_m']
+            row.update(overlap_m3=None if item.get('unmeasured') else item['overlap_m3'], at_m=item['centre_m'], reach_m=max(box[i + 3] - box[i] for i in range(3)))
+        if state == 'open' and item.get('meant'):      # a thread, a chain on its teeth: listed, but not one to look at
+            row.update(state='expected', reason=item['meant'])
+        if rule and state == 'changed':
+            row['was'] = {key: rule[key] for key in ('max_volume_m3', 'min_gap_m') if key in rule}
+        rows.append((row, item))
+    order = {'changed': 0, 'open': 1, 'expected': 2, 'accepted': 3}
+    rows.sort(key=lambda pair: order[pair[0]['state']])      # what still has to be judged first; the biggest first within each (as the check lists them)
+    for number, (row, item) in enumerate(rows, 1):
+        row['no'] = number
+        tone = 1 if row['state'] in ('accepted', 'expected') else 0
+        if item.get('shape') is not None:
+            try:
+                mesh = analysis_mesh(item['shape'], lambda node, tone=tone: tone, angular=0.4)
+                meshes.append({**_overlay_mesh(f'clash{number}', mesh), 'row': number})
+            except Exception:      # an overlap too thin to mesh still has its marker and its row
+                pass
+        elif item.get('points_m'):
+            lines.append({'points': item['points_m'], 'color': CLASH_CLASSES[tone]['color'], 'width': 2, 'row': number})
+        if row['at_m']:
+            markers.append({'at': row['at_m'], 'label': '' if tone else str(number), 'color': CLASH_CLASSES[tone]['color'], 'row': number})
+    rows = [row for row, _ in rows]
+    names, seen = {label for _, label, _, _ in bodies}, {tuple(row['rule']) for row in rows if row['rule']}
+    quiet = [rule for rule in rules if (rule['a'], rule['b']) not in seen and any(allowances._like(rule['a'], name) for name in names) and any(allowances._like(rule['b'], name) for name in names)]
+    count = lambda state: sum(1 for row in rows if row['state'] == state)
+    summary = [['To look at', count('open') + count('changed'), ''], *([['Of those, worse than accepted', count('changed'), '']] if count('changed') else []), *([['Meant to be there', count('expected'), '']] if count('expected') else []), ['Accepted', count('accepted'), ''],
+               ['Pairs checked', f"{found['pairs_checked']} of {found['candidate_pairs']}", ''],
+               *([['Not checked: pairs inside one part', found['same_group_pairs_left_out'], '']] if found['same_group_pairs_left_out'] else []),
+               *([['Not checked: reference parts', found['reference_parts_left_out'], '']] if found['reference_parts_left_out'] else [])]
+    if touching:
+        summary.append(['Touching, not counted', touching, ''])
+    return {'title': 'Interference', 'summary': summary, 'rows': rows, 'columns': ['no', 'a', 'b', 'problem', 'state'], 'can_accept': bool(project) and not damaged, 'truncated': found['truncated'],
+            'quiet': [] if found['truncated'] or exclude or options.get('bodies') else quiet, 'notes': [damaged + ' Nothing counts as accepted until it is mended (Agentic > Brief > Rules).'] if damaged else [],
+            'overlay': {'meshes': meshes, 'markers': markers, 'lines': lines, 'ghost': True, 'xray': True, 'legend': {'type': 'classes', 'classes': CLASH_CLASSES if rows else []}}}
+
+
+def _hole_alignment(bodies, options):
+    from mtstudio.kernel.geometry_hole_alignment import ALIGNED, GAP, hole_alignment
+    report = hole_alignment([(label, shape) for _, label, _, shape in bodies], reach=max(_float(options.get('reach'), 0.0), 0.0),
+                            gap=max(_float(options.get('gap'), GAP), 0.0), tolerance=max(_float(options.get('tolerance'), ALIGNED), 1e-7))
+    rows, lines, markers = [], [], []
+    for number, row in enumerate(report['misaligned'], 1):
+        rows.append({'no': number, 'a': row['a'], 'b': row['b'], 'offset_m': row['offset_m'], 'angle_deg': row['angle_deg'], 'diameter_a_m': row['diameter_a_m'], 'diameter_b_m': row['diameter_b_m'],
+                     'largest_pin_m': row['largest_pin_m'], 'shift_m': row['shift_m'], 'at_m': row['at_m'], 'reach_m': 2 * max(row['diameter_a_m'], row['diameter_b_m'])})
+        lines += [{'points': points, 'color': color, 'width': 2, 'row': number} for points, color in zip(row['lines_m'], ('#d9453b', '#2f6fd6'))]
+        markers.append({'at': row['at_m'], 'label': str(number), 'color': '#d9453b', 'row': number})
+    return {'title': 'Hole alignment', 'summary': [['Out of line', len(rows), ''], ['In line', report['aligned'], ''], ['Holes found', report['holes'], ''], ['Parts with holes', report['bodies_with_holes'], '']],
+            'rows': rows, 'columns': ['no', 'a', 'b', 'offset_m', 'angle_deg', 'diameter_a_m', 'diameter_b_m', 'largest_pin_m'],
+            'overlay': {'lines': lines, 'markers': markers, **({'legend': {'type': 'classes', 'classes': [{'label': 'Axis in the first part', 'color': '#d9453b'}, {'label': 'Axis in the second part', 'color': '#2f6fd6'}]}} if rows else {})}}
+
+
 def _geometry(bodies, options):
     from mtstudio.kernel.geometry_body_checks import extended_check
     report = extended_check([(label, shape) for _, label, _, shape in bodies])
@@ -849,14 +960,20 @@ def run_analysis(root, path, kind, options=None, source=None):
         result = _dependents(root, path, options)
     elif kind == 'versions':
         result = _versions(root, path, options)
+    elif kind in ('stack', 'watched', 'quality'):      # sizes and limits of the project and how the steps are written, not the shapes on screen
+        from mtstudio.studio import studio_checks
+        result = {'stack': studio_checks.stack_up, 'watched': studio_checks.watched, 'quality': studio_checks.quality}[kind](root, path, options, source)
     else:
         from mtstudio.kernel.geometry_export import evaluated_meshes
         meshes, warnings = evaluated_meshes(Path(root), path) if source is None else evaluated_meshes(Path(root), path, source)
+        if kind == 'measure' and isinstance(options.get('context'), dict):      # a part edited in its assembly: the parts around it can be measured to (DM-134)
+            from mtstudio.studio.in_place import bodies_in
+            meshes = [*meshes, *bodies_in(root, str(options['context'].get('assembly') or ''), str(options['context'].get('name') or ''), options['context'].get('source'))]
         everything, skipped = _bodies(meshes, None)
         bodies = everything if not options.get('bodies') else _bodies(meshes, options.get('bodies'))[0]
         handlers = {'measure': _measure, 'section': _section, 'mass': _mass, 'draft': _draft, 'thickness': _thickness, 'components': _components,
                     'curvature': _curvature, 'min-radius': _min_radius, 'isocurves': _isocurves, 'comb': _comb, 'continuity': _continuity,
-                    'contact': _contact, 'self-intersection': _self_intersection, 'proximity': _proximity, 'geometry': _geometry, 'repair': _repair}
+                    'contact': _contact, 'hole-alignment': _hole_alignment, 'self-intersection': _self_intersection, 'proximity': _proximity, 'geometry': _geometry, 'repair': _repair}
         if kind == 'sheet-check':      # reads the parts' sheet records, not their solids
             result = _sheet_check(meshes)
         elif kind == 'sheet-flat':      # the flat view beside the 3D, with its bend list (audit SM-012)
@@ -868,6 +985,22 @@ def run_analysis(root, path, kind, options=None, source=None):
             result = handlers[kind](bodies, options, everything)
         elif kind in handlers:
             result = handlers[kind](everything if kind == 'measure' else bodies, options)
+        elif kind in ('by-value', 'print-check', 'symmetry'):
+            from mtstudio.studio import studio_checks
+            result = {'by-value': studio_checks.by_value, 'print-check': studio_checks.print_checks, 'symmetry': studio_checks.symmetry_planes}[kind](bodies, options)
+        elif kind == 'interference':
+            result = _interference(root, path, bodies, options)
+        elif kind == 'near-clash':      # after a mate: only the part it moved, against the parts near it
+            from mtstudio.studio.near_clash import near_clash
+            result = near_clash(root, path, source if source is not None else (Path(root) / path).read_text(encoding='utf-8'), bodies, options, warnings)
+        elif kind == 'size-scheme':      # the sizes a drawing needs, drawn on the model (DM-146)
+            from mtstudio.kernel.size_scheme import scheme
+            from mtstudio.studio.size_tolerances import for_drawing
+            sized, said = for_drawing(root, path, source if source is not None else (Path(root) / path).read_text(encoding='utf-8-sig'))
+            result = {'title': 'Sizes a drawing needs', **scheme(meshes, sized), 'notes': said}
+        elif kind == 'tolerance-status':      # which faces have their tolerances (DM-147)
+            from mtstudio.studio.tolerance_status import tolerance_status
+            result = tolerance_status(root, path, bodies, source if source is not None else (Path(root) / path).read_text(encoding='utf-8-sig'))
         elif kind == 'accessibility':
             result = _accessibility(bodies, options, everything)
         elif kind in ('zebra', 'environment'):

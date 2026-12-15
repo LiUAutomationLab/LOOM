@@ -4,7 +4,7 @@ knowledge Geometry.SheetMetal.ContourFlange {
   input at "a point near the sheet edge the flange runs along";
   input profile "the flange centre line drawn square to the edge";
   input bendRadius "the bend radius at every corner; 0 takes the sheet's";
-  input reverse "turns the flange to the other side";
+  input flip "turns the flange to the other side";
   aliases { "contour flange"; "profile flange"; "edge contour"; }
   works "runs a centre-line profile along the whole sheet edge nearest the point, with a bend at every corner";
   shows { kind add; why "adds material (no volume effect is stated or measured)"; }

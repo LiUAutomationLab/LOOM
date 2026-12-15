@@ -3,7 +3,7 @@
 // they sent before.
 import assert from 'node:assert/strict';
 import { DEFAULT_OPTIONS, PICK_KINDS, requestOptions, toggleExcluded, togglePick } from './src/analysisPanelModel.js';
-import { bomQuery, interferenceQuery, toggledPair } from './src/inspectReport.js';
+import { bomQuery } from './src/inspectReport.js';
 
 // defaults are unchanged
 assert.deepEqual(requestOptions('section', DEFAULT_OPTIONS.section), { normal: [0, 0, 1] });
@@ -40,20 +40,18 @@ const compare = requestOptions('compare', { ...DEFAULT_OPTIONS.compare, a: 'b1',
 assert.deepEqual(compare, { against: 'bodies', a: 'b1', b: 'b2', show: 'added', tolerance: 2e-9, deviation: true, spacing: 0.001, addedColor: '#0000ff' });
 
 // interference and the bill of materials
-assert.deepEqual(interferenceQuery({ clearance: '0' }), { clearance: '0', sameGroup: 'ignore' });
-assert.deepEqual(interferenceQuery({ clearance: 1, sameGroup: true, only: ['a', 'b'], exclude: [['a', 'b']], budget: '10' }),
-  { clearance: '1', sameGroup: 'check', only: 'a,b', exclude: '[["a","b"]]', budget: '10' });
-assert.deepEqual(toggledPair(toggledPair([], 'a', 'b'), 'b', 'a'), []);
+assert.deepEqual(requestOptions('interference', DEFAULT_OPTIONS.interference), { clearance: 0, budget_seconds: 30 });
+assert.deepEqual(requestOptions('interference', { ...DEFAULT_OPTIONS.interference, clearance_mm: 0.5, touching: true, same_group: true, budget_seconds: 120, exclude: [['a', 'b']], bodies: ['b1', 'b2'] }),
+  { clearance: 0.0005, budget_seconds: 120, touching: true, same_group: true, exclude: [['a', 'b']], bodies: ['b1', 'b2'] });
+assert.deepEqual(requestOptions('hole-alignment', DEFAULT_OPTIONS['hole-alignment']), { tolerance: 1e-5, gap: 0.005 });
 assert.deepEqual(bomQuery({}), {});
 assert.deepEqual(bomQuery({ levels: 'indented', groupby: 'material' }), { levels: 'indented', groupby: 'material' });
 console.log('p15 inspect options ok');
 
 // Audit AS-007 (2026-12-08): the clearance is typed in the document's unit and sent in metres.
 import { readFileSync } from 'node:fs';
-assert.deepEqual(interferenceQuery({ clearance: '0.5', unitScale: 0.001 }), { clearance: '0.0005', sameGroup: 'ignore' });
-assert.deepEqual(interferenceQuery({ clearance: '2', unitScale: 0.0254 }), { clearance: '0.0508', sameGroup: 'ignore' });
 {
-  const dialog = readFileSync(new URL('./src/InspectDialog.jsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(dialog, /Clearance \(m\)/);
-  assert.match(dialog, /unitScale: LENGTH_UNITS\[units\]/);
+  const panel = readFileSync(new URL('./src/AnalysisPanel.jsx', import.meta.url), 'utf8');
+  assert.match(panel, /`Clearance \(\$\{units\}\)`/);
+  assert.match(panel, /clearance_mm: value \* scale/);
 }

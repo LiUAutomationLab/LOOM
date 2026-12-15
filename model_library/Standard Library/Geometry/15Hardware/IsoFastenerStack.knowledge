@@ -1,5 +1,7 @@
 knowledge Geometry.Hardware.IsoFastenerStack {
   source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input grade "strength class, such as 8.8 or A2-70; it goes on the part number, and nuts and washers get the class that goes with it";
+  input coating "the coating to order, such as zinc plated; it goes on the part number";
   input size "the bolt size, such as M6";
   input grip "the thickness of the clamped stack";
   input head "stack-screw for a socket head cap screw, stack-bolt for a hex bolt";
@@ -7,6 +9,8 @@ knowledge Geometry.Hardware.IsoFastenerStack {
   input detail "cosmetic draws a plain part with the thread recorded; modeled draws the real helical thread";
   input axisSolid "the solid you click to take the axis from, used together with axisAt";
   input axisAt "clicks on axisSolid, such as the top rim of the hole through the stack";
+  input pastNut "turns of thread that stand out of the nut, at least";
+  input clamped "the parts the bolt goes through: the grip is measured from them, so nut and washer follow a plate that gets thicker; empty uses the typed grip";
   aliases { "fastener stack"; "bolted joint"; "bolt nut washer"; "bolt through stack"; }
   works "a screw or bolt with washers and nut through a clamped stack, the axis starting on its top face";
   shows { section component; kind add; why "a standard part: it goes into an assembly as a component"; }

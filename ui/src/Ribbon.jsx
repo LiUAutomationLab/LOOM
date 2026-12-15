@@ -1,17 +1,19 @@
 import { LAYOUT_EVENT } from './layouts.js';
+import { tellNearClash } from './nearClash.js';
 import { followMarker, markerAnchor } from './historyMarker.js';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { List, PenLine, PaintBucket, Expand, Scaling, Video, Equal, Pause, FileImage, LayoutGrid, Stamp, Disc, Cone } from 'lucide-react';
 import { SquareSplitHorizontal, SquareSplitVertical, Check, Layers2, LocateFixed, MousePointer2, MoveHorizontal, MoveVertical, PencilLine, Radius, SeparatorVertical, SquareMousePointer, DraftingCompass, Undo2, X } from 'lucide-react';
-import { Filter, Timer, Dices, TreeDeciduous, ChartLine, ChartScatter, Gauge, Database, Info, MessageSquare, Scale, Sparkles, ArrowDown, ArrowUp, CloudSun, Contrast, Flashlight, Lightbulb, Minus, Moon, Plus, Settings2, SunDim, SunMedium, Calculator, CheckCheck, Cpu, FlaskConical, LineChart, Parentheses, ScatterChart, ShieldCheck, SlidersHorizontal, Table2, Target, Trophy, Workflow, Bug, Inbox, History, Save, Send, Upload, ListOrdered, FolderInput, Rocket, Share2, RefreshCw } from 'lucide-react';
+import { Filter, Timer, Dices, TreeDeciduous, ChartColumn, ChartLine, ChartScatter, Gauge, Database, Info, MessageSquare, Scale, Sparkles, ArrowDown, ArrowUp, CloudSun, Contrast, Flashlight, Lightbulb, Minus, Moon, Plus, Settings2, SunDim, SunMedium, Calculator, CheckCheck, Cpu, FlaskConical, LineChart, Parentheses, ScatterChart, ShieldCheck, SlidersHorizontal, Table2, Target, Trophy, Workflow, Bug, Inbox, History, Save, Send, Upload, ListOrdered, FolderInput, Rocket, Share2, RefreshCw } from 'lucide-react';
 import { BookOpen, FilePlus, FileText, Mail, ScrollText, Plus as PlusIcon } from 'lucide-react';
 import { readHiddenTabs, saveHiddenTabs, visibleTabs } from './ribbonTabs.js';
+import { FOLD_ICONS, GROUP_CAPTIONS, GROUP_ICONS, TIDY_WORKSPACES, fitGroups, menuSections, withPinned, usable, usableCommands } from './ribbonLayout.js';
 import { CHAT_ROOM_EVENT } from './chat/chatRoom.js';
-import { ArrowDownToLine, Bike, Bot, Hand, Pill, Orbit, Lasso, MoveUpRight, ChevronsUp } from 'lucide-react';
+import { ScanSearch, ArrowDownToLine, Bike, Bot, Hand, Pill, Orbit, Lasso, MoveUpRight, ChevronsUp } from 'lucide-react';
 import { GitBranch, Activity, Aperture, Images, ArrowLeftRight, ChevronDown, Clapperboard, ClipboardCheck, Compass, Factory, GraduationCap, Hammer, PencilRuler, Pin, PinOff, Ruler, Search } from 'lucide-react';
-import { Egg, Tangent, Home, Library, Anchor, ArrowUpToLine, Box, BoxSelect, Boxes, Cable, Camera, ClipboardList, Cog, Circle, CircleDot, Combine, Component, CornerDownRight, CornerUpRight, Crosshair, Cuboid, Cylinder,
-  Diamond, Donut, Dot, Download, FileDown, FileInput, FileSpreadsheet, FlipHorizontal2, FoldVertical, Frame, FunctionSquare, Globe, Grid2x2, Grid3x3, Hexagon, Keyboard, Layers, Layers3, Leaf,
+import { Ellipsis, Landmark, NotebookPen, Fence, Rows4, ArrowUpRight, Egg, Tangent, Home, Library, Anchor, ArrowUpToLine, Box, BoxSelect, Boxes, Cable, Camera, ClipboardList, Cog, Circle, CircleDot, Combine, Component, CornerDownRight, CornerUpRight, Crosshair, Cuboid, Cylinder,
+  Diamond, Donut, Dot, Download, FileDown, FileInput, FileSpreadsheet, FlipHorizontal2, FoldVertical, Frame, HeartPulse, FunctionSquare, Globe, Grid2x2, Grid3x3, Hexagon, Keyboard, Layers, Layers3, Leaf,
   Link, Link2, MapPin, Maximize, Merge, Mountain, Move, Move3d, Network, Package, Palette, Play, Plug, Printer, Radio, Repeat, RotateCcw, RotateCw, Scan, Scissors, Slash, Spline, Square, SquareDashed,
   Sun, SunMoon, TableProperties, Triangle, Waves, Waypoints, Weight, Copy } from 'lucide-react';
 import AskDialog from './AskDialog.jsx';
@@ -27,16 +29,17 @@ import { runAction } from './actions.js';
 import { commandTitle, missingInputs } from './commandHints.js';
 import { SKETCH_FOR_FEATURE, finishesSketchFirst, keepOnStart, openAfterMake, openAfterSketch, pendingFor, pendingMake } from './sketchThenFeature.js';
 import { useSettings } from './useSettings.js';
+import { updateSetting } from './settings.js';
 import { iconFor } from './moduleIcons.js';
 import { takeWorkspaceRequest } from './workspaceRequest.js';
-import { applyPins, groupCommands, shownWhileSketching, visibleItems, hasMenu, isPinned, menuItems, panelKey, readPins, resetPanel, savePins, spaced, togglePin } from './ribbonMenu.js';
+import { applyPins, RIBBON_COLUMNS, groupCommands, visibleItems, hasMenu, isPinned, menuItems, panelKey, readPins, resetPanel, savePins, spaced, togglePin } from './ribbonMenu.js';
 import { openingTab } from './assemblyInsert.js';
 import { POSITIONS_GROUP, withPositions } from './positionMenu.js';
 import { rememberInsert, repeatOf } from './repeatLast.js';   // Audit PF-004: Repeat last after Cut is a Cut
 import { LEAD_FOR_FEATURE, bindingsAfterLead } from './routePicks.js';   // tool guide batch D: Make a pipe route first, Add a port first
 
-export const ICONS = { MoveUpRight, ChevronsUp, Images, Filter, List, PenLine, Orbit, Lasso, Egg, Pill, Tangent, ArrowDownToLine, Bike, Bot, Hand, PaintBucket, Expand, Scaling, BookOpen, FilePlus, FileText, Mail, ScrollText, Video, Equal, Pause, FileImage, LayoutGrid, Stamp, Disc, Cone, Pin, GraduationCap, GitBranch, Compass, SquareSplitHorizontal, SquareSplitVertical, Check, Layers2, LocateFixed, MousePointer2, MoveHorizontal, MoveVertical, PencilLine, Radius, SeparatorVertical, SquareMousePointer, DraftingCompass, Undo2, X, Ruler, Plug, Radio, Timer, Dices, TreeDeciduous, ChartLine, ChartScatter, Gauge, Database, Aperture, Clapperboard, Activity, Hammer, Search, Home, Library, Anchor, ArrowUpToLine, Box, BoxSelect, Boxes, Cable, Camera, ClipboardList, Cog, Circle, CircleDot, Combine, Component, CornerDownRight, CornerUpRight, Crosshair, Cuboid, Cylinder,
-  Diamond, Donut, Dot, Download, FileDown, FileInput, FileSpreadsheet, FlipHorizontal2, FoldVertical, Frame, FunctionSquare, Globe, Grid2x2, Grid3x3, Hexagon, Keyboard, Layers, Layers3,
+export const ICONS = { Ellipsis, Landmark, NotebookPen, ScanSearch, MoveUpRight, ChevronsUp, Images, Filter, List, PenLine, Orbit, Lasso, Fence, Rows4, ArrowUpRight, Egg, Pill, Tangent, ArrowDownToLine, Bike, Bot, Hand, PaintBucket, Expand, Scaling, BookOpen, FilePlus, FileText, Mail, ScrollText, Video, Equal, Pause, FileImage, LayoutGrid, Stamp, Disc, Cone, Pin, GraduationCap, GitBranch, Compass, SquareSplitHorizontal, SquareSplitVertical, Check, Layers2, LocateFixed, MousePointer2, MoveHorizontal, MoveVertical, PencilLine, Radius, SeparatorVertical, SquareMousePointer, DraftingCompass, Undo2, X, Ruler, Plug, Radio, Timer, Dices, TreeDeciduous, ChartColumn, ChartLine, ChartScatter, Gauge, Database, Aperture, Clapperboard, Activity, Hammer, Search, Home, Library, Anchor, ArrowUpToLine, Box, BoxSelect, Boxes, Cable, Camera, ClipboardList, Cog, Circle, CircleDot, Combine, Component, CornerDownRight, CornerUpRight, Crosshair, Cuboid, Cylinder,
+  Diamond, Donut, Dot, Download, FileDown, FileInput, FileSpreadsheet, FlipHorizontal2, FoldVertical, Frame, HeartPulse, FunctionSquare, Globe, Grid2x2, Grid3x3, Hexagon, Keyboard, Layers, Layers3,
   Link, Link2, MapPin, Maximize, Merge, Mountain, Move, Move3d, Network, Package, Palette, Play, Printer, Repeat, RotateCcw, RotateCw, Scan, Scissors, Slash, Spline, Square, SquareDashed,
   Sun, SunMoon, TableProperties, Triangle, Waves, Waypoints, Weight, Leaf, Copy,
   Info, MessageSquare, Scale, Sparkles, ArrowDown, ArrowUp, CloudSun, Contrast, Flashlight, Lightbulb, Minus, Moon, Plus, Settings2, SunDim, SunMedium,
@@ -142,7 +145,7 @@ export default function Ribbon({ tools, home, initialTab, selectedModules = [], 
     if (asked?.space) { chooseSpace(asked.space); if (asked.tab) setTab(asked.tab); }
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const groups = useMemo(() => ribbonGroups(tools.catalog), [tools.catalog]);
-  const [tab, setTab] = useState(initialTab || 'sketch'), [group, setGroup] = useState('Solids'), [inserting, setInserting] = useState(null), [collapsed, setCollapsed] = useState(false);
+  const [tab, setTab] = useState(() => initialTab || (!home && window.mtRibbonNext) || 'sketch'), [group, setGroup] = useState('Solids'), [inserting, setInserting] = useState(null), [collapsed, setCollapsed] = useState(false);
   const [saving, setSaving] = useState(false), [used, setUsed] = useState('');
   const foldedBeforeRoom = useRef(null);
   useEffect(() => {   // "More room for the chat" (chat/chatRoom.js) folds the ribbon to its tabs; turned off, it is as it was
@@ -200,6 +203,7 @@ export default function Ribbon({ tools, home, initialTab, selectedModules = [], 
     // counted as gained and came forward over the Sketch tab
     if (fresh && !home && !featureCommandRecent() && !wasSketching.current && allTabs.some(item => item.id === fresh)) setTab(fresh);
   }, [present, allTabs, tools.modulesFor]);
+  useEffect(() => { if (!home) window.mtRibbonNext = null; }, []);
   useEffect(() => { if (inFront) window.dispatchEvent(new CustomEvent('mt-ribbon-tab', { detail: { tab } })); }, [tab, inFront]);   // the accent follows the tab in front, and comes back with it
   useEffect(() => {   // a screen (Agentic) can bring one of its tabs forward when its page changes
     const select = event => { const next = event.detail?.tab; if (next && tabs.some(item => item.id === next)) setTab(next); };
@@ -237,7 +241,7 @@ export default function Ribbon({ tools, home, initialTab, selectedModules = [], 
       const scope = group || root;
       const hit = [...scope.querySelectorAll('button[data-label]')].find(element => same(element.dataset.label, want.label))
         || [...root.querySelectorAll('button[data-label]')].find(element => same(element.dataset.label, want.label))
-        || group?.querySelector('.ribbon-more') || group;
+        || group?.querySelector('.ribbon-fold, .ribbon-more') || group;
       if (!hit) return;
       hit.scrollIntoView?.({ block: 'nearest', inline: 'center' });
       hit.classList.add('ribbon-spotlight');
@@ -405,6 +409,9 @@ export default function Ribbon({ tools, home, initialTab, selectedModules = [], 
   // The panels' sideways scroll (hand build items 13/20): a tab opens scrolled to its start, and a re-render on the same tab (a tool picked,
   // a split button showing its last kind, sketch mode) keeps the scroll it had, so buttons stay where the pointer saw them. The scroll is
   // read while rendering (the DOM still shows the old layout) or at the press, and put back after the commit.
+  // the Agentic page that is open keeps its button marked, however it was opened (AgenticWorkspace.jsx says which)
+  const [pageOpen, setPageOpen] = useState(''), isPage = command => /^agentic:[a-z]+$/.test(command.action || '');
+  useEffect(() => { const mark = event => setPageOpen(event.detail?.page ? `agentic:${event.detail.page}` : ''); window.addEventListener('mt-agentic-page', mark); return () => window.removeEventListener('mt-agentic-page', mark); }, []);
   const panelsRef = useRef(null), scrollKeep = useRef({ tab: null, left: 0, pressed: null });
   if (panelsRef.current) scrollKeep.current.left = scrollKeep.current.pressed ?? panelsRef.current.scrollLeft;
   useLayoutEffect(() => {
@@ -415,6 +422,30 @@ export default function Ribbon({ tools, home, initialTab, selectedModules = [], 
     if (keep.tab !== tabNow) { const ribbon = ribbonRef.current; if (ribbon && ribbon.scrollLeft) ribbon.scrollLeft = 0; }
     keep.tab = tabNow; keep.pressed = null;
   });
+  // The width there is for the groups: what does not fit is folded (ribbonLayout.fitGroups), never cut off at the edge.
+  const [room, setRoom] = useState(0);
+  useLayoutEffect(() => {
+    const element = panelsRef.current;
+    if (!element) return undefined;
+    const measure = () => { if (element.clientWidth) setRoom(element.clientWidth); };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, [collapsed, Boolean(active)]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // A drawing command that can also begin a sketch (Insert DXF, Canvas): the sketch starts first (its plane is asked), then the command runs in it.
+  const startsWith = useRef('');
+  useEffect(() => {
+    const drop = event => { if (['stop-choosing', 'edit'].includes(event.detail?.command)) startsWith.current = ''; };
+    window.addEventListener('mt-sketch-command', drop);
+    return () => window.removeEventListener('mt-sketch-command', drop);
+  }, []);
+  useEffect(() => {
+    if (!sketchMode.active || !startsWith.current) return undefined;
+    const action = startsWith.current; startsWith.current = '';
+    const timer = window.setTimeout(() => runAction(action), 120);   // once the sketch editor listens
+    return () => window.clearTimeout(timer);
+  }, [sketchMode.active]);   // eslint-disable-line react-hooks/exhaustive-deps
   const raw = groups.find(item => item.name === group) || groups[0];
   const needle = filter.trim().toLowerCase();
   const shown = useMemo(() => needle ? groups.flatMap(item => item.classes).filter(row => `${row.name} ${row.summary || ''} ${row.class}`.toLowerCase().includes(needle)) : (raw?.classes || []), [groups, raw, needle]);
@@ -427,6 +458,8 @@ export default function Ribbon({ tools, home, initialTab, selectedModules = [], 
     if (command.action === 'view:save') { setSaving(true); return; }
     if (command.action === 'ribbon:tabs-only') { setCollapsed(true); return; }
     if (command.pluginCommand) { setPluginRun(command); return; }
+    startsWith.current = '';
+    if (command.starts && !sketchMode.active) { startsWith.current = command.action; window.dispatchEvent(new CustomEvent('mt-sketch-command', { detail: { command: 'new' } })); return; }
     runGroup.current = command.group || null;
     if (finishesSketchFirst(command, sketchMode.active)) {   // not over the open sketch: it is finished first, and the command opens after it (HS-09)
       pendingSketch.current = pendingFor(command.entry, command.bindings || {}, 'finish');
@@ -437,9 +470,23 @@ export default function Ribbon({ tools, home, initialTab, selectedModules = [], 
   };
   if (!tabs.length && !groups.length) return null;
   const iconsOnly = settings['layout.toolbarLabels'] === 'icons';
+  const firstProcess = tabs.find(item => optionalTabs.includes(item.id))?.id;   // the process tabs (Sheet to Cables) stand a little apart and quieter; the ones this model uses light up
+  // The groups of the tab in front, with how many buttons each shows in this width (0: folded into one button).
+  const inUse = command => (sketchMode.active ? command.action === `sketch:${sketchMode.tool}` : used === command.label);
+  const endPanel = active?.panels.find(panel => panel.end && usableCommands(panel.commands, sketchMode.active).length) || null;
+  const sideIcons = TIDY_WORKSPACES.includes(space) ? GROUP_ICONS : RIBBON_COLUMNS, cell = iconsOnly ? 40 : 74;
+  const drawn = (active?.panels || []).filter(panel => !panel.end).map(panel => ({ panel, ...withPinned(groupCommands(usableCommands(panel.commands, sketchMode.active), picked), panel.columns || sideIcons) }))
+    .filter(({ panel, items }) => items.length || (!sketchMode.active && hasMenu(panelKey(active.id, panel.label))));
+  const endWidth = endPanel ? usableCommands(endPanel.commands, sketchMode.active).length * 84 - 50 + 20 : 0;   // Undo is an icon alone
+  const icons = fitGroups(drawn.map(({ items, limit }) => ({ count: items.length, limit })), room ? room - 20 - endWidth : 0, { cell });
+  drawn.forEach((row, index) => { row.icons = icons[index]; });
+  const openPanelMenu = (panel, rect) => { const key = panelKey(active.id, panel.label); setMenu(current => current?.key === key ? null : { key, tab: active.id, label: panel.label, x: rect.left, y: rect.bottom + 2 }); };
   const coloured = settings['layout.workspaceColours'] !== false, paint = coloured ? space : undefined;   // the ribbon's accent follows the workspace
   const kindTint = command => settings['layout.ribbonKindColours'] !== false ? commandColour(command) : '';   // the Browser's kind colours (browserColours.js)
-  return <div className="ribbon" data-space={paint} role="toolbar" aria-label="Commands" ref={ribbonRef}>
+  const hiddenRibbon = Boolean(settings['layout.ribbonHidden']);   // Hide the ribbon (2026-12-09): a thin bar brings it back; dialogs it opened (portals) stay
+  return <>{hiddenRibbon && <div className="ribbon-hidden-bar" data-space={paint}>
+    <button type="button" onClick={() => updateSetting('layout.ribbonHidden', false)} title="Show the ribbon (Ctrl+F1)" aria-label="Show the ribbon"><ChevronDown size={11} /> Show the ribbon <kbd>Ctrl+F1</kbd></button></div>}
+  <div className={`ribbon${collapsed ? ' ribbon-collapsed' : ''}`} data-space={paint} role="toolbar" aria-label="Commands" ref={ribbonRef} hidden={hiddenRibbon} style={hiddenRibbon ? { display: 'none' } : undefined}>
     {tools?.activeComponent && <button type="button" className="button" title="Return to the assembly" onClick={() => tools.setActiveComponent('')}>Editing {tools.activeComponent} · Finish component</button>}
     <div className="ribbon-space">
       <button type="button" className="ribbon-space-button" aria-haspopup="menu" aria-expanded={Boolean(spaceMenu)} title="Workspace: which toolbar tabs are shown. The model, history and views stay put."
@@ -448,8 +495,8 @@ export default function Ribbon({ tools, home, initialTab, selectedModules = [], 
         <b>{WORKSPACES.find(item => item.id === space)?.label}</b><small>Workspace <ChevronDown size={11} /></small></button></div>
     <div className="ribbon-main">
     <div className="ribbon-tabs" role="tablist">
-      {tabs.map(item => <button key={item.id} type="button" role="tab" aria-selected={active?.id === item.id} className={active?.id === item.id ? 'active' : ''}
-        title={item.plugin ? `From the plugin ${item.plugin}. Turn it off in Preferences > Plugins.` : undefined} aria-label={item.plugin ? `${item.label} (plugin ${item.plugin})` : undefined} data-plugin={item.plugin ? 'true' : undefined}
+      {tabs.map(item => <button key={item.id} type="button" role="tab" aria-selected={active?.id === item.id} className={[active?.id === item.id && 'active', optionalTabs.includes(item.id) && 'process', item.id === firstProcess && 'first-process', optionalTabs.includes(item.id) && presentTabs.includes(item.id) && 'present'].filter(Boolean).join(' ')}
+        title={item.plugin ? `From the plugin ${item.plugin}. Turn it off in Preferences > Plugins.` : optionalTabs.includes(item.id) ? `${item.label}: ${presentTabs.includes(item.id) ? 'this model uses it' : 'a way of making parts'}. The + after the tabs shows or hides it.` : undefined} aria-label={item.plugin ? `${item.label} (plugin ${item.plugin})` : undefined} data-plugin={item.plugin ? 'true' : undefined}
         onClick={() => { setTab(item.id); setCollapsed(false); }}>{item.label}{item.plugin && <Plug size={10} strokeWidth={2} className="ribbon-tab-plug" aria-label="plugin" />}</button>)}
       <button type="button" className="ribbon-tabs-plus" aria-haspopup="menu" aria-expanded={Boolean(tabsMenu)} title="Toolbar tabs: show or hide tabs, collapse the ribbon to its tabs, reset the toolbar" aria-label="Toolbar tabs"
         onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setTabsMenu(current => current ? null : { x: rect.left, y: rect.bottom + 2 }); }}><PlusIcon size={13} /></button>
@@ -457,20 +504,24 @@ export default function Ribbon({ tools, home, initialTab, selectedModules = [], 
       {space !== 'optimise' && <button type="button" className="ribbon-all" ref={allButton} aria-haspopup="dialog" aria-expanded={drawer === 'open'} onClick={() => drawer === 'open' ? closeAll() : openAll()}
         title="All modules: the whole library, by folder"><Boxes size={15} strokeWidth={1.6} /><span>All modules</span><small className="ribbon-all-count" aria-label={`${total} modules`}>{total}</small><ChevronDown size={12} className="ribbon-all-caret" aria-hidden="true" /></button>}
       <button type="button" className="ribbon-search" onClick={() => window.dispatchEvent(new Event('mt-open-palette'))} title="Search commands (Ctrl+K)" aria-label="Search commands"><Search size={14} /><span>Search commands</span><kbd>Ctrl K</kbd></button>
-      <button type="button" className="ribbon-collapse" aria-expanded={!collapsed} onClick={() => setCollapsed(value => !value)}><ChevronDown size={14} style={{ transform: collapsed ? 'none' : 'rotate(180deg)' }} /></button></div>
+      <button type="button" className="ribbon-collapse" aria-expanded={!collapsed} onClick={() => setCollapsed(value => !value)} title={collapsed ? "Show the ribbon's buttons" : 'Tabs only: fold the buttons away (click a tab to show them)'} aria-label={collapsed ? 'Show the ribbon buttons' : 'Fold the ribbon to its tabs'}><ChevronDown size={14} style={{ transform: collapsed ? 'none' : 'rotate(180deg)' }} /></button></div>
     {!collapsed && active && <div className="ribbon-panels" ref={panelsRef} onPointerDown={event => { scrollKeep.current.pressed = event.target.closest?.('button') ? event.currentTarget.scrollLeft : null; }}
-      onPointerUp={event => { const element = event.currentTarget, keep = scrollKeep.current; if (keep.pressed != null) element.scrollLeft = keep.pressed; setTimeout(() => { keep.pressed = null; }, 0); }}>{active.panels.filter(panel => !(sketchMode.active && panel.commands.every(command => command.idle))).map(panel => { const fit = visibleItems(groupCommands(shownWhileSketching(panel.commands, sketchMode.active), picked), { stacked: panel.stacked, ...(panel.columns ? { columns: panel.columns } : {}), keep: command => (sketchMode.active && command.action === `sketch:${sketchMode.tool}`) || (!sketchMode.active && used === command.label) });
+      onPointerUp={event => { const element = event.currentTarget, keep = scrollKeep.current; if (keep.pressed != null) element.scrollLeft = keep.pressed; setTimeout(() => { keep.pressed = null; }, 0); }}>{drawn.map(({ panel, items, icons }) => { const key = panelKey(active.id, panel.label);
+      if (!icons) { const Icon = ICONS[FOLD_ICONS[panel.label]] || ICONS[items[0]?.main.icon] || Box; return <div className="ribbon-panel" key={panel.label} role="group" aria-label={panel.label}><div className="ribbon-commands">
+        <button type="button" className={`ribbon-command ribbon-fold ${items.some(item => item.members.some(inUse)) ? 'used' : ''}`} aria-haspopup="menu" aria-expanded={menu?.key === key} aria-label={panel.label}
+          title={`${panel.label}: ${items.map(item => item.main.label).join(', ')}`} onClick={event => openPanelMenu(panel, event.currentTarget.getBoundingClientRect())}><Icon size={22} strokeWidth={1.6} /><span>{panel.label}</span><ChevronDown size={10} className="ribbon-fold-caret" /></button></div></div>; }
+      const fit = visibleItems(items, { columns: icons, keep: inUse });
       return <div className="ribbon-panel" key={panel.label} role="group" aria-label={panel.label}>
-      <div className={`ribbon-commands${panel.stacked ? ' stacked' : ''}`}>{fit.shown.map(item => { const command = item.main, Icon = ICONS[command.icon] || Box; const button = <button key={command.label} type="button" disabled={command.planned || (command.sketching && !sketchMode.active) || (command.idle && sketchMode.active)} className={`ribbon-command ${(sketchMode.active && command.action === `sketch:${sketchMode.tool}`) || (!sketchMode.active && used === command.label) ? 'used' : ''}${command.planned ? ' planned' : ''}${command.soon ? ' soon' : ''}${command.entry && missingInputs(command.entry, suggestions).length ? ' needs' : ''}`}
+      <div className="ribbon-commands">{fit.shown.map(item => { const command = item.main, Icon = ICONS[command.icon] || Box; const button = <button key={command.label} type="button" disabled={command.planned || !usable(command, sketchMode.active)} aria-current={pageOpen === command.action ? 'page' : undefined} className={`ribbon-command ${(sketchMode.active && command.action === `sketch:${sketchMode.tool}`) || (!sketchMode.active && !isPage(command) && used === command.label) || pageOpen === command.action ? 'used' : ''}${command.planned ? ' planned' : ''}${command.soon ? ' soon' : ''}${command.entry && missingInputs(command.entry, suggestions).length ? ' needs' : ''}`}
         title={commandTitle(command, suggestions)} aria-label={iconsOnly ? command.label : undefined} data-label={command.label} onClick={() => run(command)}>
-        <Icon size={22} strokeWidth={1.6} style={kindTint(command) ? { color: kindTint(command) } : undefined} /><span>{command.caption || command.label}</span>{command.key && <kbd>{command.key.toUpperCase()}</kbd>}</button>;
+        <Icon size={22} strokeWidth={1.6} style={kindTint(command) ? { color: kindTint(command) } : undefined} /><span>{(item.members.length > 1 && GROUP_CAPTIONS[item.group]) || command.caption || command.label}</span>{command.key && <kbd>{command.key.toUpperCase()}</kbd>}</button>;
         return item.members.length > 1 ? <div className="ribbon-split" key={command.label}>{button}
           <button type="button" className="ribbon-split-caret" aria-haspopup="menu" aria-expanded={splitMenu?.group === item.group} aria-label={`${item.group}: more kinds`} title={`${item.members.map(member => member.label).join(', ')}`}
             onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setSplitMenu(current => current?.group === item.group ? null : { group: item.group, members: item.members, x: rect.left, y: rect.bottom + 2 }); }}><ChevronDown size={10} /></button></div> : button; })}</div>
-      {true
-        ? <button type="button" className="ribbon-panel-label ribbon-more" aria-haspopup="menu" aria-expanded={menu?.key === panelKey(active.id, panel.label)} title={fit.hidden ? `${fit.hidden} more ${panel.label.toLowerCase()} command${fit.hidden === 1 ? '' : 's'}: open the list` : `More ${panel.label.toLowerCase()} commands`}
-          onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); const key = panelKey(active.id, panel.label); setMenu(current => current?.key === key ? null : { key, tab: active.id, label: panel.label, x: rect.left, y: rect.bottom + 2 }); }}>{panel.label}{panel.plugin && <small className="ribbon-panel-plugin"> · from plugin {panel.plugin}</small>}{fit.hidden > 0 && <small className="ribbon-more-count">+{fit.hidden}</small>}<ChevronDown size={10} /></button>
-        : <div className="ribbon-panel-label">{panel.label}</div>}</div>; })}</div>}
+      <button type="button" className="ribbon-panel-label ribbon-more" aria-haspopup="menu" aria-expanded={menu?.key === panelKey(active.id, panel.label)} title={fit.hidden ? `${fit.hidden} more ${panel.label.toLowerCase()} command${fit.hidden === 1 ? '' : 's'}: open the list` : `More ${panel.label.toLowerCase()} commands`}
+          onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); openPanelMenu(panel, rect); }}>{panel.label}{panel.plugin && <small className="ribbon-panel-plugin"> · from plugin {panel.plugin}</small>}{fit.hidden > 0 && <small className="ribbon-more-count">+{fit.hidden}</small>}<ChevronDown size={10} /></button></div>; })}
+      {endPanel && <div className="ribbon-end" role="group" aria-label={endPanel.label}>{usableCommands(endPanel.commands, sketchMode.active).map(command => { const Icon = ICONS[command.icon] || Box; return <button key={command.label} type="button"
+        className={`ribbon-end-button ${command.action === 'sketch:finish' ? 'main' : ''}`} data-label={command.label} aria-label={command.label} title={commandTitle(command, suggestions)} onClick={() => run(command)}><Icon size={15} strokeWidth={1.8} />{command.action !== 'sketch:undo' && <span>{command.caption || command.label}</span>}</button>; })}</div>}</div>}
     </div>
     {tabsMenu && createPortal(<div className="ribbon-more-menu ribbon-tabs-menu" data-space={paint} role="menu" aria-label="Toolbar tabs" style={{ left: Math.min(tabsMenu.x, window.innerWidth - 270), top: tabsMenu.y }}
       onPointerDown={event => event.stopPropagation()}>
@@ -485,6 +536,7 @@ export default function Ribbon({ tools, home, initialTab, selectedModules = [], 
           onChange={() => changeHiddenTabs(on ? [...hiddenTabs, item.id] : hiddenTabs.filter(id => id !== item.id))} /> {item.label}{presentTabs.includes(item.id) ? <small> (in this model)</small> : null}</label>; })}</div>
       <div className="ribbon-more-foot">
         <button type="button" onClick={() => { setTabsMenu(null); setCollapsed(value => !value); }}>{collapsed ? 'Show the ribbon' : 'Ribbon tabs only'}</button>
+        <button type="button" onClick={() => { setTabsMenu(null); updateSetting('layout.ribbonHidden', true); }} title="Hide the whole ribbon; Ctrl+F1 brings it back">Hide the ribbon</button>
         <button type="button" onClick={() => { setTabsMenu(null); changeHiddenTabs([]); changePins({}); }}>Reset toolbar</button></div></div>, document.body)}
     {splitMenu && createPortal(<div className="ribbon-more-menu ribbon-split-menu" data-space={paint} role="menu" aria-label={`${splitMenu.group} kinds`} style={{ left: Math.min(splitMenu.x, window.innerWidth - 270), top: splitMenu.y }}>
       <div className="ribbon-more-list">{splitMenu.members.map(member => { const Icon = ICONS[member.icon] || Box; return <div className="ribbon-more-row" key={member.label}>
@@ -505,17 +557,16 @@ export default function Ribbon({ tools, home, initialTab, selectedModules = [], 
     {menu && (() => {
       const base = [...baseTabs, ...ownPluginTabs].find(item => item.id === menu.tab)?.panels.find(item => item.label === menu.label), shown = allTabs.find(item => item.id === menu.tab)?.panels.find(item => item.label === menu.label);
       const defaults = (base?.commands || []).map(command => command.class).filter(Boolean), fromLibrary = hasMenu(menu.key) ? menuItems(menu.key, tools.catalog) : [];
-      const own = (shown?.commands || base?.commands || []).flatMap(command => [command, ...(command.more || [])]).filter(command => !command.class || !fromLibrary.some(row => row.class === command.class));   // every command of the panel, then the library's others
+      const own = usableCommands((shown?.commands || base?.commands || []).flatMap(command => [command, ...(command.more || [])]), sketchMode.active).filter(command => !command.class || !fromLibrary.some(row => row.class === command.class));   // every command of the panel, then the library's others
       const items = fromLibrary;
       return createPortal(<div className="ribbon-more-menu" data-space={paint} role="menu" aria-label={`More ${menu.label} commands`} style={{ left: Math.min(menu.x, window.innerWidth - 270), top: menu.y }}>
-        <div className="ribbon-more-list">{own.map(command => { const Icon = ICONS[command.icon] || Box; return <div className="ribbon-more-row" key={`own:${command.label}`}>
-          <button type="button" role="menuitem" className="ribbon-more-run" disabled={command.planned} title={commandTitle(command, suggestions)} onClick={() => { setMenu(null); run(command); }}><Icon size={16} strokeWidth={1.6} className="ribbon-more-icon" /><span className="ribbon-more-text"><b>{command.label}</b>{command.tip && <small>{command.tip}</small>}</span>{command.key && <kbd>{command.key.toUpperCase()}</kbd>}</button></div>; })}
+        <div className="ribbon-more-list">{menuSections(own).flatMap(part => [part.name && <div className="ribbon-more-section" role="presentation" key={`section:${part.name}`}>{part.name}</div>, ...part.commands.map(command => { const Icon = ICONS[command.icon] || Box; return <div className="ribbon-more-row" key={`own:${command.label}`}>
+          <button type="button" role="menuitem" className="ribbon-more-run" disabled={command.planned} title={commandTitle(command, suggestions)} onClick={() => { setMenu(null); run(command); }}><Icon size={16} strokeWidth={1.6} className="ribbon-more-icon" /><span className="ribbon-more-text"><b>{command.label}</b>{command.tip && <small>{command.tip}</small>}</span>{command.key && <kbd>{command.key.toUpperCase()}</kbd>}</button></div>; })])}
           {own.length > 0 && items.length > 0 && <hr className="menu-rule" />}{items.length ? items.map(row => { const on = shown ? isPinned(shown, row.class) : false; return <div className="ribbon-more-row" key={row.class}>
           <button type="button" role="menuitem" className="ribbon-more-run" title={row.summary} onClick={() => { setMenu(null); openInsert(row); }}>{(() => { const Icon = ICONS[iconFor(row.class)] || Box; return <Icon size={16} strokeWidth={1.6} className="ribbon-more-icon" style={kindTint(row) ? { color: kindTint(row) } : undefined} />; })()}<span className="ribbon-more-text"><b>{spaced(row.name)}</b>{row.summary && <small>{row.summary}</small>}</span></button>
           <button type="button" className={`ribbon-more-pin ${on ? 'on' : ''}`} aria-pressed={on} aria-label={`${on ? 'Unpin' : 'Pin'} ${row.name} ${on ? 'from' : 'to'} the ribbon`} title={on ? 'Unpin from the ribbon' : 'Pin to the ribbon'}
             onClick={() => changePins(togglePin(pins, menu.key, row.class, defaults, on))}>{on ? <><Pin size={13} className="pin-idle" /><PinOff size={13} className="pin-act" /></> : <Pin size={13} className="pin-act" />}</button></div>; }) : <p className="ribbon-more-empty">No modules for this panel in the library.</p>}</div>
-        <div className="ribbon-more-foot"><span>Pinned commands show on the ribbon. Hover a row to pin or unpin it.</span>
-          {pins[menu.key] && <button type="button" onClick={() => changePins(resetPanel(pins, menu.key))}>Reset this panel</button>}
+        <div className="ribbon-more-foot">{pins[menu.key] && <button type="button" onClick={() => changePins(resetPanel(pins, menu.key))}>Reset this panel</button>}
           <button type="button" onClick={() => { setMenu(null); openAll(); }}>All modules…</button></div></div>, document.body);
     })()}
     {inserting && createPortal(<div style={{ display: inFront ? 'contents' : 'none' }}><ModuleForm key={`${inserting.class}:${insertRun.current}`} mode="insert" kinds={kindsFor(inserting)} onKind={changeKind} module={{ name: '', class: inserting.class, bindings: insertBindings(inserting, suggestions, tools.document, selectedAtInsert.current, carried.current), guessed: guessedOnOpen() }} describe={tools.describe} moduleOfObject={tools.moduleOfObject} suggestWords={tools.pickWords}
@@ -527,6 +578,7 @@ export default function Ribbon({ tools, home, initialTab, selectedModules = [], 
         // a pick on a parent that joints move is written on that parent, toFrame "parent", so the part follows it (Audit AS-020): framePicks
         const result = await tools.run('module.insert', { class: inserting.class, name, bindings, ...options, driveParameter: true, framePicks: tools.path || '', ...(insertAfter.current ? { after: insertAfter.current } : {}) }, preview);
         if (options.activate && result?.name) tools.setActiveComponent(result.name);
+        tellNearClash({ path: tools.path, source: result?.source ?? tools.currentSource?.(), module: result?.name || name, cls: inserting.class });
         followMarker(tools.path || '', insertAfter.current, result?.name || name);
         lastInserted.current = rememberInsert(inserting, runGroup.current);
         // the feature just made is the selected one (as a finished sketch is), so the command that follows takes it and not an older feature still selected:
@@ -539,5 +591,5 @@ export default function Ribbon({ tools, home, initialTab, selectedModules = [], 
       onRun={(command, params) => tools.run(command, params)} onClose={() => { setPluginRun(null); setUsed(''); }} />, document.body)}
     {saving && createPortal(<AskDialog title="Save view" message="Name the current camera. It appears under Named Views in the Browser and in the Views menu." value="" confirmLabel="Save"
       onCancel={() => setSaving(false)} onSubmit={name => { setSaving(false); window.dispatchEvent(new CustomEvent('mt-view-command', { detail: { action: 'view:save', name } })); }} />, document.body)}
-  </div>;
+  </div></>;
 }

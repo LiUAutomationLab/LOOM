@@ -3,12 +3,12 @@
 import { typedPoint } from './sketchTyped.js';
 import { typedValues } from './sketchTypedPreview.js';
 import { previousDirection, readLineAngle } from './sketchRelAngle.js';
-import { arcAngleDimension, addDimension, addEdge, addEllipseDims, addPoint, addRectangle, addRule, edgesOf, evalDimension, pointAt, isConstruction } from './sketchModel.js';
+import { arcAngleDimension, addDimension, addEdge, addEllipseDims, addCentreRectangle, addPoint, addRectangle, addRule, edgesOf, evalDimension, pointAt, isConstruction } from './sketchModel.js';
 import { circleBy } from './sketchTyped.js';
 
 // `ctx`: the editor's state, setters and helpers this reads (SketchEditor.jsx makes it when the handler runs).
 export function runFinishTyped(ctx) {
-  const { typed, tool, variants, draft, dimText, parameters, setProblem, cursorStore, toScreen, afterCommit, setDraft, live, setTyped, finishSpline, allPoints, click, resolveStart, palette, commit } = ctx;
+  const { typed, tool, variants, draft, dimText, parameters, setProblem, cursorStore, toScreen, afterCommit, setDraft, live, setTyped, finishSpline, allPoints, click, resolveStart, holdCorner, palette, commit } = ctx;
   if (!typed) return;
   if (['polygon', 'slot', 'ellipse', 'point', 'arc', 'spline'].includes(tool)) {      // the typed size gives the point the next click would have made, and that click runs as it always does
     const sizes = typedValues(tool, variants, draft, typed.fields, text => evalDimension(dimText(text), parameters));      // the sweep in degrees ("30", "30 deg", "30°"), the rest in metres (SK-012)
@@ -64,7 +64,10 @@ export function runFinishTyped(ctx) {
   const tall = second.trim() === '' ? Math.abs(at[1] - draft.corner[1]) : evalDimension(dimText(second), parameters);
   if (!(tall > 0)) { setProblem('Type the height in the second box, or move the pointer up or down first.'); return; }
   const [cu, cv] = draft.corner, su = at[0] >= cu ? 1 : -1, sv = at[1] >= cv ? 1 : -1, centred = variants.rect === 'centre';
-  let m = centred ? addRectangle(cur, [cu - size1 / 2, cv - tall / 2], [cu + size1 / 2, cv + tall / 2]) : addRectangle(cur, draft.corner, [cu + su * size1, cv + sv * tall], [draft.name, undefined]);
+  // Held as the clicked rectangle is (sketchClick.js): the centre one to its centre, a corner snapped onto an edge to that edge. Typed, a centre
+  // rectangle on the origin was four loose corners, so a later change of its width grew it to one side (hand-built stand, 2026-12-13).
+  const [held, name] = holdCorner(cur, draft.name, draft.corner, draft.onEdges);
+  let m = centred ? addCentreRectangle(held, [cu, cv], [size1 / 2, tall / 2], name) : addRectangle(held, draft.corner, [cu + su * size1, cv + sv * tall], [name, undefined]);
   const sides = m.items.filter(item => item.t === 'line').slice(-4), across = pointAt(m, sides[0].a), along = pointAt(m, sides[0].b), up = pointAt(m, sides[1].a), top = pointAt(m, sides[1].b);
   m = addDimension(m, { kind: 'dx', ...(along.u >= across.u ? { a: sides[0].a, b: sides[0].b } : { a: sides[0].b, b: sides[0].a }) }, text);
   if (second.trim() !== '') m = addDimension(m, { kind: 'dy', ...(top.v >= up.v ? { a: sides[1].a, b: sides[1].b } : { a: sides[1].b, b: sides[1].a }) }, dimText(second));

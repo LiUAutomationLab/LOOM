@@ -1,0 +1,10 @@
+knowledge Geometry.Operations.SideCore {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "A side core that makes a hole in the side of a moulded part";
+  input half "the mould half with the steel in the hole";
+  input part "the moulded part";
+  input at "a click on the outside face, close to the hole";
+  input margin "steel of the side core round the hole";
+  input axis "the way it slides, when the hole is not square to the face";
+  aliases { "side core"; "slider"; "side action"; }
+}

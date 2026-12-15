@@ -3,5 +3,9 @@ knowledge Geometry.Solids.EvolvedSweep {
   input points "the closed outline in one plane, anticlockwise seen from the side the profile rises toward";
   input profile "closed section outline: x is distance out from the outline (negative inward), z is height up";
   aliases { "evolved sweep"; "evolved"; "profile round an outline"; "rim along an outline"; }
+  input outline "the outline drawn as a closed sketch curve, instead of points";
+  input section "the section drawn as a sketch curve, instead of profile";
+  needs "always: points | outline";
+  needs "always: profile | section";
   works "carries the profile round a closed outline in one plane, inside corners sharp and outside corners rounded";
 }

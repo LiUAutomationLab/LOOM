@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 import { PROPERTY_FIELDS, changedProperties } from './documentSettings.js';
 import DialogCard, { joinSummary } from './DialogCard.jsx';
 
@@ -26,10 +27,9 @@ export default function DesignPropertiesDialog({ properties = {}, onApply, onClo
   return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
     <form className="modal design-properties" role="dialog" aria-modal="true" aria-labelledby="design-properties-title" onSubmit={submit}
       onKeyDown={event => { if (event.key === 'Escape' && !busy) onClose(); }}>
-      <div className="modal-heading"><h2 id="design-properties-title">Design Properties</h2>
+      <div className="modal-heading"><h2 id="design-properties-title">Design Properties</h2> <InfoTip about="design properties">Kept in this model's file. Description is the class summary shown in the library.</InfoTip>
         <button type="button" className="icon-button" title="Close" aria-label="Close" disabled={busy} onClick={onClose}><X size={16} /></button></div>
       <div className="modal-body">
-        <p className="module-summary">Kept in this model's file. Description is the class summary shown in the library.</p>
         <DialogCard title="Identity" remember="design-identity" summary={joinSummary(values.project, values.part_number, values.revision)}>
           {cell('project', true)}
           <div className="dlg-pair">{cell('part_number')}{cell('revision')}</div>

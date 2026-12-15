@@ -7,7 +7,11 @@ the nailboard (the tree laid flat on a plane at true lengths) read the record ea
 
 Bundle diameter: one wire is its own diameter, two are side by side, more are packed at a density of 0.7 (a loose bundle of round wires); a covering adds 1 mm.
 Where two segments meet at a node the bundle must bend: the radius is the most demanding member's static radius, and the node is flagged when a segment is too short for
-the tangent of the bend."""
+the tangent of the bend.
+
+Since 2026-12-14 (gap audit 2026-12-13, TR-122 to TR-129): `parts` gives the connectors and clips as parts, and each of their ports is a node that follows the part
+(geometry_harness_parts.py); `path` smooth runs every segment as a curve that leaves its nodes along one line (geometry_harness_paths.py); `coverings` gives a
+covering for each segment; `splices` names the nodes where wires join; `twists` twists wires together, with the length that takes."""
 from __future__ import annotations
 
 import csv
@@ -52,10 +56,13 @@ def model(raw):
     """The harness as data: nodes, segments, wires with their paths, the diameter of every segment, warnings."""
     from mtstudio.kernel.geometry_kernel import _num, _point
     from mtstudio.kernel.geometry_pipes import cable_types, _pack
+    from mtstudio.kernel import geometry_harness_parts as parts_, geometry_harness_paths as paths_
     names = [str(n).strip() for n in raw.get('nodeNames') or []]
     points = [list(_point(p, 'nodes')) for p in raw.get('nodes') or []]
-    if not names or len(names) != len(points):
+    placed = parts_.part_nodes(raw.get('parts') or [], raw.get('partNames') or [])     # the ports of connectors and clips: nodes that follow their part
+    if len(names) != len(points) or not names and not placed:
         raise ValueError(f'Give every node a name: {len(points)} points but {len(names)} names')
+    names, points = names + [row['name'] for row in placed], points + [row['position'] for row in placed]
     if len(set(names)) != len(names):
         raise ValueError('Node names must be different from each other')
     nodes = dict(zip(names, points))
@@ -67,6 +74,8 @@ def model(raw):
         for n in parts:
             if n not in nodes:
                 raise ValueError(f"Segment {text!r} names a node that does not exist: {n!r}. Nodes: {', '.join(names)}")
+        if math.dist(nodes[parts[0]], nodes[parts[1]]) < 1e-9:
+            raise ValueError(f'Segment {text!r} has no length: its two nodes are at the same place')
         segments.append({'index': k, 'a': parts[0], 'b': parts[1], 'name': f'{parts[0]}>{parts[1]}', 'length': math.dist(nodes[parts[0]], nodes[parts[1]])})
     if not segments:
         raise ValueError('A harness needs at least one segment, for example ECU>CLIP1')
@@ -74,7 +83,7 @@ def model(raw):
     for s in segments:
         adjacency[s['a']].append((s['b'], s['index']))
         adjacency[s['b']].append((s['a'], s['index']))
-    connectors = {}
+    connectors = {row['name']: row['connector'] for row in placed if row['connector']}
     for text in raw.get('connectors') or []:   # NODE|housing|pins|part number: a connector sits at a node and has pins 1..pins
         fields = [x.strip() for x in str(text).split('|')]
         if len(fields) < 3 or not fields[0]:
@@ -86,7 +95,8 @@ def model(raw):
             raise ValueError(f'Node {node} has two connectors: a node has one')
         if not (count.isascii() and count.isdigit()) or not 1 <= int(count) <= 500:
             raise ValueError(f'Connector {node}: pins is a count from 1 to 500, not {count!r}')
-        connectors[node] = {'node': node, 'housing': housing or node, 'pins': int(count), 'part': fields[3] if len(fields) > 3 else '', 'used': {}}
+        connectors[node] = {'node': node, 'housing': housing or node, 'pins': int(count), 'part': fields[3] if len(fields) > 3 else '', 'used': {},
+                            'pinNames': [str(number) for number in range(1, int(count) + 1)]}
     pack = _pack('cable_types.json')
     slack = _num(raw.get('slack', 0.0), 'slack', nonnegative=True)
     wires = []
@@ -106,8 +116,10 @@ def model(raw):
                 continue
             if n not in connectors:
                 raise ValueError(f"Wire {label!r} names pin {pin} at {n}, but {n} has no connector: add one with connectors, for example {n}|housing|8")
-            if not (pin.isascii() and pin.isdigit()) or not 1 <= int(pin) <= connectors[n]['pins']:
-                raise ValueError(f"Wire {label!r}: connector {n} has pins 1 to {connectors[n]['pins']}, there is no pin {pin!r}")
+            if pin not in connectors[n]['pinNames']:
+                known = connectors[n]['pinNames']
+                span = f'1 to {len(known)}' if known == [str(number) for number in range(1, len(known) + 1)] else ', '.join(known)
+                raise ValueError(f"Wire {label!r}: connector {n} has pins {span}, there is no pin {pin!r}")
             if pin in connectors[n]['used']:
                 raise ValueError(f"Pin {pin} of connector {n} carries two wires: {connectors[n]['used'][pin]} and {label}")
             connectors[n]['used'][pin] = label
@@ -116,27 +128,28 @@ def model(raw):
         path = _path(adjacency, a, b)
         if path is None:
             raise ValueError(f'Wire {label!r} cannot get from {a} to {b}: the segments do not connect them')
-        length = sum(segments[i]['length'] for i in path) + slack
-        wires.append({'label': label, 'from': a, 'to': b, 'cable': cable, 'color': color or pack[cable].get('color', '#333333'), 'od': pack[cable]['outsideDiameter'] / 1000,
-                      'fromPin': pins[0], 'toPin': pins[1], 'signal': signal or label, 'path': path, 'length': length, 'ratio': pack[cable]['minRadiusStatic'], 'mass': pack[cable].get('massPerMetre', 0.0)})
-    covering = str(raw.get('covering') or 'none').strip().lower() not in ('', 'none')
+        wires.append({'label': label, 'from': a, 'to': b, 'cable': cable, 'color': colour_of(color, label) or pack[cable].get('color', '#333333'), 'colorName': color, 'od': pack[cable]['outsideDiameter'] / 1000,
+                      'fromPin': pins[0], 'toPin': pins[1], 'signal': signal or label, 'path': path, 'ratio': pack[cable]['minRadiusStatic'], 'mass': pack[cable].get('massPerMetre', 0.0)})
+    covering = str(raw.get('covering') or 'none').strip()
+    covering = '' if covering.lower() in ('', 'none') else covering
+    covers = parts_.coverings(raw.get('coverings') or [], segments, covering)
+    least = _num(raw.get('minBendRadius', 0.0), 'minBendRadius', nonnegative=True)
     for s in segments:
         members = [w for w in wires if s['index'] in w['path']]
         s['wires'] = [w['label'] for w in members]
-        s['diameter'] = bundle_diameter([w['od'] for w in members], covering)
-        s['ratio'] = max([w['ratio'] * w['od'] for w in members], default=0.0)   # the most demanding member's static radius
-    warnings = []
-    for n in names:
-        around = [segments[i] for _, i in adjacency[n]]
-        if len(around) == 2:   # a node the bundle passes through bends there
-            a, b = around
-            ends = [nodes[a['b'] if a['a'] == n else a['a']], nodes[b['b'] if b['a'] == n else b['a']]]
-            u, v = _unit(_sub(ends[0], nodes[n])), _unit(_sub(ends[1], nodes[n]))
-            turn = math.pi - math.acos(max(-1.0, min(1.0, sum(x * y for x, y in zip(u, v)))))
-            radius = max(a['ratio'], b['ratio'])
-            tangent = radius * math.tan(turn / 2) if turn > 1e-6 else 0.0
-            if tangent > min(a['length'], b['length']) / 2 + 1e-9:
-                warnings.append(f"node {n}: the bundle turns {math.degrees(turn):.0f} degrees but a segment is shorter than the bend needs ({tangent * 1000:.0f} mm tangent for a {radius * 1000:.0f} mm radius)")
+        s['covering'], added = covers[s['index']]
+        s['diameter'] = bundle_diameter([w['od'] for w in members]) + added
+        s['ratio'] = max([w['ratio'] * w['od'] for w in members] + [least if members else 0.0])   # the most demanding member's static radius, or the one typed
+        s['noRule'] = sorted({w['cable'] for w in members if not w['ratio']}) if not least else []      # wires whose table gives no least bend radius
+    shape = paths_.shape_of_run(raw.get('path'), placed)
+    warnings = paths_.lay(shape, nodes, segments, adjacency, wires, placed, least)
+    factors = parts_.twist_factors(raw.get('twists') or [], wires)
+    for w in wires:
+        tails = parts_.tail(connectors, w['from'], w['fromPin'], nodes) + parts_.tail(connectors, w['to'], w['toPin'], nodes)     # from the node to the pin
+        w['length'] = sum(segments[i]['length'] for i in w['path']) * factors.get(w['label'], 1.0) + tails + slack
+        w['tails'], w['twisted'] = tails, w['label'] in factors
+    splices = parts_.splices(raw.get('splices') or [], nodes, wires, connectors)
+    warnings += parts_.clip_warnings(placed, segments)
     angles = {}
     for entry in raw.get('boardAngles') or []:   # "A>S|-45": the nailboard draws that segment at 45 degrees clockwise from the board's +x
         name, _, degrees = str(entry).partition('|')
@@ -147,8 +160,8 @@ def model(raw):
             angles[name] = float(degrees)
         except ValueError:
             raise ValueError(f"boardAngles: write each as SEGMENT|degrees, for example A>S|-45 (got {entry!r})")
-    return {'name': str(raw.get('name') or 'harness').strip() or 'harness', 'nodes': nodes, 'segments': segments, 'wires': wires, 'warnings': warnings, 'adjacency': adjacency, 'covering': covering, 'boardAngles': angles,
-            'connectors': [{k: v for k, v in c.items() if k != 'used'} | {'wires': dict(sorted(c['used'].items(), key=lambda kv: int(kv[0])))} for c in connectors.values()]}
+    return {'name': str(raw.get('name') or 'harness').strip() or 'harness', 'nodes': nodes, 'segments': segments, 'wires': wires, 'warnings': warnings, 'adjacency': adjacency, 'covering': covering, 'boardAngles': angles, 'splices': splices,
+            'connectors': [{k: v for k, v in c.items() if k != 'used'} | {'wires': dict(sorted(c['used'].items(), key=lambda kv: c['pinNames'].index(kv[0])))} for c in connectors.values()]}
 
 
 def _path(adjacency, a, b):
@@ -166,26 +179,53 @@ def _path(adjacency, a, b):
 
 def harness_segment(raw):
     """Segment `index` of the harness as a solid: a round bundle of the packed diameter between its two nodes, with the harness model as its record."""
-    from mtstudio.kernel.geometry_kernel import native_solid
+    return _segment_solid(model(raw), int(raw.get('index') or 0))
+
+
+def harness_bundles(raw):
+    """Every segment of the harness as a solid, and the ends of the wires that run to a pin of a connector part."""
+    from mtstudio.kernel.geometry_harness_parts import wire_ends
     m = model(raw)
-    index = int(raw.get('index') or 0)
+    return {'bundles': [_segment_solid(m, k) for k in range(len(m['segments']))], 'wireEnds': wire_ends(m)}
+
+
+def segment_mass(m, s):
+    """The mass of the wires in a segment (kg): the segments of a harness and the wire ends at its connectors add up to its harness bill."""
+    total = 0.0
+    for w in m['wires']:
+        if s['index'] in w['path']:
+            total += w['mass'] * (w['length'] - w['tails']) * s['length'] / sum(m['segments'][i]['length'] for i in w['path'])
+    return total
+
+
+def _segment_solid(m, index):
+    from mtstudio.kernel.geometry_kernel import native_solid
     if not 0 <= index < len(m['segments']):
         raise ValueError(f"This harness has {len(m['segments'])} segments: there is no segment {index}")
     s = m['segments'][index]
     start, end = m['nodes'][s['a']], m['nodes'][s['b']]
-    solid = native_solid({'op': 'cylinder', 'start': start, 'end': end, 'radius': s['diameter'] / 2})
+    run = s.get('run')
+    if run:      # a curve: two bends that meet in the middle
+        solid = native_solid({'op': 'bent_tube', 'points': run['points'], 'diameter': s['diameter'], 'wall': 0.0, 'radius': run['radii'][0], 'radii': run['radii']})
+    else:
+        solid = native_solid({'op': 'cylinder', 'start': start, 'end': end, 'radius': s['diameter'] / 2})
     solid['properties'] = {'Run': 'harness', 'Description': f"Harness {m['name']} segment {s['name']}", 'Wires': ', '.join(s['wires']) or '(none)', 'Diameter': f"{s['diameter'] * 1000:.1f} mm",
                            'Cut length': f"{s['length'] * 1000:.1f} mm"}
     from mtstudio.kernel.geometry_kernel import op_assign_material
-    solid = op_assign_material({'solid': solid, 'material': 'Nylon' if m['covering'] else 'Rubber'})   # a sleeve or the wire's own sheath
+    solid = op_assign_material({'solid': solid, 'material': 'Nylon' if s['covering'] else 'Rubber'})   # a sleeve or the wire's own sheath
     solid['color'] = '#4a4f57'
+    mass = segment_mass(m, s)
+    if mass and solid.get('volume'):
+        solid['density'] = mass / solid['volume']      # the bundle weighs what its wires weigh (TR-121)
     degree = {n: len(items) for n, items in m['adjacency'].items()}
-    direction = _unit(_sub(end, start))
-    solid['run'] = {'kind': 'cable', 'line': m['name'], 'points': [start, end], 'start': start, 'end': end, 'startDirection': direction, 'endDirection': [-c for c in direction],
-                    'outsideDiameter': s['diameter'], 'wall': 0.0, 'radii': [], 'minBendRadius': 0.0, 'length': s['length'], 'bends': 0, 'harness': m['name'],
+    direction = run['start'] if run else _unit(_sub(end, start))
+    solid['run'] = {'kind': 'cable', 'line': m['name'], 'points': run['points'] if run else [start, end], 'start': start, 'end': end, 'startDirection': direction,
+                    'endDirection': run['end'] if run else [-c for c in direction], 'turns': s.get('turns') or [], 'noRule': s['noRule'],
+                    'outsideDiameter': s['diameter'], 'wall': 0.0, 'radii': run['radii'] if run else [], 'minBendRadius': s['ratio'] if run else 0.0, 'length': s['length'], 'bends': len(run['radii']) if run else 0, 'harness': m['name'],
                     'interiorEnds': [e for e, n in (('start', s['a']), ('end', s['b'])) if degree[n] > 1], 'warnings': m['warnings'] if index == 0 else [],
-                    'model': {'name': m['name'], 'wires': [{k: w[k] for k in ('label', 'from', 'to', 'cable', 'color', 'length', 'od', 'mass', 'fromPin', 'toPin', 'signal')} | {'segments': [m['segments'][i]['name'] for i in w['path']]} for w in m['wires']],
-                              'segments': [{k: x[k] for k in ('name', 'a', 'b', 'length', 'diameter', 'wires')} for x in m['segments']], 'nodes': m['nodes'], 'covering': m['covering'], 'boardAngles': m['boardAngles'], 'connectors': m['connectors']}}
+                    'model': {'name': m['name'], 'wires': [{k: w[k] for k in ('label', 'from', 'to', 'cable', 'color', 'colorName', 'length', 'od', 'mass', 'fromPin', 'toPin', 'signal', 'twisted')} | {'segments': [m['segments'][i]['name'] for i in w['path']]} for w in m['wires']],
+                              'segments': [{k: x[k] for k in ('name', 'a', 'b', 'length', 'diameter', 'wires', 'covering')} for x in m['segments']], 'nodes': m['nodes'], 'covering': m['covering'], 'boardAngles': m['boardAngles'], 'connectors': m['connectors'],
+                              'splices': m['splices'], 'warnings': m['warnings']}}
     return solid
 
 
@@ -209,6 +249,22 @@ def wire_list(meshes):
         for w in m['wires']:
             writer.writerow([name, w['label'], w['from'], w['fromPin'], w['to'], w['toPin'], w['signal'], w['cable'], w['color'], f"{w['length'] * 1000:.1f}", ' ; '.join(w['segments'])])
     return out.getvalue().encode('utf-8')
+
+
+# The colour codes of IEC 60757, which wires are written with; a two-colour wire (GNYE) is drawn in its first colour.
+COLOUR_CODES = {'BK': '#111111', 'BN': '#7a4a21', 'RD': '#d0021b', 'OG': '#f07d00', 'YE': '#f5d000', 'GN': '#1e9b3c', 'BU': '#1f5fd0', 'VT': '#7a2fb0', 'GY': '#8a8f96', 'WH': '#f4f4f4',
+                'PK': '#f29ac0', 'TQ': '#2bb5b0', 'GD': '#c9a227', 'SR': '#c0c4c8'}
+
+
+def colour_of(text, label=''):
+    """#rrggbb of a wire's colour: a colour code (RD, BU, GNYE) or a #rrggbb; '' for none."""
+    text = str(text or '').strip()
+    if not text or text.startswith('#'):
+        return text
+    code = text.upper().replace('/', '').replace('-', '')
+    if len(code) in (2, 4) and all(code[k:k + 2] in COLOUR_CODES for k in range(0, len(code), 2)):
+        return COLOUR_CODES[code[:2]]
+    raise ValueError(f"Wire {label!r}: no colour {text!r}. Use a colour code ({', '.join(COLOUR_CODES)}) or #rrggbb")
 
 
 KBL_COLOURS = {'bk': (0, 0, 0), 'bl': (0, 0, 255), 'br': (140, 90, 40), 'gn': (0, 160, 0), 'gy': (128, 128, 128), 'or': (255, 140, 0), 'rd': (230, 0, 0), 'vt': (140, 0, 200), 'wh': (255, 255, 255), 'ye': (255, 220, 0)}
@@ -456,9 +512,9 @@ def vec(meshes):
         tag('Identification', c['housing'], 3)
         open_('Slot', f'id_slot_{p}', 3)
         tag('SlotNumber', '1', 4)
-        for pin in range(1, c['pins'] + 1):
+        for pin, shown in enumerate(c.get('pinNames') or range(1, c['pins'] + 1), 1):
             open_('Cavity', f'id_cavity_{p}_{pin}', 4)
-            tag('CavityNumber', str(pin), 5)
+            tag('CavityNumber', str(shown), 5)
             close('Cavity', 4)
         close('Slot', 3)
         close('Specification', 2)
@@ -628,9 +684,45 @@ def harness_bill(meshes):
             writer.writerow([name, 'connector', f"{c['housing']}{' ' + c['part'] if c['part'] else ''} at {c['node']}, {len(c['wires'])} of {c['pins']} pins used", 1, '', ''])
         total = sum(s['length'] for s in m['segments'])
         writer.writerow([name, 'bundle segments', f"{len(m['segments'])} segments, largest {max(s['diameter'] for s in m['segments']) * 1000:.1f} mm", len(m['segments']), f'{total:.3f}', ''])
-        if m['covering']:
-            writer.writerow([name, 'covering', 'sleeve over every segment', len(m['segments']), f'{total:.3f}', ''])
+        covers = {}
+        for s in m['segments']:
+            if s.get('covering'):
+                covers.setdefault(s['covering'], []).append(s['length'])
+        for cover, lengths in sorted(covers.items()):
+            writer.writerow([name, 'covering', f'{cover} over every segment' if len(lengths) == len(m['segments']) else cover, len(lengths), f'{sum(lengths):.3f}', ''])
+        for splice in m.get('splices') or []:
+            writer.writerow([name, 'splice', f"at {splice['node']}, joins {', '.join(splice['wires'])}", 1, '', ''])
     return out.getvalue().encode('utf-8')
+
+
+def board_layout(m):
+    """The harness laid flat: ({node: (x, y)}, [(from, to, segment)]) in metres, y down the board. Each segment has its true length; the branches of a node
+    fan out around the way their parent runs, or lie at the angle asked for in boardAngles."""
+    names = list(m['nodes'])
+    adjacency = {n: [] for n in names}
+    for s in m['segments']:
+        adjacency[s['a']].append((s['b'], s))
+        adjacency[s['b']].append((s['a'], s))
+    position, heading, done, queue = {names[0]: (0.0, 0.0)}, {names[0]: 0.0}, {names[0]}, [names[0]]
+    lines = []
+    while queue:
+        n = queue.pop(0)
+        children = [(o, s) for o, s in adjacency[n] if o not in done]
+        count = len(children)
+        for k, (o, s) in enumerate(children):
+            if o in done:
+                continue
+            spread = 0.0 if count == 1 else math.radians(-55 + 110 * k / (count - 1))
+            angle = heading[n] + spread
+            if s['name'] in m.get('boardAngles', {}):   # drawn where the maker asked: degrees from the board's +x, clockwise on screen
+                angle = math.radians(m['boardAngles'][s['name']])
+            x, y = position[n]
+            position[o] = (x + s['length'] * math.cos(angle), y + s['length'] * math.sin(angle))
+            heading[o] = angle
+            done.add(o)
+            queue.append(o)
+            lines.append((position[n], position[o], s))
+    return position, lines
 
 
 def nailboard_svg(meshes):
@@ -639,28 +731,7 @@ def nailboard_svg(meshes):
     out = ['<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="700" viewBox="0 0 1000 700" font-family="Arial, sans-serif" font-size="11"><rect width="100%" height="100%" fill="#fff"/>']
     y_text = 20
     for name, m in sorted(_models(meshes).items()):
-        names = list(m['nodes'])
-        adjacency = {n: [] for n in names}
-        for s in m['segments']:
-            adjacency[s['a']].append((s['b'], s))
-            adjacency[s['b']].append((s['a'], s))
-        position, heading, done, queue = {names[0]: (0.0, 0.0)}, {names[0]: 0.0}, {names[0]}, [names[0]]
-        lines = []
-        while queue:
-            n = queue.pop(0)
-            children = [(o, s) for o, s in adjacency[n] if o not in done]
-            count = len(children)
-            for k, (o, s) in enumerate(children):
-                spread = 0.0 if count == 1 else math.radians(-55 + 110 * k / (count - 1))
-                angle = heading[n] + spread
-                if s['name'] in m.get('boardAngles', {}):   # drawn where the maker asked: degrees from the board's +x, clockwise on screen
-                    angle = math.radians(m['boardAngles'][s['name']])
-                x, y = position[n]
-                position[o] = (x + s['length'] * math.cos(angle), y + s['length'] * math.sin(angle))
-                heading[o] = angle
-                done.add(o)
-                queue.append(o)
-                lines.append((position[n], position[o], s))
+        position, lines = board_layout(m)
         xs = [p[0] for p in position.values()] + [0.0]
         ys = [p[1] for p in position.values()] + [0.0]
         span = max(max(xs) - min(xs), max(ys) - min(ys), 1e-6)

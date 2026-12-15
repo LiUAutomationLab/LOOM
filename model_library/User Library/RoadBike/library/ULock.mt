@@ -3,16 +3,15 @@ MT ULock {
   // toward the upper boss, +z out of the tube. It goes on the seat-tube bosses in place of a second bottle.
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A mini U-lock in its frame bracket. Bracket: the bottle-cage strap (115 x 14 x 3 mm, two 5.5 mm slots 64 mm apart for the M5 boss screws) with a cradle block and a clamp ring that hold the crossbar across the tube. Lock: a 28 mm steel crossbar 165 mm long and a 13 mm hardened steel shackle, 99 mm between its legs (85 mm inside) and 150 mm inside length, whose legs straddle the seat tube and run up it. Each body has its own material (solids)."; }
+  about { summary "A mini U-lock in its frame bracket. Bracket: the bottle-cage strap (115 x 14 x 3 mm, two 5.5 mm slots 64 mm apart for the M5 boss screws) with a cradle block and a clamp ring that hold the crossbar across the tube. Lock: a 28 mm steel crossbar 165 mm long and a 13 mm hardened steel shackle, 99 mm between its legs (85 mm inside) and 150 mm inside length, whose legs straddle the seat tube and run up it. Each body has its own material (solids)."; }
 
-  methodSignature {
-    values configuration;
-    output List<Solid> solids source algorithm.parts;
+  outputs {
+    output List<Solid> solids source steps.parts;
   }
 
-  configuration { }
+  parameters { }
 
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     let Length barX = -0.017 m;            // the crossbar lies across the tube below the lower boss, its clamp clear of the screw head
     let Length barZ = 0.023 m;             // its axis: strap 3 mm, cradle 6 mm, crossbar radius 14 mm

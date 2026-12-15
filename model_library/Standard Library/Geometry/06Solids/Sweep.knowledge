@@ -17,6 +17,7 @@ knowledge Geometry.Solids.Sweep {
   input mergeTangent "merge the swept faces that meet smoothly on one surface into one (Merge tangent faces)";
   input startTangency "path tangent turns the profile square to the path at its start; none keeps the plane it is drawn in";
   input endTangency "path tangent ends the sweep square to the path; none leaves the end in the section's plane";
+  input contours "points in the sketch regions to sweep; empty takes the whole sketch";
   needs "pathAt: pathSolid";
   aliases { "sweep"; "sweep along path"; "sweep profile"; "swept boss"; }
   works "moves the profile to the path start, square to it, and carries it along the open path";

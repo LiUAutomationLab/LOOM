@@ -10,6 +10,7 @@ from bisect import bisect_left
 from pathlib import Path
 from typing import Any
 
+from mtstudio.language import mt_mate_lines, mt_named_sizes, mt_sketch_names
 from mtstudio.language.kg2_methods import _without_comments
 
 
@@ -18,7 +19,8 @@ TOKEN = re.compile(
     r'(?P<number>(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)|'
     r'(?P<name>[A-Za-z_]\w*)|(?P<symbol>==|!=|<=|>=|[{}\[\]().,:;=+*/%<>-])'
 )
-from mtstudio.language.mt_lexicon import PASSIVE_SECTIONS as _PASSIVE, SECTIONS as _SECTIONS, UNIT_ALIASES, UNITS  # noqa: F401  (re-exported)
+from mtstudio.language.mt_words import PREFIXES, own_names, section_id
+from mtstudio.language.mt_lexicon import ANGLE_UNITS, LENGTH_UNITS, OLD_SECTIONS, PASSIVE_SECTIONS as _PASSIVE, SECTIONS as _SECTIONS, UNIT_ALIASES, UNITS  # noqa: F401  (re-exported)
 
 
 class DescriptorError(ValueError):
@@ -66,9 +68,13 @@ class Parser:
             if match.lastgroup != "space":
                 self.tokens.append((match.lastgroup, match.group(), offset))
             offset = match.end()
+        own = own_names(self.source)      # a module called `steps` in a file from before the rename
         for index, token in enumerate(self.tokens[:-1]):
-            if token[0] == "name" and token[1] == "geometry" and self.tokens[index + 1][1] == ".":
-                self.tokens[index] = ("name", "geometryObjects", token[2])
+            if token[0] == "name" and self.tokens[index + 1][1] == ".":
+                if token[1] == "geometry":
+                    self.tokens[index] = ("name", "geometryObjects", token[2])
+                elif token[1] in PREFIXES and token[1] not in own and not (index and self.tokens[index - 1][1] == "."):
+                    self.tokens[index] = ("name", PREFIXES[token[1]], token[2])      # `steps.base.solid` has the id algorithm.base.solid (mt_words)
         self.index = 0
         self.depth = 0
 
@@ -80,15 +86,29 @@ class Parser:
             if isinstance(node, dict) and node.get("kind") == "unary":
                 sign, node = (-1 if node.get("operator") == "-" else 1), node.get("operand")
             return (sign * node["value"], node.get("unit", "")) if isinstance(node, dict) and node.get("kind") == "number" else None
+        if item.get('tolerance'):
+            from mtstudio.kernel.tolerances import read as read_tolerance
+            at = self.tokens[self.index - 1][2]
+            if item['type'] not in ('Length', 'Angle'): self.fail(f"Parameter {item['id']}: only a Length or an Angle has a tolerance, not a {item['type']}", at)
+            size, table = number(item['default']) if item.get('default') else None, LENGTH_UNITS if item['type'] == 'Length' else ANGLE_UNITS
+            try: read_tolerance(item['tolerance'], size[0] * table[size[1]] if size and size[1] in table else None, item['type'] == 'Angle')
+            except ValueError as exc: self.fail(f"Parameter {item['id']}: {exc}", at)
         domain = item.get("domain")
         if not domain or domain.get("kind") != "list" or len(domain.get("items", [])) != 2: return
         low, high, default = number(domain["items"][0]), number(domain["items"][1]), number(item["default"]) if item.get("default") else None
         if not low or not high: return
         name, shown = item["id"], lambda value: f"{value[0]:g}" + (f" {value[1]}" if value[1] else "")
-        if low[1] != high[1]: self.fail(f"Parameter {name}: the domain bounds use different units ({shown(low)} and {shown(high)})", self.tokens[self.index - 1][2])
-        if low[0] > high[0]: self.fail(f"Parameter {name}: the domain minimum {shown(low)} is greater than the maximum {shown(high)}", self.tokens[self.index - 1][2])
-        if default and default[1] == low[1] and not low[0] <= default[0] <= high[0]:
-            self.fail(f"Parameter {name}: the default {shown(default)} is outside its domain [{shown(low)}, {shown(high)}]", self.tokens[self.index - 1][2])
+        at = self.tokens[self.index - 1][2]
+        table = next((units for units in (LENGTH_UNITS, ANGLE_UNITS) if low[1] in units and high[1] in units), None)
+        if low[1] != high[1] and table is None:      # [1 mm, 1 m] is a range (MT review Q11); a length against an angle or a plain number is not
+            self.fail(f"Parameter {name}: the domain bounds use different units ({shown(low)} and {shown(high)})", at)
+        table = table or {low[1]: 1.0}
+        size = lambda value: value[0] * table[value[1]]
+        if size(low) > size(high): self.fail(f"Parameter {name}: the domain minimum {shown(low)} is greater than the maximum {shown(high)}", at)
+        if default and default[1] in table:
+            near = 1e-9 * max(abs(size(low)), abs(size(high)))      # 1000 mm is 1 m, whatever the last digit says
+            if not size(low) - near <= size(default) <= size(high) + near:
+                self.fail(f"Parameter {name}: the default {shown(default)} is outside its domain [{shown(low)}, {shown(high)}]", at)
 
     def is_unit(self, word: str) -> bool:
         """Whether `word` after a number is its unit. Models know lengths and angles; the document parser widens this."""
@@ -111,12 +131,34 @@ class Parser:
         column = offset - self.source.rfind("\n", 0, offset)
         raise DescriptorError(f"Line {line}: {message} (column {column})")
 
+    def stopped_early(self, wanted: str = ''):
+        """The text ends in the middle of something: say where it ends and what is still open (it was "list index out of range", 2026-12-13)."""
+        opened, closes = [], {'}': '{', ')': '(', ']': '['}
+        for at, (_, word, offset) in enumerate(self.tokens):
+            if word in closes.values():
+                before = [token for token in self.tokens[max(0, at - 1):at] if token[0] == 'name']
+                opened.append((word, offset, before[0][1] if before else ''))
+            elif word in closes and opened and opened[-1][0] == closes[word]:
+                opened.pop()
+        last = self.tokens[-1] if self.tokens else ('', '', 0)
+        still = ''
+        if opened:
+            word, offset, name = opened[-1]
+            still = f". The {word} of line {self.line_at(offset)}{f' ({name})' if name else ''} is not closed"
+        self.fail(f"The MT text stops here, unfinished{f' ({wanted})' if wanted else ''}{still}", last[2])
+
     def peek(self) -> str:
         return self.tokens[self.index][1] if self.index < len(self.tokens) else ""
 
+    def next_offset(self) -> int:
+        """Where the next token starts. A file cut off here is an error with a line, not an IndexError: read `tokens[index]` nowhere else unchecked."""
+        if self.index >= len(self.tokens):
+            self.stopped_early('expected one more word')
+        return self.tokens[self.index][2]
+
     def take(self, expected: str | None = None) -> tuple[str, str, int]:
         if self.index >= len(self.tokens):
-            self.fail(f"Expected {expected or 'a token'}, reached end of MT source")
+            self.stopped_early(f"expected {repr(expected) if expected else 'one more word'}")
         token = self.tokens[self.index]
         if expected is not None and token[1] != expected:
             before = self.tokens[self.index - 1] if self.index else None
@@ -135,17 +177,69 @@ class Parser:
 
     def type_name(self):
         name = self.name()
+        if name == 'Text': name = 'String'      # Text is another name for String: one type from here on (MT review C4)
         if self.peek() == '<':
             self.take('<'); args = [self.type_name()]
             while self.peek() == ',': self.take(','); args.append(self.type_name())
             self.take('>'); name += '<' + ','.join(args) + '>'
         return name
 
+    def string_value(self, token) -> str:
+        """The text of a string token."""
+        try:
+            return json.loads(token[1], strict=False)
+        except ValueError:
+            wrong = next((found[0] for found in re.finditer(r'\\(?:u[0-9A-Fa-f]{4}|.)', token[1], re.S) if not re.fullmatch(r'\\(?:["\\/bfnrt]|u[0-9A-Fa-f]{4})', found[0])), '')
+            self.fail((f"{wrong} is not an escape MT knows in a text" if wrong else 'This text cannot be read') + '; write \\\\ for a backslash', token[2])
+
+    def known_type(self, name: str, offset: int) -> None:
+        """A misspelled type (`Lenght`) is said where it is written. A name that is only unknown (a type parameter, a type an interface declares) is
+        left to the checks that know them."""
+        import difflib
+        for word in re.findall(r'\w+', name):
+            if word in _type_names() or word in getattr(self, 'type_parameters', ()): continue
+            near = difflib.get_close_matches(word, sorted(_type_names()), 1, 0.8)
+            if near: self.fail(f"Unknown type '{word}'. Did you mean {near[0]}?", offset)
+
+    def descriptor_words(self) -> dict:
+        """The descriptor section's `key value;` lines. A misspelled key, role or usage was accepted in silence and the role was lost
+        (MT review B1, B2, 2026-12-13). Any other word is kept: the Studio writes its settings here (precision, layout, views ...: studio_document.py),
+        and so may you."""
+        import difflib
+        first = self.index
+        values = self.properties()
+        tokens = self.tokens[first:self.index]
+        spots = {token[1]: (token[2], tokens[at + 1]) for at, token in enumerate(tokens[:-1]) if at and tokens[at - 1][1] in {'{', ';'}}
+        for key in values:
+            offset, value = spots.get(key, (None, None))
+            if key not in ('version', *DESCRIPTOR_CHOICES):
+                near = difflib.get_close_matches(key, ['version', *DESCRIPTOR_CHOICES], 1, 0.75)
+                said = value[1].strip('"') if value else ''
+                if near and (near[0] == 'version' or said in DESCRIPTOR_CHOICES[near[0]]): self.fail(f"Unknown descriptor word '{key}'. Did you mean '{near[0]}'?", offset)
+            elif key in DESCRIPTOR_CHOICES and value:
+                choices, word = DESCRIPTOR_CHOICES[key], value[1].strip('"')
+                near = difflib.get_close_matches(word, choices, 1) or [choice for choice in choices if choice.lower() == word.lower()]
+                if word not in choices:
+                    self.fail(f"Unknown {key} '{word}'" + (f". Did you mean '{near[0]}'?" if near else '') + f" One of: {', '.join(choices)}", offset)
+                if value[0] == 'string': self.fail(f'Write {key} {word}; without quotes', offset)
+        return values
+
+    def natural_words(self, tokens) -> None:
+        """`sumary "..."` lost the summary in silence (MT review B3)."""
+        import difflib
+        for at, token in enumerate(tokens[:-1]):
+            if token[0] != 'name' or tokens[at + 1][0] != 'string' and tokens[at + 1][1] != '{' or at and tokens[at - 1][1] not in {';', '}', '{'} and tokens[at - 1][0] != 'string': continue
+            near = token[1] not in NATURAL_WORDS and difflib.get_close_matches(token[1], NATURAL_WORDS, 1, 0.75)
+            if near: self.fail(f"Unknown word '{token[1]}' in about. Did you mean '{near[0]}'?", token[2])
+            if token[1] in NATURAL_WORDS and tokens[at + 1][0] == 'string' and (at + 2 >= len(tokens) or tokens[at + 2][1] != ';'):
+                self.fail(f'{token[1]} in about must end with ";" ({token[1]} "...";)', token[2])
+
     def imports(self):
         """`use Geometry.Hardware.*;` / `use Geometry.Hardware.HoleWizard;` lines before `MT`: a short class name in a module statement means the imported one."""
         self.uses = {'exact': {}, 'wildcard': []}
         while self.peek() == 'use':
             self.take('use')
+            begin = self.next_offset()
             path = self.name()
             while self.peek() == '.':
                 self.take('.')
@@ -155,10 +249,26 @@ class Parser:
                     break
                 path += '.' + self.name()
             self.take(';')
+            self.check_use(path, begin)
             if path.endswith('.*'):
                 self.uses['wildcard'].append(path[:-2])
             else:
                 self.uses['exact'][path.rsplit('.', 1)[-1]] = path
+
+    def check_use(self, path, offset):
+        """A `use` line that brings in nothing was accepted, and the short names then failed one by one (MT review B4)."""
+        folders = _standard_folders()
+        if path.endswith('.*'):
+            folder = path[:-2]
+            if folder in folders and any(name.rsplit('.', 1)[0] == folder for name in _standard_classes()): return
+            inside = sorted(name for name in folders if name.startswith(folder + '.'))[:3]
+            if inside: self.fail(f"use {path}; brings in no class: name the folder the classes are in, such as use {inside[0]}.*;", offset)
+            import difflib
+            near = difflib.get_close_matches(folder, sorted(folders), 1, 0.8)
+            self.fail(f"use {path}; there is no Standard Library folder {folder}" + (f". Did you mean use {near[0]}.*;?" if near else
+                      "; a class of your own is brought in by its full name: use Project.ClassName;"), offset)
+        if path in folders and path not in _standard_classes():
+            self.fail(f"{path} is a folder, not a class: write use {path}.*; for its classes, or name one class", offset)
 
     def qualify_class(self, name):
         uses = getattr(self, 'uses', None)
@@ -196,7 +306,7 @@ class Parser:
                     unit = UNIT_ALIASES.get(unit, unit)
                     if unit: result["unit"] = unit
             elif token[0] == "string":
-                result = {"kind": "string", "value": json.loads(value)}
+                result = {"kind": "string", "value": self.string_value(token)}
             elif value in {'true', 'false'}:
                 result = {'kind':'boolean', 'value':value == 'true'}
             elif value == 'if':
@@ -225,7 +335,7 @@ class Parser:
                 items = []
                 comprehension = None
                 while self.peek() != "]":
-                    items.append(self.expression())
+                    items.append(mt_named_sizes.read_entry(self, items) or self.expression())      # width = 80 mm: a named size
                     if self.peek() == 'for':
                         if len(items) != 1: self.fail('A comprehension has exactly one body expression')
                         self.take('for')
@@ -304,18 +414,22 @@ class Parser:
         """Shared grammar for ordinary module calls, expressions and ordered maps."""
         if kind is not None:
             self.index -= 1
-        start = self.tokens[self.index][2]
+        start = self.next_offset()
         line = self.line_at(start)
         def expression_with_span(row, key):
-            begin = self.tokens[self.index][2]
+            begin = self.next_offset()
             row[key] = self.expression()
             token = self.tokens[self.index-1]
             row[key+'_span'] = [begin, token[2]+len(token[1])]
         kind = self.name()
+        if kind in mt_mate_lines.WORDS and mt_mate_lines.starts(self, kind):      # hinge door.pin in frame.barrel;
+            return mt_mate_lines.read(self, kind, start, line)
         if kind == 'components':
             self.fail(REMOVED_SECTIONS['components'])
         elif kind == 'let':
+            type_at = self.next_offset()
             type_name = self.type_name()
+            self.known_type(type_name, type_at)
             name = self.name()
             self.take('=')
             row = {'kind': 'let', 'type': type_name, 'id': name}
@@ -323,7 +437,7 @@ class Parser:
             self.take(';')
         elif kind in {'module', 'map'}:
             direct = getattr(self,'in_algorithm',False)
-            if direct and kind=='map':self.fail('Use a declared MT module or an explicit for each loop in algorithm')
+            if direct and kind=='map':self.fail('Use a declared MT module or an explicit for each loop in steps')
             class_name = self.class_name()
             name = self.name()
             row = {'kind': kind, 'class': class_name, 'id': name}
@@ -345,6 +459,11 @@ class Parser:
         elif kind == 'check':
             row = {'kind': 'check'}
             expression_with_span(row, 'expression')
+            row['text'] = ' '.join(self.source[slice(*row['expression_span'])].split())      # what a failed check says (MT review E5)
+            if self.peek()==',':      # check inputs.w > 5 mm, "the plate is too narrow for the hole"; (MT review Q10)
+                self.take(',');token=self.take()
+                if token[0]!='string':self.fail('A check may end with a message in quotes: check inputs.w > 5 mm, "what is wrong";',token[2])
+                row['message']=self.string_value(token)
             self.take(';')
         elif kind == 'for':
             self.loop_depth=getattr(self,'loop_depth',0)+1
@@ -357,7 +476,7 @@ class Parser:
             identifier='each_'+variable+('_'+str(counts[variable]) if counts[variable]>1 else '')
             body=[]
             while self.peek()!='}':self.append_body_statement(body)
-            row['body_span']=[body_start,self.tokens[self.index][2]]
+            row['body_span']=[body_start,self.next_offset()]
             self.take('}')
             if self.peek()==';':self.take(';')
             row.update(id=identifier,body=body)
@@ -371,14 +490,20 @@ class Parser:
             then_start=self.tokens[self.index-1][2]+1
             row['then']=[]
             while self.peek()!='}':self.append_body_statement(row['then'])
-            row['then_span']=[then_start,self.tokens[self.index][2]]
+            row['then_span']=[then_start,self.next_offset()]
             self.take('}');row['else']=[]
             if self.peek()=='else':
-                self.take('else');self.take('{')
-                else_start=self.tokens[self.index-1][2]+1
-                while self.peek()!='}':self.append_body_statement(row['else'])
-                row['else_span']=[else_start,self.tokens[self.index][2]]
-                self.take('}')
+                self.take('else')
+                if self.peek()=='if':      # else if ... is an if inside the else, without its braces (MT review Q10)
+                    else_start=self.next_offset()
+                    self.append_body_statement(row['else'])
+                    row['else_span']=[else_start,self.tokens[self.index-1][2]+1]
+                else:
+                    self.take('{')
+                    else_start=self.tokens[self.index-1][2]+1
+                    while self.peek()!='}':self.append_body_statement(row['else'])
+                    row['else_span']=[else_start,self.next_offset()]
+                    self.take('}')
             if self.peek()==';':self.take(';')
             self.loop_depth-=1
         elif kind == 'append':
@@ -393,7 +518,7 @@ class Parser:
             # `solid = cut.solid;`: a bare name is not a statement. Say what to write instead (cell C, docs/harness/27: qwen
             # built this four times over with only the generic message)
             self.fail(f"'{kind} = ...' is not an MT statement: to make a module's result an output of the part, declare it in "
-                      f"methodSignature (output Solid {kind} source algorithm.<module>.solid;); for a local value write let <Type> {kind} = ...;")
+                      f"outputs (output Solid {kind} source steps.<module>.solid;); for a local value write let <Type> {kind} = ...;")
         else:
             self.fail('MT bodies support module, let, for each, append, map and check declarations')
         token=self.tokens[self.index-1]
@@ -405,10 +530,10 @@ class Parser:
         self.take('(')
         rows = []
         while self.peek() != ')':
-            start = self.tokens[self.index][2]
+            start = self.next_offset()
             port = self.name()
             self.take(':')
-            begin = self.tokens[self.index][2]
+            begin = self.next_offset()
             value = self.expression()
             token = self.tokens[self.index - 1]
             finish = end = token[2] + len(token[1])
@@ -428,7 +553,7 @@ class Parser:
         while self.peek() != '}':
             port = self.name()
             if port in values: self.fail('Duplicate argument ' + port)
-            self.take('='); start=self.tokens[self.index][2]; values[port]=self.expression()
+            self.take('='); start=self.next_offset(); values[port]=self.expression()
             token=self.tokens[self.index-1];spans[port]=[start,token[2]+len(token[1])];self.take(';')
         self.last_argument_spans=spans
         return values
@@ -505,10 +630,14 @@ class Parser:
 
     def configuration_parameter(self) -> dict:
         self.take("parameter")
+        type_at = self.next_offset()
         item = {"type": self.type_name(), "id": self.name()}
+        if not self.wide_units: self.known_type(item['type'], type_at)
         if self.peek() == "domain":
             self.take("domain")
             item["domain"] = self.expression()
+        tolerance = self.tolerance()
+        if tolerance: item['tolerance'] = tolerance
         if self.peek() in {'required','optional'}:
             mode=self.take()[1]; item.update(required=mode=='required', optional=mode=='optional', default=None)
             if mode=='required' and self.peek()=='unless':   # `required unless solids`: either this input or the other one must be bound
@@ -518,6 +647,14 @@ class Parser:
         self.take(";")
         self.check_parameter(item)
         return item
+
+    def tolerance(self) -> str:
+        """`tolerance "H7"` between the domain and the default of a parameter (kernel/tolerances.py reads the text); '' when there is none."""
+        if self.peek() != 'tolerance': return ''
+        self.take('tolerance')
+        node = self.expression()
+        if node.get('kind') != 'string': self.fail('A tolerance is written in quotes, such as tolerance "H7" or tolerance "+/-0.1"')
+        return node['value'].strip()
 
     def declaration_contract(self) -> None:
         """The engineering block of a Declaration or Interface: `module Class name;` and
@@ -608,20 +745,22 @@ class Parser:
             self.take('<'); result['type_parameters'].append(self.name())
             while self.peek() == ',': self.take(','); result['type_parameters'].append(self.name())
             self.take('>')
+            self.type_parameters = result['type_parameters']
             if len(set(result['type_parameters'])) != len(result['type_parameters']): self.fail('Duplicate type parameter')
         if self.peek() == 'extends':   # `MT Name extends Package.Base {`: for Declarations and Interfaces (mt_declarations checks it)
-            self.take('extends'); result['extends'] = self.class_name()
+            extends_line = self.line_at(self.take('extends')[2]); result['extends'] = self.class_name()
         self.take("{")
         sections = set()
         while self.peek() != "}":
-            section = self.name()
+            written = self.name()
+            section = section_id(written)
             if section in sections:
-                self.fail(f"Duplicate section '{section}'")
+                self.fail(f"Duplicate section '{written}'")
             if section in REMOVED_SECTIONS:
                 self.fail(REMOVED_SECTIONS[section], self.tokens[self.index - 1][2])
             sections.add(section)
             if section == "descriptor":
-                result["metadata"] = {key: literal(value) for key, value in self.properties().items()}
+                result["metadata"] = {key: literal(value) for key, value in self.descriptor_words().items()}
             elif section == "configuration":
                 declaration = result['metadata'].get('role') == 'Declaration'
                 parameters = self.configuration_parameters(declaration=declaration)
@@ -644,6 +783,10 @@ class Parser:
                         self.fail("Descriptor engineering supports product, component, function and relationship declarations")
                 self.take("}")
             elif section == 'algorithm':
+                taken = own_names(self.source) if written == 'steps' else ()
+                if taken:
+                    name = sorted(taken)[0]
+                    self.fail(f"A step cannot be called {name}: it is a word of the language ({name}.x). Give it another name, like {name}1", self.source.find(name, self.next_offset()))
                 opened=self.take('{');self.in_algorithm=True;rows=[]
                 if self.peek()=='operation' and self.index+1<len(self.tokens) and self.tokens[self.index+1][0]=='name':
                     self.take('operation');result['operations']=[self.name()];self.take(';')
@@ -654,7 +797,7 @@ class Parser:
                     result['algorithm_operation']=True
                 else:
                     while self.peek()!='}':self.append_body_statement(rows)
-                result['algorithm_span']=[opened[2]+1,self.tokens[self.index][2]]
+                result['algorithm_span']=[opened[2]+1,self.next_offset()]
                 self.take('}');self.in_algorithm=False
                 result['body'].extend({**row,'scope':'algorithm'} for row in rows)
             elif section == 'declarations':
@@ -798,22 +941,23 @@ class Parser:
                     self.take(";")
                 self.take("}")
             else:
-                if section not in PASSIVE_SECTIONS:   # a misspelled section used to be skipped as if it were not there
+                if written not in PASSIVE_SECTIONS and written not in OLD_SECTIONS:   # a misspelled section used to be skipped as if it were not there
                     import difflib
-                    near = difflib.get_close_matches(section, sorted(SECTIONS), 1)
+                    near = difflib.get_close_matches(section, sorted(SECTIONS), 1) or [OLD_SECTIONS[old] for old in difflib.get_close_matches(section, OLD_SECTIONS, 1)]
                     self.fail(f"Unknown section '{section}'" + (f". Did you mean '{near[0]}'?" if near else '') + f" Sections: {', '.join(sorted(SECTIONS))}", self.tokens[self.index - 1][2])
                 while self.peek() != "{": self.take()
                 skipped = self.skip_block()
                 if section == "naturalLanguage":
+                    self.natural_words(skipped)
                     for index, token in enumerate(skipped[:-1]):
                         if token[1] == "summary" and skipped[index + 1][0] == "string":
-                            result["summary"] = json.loads(skipped[index + 1][1])
+                            result["summary"] = self.string_value(skipped[index + 1])
         self.take("}")
         if 'algorithm' in sections:
             if 'geometry' in sections:
-                raise DescriptorError('Use one algorithm body or the older geometry block, not both')
+                raise DescriptorError('Use one steps block or the older geometry block, not both')
             if result['metadata'].get('execution') not in {None,'Ordered','Unified'}:
-                raise DescriptorError('An algorithm uses unified binding/procedure rules, not execution Dataflow')
+                raise DescriptorError('A steps block uses unified binding/procedure rules, not execution Dataflow')
             if result.get('algorithm_operation'):
                 if result['body']:raise DescriptorError('A backend operation cannot also declare an MT component/script body')
                 if result.get('implicit_arguments'):
@@ -822,12 +966,17 @@ class Parser:
                     result['arguments']={row['id']:{'kind':'ref','path':['inputs',row['id']]} for row in result['parameters']}
             else:
                 from mtstudio.language.mt_algorithm import finish_algorithm
+                mt_mate_lines.settle(result, self.source, self.fail)
+                mt_sketch_names.settle(result)
+                mt_named_sizes.settle(result, self.fail)
                 finish_algorithm(result)
         names = [(row.get('scope', 'geometry'), row['id']) for row in result['body'] if 'id' in row]
         if len(names) != len(set(names)):
             raise DescriptorError('Duplicate geometry body symbol ' + _first_repeat([name for _, name in names]))
         if self.peek():
             self.fail("Unexpected content after MT declaration")
+        if result.get('extends') and result['metadata'].get('role') not in {'Declaration', 'Interface'}:      # as mt_declarations says over the library (MT review B7)
+            raise DescriptorError(f"Line {extends_line}: extends is for Declarations and Interfaces for now; a class that is built cannot extend {result['extends']}")
         if 'methodSignature' in sections:
             from mtstudio.language.kg2_methods import _method_signature
             result['method_signature'] = _method_signature(self.source)
@@ -862,16 +1011,28 @@ class Parser:
         return result
 
 
+# The words of a descriptor section the library and the Studio use, and the closed choices among their values.
+DESCRIPTOR_CHOICES = {'role': ['Part', 'Assembly', 'Document', 'Declaration', 'Interface', 'ParameterInput'], 'usage': ['Template', 'Instance']}
+NATURAL_WORDS = ['summary', 'useWhen', 'aliases', 'concepts']
+
+
+@functools.lru_cache(maxsize=1)
+def _type_names() -> frozenset:
+    from mtstudio.language.mt_compute import SCHEMAS
+    from mtstudio.language.mt_port_types import ELEMENTS, TYPE_OF
+    return frozenset(ELEMENTS) | set(SCHEMAS) | set(TYPE_OF.values()) | {'List', 'Method', 'Tuple', 'Record', 'Type', 'Bindings', 'SplineType', 'ProjectionDirection'}
+
+
 # Sections this parser reads itself, and the ones that carry text for people and tools (their content is not parsed here).
-PASSIVE_SECTIONS = set(_PASSIVE)
+PASSIVE_SECTIONS = set(_PASSIVE)      # as written now; an older word is known by OLD_SECTIONS
 SECTIONS = set(_SECTIONS) | {'geometry'}   # geometry: the older object form, still written by the recipe rewrites
 # Sections MT no longer reads (no library file uses them): the message says what to write instead.
 REMOVED_SECTIONS = {
-    'collections': "The collections section is no longer read: write its statements in algorithm { ... } (map becomes a for each loop)",
-    'components': "components { ... } is no longer read: declare each module in algorithm { module Class name; }",
-    'expressions': "The expressions section is no longer read: write its let, check and binding statements in algorithm { ... }",
-    'primitive': "The primitive section is no longer read: write algorithm { operation name; arguments { ... } }",
-    'compute': "compute { ... } is no longer read: write its statements in algorithm { ... }",
+    'collections': "The collections section is no longer read: write its statements in steps { ... } (map becomes a for each loop)",
+    'components': "components { ... } is no longer read: declare each module in steps { module Class name; }",
+    'expressions': "The expressions section is no longer read: write its let, check and binding statements in steps { ... }",
+    'primitive': "The primitive section is no longer read: write steps { operation name; arguments { ... } }",
+    'compute': "compute { ... } is no longer read: write its statements in steps { ... }",
 }
 _SPLIT_GEOMETRY = re.compile(r'\bgeometry(?:Objects|Methods)\s*\{')
 
@@ -894,6 +1055,11 @@ def _standard_classes() -> frozenset:
     """Qualified names of the Standard Library, for `use Namespace.*;`. (A class of your own is brought in with an exact `use`.)"""
     root = Path(__file__).resolve().parents[2] / 'model_library'
     return frozenset(qualified_name(root, path) for path in (root / 'Standard Library').rglob('*.mt'))
+
+
+@functools.lru_cache(maxsize=1)
+def _standard_folders() -> frozenset:
+    return frozenset('.'.join(parts[:end]) for parts in (name.split('.') for name in _standard_classes()) for end in range(1, len(parts)))
 
 
 def _first_repeat(names) -> str:
@@ -940,9 +1106,20 @@ def parse_descriptor(source: str) -> dict:
     return _PARSED.get(source, lambda: _parse_descriptor(source))
 
 
+def read_to_the_end(parser, read):
+    """`read()`, with a text that stops halfway said as that: some steps look one word ahead, and there is none."""
+    try:
+        return read()
+    except IndexError:
+        if parser.index < len(parser.tokens) - 1:   # not at the end: a fault of ours, not of the text
+            raise
+        parser.stopped_early()
+
+
 def _parse_descriptor(source: str) -> dict:
     try:
-        return Parser(source).parse()
+        parser = Parser(source)
+        return read_to_the_end(parser, parser.parse)
     except RecursionError as exc:
         raise DescriptorError("MT nesting exceeds the supported limit") from exc
     except DescriptorError as exc:

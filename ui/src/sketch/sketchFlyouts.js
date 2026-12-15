@@ -19,8 +19,14 @@ export const SKETCH_FLYOUTS = {
   'Special curves': ['Conic', 'Equation curve', 'Aerofoil', 'Divide curve', 'Text'],
   'Sketch pattern': ['Linear pattern', 'Circular pattern', 'Path pattern'],
   Transform: ['Move', 'Copy', 'Rotate', 'Scale', 'Stretch', 'Align'],
+  // the one-row Sketch tab (2026-12-13): a group shows four buttons, so the relations, the trims and the projections are one button each
+  Relation: ['Coincident', 'Horizontal', 'Vertical', 'Parallel', 'Perpendicular', 'Tangent', 'Equal', 'Midpoint', 'Fix / Unfix', 'Concentric', 'Virtual sharp', 'Collinear', 'Symmetric', 'Smooth (G1)', 'Curvature (G2)', 'Polygon relation'],
+  Automatic: ['AutoConstrain', 'AutoConstrain options', 'Fully define', 'Dimension new shapes'],
+  'Trim and extend': ['Trim', 'Extend', 'Lengthen', 'Break', 'Join'],
+  'Sketch corner': ['Fillet', 'Chamfer', 'Blend curve'],
+  'Project geometry': ['Project', 'Face edges', 'Silhouette', 'Intersect', 'Include 3D', 'Project as profile'],
   'Sketch mirror': ['Mirror', 'Dynamic mirror'],
-  'Spline tools': ['Spline handle', 'Handle pull', 'Reset handles', 'Reverse spline', 'Curvature comb', 'Add spline point', 'Remove spline point', 'Kink spline', 'Spline weight', 'Elevate degree'],
+  'Spline tools': ['Spline handle', 'Handle size', 'Reset handles', 'Reverse spline', 'Curvature comb', 'Add spline point', 'Remove spline point', 'Kink spline', 'Spline weight', 'Elevate degree'],
 };
 
 // Gives the sketch tab's commands their flyout group (a command that already has a group keeps it). Changes `tabs` in place and returns it.

@@ -90,8 +90,9 @@ def _need(index: links.Index, ref: str, *, anchor: bool = False) -> dict:
 
 
 def _brief_link(link: dict) -> dict:
-    return {'kind': link['kind'], 'status': link['status'], 'via': link['via'], 'note': link['note'], 'from': {k: link['from'].get(k) for k in ('type', 'ref', 'title', 'path', 'anchor')},
-            'to': {k: link['to'].get(k) for k in ('type', 'ref', 'title', 'path', 'anchor', 'name') if link['to'].get(k)}}
+    return {'kind': link['kind'], 'status': link['status'], 'via': link['via'], 'note': link['note'], 'from': {k: link['from'].get(k) for k in ('type', 'ref', 'title', 'path', 'anchor', 'standing') if k != 'standing' or link['from'].get(k)},
+            'to': {k: link['to'].get(k) for k in ('type', 'ref', 'title', 'path', 'anchor', 'name', 'part') if link['to'].get(k)},
+            **({'cells': link['cells'][:20]} if link.get('cells') else {})}
 
 
 # ----- reading -----
@@ -171,19 +172,38 @@ def resolve(context: ToolContext, ref: str) -> dict:
     return result(data, [_unit_source(doc, index.unit_of(path, anchor) if anchor else None)])
 
 
+def _about_part(index, entity: str, limit: int) -> dict:
+    """What the documents say about a part of a parts list: the statements that name it, each with what kind of statement it is (an accepted decision is not a rejected one), then the cells that only name it."""
+    found = index.about(entity)
+    said, seen = [], set()
+    for link in found['says']:
+        at = (link['from']['path'], link['from']['anchor'])
+        if at in seen:   # a part in two parts lists has two links from one statement
+            continue
+        seen.add(at)
+        unit = index.unit_of(*at)
+        said.append({'ref': link['from']['ref'], 'title': link['from']['title'], 'path': at[0], 'says': unit.get('statement') or unit.get('text') or unit.get('title'), 'kind': unit.get('state') or unit.get('role') or unit.get('modality') or unit.get('statementType'),
+                     'document_status': index.docs[at[0]]['status'], **({'applies_when': [row['text'] for row in unit['applies']]} if unit.get('applies') else {})})
+    return result({'entity': entity, 'is': 'part', 'listed': [{'ref': row['ref'], 'title': row['title']} for row in found['is']], 'count': len(said) + len(found['named']), 'statements': said[:limit],
+                   'references': [_brief_link(row) for row in found['named'][:limit]], 'truncated': max(len(said), len(found['named'])) > limit, 'note': NOTE},
+                  [source('document', row['ref'], row['title'] or '', path=row['path']) for row in said[:limit]])
+
+
 def references(context: ToolContext, entity: str, limit: int = 20) -> dict:
     index = context.get('documents').index
     key = links.id_key(entity)
     if key in index.by_id:
         rows = index.mentions_of(entity)
         what = 'document'
+    elif key in index.cells.parts:
+        return _about_part(index, entity, limit)
     else:
         stem, _, name = entity.partition('.')
         models = [m for m in index.models if Path(m).stem.casefold() == (stem or entity).casefold()]
         if not models:
             ids = sorted({d['id'] for d in index.docs.values()} | {Path(m).stem for m in index.models})
             import difflib
-            raise ToolError(f'Nothing called {entity!r} is a document id or a model here.', hint='Use a document id (STD 3112), a model name (PaperPlane) or a parameter (PaperPlane.span).',
+            raise ToolError(f'Nothing called {entity!r} is a document id or a model here.', hint='Use a document id (STD 3112), a part number of a parts list (P-118), a model name (PaperPlane) or a parameter (PaperPlane.span).',
                             suggestions=difflib.get_close_matches(entity, ids, n=4, cutoff=0.5))
         rows = [row for model in models for row in index.element_backlinks(model, name or None)]
         what = 'model element' if name else 'model'
@@ -622,7 +642,7 @@ register(Tool('doc.read', 'Read a unit or a document', 'Read one unit in full wi
               read, returns='the unit with trust, locator and neighbours, or the outline'))
 register(Tool('doc.resolve', 'Resolve a reference', 'Say what a reference points at: ID@REVISION#ANCHOR, an ID alone (latest revision) or a table cell ID#T-1[row, column]. Reports whether newer revisions exist and how many units point at it. Fails with close matches when it is wrong.',
               (Param('ref', 'string', 'the reference'),), resolve, returns='document, unit, value, newer revisions, link counts'))
-register(Tool('doc.references', 'Who refers to this', 'Find everything that mentions a document ("STD 3112": which documents and models cite it) or constrains and binds a model parameter ("PaperPlane.span": which requirements limit it). Use it to answer "which documents govern this part".',
+register(Tool('doc.references', 'Who refers to this', 'Find everything that mentions a document ("STD 3112": which documents and models cite it) or constrains and binds a model parameter ("PaperPlane.span": which requirements limit it), or says something about a part of a parts list ("P-118"). Use it to answer "which documents govern this part".',
               (Param('entity', 'string', 'a document id, a model name or Model.parameter'), Param('limit', 'integer', 'at most this many', required=False, default=20)),
               references, returns='links with kind, status and both ends'))
 register(Tool('doc.trace', 'Follow the links', 'Follow links out of and into a unit or document, up to three steps: what it derives from, what verifies it, which model parameters it limits, which messages answer it.',

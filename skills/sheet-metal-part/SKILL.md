@@ -1,9 +1,11 @@
 ---
 name: sheet-metal-part
-description: Model a part folded from sheet: a base flange carrying thickness, bend radius and K-factor, edge flanges and hems on its edges, holes, and the flat pattern. Use when the part is bent from sheet: brackets, trays, chassis, covers with flanges, hems or a flat pattern.
-when: [sheet metal, sheet-metal, folded, bent sheet, press brake, flange, flanges, edge flange, hem, flat pattern, k-factor, bend allowance]
+description: Model a part folded from sheet: a base flange carrying thickness, bend radius and K-factor, edge flanges and hems on its edges, holes, and the flat pattern. Use when the part is bent from sheet: brackets, trays, chassis, covers with flanges, hems or a flat pattern. Not for a moulded box with walls (moulded-part) or a pipe flange (a turned or machined part).
+when: [sheet metal, sheet-metal, folded, bent sheet, press brake, flange, edge flange, hem, flat pattern, k-factor, bend allowance]
+unless: [pipe flange, pipe flanges]
 tools: [mt.describe_class, mt.find_class, sketch.solve, draft.insert, draft.verify, draft.measure, skill.read]
 checks: [model.builds, geometry.mass.volume, model.tree_style, sketch.validity, sheet.bends, sheet.manufacturability]
+kinds: [part]
 uses: [part-modelling, sketch-language]
 ---
 # A sheet-metal part: base flange, flanges on its edges, flat pattern
@@ -37,7 +39,9 @@ pattern can be worked out. Use the sheet-metal features, never a shelled or extr
 two short edges, two M5 clearance holes as one IsoHoleSeries at sketched points, and the flat pattern. The expected volume is the
 folded part and the flat pattern together (7070.5 + 7047.9 = 14118.3 mm3), each worked out by hand from the bend allowance.
 
-## Checks before finishing
+## Check before you finish
+
+Run each with `draft_measure` (design agent) or `measure` (Chat); a person can rerun any with `/check <id>`.
 
 - `model.builds`: the folded part and the flat pattern build, no warnings: two bodies (the part and its flat pattern).
 - `sheet.bends`: `bend_count` is the number of bends the part has (a U channel 2, a box tray 4); `smallest_radius_ratio` at least 1.

@@ -1,0 +1,16 @@
+{
+  "skill": "model-editing",
+  "pick": [
+    "Make the plate 5 mm thicker.",
+    "Move the hole 10 mm to the left.",
+    "Delete the pocket.",
+    "Change the hole from 8 to 10 mm.",
+    "Make the flange shorter."
+  ],
+  "skip": [
+    "Model a new plate with four holes.",
+    "The model does not build any more.",
+    "Check the assembly for overlaps.",
+    "Check the model and report."
+  ]
+}

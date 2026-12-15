@@ -17,17 +17,22 @@ SCORES = Path(__file__).with_name('model_scores.json')
 GOOD_SHARE = 0.8   # a model that passed at least this share of an agent benchmark counts as measured good for agent runs
 
 AGENTS = [
-    {'id': 'chat', 'label': 'Chat assistant', 'job': 'Answers questions about the open model and proposes changes in the Chat. A change is built, measured and checked against the project rules before you see it; you put it in the draft.',
+    {'id': 'chat', 'label': 'Chat assistant', 'job': 'Answers questions about the open model and proposes changes in the Chat. It measures with the Studio\'s evaluators and may ask a read-only helper a side question. A change is built, measured and checked against the project rules before you see it; you put it in the draft, where the project\'s before-apply hooks run. /plan asks it for the steps only; /check, /measure, /param, /diff, /clash, /mates, /explain and /goal are answered by the Studio without the model; /proposal and /variant hand the task to the design agent.',
      'setting': 'chat', 'access': ['read', 'propose'], 'skills': 'The Chat\'s tools, and the matching SKILL.md skill as notes',
-     'limits': '6 rounds of tools a turn, 2 tries to fix a change that fails its checks', 'benchmarked': False},
-    {'id': 'design', 'label': 'Design agent', 'job': 'Works on a draft of a model with the Studio\'s own commands (Agents > Proposals, or a failed Chat change handed to it), measures itself against the Brief and comes back with a proposal.',
+     'limits': '2 rounds of tools before it must answer, 6 rounds a turn in all (fixing a change included), 8 tool calls a turn, 2 tries to fix a change that fails its checks', 'benchmarked': False},
+    {'id': 'design', 'label': 'Design agent', 'job': 'Works on a draft of a model with the Studio\'s own commands, measures itself against the Brief and comes back with a proposal you apply or reject. Started from Agents > Proposals, from /proposal or /variant in the Chat, from a /goal (it works until that requirement passes) or for a Chat change that failed. With Plan first it stops with a plan for you to edit and build. An agent written for the project runs as this agent with its own model, limits, instructions and a narrower tool list.',
      'setting': 'assistant.agentModel', 'access': ['read', 'propose'], 'skills': 'SKILL.md skills: the project\'s, enabled plugins\', then the Standard ones',
-     'limits': '12 edit steps and 10 minutes by default; a stuck run can go to a bigger model', 'benchmarked': True},
+     'limits': 'No step or time limit unless you set one; it stops when done, when you cancel, or when it repeats itself; up to 3 helper questions a run; a stuck run can go to a bigger model', 'benchmarked': True},
     {'id': 'reader', 'label': 'Drawing reader', 'job': 'Reads a drawing, hand sketch or photo into a part spec that is checked before anything is built.',
      'setting': 'assistant.readerModel', 'access': ['read'], 'skills': 'The part spec format', 'limits': 'Readings per drawing: Preferences > Assistant', 'benchmarked': False},
-    {'id': 'helper', 'label': 'Helper in the corner', 'job': 'Answers short questions about LOOM and the MT language from the app\'s own knowledge, and routes you to a tutorial.',
-     'setting': 'assistant.helperModel', 'access': ['read'], 'skills': 'The app\'s help, error catalogue and tutorials', 'limits': 'Short answers; too small to edit models', 'benchmarked': False},
+    {'id': 'helper', 'label': 'Helper in the corner', 'job': 'Answers short questions about LOOM and the MT language from the app\'s own pages, and routes you to a tutorial. A question about your own model it hands to the Chat.',
+     'setting': 'assistant.helperModel', 'access': ['read'], 'skills': 'The app\'s help, error catalogue and tutorials', 'limits': 'Short answers; cannot see or change your model', 'benchmarked': False},
+    {'id': 'subagent', 'label': 'Helper agent (sub-agent)', 'job': 'Answers one narrow question the Chat or the design agent asks it (where something is, what it measures, whether the Brief holds), in a fresh context with only the question and the model. Its answer goes back to the agent that asked, marked as the helper\'s, with the tool calls behind it.',
+     'setting': 'caller', 'access': ['read'], 'skills': 'Read the source, list modules and parameters, find which step makes something, measure with one evaluator, check the Brief, read a class',
+     'limits': '6 tool steps and 60 seconds a question; one level deep: a helper cannot ask another helper', 'benchmarked': False},
 ]
+# The helper agent (harness/helper_agent.py): the same local model as the agent that asks it (model 'caller'), so nothing new is downloaded.
+HELPER = {'model': 'caller', 'steps': 6, 'seconds': 60, 'depth': 1}
 
 
 def scores() -> list[dict]:
@@ -35,6 +40,13 @@ def scores() -> list[dict]:
         return json.loads(SCORES.read_text(encoding='utf-8')).get('scores', [])
     except (OSError, ValueError):
         return []
+
+
+def benchmark_labels() -> dict:
+    try:
+        return {key: row.get('label') or key for key, row in (json.loads(SCORES.read_text(encoding='utf-8')).get('benchmarks') or {}).items()}
+    except (OSError, ValueError, AttributeError):
+        return {}
 
 
 def scores_of(model: str, rows: list[dict] | None = None) -> list[dict]:
@@ -75,6 +87,7 @@ def describe(root, preferences: dict | None = None) -> dict:
     from mtstudio.studio import studio_helper_model as roles
     prefs = {key: str(value or '').strip()[:80] for key, value in (preferences or {}).items()}
     rows = scores()
+    labels = benchmark_labels()
     resolved = {}
     try:
         from mtstudio.studio.chat.service import ModelConfig
@@ -89,11 +102,13 @@ def describe(root, preferences: dict | None = None) -> dict:
     helper = roles.resolve(root, prefs.get('assistant.helperModel', ''))
     resolved['helper'] = {'model': helper['model'], 'provider': 'ollama', 'source': 'automatic: the smallest suitable model' if helper and helper.get('auto') else 'preferences',
                           'endpoint': helper['base_url']} if helper else {'model': '', 'source': 'none found'}
+    resolved['subagent'] = {**resolved['chat'], 'source': 'the same model as the agent that asks it (shown: the Chat\'s; a design agent\'s helper uses the design agent\'s)'}
     out = []
     for definition in AGENTS:
         now = resolved.get(definition['id'], {})
-        out.append({**definition, **now, 'chosen': prefs.get(definition['setting'], '') if definition['setting'] != 'chat' else '',
-                    'scores': scores_of(now.get('model', ''), rows), 'warning': _warning(definition, now.get('model', ''), rows)})
+        out.append({**definition, **now, 'chosen': prefs.get(definition['setting'], '') if definition['setting'] not in ('chat', 'caller') else '',
+                    'scores': [{**row, 'label': labels.get(row.get('bench'), row.get('bench'))} for row in scores_of(now.get('model', ''), rows)],   # named and dated on the card (audit AW-025)
+                    'warning': _warning(definition, now.get('model', ''), rows)})
     return {'agents': out}
 
 
@@ -107,16 +122,24 @@ def describe(root, preferences: dict | None = None) -> dict:
 #     steps: 20
 #     seconds: 900
 #     safe: true
+#     tools: draft.state, draft.measure, draft.set_parameter
 #     ---
 #     Take mass out without touching the mounting holes. Prefer pockets to thinner walls.
 #
 # It is a design agent with these settings: Proposals offers it beside the default one, and a run started with it carries its name, model,
 # limits and instructions. Only a person's route writes these files.
+#
+# `tools` only narrows: the run keeps the design-agent tools of its route (default, safe, create, drawing) that are on the list, so a tool
+# the route does not offer is never added, unknown names are ignored, and the access classes still apply. No list: the route's tools.
+# Enabled plugins bring agents in the same format (plugins/<x>/agents/<name>.md); they are named <plugin>:<name>, read only, and their label
+# says which plugin they come from.
 import re as _re
 
 AGENT_NAME = _re.compile(r'[a-z][a-z0-9-]{0,39}')
 MAX_INSTRUCTIONS = 1200
-FIELDS = ('label', 'model', 'skills', 'steps', 'seconds', 'safe')
+FIELDS = ('label', 'model', 'skills', 'steps', 'seconds', 'safe', 'tools')
+TOOL_NAME = _re.compile(r'[a-z][a-z0-9_]*[._][a-z0-9_.]+')
+PLUGIN_AGENT = _re.compile(r'([a-z][a-z0-9]*):([a-z][a-z0-9-]{0,39})')
 
 
 def _agents_folder(root, project: str) -> Path:
@@ -132,7 +155,11 @@ def clean_agent(name: str, fields: dict) -> dict:
     out = {'name': name, 'label': str(fields.get('label') or name).strip()[:80], 'model': str(fields.get('model') or '').strip()[:80],
            'skills': [item.strip() for item in (fields.get('skills') if isinstance(fields.get('skills'), list) else str(fields.get('skills') or '').split(',')) if str(item).strip()][:8],
            'safe': str(fields.get('safe')).strip().lower() in ('true', '1', 'yes', 'on'), 'instructions': str(fields.get('instructions') or '').strip()[:MAX_INSTRUCTIONS]}
-    for key, low, high in (('steps', 1, 60), ('seconds', 10, 3600)):
+    listed = fields.get('tools') if isinstance(fields.get('tools'), list) else str(fields.get('tools') or '').split(',')
+    names = [str(item).strip().replace('_', '.', 1) if '.' not in str(item) else str(item).strip() for item in listed if str(item).strip()]   # draft_state as the model sees it is draft.state
+    if names:
+        out['tools'] = list(dict.fromkeys(name for name in names if TOOL_NAME.fullmatch(name)))[:40]
+    for key, low, high in (('steps', 1, 1000), ('seconds', 10, 24 * 3600)):   # empty: no limit (runs.DEFAULT_BUDGET)
         value = fields.get(key)
         if value in (None, ''):
             continue
@@ -169,11 +196,33 @@ def render_agent(agent: dict) -> str:
             lines.append(f'{key}: {agent[key]}')
     if agent.get('safe'):
         lines.append('safe: true')
+    if agent.get('tools'):
+        lines.append(f'tools: {", ".join(agent["tools"])}')
     return '\n'.join(lines + ['---', agent.get('instructions') or '']) + '\n'
 
 
+def plugin_agents(root) -> dict:
+    """The agents of the enabled plugins, named <plugin>:<name> and labelled with the plugin's name; read only."""
+    from mtstudio.studio import studio_plugins
+    rows, problems = [], []
+    try:
+        folders = studio_plugins.agent_folders(root)
+    except Exception as error:   # noqa: BLE001  a plugin problem must not hide the project's own agents
+        return {'agents': [], 'problems': [f'Plugin agents could not be read: {error}']}
+    for plugin, folder in folders:
+        prefix = plugin['name'].lower()
+        for path in sorted(folder.glob('*.md')) if folder.is_dir() else []:
+            try:
+                agent = parse_agent(path.stem, path.read_text(encoding='utf-8'))
+            except (OSError, ValueError) as error:
+                problems.append(f'{plugin["name"]}/{path.name}: {error}')
+                continue
+            rows.append({**agent, 'name': f'{prefix}:{agent["name"]}', 'label': f'{agent["label"]} (plugin {plugin["name"]})', 'plugin': plugin['id'], 'plugin_name': plugin['name']})
+    return {'agents': rows, 'problems': problems}
+
+
 def project_agents(root, project: str) -> dict:
-    """The agents written for the project, and the files that could not be read (named, never skipped silently)."""
+    """The agents written for the project, then the enabled plugins' agents, and the files that could not be read (named, never skipped silently)."""
     rows, problems = [], []
     try:
         folder = _agents_folder(root, project)
@@ -184,18 +233,72 @@ def project_agents(root, project: str) -> dict:
             rows.append(parse_agent(path.stem, path.read_text(encoding='utf-8')))
         except (OSError, ValueError) as error:
             problems.append(f'{path.name}: {error}')
-    return {'agents': rows, 'problems': problems}
+    found = plugin_agents(root)
+    rows = rows + found['agents']
+    return {'agents': rows, 'problems': problems + found['problems'] + unknown_tools(rows) + unknown_skills(root, project, rows)}
+
+
+def unknown_skills(root, project: str, rows: list[dict]) -> list[str]:
+    """A `skills:` name the project cannot find: the run would be told to use a skill that is not there (audit AW-027)."""
+    if not any(row.get('skills') for row in rows):
+        return []
+    from mtstudio.harness import skills
+    try:
+        known = set(skills.discover(root, project or None)[0])
+    except (OSError, ValueError):
+        return []
+    out = []
+    for row in rows:
+        missing = [name for name in row.get('skills') or [] if name not in known]
+        if missing:
+            out.append(f'{row["name"]}: there is no skill {", ".join(missing)} (Agents > Skills lists them).')
+    return out
+
+
+def route_tools() -> set[str]:
+    """Every tool a design-agent run can be offered on any route (default, safe, create, drawing), and the helper (agent.delegate)."""
+    from mtstudio.harness import design_agent
+    return set(design_agent.TOOLS) | set(design_agent.SAFE_TOOLS) | set(design_agent.CREATE_TOOLS) | set(design_agent.DRAWING_TOOLS) | set(design_agent.web_tools.IDS) | {'agent.delegate'}
+
+
+def unknown_tools(rows: list[dict]) -> list[str]:
+    """A `tools:` name no route offers is ignored when the agent runs (narrow_tools never adds one); a misspelt name would otherwise leave
+    the agent with fewer tools and no word why, so it is named next to the agents (review 2026-12-09)."""
+    if not any(row.get('tools') for row in rows):
+        return []
+    known = route_tools()
+    out = []
+    for row in rows:
+        missing = [name for name in row.get('tools') or [] if name not in known]
+        if missing:
+            out.append(f'{row["name"]}: no design-agent route offers {", ".join(missing)}, so a run leaves them out.')
+    return out
 
 
 def read_agent(root, project: str, name: str) -> dict:
+    plugin = PLUGIN_AGENT.fullmatch(str(name or ''))
+    if plugin:   # an enabled plugin's agent
+        for row in plugin_agents(root)['agents']:
+            if row['name'] == name:
+                return row
+        raise ValueError(f'There is no agent {name!r}: its plugin is off, or has no such agent.')
     path = _agents_folder(root, project) / f'{name}.md'
     if not AGENT_NAME.fullmatch(str(name or '')) or not path.is_file():
         raise ValueError(f'There is no agent {name!r} in {project}.')
     return parse_agent(name, path.read_text(encoding='utf-8'))
 
 
+def narrow_tools(offered: list[str], agent: dict | None) -> list[str]:
+    """The tools a run with this agent may use: those the route offers that the agent lists, in the route's order. Never adds one."""
+    wanted = set((agent or {}).get('tools') or [])
+    return list(offered) if not wanted else [name for name in offered if name in wanted]
+
+
 def save_agent(root, project: str, name: str, fields: dict) -> dict:
     agent = clean_agent(name, fields)
+    missing = unknown_skills(root, project, [agent])
+    if missing:   # a misspelt skill is refused when saved, not silently passed to every run
+        raise ValueError(missing[0])
     folder = _agents_folder(root, project)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f'{name}.md').write_text(render_agent(agent), encoding='utf-8', newline='\n')
@@ -203,6 +306,8 @@ def save_agent(root, project: str, name: str, fields: dict) -> dict:
 
 
 def remove_agent(root, project: str, name: str) -> dict:
+    if PLUGIN_AGENT.fullmatch(str(name or '')):
+        raise ValueError('An agent of a plugin is part of the plugin: turn the plugin off instead.')
     read_agent(root, project, name)
     (_agents_folder(root, project) / f'{name}.md').unlink()
     return project_agents(root, project)

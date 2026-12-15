@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 import { useDisplayUnits } from './documentSettings.js';
 import { sheetFlatFor } from './sheetFlat.js';
 import { BEND_COLOURS, PICKED_COLOUR, bendOverlay, bendRows, flatViewUrl, nearestBend, outlinePath, sameBend, viewBoxOf } from './sheetFlatView.js';
@@ -71,7 +72,7 @@ export default function SheetFlatPanel({ sourcePath, onClose }) {
             </g>;
           })}
         </svg>
-        <p className="dialog-hint">Click a bend in the list, on the drawing or on the part in the 3D view. Green bends go up, orange down.</p>
+        <p className="dialog-hint">Green bends up, orange down. <InfoTip about="the bends">Click a bend in the list, on the drawing or on the part in the 3D view.</InfoTip></p>
         {rows.length > 0 ? <div className="analysis-rows"><table className="parameter-table sheet-flat-bends">
           <thead><tr><th>Bend</th><th>Direction</th><th>Angle</th><th>Radius</th><th>Length</th><th>Flange</th></tr></thead>
           <tbody>{rows.map(row => <tr key={row.number} className={sameBend(picked, { part: partIndex, number: row.number }) ? 'is-picked' : ''} tabIndex={0}

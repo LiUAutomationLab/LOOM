@@ -18,13 +18,21 @@ Statements (u along the sketch's first axis, v along its second; lengths are met
     ellipse NAME C A B [D]     full ellipse about C: half-axis A along the direction D degrees (or @i) from the first axis, B across it
     spline NAME P1 P2 ... Pn   smooth curve through the points; repeat P1 at the end for a closed curve
          [handle P D ...]      (P15) tangent handles: the curve leaves fit point P in the direction D degrees (or @i) from the first axis
-         [handle P D pull W]   (audit SK-069) and how hard: W times the natural pull (1 plain, above 1 a fuller curve there, below 1 a tighter one)
+         [handle P D pull W]   (audit SK-069) and how hard: W times the natural pull (1 plain, above 1 a fuller curve there, below 1 a tighter one);
+                               a length (pull #i, pull 12mm) is the length of the handle itself
     axis NAME P Q              centre line: construction only, used as the sketch's `axis` output
     construction E [F ...]     the edges help the solver but are not part of the profile (drawn dashed)
     H, V                       built-in construction lines through O along the first and second axis (unless the sketch names its own H or V)
     rectangle NAME P Q | rectangle NAME P W H | rectangle NAME centre C Q | rectangle NAME centre C W H
                                four lines NAME.s1..s4 (from the first corner, counter-clockwise when W, H > 0) between corners NAME.p1..p4
     slot NAME C1 C2 W          straight slot round centres C1 and C2, W wide: lines NAME.l1, NAME.l2, end arcs NAME.k1 (at C1), NAME.k2, construction centre line NAME.c
+    block NAME = STATEMENT; STATEMENT ...
+                               (audit SK-114) a group of shapes with a name, O its base point; alone it draws nothing (sketch_blocks.py)
+    insert NAME BLOCK U V [turn D] [scale S] [fixed]
+                               one rigid copy of it, its base point NAME.O at U, V; its shapes are NAME.bar ...; copies joined at points move
+                               as a flat mechanism (SK-139)
+    derived NAME I U V [turn D] [scale S] [fixed]
+                               (SK-115) the same for a whole sketch, entry I of the sketches list: it follows its source
     polygon NAME C N R [inscribed|circumscribed|flats] [D|free]
                                regular N-gon about C: R to the corners (inscribed, the default), to the middle of the sides (circumscribed),
                                or the width across flats (flats); first corner NAME.p1 at D degrees (default 0); sides NAME.s1..sN
@@ -59,6 +67,8 @@ Statements (u along the sketch's first axis, v along its second; lengths are met
     dim angle L M D            the angle from line L to line M, counter-clockwise (a line has no direction: D and D+180 are the same), is D: degrees as a plain number, or @i, the i-th entry of the
                                sketch's angles list (radians), so an angle can follow a model parameter
     dim angle L D              the angle from the first axis to line L is D
+    ... D back                 (audit DM-006) after either: to the line's other way, from its second point to its first. The line keeps the
+                               way it has when D changes; `back`, or `ahead` for the way the line runs, says which it is where the drawing alone would not
     dim corner L M D           lines L and M meet at a point: the angle between them there, inside the corner (0 < D < 180), whichever order they are named in;
     dim anglepts P V Q D       the angle at point V from the ray to P round to the ray to Q, counter-clockwise (0 < D < 360): above 180 it is the reflex
                                side, and naming P and Q the other way round measures the other way
@@ -72,6 +82,8 @@ Statements (u along the sketch's first axis, v along its second; lengths are met
     dim major E V | dim minor E V   (P15) ellipse E's half-axis A (major) or B (minor) is V; ref major E / ref minor E measure them
     ... at DU DV               after a dim or ref: where the editor draws its value, from the middle of what it measures; left out here (not geometry)
     ... at DU DV hidden flip   then how it is drawn, any of: ordinate (a leader to the value), flip (arrowheads the other way), hidden (not drawn)
+    ... tol:H7 pre:2X suf:THRU dec:2   last of all, any of: its tolerance (H7, +/-0.1, +0.2_-0.1), the text before and after the value (_ for a space), its decimals;
+                               dwg:yes puts this size on the drawing as it stands here
 
 ref KIND ...               a driven (reference) dimension: any dim statement without its value (ref distance P Q, ref radius E, ref angle L M, ref corner L M,
                            ref anglepts P V Q, ref gap P L, ref between L M, ref arclength E, ref arcangle E ...). It measures; it does not constrain.
@@ -96,7 +108,9 @@ Added by work package P3 (all backward compatible: new words, or new forms told 
     dim offset E F V           the radii of two circles/arcs differ by V
     infinite L ...             construction lines drawn without ends
     oneway L ...               construction lines drawn from their first point on past their second, without a far end (a ray)
-    region U V                 the profile is the closed region of the (crossing) curves around U V; several regions join
+    region U V [left E ...] [right F ...]   the profile is the closed region of the (crossing) curves around U V; several regions join. left and
+                               right name the edges round it by the side the region is on as each edge runs (inside a circle is left): they
+                               say which region it is when sizes change, U V only chooses between two alike. The editor writes them (SK-101)
     canvas NAME "image" U V W H [opacity O] [angle D]   a picture under the drawing to trace (the solver ignores it)
     shorthands, written out by sketch_variants.py: line NAME midpoint M E; rectangle NAME rotated P Q R|H; rectangle ... round V;
     circle NAME through P Q R | diameter P Q | tangent E F R|G [near U V]; arc NAME through P M Q | tangent E P Q;
@@ -118,6 +132,7 @@ import time
 
 ORIGIN = 'O'
 BUILTIN_AXES = {'H': (1.0, 0.0), 'V': (0.0, 1.0)}       # construction lines through the origin, along the first and the second axis
+from mtstudio.kernel import sketch_dense  # noqa: E402
 from mtstudio.language.mt_lexicon import ANGLE_UNITS as _RADIANS, LENGTH_UNITS  # noqa: F401  (MT's one unit table)
 ANGLE_UNITS = {unit: factor * 180.0 / math.pi for unit, factor in _RADIANS.items()}   # a sketch keeps angles in degrees
 
@@ -131,6 +146,9 @@ _SUFFIX = re.compile(r'^(.*?\d\.?)([A-Za-z]+)$')
 STRAIGHT, ROUND = ('line', 'axis'), ('arc', 'circle')
 TOLERANCE = 1e-8
 MAX_STATEMENTS = 4096
+EARC_RECORD = 'earcof'      # what an elliptical arc between two points writes (sketch_variants.settle_earcs)
+EARC_RULES, _EARC_PIECE = ('tangent', 'online', 'oncurve', 'perpendicular', 'normal', 'smooth', 'curvature', 'concentric', 'equal', 'dim', 'ref'), re.compile(r'(\w+)(?:\.k[1-4])?')
+OFFSET_RECORD = 'offsetof'      # what an `offset` writes for check_offsets besides its edges (not a statement of the language)
 ARC_SAMPLES, CIRCLE_SAMPLES, SPLINE_SAMPLES = 24, 72, 16
 
 
@@ -139,8 +157,35 @@ class SketchError(ValueError):
 
 
 # ---------------------------------------------------------------- the plane's axes
-def plane_basis(normal):
-    """Two in-plane axes for a plane normal, so that u x v = normal. XY gives (+X, +Y), XZ (normal -Y) gives (+X, +Z), YZ (+Y, +Z)."""
+def framed(plane, origin=None, horizontal=None):
+    """The sketch plane with its origin dropped square onto it from a given point, and its horizontal (xDirection) along a given line (audit SK-004)."""
+    origin, horizontal = next(iter(origin or []), None), next(iter(horizontal or []), None)
+    if origin is None and horizontal is None:
+        return plane
+    n = plane_basis(plane['normal'])[2]
+    made = dict(plane)
+    if origin is not None:
+        p, o = [float(c) for c in origin['coordinates']], [float(c) for c in plane.get('origin') or (0.0, 0.0, 0.0)]
+        off = sum((p[i] - o[i]) * n[i] for i in range(3))
+        made['origin'] = [p[i] - off * n[i] for i in range(3)]
+    if horizontal is not None:
+        a, b = horizontal['startPoint']['coordinates'], horizontal['endPoint']['coordinates']
+        way = [float(b[i]) - float(a[i]) for i in range(3)]
+        out, length = sum(way[i] * n[i] for i in range(3)), math.sqrt(sum(c * c for c in way))
+        way = [way[i] - out * n[i] for i in range(3)]
+        flat = math.sqrt(sum(c * c for c in way))
+        if flat <= 1e-6 * max(length, 1e-12):
+            raise SketchError('Horizontal along: that line stands square on the sketch plane, so it gives no direction in it. Pick one that runs along the plane')
+        u, v, _ = plane_basis(plane['normal'])      # the line lies that way; which end is the right hand is the plane's own choice, not the edge's, so it never turns over
+        right, up = (sum(way[i] * axis[i] for i in range(3)) / flat for axis in (u, v))
+        turn = -1.0 if right < -1e-6 or abs(right) <= 1e-6 and up < 0 else 1.0
+        made['xDirection'] = [turn * c / flat for c in way]
+    return made
+
+
+def plane_basis(normal, along=None):
+    """Two in-plane axes for a plane normal, so that u x v = normal. XY gives (+X, +Y), XZ (normal -Y) gives (+X, +Z), YZ (+Y, +Z).
+    `along`: the plane's own horizontal (framed), when it has one."""
     length = math.sqrt(sum(c * c for c in normal))
     if length <= 1e-12:
         raise SketchError('Sketch plane needs a nonzero normal')
@@ -150,6 +195,11 @@ def plane_basis(normal):
     else:
         r = math.hypot(n[0], n[1])
         u = (-n[1] / r, n[0] / r, 0.0)      # the world Z axis crossed with the normal
+    if along:
+        out = sum(a * b for a, b in zip(along, n))
+        u = tuple(a - out * b for a, b in zip(along, n))
+        size = math.sqrt(sum(c * c for c in u)) or 1.0
+        u = tuple(c / size for c in u)
     v = (n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0])
     return u, v, n
 
@@ -165,6 +215,9 @@ def _number(token, where, units=LENGTH_UNITS):
         value = float(token)
     except ValueError:
         match = _SUFFIX.match(token)
+        if re.match(r'[-+]?[#@%]\d', str(token)):
+            raise SketchError(f'{where}: {token} is a size, and this place takes a written number. Draw it roughly here and hold it with a dimension, '
+                              'such as "dim dx O p #0" for a point or "dim radius c #0" for a circle') from None
         if not match or not units or match.group(2) not in units:
             hint = ' (a length may carry mm, cm, m, in or ft, with no space: 47.5mm)' if units is LENGTH_UNITS else ''
             raise SketchError(f'{where}: {token!r} is not a number{hint}') from None
@@ -177,21 +230,34 @@ def _number(token, where, units=LENGTH_UNITS):
     return value
 
 
+def no_point(name, where, known=(), space=False, before='') -> SketchError:
+    """The error for a point that is not there, saying what to write instead: models wrote `origin` for the sketch
+    origin and tried the same word again and again (the human test, 2026-12-11)."""
+    said = f'{where}: there is no point {name}{before}'
+    if not space and re.fullmatch(r'(?i)o|origin(\.point)?', str(name)):
+        return SketchError(f'{said}. The sketch origin is the point {ORIGIN} (a capital letter O): write {ORIGIN}')
+    own = [point for point in known if point != ORIGIN and not str(point).startswith('__')][:12]
+    return SketchError(f'{said}. Draw it first: point {name if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", str(name)) else "NAME"} ' + ('X Y Z' if space else f'U V, or use {ORIGIN} for the sketch origin')
+                       + (f'. Points so far: {", ".join(own)}' if own else ''))
+
+
 # ---------------------------------------------------------------- shorthands: rectangle, slot and polygon are written out as plain statements
 class _Shapes:
     """What a shorthand needs while it is written out: where the points it names were drawn, and what its values come to (a guess)."""
 
     def __init__(self, rows, dimensions, angles):
         self.known, self.dimensions, self.angles = {ORIGIN: (0.0, 0.0)}, dimensions or [], angles or []
+        self.refused = {}   # point name -> why its place could not be read
         self.fixed = {ORIGIN}      # points drawn fixed (or held by a fix rule): shorthands can write what they make from them as fixed too
         self.edges = {'H': ('line', ORIGIN, '__H'), 'V': ('line', ORIGIN, '__V')}
         self.known.update({'__H': (1.0, 0.0), '__V': (0.0, 1.0)})
+        self.joined, self.corners, self.tangents = {}, {}, set()      # `coincident` points; fillets and chamfers: {name: statement} (worked out when an offset names one)
         for tokens, where in rows:
             if tokens[0] == 'point' and len(tokens) in (4, 5):
                 try:
                     self.known.setdefault(tokens[1], (_number(tokens[2], where), _number(tokens[3], where)))
-                except SketchError:
-                    pass
+                except SketchError as error:   # said when a shape asks for the point: "there is no point p1" hid that its place was a size
+                    self.refused.setdefault(tokens[1], error)
                 if len(tokens) == 5 and tokens[4] == 'fixed':
                     self.fixed.add(tokens[1])
             elif tokens[0] == 'fix' and len(tokens) == 2:
@@ -201,7 +267,15 @@ class _Shapes:
     def register(self, tokens):
         """What a plain statement draws, for shorthands that work from other edges (tangent circles, offsets ...)."""
         kind, n = tokens[0], len(tokens)
-        if kind in ('line', 'axis') and n == 4:
+        if kind == 'coincident' and n == 3:
+            first, second = self.same(tokens[1]), self.same(tokens[2])
+            if first != second:
+                self.joined[second] = first
+        elif kind in ('fillet', 'chamfer') and n >= 4:
+            self.corners[tokens[1]] = tokens
+        elif kind == 'tangent' and n in (3, 4):
+            self.tangents.add(frozenset(tokens[1:3]))
+        elif kind in ('line', 'axis') and n == 4:
             self.edges[tokens[1]] = ('line', tokens[2], tokens[3])
         elif kind == 'arc' and (n == 5 or (n == 6 and tokens[5] == 'cw')):
             self.edges[tokens[1]] = ('arc', tokens[2], tokens[3], tokens[4], n == 6)
@@ -218,6 +292,57 @@ class _Shapes:
             self.edges[tokens[1]] = ('curve', 'conic', tokens[2:5], tokens[5])
         elif kind == 'ellipse' and n in (5, 6):
             self.edges[tokens[1]] = ('ellipse', tokens[2], tokens[3], tokens[4], tokens[5] if n == 6 else '0')
+
+    def same(self, name):
+        """The one name that stands for a point and every point joined to it with `coincident`."""
+        while name in self.joined:
+            name = self.joined[name]
+        return name
+
+    def corner(self, name, where):
+        """A fillet or chamfer as the edge it draws, and what it cuts: (row, corner point, {edge: its new end}). The row is
+        ('arc', NAME.c, NAME.t1, NAME.t2, clockwise) or ('line', NAME.t1, NAME.t2); its points are put where the drawing has them."""
+        tokens = self.corners[name]
+        kind = tokens[0]
+        two = tokens[2] in self.edges and len(tokens) >= 5 and tokens[3] in self.edges
+        usable = {key: row for key, row in self.edges.items() if row[0] in ('line', 'arc') and key not in ('H', 'V')}
+        ends = lambda key: [self.same(end) for end in self.ends(key, where)]
+        if two:
+            pair = tokens[2:4]
+            shared = [end for end in ends(pair[0]) if end in ends(pair[1])]
+            corner = shared[0] if shared else None
+        else:
+            corner = self.same(tokens[2])
+            pair = [key for key in usable if corner in ends(key)]
+        if len(pair) != 2 or corner is None or any(key not in usable for key in pair):
+            raise SketchError(f'{where}: {name} does not round a corner of two lines or arcs, so it cannot be offset')
+        points = {self.same(key): list(value) for key, value in self.known.items()}
+        edges = [{'kind': 'line', 'name': key, 'points': ends(key)} if usable[key][0] == 'line' else
+                 {'kind': 'arc', 'name': key, 'center': self.same(usable[key][1]), 'points': ends(key), 'cw': usable[key][4]} for key in pair]
+        made = [f'{name}.{suffix}' for suffix in (('t1', 't2', 'c') if kind == 'fillet' else ('t1', 't2'))]
+        p, leave = points[corner], [_leaving(edge, corner, points) for edge in edges]
+        size = abs(self.length(tokens[4 if two else 3], where, 0.002)) or 0.002
+        if kind == 'fillet':
+            for scale in (1, 0.5, 0.25, 0.125, 0.0625, 0):
+                try:
+                    touches, centre, cw = _fillet_geometry(edges, corner, points, size * scale, where)
+                    break
+                except (SketchError, ZeroDivisionError):
+                    if not scale:
+                        raise SketchError(f'{where}: the corner {name} rounds is not drawn yet, so it cannot be offset') from None
+            spots, row = [*touches, centre], ('arc', made[2], made[0], made[1], cw)
+        else:
+            values, back = tokens[4 if two else 3:], size
+            if len(values) == 2:
+                back = abs(self.length(values[1], where, size)) or size
+            elif len(values) == 3:      # D angle A: the triangle cut off has D, the angle A at its end and the corner's own angle
+                turn, inside = abs(self.angle(values[2], where)), math.acos(max(-1.0, min(1.0, sum(a * b for a, b in zip(*leave)))))
+                back = size * math.sin(turn) / math.sin(turn + inside) if math.sin(turn + inside) > 1e-6 else size
+            spots = [[p[0] + d[0] * reach, p[1] + d[1] * reach] for d, reach in zip(leave, (size, back))]
+            row = ('line', made[0], made[1])
+        for label, at in zip(made, spots):
+            self.known[label] = tuple(at)
+        return row, corner, {pair[0]: made[0], pair[1]: made[1]}
 
     def ends(self, name, where, optional=False):
         if name not in self.edges:
@@ -311,7 +436,7 @@ class _Shapes:
 
     def at(self, name, where):
         if name not in self.known:
-            raise SketchError(f'{where}: there is no point {name}')
+            raise self.refused.get(name) or no_point(name, where, self.known)
         return self.known[name]
 
     def length(self, token, where, fallback):
@@ -448,8 +573,14 @@ def _maker(tokens):
     if head == 'polygon':
         return variants.polygon_edge if n == 6 and mode == 'edge' and not tokens[3].lstrip('-').isdigit() else _polygon
     if head == 'line':
+        if n == 6:      # line NAME U1 V1 U2 V2: the ends as coordinates (practice 3.4, 2026-12-10: "line l1 p1 4 0" was refused)
+            return _coordinate_line
+        if n == 5 and mode != 'midpoint' and (_PLACE.fullmatch(tokens[2]) is None) != (_PLACE.fullmatch(tokens[4]) is None):
+            return _coordinate_line     # line NAME P U V or line NAME U V P: one end a point, the other a place (3.4 rerun: "line l1 a 4mm -3mm")
         return variants.line_midpoint if n == 5 and mode == 'midpoint' else None
     if head == 'circle':
+        if n == 5 and tokens[3] in ('dia', 'Ø'):      # circle NAME C dia D: a drawing's Ø (practice 3.6 gave a Ø125 as the radius)
+            return lambda t, w, s: [f'circle {t[1]} {t[2]} {abs(s.length(t[4], w, 0.02)) / 2 or 0.01!r}', f'dim diameter {t[1]} {t[4]}']
         return variants.circle_variant if n >= 5 and mode in ('through', 'diameter', 'tangent') else None
     if head == 'arc':
         return variants.arc_variant if n == 6 and mode in ('through', 'tangent') and tokens[5] != 'cw' else None
@@ -458,23 +589,77 @@ def _maker(tokens):
     return getattr(variants, head)
 
 
+def _coordinate_line(tokens, where, shapes):
+    """line NAME U1 V1 U2 V2 (or one end a point: line NAME P U V, line NAME U V P): an end that lands on a point already drawn (the
+    last line's end) is that point, so lines written end to end by coordinates join into one outline; any other end is a new point
+    NAME.a or NAME.b."""
+    name, out, ends, rest = tokens[1], [], [], list(tokens[2:])
+    for suffix in ('a', 'b'):
+        if _PLACE.fullmatch(rest[0]) is None and not rest[0].startswith('#'):   # a point already drawn: line NAME P U V
+            ends.append(rest.pop(0))
+            continue
+        u, v = rest.pop(0), rest.pop(0)
+        spot = (_value(u, shapes.dimensions, where), _value(v, shapes.dimensions, where))
+        found = next((known for known, at in shapes.known.items() if math.dist(at, spot) < 1e-9), None)
+        if found is None:
+            found = f'{name}.{suffix}'
+            out.append(_point_text(found, *spot))
+            shapes.known[found] = spot
+        ends.append(found)
+    return out + [f'line {name} {ends[0]} {ends[1]}']
+
+
 _PLACE = re.compile(r'[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?(mm|cm|m|in)?')
 
 
 def _split(text):
+    from mtstudio.kernel import sketch_blocks
     from mtstudio.kernel.sketch_more import split
-    return split(text)
+    return sketch_blocks.tokens(text) if sketch_blocks.is_block(text) else split(text)
 
 
 _SHOWN_AS = ('ordinate', 'flip', 'hidden')      # after `at DU DV`: how the editor draws a dimension, not geometry
+_NOTES = re.compile(r'(tol|pre|suf|dec|name|dwg):(\S+)')       # last of all: tolerance, text before and after the value, decimals (audit DM-089, 093, 095), name (DM-041), dwg:yes = put this size on the drawing (DM-155)
+
+
+def dimension_note(tokens, where=''):
+    """(the tokens without their note words, {'tol', 'pre', 'suf', 'dec'}) of a dim or ref statement: `dim dx a b #0 tol:H7 pre:2X suf:THRU_ALL dec:2`, an underscore for a
+    space. A tolerance that cannot be read is refused here, so nobody draws one the checks and the drawing cannot use."""
+    note = {}
+    while len(tokens) > 3 and (found := _NOTES.fullmatch(tokens[-1])) and found[1] not in note:
+        note[found[1]], tokens = found[2].replace('_', ' '), tokens[:-1]
+    if 'tol' in note:
+        from mtstudio.kernel import tolerances
+        try:
+            tolerances.read(note['tol'], angle=tokens[1] in _ANGLE_KINDS)
+        except ValueError as exc:
+            raise SketchError(f'{where}: {exc}') from exc
+    if 'name' in note:      # a driven size later steps can read: `ref distance P Q name:gap`, then sketch.gap
+        if tokens[0] != 'ref':
+            raise SketchError(f'{where}: only a driven size (ref) takes a name. A size that drives the sketch can read a parameter instead')
+        note['name'] = note['name'].replace(' ', '_')
+        if not re.fullmatch(r'[A-Za-z]\w*', note['name']):
+            raise SketchError(f"{where}: a name is a letter followed by letters, digits or underscores, not {note['name']}")
+    if note.get('dwg', 'yes') != 'yes' or 'dwg' in note and (tokens[0] != 'dim' or tokens[1] in _ANGLE_KINDS):
+        raise SketchError(f'{where}: dwg:yes goes on a length that drives the sketch')
+    if 'dec' in note and not re.fullmatch(r'[0-6]', note['dec']):
+        raise SketchError(f'{where}: dec takes a whole number of decimals from 0 to 6')
+    return tokens, note
+
+
+_ANGLE_KINDS = ('angle', 'corner', 'anglepts', 'arcangle', 'doubleangle')
 
 
 def _statements(entities, dimensions, angles):
     """The statements as (tokens, where), with each shorthand written out as the plain statements it stands for (they keep its `where`)."""
-    rows = []
+    from mtstudio.kernel import sketch_blocks
+    rows, numbers, blocks = [], [], sketch_blocks.definitions(entities)
     for number, text in enumerate(entities, 1):
         tokens = _split(text)
+        if tokens[:1] == ['block']:      # a definition draws nothing: its copies do
+            continue
         if tokens and tokens[0] in ('dim', 'ref'):
+            tokens = dimension_note(tokens, f'Sketch statement {number} ("{text}")')[0]
             # `... at DU DV ordinate|flip|hidden`: how the editor draws the value (an ordinate leader, arrowheads flipped, the value hidden;
             # audit SK-058 / SK-060, 2026-12-08). Words of the drawing only, each once, after the place; the place is checked below.
             words = 0
@@ -491,21 +676,57 @@ def _statements(entities, dimensions, angles):
             from mtstudio.kernel import sketch_grammar
             sketch_grammar.check(tokens, f'Sketch statement {number} ("{text}")')      # the statement's shape, from the one grammar
             rows.append((tokens, f'Sketch statement {number} ("{text}")'))
-    if not any(_maker(tokens) is not None for tokens, _ in rows):
+            numbers.append(number)
+    if not any(_maker(tokens) is not None or tokens[0] in ('pattern', 'insert') for tokens, _ in rows):
         return rows
     shapes, out = _Shapes(rows, dimensions, angles), []
-    for tokens, where in rows:
+    _refuse_shared_names([*((['block', name], '') for name in blocks), *rows])
+    for (tokens, where), number in zip(rows, numbers):
         maker = _maker(tokens)
+        if tokens[0] == 'pattern':      # copies of items drawn before it, at their solved places moved or turned (sketch_pattern)
+            from mtstudio.kernel import sketch_pattern
+            maker = lambda t, w, s, number=number: sketch_pattern.expand(t, w, entities, number - 1, dimensions, angles, [row for row, _ in out])
+        if tokens[0] == 'insert':      # a copy of a block: rigid (sketch_blocks)
+            maker = lambda t, w, s: sketch_blocks.expand(t, w, blocks, dimensions, angles)
         if maker is None:
             out.append((tokens, where))
             continue
         for text in maker(tokens, where, shapes):
-            made = _split(text)
+            made = text if isinstance(text, list) else _split(text)
             out.append((made, where))
             if made[0] == 'point':
                 shapes.known[made[1]] = (float(made[2]), float(made[3]))
             shapes.register(made)
     return out
+
+
+_SHAPES = {'block', 'insert', 'rectangle', 'slot', 'polygon', 'pattern', 'regular', 'eslot', 'aerofoil', 'equation'}
+_EDGES = {'line', 'axis', 'arc', 'circle', 'ellipse', 'spline', 'bspline', 'conic', 'fillet', 'chamfer'}
+
+
+def _refuse_shared_names(rows):
+    """`rectangle r ...` and then `circle r ...`: r meant both, and nothing said so (MT review B8, 2026-12-13). Two plain edges or points of one
+    name are refused where they are read (parse); a shape is written out as edges of other names, so it is looked at here."""
+    names = {}
+    for tokens, where in rows:
+        if len(tokens) < 2 or tokens[0] not in _SHAPES | _EDGES:
+            continue
+        before = names.get(tokens[1])
+        names.setdefault(tokens[1], tokens[0])
+        if before and (before in _SHAPES or tokens[0] in _SHAPES):
+            raise SketchError(f'{where}: {tokens[1]} already exists (a {before}): give this one another name')
+
+
+def unused_dimensions(entities, dimensions):
+    """A note for the values of `dimensions` no statement uses (#0 is the first): usually a number that was meant to drive something."""
+    used = {int(found) for text in entities if isinstance(text, str) for found in re.findall(r'#(\d+)', text)}
+    spare = [f'#{index} ({_shown_size(value)})' for index, value in enumerate(dimensions or []) if index not in used]
+    return f"No sketch statement uses {', '.join(spare[:4])}{' and more' if len(spare) > 4 else ''} of the dimensions list" if spare else ''
+
+
+def _shown_size(value):
+    value = value.get('value', value) if isinstance(value, dict) else value
+    return f'{value * 1000:g} mm' if isinstance(value, (int, float)) else str(value)
 
 
 def parse(entities, dimensions=None, angles=None):
@@ -514,13 +735,20 @@ def parse(entities, dimensions=None, angles=None):
     if not isinstance(entities, list) or len(entities) > MAX_STATEMENTS:
         raise SketchError(f'A sketch needs an ordered list of at most {MAX_STATEMENTS} statements')
     points, fixed, edges, constraints, merged = {ORIGIN: [0.0, 0.0]}, {ORIGIN}, {}, [], {}
-    rows, pairs, fillets, construction, fixed_curves = [], [], [], [], []
+    rows, pairs, fillets, construction, fixed_curves, equal_ellipses, unplaced = [], [], [], [], [], [], set()
     statements = _statements(entities, dimensions, angles)
     if len(statements) > 4 * MAX_STATEMENTS:
         raise SketchError(f'A sketch needs an ordered list of at most {MAX_STATEMENTS} statements')
     named = {tokens[1] for tokens, _ in statements if len(tokens) > 1 and tokens[0] in ('point', 'line', 'axis', 'arc', 'circle', 'ellipse', 'spline', 'fillet',
                                                                                            'bspline', 'conic', 'chamfer')}
-    regions, canvases, infinite, arc_where = [], [], [], {}
+    from mtstudio.kernel import sketch_blocks
+    regions, canvases, infinite, arc_where, rigid = [], [], [], {}, []
+    earcs = []
+    offsets, offset_statements = [], {where for tokens, where in statements if tokens[0] == OFFSET_RECORD}
+    if any(_split(text)[:1] == [OFFSET_RECORD] for text in entities):      # written by `offset` for itself, not a statement of the language
+        raise SketchError(f'unknown statement {OFFSET_RECORD!r}: write offset NAME D E1 [E2 ...]')
+    if any(str(text).split(None, 1)[:1] == [sketch_blocks.RECORD] for text in entities):      # as above, by `insert`
+        raise SketchError(f'unknown statement {sketch_blocks.RECORD!r}: write insert NAME BLOCK U V')
     for axis, (du, dv) in BUILTIN_AXES.items():      # H and V, unless the sketch has its own
         if axis not in named and f'__{axis}' not in named:
             points[f'__{axis}'] = [du, dv]
@@ -545,6 +773,12 @@ def parse(entities, dimensions=None, angles=None):
                 if f'{tokens[1]}.{suffix}' in points:
                     raise SketchError(f'{where}: point {tokens[1]}.{suffix} already exists')
                 points[f'{tokens[1]}.{suffix}'] = [0.0, 0.0]
+        elif tokens[0] == 'ellipse' and len(tokens) > 1:      # the ends of its axes that the sketch speaks of (_ellipse_marks puts them in place)
+            from mtstudio.kernel.sketch_touch import asked_of
+            for end in asked_of(tokens[1], [' '.join(row) for row, _ in statements])[0]:
+                if f'{tokens[1]}.{end}' not in points:
+                    points[f'{tokens[1]}.{end}'] = [0.0, 0.0]
+                    unplaced.add(f'{tokens[1]}.{end}')
 
     # `coincident P Q` makes P and Q one point. The first name of a group stands for it; a pair that is already one point, or a point
     # joined to itself, changes nothing, so a cycle can never loop.
@@ -553,12 +787,20 @@ def parse(entities, dimensions=None, angles=None):
             name = merged[name]
         return name
 
+    held = fixed | {row[1] for row, _ in statements if row[0] == 'fix' and len(row) == 2}
     for first, second, where in pairs:
         for name in (first, second):
             if name not in points:
-                raise SketchError(f'{where}: there is no point {name}')
+                raise no_point(name, where, points)
         a, b = root(first), root(second)
+        if a in unplaced:      # the point that has a place of its own gives it
+            a, b = b, a
         if a != b:
+            if b in held:      # a point that is held keeps its place, whichever is named first: the circle stayed where it was drawn, 1 mm off the origin
+                if a in held and math.dist(points[a], points[b]) > 1e-6:
+                    raise SketchError(f'{where}: {first} and {second} are both fixed, and they are not at one place. Let one of them go')
+                points[a] = list(points[b])
+                held.add(a)
             merged[b] = a
     for edge in edges.values():       # the built-in axes start at the origin, whatever point it has been joined to
         edge['points'][0] = root(ORIGIN)
@@ -566,7 +808,7 @@ def parse(entities, dimensions=None, angles=None):
     def point(name, where):
         found = root(name)
         if found not in points:
-            raise SketchError(f'{where}: there is no point {name}')
+            raise no_point(name, where, points)
         return found
 
     def edge_name(name, where):
@@ -577,10 +819,31 @@ def parse(entities, dimensions=None, angles=None):
     def straight(name):
         return name in edges and edges[name]['kind'] in STRAIGHT
 
-    for tokens, where in rows:
+    def read_in_turn():
+        """The statements one by one; the rules each one added are marked with the offset that wrote them, if one did."""
+        for tokens, where in rows:
+            first = len(constraints)
+            yield tokens, where
+            if where in offset_statements:
+                for row in constraints[first:]:
+                    row['offset'] = where
+
+    for tokens, where in read_in_turn():
         kind = tokens[0]
         if kind in ('point', 'coincident'):
             continue
+        if kind == OFFSET_RECORD:
+            offsets.append({'name': tokens[1], 'value': tokens[2], 'side': float(tokens[3]), 'closed': tokens[4] == 'closed', 'where': where,
+                            'edges': [(tokens[i], tokens[i + 1], tokens[i + 2] == '+') for i in range(5, len(tokens), 3)]})
+            continue
+        if kind == sketch_blocks.RECORD:
+            rigid.append(sketch_blocks.group(tokens, point, edges, constraints, where))
+            continue
+        if kind == EARC_RECORD:
+            earcs.append(tokens[1])
+            continue
+        if earcs and kind in EARC_RULES:      # a rule on one piece of an elliptical arc, or on the arc by its name, is one on its ellipse
+            tokens = [tokens[0], *(f'{found[1]}.e' if (found := _EARC_PIECE.fullmatch(word)) and found[1] in earcs else word for word in tokens[1:])]
         if kind == 'fix':
             if len(tokens) != 2:
                 raise SketchError(f'{where}: write fix P')
@@ -616,6 +879,7 @@ def parse(entities, dimensions=None, angles=None):
                 raise SketchError(f'{where}: write ellipse NAME C A B [D]: half-axis A along D degrees from the first axis, half-axis B across it')
             edges[edge_name(tokens[1], where)] = {'kind': 'ellipse', 'name': tokens[1], 'center': point(tokens[2], where), 'major': tokens[3], 'minor': tokens[4],
                                                  'angle': tokens[5] if len(tokens) == 6 else '0', 'where': where}
+            _ellipse_marks(edges[tokens[1]], [' '.join(row) for row, _ in statements], points, edges, constraints, dimensions, angles, root, merged)
         elif kind == 'fixcurve' and len(tokens) == 2:
             fixed_curves.append((tokens[1], where))
         elif kind == 'construction':
@@ -630,18 +894,24 @@ def parse(entities, dimensions=None, angles=None):
             # the arc exists from here on (later statements may name it); where it runs is settled once every edge is known (_place_fillets)
             edges[name] = {'kind': 'arc', 'name': name, 'center': fillets[-1]['made'][2], 'points': fillets[-1]['made'][:2], 'cw': False, 'fillet': True}
         elif kind == 'tangent':
+            touch = ''      # tangent E F inside | outside: which way two circles or arcs touch, when the drawing does not say it (SK-071)
+            if len(tokens) == 4 and tokens[3] in ('inside', 'outside') and tokens[3] not in points and all(name in edges and edges[name]['kind'] in ROUND for name in tokens[1:3]):
+                touch, tokens = tokens[3], tokens[:3]
             names = tokens[1:3] if len(tokens) == 4 else tokens[1:]
-            if len(names) != 2 or any(name not in edges or edges[name]['kind'] not in STRAIGHT + ROUND for name in names) or names[0] == names[1]:
-                raise SketchError(f'{where}: write tangent E F (or tangent E F P, touching at point P) with a line and a circle or arc, or two circles/arcs')
+            if len(names) != 2 or any(name not in edges or edges[name]['kind'] not in STRAIGHT + ROUND + BENT for name in names) or names[0] == names[1]:
+                raise SketchError(f'{where}: write tangent E F (or tangent E F P, touching at point P) with a line and a curve, or two curves')
             if all(straight(name) for name in names):
                 raise SketchError(f'{where}: two lines cannot be tangent; use parallel, or coincident ends')
             shared = [point(tokens[3], where)] if len(tokens) == 4 else \
                 [name for name in edges[names[0]].get('points', []) if name in edges[names[1]].get('points', [])]
             # edges that share an end touch there: held as "the radius there is square to the line" (or the centres and the end in a row),
             # which, unlike the distance from the centre, is not flat where it is met
-            constraints.append({'kind': 'tangent', 'edges': names, 'at': shared[0] if shared else None, 'text': ' '.join(tokens)})
+            if any(edges[name]['kind'] in BENT for name in names):
+                constraints += _curve_rule('touch', names, tokens[3:], where, point, edges, points, ' '.join(tokens))
+                continue
+            constraints.append({'kind': 'tangent', 'edges': names, 'at': shared[0] if shared else None, 'text': ' '.join([*tokens, touch] if touch else tokens), **({'touch': touch} if touch else {})})
         elif kind in P3_STATEMENTS:
-            made = _p3_statement(tokens, where, point, edges, edge_name, constraints, fillets, construction, regions, canvases, infinite)
+            made = _p3_statement(tokens, where, point, edges, edge_name, constraints, fillets, construction, regions, canvases, infinite, points)
             if made is not None:
                 edges.update(made)
         elif kind == 'spline':
@@ -663,7 +933,8 @@ def parse(entities, dimensions=None, angles=None):
                     handles[vertices.index(at)] = _angle_value(turn, angles or [], where)
                 edge['handles'] = handles
                 if pulls:      # audit SK-069: how hard each handle pulls; a plain handle keeps the natural pull
-                    edge['pulls'] = {vertices.index(at): weight for at, weight in pulls.items()}
+                    from mtstudio.kernel.sketch_touch import handle_length
+                    edge['pulls'] = {vertices.index(at): handle_length(_value(weight, dimensions, where), where) if isinstance(weight, str) else weight for at, weight in pulls.items()}
             edges[edge_name(tokens[1], where)] = edge
         elif kind in ('horizontal', 'vertical'):
             if len(tokens) == 2 and tokens[1] in edges and edges[tokens[1]]['kind'] in ('line', 'axis'):
@@ -673,19 +944,30 @@ def parse(entities, dimensions=None, angles=None):
             else:
                 raise SketchError(f'{where}: write {kind} LINE or {kind} P Q')
             constraints.append({'kind': kind, 'a': a, 'b': b, 'text': ' '.join(tokens)})
+        elif kind == 'perpendicular' and len(tokens) in (3, 4) and sum(straight(name) for name in tokens[1:3]) == 1 and any(name in edges and edges[name]['kind'] in ROUND + BENT for name in tokens[1:3]):
+            # square to a curve (SK-063): through the centre of a circle or an arc; to the way another curve runs where the line meets it
+            names = sorted(tokens[1:3], key=straight)
+            if edges[names[0]]['kind'] in ROUND:
+                constraints.append({'kind': 'online', 'a': edges[names[0]]['center'], 'line': list(edges[names[1]]['points']), 'text': ' '.join(tokens)})
+            else:
+                constraints += _curve_rule('normal', names, tokens[3:], where, point, edges, points, ' '.join(tokens))
         elif kind in ('parallel', 'perpendicular'):
             if len(tokens) != 3 or any(name not in edges or edges[name]['kind'] not in ('line', 'axis') for name in tokens[1:]):
-                raise SketchError(f'{where}: write {kind} L M, where both are lines')
+                oval = next((name for name in tokens[1:3] if name in edges and edges[name]['kind'] == 'ellipse'), None)
+                raise SketchError(f'{where}: write {kind} L M, where both are lines' + (f'. The axes of ellipse {oval} are the lines {oval}.major and {oval}.minor' if oval else ''))
             if tokens[1] == tokens[2]:
                 raise SketchError(f'{where}: name two different lines')
             constraints.append({'kind': kind, 'lines': [list(edges[name]['points']) for name in tokens[1:]], 'text': ' '.join(tokens)})
         elif kind == 'equal':
             if len(tokens) < 3 or any(name not in edges for name in tokens[1:]) or len(set(tokens[1:])) != len(tokens) - 1:
                 raise SketchError(f'{where}: write equal E F [G ...] with two or more different edges')
+            if all(edges[name]['kind'] == 'ellipse' for name in tokens[1:]):      # the same two half-axes (SK-062); they are values, so settled once all are read
+                equal_ellipses.append((tokens[1:], where))
+                continue
             # not `straight`: that name is the helper above, and rebinding it here broke every `tangent` after an `equal` ("'set' object is not callable")
             straight_kinds, round_ = {'line', 'axis'}, {'arc', 'circle'}
             if not ({edges[name]['kind'] for name in tokens[1:]} <= straight_kinds or {edges[name]['kind'] for name in tokens[1:]} <= round_):
-                raise SketchError(f'{where}: equal takes lines only, or circles/arcs only')
+                raise SketchError(f'{where}: equal takes lines only, circles/arcs only, or ellipses only')
             # equal E F G ...: each one equal to the one before (a chain, not a star on the first: the same lengths, but each equation shares
             # unknowns with its two neighbours only, so the solve's system stays banded; 40 equal lines, audit SK-052)
             for before, other in zip(tokens[1:], tokens[2:]):
@@ -696,7 +978,7 @@ def parse(entities, dimensions=None, angles=None):
         elif kind == 'online' and len(tokens) == 3 and tokens[2] in edges and edges[tokens[2]]['kind'] in CURVE_KINDS:
             # a point on a spline, bspline or conic: where a line trimmed or extended to the curve ends (the curve cuts it there)
             constraints.append({'kind': 'oncurve', 'a': point(tokens[1], where), 'edge': tokens[2], 'text': ' '.join(tokens)})
-        elif kind == 'online' and len(tokens) == 3 and tokens[2] in edges and edges[tokens[2]]['kind'] in ('arc', 'circle'):
+        elif kind == 'online' and len(tokens) == 3 and tokens[2] in edges and edges[tokens[2]]['kind'] in ('arc', 'circle', 'ellipse'):
             constraints.append({'kind': 'oncurve', 'a': point(tokens[1], where), 'edge': tokens[2], 'text': ' '.join(tokens)})
         elif kind == 'midpoint' and len(tokens) == 4:
             a, b = point(tokens[2], where), point(tokens[3], where)
@@ -705,11 +987,13 @@ def parse(entities, dimensions=None, angles=None):
             constraints.append({'kind': 'midpoint', 'a': point(tokens[1], where), 'line': [a, b], 'text': ' '.join(tokens)})
         elif kind == 'midpoint' and len(tokens) == 3 and tokens[2] in edges and edges[tokens[2]]['kind'] == 'arc':
             constraints.append({'kind': 'arcmid', 'a': point(tokens[1], where), 'edge': tokens[2], 'text': ' '.join(tokens)})
+        elif kind == 'midpoint' and len(tokens) == 3 and tokens[2] in edges and edges[tokens[2]]['kind'] in CURVE_KINDS:      # half the length along it (SK-062)
+            constraints.append({'kind': 'curvemid', 'a': point(tokens[1], where), 'edge': tokens[2], 'text': ' '.join(tokens)})
         elif kind in ('midpoint', 'online'):
             if len(tokens) != 3 or tokens[2] not in edges or edges[tokens[2]]['kind'] not in ('line', 'axis'):
                 if kind == 'midpoint':
-                    raise SketchError(f'{where}: write midpoint P L (a line), midpoint P A B (two points) or midpoint P K (an arc)')
-                raise SketchError(f'{where}: write {kind} P L, where L is a line' + (' (or a circle or arc)' if kind == 'online' else ''))
+                    raise SketchError(f'{where}: write midpoint P L (a line), midpoint P A B (two points) or midpoint P K (an arc or a spline)')
+                raise SketchError(f'{where}: write {kind} P L, where L is a line' + (' (or a curve)' if kind == 'online' else ''))
             constraints.append({'kind': kind, 'a': point(tokens[1], where), 'line': list(edges[tokens[2]]['points']), 'text': ' '.join(tokens)})
         elif kind == 'symmetric' and len(tokens) == 4 and tokens[1] in edges and tokens[2] in edges and root(tokens[1]) not in points:
             constraints += _symmetric_edges(tokens, where, edges, points)
@@ -727,8 +1011,8 @@ def parse(entities, dimensions=None, angles=None):
             if 'condition' in tokens:
                 cut = tokens.index('condition')
                 arcs, tokens = tokens[cut + 1:], tokens[:cut]
-                if len(tokens) < 2 or tokens[1] != 'distance':
-                    raise SketchError(f'{where}: only dim distance takes a condition (min or max to the side of a circle or arc)')
+                if len(tokens) < 2 or tokens[1] not in ('distance', 'gap'):
+                    raise SketchError(f'{where}: only dim distance and dim gap take a condition (min or max to the side of a circle or arc)')
             if driven:
                 if len(tokens) < 3:
                     raise SketchError(f'{where}: write ref KIND ..., a dim statement without its value, for example ref distance P Q')
@@ -744,6 +1028,9 @@ def parse(entities, dimensions=None, angles=None):
                     constraints[-1]['arcs'] = _arc_conditions(arcs, a, b, edges, point, where)
                     constraints[-1]['text'] += ' condition ' + ' '.join(arcs)
             elif tokens[1] == 'angle':
+                # `back`: the angle is to the line's other way, from its second point to its first; `ahead`: it is to the way the line runs
+                said = tokens[-1] if len(tokens) > 4 and tokens[-1] in ('back', 'ahead') and not driven else ''
+                tokens = tokens[:-1] if said else tokens
                 if len(tokens) not in (4, 5):
                     raise SketchError(f'{where}: write dim angle L M D or dim angle L D')
                 names = tokens[2:-1]
@@ -751,7 +1038,9 @@ def parse(entities, dimensions=None, angles=None):
                     raise SketchError(f'{where}: an angle is between two different lines, or one line and the first axis')
                 if tokens[-1].startswith('#'):
                     raise SketchError(f'{where}: an angle is degrees as a plain number, or @i from the angles list; #i is for lengths')
-                constraints.append({'kind': 'angle', 'lines': [list(edges[name]['points']) for name in names], 'value': tokens[-1], 'where': where, 'text': ' '.join(tokens)})
+                constraints.append({'kind': 'angle', 'lines': [list(edges[name]['points']) for name in names], 'value': tokens[-1], 'where': where, 'text': ' '.join(tokens) + (f' {said}' if said else '')})
+                if said:
+                    constraints[-1]['way'] = said
             elif tokens[1] == 'corner':
                 if len(tokens) != 5 or not all(straight(name) for name in tokens[2:4]) or tokens[2] == tokens[3]:
                     raise SketchError(f'{where}: write dim corner L M D, where L and M are two lines that meet at a point')
@@ -782,6 +1071,11 @@ def parse(entities, dimensions=None, angles=None):
                         raise SketchError(f'{where}: write dim between L M V, where L and M are two different lines')
                     measured, along = list(edges[tokens[3]]['points']), tokens[2]
                 constraints.append({'kind': 'linegap', 'a': measured[0], 'measured': measured, 'line': list(edges[along]['points']), 'value': tokens[4], 'where': where, 'text': ' '.join(tokens)})
+                if tokens[1] == 'between':
+                    constraints[-1]['lines'] = tokens[2:4]
+                if arcs:      # DM-011: to the near or far side of the circle centred on P
+                    constraints[-1]['arcs'] = _arc_conditions(arcs, measured[0], None, edges, point, where)
+                    constraints[-1]['text'] += ' condition ' + ' '.join(arcs)
             elif tokens[1] in ('arclength', 'arcangle'):
                 if len(tokens) != 4 or tokens[2] not in edges or edges[tokens[2]]['kind'] != 'arc':
                     raise SketchError(f'{where}: write dim {tokens[1]} E V, where E is an arc')
@@ -790,8 +1084,8 @@ def parse(entities, dimensions=None, angles=None):
                 constraints.append({'kind': tokens[1], 'edge': tokens[2], 'value': tokens[3], 'where': where, 'text': ' '.join(tokens)})
             elif tokens[1] == 'pathlength':      # audit SK-057 (round 3): the length of a path of edges
                 names = tokens[2:-1]
-                if len(names) < 1 or any(name not in edges or edges[name]['kind'] not in (*STRAIGHT, *ROUND) for name in names) or len(set(names)) != len(names):
-                    raise SketchError(f'{where}: write dim pathlength E F ... V, where E, F ... are different lines, arcs or circles')
+                if len(names) < 1 or any(name not in edges or edges[name]['kind'] not in (*STRAIGHT, *ROUND, *BENT) for name in names) or len(set(names)) != len(names):
+                    raise SketchError(f'{where}: write dim pathlength E F ... V, where E, F ... are different lines, arcs, circles or splines')
                 constraints.append({'kind': 'pathlength', 'edges': names, 'value': tokens[-1], 'where': where, 'text': ' '.join(tokens)})
             elif tokens[1] == 'doubleangle':      # audit SK-057 (round 3): an angle doubled about a centre line
                 if len(tokens) != 5 or not all(straight(name) for name in tokens[2:4]) or tokens[2] == tokens[3]:
@@ -809,7 +1103,8 @@ def parse(entities, dimensions=None, angles=None):
                 if driven:
                     constraints.append({'kind': 'ellipseaxis', 'edge': tokens[2], 'axis': tokens[1], 'where': where, 'text': ' '.join(tokens)})
                 else:
-                    edges[tokens[2]]['major' if tokens[1] == 'major' else 'minor'] = tokens[3]
+                    edges[tokens[2]][tokens[1]] = tokens[3]
+                    edges[tokens[2]].setdefault('sized', {})[tokens[1]] = tokens[3]
                     continue
             elif tokens[1] in ('radius', 'diameter'):
                 if len(tokens) != 4 or tokens[2] not in edges or edges[tokens[2]]['kind'] not in ('arc', 'circle'):
@@ -823,6 +1118,11 @@ def parse(entities, dimensions=None, angles=None):
                 constraints[-1]['scale'] = 2.0 if tokens[1] in ('diameter', 'doubleangle') else 1.0      # a doubled angle measures its half
                 constraints[-1]['text'] = ' '.join(['ref', *tokens[1:-1], *(['condition', *arcs] if arcs else [])])
         else:
+            from mtstudio.kernel.ops.sketch import REFERENCE_WORDS
+            if kind in REFERENCE_WORDS and len(tokens) > 1:      # a linking statement and no list to read it from
+                from mtstudio.kernel.sketch_datums import LISTS
+                listed = LISTS.get(kind, 'references')
+                raise SketchError(f'{where}: {tokens[1]} follows an entry of {listed}, and the sketch has no {listed}: write {listed} = [...];')
             raise SketchError(f'{where}: unknown statement {kind!r}')
     for name, where in fixed_curves:
         edge = edges.get(name)
@@ -831,7 +1131,10 @@ def parse(entities, dimensions=None, angles=None):
         fixed.update(edge.get('points', []))
         if 'center' in edge:
             fixed.add(edge['center'])
-        if edge['kind'] == 'circle':
+        # a pattern's copy of a circle keeps the original's size, unless a rule of the sketch gives the copy a size of its own
+        own_size = '("pattern ' in where and any(row['kind'] in ('radius', 'equal', 'equallength', 'radiusgap', 'pathlength', 'tangent', 'distance') and 'offset' not in row
+                                                 and name in [row.get('edge'), *(row.get('edges') or []), *(arc for _, arc in row.get('arcs') or [])] for row in constraints)
+        if edge['kind'] == 'circle' and not own_size:
             constraints.append({'kind': 'radius', 'edge': name, 'value': str(edge['radius']), 'where': where, 'text': f'fixcurve {name}'})
     for name, where, *_ in construction + infinite:
         glyphs = [key for key in edges if key.startswith(f'{name}.g') and edges[key]['kind'] == 'outline'] if name not in edges else []
@@ -845,11 +1148,40 @@ def parse(entities, dimensions=None, angles=None):
         edges[name]['infinite'] = True
         if oneway:
             edges[name]['ray'] = True       # drawn on past its second point only: its first point is where it starts
+    _same_ellipses(equal_ellipses, edges, dimensions)
+    _ends_on_curves(constraints, edges)
+    _same_images(edges)
+    _hold_offset_sides(points, edges, constraints, offsets)
     _fixed_arcs(points, {root(name) for name in fixed}, edges, constraints, arc_where)
     fillets = [_fillet_row(row, edges, point, fillets) for row in fillets]
     _place_fillets(points, edges, constraints, fillets, dimensions)
     return {'points': {name: list(value) for name, value in points.items() if name not in merged}, 'fixed': {root(name) for name in fixed}, 'edges': edges,
-            'constraints': constraints, 'fillets': fillets, 'regions': regions, 'canvases': canvases}
+            'constraints': constraints, 'fillets': fillets, 'offsets': offsets, 'earcs': earcs, 'statements': statements, 'regions': regions, 'canvases': canvases, 'aliases': {name: root(name) for name in merged},
+            **({'rigid': rigid} if rigid else {})}
+
+
+def _hold_offset_sides(points, edges, constraints, offsets):
+    """An offset copy stays on the side of its original it was asked for. Its rules measured how far apart the two are and not which way, so a
+    copy could settle on the other side (audit SK-037). `side` is the sign of the copy's radius less the original's, or of the original's
+    distance to the left of the line it is measured from."""
+    for offset in offsets:
+        sides = {}
+        for source, copy, ahead in offset['edges']:
+            edge = edges[source]
+            if edge['kind'] in STRAIGHT:
+                sides[source, copy] = offset['side'] if ahead else -offset['side']
+            elif edge['kind'] == 'circle':
+                sides[source, copy] = offset['side']
+            else:      # run counter-clockwise round its centre, its left is inward (the copy turns the way the original is taken to turn)
+                ccw_run = not edges[copy]['cw']
+                sides[source, copy] = -offset['side'] if ccw_run else offset['side']
+        for row in constraints:
+            if row.get('offset') != offset['where']:
+                continue
+            if row['kind'] == 'radiusgap' and tuple(row['edges']) in sides:
+                row['side'] = sides[tuple(row['edges'])]
+            elif row['kind'] == 'linegap' and row.get('lines') and tuple(row['lines']) in sides:
+                row['side'] = sides[tuple(row['lines'])]
 
 
 def _arc_conditions(words, a, b, edges, point, where):
@@ -905,8 +1237,10 @@ def _symmetric_edges(tokens, where, edges, points):
     if mirror['kind'] not in ('line', 'axis'):
         raise SketchError(f'{where}: write symmetric E F L, where L is a line')
     kinds = {first['kind'], second['kind']}
-    if not (kinds <= {'line', 'axis'} or kinds <= {'arc'} or kinds <= {'circle'}):
-        raise SketchError(f'{where}: symmetric E F L takes two lines, two arcs or two circles')
+    if not (kinds <= {'line', 'axis'} or kinds <= {'arc'} or kinds <= {'circle'} or len(kinds) == 1 and kinds <= set(CURVE_KINDS)):
+        raise SketchError(f'{where}: symmetric E F L takes two lines, two arcs, two circles or two splines')
+    if kinds <= set(CURVE_KINDS) and len(first['points']) != len(second['points']):
+        raise SketchError(f'{where}: {tokens[1]} has {len(first["points"])} points and {tokens[2]} has {len(second["points"])}: mirror images have the same number')
     a, b = (points[name] for name in mirror['points'])
     du, dv = b[0] - a[0], b[1] - a[1]
     size = du * du + dv * dv
@@ -921,7 +1255,20 @@ def _symmetric_edges(tokens, where, edges, points):
     pairs = []
     if first['kind'] in ('arc', 'circle'):
         pairs.append((first['center'], second['center']))
-    if first['kind'] != 'circle':
+    if first['kind'] in CURVE_KINDS:      # point by point, in the order that lies nearest as drawn (SK-042)
+        ring = bool(first.get('closed'))
+        mine, its = [list(edge['points'][:-1] if edge.get('closed') else edge['points']) for edge in (first, second)]
+        if ring != bool(second.get('closed')):
+            raise SketchError(f'{where}: {tokens[1]} and {tokens[2]}: one is closed and the other is not')
+        away = lambda row: sum(math.dist(image(points[p]), points[q]) for p, q in zip(mine, row))
+        its_way = min((its, its[::-1]), key=away)
+        pairs += list(zip(mine, its_way))
+        from mtstudio.kernel.sketch_touch import mirror as mirrored
+        why = mirrored(second, first, mirror['points'], its_way is not its)
+        if why:
+            raise SketchError(f'{where}: {why}')
+        second.setdefault('images', []).append((first, dict(zip(mine, its_way)), its_way is not its, where))
+    elif first['kind'] != 'circle':
         ends_f, ends_s = list(first['points']), list(second['points'])
         straight_pair = math.dist(image(points[ends_f[0]]), points[ends_s[0]]) + math.dist(image(points[ends_f[1]]), points[ends_s[1]])
         crossed_pair = math.dist(image(points[ends_f[0]]), points[ends_s[1]]) + math.dist(image(points[ends_f[1]]), points[ends_s[0]])
@@ -936,11 +1283,82 @@ def _symmetric_edges(tokens, where, edges, points):
     return rows
 
 
-P3_RULES = ('concentric', 'collinear', 'bisect', 'radiusgap', 'along', 'smooth', 'curvature', 'equallength')
-P3_STATEMENTS = ('bspline', 'conic', 'text', 'infinite', 'oneway', 'weight', 'region', 'canvas', 'concentric', 'collinear', 'bisect', 'along', 'smooth', 'curvature', 'chamfer', 'equallength')
+BENT = ('spline', 'bspline', 'conic', 'ellipse')      # the curves a circle's rules do not fit: sketch_touch.py holds theirs
 
 
-def _p3_statement(tokens, where, point, edges, edge_name, constraints, fillets, construction, regions, canvases, infinite):
+def _curve_rule(rule, names, at, where, point, edges, points, text):
+    """The rows of `tangent` or `perpendicular` with a curve among the two (sketch_touch.py). At a shared end a spline through points follows the
+    other edge and nothing is left to solve."""
+    from mtstudio.kernel import sketch_touch
+    if edges[names[0]].get('builtin') or edges[names[1]].get('builtin'):
+        at = at[:1]
+    on = lambda edge: list(edge.get('points') or []) if edge['kind'] in (*STRAIGHT, 'arc', 'spline') else [edge['points'][0], edge['points'][-1]] if edge.get('points') else []
+    shared = [point(at[0], where)] if at else [name for name in on(edges[names[0]]) if name in on(edges[names[1]])]
+    if rule == 'touch' and shared:
+        for mine, other in ((names[1], names[0]), (names[0], names[1])):
+            if sketch_touch.follow(edges[mine], edges[other], shared[0], points):
+                return []
+    return [{'kind': rule, 'edges': list(names), 'at': shared[0] if shared else None, 'text': text, 'where': where}]
+
+
+def _ends_on_curves(constraints, edges):
+    """A line or a curve tangent or square to another whose end is held on it (`online`) meets it there: the direction is taken at that end."""
+    on = {(row['a'], row['edge']) for row in constraints if row['kind'] == 'oncurve'}
+    for row in constraints:
+        if row['kind'] in ('touch', 'normal') and not row['at']:
+            first, second = row['edges']
+            row['at'] = next((end for mine, other in ((first, second), (second, first)) for end in (edges[mine].get('points') or []) if (end, other) in on), None)
+
+
+def _same_images(edges):
+    """Two control-point splines or conics held symmetric by their points are mirror images only when their other numbers agree too."""
+    for edge in edges.values():
+        for other, pairs, reverse, where in edge.get('images', []):
+            weights = {pairs[p]: w for p, w in (other.get('weights') or {}).items() if p in pairs and w != 1}
+            knots = [round(k, 9) for k in other.get('knots') or []]
+            knots = sorted(round(1 - k, 9) for k in knots) if reverse else knots
+            for what, mine, its in (('degree', edge.get('degree'), other.get('degree')), ('rho', edge.get('rho_value'), other.get('rho_value')),
+                                    ('weights', {p: w for p, w in (edge.get('weights') or {}).items() if w != 1}, weights), ('knots', [round(k, 9) for k in edge.get('knots') or []], knots)):
+                if mine != its:
+                    raise SketchError(f'{where}: {edge["name"]} and {other["name"]} differ in their {what}, so they cannot be mirror images. Make those the same first')
+
+
+def _ellipse_marks(edge, entities, points, edges, constraints, dimensions, angles, root, merged):
+    """The four ends of an ellipse's axes, E.right, E.top, E.left, E.bottom, and the axes themselves, E.major and E.minor, as points and
+    construction lines of the sketch: those that a statement speaks of (SK-061, SK-064)."""
+    from mtstudio.kernel import sketch_touch
+    name = edge['name']
+    ends, axes = sketch_touch.asked_of(name, entities)
+    if not ends:
+        return
+    shape = (_value(edge['major'], dimensions, edge['where']), _value(edge['minor'], dimensions, edge['where']), _angle_value(edge['angle'], angles or [], edge['where']))
+    for end in ends:
+        at = root(f'{name}.{end}')
+        if at == f"{name}.{end}" and not any(root(other) == at for other in merged):      # made one with a point of the sketch (coincident), that point starts where it is drawn
+            points[at] = list(sketch_touch.quadrant({'shape': shape}, end, points[edge['center']]))
+        constraints.append({'kind': 'quadrant', 'a': at, 'edge': name, 'quadrant': end, 'text': f'ellipse {name} ({end})'})
+    for axis in axes:
+        edges[f'{name}.{axis}'] = {'kind': 'line', 'name': f'{name}.{axis}', 'points': [root(f'{name}.{end}') for end in sketch_touch.AXES[axis]], 'construction': True}
+
+
+def _same_ellipses(groups, edges, dimensions):
+    """`equal` on ellipses: each takes the half-axes of the first that has a dimension of its own, else of the first named."""
+    for names, where in groups:
+        for axis in ('major', 'minor'):
+            sized = [name for name in names if axis in edges[name].get('sized', {})]
+            lead = (sized or names)[0]
+            for name in sized[1:]:
+                if abs(_value(edges[name][axis], dimensions or [], where) - _value(edges[lead][axis], dimensions or [], where)) > TOLERANCE:
+                    raise SketchError(f'{where}: {lead} and {name} each have a dimension of their own for the {axis} half-axis, and the two differ. Remove one')
+            for name in names:
+                edges[name][axis] = edges[lead][axis]
+
+
+P3_RULES = ('concentric', 'collinear', 'bisect', 'radiusgap', 'along', 'smooth', 'curvature', 'flow', 'equallength', 'touch', 'normal', 'quadrant', 'curvemid')
+P3_STATEMENTS = ('bspline', 'conic', 'text', 'infinite', 'oneway', 'weight', 'region', 'canvas', 'concentric', 'collinear', 'bisect', 'along', 'smooth', 'curvature', 'flow', 'chamfer', 'equallength')
+
+
+def _p3_statement(tokens, where, point, edges, edge_name, constraints, fillets, construction, regions, canvases, infinite, points):
     """The statements added by P3 that parse() reads in place: new curves, new rules, chamfers, regions, text and canvases. New edges
     come back as {name: edge}; everything else is appended to the lists it belongs in."""
     from mtstudio.kernel import sketch_more as more
@@ -992,8 +1410,8 @@ def _p3_statement(tokens, where, point, edges, edge_name, constraints, fillets, 
         more.conic_weight(rho)
         return {edge_name(tokens[1], where): {'kind': 'conic', 'name': tokens[1], 'points': names, 'rho_value': rho}}
     if kind == 'text':
-        usage = (f'{where}: write text NAME P H "words" [font "Name"] [angle D] [bold] [italic] [align left|centre|right] '
-                 '[valign baseline|bottom|middle|top] [spacing F] [linespacing F] [path E [reverse]]')
+        usage = (f'{where}: write text NAME P H "words" [font "Name"] [angle D] [bold] [italic] [align left|centre|right|both] '
+                 '[valign baseline|bottom|middle|top] [spacing F] [linespacing F] [path E [reverse] [at V]]')
         if len(tokens) < 5 or not tokens[4].startswith('"'):
             raise SketchError(usage)
         options, i, font, turn, bold, italic = tokens[5:], 0, None, '0', False, False
@@ -1019,30 +1437,34 @@ def _p3_statement(tokens, where, point, edges, edge_name, constraints, fillets, 
                 layout['path'], i = options[i + 1], i + 2
             elif word == 'reverse' and 'path' in layout:
                 layout['reverse'], i = True, i + 1
+            elif word == 'at' and 'path' in layout and i + 1 < len(options):      # how far along the path it starts
+                layout['start'], i = options[i + 1], i + 2
             else:
                 raise SketchError(usage)
         anchor, words = point(tokens[2], where), more.unquote(tokens[4])
         made = {}
-        if not layout:      # as before: the whole string in one go
+        from mtstudio.kernel.sketch_strokes import is_strokes
+        if not layout and not is_strokes(font):      # as before: the whole string in one go
             for index, contour in enumerate(more.text_contours(words, 1.0, font, bold, italic), 1):
                 name = edge_name(f'{tokens[1]}.g{index}', where)
                 made[name] = {'kind': 'outline', 'name': name, 'points': [anchor], 'closed': True, 'contour': contour, 'height': tokens[3], 'turn': turn,
                               'where': where, 'text': tokens[1]}
             return made
-        path = layout.pop('path', None)
-        reverse = layout.pop('reverse', False)
-        if path and layout.get('align', 'left') in ('centre', 'center', 'right'):
-            along_align = layout['align']
-        else:
-            along_align = 'left'
+        path, reverse, start = layout.pop('path', None), layout.pop('reverse', False), layout.pop('start', '0')
+        along_align = layout.get('align', 'left')
         if path:
             layout['align'] = 'left'
+        elif along_align == 'both':
+            raise SketchError(f'{where}: align both spreads the letters over a curve: write path E too')
         for index, glyph in enumerate(more.text_glyphs(words, font, bold, italic, **layout), 1):
             name = edge_name(f'{tokens[1]}.g{index}', where)
             made[name] = {'kind': 'outline', 'name': name, 'points': [anchor], 'closed': True, 'contour': glyph['contour'], 'height': tokens[3], 'turn': turn,
                           'where': where, 'text': tokens[1], 'shift': list(glyph['shift'])}
+            if glyph['contour'].get('open'):      # a stroke of the single-line font: an open line, never a side of the profile
+                made[name].update(closed=False, stroke=True)
             if path:      # each letter stands on the path at its middle, turned with it: placed after the solve
-                made[name].update(path=path, reverse=reverse, along=glyph['shift'][0] + glyph['width'] / 2, along_align=along_align)
+                made[name].update(path=path, reverse=reverse, along=glyph['shift'][0] + glyph['width'] / 2, along_align=along_align, start=start,
+                                  letter=glyph['letter'], letters=glyph['letters'], width=glyph['line'], round=glyph['round'])
                 made[name]['shift'] = [-glyph['width'] / 2, glyph['shift'][1]]
         return made
     if kind in ('infinite', 'oneway', 'region', 'canvas'):
@@ -1055,9 +1477,15 @@ def _p3_statement(tokens, where, point, edges, edge_name, constraints, fillets, 
                 raise SketchError(f'{where}: write oneway L [M ...]: construction lines drawn from their first point on, without a far end')
             infinite += [(name, where, 'oneway') for name in tokens[1:]]
         elif kind == 'region':
-            if len(tokens) != 3:
-                raise SketchError(f'{where}: write region U V: the closed region of crossing curves around that point is the profile')
-            regions.append((_number(tokens[1], where), _number(tokens[2], where)))
+            if len(tokens) < 3:
+                raise SketchError(f'{where}: write region U V [left E ...] [right F ...]: the closed region of crossing curves around that point is the profile')
+            side, around = '', set()
+            for word in tokens[3:]:
+                if word in ('left', 'right'):
+                    side = word
+                else:
+                    around.add((word, side))
+            regions.append({'at': (_number(tokens[1], where), _number(tokens[2], where)), 'around': frozenset(around), 'where': where})
         else:
             if len(tokens) < 7 or not tokens[2].startswith('"'):
                 raise SketchError(f'{where}: write canvas NAME "image" U V W H [opacity O] [angle D]')
@@ -1096,8 +1524,8 @@ def _p3_statement(tokens, where, point, edges, edge_name, constraints, fillets, 
     elif kind == 'equallength':
         # audit SK-064 (2026-12-08): SolidWorks' Equal curve length. `equal` holds lines to one length or circles and arcs to one radius;
         # this holds the length along lines, arcs and circles (circumference) to one, across unlike kinds: a line as long as an arc
-        if len(tokens) < 3 or any(n not in edges or edges[n]['kind'] not in STRAIGHT + ROUND for n in tokens[1:]) or len(set(tokens[1:])) != len(tokens) - 1:
-            raise SketchError(f'{where}: write equallength E F [G ...] with two or more different lines, arcs or circles')
+        if len(tokens) < 3 or any(n not in edges or edges[n]['kind'] not in STRAIGHT + ROUND + BENT for n in tokens[1:]) or len(set(tokens[1:])) != len(tokens) - 1:
+            raise SketchError(f'{where}: write equallength E F [G ...] with two or more different lines or curves')
         for other in tokens[2:]:      # each one as long as the first
             constraints.append({'kind': 'equallength', 'edges': [tokens[1], other], 'text': text})
     elif kind == 'bisect':
@@ -1108,7 +1536,7 @@ def _p3_statement(tokens, where, point, edges, edge_name, constraints, fillets, 
         if len(tokens) != 4 or tokens[2] not in edges or edges[tokens[2]]['kind'] not in STRAIGHT + ROUND:
             raise SketchError(f'{where}: write along P E T: P is T of the way along line, arc or circle E (0 to 1)')
         constraints.append({'kind': 'along', 'a': point(tokens[1], where), 'edge': tokens[2], 'fraction': _number(tokens[3], where, None), 'text': text})
-    elif kind in ('smooth', 'curvature'):
+    elif kind in ('smooth', 'curvature', 'flow'):
         names = tokens[1:]
         if len(names) != 2 or any(n not in edges for n in names) or names[0] == names[1]:
             raise SketchError(f'{where}: write {kind} E F: two curves that share an end')
@@ -1117,19 +1545,26 @@ def _p3_statement(tokens, where, point, edges, edge_name, constraints, fillets, 
         if len(shared) != 1:
             raise SketchError(f'{where}: {names[0]} and {names[1]} must share exactly one end')
         for n in names:
-            if edges[n]['kind'] not in ('line', 'arc', 'bspline', 'conic'):
-                raise SketchError(f'{where}: {kind} joins lines, arcs, bsplines and conics ({n} is a {edges[n]["kind"]})')
-        constraints.append({'kind': kind, 'edges': list(names), 'at': shared[0], 'text': text})
+            if edges[n]['kind'] not in ('line', 'arc', 'spline', 'bspline', 'conic'):
+                raise SketchError(f'{where}: {kind} joins lines, arcs, splines and conics ({n} is a {edges[n]["kind"]})')
+        from mtstudio.kernel.sketch_touch import follow
+        # a spline through points takes the direction of the other at the joint, its curvature, and how fast that changes
+        # (a direction the spline has a handle for is held by an equation, and so is everything where no spline can follow)
+        taken = next(filter(None, (follow(edges[a], edges[b], shared[0], points, {'smooth': 1, 'curvature': 2, 'flow': 3}[kind]) for a, b in (names[::-1], names))), '')
+        if taken != 'all':
+            constraints.append({'kind': 'smooth' if taken else kind, 'edges': list(names), 'at': shared[0], 'text': text})
     return None
 
 
 def _fillet_row(row, edges, point, everything):
     """A fillet statement checked against the edges: the two edges and the corner point they share."""
     where, refs = row['where'], row['refs']
-    usable = lambda edge: edge['kind'] in ('line', 'arc') and not edge.get('construction') and not edge.get('fillet') and not edge.get('chamfer')
+    usable = lambda edge: edge['kind'] in ('line', 'arc') and not edge.get('fillet') and not edge.get('chamfer') and not edge.get('builtin')
     if len(refs) == 1:
         corner = point(refs[0], where)
         found = [edge['name'] for edge in edges.values() if usable(edge) and corner in edge['points']]
+        drawn = [name for name in found if not edges[name].get('construction')]
+        found = drawn or found      # construction lines at the corner are passed over, unless the corner is made of nothing else
         if len(found) != 2:
             raise SketchError(f'{where}: {len(found)} lines or arcs end at {refs[0]}; a fillet rounds a corner of exactly two')
     else:
@@ -1148,6 +1583,8 @@ def _fillet_row(row, edges, point, everything):
     if any(other is not row and other.get('corner') == corner for other in everything):
         raise SketchError(f'{where}: the corner at {corner} is rounded twice')
     row.update(edges=list(found), corner=corner)
+    if all(edges[name].get('construction') for name in found):      # the corner of a construction outline is construction too (audit SK-036)
+        edges[row['name']]['construction'] = True
     return row
 
 
@@ -1156,6 +1593,7 @@ def _place_fillets(points, edges, constraints, fillets, dimensions):
     about NAME.c joins them, held tangent to both with its radius, and the corner point stays on both edges' carriers (a "virtual sharp"),
     so every dimension to the corner still holds and the fillet's own points can be dimensioned. The starting places are the fillet worked
     out on the sketch as drawn."""
+    whole = {name: list(edge['points']) for name, edge in edges.items() if edge['kind'] == 'line'}      # each line from corner to corner, before it is cut back
     for fillet in fillets:
         where, corner, name = fillet['where'], fillet['corner'], fillet['name']
         made = fillet['made']
@@ -1192,11 +1630,38 @@ def _place_fillets(points, edges, constraints, fillets, dimensions):
         for edge, label in zip(pair, made):
             constraints.append({'kind': 'tangent', 'edges': [edge['name'], name], 'at': label, 'text': f'{text} (tangent to {edge["name"]})'})
             if edge['kind'] == 'line':
-                far = next(n for n in edge['points'] if n != label)
+                far = _other_end(edge, label, where)
                 constraints.append({'kind': 'online', 'a': corner, 'line': [label, far], 'text': f'{text} (corner {corner} on {edge["name"]})'})
             else:
                 constraints.append({'kind': 'oncurve', 'a': corner, 'edge': edge['name'], 'text': f'{text} (corner {corner} on {edge["name"]})'})
         constraints.append({'kind': 'radius', 'edge': name, 'value': fillet['value'], 'where': where, 'text': f'{text} (radius {fillet["value"]})'})
+    _hold_to_corners(edges, constraints, fillets, whole)
+
+
+def _other_end(edge, label, where):
+    far = next((name for name in edge['points'] if name != label), None)
+    if far is None:      # its two new ends were made one point
+        raise SketchError(f'{where}: the two ends of {edge["name"]} are the same point')
+    return far
+
+
+def _hold_to_corners(edges, constraints, fillets, whole):
+    """A line cut back at both ends is held by its two corners, not by what is left of it: where two fillets use it all up nothing is left
+    (two R10 on a 20 mm side, audit DM-050), and a line of no length has no direction to be tangent to or to keep a corner on."""
+    made = {name for fillet in fillets for name in fillet['made']}
+    both = {name for name, ends in whole.items() if name in edges and all(end in made for end in edges[name]['points'])}
+    texts = {f"{'chamfer' if fillet.get('chamfer') else 'fillet'} {fillet['name']} (" for fillet in fillets}
+    for row in constraints:
+        if not any(row.get('text', '').startswith(text) for text in texts):
+            continue
+        if row['kind'] == 'tangent':
+            line = next((name for name in row['edges'] if name in both), None)
+            if line:
+                row['line'] = whole[line]
+        elif row['kind'] == 'online':
+            line = next((name for name in both if set(edges[name]['points']) == set(row['line'])), None)
+            if line:
+                row.update(a=row['line'][0], line=whole[line])
 
 
 def _place_chamfer(chamfer, pair, points, edges, constraints, dimensions):
@@ -1225,7 +1690,7 @@ def _place_chamfer(chamfer, pair, points, edges, constraints, dimensions):
     text = f'chamfer {name}'
     for edge, label in zip(pair, made):
         if edge['kind'] == 'line':
-            far = next(n for n in edge['points'] if n != label)
+            far = _other_end(edge, label, where)
             constraints.append({'kind': 'online', 'a': corner, 'line': [label, far], 'text': f'{text} (corner {corner} on {edge["name"]})'})
         else:
             constraints.append({'kind': 'oncurve', 'a': corner, 'edge': edge['name'], 'text': f'{text} (corner {corner} on {edge["name"]})'})
@@ -1265,6 +1730,10 @@ def _angle_value(token, angles, where):
     return math.radians(_number(token, where, ANGLE_UNITS))
 
 
+def _wrapped(angle):
+    return math.atan2(math.sin(angle), math.cos(angle))
+
+
 # ---------------------------------------------------------------- the equations
 class _System:
     """The unknowns (free point coordinates, circle radii) and one residual row per equation."""
@@ -1285,8 +1754,26 @@ class _System:
                 self.names.append(name)
         self.values = [((_angle_value(row['value'], angles, row['where']) if row['kind'] in ('angle', 'corner', 'arcangle', 'doubleangle') else _value(row['value'], dimensions, row['where'])) if 'value' in row else None)
                        for row in sketch['constraints']]
+        # An angle between lines is held over the full turn, to the way the line runs or to its other way; which one is read off the drawing
+        self.any_way = False      # True: either way will do (the last resort of solve)
+        self.way_notes = []      # dimensions whose way had to be guessed, in words (the build and the editor say them)
+        self.ways = {index: self._angle_way(row, self.values[index]) for index, row in enumerate(sketch['constraints']) if row['kind'] == 'angle' and not row.get('driven')}
         # A tangent touches on the side it was drawn on: a line keeps the centre on its side, two circles touch outside or inside each other.
         self.sides = {index: self._tangent_side(row, self.x) for index, row in enumerate(sketch['constraints']) if row['kind'] == 'tangent' and not row['at']}
+        self.skip = frozenset()      # constraints left out of the solve (solve: one that repeats the others to a hair)
+        self.sizes = []              # (arc, the unknown that stands for its radius): keep_sizes
+
+    def keep_sizes(self, weights):
+        """Where the sketch leaves a choice, its arcs and circles keep their size and points move instead (SK-072: a slot drawn without `equal`
+        grew one end from R12 to R91 when its length went from 50 to 400 mm). Each free arc's radius becomes an unknown that is slow to change."""
+        for name, edge in self.sketch['edges'].items():
+            if edge['kind'] == 'circle':
+                weights[self.radius[name]] = SIZE_WEIGHT
+            elif edge['kind'] == 'arc' and not edge.get('fillet') and not edge.get('rigid') and any(n in self.index for n in (edge['center'], edge['points'][0])):
+                self.sizes.append((name, len(self.x)))
+                weights[len(self.x)] = SIZE_WEIGHT
+                self.x.append(self._length(edge['center'], edge['points'][0], self.x)[0])
+                self.names.append(None)
 
     def _joint_gap(self, row, x):
         """Two edges that touch at their shared end: the line along the radius there is zero (line and arc), or the two centres and the
@@ -1296,7 +1783,8 @@ class _System:
             first, second = second, first
         pu, pv, _ = self.coords(row['at'], x)
         if first['kind'] in STRAIGHT:
-            (au, av, _), (bu, bv, _) = self.coords(first['points'][0], x), self.coords(first['points'][1], x)
+            along = row.get('line') or first['points']
+            (au, av, _), (bu, bv, _) = self.coords(along[0], x), self.coords(along[1], x)
             cu, cv, _ = self.coords(second['center'], x)
             length = math.hypot(bu - au, bv - av) or 1e-12
             return ((pu - cu) * (bu - au) + (pv - cv) * (bv - av)) / length
@@ -1321,6 +1809,10 @@ class _System:
         if kind == 'line':
             return 1.0 if measure >= 0 else -1.0
         r1, r2 = radius
+        if row.get('touch') == 'outside':
+            return 0.0
+        if row.get('touch') == 'inside':
+            return 1.0 if r1 >= r2 else -1.0
         outside, inside = abs(measure - (r1 + r2)), abs(measure - abs(r1 - r2))
         return 0.0 if outside <= inside else (1.0 if r1 >= r2 else -1.0)
 
@@ -1338,7 +1830,8 @@ class _System:
         if row.get('directed'):      # from the first ray round to the second, counter-clockwise: past a half turn is the reflex side
             gap = math.atan2(first[0] * second[1] - first[1] * second[0], first[0] * second[0] + first[1] * second[1]) - target
             return math.atan2(math.sin(gap), math.cos(gap))
-        return math.atan2(abs(first[0] * second[1] - first[1] * second[0]), first[0] * second[0] + first[1] * second[1]) - target
+        # the corner opens to the side it was drawn on, over the full turn (audit DM-007: near 180 degrees it flipped to its mirror image, and past it was refused)
+        return _wrapped(row.setdefault('opens', 1.0 if first[0] * second[1] >= first[1] * second[0] else -1.0) * math.atan2(first[0] * second[1] - first[1] * second[0], first[0] * second[0] + first[1] * second[1]) - target)
 
     def _arc_middle_gap(self, row, part, x):
         """0: P is as far from one end of the arc as from the other. 1: P is on the arc's circle."""
@@ -1349,6 +1842,9 @@ class _System:
             return math.hypot(pu - au, pv - av) - math.hypot(pu - bu, pv - bv)
         cu, cv, _ = self.coords(edge['center'], x)
         return math.hypot(pu - cu, pv - cv) - self._radius_of(row['edge'], x)
+
+    def places(self, names, x):
+        return {name: self.coords(name, x)[:2] for name in names}
 
     def coords(self, name, x):
         if name in self.index:
@@ -1403,6 +1899,9 @@ class _System:
             return self._length(*edge['points'], x)[0]
         if edge['kind'] == 'circle':
             return 2 * math.pi * self._radius_of(name, x)
+        if edge['kind'] in BENT:
+            from mtstudio.kernel.sketch_touch import Curve, points_behind
+            return Curve(edge, self.places(points_behind(edge), x)).length()
         return self._radius_of(name, x) * self._arc_sweep({'edge': name}, x)
 
     def _size_gap(self, names, x, spans=None):
@@ -1415,22 +1914,54 @@ class _System:
     def _edge_unknowns(self, names):
         """Point names and circle names whose unknowns an `equal` constraint can move."""
         out = []
+        from mtstudio.kernel.sketch_touch import points_behind
         for name in names:
             edge = self.sketch['edges'][name]
-            out += list(edge.get('points', [])) + ([edge['center']] if 'center' in edge else [])
+            out += points_behind(edge)
             if edge['kind'] == 'circle':
                 out.append(('radius', name))
         return out
 
-    def _angle_gap(self, lines, target, x):
-        """The angle from the first line (or the first axis) to the last, less the wanted one, wrapped into (-pi/2, pi/2]: lines have no direction."""
+    def _line_turn(self, lines, x):
+        """The angle from the way the first line (or the first axis) runs to the way the last one runs, in (-pi, pi]."""
         def direction(line):
             (a, b) = line
             au, av, _ = self.coords(a, x); bu, bv, _ = self.coords(b, x)
             return bu - au, bv - av
         first, last = (direction(lines[0]), direction(lines[1])) if len(lines) == 2 else ((1.0, 0.0), direction(lines[0]))
-        measured = math.atan2(first[0] * last[1] - first[1] * last[0], first[0] * last[0] + first[1] * last[1])
-        difference = measured - target
+        return math.atan2(first[0] * last[1] - first[1] * last[0], first[0] * last[0] + first[1] * last[1])
+
+    def _angle_way(self, row, target):
+        """0 when a `dim angle` is measured to the way its last line runs, pi when to its other way. D and D + 180 name the same line, so which of
+        the two holds is read off the drawing, once, and then kept however far the value changes (audit DM-006: the nearer of the two was
+        taken at every solve, so a change of more than 90 degrees turned the line the opposite way). `back` or `ahead` in the statement says it outright.
+        Without it: the way the line runs, unless the drawing already stands at the other one."""
+        if row.get('way'):
+            return math.pi if row['way'] == 'back' else 0.0
+        off = abs(_wrapped(self._line_turn(row['lines'], self.x) - target))
+        if off <= math.pi / 2:
+            return 0.0
+        ends = [set(line) for line in row['lines']]
+        if len(ends) == 2 and len(ends[0] & ends[1]) == 1 and math.pi - off > math.radians(2):
+            # the lines meet: the angle that is seen there, between the two as they leave the corner they share
+            corner = next(iter(ends[0] & ends[1]))
+            return 0.0 if (row['lines'][0][0] == corner) == (row['lines'][1][0] == corner) else math.pi
+        if math.pi - off > math.radians(30):
+            return 0.0
+        if math.pi - off > math.radians(0.5):      # a drawing that stands at it already is read as it stands; here something moves, and not the way the number says
+            self.way_notes.append(f'{row["text"]} is {math.degrees(self._line_turn(row["lines"], self.x)) % 360:.4g} degrees as drawn, so it was measured to the other way of its last line. '
+                                  'Write back after the number to keep it so, or ahead to measure it to the way the line is drawn')
+        return math.pi
+
+    def _way_gap(self, index, row, x):
+        """How far a `dim angle` is from its value, over the full turn (either way round when `any_way`)."""
+        if self.any_way or index not in self.ways:
+            return self._angle_gap(row['lines'], self.values[index], x)
+        return _wrapped(self._line_turn(row['lines'], x) - self.values[index] - self.ways[index])
+
+    def _angle_gap(self, lines, target, x):
+        """The angle from the first line (or the first axis) to the last, less the wanted one, wrapped into (-pi/2, pi/2]: lines have no direction."""
+        difference = self._line_turn(lines, x) - target
         return math.atan2(math.sin(2 * difference), math.cos(2 * difference)) / 2     # a line has no direction: 40 and 220 degrees are the same line (30 and 150 still differ)
 
     def _symmetry_gap(self, row, part, x):
@@ -1454,7 +1985,10 @@ class _System:
         """How far the point is from the spline, bspline or conic, signed (to the left of the way the curve runs is plus), in metres."""
         edge = self.sketch['edges'][row['edge']]
         pu, pv, _ = self.coords(row['a'], x)
-        spots = {name: self.coords(name, x)[:2] for name in edge['points']}
+        from mtstudio.kernel.sketch_touch import points_behind, rim_gap
+        spots = self.places(points_behind(edge), x)
+        if edge['kind'] == 'ellipse':
+            return rim_gap(edge, spots, (pu, pv))
         foot, tangent = _curve_foot(edge, spots, (pu, pv))
         length = math.hypot(*tangent) or 1e-15
         return (tangent[0] * (pv - foot[1]) - tangent[1] * (pu - foot[0])) / length
@@ -1472,7 +2006,8 @@ class _System:
         pu, pv = sum(spot[0] for spot in spots) / len(spots), sum(spot[1] for spot in spots) / len(spots)
         au, av, _ = self.coords(row['line'][0], x); bu, bv, _ = self.coords(row['line'][1], x)
         length = math.hypot(bu - au, bv - av) or 1e-12
-        return abs((bu - au) * (pv - av) - (bv - av) * (pu - au)) / length - target
+        across = ((bu - au) * (pv - av) - (bv - av) * (pu - au)) / length
+        return (across * row['side'] if row.get('side') else abs(across)) + sum(sign * self._radius_of(name, x) for sign, name in row.get('arcs') or []) - target
 
     def _arc_sweep(self, row, x):
         edge = self.sketch['edges'][row['edge']]
@@ -1493,6 +2028,9 @@ class _System:
         """[(residual function of x, the unknowns it involves)] for the rules P3 added."""
         kind, edges = row['kind'], self.sketch['edges']
         xy = lambda name, y: self.coords(name, y)[:2]
+        if kind in ('touch', 'normal', 'quadrant', 'curvemid'):
+            from mtstudio.kernel.sketch_touch import rows as curve_rows
+            return curve_rows(self, row)
         if kind == 'concentric':
             return [(lambda y, axis=axis: xy(row['b'], y)[axis] - xy(row['a'], y)[axis], [row['a'], row['b']]) for axis in (0, 1)]
         if kind == 'collinear':
@@ -1514,7 +2052,8 @@ class _System:
             return [(lambda y: self._curve_length(row['edges'][0], y) - self._curve_length(row['edges'][1], y), self._edge_unknowns(row['edges']))]
         if kind == 'radiusgap':
             def gap(y):
-                return abs(self._radius_of(row['edges'][1], y) - self._radius_of(row['edges'][0], y)) - value
+                more = self._radius_of(row['edges'][1], y) - self._radius_of(row['edges'][0], y)
+                return (more * row['side'] if row.get('side') else abs(more)) - value
             return [(gap, self._edge_unknowns(row['edges']))]
         if kind == 'along':
             edge, t = edges[row['edge']], row['fraction']
@@ -1533,22 +2072,27 @@ class _System:
                 miss = gone - wanted
                 return math.atan2(math.sin(miss), math.cos(miss)) * self._radius_of(row['edge'], y)
             return [(lambda y: self._on_curve({'a': row['a'], 'edge': row['edge']}, y), names), (turn_gap, names)]
-        if kind in ('smooth', 'curvature'):
-            from mtstudio.kernel.sketch_more import leaving_frame
+        if kind in ('smooth', 'curvature', 'flow'):
+            from mtstudio.kernel.sketch_touch import end_frame
             first, second = (edges[n] for n in row['edges'])
             names = self._edge_unknowns(row['edges'])
             def frames(y):
                 spots = {n: list(xy(n, y)) for n in set(names) if isinstance(n, str)}
-                return leaving_frame(first, row['at'], spots), leaving_frame(second, row['at'], spots)
+                return end_frame(first, row['at'], spots), end_frame(second, row['at'], spots)
             def bend(y):
-                (t1, _), (t2, _) = frames(y)
+                t1, t2 = (frame[0] for frame in frames(y))
                 return t1[0] * t2[1] - t1[1] * t2[0]
             rows = [(bend, names)]
-            if kind == 'curvature':
+            if kind != 'smooth':
                 def matched(y):      # leaving one way, then the other: the curvatures read for travel away from the joint add to nothing
-                    (_, k1), (_, k2) = frames(y)
+                    k1, k2 = (frame[1] for frame in frames(y))
                     return (k1 + k2) * 1e-3
                 rows.append((matched, names))
+            if kind == 'flow':      # G3: the curvature goes on changing at the same rate (read away from the joint, the rates are the same)
+                def flowing(y):
+                    r1, r2 = (frame[2] for frame in frames(y))
+                    return (r1 - r2) * 1e-5
+                rows.append((flowing, names))
             return rows
         raise SketchError(f'unknown rule {kind}')
 
@@ -1574,12 +2118,19 @@ class _System:
         then only those are given, each worked out against a wanted value of nothing, so its residual is what it measures."""
         out = []
         for name, edge in ([] if measure else self.sketch['edges'].items()):       # an arc's two ends are always the same distance from its centre
-            if edge['kind'] == 'arc':
+            if edge['kind'] == 'arc' and not edge.get('rigid'):
                 first, t1 = self._length(edge['center'], edge['points'][0], x)
                 second, t2 = self._length(edge['center'], edge['points'][1], x)
                 out.append((first - second, t1 + [(i, -d) for i, d in t2], None))
+        for name, held in ([] if measure else self.sizes):
+            edge = self.sketch['edges'][name]
+            length, terms = self._length(edge['center'], edge['points'][0], x)
+            out.append((length - x[held], terms + [(held, -1.0)], None))
+        if not measure and self.sketch.get('rigid'):      # the copies of a block keep their shape
+            from mtstudio.kernel.sketch_blocks import rigid_rows
+            out += rigid_rows(self, x)
         for index, row in enumerate(self.sketch['constraints']):
-            if bool(row.get('driven')) != measure or row['kind'] == 'ellipseaxis':      # an ellipse's size is read off it, not solved
+            if index in self.skip or bool(row.get('driven')) != measure or row['kind'] == 'ellipseaxis':      # an ellipse's size is read off it, not solved
                 continue
             kind, value = row['kind'], self.values[index]
             if kind == 'radius' and not row.get('driven') and (value is None or not value > 0):
@@ -1620,7 +2171,7 @@ class _System:
                 continue
             elif kind == 'angle':
                 names = [n for line in row['lines'] for n in line]
-                gap = lambda y, r=row, v=value: self._angle_gap(r['lines'], v, y)
+                gap = lambda y, r=row, i=index: self._way_gap(i, r, y)
                 out.append((gap(x), self._numeric(gap, names, x), index))
                 continue
             elif kind == 'doubleangle':      # SK-057: half the wanted angle from the centre line to L, on the side L is drawn
@@ -1632,8 +2183,8 @@ class _System:
                 gap = lambda y, r=row, v=value: sum(self._curve_length(name, y) for name in r['edges']) - v
                 out.append((gap(x), self._numeric(gap, self._edge_unknowns(row['edges']), x), index))
                 continue
-            elif kind == 'oncurve' and self.sketch['edges'][row['edge']]['kind'] in CURVE_KINDS:
-                names = [row['a'], *self.sketch['edges'][row['edge']]['points']]
+            elif kind == 'oncurve' and self.sketch['edges'][row['edge']]['kind'] in BENT:
+                names = [row['a'], *self._edge_unknowns([row['edge']])]
                 gap = lambda y, r=row: self._off_curve(r, y)
                 out.append((gap(x), self._numeric(gap, names, x), index))
                 continue
@@ -1650,14 +2201,14 @@ class _System:
                 continue
             elif kind == 'tangent':
                 gap = (lambda y, r=row: self._joint_gap(r, y)) if row['at'] else (lambda y, r=row, i=index: self._tangent_gap(i, r, y))
-                out.append((gap(x), self._numeric(gap, self._edge_unknowns(row['edges']), x), index))
+                out.append((gap(x), self._numeric(gap, self._edge_unknowns(row['edges']) + list(row.get('line') or []), x), index))
                 continue
             elif kind == 'corner':
                 gap = lambda y, r=row, v=value: self._corner_gap(r, v, y)
                 out.append((gap(x), self._numeric(gap, [row['at'], *row['ends']], x), index))
                 continue
             elif kind == 'linegap':
-                names = [*row['measured'], *row['line']]
+                names = [*row['measured'], *row['line'], *self._edge_unknowns([name for _, name in row.get('arcs') or []])]
                 gap = lambda y, r=row, v=value: self._line_gap(r, v, y)
                 out.append((gap(x), self._numeric(gap, names, x), index))
                 continue
@@ -1680,7 +2231,7 @@ class _System:
                 continue
             elif kind in P3_RULES:
                 for gap, names in self._p3_rows(row, value):
-                    out.append((gap(x), self._numeric(gap, names, x), index))
+                    out.append((gap(x, True) if 'held' in row else gap(x), self._numeric(gap, names, x), index))
                 continue
             else:
                 edge = self.sketch['edges'][row['edge']]
@@ -1704,11 +2255,14 @@ def _gaussian(matrix, right):
     for r, row in enumerate(rows):
         for c in row:
             having.setdefault(c, set()).add(r)
-    used, pivot_of = set(), {}
+    used, pivot_of, work = set(), {}, 0
     for col in range(n):
         candidates = having.get(col, ())
         if not candidates:
             continue
+        work += len(candidates) * len(rows[next(iter(candidates))])
+        if work > sketch_dense.LIMIT and all(isinstance(row, dict) for row in matrix):      # it fills up (SK-132)
+            return sketch_dense.solved(matrix, right)
         p = max(candidates, key=lambda r: (abs(rows[r][col]), -r))
         top = rows[p]
         if abs(top[col]) < 1e-30:
@@ -1747,6 +2301,8 @@ def _step(rows, weights, size):
     for r, (_, terms, _) in enumerate(rows):
         for unknown, derivative in terms:
             by_unknown.setdefault(unknown, []).append((r, derivative))
+    if sum(len(entries) ** 2 for entries in by_unknown.values()) > sketch_dense.LIMIT:      # many lines related to one (SK-132)
+        return sketch_dense.step(rows, by_unknown, weights, size)
     matrix = [{} for _ in range(m)]      # J W J^T, sparse: rows that share no unknown have no entry (audit SK-052)
     for unknown, entries in by_unknown.items():
         w = weights.get(unknown, 1.0)
@@ -1768,9 +2324,10 @@ def _norm(rows):
     return math.sqrt(sum(row[0] * row[0] for row in rows))
 
 
-def _freedom(rows, size):
+def _freedom(rows, size, moves=None):
     """Row-reduce the Jacobian: which unknowns the constraints do not pin down, and how many degrees of freedom are left. Sparse rows
-    {unknown: derivative} (audit SK-052): the reduced form is the same as the dense one's, at the cost of the entries that are there."""
+    {unknown: derivative} (audit SK-052): the reduced form is the same as the dense one's, at the cost of the entries that are there. `moves` (a dict) is filled with how
+    each unknown moves when a free one does: {unknown: {free unknown: rate}}."""
     table = []
     for _, terms, _ in rows:
         row = {}
@@ -1781,9 +2338,12 @@ def _freedom(rows, size):
     for r, row in enumerate(table):
         for c in row:
             having.setdefault(c, set()).add(r)
-    pivots, used = {}, set()
+    pivots, used, work = {}, set(), 0
     for col in range(size):
         candidates = [r for r in having.get(col, ()) if r not in used]
+        work += len(having.get(col, ())) * max((len(table[r]) for r in candidates[:1]), default=0)
+        if work > sketch_dense.LIMIT:      # it fills up (SK-132)
+            return sketch_dense.freedom(rows, size, moves)
         best = max(candidates, key=lambda r: (abs(table[r][col]), -r), default=None)
         if best is None or abs(table[best][col]) < 1e-9:
             continue
@@ -1810,7 +2370,30 @@ def _freedom(rows, size):
     for col, row in pivots.items():
         if any(abs(value) > 1e-9 for c, value in table[row].items() if c in loose and c not in pivots):
             loose.add(col)
+    if moves is not None:
+        moves.update({col: {col: 1.0} for col in free})
+        moves.update({col: {c: -value for c, value in table[row].items() if c not in pivots and abs(value) > 1e-9} for col, row in pivots.items() if col in loose})
     return len(free), loose
+
+
+def _free_ways(system, points, moves):
+    """Which way each free point can still go (gap audit SK-091): {name: [u, v] along one direction, or [] any way}."""
+    out = {}
+    for name in points:
+        at = system.index.get(name)
+        if at is None:
+            continue
+        one, two = moves.get(at, {}), moves.get(at + 1, {})
+        uu, vv, uv = (sum(a.get(key, 0.0) * b.get(key, 0.0) for key in a) for a, b in ((one, one), (two, two), (one, two)))
+        if uu + vv < 1e-16:
+            continue
+        turn = math.atan2(2 * uv, uu - vv) / 2
+        spread = math.hypot(uu - vv, 2 * uv)
+        out[name] = [round(math.cos(turn), 9), round(math.sin(turn), 9)] if uu + vv - spread < 1e-9 * (uu + vv + spread) else []
+    return out
+
+
+SIZE_WEIGHT = 1e-4      # how readily an arc or a circle changes size beside a point moving (1)
 
 
 def _newton(system, x, weights):
@@ -1832,6 +2415,72 @@ def _newton(system, x, weights):
         else:
             break
     return x, rows
+
+
+ANGLE_STEP = math.radians(10)
+
+
+def _solve_angles(system, x, weights):
+    """_newton, with the angles between lines taken there in steps when one has far to turn (audit DM-006): solved in one go a line was sent off
+    along the tangent of its turn, and from 100 to 10 degrees it stuck. When the way an angle is measured to (_angle_way) cannot be met with the
+    other rules, the other way is tried, as it is the same rule."""
+    wanted, start = system.values[:], x[:]
+    far = {index: system._way_gap(index, system.sketch['constraints'][index], x) for index in system.ways}
+    steps = int(max((abs(gap) for gap in far.values()), default=0.0) / ANGLE_STEP)
+    if steps > 4:
+        for k in range(1, steps + 1):
+            system.values = [value + far[index] * (1 - k / (steps + 1)) if index in far else value for index, value in enumerate(wanted)]
+            x, _ = _newton(system, x, weights)
+        system.values = wanted
+    x, rows = _newton(system, x, weights)
+    if system.ways and any(abs(row[0]) > TOLERANCE for row in rows):
+        system.any_way = True
+        x2, rows2 = _newton(system, start, weights)
+        if _norm(rows2) < _norm(rows) and all(abs(row[0]) <= TOLERANCE for row in rows2):
+            return x2, rows2
+        system.any_way = False
+    return x, rows
+
+
+NEAR = 1e-6      # metres: rules that miss by no more than this agree, for any part that is made
+
+
+def _second_look(system, start, x, rows, weights):
+    """When the rules are not all met: (x, rows, offers).
+    Sizes that agree to a hair (SK-070): 1.969 inches beside 50.013 mm. The one that repeats the others is left out of the solve, so the rest are met
+    exactly, and said to be one too many.
+    A circle that outgrows the one it touches from inside (SK-071) now holds that one inside itself: the same touch, the other way about. Where two
+    would meet if they touched on the other side, that is offered, not done: {'text': the rule, 'instead': the rule to write}."""
+    met = lambda some, limit=TOLERANCE: all(abs(row[0]) <= limit for row in some)
+    if met(rows, NEAR):
+        spare = frozenset(index for index in _redundant(rows) if index is not None)
+        if spare:
+            system.skip = spare
+            near, short = _newton(system, x, weights)
+            system.skip = frozenset()
+            full = system.rows(near)
+            if met(short) and met(full, NEAR):
+                system.way_notes += [f'{system.sketch["constraints"][row[2]]["text"]} is {abs(row[0]) * 1000:.2g} mm off what the other sizes give, and was left out'
+                                     for row in full if abs(row[0]) > TOLERANCE and row[2] is not None]
+                return near, [(0.0, *row[1:]) if abs(row[0]) > TOLERANCE else row for row in full], []
+    constraints, round_ = system.sketch['constraints'], []
+    for index in system.sides:
+        if constraints[index]['kind'] == 'tangent' and system._tangent_parts(constraints[index], x)[0] == 'round':
+            round_.append(index)
+    offers = []
+    for index in round_[:6]:
+        side = system.sides[index]
+        for other in ((-side,) if side else ()) + ((0.0,) if side else (1.0, -1.0)):
+            system.sides[index] = other
+            x2, rows2 = _newton(system, start, weights)
+            if met(rows2):
+                if side and other:
+                    return x2, rows2, []
+                names = ' '.join(constraints[index]['edges'])
+                offers.append({'text': constraints[index]['text'], 'instead': f'tangent {names} {"inside" if other else "outside"}'})
+                break
+        system.sides[index] = side
+    return x, rows, offers
 
 
 def _flipped_arcs(sketch, system, before, x):
@@ -1901,6 +2550,9 @@ def _ellipse_shapes(sketch, dimensions, angles):
             if not edge['scale'] > 0:
                 raise SketchError(f"{edge['where']}: the text height must be positive")
             edge['rotation'] = _angle_value(edge['turn'], angles, edge['where'])
+            start = edge.get('start', '0')      # how far along: a length, or round a circle or an arc an angle
+            edge['turned'] = start.startswith('@') or start.endswith(('deg', 'rad'))
+            edge['from'] = _angle_value(start, angles, edge['where']) if edge['turned'] else _value(start, dimensions, edge['where'])
         if edge['kind'] == 'ellipse':
             major, minor = _value(edge['major'], dimensions, edge['where']), _value(edge['minor'], dimensions, edge['where'])
             if not (major > 0 and minor > 0):
@@ -1914,7 +2566,10 @@ def solve(sketch, dimensions, drag=None, analyse=False, angles=(), check=False):
     with `analyse` or `check`, also the constraints that repeat what the others fix (`redundant`)."""
     _ellipse_shapes(sketch, dimensions, angles)
     system = _System(sketch, dimensions, angles)
-    x, weights = system.x[:], {}
+    weights = {}
+    if any(abs(row[0]) > TOLERANCE for row in system.rows(system.x)) or drag:
+        system.keep_sizes(weights)
+    x = system.x[:]
     if not drag:      # a changed dimension moves its far end: the point it is measured from stays put when it can
         for row in sketch['constraints']:
             if row.get('a') in system.index and row['kind'] in ('dx', 'dy', 'distance', 'linegap') and not row.get('driven'):
@@ -1931,7 +2586,7 @@ def solve(sketch, dimensions, drag=None, analyse=False, angles=(), check=False):
             x[i], x[i + 1] = float(target[0]), float(target[1])
             weights[i] = weights[i + 1] = 1e-8
     start = x[:]
-    x, rows = _newton(system, x, weights)
+    x, rows = _solve_angles(system, x, weights)
     # The least change is not always the right one: when an arc's centre moves a long way (a drag past its ends), the ends stay near their
     # old places and land on the near crossing, so an arc can turn inside out or shrink to nothing (B29: both arcs of a wrench head
     # collapsed and Extrude failed). Then try again with every arc's ends first carried along by their centre's move, and keep that answer
@@ -1943,28 +2598,153 @@ def solve(sketch, dimensions, drag=None, analyse=False, angles=(), check=False):
             x2, rows2 = _newton(system, carried, weights)
             if _norm(rows2) <= max(_norm(rows), 1e-11) * 10 and len(_flipped_arcs(sketch, system, sketch['points'], x2)) < len(flipped):
                 x, rows = x2, rows2
+    offers = []
+    if not drag and any(abs(row[0]) > TOLERANCE for row in rows):
+        x, rows, offers = _second_look(system, start, x, rows, weights)
+    if not drag and any(abs(row[0]) > TOLERANCE for row in rows):
+        stepped = _in_steps(system, start, weights)
+        if stepped is not None:
+            x, rows, offers = *stepped, []
+    if not drag and not sketch.get('ways_held') and not any(abs(row[0]) > TOLERANCE for row in rows):
+        x, rows = _lines_kept(sketch, system, dimensions, angles, start, x, rows, weights)
     failed = [row[2] for row in rows if abs(row[0]) > TOLERANCE and row[2] is not None]
     worst = max((abs(row[0]) for row in rows), default=0.0)
     points = {name: [system.coords(name, x)[0], system.coords(name, x)[1]] for name in sketch['points']}
     radii = {name: x[index] for name, index in system.radius.items()}
+    from mtstudio.kernel.sketch_touch import settle_handles
+    settle_handles(sketch['edges'], points)
+    if sketch.get('earcs'):
+        from mtstudio.kernel.sketch_variants import settle_earcs
+        settle_earcs(sketch['earcs'], sketch['edges'], points)
     # Rules that contradict (vertical and horizontal on one free line) are "met" by squeezing the line to a point. That is no solution.
-    collapsed = [name for name, edge in sketch['edges'].items() if edge['kind'] == 'line'
+    # (A line that two fillets use up between them is gone on purpose, and so is its offset copy: _finish joins what is on either side.)
+    may_vanish = _may_vanish(sketch)
+    collapsed = [name for name, edge in sketch['edges'].items() if edge['kind'] == 'line' and name not in may_vanish
                  and math.dist(sketch['points'][edge['points'][0]], sketch['points'][edge['points'][1]]) > 1e-6 and math.dist(points[edge['points'][0]], points[edge['points'][1]]) < 1e-9]
     shown = {name: spot for name, spot in points.items() if not (name.startswith('__') and name[2:] in BUILTIN_AXES)}     # the built-in axes' far ends stay inside
     # each ellipse's half-axes as its values give them (a `dim major` / `dim minor` sets them): the editor keeps its own copy of the
     # sizes for snaps, the properties panel and the statement it writes, and that copy follows these, as a circle's follows `radii`
     ellipses = {edge['name']: [edge['shape'][0], edge['shape'][1]] for edge in sketch['edges'].values() if edge['kind'] == 'ellipse' and 'shape' in edge}
-    result = {'points': shown, 'radii': radii, 'ellipses': ellipses, 'solved': worst <= TOLERANCE and not collapsed,
+    result = {'points': shown, 'radii': radii, 'ellipses': ellipses, **({'rhos': {f'{name}.k{i}': sketch['edges'][f'{name}.k{i}']['rho_value'] for name in sketch['earcs'] for i in range(1, 5)}} if sketch.get('earcs') else {}), 'solved': worst <= TOLERANCE and not collapsed,
               'failed': [sketch['constraints'][i]['text'] for i in failed] + [f'line {name} collapsed to a point: its rules contradict' for name in collapsed]}
+    if sketch.get('rigid'):
+        from mtstudio.kernel import sketch_blocks
+        result['blocks'] = sketch_blocks.placed(sketch, points)
+        if worst > TOLERANCE:
+            result['failed'] += sketch_blocks.bent(sketch, points, TOLERANCE)
+    if offers and not result['solved']:
+        result['offers'] = offers
+    if system.way_notes and not drag:
+        result['notes'] = list(system.way_notes)
     if analyse:
-        dof, loose = _freedom(rows, len(x))
-        result.update(dof=dof, loose_points=sorted({system.names[i] for i in loose if system.names[i] in sketch['points']}),
+        moves = {}
+        dof, loose = _freedom(rows, len(x), moves)
+        result.update(dof=dof, free_ways=_free_ways(system, [name for name in sketch['points'] if not name.startswith('__')], moves) if result['solved'] else {}, loose_points=sorted({system.names[i] for i in loose if system.names[i] in sketch['points']}),
                       loose_edges=sorted({system.names[i] for i in loose if system.names[i] in radii}))
     if analyse or check:
-        result['redundant'] = [sketch['constraints'][i]['text'] for i in _redundant(rows)] if result['solved'] else []
+        # the rules an offset wrote for itself are not the user's to remove: a ring of tangent arcs (a curved slot) repeats one of them
+        result['redundant'] = [sketch['constraints'][i]['text'] for i in _redundant(rows) if 'offset' not in sketch['constraints'][i]] if result['solved'] else []
     if any(row.get('driven') for row in sketch['constraints']):
         result['measured'] = _measured(sketch, system, x)
     return result
+
+
+def _turned(sketch, system, start, x, least):
+    """{line: degrees} of the sketch's lines whose direction changed by more than `least` degrees."""
+    out, made = {}, {name for fillet in sketch.get('fillets', []) for name in fillet['made']}
+    for name, edge in sketch['edges'].items():
+        if edge['kind'] != 'line' or any(end not in sketch['points'] or end in made for end in edge['points']):      # a line between two fillets has no way of its own
+            continue
+        (au, av, _), (bu, bv, _) = (system.coords(end, start) for end in edge['points'])
+        (cu, cv, _), (du, dv, _) = (system.coords(end, x) for end in edge['points'])
+        if min(math.hypot(bu - au, bv - av), math.hypot(du - cu, dv - cv)) < 1e-9:
+            continue
+        turn = abs(math.degrees(_wrapped(math.atan2(dv - cv, du - cu) - math.atan2(bv - av, bu - au))))
+        if turn > least:
+            out[name] = turn
+    return out
+
+
+def _lines_kept(sketch, system, dimensions, angles, start, x, rows, weights):
+    """A changed size that turns a line nothing holds (audit DM-045: the level top of an obround stood up when R went from 10 to 100 mm): the same sketch with
+    those lines held in the way they were drawn, when that meets everything too. When it does not, the turn is told. (x, rows)."""
+    short = {row[2] for row in system.rows(start) if row[2] is not None and abs(row[0]) > TOLERANCE}
+    if not any(system.values[i] is not None for i in short) or any(sketch['constraints'][i]['kind'] in ('angle', 'corner', 'arcangle', 'doubleangle') for i in short):
+        return x, rows      # nothing was changed in size, or an angle was: then lines are meant to turn
+    turned = _turned(sketch, system, start, x, 1e-4)
+    if not turned:
+        return x, rows
+    if max(turned.values()) > 10:
+        stepped = _in_steps(system, start, weights)      # small steps keep each tangent on the side it was drawn on
+        if stepped is not None and max(_turned(sketch, system, start, stepped[0], 0.0).values(), default=0.0) < max(turned.values()):
+            x, rows = stepped
+            turned = _turned(sketch, system, start, x, 1e-4)
+
+    def held(names):
+        """The sketch solved with these lines held in the way they were drawn: (x, rows), or None."""
+        ways = []
+        for name in names:
+            (au, av, _), (bu, bv, _) = (system.coords(end, start) for end in sketch['edges'][name]['points'])
+            ways.append({'kind': 'angle', 'lines': [list(sketch['edges'][name]['points'])], 'value': repr(math.degrees(math.atan2(bv - av, bu - au))), 'where': name, 'text': f'way of {name}'})
+        try:
+            made = solve({**sketch, 'constraints': [*sketch['constraints'], *ways], 'ways_held': True}, dimensions, angles=angles)
+        except SketchError:
+            return None
+        if not made['solved']:
+            return None
+        there = x[:]
+        for point, i in system.index.items():
+            if point in made['points']:
+                there[i], there[i + 1] = made['points'][point]
+        for circle, i in system.radius.items():
+            there[i] = made['radii'][circle]
+        for arc, i in system.sizes:
+            there[i] = system._length(sketch['edges'][arc]['center'], sketch['edges'][arc]['points'][0], there)[0]
+        found = _newton(system, there, weights)
+        return None if any(abs(row[0]) > TOLERANCE for row in found[1]) else found
+
+    found = held(turned) if turned else None
+    if found is not None:
+        x, rows = found
+    else:
+        kept = []
+        for name in [name for name in sorted(turned, key=turned.get, reverse=True) if turned[name] > 10][:6]:
+            found = held([*kept, name])
+            if found is not None and len(_turned(sketch, system, start, found[0], 10.0)) < len(_turned(sketch, system, start, x, 10.0)):
+                kept, (x, rows) = [*kept, name], found
+    if all(sketch['constraints'][i]['kind'] in ('dx', 'dy', 'radius', 'diameter') for i in short if system.values[i] is not None):
+        return x, rows      # the sizes say with their sign where the points go, so the lines go where they were told (RoadBike's mudguard tabs, 2026-12-14)
+    for name, turn in _turned(sketch, system, start, x, 45.0).items():
+        system.way_notes.append(f'Line {name} turned {turn:.0f} degrees to fit the new size. Add a relation, such as Horizontal, to hold it')
+    return x, rows
+
+
+def _in_steps(system, start, weights, steps=12):
+    """A large change of sizes that cannot be met in one go, taken in small ones from the sizes as drawn (audit DM-007 and DM-045: 90 degrees to 270 is
+    exactly half a turn, so neither way round was nearer). (x, rows), or None when that does not meet them either."""
+    wanted, short = system.values, {row[2]: row[0] for row in system.rows(start) if row[2] is not None}
+    sized = [i for i, value in enumerate(wanted) if value is not None and abs(short.get(i, 0.0)) > TOLERANCE]
+    if not sized:
+        return None
+    x = start[:]
+    try:
+        for step in range(1, steps + 1):
+            system.values = [value + short[i] * (1 - step / steps) if i in sized else value for i, value in enumerate(wanted)]
+            x, rows = _newton(system, x, weights)
+            if any(abs(row[0]) > TOLERANCE for row in rows):
+                return None
+    except (SketchError, ValueError, ZeroDivisionError, OverflowError):
+        return None
+    finally:
+        system.values = wanted
+    return x, rows
+
+
+def _may_vanish(sketch):
+    """The lines that may come down to nothing: cut back at both ends by a fillet or a chamfer, and the offset copies of such lines."""
+    made = {name for fillet in sketch.get('fillets', []) for name in fillet['made']}
+    names = {name for name, edge in sketch['edges'].items() if edge['kind'] == 'line' and all(end in made for end in edge['points'])}
+    return names | {copy for offset in sketch.get('offsets', []) for source, copy, _ in offset['edges'] if source in names}
 
 
 def _measured(sketch, system, x):
@@ -1980,7 +2760,7 @@ def _measured(sketch, system, x):
             value = sketch['edges'][row['edge']]['shape'][0 if row['axis'] == 'major' else 1]
         if row['kind'] == 'angle':
             value %= math.pi
-        elif row.get('directed'):
+        elif row.get('directed') or (row['kind'] == 'corner' and value < -1e-9):      # past the half turn is the reflex side (DM-007)
             value %= 2 * math.pi
         elif row['kind'] in ('dx', 'dy'):
             value = abs(value)
@@ -2026,7 +2806,7 @@ def _arc_angles(center, a, b, clockwise):
 def spline_handles(tokens, pulls=None):
     """A spline statement's tokens without its tangent handles, and the handles: (tokens, [(point, angle token), ...]).
     `spline NAME P1 ... Pn handle Pi D ...`: the curve leaves fit point Pi in the direction D degrees (or @i) from the first axis (P15).
-    `handle Pi D pull W` also says how hard (audit SK-069): W goes into `pulls` {point: W} when a dict is given."""
+    `handle Pi D pull W` also says how hard (audit SK-069): W goes into `pulls` {point: W} when a dict is given; a length stays its text (DM-020)."""
     if 'handle' not in tokens[2:]:
         return tokens, []
     first = tokens.index('handle', 2)
@@ -2040,16 +2820,16 @@ def spline_handles(tokens, pulls=None):
             try:
                 weight = float(rest[1]) if len(rest) > 1 else float('nan')
             except ValueError:
-                weight = float('nan')
-            if not (weight > 0 and math.isfinite(weight)):
-                raise SketchError(f'spline {tokens[1]}: write pull W after a handle, W a number above 0 (1 is the natural pull)')
+                weight = rest[1]
+            if not isinstance(weight, str) and not (weight > 0 and math.isfinite(weight)):
+                raise SketchError(f'spline {tokens[1]}: write pull W after a handle, W a number above 0 (1 is the natural pull) or the length of the handle')
             if pulls is not None:
                 pulls[rows[-1][0]] = weight
             rest = rest[2:]
     return body, rows
 
 
-def _spline_curve(points, closed, handles=None, pulls=None):
+def _spline_curve(points, closed, handles=None, pulls=None, bends=None):
     """The fit-point spline through `points`; handles {vertex index: angle (radians) in the u, v plane} fix its direction there.
     pulls {vertex index: W} (audit SK-069) scales a handle's tangent: W times the speed the curve has there with the plain handle, so
     pull 1 gives the same curve as no pull and a bigger W carries the direction further before the curve bends away. The other fit points
@@ -2085,7 +2865,11 @@ def _spline_curve(points, closed, handles=None, pulls=None):
                         stations.append(run)
                     for i in range(len(vertices)):      # every fit point keeps the plain curve's tangent, so pull 1 is that same curve
                         flags.SetValue(i + 1, True)
-                        tangents.SetValue(i + 1, plain.DN(stations[i], 1).Multiplied(pulls.get(i, 1.0) if handles.get(i) is not None else 1.0))
+                        pull, speed = pulls.get(i, 1.0) if handles.get(i) is not None else 1.0, plain.DN(stations[i], 1)
+                        if isinstance(pull, tuple):      # DM-020: the handle's own length, a third of the way over the run beside it
+                            run = (stations[i + 1] - stations[i]) if (pull[2] and i + 1 < len(stations)) or not (i or closed) else (stations[i] - stations[i - 1]) if i else stations[-1] - stations[-2]
+                            pull = 3 * pull[1] / (run * (speed.Magnitude() or 1e-15))
+                        tangents.SetValue(i + 1, speed.Multiplied(pull))
                     builder = GeomAPI_Interpolate(table, closed, 1e-9)
                     builder.Load(tangents, flags, False)
             else:
@@ -2096,11 +2880,15 @@ def _spline_curve(points, closed, handles=None, pulls=None):
         raise SketchError('A spline in this sketch could not be built; two of its points may coincide') from failure
     if not done:
         raise SketchError('A spline in this sketch could not be built; two of its points may coincide')
-    return builder.Curve()
+    curve = builder.Curve()
+    for end, (bend, rate) in (bends or {}).items():      # its curvature where it runs on from another edge (sketch_touch.bends_of)
+        from mtstudio.kernel.sketch_touch import bent_end
+        curve = bent_end(curve, end == 0, bend, rate)
+    return curve
 
 
-def _spline_samples(uv, closed, handles=None, pulls=None):
-    curve = _spline_curve([(p[0], p[1], 0.0) for p in uv], closed, handles, pulls)
+def _spline_samples(uv, closed, handles=None, pulls=None, bends=None):
+    curve = _spline_curve([(p[0], p[1], 0.0) for p in uv], closed, handles, pulls, bends)
     first, last = curve.FirstParameter(), curve.LastParameter()
     count = SPLINE_SAMPLES * (len(uv) - 1)
     out = []
@@ -2118,7 +2906,8 @@ def _curve_foot(edge, points, spot):
     if edge['kind'] == 'spline':
         from OCP.GeomAPI import GeomAPI_ProjectPointOnCurve
         from OCP.gp import gp_Pnt, gp_Vec
-        curve = _spline_curve([(*points[name], 0.0) for name in edge['points']], edge['closed'], edge.get('handles'), edge.get('pulls'))
+        from mtstudio.kernel.sketch_touch import bends_of, handles_of
+        curve = _spline_curve([(*points[name], 0.0) for name in edge['points']], edge['closed'], handles_of(edge, points), edge.get('pulls'), bends_of(edge, points))
         project = GeomAPI_ProjectPointOnCurve(gp_Pnt(spot[0], spot[1], 0.0), curve)
         t = project.LowerDistanceParameter() if project.NbPoints() else min((curve.FirstParameter(), curve.LastParameter()),
                                                                               key=lambda end: curve.Value(end).Distance(gp_Pnt(spot[0], spot[1], 0.0)))
@@ -2173,8 +2962,8 @@ def edge_samples(edge, points, radii):
         anchor, scale, turn = edge.get('at') or points[edge['points'][0]], edge.get('scale', 1.0), edge.get('rotation', 0.0)
         du, dv = edge.get('shift', (0.0, 0.0))
         polygon = [place([(u + du) * scale, (v + dv) * scale], anchor, turn) for u, v in edge['contour']['polygon']]
-        return polygon + polygon[:1]
-    return _spline_samples([points[name] for name in edge['points']], edge['closed'], edge.get('handles'), edge.get('pulls'))
+        return polygon if edge.get('stroke') else polygon + polygon[:1]
+    return _spline_samples([points[name] for name in edge['points']], edge['closed'], edge.get('handles'), edge.get('pulls'), edge.get('bends'))
 
 
 def _signed_area(polygon):
@@ -2187,6 +2976,19 @@ def _inside(point, polygon):
         if (a[1] > point[1]) != (b[1] > point[1]) and point[0] < a[0] + (point[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0]):
             hit = not hit
     return hit
+
+
+def _count_inside(spots, polygon):
+    """How many of the points lie inside: `_inside` for all at once (a text of 60 letters asked it 30,000 times, audit SK-133)."""
+    if len(spots) * len(polygon) < 400:
+        return sum(_inside(p, polygon) for p in spots)
+    import numpy as np
+    p, a = np.asarray(spots, float), np.asarray(polygon, float)
+    b = np.roll(a, -1, axis=0)
+    across = (a[:, 1] > p[:, 1, None]) != (b[:, 1] > p[:, 1, None])
+    with np.errstate(divide='ignore', invalid='ignore'):
+        left = p[:, 0, None] < a[:, 0] + (p[:, 1, None] - a[:, 1]) / (b[:, 1] - a[:, 1]) * (b[:, 0] - a[:, 0])
+    return int(((across & left).sum(axis=1) % 2).sum())
 
 
 # ---------------------------------------------------------------- loops
@@ -2224,8 +3026,12 @@ def _pieces(sketch, points):
         raise SketchError(f'Arc {flat} has no length: its two ends are on the same point. Drag one end back to where it belongs, or delete the arc')
     loops = []
     open_edges = []
+    strokes = []
     for edge in sketch['edges'].values():
         if edge['kind'] == 'axis' or edge.get('construction'):
+            continue
+        if edge.get('stroke'):      # single-line text: each stroke is a path of its own
+            strokes.append([(edge, False)])
             continue
         if edge['kind'] in ('circle', 'ellipse') or edge.get('closed'):
             loops.append([(edge, False)])
@@ -2246,7 +3052,7 @@ def _pieces(sketch, points):
     for edge in open_edges:
         if edge['name'] not in used:
             loops.append(_walk(edge, edge['points'][0], ends, used))
-    return loops, chains, loose
+    return loops, chains + strokes, loose
 
 
 def open_message(paths, loose, what='use'):
@@ -2301,7 +3107,7 @@ def _shaped(loops, points, radii):
                 continue
             # how much of this loop lies inside the other: all of it (give or take one sample on a shared or touching boundary) is inside,
             # none of it (give or take one) is apart, anything between crosses
-            inside = sum(_inside(p, shaped[other]['polygon']) for p in loop['dense'])
+            inside = _count_inside(loop['dense'], shaped[other]['polygon'])
             if inside >= len(loop['dense']) - 1:
                 around.append(other)
             elif inside > 1:
@@ -2371,7 +3177,7 @@ def _exact_edge(edge, reverse, points, radii, to3d):
         return [more.reversed_segment(piece) for piece in pieces[::-1]] if reverse else pieces
     if edge.get('handles'):      # a spline with tangent handles goes to the kernel as the exact bspline it interpolates to (P15)
         from mtstudio.kernel import sketch_more as more
-        curve = _spline_curve([(*points[name], 0.0) for name in edge['points']], edge['closed'], edge['handles'], edge.get('pulls'))
+        curve = _spline_curve([(*points[name], 0.0) for name in edge['points']], edge['closed'], edge['handles'], edge.get('pulls'), edge.get('bends'))
         if curve.IsPeriodic():
             curve.SetNotPeriodic()
         poles = [to3d([curve.Pole(i).X(), curve.Pole(i).Y()]) for i in range(1, curve.NbPoles() + 1)]
@@ -2409,7 +3215,7 @@ def _smooth_arcs(sketch, points):
             continue
         for name in row['edges']:
             arc = sketch['edges'][name]
-            if arc['kind'] != 'arc':
+            if arc['kind'] != 'arc' or arc.get('rigid'):      # a block's arc runs the way it runs in the block
                 continue
             joints = []
             for other_row in sketch['constraints']:
@@ -2519,6 +3325,7 @@ def _fillet_geometry(edges, corner, points, radius, where):
 
 def _check_fillets(sketch, points):
     """After the solve: each fillet must touch its edges on what is left of them (a radius too large for an edge runs past its far end)."""
+    made = {name for fillet in sketch.get('fillets', []) for name in fillet['made']}
     for fillet in sketch.get('fillets', []):
         where, corner = fillet['where'], fillet['corner']
         p = points[corner]
@@ -2529,7 +3336,9 @@ def _check_fillets(sketch, points):
             if edge['kind'] == 'line':
                 d = (far[0] - p[0], far[1] - p[1])
                 along = (touch[0] - p[0]) * d[0] + (touch[1] - p[1]) * d[1]
-                if not -1e-12 < along < d[0] * d[0] + d[1] * d[1] - 1e-15:
+                length = math.hypot(*d)      # all of the line may go, where another fillet or chamfer takes the rest (its end is then that one's)
+                room = 1e-9 if far_name in made else -1e-12
+                if not -1e-12 < along <= length * (length + room):
                     raise SketchError(f'{where}: a fillet of that radius does not fit: line {name} is too short for it')
             else:
                 c = points[edge['center']]
@@ -2547,14 +3356,50 @@ def _finish(sketch, solved, dimensions):
     points = {**{name: spot for name, spot in sketch['points'].items() if name.startswith('__')}, **solved['points']}
     _smooth_arcs(drawn, points)
     _check_fillets(drawn, points)
+    _check_offsets(drawn, points, solved.get('radii', {}), dimensions)
+    _drop_used_up(drawn, points)
     _text_on_paths(drawn, points, solved.get('radii', {}))
     return drawn, points
+
+
+def _drop_used_up(sketch, points):
+    """A line two fillets have used up between them is left out, and the edges on either side of it meet at one point (a full round)."""
+    for name in _may_vanish(sketch):
+        edge = sketch['edges'][name]
+        first, last = edge['points']
+        if math.dist(points[first], points[last]) > 1e-9:
+            continue
+        del sketch['edges'][name]
+        for other in sketch['edges'].values():
+            if 'points' in other:
+                other['points'] = [first if end == last else end for end in other['points']]
+
+
+def _check_offsets(sketch, points, radii, dimensions):
+    if sketch.get('offsets'):
+        from mtstudio.kernel.sketch_variants import check_offsets
+        check_offsets(sketch, points, radii, dimensions)
+
+
+def _offset_too_far(sketch, dimensions, angles):
+    """Why a sketch with offsets could not be solved, when it is an offset that does not fit: the originals are solved without their copies, and
+    the distance is checked against them. Raises SketchError, or returns None when every offset fits."""
+    if not sketch.get('offsets'):
+        return
+    copies = {copy for offset in sketch['offsets'] for _, copy, _ in offset['edges']}
+    own = {**sketch, 'constraints': [row for row in sketch['constraints'] if 'offset' not in row], 'edges': {name: edge for name, edge in sketch['edges'].items() if name not in copies}}
+    needed = {name for row in own['constraints'] for name in [row.get('edge'), *(row.get('edges') or [])] if name}
+    if needed & copies or any(source in copies for offset in sketch['offsets'] for source, _, _ in offset['edges']):
+        return      # something else is built on the copies: the solver's own words say what is unmet
+    solved = solve(own, dimensions, angles=angles or ())
+    if solved['solved']:
+        _check_offsets(own, {**{name: spot for name, spot in sketch['points'].items() if name.startswith('__')}, **solved['points']}, solved['radii'], dimensions)
 
 
 def _text_on_paths(sketch, points, radii):
     """Letters of `text ... path E` stand on the solved path: each at its distance along it, turned with it (and by the text's angle)."""
     from mtstudio.kernel.sketch_more import path_frame
-    runs, ends = {}, {}
+    runs, ends, rings = {}, {}, {}
     letters = [edge for edge in sketch['edges'].values() if edge['kind'] == 'outline' and edge.get('path')]
     for edge in letters:
         path = edge['path']
@@ -2563,16 +3408,53 @@ def _text_on_paths(sketch, points, radii):
                 raise SketchError(f"{edge['where']}: there is no line, arc or curve {path} to run the text along")
             samples = [list(p) for p in edge_samples(sketch['edges'][path], points, radii)]
             runs[path] = samples[::-1] if edge.get('reverse') else samples
+            rings[path] = math.dist(samples[0], samples[-1]) < 1e-9
             ends[path] = sum(math.dist(a, b) for a, b in zip(runs[path], runs[path][1:]))
     for text in {edge['text'] for edge in letters}:
         mine = [edge for edge in letters if edge['text'] == text]
         scale = mine[0].get('scale', 1.0)
         width = max(edge['along'] + abs(edge['shift'][0]) for edge in mine) * scale
-        length = ends[mine[0]['path']]
-        start = {'left': 0.0, 'centre': (length - width) / 2, 'center': (length - width) / 2, 'right': length - width}[mine[0]['along_align']]
+        exact = _round_path(sketch['edges'][mine[0]['path']], points, radii, mine[0].get('reverse'))
+        length = exact[1] if exact else ends[mine[0]['path']]
+        path, begin, align, apart = mine[0]['path'], mine[0].get('from', 0.0), mine[0]['along_align'], 0.0
+        if mine[0].get('turned'):
+            if not exact:
+                raise SketchError(f"{mine[0]['where']}: an angle says where along a circle or an arc. Give a length along {path}")
+            begin *= exact[2]
+        start = begin + {'centre': (length - width) / 2, 'center': (length - width) / 2, 'right': length - width}.get(align, 0.0)
+        if align == 'both':      # spread evenly: from its start to the end of the curve, or all the way round
+            width, letters = mine[0]['width'] * scale, mine[0]['letters']
+            room = length - (0.0 if rings[path] else begin) - width
+            if room < -1e-9:
+                raise SketchError(f"{mine[0]['where']}: the text is {width * 1000:.4g} mm long and the curve has {(room + width) * 1000:.4g} mm for it: make the letters smaller")
+            apart = (length - mine[0]['round'] * scale) / letters if rings[path] else room / max(letters - 1, 1)
         for edge in mine:
-            at, angle = path_frame(runs[edge['path']], start + edge['along'] * scale)
+            on = start + edge['along'] * scale + edge['letter'] * apart
+            on = on % length if rings[path] and length else on
+            at, angle = exact[0](on) if exact else path_frame(runs[path], on)
             edge['at'], edge['rotation'] = at, angle + edge.get('rotation', 0.0)
+
+
+def _round_path(edge, points, radii, reverse):
+    """(the place and the way there at a distance along a circle or an arc, exactly; how long it is), or None for any other curve."""
+    if edge['kind'] not in ('circle', 'arc'):
+        return None
+    c = points[edge['center']]
+    if edge['kind'] == 'circle':
+        r, first, sweep = radii[edge['name']], 0.0, 2 * math.pi
+    else:
+        a, b = points[edge['points'][0]], points[edge['points'][1]]
+        r, (first, sweep) = math.dist(c, a), _arc_angles(c, a, b, edge['cw'])
+    if r <= 1e-12:
+        return None
+    if reverse:
+        first, sweep = first + sweep, -sweep
+    way = math.copysign(1.0, sweep)
+
+    def frame(distance):
+        angle = first + way * distance / r
+        return [c[0] + r * math.cos(angle), c[1] + r * math.sin(angle)], angle + way * math.pi / 2
+    return frame, abs(sweep) * r, r
 
 
 def _thin(polygon, limit):
@@ -2596,19 +3478,89 @@ def _free_points(sketch, points):
                 collect(item)
     for edge in sketch['edges'].values():
         collect({key: item for key, item in edge.items() if key not in ('kind', 'name', 'where')})
+        if edge['kind'] == 'ellipse':      # the ends of its axes, there because a rule names them (_ellipse_marks)
+            used.update(f'{edge["name"]}.{end}' for end in ('right', 'top', 'left', 'bottom'))
     return [name for name in sketch['points'] if name != ORIGIN and not name.startswith('__') and name not in used and name in points]
 
 
-def build(plane, entities, dimensions, angles=(), *, allow_construction=False):
+_COUNT = re.compile(r'(?<!\S)%(\d+)(?![^\s;])')      # `;` ends a statement in a block
+
+
+def with_counts(entities, counts):
+    """The statements with each %i written as the i-th entry of the counts list: a pattern's count that follows an Integer parameter
+    (user 2026-12-10), as #i follows a length and @i an angle."""
+    counts = list(counts or [])
+    if not counts and not any('%' in str(text) for text in entities or []):
+        return entities
+
+    def one(match):
+        index = int(match.group(1))
+        if index >= len(counts):
+            raise SketchError(f'%{index} is not in the counts list ({len(counts)} entries)')
+        value = float(counts[index])
+        if value != int(value) or value < 1:
+            raise SketchError(f'%{index} is {counts[index]}: a count is a whole number of at least 1')
+        return str(int(value))
+    return [_COUNT.sub(one, text) if isinstance(text, str) else text for text in entities]
+
+
+def _nearly_closed(sketch, points):
+    """An equation curve whose two ends almost meet (6.2831 typed for a full turn): how far apart they are (audit SK-023)."""
+    out = []
+    for tokens, where in sketch['statements']:
+        if tokens[0] != 'spline' or '("equation ' not in where or tokens[2] == tokens[-1] or tokens[2] not in points or tokens[-1] not in points:
+            continue
+        spots = [points[name] for name in tokens[2:] if name in points]
+        apart, size = math.dist(spots[0], spots[-1]), max(math.dist(spots[0], spot) for spot in spots)
+        if 0 < apart < size * 0.01:
+            out.append(f'The ends of {tokens[1]} are {apart * 1000:.3g} mm apart, so it is open. For a full turn end it at {2 * math.pi!r}, or write 0 360 and unit deg')
+    return out
+
+
+def _pattern_notes(entities, dimensions, angles, sketch, solved):
+    from mtstudio.kernel import sketch_pattern
+    found = sketch_pattern.notes(entities, dimensions, angles, solved['points'], sketch.get('aliases', {}))
+    found = [*found, *_nearly_closed(sketch, solved['points'])]
+    if found:
+        solved['notes'] = [*solved.get('notes', []), *found]
+
+
+def build(plane, entities, dimensions, angles=(), *, counts=(), allow_construction=False):
+    """The Sketch module's outputs (_build), with a note on the profile about dimensions nothing uses."""
+    made = _build(plane, entities, dimensions, angles, counts=counts, allow_construction=allow_construction)
+    notes = [*made.pop('notes', []), *filter(None, [unused_dimensions(entities, dimensions)])]
+    if notes:
+        made['profile']['warnings'] = [*made['profile'].get('warnings', []), *notes]
+    return made
+
+
+def named_sizes(entities, measured):
+    """{name: {'length' | 'angle': value}} of the driven sizes that have a name (audit DM-041), from what solve() measured in statement order."""
+    names = [dimension_note(tokens)[1].get('name') for tokens in map(_split, entities) if tokens and tokens[0] == 'ref']
+    out = {}
+    for name, row in zip(names, measured):
+        if not name:
+            continue
+        if name in out:
+            raise SketchError(f'Two driven sizes are called {name}. Give each its own name')
+        out[name] = {'angle' if row['kind'] == 'angle' else 'length': row['value']}
+    return out
+
+
+def _build(plane, entities, dimensions, angles=(), *, counts=(), allow_construction=False):
     """The Sketch module's outputs: profile, path, paths, axis, plane and lines (every drawn line, in the order drawn)."""
     origin, normal = plane['origin'], plane['normal']
+    entities = with_counts(entities, counts)
     sketch = parse(entities, dimensions, angles)
     solved = solve(sketch, dimensions, angles=angles or (), analyse=True)
     if not solved['solved']:
+        _offset_too_far(sketch, dimensions, angles)
         raise SketchError('The sketch constraints cannot all be met' + _unmet(sketch, solved, dimensions, angles))
     sketch, points = _finish(sketch, solved, dimensions)
     radii = solved['radii']
-    u, v, n = plane_basis(normal)
+    _pattern_notes(entities, dimensions, angles, sketch, solved)
+    said = {'notes': solved['notes']} if solved.get('notes') else {}
+    u, v, n = plane_basis(normal, plane.get('xDirection'))
     to3d = lambda p: _to3d(origin, u, v, p)
     axis_edge = next((edge for edge in sketch['edges'].values() if edge['kind'] == 'axis'), None)
     if axis_edge:
@@ -2616,37 +3568,45 @@ def build(plane, entities, dimensions, angles=(), *, allow_construction=False):
     else:
         start, end = to3d([0.0, 0.0]), to3d([0.0, 1.0])     # no centre line drawn: the sketch's own second axis
     axis = {'startPoint': {'coordinates': start}, 'endPoint': {'coordinates': end}, 'construction': True}
-    plane_out = {'origin': list(origin), 'normal': list(n), 'datum': False}
+    plane_out = {'origin': list(origin), 'normal': list(n), 'datum': False, **({'xDirection': list(u)} if plane.get('xDirection') else {})}
     lines = [{'startPoint': {'coordinates': to3d(points[edge['points'][0]])}, 'endPoint': {'coordinates': to3d(points[edge['points'][1]])}}
              for edge in sketch['edges'].values() if edge['kind'] == 'line' and not edge.get('construction')]      # every drawn line: a weldment skeleton's members
     # how far the rules pin the drawing, as the feature tree marks it (SolidWorks: (-) under-defined, (+) over-defined, nothing fully defined)
     plane_out['defined'] = 'over' if solved.get('redundant') else 'under' if solved.get('dof') else 'fully'
     free = _free_points(sketch, points)
+    sizes = named_sizes(entities, solved.get('measured') or [])
+    if sizes:
+        plane_out['sizes'] = sizes
     if free:      # points drawn on their own (hole centres): Sketch points reads them from the plane
         plane_out['sketchPoints'] = [to3d(points[name]) for name in free]
+    from mtstudio.kernel.sketch_datums import drawn
+    plane_out['drawn'] = drawn(sketch, points, radii, to3d)      # its lines and points by name, for another sketch to link to (SK-080)
+    if solved.get('blocks'):      # where each copy of a block stands, for a part put on it (SK-137, kernel/geometry_on_layout.py)
+        plane_out['drawn']['copies'] = {name: {'block': row['block'], 'scale': row['scale'], 'origin': to3d([row['u'], row['v']]),
+                                               'along': to3d([row['u'] + math.cos(math.radians(row['turn'])), row['v'] + math.sin(math.radians(row['turn']))])} for name, row in solved['blocks'].items()}
     if sketch.get('regions'):       # picked regions of crossing curves (F1): the profile is those faces of the drawing
         profile, outline = _region_profile(sketch, points, radii, to3d, origin, u, v, n)
         if solved.get('redundant'):
-            profile['warnings'] = [f'The sketch is over-defined: {text} repeats what the other constraints already fix' for text in solved['redundant'][:4]]
+            profile['warnings'] = profile.get('warnings', []) + [f'The sketch is over-defined: {text} repeats what the other constraints already fix' for text in solved['redundant'][:4]]
         path = {'backend': 'Open CASCADE', 'status': 'valid', 'valid': True, 'kind': 'sketch path', 'closed': True, 'segment_count': len(profile['loops'][0]),
                 'length': sum(math.dist(a, b) for a, b in zip(outline, outline[1:] + outline[:1])), 'points': [{'coordinates': p} for p in outline + outline[:1]]}
-        return {'profile': profile, 'path': path, 'paths': [], 'axis': axis, 'plane': plane_out, 'lines': lines}
+        return {'profile': profile, 'path': path, 'paths': [], 'axis': axis, 'plane': plane_out, 'lines': lines, **said}
     empty = {'backend': 'Open CASCADE', 'status': 'valid', 'valid': True, 'kind': 'sketch path', 'length': 0.0, 'segment_count': 0, 'points': []}
     if (sketch.get('canvases') or allow_construction) and _reference_only(sketch):
         nothing = {'points': [], 'closed': False, 'representation': 'reference sketch', 'loops': [], 'normal': list(n), 'samples': []}
-        return {'profile': nothing, 'path': empty, 'paths': [], 'axis': axis, 'plane': plane_out, 'lines': lines}
+        return {'profile': nothing, 'path': empty, 'paths': [], 'axis': axis, 'plane': plane_out, 'lines': lines, **said}
     rings, chains, loose = _pieces(sketch, points)       # a branch point or an arc of no length is an error here
     if not rings and not chains:
         if free and _reference_only(sketch):     # points drawn on their own (hole centres), nothing else
             nothing = {'points': [], 'closed': False, 'representation': 'point sketch', 'loops': [], 'normal': list(n), 'samples': []}
-            return {'profile': nothing, 'path': empty, 'paths': [], 'axis': axis, 'plane': plane_out, 'lines': lines}
+            return {'profile': nothing, 'path': empty, 'paths': [], 'axis': axis, 'plane': plane_out, 'lines': lines, **said}
         raise SketchError('The sketch has no closed profile yet: draw edges that form a loop')
     # each open chain of lines, arcs and splines is a path (to sweep a profile along, place copies on, or run a weldment member along), not a profile
     paths = [_chain_curve(chain, points, radii, to3d) for chain in chains]
     if not rings:
         nothing = {'points': [], 'closed': False, 'representation': 'open sketch', 'loops': [], 'normal': list(n), 'samples': [],
                    'open_paths': len(paths), 'loose_ends': loose}      # what an extrude or a loft is told: no profile here, and why
-        return {'profile': nothing, 'path': paths[0], 'paths': paths, 'axis': axis, 'plane': plane_out, 'lines': lines}
+        return {'profile': nothing, 'path': paths[0], 'paths': paths, 'axis': axis, 'plane': plane_out, 'lines': lines, **said}
     loops = _shaped(rings, points, radii)
     exact, entities = [], []
     for loop in loops:       # outer loops run counter-clockwise seen from the normal, holes clockwise; each outer loop is followed by its holes
@@ -2672,11 +3632,12 @@ def build(plane, entities, dimensions, angles=(), *, allow_construction=False):
         profile['warnings'] = [f'The sketch is over-defined: {text} repeats what the other constraints already fix' for text in solved['redundant'][:4]]
     outline = [to3d(p) for p in _thin(polygon, 512)]
     path = {'backend': 'Open CASCADE', 'status': 'valid', 'valid': True, 'kind': 'sketch path', 'closed': True, 'segment_count': len(loops[0]['edges']),
-            'length': sum(math.dist(a, b) for a, b in zip(outline, outline[1:] + outline[:1])), 'points': [{'coordinates': p} for p in outline + outline[:1]]}      # the outer outline, closed
+            'length': sum(math.dist(a, b) for a, b in zip(outline, outline[1:] + outline[:1])), 'points': [{'coordinates': p} for p in outline + outline[:1]],
+            **({'segments': exact[0]} if any(segment['kind'] != 'line' for segment in exact[0]) else {})}      # the outer outline, closed
     if paths:       # closed loops and open lines: the loops are the profile, the lines its paths
-        profile['warnings'] = profile.get('warnings', []) + [open_lines_note(loose)]
+        profile['warnings'] = profile.get('warnings', []) + ([open_lines_note(loose)] if loose else [])      # single-line text is open on purpose
         profile['open_paths'] = len(paths)
-    return {'profile': profile, 'path': path, 'paths': paths, 'axis': axis, 'plane': plane_out, 'lines': lines}
+    return {'profile': profile, 'path': path, 'paths': paths, 'axis': axis, 'plane': plane_out, 'lines': lines, **said}
 
 
 def _chain_curve(chain, points, radii, to3d):
@@ -2687,31 +3648,130 @@ def _chain_curve(chain, points, radii, to3d):
         run = run[::-1] if reverse else run
         samples += run if not samples else run[1:]
     path = [to3d(p) for p in samples]
+    exact = []
+    if any(edge['kind'] != 'line' for edge, _ in chain):
+        for edge, reverse in chain:
+            made = _exact_edge(edge, reverse, points, radii, to3d)
+            exact += made if isinstance(made, list) else [made]
     return {'backend': 'Open CASCADE', 'status': 'valid', 'valid': True, 'kind': 'sketch path', 'closed': False, 'segment_count': len(chain),
-            'length': sum(math.dist(a, b) for a, b in zip(path, path[1:])), 'points': [{'coordinates': p} for p in path]}
+            'length': sum(math.dist(a, b) for a, b in zip(path, path[1:])), 'points': [{'coordinates': p} for p in path],
+            **({'segments': exact} if exact else {})}      # the edges themselves: a sweep follows these, not the samples (kernel: path_segments)
 
 
-def _region_faces(sketch, points, radii, to3d):
-    """The picked regions of the drawing: the faces its curves (crossing or not, loose ends allowed) cut the plane into that hold a
-    `region` point, fused when they touch. [(face)]"""
+def _cut_plane(sketch, points, radii, to3d):
+    """The sketch's curves as Open CASCADE edges ([(name, edge)]), the closed faces they cut its plane into, and the plane's normal."""
     from mtstudio.kernel.geometry_kernel import _sketch_edge
-    from mtstudio.kernel.sketch_more import region_faces
-    edges = []
+    from mtstudio.kernel.sketch_more import closed_faces
+    named = []
     origin, du, dv = to3d([0.0, 0.0]), to3d([1.0, 0.0]), to3d([0.0, 1.0])
     u = [b - a for a, b in zip(origin, du)]
     v = [b - a for a, b in zip(origin, dv)]
     normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
     for edge in sketch['edges'].values():
-        if edge['kind'] == 'axis' or edge.get('construction'):
+        if edge['kind'] == 'axis' or edge.get('construction') or edge.get('stroke'):
             continue
         made = _exact_edge(edge, False, points, radii, to3d)
         for segment in made if isinstance(made, list) else [made]:
-            edges.append(_sketch_edge(segment, normal))
-    if not edges:
+            named.append((edge['name'], _sketch_edge(segment, normal)))
+    if not named:
         raise SketchError('The sketch has no curves to make regions from')
-    chosen = region_faces(edges, sketch['regions'], to3d)
+    return named, closed_faces([edge for _, edge in named], to3d), normal
+
+
+def _drawn_regions(sketch, points):
+    """What lies round each picked region in the sketch as it was drawn, before its sizes were worked out: a file that names no edges still says
+    which region was meant, as its points and its picks were saved together. [frozenset of (edge, side)], empty where it cannot be told."""
+    from mtstudio.kernel.sketch_more import face_sides, in_face
+    nothing = [frozenset() for _ in sketch['regions']]
+    if all(region['around'] for region in sketch['regions']) or all(math.dist(sketch['points'][name], points.get(name, sketch['points'][name])) < 1e-7 for name in sketch['points']):
+        return nothing
+    to3d = lambda p: [p[0], p[1], 0.0]
+    try:
+        before = {**sketch, 'edges': {name: dict(edge) for name, edge in sketch['edges'].items()}}
+        _smooth_arcs(before, sketch['points'])
+        radii = {name: edge['radius'] for name, edge in before['edges'].items() if edge['kind'] == 'circle'}
+        named, faces, normal = _cut_plane(before, sketch['points'], radii, to3d)
+    except Exception:      # noqa: BLE001 - a rough drawing may not hold together before it is solved: then the place alone decides, as it did
+        return nothing
+    found = (next((face for face in faces if in_face(face, to3d(region['at']))), None) for region in sketch['regions'])
+    return [face_sides(face, named, normal) if face is not None else frozenset() for face in found]
+
+
+def _region_choice(region, around, faces, sides, to3d):
+    """The face a `region` picks: the one with the same edges round it on the same sides (audit SK-101: the place alone fell outside, on a line or
+    in another region once a size changed); the place chooses between two alike. (index, a note when the match is not certain)."""
+    from mtstudio.kernel.sketch_more import in_face
+    at = region['at']
+    place = f'region {at[0] * 1000:.6g}mm {at[1] * 1000:.6g}mm'
+    if not faces:
+        raise SketchError(f'{place}: the sketch has no closed region')
+    holding = next((i for i, face in enumerate(faces) if in_face(face, to3d(at))), None)
+
+    def nearest(options):
+        from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+        from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+        from OCP.gp import gp_Pnt
+        if holding in options:
+            return holding
+        spot = BRepBuilderAPI_MakeVertex(gp_Pnt(*to3d(at))).Vertex()
+        return min(options, key=lambda i: BRepExtrema_DistShapeShape(spot, faces[i]).Value())
+    wanted = region['around'] or around
+    if wanted:
+        with_sides = all(side for _, side in wanted)
+        have = [row if with_sides else frozenset((name, '') for name, _ in row) for row in sides]
+        same = [i for i, row in enumerate(have) if row == wanted]
+        if len(same) == 1:
+            return same[0], ''
+        if same:
+            index = nearest(same)
+            return index, '' if index == holding else f'{place}: {len(same)} regions have the same edges round them, so the one nearest that place was taken. Check the profile'
+        if region['around'] or holding is None:      # the region has gained or lost an edge: the one most like it, when one clearly is
+            like = [len(row & wanted) / len(row | wanted) for row in have]
+            order = sorted(range(len(faces)), key=lambda i: -like[i])
+            if like[order[0]] >= 0.5 and (len(order) == 1 or like[order[0]] > like[order[1]] + 1e-9):
+                names = ', '.join(sorted({name for name, _ in have[order[0]]}))
+                return order[0], f'{place}: the edges round the picked region have changed (now {names}). Check the profile'
+            if holding is None:
+                raise SketchError(f"{place}: no region has {', '.join(sorted({name for name, _ in wanted}))} round it any more. Pick the region again")
+            return holding, f'{place}: the edges round the picked region have changed, so the region at that place was taken. Check the profile'
+    if holding is not None:
+        return holding, ''
+    if len(faces) == 1:      # nothing else can be meant
+        return 0, ''
+    on_curve = any(in_face(face, to3d((at[0] + du, at[1] + dv))) for face in faces for du, dv in ((1e-6, 0), (-1e-6, 0), (0, 1e-6), (0, -1e-6)))
+    raise SketchError(f'{place}: the point is on a curve, not inside a region. Pick the region again' if on_curve else
+                      f'{place}: the point is outside every closed region of the sketch. Pick the region again')
+
+
+def _chosen_regions(sketch, points, radii, to3d):
+    """The picked regions: [(face, what lies round it, note)], in the order of the `region` statements."""
+    from mtstudio.kernel.sketch_more import face_sides
+    named, faces, normal = _cut_plane(sketch, points, radii, to3d)
+    around = _drawn_regions(sketch, points)
+    need = any(around) or any(region['around'] for region in sketch['regions'])
+    sides = [face_sides(face, named, normal) for face in faces] if need else [frozenset()] * len(faces)
+    out = []
+    for region, drawn in zip(sketch['regions'], around):
+        index, note = _region_choice(region, drawn, faces, sides, to3d)
+        out.append((faces[index], sides[index] if need else face_sides(faces[index], named, normal), note))
+    return out
+
+
+def _region_statements(sketch, chosen):
+    """Each `region` statement as it should be kept: a place inside the region as it is now, and the edges round it."""
+    from mtstudio.kernel.sketch_more import face_loops, inner_spot
+    out = []
+    for region, (face, sides, _) in zip(sketch['regions'], chosen):
+        at = inner_spot([polygon for _, polygon in face_loops(face, lambda p: [p[0], p[1]])], region['at'])
+        named = [word for side in ('left', 'right') for names in [sorted(name for name, where in sides if where == side)] if names for word in (side, *names)]
+        out.append(' '.join(['region', length_text(at[0]), length_text(at[1]), *named]))
+    return out
+
+
+def _region_faces(sketch, points, radii, to3d, chosen=None):
+    """The picked regions of the drawing as faces, fused when they touch."""
     faces = []
-    for face, _ in chosen:
+    for face, _, _ in chosen or _chosen_regions(sketch, points, radii, to3d):
         if not any(face.IsSame(seen) for seen in faces):
             faces.append(face)
     if len(faces) > 1:
@@ -2738,7 +3798,8 @@ def _region_profile(sketch, points, radii, to3d, origin, u, v, n):
     from mtstudio.kernel.sketch_more import face_loops, reversed_segment
     from3d = lambda p: [sum((p[i] - origin[i]) * u[i] for i in range(3)), sum((p[i] - origin[i]) * v[i] for i in range(3))]
     exact, polygons = [], []
-    for face in _region_faces(sketch, points, radii, to3d):
+    chosen = _chosen_regions(sketch, points, radii, to3d)
+    for face in _region_faces(sketch, points, radii, to3d, chosen):
         for index, (segments, polygon) in enumerate(face_loops(face, from3d)):
             if (_signed_area(polygon) > 0) != (index == 0):
                 segments, polygon = [reversed_segment(s) for s in segments[::-1]], polygon[::-1]
@@ -2747,6 +3808,9 @@ def _region_profile(sketch, points, radii, to3d, origin, u, v, n):
     first = polygons[0]
     profile = {'points': [{'coordinates': to3d(p)} for p in _thin(first, 128)], 'closed': True, 'representation': 'sketch', 'loops': exact,
                'normal': list(n), 'samples': [[to3d(p) for p in polygon + polygon[:1]] for polygon in polygons]}
+    notes = [note for _, _, note in chosen if note]
+    if notes:
+        profile['warnings'] = notes
     outer = sum(1 for polygon in polygons if _signed_area(polygon) > 0)
     if outer > 1:
         profile['regions'] = outer
@@ -2758,19 +3822,20 @@ def region_polygons(entities, dimensions, angles=()):
     sketch = parse(entities, dimensions, angles)
     solved = solve(sketch, dimensions, angles=angles or ())
     drawn, points = _finish(sketch, solved, dimensions)
-    return _editor_regions(drawn, points, solved['radii'])
+    return _editor_regions(drawn, points, solved['radii'])[0]
 
 
 def _editor_regions(drawn, points, radii):
+    """(the picked regions as polygons, their statements as they should be kept, what to check)."""
     to3d = lambda p: [p[0], p[1], 0.0]
     from mtstudio.kernel.sketch_more import face_loops
-    out = []
-    for face in _region_faces(drawn, points, radii, to3d):
+    out, chosen = [], _chosen_regions(drawn, points, radii, to3d)
+    for face in _region_faces(drawn, points, radii, to3d, chosen):
         out.append([polygon for _, polygon in face_loops(face, lambda p: [p[0], p[1]])])
-    return out
+    return out, _region_statements(drawn, chosen), [note for _, _, note in chosen if note]
 
 
-def editor_state(entities, dimensions, drag=None, angles=(), auto=None, quick=False):
+def editor_state(entities, dimensions, drag=None, angles=(), auto=None, quick=False, counts=()):
     """What the sketch editor draws: solved points, a polyline per edge, what is still free, and whether the profile closes.
     auto: AutoConstrain's options (angle and length tolerances, add dimensions too: sketch_more.suggestions).
     quick (audit SK-052, only with a drag): the answer for one step of a drag. It leaves out what only matters once the pointer is let go
@@ -2778,14 +3843,23 @@ def editor_state(entities, dimensions, drag=None, angles=(), auto=None, quick=Fa
     which on a 500-edge sketch takes the solve from about 36 to about 17 ms and the reply from 384 to about 200 KB. The answer says
     `partial`: the editor keeps the last full answer's other fields and asks for a full one when the drag ends."""
     quick = bool(quick and drag)
+    typed, entities = list(entities), with_counts(entities, counts)
     sketch = parse(entities, dimensions, angles)
-    solved = solve(sketch, dimensions, drag=drag, analyse=True, angles=angles or ())
+    if sketch.get('rigid') and drag:      # two copies joined at a point: either name of it can be pulled
+        drag = {sketch['aliases'].get(name, name): spot for name, spot in drag.items()}
+    solved = solve(sketch, dimensions, drag=drag, analyse=not quick, angles=angles or ())      # what is left free does not change during a drag (SK-132)
+    if sketch.get('rigid'):
+        solved['points'].update({name: solved['points'][root] for name, root in sketch['aliases'].items() if root in solved['points']})
     message = ''
+    if solved['solved'] and not drag:
+        _pattern_notes(entities, dimensions, angles, sketch, solved)
     if not solved['solved'] and not drag:       # name the constraint to take out first (not while dragging: that answer is wanted at once)
         culprits = _culprits(sketch, dimensions, angles or (), budget=1.0)
         solved['culprits'] = culprits
         solved['failed'] = [f'{text} (without it the rest can be met)' for text in culprits[:2]] + [text for text in solved['failed'] if text not in culprits[:2]]
     try:
+        if not solved['solved'] and not quick:
+            _offset_too_far(sketch, dimensions, angles)
         drawn, points = _finish(sketch, solved, dimensions)
     except SketchError as error:
         drawn, points, message = sketch, solved['points'], str(error)
@@ -2797,14 +3871,14 @@ def editor_state(entities, dimensions, drag=None, angles=(), auto=None, quick=Fa
         reach = 1.0 / length
         start = [au, av] if drawn['edges'][name].get('ray') else [au - (bu - au) * reach, av - (bv - av) * reach]
         samples[name] = [start, [bu + (bu - au) * reach, bv + (bv - av) * reach]]
-    path_ok, regions, open_paths = False, [], 0
+    path_ok, regions, open_paths, region_rows, rings, outside = False, [], 0, [], [], []
     if quick and not sketch.get('regions'):
         return {**solved, 'samples': {name: [[round(u, 9), round(v, 9)] for u, v in run] for name, run in samples.items()},
                 'infinite': infinite, 'partial': True}
     if sketch.get('regions') and not message:
         try:
-            regions = _editor_regions(drawn, points, solved['radii'])
-            closed = True
+            regions, region_rows, notes = _editor_regions(drawn, points, solved['radii'])
+            closed, message = True, '. '.join(notes)
         except SketchError as error:
             closed, message = False, str(error)
     else:
@@ -2812,8 +3886,10 @@ def editor_state(entities, dimensions, drag=None, angles=(), auto=None, quick=Fa
             rings, chains, loose = _pieces(drawn, points)
             open_paths = len(chains)
             if rings or not chains:
-                _shaped(rings, points, solved['radii'])
+                shaped = _shaped(rings, points, solved['radii'])
                 closed = not message
+                if closed and solved['solved'] and not drag:
+                    outside = _left_the_outline(sketch, rings, points, shaped)
             else:       # open chains only: it finishes as paths, and says what an extrude of it would say
                 path_ok = not message
                 closed, message = False, message or open_message(len(chains), loose, 'extrude')
@@ -2823,10 +3899,21 @@ def editor_state(entities, dimensions, drag=None, angles=(), auto=None, quick=Fa
     from mtstudio.kernel.sketch_more import inspect, suggestions
     if sketch.get('canvases') and _reference_only(drawn) and solved['solved']:      # a canvas alone can be finished: a picture on a plane
         path_ok, message = True, ''
-    extra = {'infinite': infinite, 'regions': regions, 'canvases': sketch.get('canvases', []), 'inspect': inspect(drawn, points, samples),
-             'suggest': [], 'parts': _parts(drawn)}
+    extra = {'infinite': infinite, 'regions': regions, 'region_statements': region_rows if solved['solved'] else [], 'canvases': sketch.get('canvases', []), 'inspect': inspect(drawn, points, samples),
+             'suggest': [], 'parts': _parts(drawn), 'written': _written(entities, sketch, typed)}
+    if outside:
+        extra['outside'] = outside
+    if solved.get('blocks'):      # each copy as plain statements, for Explode
+        from mtstudio.kernel.sketch_block_tools import exploded_copies
+        extra['written'].update(exploded_copies(entities, typed, dimensions, angles, solved['blocks']))
+    if solved['solved'] and not drag:
+        extra['crosses'] = [row for row in extra['inspect']['crossings'] if _same_outline(row['edges'], rings)] if closed else []
+        if sketch.get('regions') or extra['inspect']['crossings'] or not closed and extra['inspect']['branches']:      # crossing outlines are joined, which may not be what was meant (SK-103)
+            extra['areas'] = _areas(drawn, points, solved['radii'])
     if solved['solved'] and not drag:      # rules the drawing nearly keeps already (AutoConstrain), less any that the rest makes redundant
         offered = suggestions(drawn, points, solved['radii'], auto=auto)
+        made = {name for fillet in sketch['fillets'] for name in fillet['made']}      # where two fillets meet in a full round, their ends already do
+        offered = [text for text in offered if not (text.startswith('coincident ') and set(text.split()[1:]) <= made)]
         if offered:
             try:
                 trial = parse(list(entities) + offered, dimensions, angles)
@@ -2839,6 +3926,54 @@ def editor_state(entities, dimensions, drag=None, angles=(), auto=None, quick=Fa
             'construction': construction, **extra}
 
 
+def _left_the_outline(sketch, rings, points, shaped):
+    """The edges of each closed shape that was inside another as drawn and is not after this change (audit DM-049): a hole moved off the part by a size."""
+    if all(math.dist(spot, points[name]) < 1e-9 for name, spot in sketch['points'].items() if name in points):
+        return []
+    radii = {name: edge['radius'] for name, edge in sketch['edges'].items() if edge['kind'] == 'circle'}
+    try:
+        before = _shaped(rings, {**points, **sketch['points']}, radii)
+    except (SketchError, KeyError, ValueError, ZeroDivisionError):
+        return []      # the drawing before the change was no good outline: nothing to compare with
+    names = lambda loop: tuple(sorted(edge['name'] for edge, _ in loop['edges']))
+    were = {names(loop) for loop in before if loop['hole']}
+    return [list(names(loop)) for loop in shaped if not loop['hole'] and names(loop) in were]
+
+
+def _same_outline(names, rings):
+    """Whether two edges that cross are of one closed outline: it crosses itself, and no solid can be made of it (gap audit SK-096). Two outlines that
+    cross are read together."""
+    return any(set(names) <= {edge['name'] for edge, _ in ring} for ring in rings)
+
+
+def _areas(drawn, points, radii):
+    """Every closed area the lines cut the plane into (gap audit SK-102): [{'at': a place inside, 'rings': its outlines, 'statement': the number of the
+    region statement that uses it, else -1}], the largest first. Empty when there are too many to choose from by eye."""
+    from mtstudio.kernel.sketch_more import face_loops, in_face, inner_spot
+    if sum(1 for edge in drawn['edges'].values() if edge['kind'] != 'axis' and not edge.get('construction')) > 150:
+        return []
+    to3d = lambda p: [p[0], p[1], 0.0]
+    try:
+        _, faces, _ = _cut_plane(drawn, points, radii, to3d)
+        spots = [_region_spot(text) for text in _region_statements(drawn, _chosen_regions(drawn, points, radii, to3d))] if drawn.get('regions') else []
+        out = []
+        for face in faces:
+            rings = [polygon for _, polygon in face_loops(face, lambda p: [p[0], p[1]])]
+            middle = [sum(p[i] for p in rings[0]) / len(rings[0]) for i in (0, 1)]
+            out.append({'at': inner_spot(rings, middle), 'rings': rings, 'statement': next((index for index, spot in enumerate(spots) if in_face(face, to3d(spot))), -1)})
+    except (SketchError, ValueError, RuntimeError):      # a help only: the message about the lines stands
+        return []
+    return sorted(out, key=lambda area: -abs(_ring_area(area['rings'][0])))[:60]
+
+
+def _region_spot(statement):
+    return [_number(token, 'region') for token in statement.split()[1:3]]
+
+
+def _ring_area(ring):
+    return sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(ring, ring[1:] + ring[:1])) / 2
+
+
 def _reference_only(sketch):
     """Whether the sketch draws nothing of a profile: only construction geometry (and canvases)."""
     return not any(edge['kind'] != 'axis' and not edge.get('construction') for edge in sketch['edges'].values())
@@ -2846,22 +3981,44 @@ def _reference_only(sketch):
 
 def _parts(sketch):
     """Each edge's kind and points, for the editor to pick and snap to edges and points a shorthand wrote out."""
-    out = {}
+    out, corners = {}, {fillet['name'] for fillet in sketch['fillets']}
     for name, edge in sketch['edges'].items():
         if edge.get('builtin'):
             continue
-        row = {'kind': edge['kind']}
+        row = {'kind': edge['kind'], **({'corner': True} if name in corners else {})}
         if 'points' in edge:
             row['points'] = list(edge['points'])
         if 'center' in edge:
             row['center'] = edge['center']
+        if edge.get('cw'):
+            row['cw'] = True
         out[name] = row
+    return out
+
+
+def _written(entities, sketch, typed=None):
+    """The plain statements each shape written as one statement stands for, by its text: what the editor puts in its place when one of its sides is
+    trimmed or deleted on its own (audit SK-031). The sides keep their names (r.s1), so what was sized or related by them still is. `typed`: the
+    statements before the counts list was put in them, which is how the editor knows them."""
+    rows = {}
+    for tokens, where in sketch['statements']:
+        rows.setdefault(where, []).append(tokens)
+    out = {}
+    for number, text in enumerate(entities, 1):
+        made = rows.get(f'Sketch statement {number} ("{text}")') or []
+        if len(made) > 1 or (made and made[0][:2] != _split(text)[:2]):
+            out[typed[number - 1] if typed else text] = [' '.join(tokens) for tokens in made if tokens[0] != OFFSET_RECORD]
+        if any(tokens[0] == EARC_RECORD for tokens in made):      # its pieces belong together: written out they would stay where they are
+            del out[typed[number - 1] if typed else text]
     return out
 
 
 def _unmet(sketch, solved, dimensions, angles):
     """The text after 'cannot all be met': the constraint to take out first (when one is found), then the ones left unmet."""
     culprits = _culprits(sketch, dimensions, angles or ())
+    if solved.get('offers'):      # the circles can touch, on the other side
+        row = solved['offers'][0]
+        return f': "{row["text"]}" cannot be met the way it is drawn. The two can touch {row["instead"].split()[-1]} each other: write "{row["instead"]}"'
     lead = f'; remove or change "{culprits[0]}": without it the rest can be met' if culprits else ''
     if len(culprits) > 1:
         lead += ' (so could ' + ', '.join(f'"{text}"' for text in culprits[1:3]) + ')'

@@ -1,0 +1,12 @@
+knowledge Geometry.Hardware.Rivets {
+  source "written by Claude with the class, gap audit 2026-12-13 (TR-060); sizes from fasten.it (DIN 660, DIN 661, ISO 15977), each row of the table names its own; not reviewed by a person";
+  works "solid and blind rivets through sheets that lie on each other, with their holes and the length from the stack";
+  notFor "screws with nuts: use FastenersInHoles; press-in nuts and studs: use ClinchFasteners";
+  input joined "the sheets the rivets hold together, two or more";
+  input at "clicks where a rivet goes, on the side of its head, or in holes that are there";
+  input every "a hole clicked: every hole like it gets one too; off: that hole only";
+  input kind "blind, round head or countersunk, while rivet is empty";
+  input rivet "the size from the table; empty takes the one that fits the hole, and 4 mm where there is no hole yet";
+  input material "what the rivets are made of, for the mass";
+  aliases { "rivet"; "blind rivet"; "pop rivet"; "solid rivet"; "snap head rivet"; "riveted joint"; }
+}

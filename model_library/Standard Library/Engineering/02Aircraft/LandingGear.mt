@@ -1,6 +1,6 @@
 MT LandingGear {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Represents the complete aircraft ground-support assembly as one bounded first-level component.";
     aliases {
       "undercarriage";
@@ -10,7 +10,7 @@ MT LandingGear {
     }
   }
 
-  configuration {
+  parameters {
     parameter Length track domain [0.5 m, 20 m] default 6 m;
     parameter Length wheelbase domain [1 m, 40 m] default 14 m;
   }

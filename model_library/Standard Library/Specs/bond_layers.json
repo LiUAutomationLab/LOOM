@@ -1,0 +1,6 @@
+{
+ "adhesive": {"gapMin": 0.08, "gapMax": 0.25, "density": 1150, "colour": "#d8c27a", "confirmed": true, "source": "3M Scotch-Weld DP100 and DP100 Plus Clear data sheets: 3 to 5 mil for the most shear strength, tests at 5 to 10 mil; parts of 1160 and 1140 kg/m3 mixed 1 to 1"},
+ "brazing": {"gapMin": 0.025, "gapMax": 0.125, "density": 9100, "colour": "#e3d9b0", "confirmed": true, "source": "gap: https://technav.ieee.org/topic/brazing/ and Lincoln Electric brazing guide (0.002 to 0.005 in); density: Harris Safety-Silv 45, a 45 % silver filler without cadmium, 4.79 troy oz/in3"},
+ "soldering": {"gapMin": 0.05, "gapMax": 0.2, "density": 7370, "colour": "#c9ced3", "confirmed": false, "source": "density: SAC305 data sheet of Kester; gap: from memory, only its middle is confirmed (about 0.1 mm for copper tube, copper.org)"},
+ "sealant": {"density": 1300, "colour": "#8f959b", "confirmed": true, "source": "no usual gap; density of Sikaflex-11 FC+ and PRO-3 Purform (Sika data sheets), others 1250 to 1400"}
+}

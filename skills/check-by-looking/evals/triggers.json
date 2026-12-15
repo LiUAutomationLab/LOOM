@@ -1,0 +1,15 @@
+{
+  "skill": "check-by-looking",
+  "pick": [
+    "Look at the model from below and tell me what you see.",
+    "Take a picture and check the handle runs the right way.",
+    "Cut the model open and look inside.",
+    "Rotate the model and see whether the pipe goes round the post.",
+    "Zoom in on the handle and check it looks right."
+  ],
+  "skip": [
+    "Cut a slot through the plate.",
+    "Make a drawing with a front and a top view.",
+    "Make the wall thicker."
+  ]
+}

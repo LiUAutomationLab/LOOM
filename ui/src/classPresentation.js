@@ -26,15 +26,15 @@ const showsOf = (cls, module = null, entry = null) => module?.shows || entry?.sh
 // Grids, lists and moved points are not geometry themselves but what other features are placed by: their own hue.
 const LAYOUT = /^Collections\.|\.Lists\.|(^|\.)Flatten\b|RectangularGrid|MovePoints|CircularLayout|Parameterization/;
 const KIND_RULES = [
-  ['material', /AssignMaterial|AssignPlasticRule|\.Decals\.|BodyAppearance|FaceAppearance|PlasticDefaults|SetProperty/],
-  ['output', /StockSize/],
+  ['material', /AssignMaterial|AssignPlasticRule|\.Decals\.|BodyAppearance|FaceAppearance|SurfaceFinish|DatumFeature|GeometricTolerance|PlasticDefaults|SetProperty/],
+  ['output', /StockSize|MeasuredValue/],
   ['reference', /\.Points\.|\.Planes\.|JointOrigin|Joints\.OriginPoint|Operations\.CoordinateSystem/],   // CoordinateSystem: audit PF-038
   ['sketch', /\.Sketches\.|\.Profiles\.|\.Curves\.|\.Surfaces\.|Surface$|TubeCentreLine|ProfileProjector/],
-  ['cut', /BooleanDifference|HoleSolid|HoleAtPoints|Engrave|Groove|DeleteFaces|VolumeSplitter|Split|Trim|Cut(?!om)|HoleWizard|TappedHole|HoleSeries|ThreadOnFace|RemoveBody|CoreCavity|Knurl|Indent|TopologyOptimise|RemoveSmallSolids|SolidSweep/],
+  ['cut', /BooleanDifference|HoleSolid|HoleAtPoints|Engrave|Groove|DeleteFaces|VolumeSplitter|Split|Trim|Cut(?!om)|HoleWizard|TappedHole|HoleSeries|ThreadOnFace|RemoveBody|CoreCavity|ShutOffMould|SideCore|AnglePin|MouldLifter|WallVent|Knurl|Indent|TopologyOptimise|RemoveSmallSolids|SolidSweep/],
   ['layout', /\.Pipes\.(Port|Cursor|RouteStation|PipeRoute)|CableTravel/],
   ['pattern', /Pattern|Repeat|PlaceOnPath|AlongLines|AtPoints|PlaceSolids/],
-  ['modify', /Fillet|Chamfer|Draft|Shell|PressPull|Mirror|Rotate|Move|Mate|Lip|Snap|PlaceSolid|PlaceByMatrix|LayOnFace|WrapOnFace|FlexSolid|JunctionBlend|DivideFaces|FaceFrame|RepairSolid|RestrictGeometry|Thicken|Offset|\.Joints\.|ReplaceFace|ReshapeFace|Scale|TranslateSolid|AlignSolid|Explode/],
-  ['add', /\.SheetMetal\.|\.Solids\.|BooleanUnion|BooleanIntersection|\.Boss$|Emboss|\.Rib$|\.Assembly\.|\.Hardware\.|\.Weldments\.|\.Pipes\.|\.Cables\.|Feature(Extrude|Revolve|Sweep)|\.Web$|\.Rest$|RevolvedRib|Glue/],
+  ['modify', /FaceDistance|Fillet|Chamfer|Draft|Shell|PressPull|Mirror|Rotate|Move|Mate|Lip|Snap|PlaceSolid|PlaceByMatrix|LayOnFace|WrapOnFace|FlexSolid|JunctionBlend|DivideFaces|FaceFrame|RepairSolid|RestrictGeometry|Thicken|Offset|\.Joints\.|ReplaceFace|ReshapeFace|Scale|TranslateSolid|AlignSolid|Explode/],
+  ['add', /\.SheetMetal\.|\.Solids\.|BooleanUnion|BooleanIntersection|\.Boss$|Emboss|\.Rib$|\.Assembly\.|\.Hardware\.|\.Import\.|\.Weldments\.|\.Pipes\.|\.Cables\.|Feature(Extrude|Revolve|Sweep)|\.Web$|\.Rest$|RevolvedRib|Glue|BossPair|LivingHinge|PlyStack|PlyDrape/],
 ];
 
 // What a class does, for its colour. A class of a project's own library takes the kind of the standard class that makes its body
@@ -60,8 +60,8 @@ export const isReferenceModule = module => {
 };
 
 // Holes and fasteners (the groups below); hole and thread tools are features of the body they cut, never assembly components.
-const HOLES = /\.(HoleSolid|HoleWizard|HoleAtPoints|DishedHole|FlangedHole|IsoTappedHole|IsoHoleSeries|IsoTappedHoleSeries)$/;
-const FASTENERS = /^Geometry\.Hardware\.(FastenerPart|FastenerInHole|IsoScrew|IsoHexBolt|IsoNut|IsoWasher|IsoFastenerStack|IsoFastenerSeries|IsoThreadedRod|StandardPart|TurnedFastener|TurnedFasteners|TurnedFastenersAt)$/;
+const HOLES = /\.(HoleSolid|HoleWizard|HoleAtPoints|DishedHole|FlangedHole|IsoTappedHole|IsoHoleSeries|IsoTappedHoleSeries|HoleThroughParts)$/;
+const FASTENERS = /^Geometry\.Hardware\.(FastenerPart|FastenerInHole|FastenersInHoles|IsoScrew|IsoHexBolt|IsoNut|IsoWasher|IsoFastenerStack|IsoFastenerSeries|IsoThreadedRod|StandardPart|TurnedFastener|TurnedFasteners|TurnedFastenersAt)$/;
 const WELDS = /Weld(?!ment)|WeldAtContact|Bead/;
 
 // A component of an assembly: a standard component, a fastener, or a part of the project (the server's `part`: a User Library class that

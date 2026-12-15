@@ -8,8 +8,8 @@
 const countPicks = text => (String(text ?? '').match(/Pick\(/g) || []).length;      // as moduleCommands.countPicks
 
 // the frame mates and joints, whose typed axis rows (fromNx ... toNz) a click makes stale (moduleCommands.FRAME_MATE_CLASSES)
-const FRAME_MATES = new Set(['MateSolid', 'MateSolids', 'RigidJoint', 'RevoluteJoint', 'SliderJoint', 'CylindricalJoint', 'BallJoint', 'PlanarJoint', 'PinSlotJoint']);
-const CLICK_MATES = new Set(['MateSolid', 'MateFaces', 'Constrain', 'RigidJoint', 'RevoluteJoint', 'SliderJoint', 'CylindricalJoint', 'BallJoint', 'PlanarJoint', 'PinSlotJoint']);
+const FRAME_MATES = new Set(['MateSolid', 'MateSolids', 'RigidJoint', 'RevoluteJoint', 'SliderJoint', 'CylindricalJoint', 'BallJoint', 'PlanarJoint', 'PinSlotJoint', 'UniversalJoint', 'GeneralJoint']);
+const CLICK_MATES = new Set(['MateSolid', 'MateFaces', 'Constrain', 'RigidJoint', 'RevoluteJoint', 'SliderJoint', 'CylindricalJoint', 'BallJoint', 'PlanarJoint', 'PinSlotJoint', 'UniversalJoint', 'GeneralJoint']);
 const short = cls => String(cls || '').split('.').pop();
 export const isClickMate = cls => CLICK_MATES.has(short(cls));
 
@@ -76,3 +76,23 @@ export function frameChanges(cls, changes = {}, values = {}, inserting = true, b
 // lists its inputs. The rank sorts the panel's steps; any other row, and any other class, ranks alike (0), so their order is left as it was.
 const STEP_RANK = { solid: 1, fromPoint: 2, parent: 3, toPoint: 4 };
 export const mateStepRank = (cls, port) => (isClickMate(cls) ? STEP_RANK[port] || 0 : 0);
+
+// Constrain's rows that only some mate types read (gap audit 2026-12-13): the others are left out of the panel, unless the file already gives one.
+const KIND_ROWS = { distance: ['distance', 'limitDistance'], maxDistance: ['limitDistance'], angle: ['angle', 'limitAngle'], maxAngle: ['limitAngle'],
+  about: ['angle'], lockTurn: ['concentric'], more: ['symmetric', 'width'] };
+export function mateRowUnused(cls, port, values = {}) {
+  if (port === 'solids' && isClickMate(cls)) return !/Pick\(|\w/.test(String(values.solids ?? '').replace(/\s/g, ''));      // the bodies that move along: the app fills it for a part of a group
+  if (short(cls) !== 'Constrain' || !KIND_ROWS[port] || String(values[port] ?? '').trim()) return false;
+  const kind = String(values.kind ?? '').trim().replace(/^"|"$/g, '') || 'coincident';
+  return !(/^\w+$/.test(kind) && KIND_ROWS[port].includes(kind)) && /^\w+$/.test(kind);
+}
+
+// Constrain goes onto a part (parent, its face), a plane (toPlane) or an axis (toLine). The class can say none is required; the panel asks for the part's
+// face, the usual target, until a plane or an axis is chosen instead (AS-069, AS-070).
+const INSTEAD = ['toPlane', 'toLine'];
+export function withMateTarget(cls, info) {
+  if (short(cls) !== 'Constrain' || !info?.parameters?.some(row => INSTEAD.includes(row.name))) return info;
+  return { ...info, parameters: info.parameters.map(row => (row.name === 'parent' || row.name === 'toPoint' ? { ...row, required: true, unless: INSTEAD } : row)) };
+}
+// Whether a row still has to be filled: `unless` names the inputs that answer it in its place.
+export const instead = (row, values = {}) => [].concat(row?.unless || []).some(name => String(values[name] ?? '').trim() !== '');

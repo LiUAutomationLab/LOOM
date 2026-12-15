@@ -1,17 +1,16 @@
 MT ScNeck {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "The front neck as a weldment, in world coordinates: a round tube (a Frame member) from the deck up to the base of the fold hinge, trimmed flat to a plane just above the deck, with a base plate (four bolt holes) standing on the deck, an end cap inside its top and a gusset behind the tube. The plate and the gusset are separate parts: WeldAtContact finds where each touches and welds a fillet right round the tube on the plate and along the gusset's foot, following the ellipse an inclined tube leaves."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
+  about { summary "The front neck as a weldment, in world coordinates: a round tube (a Frame member) from the deck up to the base of the fold hinge, trimmed flat to a plane just above the deck, with a base plate (four bolt holes) standing on the deck, an end cap inside its top and a gusset behind the tube. The plate and the gusset are separate parts: WeldAtContact finds where each touches and welds a fillet right round the tube on the plate and along the gusset's foot, following the ellipse an inclined tube leaves."; }
+  outputs {
+    output List<Solid> parts source steps.parts;
   }
-  configuration {
+  parameters {
     parameter Length footX domain [0.05 m,1.5 m] default 0.64 m;
     parameter Length footZ domain [0.01 m,0.5 m] default 0.097 m;
     parameter Length headX domain [0.05 m,1.5 m] default 0.8 m;
     parameter Length headZ domain [0.05 m,0.8 m] default 0.266 m;
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     let Length plateT = 0.004 m;
     let Length topZ = inputs.footZ + plateT;

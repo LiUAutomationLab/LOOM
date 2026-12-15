@@ -14,7 +14,7 @@ the class file stays what the language and the kernel read. The class contract r
       needs "direction=face: solid, at";                    rules between inputs, checked before a call is built (see RULE_KINDS)
     }
 
-The same fields may also stand in the class's own naturalLanguage block (an older place); the companion wins where both say a thing.
+The same fields may also stand in the class's own about block (an older place); the companion wins where both say a thing.
 One source for three readers: the step agent's cards and step checks, the feature registry (a class record's `detail.facts`) and so the
 helper's knowledge graph. A class that says nothing gets derived facts: what it returns from its inputs and outputs, what it must change
 from the name rules in class_schema.rules. An `operation` input (join / cut / intersect) changes both, for any class that has one.
@@ -34,12 +34,12 @@ BY_OPERATION = {'join': {'returns': 'changed', 'effects': {'volume': 'up', 'bodi
 
 
 STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
-BLOCK_START = re.compile(r'\b(?:naturalLanguage|knowledge(?:\s+[A-Za-z_][\w.]*)?)\s*\{')
+BLOCK_START = re.compile(r'\b(?:about|naturalLanguage|knowledge(?:\s+[A-Za-z_][\w.]*)?)\s*\{')
 SUFFIX = '.knowledge'
 
 
 def block(text: str) -> str | None:
-    """The inside of the file's naturalLanguage block, found by matching braces (braces inside strings do not count), or None."""
+    """The inside of the file's about block, found by matching braces (braces inside strings do not count), or None."""
     found = BLOCK_START.search(text)
     if not found:
         return None
@@ -61,7 +61,7 @@ def block(text: str) -> str | None:
 
 
 def field_names(body: str) -> list[str]:
-    """The name each statement of a naturalLanguage block starts with (`summary "...";` -> summary), in order."""
+    """The name each statement of an about block starts with (`summary "...";` -> summary), in order."""
     names, depth, start = [], 0, True     # only the block's own statements: `concepts { A.B; }` is one statement, concepts
     for token in re.finditer(r'[A-Za-z_][\w.]*|[{};]', STRING.sub('""', body)):
         word = token.group(0)
@@ -79,27 +79,28 @@ def field_names(body: str) -> list[str]:
 
 
 def aliases(text: str) -> list[str]:
-    """The other words people use for the class (`aliases { "hollow out"; "shell"; }` in its naturalLanguage block): the finder reads them."""
+    """The other words people use for the class (`aliases { "hollow out"; "shell"; }` in its about block): the finder reads them."""
     body = block(text)
     found = re.search(r'\baliases\s*\{((?:[^{}"]|"(?:[^"\\]|\\.)*")*)\}', body or '')
     return [value.replace('\\"', '"') for value in re.findall(r'"((?:[^"\\]|\\.)*)"', found.group(1))] if found else []
 
 
-# the fields a naturalLanguage block may have: what people read (summary, useWhen, concepts, aliases) and the facts read here
+# the fields an about block may have: what people read (summary, useWhen, concepts, aliases) and the facts read here
 KNOWN_FIELDS = frozenset({'summary', 'useWhen', 'concepts', 'aliases', 'returns', 'effects', 'works', 'notFor', 'input',
                           'needs', 'atMostOne', 'distinct', 'nonzero', 'anyNonzero', 'source',   # RULE_KINDS, and who wrote a draft
+                          'object', 'level', 'instanceOf',   # a document or a drawing: what it is about
                           'shows',
                           'leaves', 'frames'})   # a joint: the motion it leaves, and how its frames are given (skills/assembly-mating)   # how the Studio Browser shows the class where the worked-out way is wrong (studio/class_presentation.py)
 
 
 def unknown_fields(text: str) -> list[str]:
-    """Field names in the file's naturalLanguage block that nothing reads (a misspelt `retruns` is one): a test lists them."""
+    """Field names in the file's about block that nothing reads (a misspelt `retruns` is one): a test lists them."""
     body = block(text)
     return [name for name in field_names(body) if name not in KNOWN_FIELDS] if body is not None else []
 
 
 def parse(text: str) -> dict:
-    """The facts a class file's naturalLanguage block states: {returns, effects: {volume, bodies, holes}, direction, misuse: [{when, say}]}.
+    """The facts a class file's about block states: {returns, effects: {volume, bodies, holes}, direction, misuse: [{when, say}]}.
     Only the block itself is read, so a word in a later section is never taken for a fact."""
     body = block(text)
     if body is None:
@@ -126,7 +127,7 @@ def parse(text: str) -> dict:
 
 
 # ---- what an input means, and the rules between inputs (docs/harness/19, item 3) ------------------------------------------------------
-# In the naturalLanguage block, one line each, read by the contract and checked before a call is built:
+# In the about block, one line each, read by the contract and checked before a call is built:
 #     input z "the height of the top face at x, y: the hole goes down from here";
 #     needs "direction=face: solid, at";          when direction is face, solid and at must be given ("always: a | b": one of a or b)
 #     atMostOne "radius, diameter";               not both

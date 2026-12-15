@@ -1,22 +1,22 @@
 MT ScTaper {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "Solid tapered cylinder (cone frustum) between two coordinates with a start and end radius and a material: cranks, fork blades, stems and lamp housings."; }
-  methodSignature {
-    value Length x1 source configuration.x1; value Length y1 source configuration.y1; value Length z1 source configuration.z1;
-    value Length x2 source configuration.x2; value Length y2 source configuration.y2; value Length z2 source configuration.z2;
-    value Length radius1 source configuration.radius1;
-    value Length radius2 source configuration.radius2;
-    value String material source configuration.material;
-    output Solid solid source algorithm.tagged.solid;
+  about { summary "Solid tapered cylinder (cone frustum) between two coordinates with a start and end radius and a material: cranks, fork blades, stems and lamp housings."; }
+  outputs {
+    value Length x1 source parameters.x1; value Length y1 source parameters.y1; value Length z1 source parameters.z1;
+    value Length x2 source parameters.x2; value Length y2 source parameters.y2; value Length z2 source parameters.z2;
+    value Length radius1 source parameters.radius1;
+    value Length radius2 source parameters.radius2;
+    value String material source parameters.material;
+    output Solid solid source steps.tagged.solid;
   }
-  configuration {
+  parameters {
     parameter Length x1 default 0 m; parameter Length y1 default 0 m; parameter Length z1 default 0 m;
     parameter Length x2 default 1 m; parameter Length y2 default 0 m; parameter Length z2 default 0 m;
     parameter Length radius1 domain [0 m,10 m] default 0.02 m;
     parameter Length radius2 domain [0 m,10 m] default 0.01 m;
     parameter String material default "Steel";
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ a;
     module Geometry.Points.PointXYZ b;
     module Geometry.Curves.TwoPointLine axis;

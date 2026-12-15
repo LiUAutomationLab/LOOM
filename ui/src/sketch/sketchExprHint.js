@@ -2,7 +2,7 @@
 // ("= 42 mm") and what could come next (a document parameter, a function, a constant, a unit). A leading "name =" (a new parameter) is kept aside.
 import { evaluateHint, suggestNext } from '../expressionHints.js';
 
-const NAMED = /^(\s*#?[A-Za-z_]\w*\s*=(?!=)\s*)(.*)$/s;
+const NAMED = /^(\s*#?[A-Za-z_]\w*\s*:?=(?!=)\s*)(.*)$/s;
 
 // `kind` is 'Length' or 'Angle'; `parameters` the document's rows ({ name, type, default }). Returns { shown, next } for the box, or null for nothing to show.
 // `unit`: what a bare number is in, the document's unit the box opened in (audit X-002).

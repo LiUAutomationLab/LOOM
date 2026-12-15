@@ -159,7 +159,7 @@ def _rewrite(source, old_to_new, bindings, alias):
 def preview_profile_replacement(root, index, payload):
     """Build a read-only draft only after topology, compilation, and wireframe checks."""
     project, path = payload.get('project'), payload.get('source_path')
-    if not isinstance(project, str) or not isinstance(path, str) or path not in index.allowed_paths(project):
+    if not isinstance(project, str) or not isinstance(path, str) or not index.has_path(project, path):
         raise ValueError('Choose a current project MT file')
     if not path.startswith(f'User Library/{project}/'):
         raise ValueError('Only project MT files can receive a profile replacement')

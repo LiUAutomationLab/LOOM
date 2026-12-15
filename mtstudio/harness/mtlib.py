@@ -1,7 +1,7 @@
 """The MT library as knowledge: every class, with what it does, what it takes and what it gives, read from the .mt files themselves.
 
 This is the facade the knowledge tools and the benchmark both use, so there is one reading of the library and one place to fix it.
-Each class is described only from its own declaration: the naturalLanguage summary, the methodSignature (typed inputs and
+Each class is described only from its own declaration: the about summary, the outputs (typed inputs and
 outputs, units) and the configuration (defaults and allowed ranges). Nothing is written by hand or guessed; if the library changes,
 the knowledge changes with it. Files are parsed once and re-parsed when they change on disk.
 """

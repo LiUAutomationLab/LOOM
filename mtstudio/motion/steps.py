@@ -41,7 +41,25 @@ def _top_level(path):
 
 def bindings(source):
     """{(step name, 'angle' | 'offset'): parameter} for the lines that bind a step's angle or offset straight to a parameter."""
-    return {(step, slot): parameter for step, slot, parameter in re.findall(r'\b(\w+)\.(angle|offset)\s*=\s*inputs\.(\w+)\s*;', source)}
+    found = {(step, slot): parameter for step, slot, parameter in re.findall(r'\b(\w+)\.(angle|offset)\s*=\s*inputs\.(\w+)\s*;', source)}
+    for row in mate_lines(source):      # hinge door.pin in frame.barrel turn inputs.open;
+        for slot in ('angle', 'offset'):
+            read = re.fullmatch(r'inputs\.(\w+)', row['binding_texts'].get(slot, '').strip())
+            if read:
+                found[row['id'], slot] = read[1]
+    return found
+
+
+def mate_lines(source):
+    """The mates written as one line (language/mt_mate_lines)."""
+    from mtstudio.language.mt_descriptor import parse_descriptor
+    from mtstudio.language.mt_mate_lines import WORDS
+    if not re.search(rf'(?m)(?:^|[;{{}}])\s*(?:{"|".join(WORDS)})\s+\w', source):
+        return []
+    try:
+        return [row for row in parse_descriptor(source)['body'] if row.get('mate_line')]
+    except ValueError:
+        return []
 
 
 def _layers(build):
@@ -119,7 +137,8 @@ def _geometry_ids(value):
 def read(meshes, trace, source, parameters):
     """{ joints, fixed, held, bound, steps } from one build: `meshes` {id: mesh with its build}, `trace` the program trace, `source` the model's
     MT text and `parameters` the model's parameter records. `bound` names the parameters that drive a joint step; `steps` is how many steps there are."""
-    binds = bindings(source)
+    from mtstudio.language.mt_mate_lines import ring_lines
+    binds, closed = bindings(source), ring_lines(mate_lines(source))
     by_param = {p.get('source_symbol') or p.get('label') or p['id']: p for p in parameters}
     rows = [row for row in trace if row.get('class') in STEP_CLASSES and _top_level(row.get('instance_path', ''))]
     rows += [row for row in trace if row.get('class') in NOT_YET and _top_level(row.get('instance_path', ''))]
@@ -169,6 +188,10 @@ def read(meshes, trace, source, parameters):
             held.append({'step': s['step'], 'class': s['class'], 'why': 'this kind of joint is not simulated yet: its parts are held where they are'})
             continue
         name, cls, row, parts = s['step'], s['class'], s['row'], s['parts']
+        if name in closed:
+            held.append({'step': name, 'class': cls, 'parts': sorted(parts), 'why': f"it is one of the mates that close a ring ({', '.join(closed[name])}): "
+                         'a ring is solved as one, which Motion does not simulate yet, so it is held where it is'})
+            continue
         if not parts:
             continue   # its solid is not a part of the model as built (used for something else, or replaced later)
         slots = [('angle', 'hinge')] if cls in HINGES + POSES else [('offset', 'slide')] if cls in SLIDES else [('angle', 'hinge'), ('offset', 'slide')] if cls in BOTH else []

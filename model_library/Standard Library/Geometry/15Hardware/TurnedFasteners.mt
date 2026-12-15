@@ -1,11 +1,10 @@
 MT TurnedFasteners {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "The same turned fastener (see Turned fastener) at every point of at, all running along dx, dy, dz, as a list of parts from one module: a type of fastener is defined once (its outline in levels and radii) and reused at as many points as the product has. A fastener type with its own designation is a class built on this one; points whose fasteners lean differently are further modules of the same type."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
+  about { summary "The same turned fastener (see Turned fastener) at every point of at, all running along dx, dy, dz, as a list of parts from one module: a type of fastener is defined once (its outline in levels and radii) and reused at as many points as the product has. A fastener type with its own designation is a class built on this one; points whose fasteners lean differently are further modules of the same type."; }
+  outputs {
+    output List<Solid> parts source steps.parts;
   }
-  configuration {
+  parameters {
     parameter List<Point> at required;
     parameter Real dx domain [-1,1] default 0;
     parameter Real dy domain [-1,1] default 0;
@@ -16,7 +15,7 @@ MT TurnedFasteners {
     parameter List<Length> innerLevels default [];
     parameter List<Length> innerRadii default [];
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     for each spot in inputs.at {
       module Geometry.Hardware.TurnedFastener item;

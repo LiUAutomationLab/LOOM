@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { escCloses } from './dialogEscape.js';
+import InfoTip from './InfoTip.jsx';
 import { api } from './model.js';
 import { collectionMethods, defaultMapBindings } from './collectionComponents.js';
 
@@ -28,16 +30,15 @@ export default function CollectionCallEditor({ catalog, source, sourcePath, exis
     } catch (failure) { setError(failure.message); }
     finally { setBusy(false); }
   };
-  return <div className="modal-backdrop"><form className="modal collection-call-editor" role="dialog" aria-modal="true" aria-label={`${existing ? 'Edit' : 'Add'} collection ${kind}`} onSubmit={submit}>
+  return <div className="modal-backdrop" onKeyDown={escCloses}><form className="modal collection-call-editor" role="dialog" aria-modal="true" aria-label={`${existing ? 'Edit' : 'Add'} collection ${kind}`} onSubmit={submit}>
     <div className="modal-heading"><h2>{existing ? 'Edit' : 'Add'} Collections.{kind === 'Count' ? 'Lists' : 'Maps'}.{kind}</h2></div>
     <div className="modal-body">
-      <p>Changes update the MT draft. Save the MT file to persist them.</p>
       <label className="field"><span>Instance name</span><input aria-label="Collection instance name" value={symbol} disabled={Boolean(existing)} required pattern="[A-Za-z_][A-Za-z0-9_]*" onChange={e => setSymbol(e.target.value)} /></label>
       <label className="field"><span>Item type</span><select aria-label="Collection item type" value={itemType} onChange={e => select(method, e.target.value)}>{['Integer', 'Real', 'Ratio', 'Length', 'Angle', 'Station', 'Point', 'Plane', 'Profile'].map(t => <option key={t}>{t}</option>)}</select></label>
       <label className="field"><span>Ordered items · List&lt;{itemType}&gt;</span><input aria-label="Collection items" value={items} required onChange={e => setItems(e.target.value)} /></label>
       {kind === 'LegacyMap' && <>
         <label className="field"><span>MT method</span><select aria-label="Mapped MT method" value={method} onChange={e => select(e.target.value, itemType)}>{options.map(m => <option key={m.id} value={m.qualified_class}>{m.qualified_class}</option>)}</select></label>
-        <p>Use <code>item</code> for each item or its fields. Bindings without <code>item</code> become shared, connectable inputs.</p>
+        <p>Use <code>item</code> for each item. <InfoTip about="the bindings"><code>item</code> also gives the fields of an item. A binding without <code>item</code> becomes one shared input you can connect.</InfoTip></p>
         {[...(selected?.method_signature?.value_inputs || []), ...(selected?.method_signature?.geometry_inputs || [])].map(p => <label className="field" key={p.name}><span>{p.name} · {p.type}</span><input aria-label={`Map binding ${p.name}`} value={bindings[p.name] || ''} required onChange={e => setBindings(v => ({...v, [p.name]: e.target.value}))} /></label>)}
         <p>Outputs: {selected?.method_signature?.outputs.map(p => `${p.name}: List<${p.type}>`).join(' · ')}</p>
       </>}

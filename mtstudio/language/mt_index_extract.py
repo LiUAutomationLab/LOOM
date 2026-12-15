@@ -6,6 +6,7 @@ import re
 from mtstudio.language.kg2_methods import _without_comments
 from mtstudio.language.mt_descriptor import DescriptorError, Parser
 from mtstudio.language.mt_source_document import mask, sections, statements
+from mtstudio.language.mt_words import path_id
 
 
 def expression(text):
@@ -254,7 +255,7 @@ class Extractor:
                 self.add(symbol + '.' + variable, 'MapVariable', symbol)
                 self.walk(body, symbol, section)
                 continue
-            check = re.fullmatch(r'check\s+(.+)', text, re.S)
+            check = re.fullmatch(r'check\s+(.+?)(?:\s*,\s*"(?:\\.|[^"\\])*")?', text, re.S)      # its message is not part of the condition
             if check:
                 symbol = self.add(f'{parent}.check.{len(self.elements)}', 'Constraint', parent, expression_text=check[1], source_text=raw)
                 self.bind(symbol, 'condition', check[1], 'Dependency')
@@ -264,7 +265,7 @@ class Extractor:
                 lhs, rhs = assignment.groups()
                 if '.' in lhs:
                     target, slot = lhs.rsplit('.', 1)
-                    target = target.replace('geometryObjects.', 'geometry.', 1)
+                    target = path_id(target.replace('geometryObjects.', 'geometry.', 1))
                     if not target.startswith(('geometry.', 'collections.', 'components.', 'expressions.', 'algorithm.', 'declarations.', 'contract.', 'configuration.', 'engineering.')):
                         if section=='algorithm':
                             candidates=[parent+'.'+target,'algorithm.'+target,'components.'+target]

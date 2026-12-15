@@ -7,6 +7,7 @@ certified data. Add or override materials by creating
     {"My Alloy": {"density": 2810, "color": "#c0c4c8", "youngs_gpa": 71.7,
                   "yield_mpa": 503, "category": "metal"}}
 """
+from mtstudio.disk_cache import just_saved
 from mtstudio.paths import REPO_ROOT
 import json
 import os
@@ -132,7 +133,7 @@ def _signature(library_root):
     for path in [BUILTIN_FILE] + [Path(root) / name for root in _roots(library_root) for name in ('materials_imported.json', 'materials.json')]:
         try:
             stat = os.stat(path)
-            parts.append((str(path), stat.st_mtime_ns, stat.st_size))
+            parts.append((str(path), stat.st_mtime_ns, stat.st_size, just_saved([(path, stat.st_mtime_ns)]).get(path)))
         except OSError:
             parts.append((str(path), None, None))
     return tuple(parts)

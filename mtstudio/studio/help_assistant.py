@@ -36,7 +36,7 @@ TOOLS = help_graph.TOOLS + [
                                       'parameters': {'type': 'object', 'properties': {'question': {'type': 'string', 'description': 'one short question'},
                                                                                        'choices': {'type': 'array', 'items': {'type': 'string'}, 'description': 'two or three questions they might have meant, each one they could ask as it is'}},
                                                      'required': ['question', 'choices']}}},
-    {'type': 'function', 'function': {'name': 'send_to_chat', 'description': 'Hand the question to the Chat panel: it is about the model the person has open (change it, measure it, why is it heavy or wrong). The Chat panel can read and change the model; you cannot.',
+    {'type': 'function', 'function': {'name': 'send_to_chat', 'description': 'Hand the question to the Chat panel: it is about the model the person has open (change it, measure it, why is it heavy or wrong). The Chat panel can measure the model and propose changes to it; you cannot.',
                                       'parameters': {'type': 'object', 'properties': {'why': {'type': 'string', 'description': 'what the Chat panel should do'}}, 'required': ['why']}}},
 ]
 
@@ -46,7 +46,7 @@ What you can do: read LOOM's own pages (every ribbon button with its place, ever
 
 How you answer:
 - Look before you answer. Search, then open the page that answers it (a name in a list is not enough). Answer from what the pages say, never from memory.
-- Name the button and its place exactly as the page gives it, like **Fillet** (Design > Solid > Modify), with its key if it has one, then the steps the page describes.
+- Name the button and its place exactly as the page gives it, like **Fillet** (Design > Solid > Change), with its key if it has one, then the steps the page describes.
 - When LOOM has no such thing, say so plainly first ("LOOM does not have a Turbo Fillet tool."), then name the nearest real thing you found.
 - When the question is too vague to look up ("it doesn't work", one word that could mean several things), use ask_user with two or three choices. When you looked and found nothing like it, do not ask: say LOOM does not have it.
 - A question that is not about LOOM or MT (the weather, a poem, a joke, sport): say in one sentence that you only help with LOOM and MT. Do not search.

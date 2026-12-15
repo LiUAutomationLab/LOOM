@@ -53,7 +53,8 @@ def _run(root, relative: str) -> None:
     try:
         if mt_cancel.busy():        # somebody asked for a build between start and here: theirs comes first
             return
-        with reuse_calls(True):
+        from mtstudio.studio.open_parts import window
+        with reuse_calls(True), window():
             authored_workspace(root, relative)
     except BaseException:       # a stopped or failed build leaves what it made in the cache; the first edit reports any real problem itself
         pass

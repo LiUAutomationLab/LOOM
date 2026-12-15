@@ -7,7 +7,8 @@ meet they are cut so they fit, the way a fabricator cuts stock:
 - two members ending at the same point: mitred on the plane between them (corner "miter"), or the first runs through
   and the second stops at its face (corner "butt");
 - a member ending on another member's side (a T): it stops at that member's face;
-- three or more ends at one point are left as they are.
+- three or more ends at one point: mitred all round (each member keeps the part nearest its own line), or butted in path order: each member stops
+  at the faces of the ones before it. Two of them in one line (a rail with a joint in it) stay whole in a mitred corner and the rest stop at their face.
 
 Each member carries its cut-list record as properties (Stock, Cut length, End cuts), so the Make tab's cut list and the
 bill of materials can read them, and a material for its mass.
@@ -54,58 +55,13 @@ def _mm(value):
 
 
 # ---------------------------------------------------------------- standard profiles
-# name -> (profile, width, height, wall, flange) in millimetres. width is the leg or flange width (the outside diameter for CHS and the diameter of
-# a round bar), height the web height; wall is the web or tube wall thickness and flange the flange thickness. Sizes are the common ones of
-# EN 10219 (SHS, RHS, CHS), EN 10056 (equal angles), UPN, IPE and HEA, and plain flat and round bars. Corner radii are not drawn.
-def _library():
-    rows = {}
-    for size in ('20x20x2', '25x25x2.5', '30x30x2.5', '30x30x3', '40x40x3', '40x40x4', '50x50x3', '50x50x4', '60x60x4', '70x70x4', '80x80x4', '80x80x5', '100x100x5', '120x120x6', '150x150x6'):
-        a, b, t = (float(x) for x in size.split('x'))
-        rows[f'SHS {size}'] = ('SHS', a, a, t, 0.0)
-    for size in ('40x20x2', '40x25x2.5', '50x30x3', '60x40x3', '60x40x4', '80x40x4', '80x60x4', '100x50x4', '100x60x5', '120x60x5', '120x80x5', '150x100x5'):
-        h, w, t = (float(x) for x in size.split('x'))
-        rows[f'RHS {size}'] = ('RHS', w, h, t, 0.0)
-    for size in ('21.3x2.6', '26.9x2.6', '33.7x3.2', '42.4x3.2', '48.3x3.2', '60.3x3.2', '76.1x3.2', '88.9x3.2', '114.3x3.6', '139.7x4'):
-        d, t = (float(x) for x in size.split('x'))
-        rows[f'CHS {size}'] = ('CHS', d, d, t, 0.0)
-    for size in ('30x30x3', '40x40x4', '50x50x5', '60x60x6', '70x70x7', '80x80x8', '100x100x10'):
-        a, b, t = (float(x) for x in size.split('x'))
-        rows[f'L {size}'] = ('angle', a, b, t, 0.0)
-    for name, h, b, tw, tf in (('UPN 50', 50, 38, 5, 7), ('UPN 65', 65, 42, 5.5, 7.5), ('UPN 80', 80, 45, 6, 8), ('UPN 100', 100, 50, 6, 8.5), ('UPN 120', 120, 55, 7, 9),
-                               ('UPN 140', 140, 60, 7, 10), ('UPN 160', 160, 65, 7.5, 10.5), ('UPN 200', 200, 75, 8.5, 11.5)):
-        rows[name] = ('channel', float(b), float(h), float(tw), float(tf))
-    for name, h, b, tw, tf in (('IPE 80', 80, 46, 3.8, 5.2), ('IPE 100', 100, 55, 4.1, 5.7), ('IPE 120', 120, 64, 4.4, 6.3), ('IPE 140', 140, 73, 4.7, 6.9), ('IPE 160', 160, 82, 5, 7.4),
-                               ('IPE 180', 180, 91, 5.3, 8), ('IPE 200', 200, 100, 5.6, 8.5), ('IPE 240', 240, 120, 6.2, 9.8),
-                               ('HEA 100', 96, 100, 5, 8), ('HEA 120', 114, 120, 5, 8), ('HEA 140', 133, 140, 5.5, 8.5), ('HEA 160', 152, 160, 6, 9), ('HEA 200', 190, 200, 6.5, 10)):
-        rows[name] = ('I', float(b), float(h), float(tw), float(tf))
-    for size in ('30x5', '40x5', '40x8', '50x5', '50x8', '60x6', '80x8', '100x10'):
-        w, t = (float(x) for x in size.split('x'))
-        rows[f'FL {size}'] = ('flat', w, t, 0.0, 0.0)
-    for d in (10, 12, 16, 20, 25, 30):
-        rows[f'RB {d}'] = ('CHS', float(d), float(d), 0.0, 0.0)
-    # British sections (BS EN 10365 / BS EN 10056): parallel flange channels PFC h x b x mass, rolled steel equal angles RSA
-    for name, h, b, tw, tf in (('PFC 100x50x10', 100, 50, 5, 8.5), ('PFC 125x65x15', 125, 65, 5.5, 9.5), ('PFC 150x75x18', 150, 75, 5.5, 10),
-                               ('PFC 180x75x20', 180, 75, 6, 10.5), ('PFC 200x90x30', 200, 90, 7, 14), ('PFC 230x90x32', 230, 90, 7.5, 14),
-                               ('PFC 260x90x35', 260, 90, 8, 14), ('PFC 300x90x41', 300, 90, 9, 15.5)):
-        rows[name] = ('channel', float(b), float(h), float(tw), float(tf))
-    for size in ('40x40x4', '50x50x5', '60x60x6', '70x70x6', '80x80x8', '90x90x8', '100x100x10', '120x120x10', '150x150x12'):
-        a, b, t = (float(x) for x in size.split('x'))
-        rows[f'RSA {size}'] = ('angle', a, b, t, 0.0)
-    return {name: (profile, w / 1000, h / 1000, wall / 1000, flange / 1000) for name, (profile, w, h, wall, flange) in rows.items()}
-
-
-PROFILE_LIBRARY = _library()
-
-
 def library_profile(name):
-    """(profile, width, height, wall, flange) in metres of a standard size, or an error that offers the near names."""
-    key = ' '.join(str(name).split())
-    for known in PROFILE_LIBRARY:
-        if known.lower() == key.lower():
-            return known, PROFILE_LIBRARY[known]
-    family = key.split(' ')[0].lower()
-    near = [known for known in PROFILE_LIBRARY if known.lower().startswith(family)] or list(PROFILE_LIBRARY)
-    raise ValueError(f"No standard profile called {key!r}. Sizes like it: {', '.join(near[:8])}" + (' ...' if len(near) > 8 else ''))
+    """(profile, width, height, wall, flange) in metres of a standard size (the table of geometry_frame_sections), or an error that offers the near names."""
+    from mtstudio.kernel.geometry_frame_sections import KEYS, profile_row
+    known, row = profile_row(name)
+    if row['profile'] == 'custom':
+        raise ValueError(f'{known} is drawn by its outline: it has no wall or flange')
+    return known, (row['profile'], *(row[key] for key in KEYS))
 
 
 # ---------------------------------------------------------------- sections
@@ -399,13 +355,19 @@ def make_curved_member(s):
 # ---------------------------------------------------------------- the operation
 def structural_members(raw):
     from mtstudio.kernel.geometry_kernel import _carry, _line, _num, native_solid, op_assign_material
-    custom = _custom_section(raw['section']) if raw.get('section') else None
+    from mtstudio.kernel.geometry_frame_sections import KEYS, drawn_section, profile_row, true_section, welded_tube_radius
+    custom, row = _custom_section(raw['section']) if raw.get('section') else None, None
     named = '' if custom else str(raw.get('size') or '').strip()
     if custom:   # a drawn section: its bounding box stands for its size at the joints
         profile, width, height, wall, flange = 'custom', custom['width'], custom['height'], 0.0, 0.0
         stock = str(raw.get('name') or '').strip() or f"Custom {_mm(width)} x {_mm(height)}"
-    elif named:   # a standard size sets the whole section
-        stock, (profile, width, height, wall, flange) = library_profile(named)
+    elif named:   # a size of the table sets the whole section; one given by its outline is a drawn section from here on
+        stock, row = profile_row(named)
+        if row['profile'] == 'custom':
+            custom = drawn_section(row)
+            profile, width, height, wall, flange = 'custom', custom['width'], custom['height'], 0.0, 0.0
+        else:
+            profile, width, height, wall, flange = (row[key] for key in ('profile', *KEYS))
     else:
         profile = str(raw.get('profile') or 'SHS').strip()
         profile = next((name for name in PROFILES if name.lower() == profile.lower()), profile)
@@ -455,6 +417,9 @@ def structural_members(raw):
         members.append({**curved_path(curve, rotation, f'curve {number + 1}'), 'profile': profile, 'width': width, 'rotation': rotation,
                         'height': height, 'wall': wall, 'flange': flange, 'ext': [0.0, 0.0], 'cuts': [[], []], 'copes': [[], []], 'shift': shift})
     loops = custom['loops'] if custom else None
+    if raw.get('radii') and not custom:      # the true shape, with the corner radii of the standard (audit TR-017)
+        known = row or ({'cornerRadius': welded_tube_radius(wall)} if profile in ('SHS', 'RHS') and wall > 0 else {})
+        loops = true_section(profile, width, height, wall, flange, known)
     size = max(m.get('length') or math.dist(m['start'], m['end']) for m in members)
     tolerance = 1e-6 + 1e-6 * size
     diagonal = math.hypot(width, height) + 2 * math.hypot(*shift)
@@ -462,6 +427,8 @@ def structural_members(raw):
         _join_ends(members, corner, tolerance, diagonal, gap, each)
     if corner != 'none':
         _join_sides(members, tolerance, gap, tee)
+    for member in members:
+        member['cuts'] = [_tightest(cuts) for cuts in member['cuts']]
     stock = stock or stock_name(profile, width, height, wall, flange)
     index = raw.get('index')
     if index is not None and (type(index) is not int or not 0 <= index < len(members)):
@@ -484,10 +451,9 @@ def structural_members(raw):
                 spec = {'op': 'boolean', 'kind': 'difference', 'a': spec, 'b': envelope}
         solid = native_solid(spec)
         length = _cut_length(solid, member) if not member.get('tangents') else member['length']   # a curved member: its developed centre-line length
-        ends = []
-        for cuts, copes in zip(member['cuts'], member['copes']):
-            ends.append('cope' if copes else f'{round(math.degrees(math.acos(min(1.0, abs(_dot(cuts[-1][1], member['axis']))))), 1):g}' if cuts else '0')
-        solid['properties'] = {'Stock': stock, **({'Path': 'curved'} if member.get('tangents') else {}), **({'Wall': f'{wall * 1000:g} mm'} if wall > 0 else {}), 'Cut length': f'{length * 1000:.1f} mm', 'End cuts': ' / '.join(ends),
+        ends = ['cope' if copes else _cut_angle([normal for _, normal in cuts], member['axis']) for cuts, copes in zip(member['cuts'], member['copes'])]
+        lean = '' if member.get('tangents') or any(member['copes']) else _lean(*[[normal for _, normal in cuts] for cuts in member['cuts']], member['axis'])
+        solid['properties'] = {'Stock': stock, **({'Path': 'curved'} if member.get('tangents') else {}), **({'Wall': f'{wall * 1000:g} mm'} if wall > 0 else {}), 'Cut length': f'{length * 1000:.1f} mm', 'End cuts': ' / '.join(ends) + lean,
                                'Stock length': f'{stock_length * 1000:g} mm', 'Kerf': f'{kerf * 1000:g} mm'}
         material = str(raw.get('material') or '').strip()
         results.append(op_assign_material({'solid': solid, 'material': material}) if material else solid)
@@ -499,8 +465,8 @@ def _end(member, which):
 
 
 def _join_ends(members, corner, tolerance, diagonal, gap=0.0, each=()):
-    """Members whose ends meet in pairs: mitre them, or butt one against the other (butt: the first runs through; butt2: the second does).
-    `gap` is left between the two for the weld. `each` gives corner n (the nth such joint, in path order) its own treatment."""
+    """Members whose ends meet: mitre them, or butt one against the other (butt: the first runs through; butt2: the last does).
+    `gap` is left between them for the weld. `each` gives corner n its own treatment."""
     ends = [(i, which) for i in range(len(members)) for which in (0, 1)]
     groups = []
     for i, which in ends:
@@ -512,35 +478,131 @@ def _join_ends(members, corner, tolerance, diagonal, gap=0.0, each=()):
         else:
             groups.append({'point': point, 'ends': [(i, which)]})
     shared = corner
-    for number, group in enumerate([group for group in groups if len(group['ends']) == 2]):
+    # corner 1, 2 ... of `corners`: first the joints of two ends in path order (as they always were), then the ones where three or more meet
+    joints = [group for group in groups if len(group['ends']) == 2] + [group for group in groups if len(group['ends']) > 2]
+    for number, group in enumerate(joints):
         corner = each[number] if number < len(each) and each[number] else shared
-        if corner == 'none':
-            continue
-        (i, wi), (j, wj) = sorted(group['ends'])
-        if corner == 'butt2':   # the second member runs through: swap who plays first
-            (i, wi), (j, wj) = (j, wj), (i, wi)
-        first, second = members[i], members[j]
-        point = group['point']
-        arrive = _travel(first, wi) if wi == 1 else _mul(-1, _travel(first, wi))      # along the first member, into the joint
-        leave = _travel(second, wj) if wj == 0 else _mul(-1, _travel(second, wj))     # along the second member, out of the joint
-        bend = _dot(arrive, leave)
-        if bend < -1 + 1e-9:
-            continue   # one doubles back over the other: nothing sensible to cut
-        if corner == 'miter' or bend > 1 - 1e-9:
-            normal = _unit(_add(arrive, leave))       # the plane between them; the first keeps the side it comes from
-            open_half = math.acos(max(-1.0, min(1.0, -bend))) / 2
-            grow = diagonal / max(math.sin(open_half), 0.1)
-            first['ext'][wi] = grow
-            second['ext'][wj] = grow
-            first['cuts'][wi].append((_add(point, _mul(-gap / 2, normal)), _mul(-1, normal)))
-            second['cuts'][wj].append((_add(point, _mul(gap / 2, normal)), normal))
-        else:
-            # butt: the first runs on to cover the second; the second stops at the first's face, a gap short of it
-            depth_first = _reach(second, arrive, wj)      # an anchored (off-centre) section reaches further one way than the other
-            first['ext'][wi] = depth_first
-            first['cuts'][wi].append((_add(point, _mul(depth_first, arrive)), _mul(-1, arrive)))
-            face = _reach(first, leave, wi) + gap
-            second['cuts'][wj].append((_add(point, _mul(face, leave)), leave))
+        if corner != 'none':
+            _join_corner(members, group['point'], sorted(group['ends'], reverse=corner == 'butt2'), corner, diagonal, gap)
+
+
+def _into(member, which):
+    """The way a member runs out of a joint at one of its ends."""
+    return _travel(member, which) if which == 0 else _mul(-1, _travel(member, which))
+
+
+def _support(member, direction, which):
+    """_reach along a direction of any length."""
+    size = math.sqrt(_dot(direction, direction))
+    return size * _reach(member, _mul(1 / size, direction), which) if size > 1e-12 else 0.0
+
+
+def _join_corner(members, point, ends, corner, diagonal, gap):
+    """Cut the members that end at one point so that none of them overlap. `ends` is the order they run through in (butt2: the last first). Every two
+    of them share the space between them: mitred on the plane between the two, or the later one stops at the side face of the earlier."""
+    out = [_into(members[i], which) for i, which in ends]
+    count = len(ends)
+    through = ()      # two members in one line carry on through a mitred corner of three or more, the others stop at their side
+    if corner == 'miter' and count > 2:
+        through = next(((a, b) for a in range(count) for b in range(a + 1, count) if _dot(out[a], out[b]) < -1 + 1e-9), ())
+    for a in range(count):
+        for b in range(a + 1, count):
+            facing = -_dot(out[a], out[b])
+            if facing < -1 + 1e-9:
+                continue      # one doubles back over the other: nothing sensible to cut
+            (i, wi), (j, wj) = ends[a], ends[b]
+            first, second = members[i], members[j]
+            if facing > 1 - 1e-9 or corner == 'miter' and (a in through) == (b in through):
+                normal = _unit(_sub(out[b], out[a]))       # the plane between them; the first keeps the side it comes from
+                open_half = math.acos(max(-1.0, min(1.0, -facing))) / 2
+                grow = diagonal / max(math.sin(open_half), 0.1)
+                first['ext'][wi] = max(first['ext'][wi], grow)
+                second['ext'][wj] = max(second['ext'][wj], grow)
+                first['cuts'][wi].append((_add(point, _mul(-gap / 2, normal)), _mul(-1, normal)))
+                second['cuts'][wj].append((_add(point, _mul(gap / 2, normal)), normal))
+                continue
+            if b in through:
+                (i, wi), (j, wj), run, stop = (j, wj), (i, wi), out[b], out[a]
+                first, second = second, first
+            else:
+                run, stop = out[a], out[b]
+            # butt: the second stops at the side face of the first, a gap short of it; the first runs on to cover the second's end
+            arrive = _mul(-1, run)
+            normal = _unit(_sub(stop, _mul(_dot(stop, run), run)))
+            face, steep = _reach(first, normal, wi) + gap, _dot(stop, normal)
+            second['cuts'][wj].append((_add(point, _mul(face, normal)), normal))
+            if steep < 1 - 1e-9:      # cut at an angle: the bar must be long enough for its far corner
+                second['ext'][wj] = max(second['ext'][wj], diagonal / max(steep, 0.1))
+            if not through:
+                slope = _dot(stop, arrive) / steep
+                cover = face * slope + _support(second, _sub(arrive, _mul(slope, normal)), wj)
+                first.setdefault('cover', [None, None])
+                first['cover'][wi] = max(first['cover'][wi] or 0.0, cover)
+    for i, which in ends:
+        member = members[i]
+        cover = (member.pop('cover', None) or (None, None))[which]
+        if cover is not None:      # runs on past the joint and ends square there
+            arrive = _mul(-1, _into(member, which))
+            if not member['cuts'][which]:
+                member['ext'][which] = cover
+            else:
+                member['ext'][which] = max(member['ext'][which], cover)
+            member['cuts'][which].append((_add(point, _mul(cover, arrive)), _mul(-1, arrive)))
+
+
+def _tightest(cuts):
+    """The cuts of one end without the ones that take nothing more: of two cuts that lie the same way only the deeper one is left."""
+    kept = []
+    for origin, normal in cuts:
+        same = next((k for k, (_, other) in enumerate(kept) if _dot(normal, other) > 1 - 1e-9), None)
+        if same is None:
+            kept.append((origin, normal))
+        elif _dot(_sub(origin, kept[same][0]), normal) > 1e-9:
+            kept[same] = (origin, normal)
+    return kept
+
+
+def _cut_angle(normals, axis):
+    """An end cut in words: the angle of the cut, 45+45 where two cuts make a point, 0 for a square end."""
+    angles = sorted((round(math.degrees(math.acos(min(1.0, abs(_dot(normal, axis))))), 1) for normal in normals), reverse=True)
+    return '+'.join(f'{angle:g}' for angle in [angle for angle in angles if angle] or [0.0])
+
+
+def _lean(start, end, axis):
+    """How the second mitre lies to the first (audit TR-022): nothing when they lean towards each other, as in a frame (both long points on one side),
+    ' parallel' when the long points are on opposite sides, ' turned 90' when the second is turned about the bar."""
+    across = []
+    for normals in (start, end):
+        sloped = [flat for flat in (_sub(normal, _mul(_dot(normal, axis), axis)) for normal in normals) if math.sqrt(_dot(flat, flat)) > 1e-3]
+        if len(sloped) != 1:
+            return ''
+        across.append(_unit(sloped[0]))
+    turn = round(math.degrees(math.acos(max(-1.0, min(1.0, _dot(*across))))), 1)
+    return '' if turn < 0.2 else ' parallel' if turn > 179.8 else f' turned {turn:g}'
+
+
+def _ends_of(text):
+    """The two ends of an End cuts text, without the words on how they lie to each other; None when it does not say two ends."""
+    parts = str(text or '0 / 0').split(' / ')
+    if len(parts) != 2:
+        return None
+    return [parts[0].strip(), parts[1].split(' parallel')[0].split(' turned')[0].strip()]
+
+
+def plain_ends(text):
+    """An End cuts text that reads the same whichever end of the bar comes first (audit TR-023): 45 / 0 is written 0 / 45. Nothing stays nothing: a bent tube
+    or a cable does not say how its ends are cut."""
+    ends = _ends_of(text) if text else None
+    if ends is None:
+        return str(text or '')
+
+    def order(end):
+        try:
+            return (0, [float(angle) for angle in end.split('+')], end)
+        except ValueError:
+            return (1, [], end)
+    lean = next((str(text)[str(text).index(word):] for word in (' parallel', ' turned') if word in str(text)), '')
+    return ' / '.join(sorted(ends, key=order)) + lean
 
 
 def _envelope_spec(member):
@@ -555,8 +617,6 @@ def _join_sides(members, tolerance, gap=0.0, tee='square'):
     axis and cut by the other's outer surface (tee cope), the fish mouth of a tube on a tube."""
     for i, member in enumerate(members):
         for which in (0, 1):
-            if member['cuts'][which]:
-                continue
             point = _end(member, which)
             arrive = _travel(member, which) if which == 1 else _mul(-1, _travel(member, which))
             for j, other in enumerate(members):
@@ -573,73 +633,44 @@ def _join_sides(members, tolerance, gap=0.0, tee='square'):
                 if _dot(across, across) <= 1e-12:
                     continue
                 across = _unit(across)
+                joined = bool(member['cuts'][which])      # already cut to another member that ends here too (a K joint): both cuts count
                 if tee == 'cope':
                     member['copes'][which].append(_envelope_spec(other))   # the path ends on the other's axis, so the cut alone forms the saddle
+                    if joined:
+                        member['cuts'][which].append((point, _mul(-1, across)))      # run on for the joint: nothing may come out on the other's far side
                 else:
                     face = _add(point, _mul(-(_reach(other, _mul(-1, across)) + gap), across))   # the other's face toward this member
                     member['cuts'][which].append((face, _mul(-1, across)))
-                break
 
 
 def _cut_length(solid, member):
     """Overall (long-point) length of a cut member: its extent along its own axis."""
+    from mtstudio.kernel.geometry_kernel import shape_of
+    low, high = _span(shape_of(solid), member['axis'])
+    return high - low
+
+
+def _span(shape, axis):
+    """Where a shape starts and ends along a direction, measured from the model's origin."""
     from OCP.Bnd import Bnd_Box
     from OCP.BRepBndLib import BRepBndLib
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
     from OCP.gp import gp_Quaternion, gp_Trsf, gp_Vec
-    from mtstudio.kernel.geometry_kernel import shape_of
     from mtstudio.kernel.occ_compat import bbox_limits
     turn = gp_Trsf()
-    turn.SetRotation(gp_Quaternion(gp_Vec(*member['axis']), gp_Vec(0, 0, 1)))
+    turn.SetRotation(gp_Quaternion(gp_Vec(*axis), gp_Vec(0, 0, 1)))
     box = Bnd_Box()
-    BRepBndLib.AddOptimal_s(moved_shape(shape_of(solid), turn), box, False, False)
+    BRepBndLib.AddOptimal_s(moved_shape(shape, turn), box, False, False)
+    if box.IsVoid():
+        return 0.0, 0.0
     limits = bbox_limits(box)
-    return limits[5] - limits[2]
+    return limits[2], limits[5]
 
 
 # ---------------------------------------------------------------- cut list
-def cut_list(meshes):
-    """CSV: members grouped by stock, cut length, end cuts and material, with quantities, mass and totals per stock.
-    Mass is the modelled solid's exact volume times its material's density (mitres and trimmed ends included), so it can
-    differ a little from a supplier's kg/m table; a member with no material has no mass."""
-    import csv
-    import io
-    rows = {}
-    for mesh in meshes:
-        properties = mesh.get('properties') or {}
-        if 'Stock' not in properties:
-            continue
-        key = (properties['Stock'], properties.get('Cut length', ''), properties.get('End cuts', ''), mesh.get('material', ''))
-        row = rows.setdefault(key, {'quantity': 0, 'mass': 0.0, 'known': 0})
-        row['quantity'] += 1
-        if mesh.get('density') and mesh.get('volume'):
-            row['mass'] += mesh['volume'] * mesh['density']
-            row['known'] += 1
-    if not rows:
-        raise ValueError('The model has no frame members: add some with Weldments > Structural member')
-    out = io.StringIO()
-    writer = csv.writer(out, lineterminator='\n')
-    writer.writerow(['item', 'stock', 'cut_length_mm', 'end_cuts_deg', 'material', 'quantity', 'total_length_mm', 'unit_mass_kg', 'total_mass_kg'])
-    totals, grand_length, grand_mass, unmassed = {}, 0.0, 0.0, 0
-    for number, ((stock, length, cuts, material), row) in enumerate(sorted(rows.items()), 1):
-        quantity, value = row['quantity'], float(length.split()[0]) if length else 0.0
-        whole = row['known'] == quantity
-        unmassed += quantity - row['known']
-        grand_length += value * quantity
-        grand_mass += row['mass']
-        total = totals.setdefault((stock, material), [0.0, 0.0])
-        total[0] += value * quantity
-        total[1] += row['mass']
-        writer.writerow([number, stock, f'{value:g}', cuts, material, quantity, f'{value * quantity:g}',
-                         f"{row['mass'] / quantity:.4g}" if whole else '', f"{row['mass']:.4g}" if whole else ''])
-    for (stock, material), (length, mass) in sorted(totals.items()):
-        writer.writerow(['TOTAL', stock, '', '', material, '', f'{length:g}', '', f'{mass:.4g}' if mass else ''])
-    if len(totals) > 1:
-        writer.writerow(['TOTAL', 'all stock', '', '', '', '', f'{grand_length:g}', '', f'{grand_mass:.4g}' if grand_mass else ''])
-    if unmassed:
-        writer.writerow([f'# {unmassed} member(s) have no material: assign one for their mass'])
-    writer.writerow(['# Mass is the modelled solid volume x material density; a supplier kg/m table differs a little (corner radii and mitres)'])
-    return out.getvalue().encode('utf-8')
+def cut_list(meshes, by_component=False):
+    """CSV of the members and plates of a model: kernel/cut_items.py. by_component: a list for each component instead of one for all."""
+    from mtstudio.kernel.cut_items import cut_list as listed
+    return listed(meshes, by_component)
 
 
 # ---------------------------------------------------------------- weld details: end cap, gusset, weld bead
@@ -650,15 +681,15 @@ def end_cap(raw):
     """A plate closing the end of a member: the planar face nearest `at` is covered by a plate of its outer outline, `thickness` thick. direction outward
     stands it outside the end (the member gets longer), inward puts it inside the end (the length is kept) and internal sets it `inset` inside the end.
     `offset` pulls the plate's edge in from the member's outside edge."""
-    from mtstudio.kernel.geometry_kernel import _carry, _num, _point, native_solid, spec_of
+    from mtstudio.kernel.geometry_kernel import _carry, _num, facing_key, native_solid, picked_point, spec_of
     solid = raw['solid']
     thickness = _num(raw['thickness'], 'thickness', positive=True)
     direction = str(raw.get('direction') or 'outward').strip().lower()
     if direction not in DIRECTIONS:
         raise ValueError(f"direction must be one of: {', '.join(DIRECTIONS)}")
     offset, inset = _num(raw.get('offset', 0.0), 'offset', nonnegative=True), _num(raw.get('inset', 0.0), 'inset', nonnegative=True)
-    point = list(_point(raw['at'], 'at'))
-    spec = {'op': 'end_cap', 'solid': spec_of(solid), 'at': point, 'thickness': thickness, 'direction': direction, 'offset': offset, 'inset': inset}
+    point = picked_point(raw['at'])
+    spec = {'op': 'end_cap', 'solid': spec_of(solid), 'at': list(point), **facing_key(point), 'thickness': thickness, 'direction': direction, 'offset': offset, 'inset': inset}
     ratio = _num(raw.get('offsetRatio') or 0.0, 'offsetRatio', nonnegative=True)
     if ratio:      # the edge offset as a share of the member's wall (a hollow section's wall, measured at the end)
         if ratio > 1:
@@ -714,21 +745,30 @@ def _shrunk_face(wire, offset):
     return best
 
 
-def _end_face(base, point):
+def _end_face(base, point, facing=None):
+    """The flat face a point names, and its normal. `facing` is the way the face pointed when it was clicked: with it the face is found again
+    after it moved (a plate made thicker took its holes' face away from their clicks: "No face near the point", hand-built stand 2026-12-13)."""
     from mtstudio.kernel.geometry_kernel import _face_normal, _nearest_shapes, _unique_faces
     planar = [face for face in _unique_faces(base) if _face_normal(face) is not None]
+    facing = facing or getattr(point, 'facing', None)
+    if facing:
+        try:
+            face = _nearest_shapes(base, planar, [point], 'face', [list(facing)])[0]
+            return face, _face_normal(face)
+        except ValueError:
+            pass      # nothing points that way here: the nearest, as for a point without a direction
     face = _nearest_shapes(base, planar, [point], 'face')[0]
     return face, _face_normal(face)
 
 
-def _make_end_cap(s):
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_Transform
+def _cap_plate(base, s):
+    """The end cap's plate alone, on the end of `base` the spec names."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
     from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism
     from OCP.BRepTools import BRepTools
     from OCP.gp import gp_Trsf, gp_Vec
-    from mtstudio.kernel.geometry_kernel import _boolean_shape, _single_solid, build_shape
-    base = build_shape(s['solid'])
-    face, normal = _end_face(base, s['at'])
+    from mtstudio.kernel.geometry_plate_parts import member_end
+    face, normal = member_end(base, s)
     wire = BRepTools.OuterWire_s(face)
     if s.get('offset_ratio'):
         s = {**s, 'offset': s['offset_ratio'] * _wall_at_end(face, wire)}
@@ -750,6 +790,13 @@ def _make_end_cap(s):
     cap = BRepPrimAPI_MakePrism(plate, gp_Vec(*[sign * thickness * c for c in normal])).Shape()
     if s.get('chamfer'):
         cap = _chamfered_cap(cap, normal, sign, s['chamfer'])
+    return cap
+
+
+def _make_end_cap(s):
+    from mtstudio.kernel.geometry_kernel import _boolean_shape, _single_solid, build_shape
+    base = build_shape(s['solid'])
+    cap = _cap_plate(base, s)
     try:
         return _single_solid(_boolean_shape('union', base, cap), 'End cap')
     except ValueError as error:
@@ -803,13 +850,13 @@ def _chamfered_cap(cap, normal, sign, size):
 def base_plate(raw):
     """A base plate on the end of a member (a column's foot): a rectangle round the end face's outline, `overhang` wider on every side and `thickness` thick,
     standing outside the end, with a bolt hole of `holeDiameter` in each corner, `holeInset` in from the plate's edges (0 for no holes)."""
-    from mtstudio.kernel.geometry_kernel import _carry, _num, _point, native_solid, op_assign_material, spec_of
+    from mtstudio.kernel.geometry_kernel import _carry, _num, _point, facing_key, native_solid, op_assign_material, picked_point, spec_of
     solid = raw['solid']
     thickness = _num(raw['thickness'], 'thickness', positive=True)
     overhang = _num(raw.get('overhang', 0.0), 'overhang', nonnegative=True)
     hole = _num(raw.get('holeDiameter', 0.0), 'holeDiameter', nonnegative=True)
     inset = _num(raw.get('holeInset', 0.0), 'holeInset', nonnegative=True) or hole * 1.5
-    spec = {'op': 'base_plate', 'solid': spec_of(solid), 'at': list(_point(raw['at'], 'at')), 'thickness': thickness, 'overhang': overhang, 'hole': hole, 'inset': inset}
+    spec = {'op': 'base_plate', 'solid': spec_of(solid), 'at': list(_point(raw['at'], 'at')), **facing_key(picked_point(raw['at'])), 'thickness': thickness, 'overhang': overhang, 'hole': hole, 'inset': inset}
     result = _carry(native_solid(spec), solid)
     result['properties'] = {**(result.get('properties') or {}),
                             'Base plate': f'{_mm(thickness)} mm' + (f', 4 holes of {_mm(hole)} mm' if hole else '')}
@@ -836,11 +883,12 @@ def _end_outline_extent(face, u, v):
     return min(us), max(us), min(vs), max(vs)
 
 
-def _make_base_plate(s):
-    from mtstudio.kernel.geometry_kernel import _boolean_shape, _single_solid, build_shape
+def _foot_plate(base, s):
+    """The base plate alone, under the end of `base` the spec names."""
+    from mtstudio.kernel.geometry_kernel import _boolean_shape, build_shape
     from mtstudio.kernel.sketch import plane_basis
-    base = build_shape(s['solid'])
-    face, normal = _end_face(base, s['at'])
+    from mtstudio.kernel.geometry_plate_parts import member_end
+    face, normal = member_end(base, s)
     u, v, n = plane_basis(list(normal))
     if _dot(n, normal) < 0:
         n = _mul(-1, n)
@@ -860,7 +908,13 @@ def _make_base_plate(s):
                 centre = _add(_mul(cu, u), _mul(cv, v), _mul(height, n))
                 bore = {'op': 'cylinder', 'start': _sub(centre, _mul(t * 0.5, n)), 'end': _add(centre, _mul(t * 1.5, n)), 'radius': hole / 2}
                 plate = _boolean_shape('difference', plate, build_shape(bore))
-    return _single_solid(_boolean_shape('union', base, plate), 'Base plate')
+    return plate
+
+
+def _make_base_plate(s):
+    from mtstudio.kernel.geometry_kernel import _boolean_shape, _single_solid, build_shape
+    base = build_shape(s['solid'])
+    return _single_solid(_boolean_shape('union', base, _foot_plate(base, s)), 'Base plate')
 
 
 def gusset(raw):
@@ -1035,7 +1089,7 @@ def _weld_seam(raw, size):
     two face planes meet, limited to where both faces reach along it (a 80 mm column side on a 160 mm plate: the 80 mm the two share); each
     leg runs along its face, away from the line toward the click. Returns the start and end of the run and the two leg directions."""
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from mtstudio.kernel.true_distance import distance as true_distance
     from OCP.gp import gp_Pnt
     solid, other = raw['solid'], raw.get('other') or raw['solid']
     pick_a, n_a, on_a, face_a = _clicked_flat_face(solid, raw['faceA'], 'faceA', 'a fillet weld')
@@ -1063,7 +1117,7 @@ def _weld_seam(raw, size):
     start, end = _add(on_line, _mul(low, direction)), _add(on_line, _mul(high, direction))
     seam = BRepBuilderAPI_MakeEdge(gp_Pnt(*start), gp_Pnt(*end)).Edge()
     for face, name in ((face_a, 'faceA'), (face_b, 'faceB')):
-        gap = BRepExtrema_DistShapeShape(seam, face)
+        gap = true_distance(seam, face)
         if gap.IsDone() and gap.Value() > max(size, 0.001):
             raise ValueError(f'The faces do not meet: {name} is {_mm(gap.Value())} mm from the corner line, more than the weld size. Click two faces that touch')
     return start, end, leg_a, leg_b
@@ -1176,41 +1230,9 @@ def _bead_runs(properties):
 
 
 def weld_table(meshes):
-    """CSV: every weld bead of the model grouped by size, length and process, with quantity, total run and mass (the bead's volume x density)."""
-    import csv
-    import io
-    rows = {}
-    for mesh in meshes:
-        properties = mesh.get('properties') or {}
-        if 'Weld size' not in properties:
-            continue
-        runs = _bead_runs(properties) if properties.get('Weld runs') else None    # a split bead is one solid of several runs: each run is its own line
-        for run in runs or [None]:
-            length = properties.get('Weld length', '') if run is None else f'{run:.1f} mm'
-            process = properties.get('Process', '')
-            if properties.get('Weld type'):      # a groove or plug weld (audit WD-002): its type beside the process, so it is not counted with the fillets
-                process = f"{process} ({properties['Weld type']})"
-            key = (properties['Weld size'], length, process, mesh.get('material', ''))
-            row = rows.setdefault(key, {'quantity': 0, 'mass': 0.0, 'known': 0})
-            row['quantity'] += 1
-            if mesh.get('density') and mesh.get('volume'):
-                share = 1.0 if run is None else run / (sum(runs) or 1.0)
-                row['mass'] += mesh['volume'] * mesh['density'] * share
-                row['known'] += 1
-    if not rows:
-        raise ValueError('The model has no weld beads: add some with Weldments > Weld bead')
-    out = io.StringIO()
-    writer = csv.writer(out, lineterminator=chr(10))
-    writer.writerow(['item', 'weld_size_mm', 'length_mm', 'process', 'material', 'quantity', 'total_run_mm', 'total_mass_kg'])
-    total_run, total_mass = 0.0, 0.0
-    for number, ((size, length, process, material), row) in enumerate(sorted(rows.items()), 1):
-        value, size_value = float(length.split()[0]) if length else 0.0, size.split()[0]
-        total_run += value * row['quantity']
-        total_mass += row['mass']
-        writer.writerow([number, size_value, f'{value:g}', process, material, row['quantity'], f"{value * row['quantity']:g}",
-                         f"{row['mass']:.4g}" if row['known'] == row['quantity'] else ''])
-    writer.writerow(['TOTAL', '', '', '', '', sum(r['quantity'] for r in rows.values()), f'{total_run:g}', f'{total_mass:.4g}' if total_mass else ''])
-    return out.getvalue().encode('utf-8')
+    """CSV of the welds of a model, with the parts each joins: kernel/geometry_weld_lines.py."""
+    from mtstudio.kernel.geometry_weld_lines import weld_table as listed
+    return listed(meshes)
 
 
 def _thickness(mesh):
@@ -1237,7 +1259,7 @@ def weld_check(meshes):
     check of the weld's proportions, not of its strength; the capacity row is the shear the beads touching a joint can carry, to compare with a load you know."""
     import csv
     import io
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from mtstudio.kernel.true_distance import distance as true_distance
     from mtstudio.kernel.geometry_export import _shapes
     from mtstudio.kernel.geometry_specs import _pack
     rules = {**_pack('weld_rules.json')['default']}
@@ -1254,7 +1276,7 @@ def weld_check(meshes):
         a, b = parts[i][0].get('bounds') or [0.0] * 6, parts[j][0].get('bounds') or [0.0] * 6
         if not all(a[k] - tolerance <= b[k + 3] and b[k] - tolerance <= a[k + 3] for k in range(3)):
             return False
-        measure = BRepExtrema_DistShapeShape(parts[i][1], parts[j][1])
+        measure = true_distance(parts[i][1], parts[j][1])
         return measure.IsDone() and measure.Value() <= tolerance
     near = {index: {other for other in members if other != index and touching(index, other)} for index in [*beads, *members]}
     limits = sorted((float(upper), float(leg)) for upper, leg in rules['min_leg_by_thickness'].items())
@@ -1319,8 +1341,8 @@ def cut_plan(meshes):
     groups = {}
     for mesh in meshes:
         properties = mesh.get('properties') or {}
-        if 'Stock' not in properties or 'Cut length' not in properties:
-            continue
+        if 'Stock' not in properties or 'Cut length' not in properties or 'Plate' in properties or str(properties['Stock']).startswith('PL '):
+            continue      # a plate is not sawn from a bar
         number = lambda text, default: float(str(text).split()[0]) if text else default
         key = (properties['Stock'], number(properties.get('Stock length'), 6000.0), number(properties.get('Kerf'), 3.0))
         groups.setdefault(key, []).append(number(properties['Cut length'], 0.0))
@@ -1355,7 +1377,9 @@ def cut_plan(meshes):
 # ---------------------------------------------------------------- trim / extend
 def _trim_to_body(raw, member, spec, base):
     """Audit WD-003 (2026-12-08): the member's end run on into another body (a member it butts against) and cut where it meets it, so it ends on
-    that body's face, flat or round (a tube on a tube is coped). The end is start, end or nearest (the end nearer the body)."""
+    that body's face, flat or round (a tube on a tube is coped). The end is start, end or nearest (the end nearer the body). A body that covers only
+    part of the member (a rail cut to a mitre at the corner the leg stands under) would let the rest of it run on past: then a member is taken
+    with its whole length, over the corner, and any other body by the first flat face met (audit TR-007: the leg ran 81 mm through the corner)."""
     from OCP.Bnd import Bnd_Box
     from OCP.BRepBndLib import BRepBndLib
     from mtstudio.kernel.geometry_kernel import _carry, native_solid, shape_of, spec_of
@@ -1379,18 +1403,103 @@ def _trim_to_body(raw, member, spec, base):
         grown, other = _with_extension(spec, 'ext1', max(far - length, 0.0) + margin + base.get('ext1', 0.0)), start
     else:
         grown, other = _with_extension(spec, 'ext0', max(-near, 0.0) + margin + base.get('ext0', 0.0)), end
-    cut = {'op': 'solid_at', 'point': list(other), 'solid': {'op': 'boolean', 'kind': 'difference', 'a': grown, 'b': spec_of(body), 'bodies': True}}
-    result = _carry(native_solid(cut), member)
-    if result['volume'] >= native_solid(grown)['volume'] - 1e-12:
+    travel = axis if which == 'end' else _mul(-1, axis)
+
+    def cut_by(*boundaries):
+        left = grown
+        for boundary in boundaries:
+            left = {'op': 'boolean', 'kind': 'difference', 'a': left, 'b': boundary, 'bodies': True}
+        return native_solid({'op': 'solid_at', 'point': list(other), 'solid': left})
+    result = cut_by(spec_of(body))
+    whole = native_solid(grown)
+    if result['volume'] >= whole['volume'] - 1e-12:
         raise ValueError(f"The member's {which} does not meet that body: run the member toward it, or pick the other end")
+    tip = _span(shape_of(whole), travel)[1]
+
+    def runs_past(solid):
+        return _span(shape_of(solid), travel)[1] > tip - 1e-6
+    flat = None
+    if runs_past(result):
+        across = _base_member(spec_of(body))
+        if across is not None:
+            # the neighbour at a mitred corner is this member mirrored in the mitre: both together are the boundary
+            from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
+            met = _span(BRepAlgoAPI_Common(shape_of(whole), shape_of(body)).Shape(), axis)[0 if which == 'end' else 1]
+            meeting = _add(start, _mul(met - _dot(start, axis), axis))      # where the member's own line reaches the body
+            result = cut_by(spec_of(body), *({'op': 'transform', 'kind': 'mirror', 'base': spec_of(body), 'point': cut['origin'], 'normal': cut['normal']}
+                                             for cut in _end_trims(spec_of(body))
+                                             if abs(_dot(_sub(meeting, cut['origin']), cut['normal'])) <= diagonal_of(base)))
+            if runs_past(result):      # the corner is no mitre: the member taken on over it, straight
+                more = diagonal_of(base) + diagonal_of(across)
+                result = cut_by({**across, 'ext0': max(across.get('ext0', 0.0), more), 'ext1': max(across.get('ext1', 0.0), more)})
+        if across is None or runs_past(result):
+            flat = _first_flat_face(shape_of(whole), shape_of(body), travel)
+            if flat is None:
+                raise ValueError(f"The member's {which} runs on past that body, which covers only part of it and has no flat face to stop at: "
+                                 'trim the member to a plane, or pick a body it meets with its whole width')
+            result = native_solid({'op': 'trim', 'solid': grown, 'origin': flat[0], 'normal': flat[1], 'keep': 'above'})
+    if flat is None:      # cut off by one flat face after all (a rail's side): a saw cut with an angle to state, not a shape that follows the body
+        face = _first_flat_face(shape_of(whole), shape_of(body), travel)
+        sawn = face and native_solid({'op': 'trim', 'solid': grown, 'origin': face[0], 'normal': face[1], 'keep': 'above'})
+        flat = face if sawn and abs(sawn['volume'] - result['volume']) <= 1e-6 * whole['volume'] else None
+    result = _carry(result, member)
     props = dict(member.get('properties') or {})
     props['Cut length'] = f"{_cut_length(result, {'axis': axis}) * 1000:.1f} mm"
-    cuts = str(props.get('End cuts', '0 / 0')).split(' / ')
-    if len(cuts) == 2:      # its end follows the body's face: no single mitre angle to state
-        cuts[0 if which == 'start' else 1] = 'to body'
-        props['End cuts'] = ' / '.join(cuts)
+    # its end follows the body's face: no single mitre angle to state, unless it was cut by one flat face
+    _state_end(props, spec, which, flat and flat[1], axis)
     result['properties'] = props
     return result
+
+
+def _end_trims(spec):
+    """The plane cuts a member's build tree holds, the last one first."""
+    cuts = []
+    while isinstance(spec, dict) and spec.get('op') in ('trim', 'boolean', 'solid_at'):
+        if spec['op'] == 'trim':
+            cuts.append(spec)
+        spec = spec.get('a') if spec['op'] == 'boolean' else spec.get('solid')
+    return cuts
+
+
+def diagonal_of(member):
+    return math.hypot(member['width'], member['height']) + 2 * math.hypot(*(member.get('shift') or (0.0, 0.0)))
+
+
+def _first_flat_face(member, body, travel):
+    """(a point, the normal toward the member) of the first flat face of a body that a member running along `travel` goes into, or None."""
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
+    from mtstudio.kernel.geometry_kernel import _face_normal, _unique_faces
+    from mtstudio.kernel.geometry_surface_recipes import area
+    best = None
+    for face in _unique_faces(body):
+        normal = _face_normal(face)
+        if normal is None or _dot(normal, travel) > -1e-3:      # only faces that look back at the member
+            continue
+        shared = BRepAlgoAPI_Common(face, member)
+        if not shared.IsDone() or area(shared.Shape()) <= 1e-12:
+            continue
+        start = _span(shared.Shape(), travel)[0]
+        if best is None or start < best[0] - 1e-9:
+            low, _ = _span(face, list(normal))
+            best = (start, _mul(low, list(normal)), list(normal))
+    return best and best[1:]
+
+
+def _state_end(props, spec, which, normal, axis):
+    """Write a new cut into the End cuts text: its angle (and how it lies to the mitre at the other end), or 'to body' for an end that is not one
+    flat cut."""
+    ends = _ends_of(props.get('End cuts'))
+    if ends is None:
+        return
+    mine = 0 if which == 'start' else 1
+    if normal is None:
+        ends[mine], lean = 'to body', ''
+    else:
+        ends[mine] = _cut_angle([normal], axis)
+        theirs = [list(cut['normal']) for cut in _end_trims(spec) if (_dot(cut['normal'], axis) < 0) == (mine == 0) and ends[1 - mine] != '0']
+        sides = [[normal], theirs] if mine == 0 else [theirs, [normal]]
+        lean = _lean(*sides, axis)
+    props['End cuts'] = ' / '.join(ends) + lean
 
 
 def _base_member(spec):
@@ -1398,7 +1507,7 @@ def _base_member(spec):
     while isinstance(spec, dict):
         if spec.get('op') == 'member':
             return spec
-        spec = spec.get('solid') if spec.get('op') == 'trim' else spec.get('a') if spec.get('op') == 'boolean' else None
+        spec = spec.get('solid') if spec.get('op') in ('trim', 'solid_at') else spec.get('a') if spec.get('op') == 'boolean' else None      # solid_at: an end taken to a body
     return None
 
 
@@ -1407,7 +1516,7 @@ def _with_extension(spec, which, amount):
         out = dict(spec)
         out[which] = amount
         return out
-    key = 'solid' if spec.get('op') == 'trim' else 'a'
+    key = 'a' if spec.get('op') == 'boolean' else 'solid'
     return {**spec, key: _with_extension(spec[key], which, amount)}
 
 
@@ -1454,9 +1563,6 @@ def trim_extend(raw):
     props = dict(member.get('properties') or {})
     length_now = _cut_length(result, {'axis': axis})
     props['Cut length'] = f'{length_now * 1000:.1f} mm'
-    cuts = str(props.get('End cuts', '0 / 0')).split(' / ')
-    if len(cuts) == 2:
-        cuts[0 if which == 'start' else 1] = f'{round(math.degrees(math.acos(min(1.0, abs(slope)))), 1):g}' if abs(slope) < 0.999999 else '0'
-        props['End cuts'] = ' / '.join(cuts)
+    _state_end(props, spec, which, keep, axis)
     result['properties'] = props
     return result

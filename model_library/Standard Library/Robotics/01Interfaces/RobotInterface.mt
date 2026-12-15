@@ -1,6 +1,6 @@
 MT RobotInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries how a robot connects: its mounting flange and its tool flange.";
     concepts {
       Interfaces.RoboticsInterface;

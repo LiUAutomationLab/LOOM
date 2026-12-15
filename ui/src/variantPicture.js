@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { scenePoint } from './sceneGeometry.js';
+import { shapeEdgesGeometry } from './shapeEdges.js';
 
 // Explore > Gallery: a still picture of one variant's solids. One small WebGL renderer is shared by every card (a canvas each would run out
 // of WebGL contexts at a dozen); every picture uses the same frame (sharedFrame), so the variants compare at one scale from one angle.
@@ -32,7 +33,7 @@ export function variantPicture(meshes, frame, accent = '#3fb79c') {
     geometry.computeVertexNormals();
     geometries.push(geometry);
     scene.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: mesh.color || accent, metalness: 0.1, roughness: 0.6, side: THREE.DoubleSide })));
-    scene.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 30), new THREE.LineBasicMaterial({ color: 0x1b2a2a, transparent: true, opacity: 0.45 })));
+    scene.add(new THREE.LineSegments(shapeEdgesGeometry(geometry, mesh.face_ends), new THREE.LineBasicMaterial({ color: 0x1b2a2a, transparent: true, opacity: 0.45 })));
   }
   const [cx, cy, cz] = scenePoint(frame.centre), r = frame.radius;
   const camera = new THREE.OrthographicCamera(-r * 0.9, r * 0.9, r * 0.9, -r * 0.9, r * 0.01, r * 20);

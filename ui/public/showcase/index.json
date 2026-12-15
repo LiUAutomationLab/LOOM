@@ -74,10 +74,10 @@
    ]
   },
   {
-   "id": "IPhone18Pro",
-   "title": "iPhone 18 Pro",
-   "path": "User Library/IPhone18Pro/IPhone18Pro.mt",
-   "film": "showcase/IPhone18Pro-film.json",
+   "id": "Smartphone",
+   "title": "Smartphone",
+   "path": "User Library/Smartphone/Smartphone.mt",
+   "film": "showcase/Smartphone-film.json",
    "frames": [
     {
      "src": "",
@@ -95,7 +95,7 @@
      "src": "",
      "label": "display",
      "code": [
-      "module IPhone18Pro.library.Slab coverGlass;",
+      "module Smartphone.library.Slab coverGlass;",
       "coverGlass.cx = 0.035925 m;",
       "coverGlass.cy = 0.075005 m;",
       "let List<Solid> display = [];",
@@ -114,7 +114,7 @@
      "src": "",
      "label": "front",
      "code": [
-      "module IPhone18Pro.library.Slab trueDepthModule;",
+      "module Smartphone.library.Slab trueDepthModule;",
       "trueDepthModule.cx = 0.035925 m;",
       "trueDepthModule.cy = 0.142020 m;",
       "let List<Solid> front = [];",
@@ -138,7 +138,7 @@
      "src": "",
      "label": "battery",
      "code": [
-      "module IPhone18Pro.library.Block batteryCell;",
+      "module Smartphone.library.Block batteryCell;",
       "batteryCell.x = 0.008000 m;",
       "batteryCell.y = 0.022000 m;",
       "let List<Solid> battery = [];",
@@ -150,7 +150,7 @@
      "src": "",
      "label": "logic",
      "code": [
-      "module IPhone18Pro.library.Block logicBoard;",
+      "module Smartphone.library.Block logicBoard;",
       "logicBoard.x = 0.008000 m;",
       "logicBoard.y = 0.101000 m;",
       "let List<Solid> logic = [];",
@@ -162,7 +162,7 @@
      "src": "",
      "label": "rf",
      "code": [
-      "module IPhone18Pro.library.Block mmWaveModule;",
+      "module Smartphone.library.Block mmWaveModule;",
       "mmWaveModule.x = 0.063500 m;",
       "mmWaveModule.y = 0.022000 m;",
       "let List<Solid> rf = [];",
@@ -174,7 +174,7 @@
      "src": "",
      "label": "thermal",
      "code": [
-      "module IPhone18Pro.library.Block vaporChamber;",
+      "module Smartphone.library.Block vaporChamber;",
       "vaporChamber.x = 0.008000 m;",
       "vaporChamber.y = 0.070000 m;",
       "let List<Solid> thermal = [];",
@@ -186,7 +186,7 @@
      "src": "",
      "label": "audio",
      "code": [
-      "module IPhone18Pro.library.Block speakerMeshLeft;",
+      "module Smartphone.library.Block speakerMeshLeft;",
       "speakerMeshLeft.x = 0.014400 m;",
       "speakerMeshLeft.y = 0.001350 m;",
       "let List<Solid> audio = [];",
@@ -198,7 +198,7 @@
      "src": "",
      "label": "haptics",
      "code": [
-      "module IPhone18Pro.library.Block tapticEngine;",
+      "module Smartphone.library.Block tapticEngine;",
       "tapticEngine.x = 0.038000 m;",
       "tapticEngine.y = 0.003000 m;",
       "let List<Solid> haptics = [];",
@@ -222,7 +222,7 @@
      "src": "",
      "label": "buttons",
      "code": [
-      "module IPhone18Pro.library.PillX actionButton;",
+      "module Smartphone.library.PillX actionButton;",
       "actionButton.start = -0.000450 m;",
       "actionButton.cy = 0.115730 m;",
       "let List<Solid> buttons = [];",
@@ -246,7 +246,7 @@
      "src": "",
      "label": "sensors",
      "code": [
-      "module IPhone18Pro.library.Block imu;",
+      "module Smartphone.library.Block imu;",
       "imu.x = 0.024000 m;",
       "imu.y = 0.114000 m;",
       "let List<Solid> sensors = [];",
@@ -258,7 +258,7 @@
      "src": "",
      "label": "fasteners",
      "code": [
-      "module IPhone18Pro.library.Rod pentaloreScrew1;",
+      "module Smartphone.library.Rod pentaloreScrew1;",
       "pentaloreScrew1.x1 = 0.029000 m;",
       "pentaloreScrew1.y1 = 0.000500 m;",
       "let List<Solid> fasteners = [];",
@@ -270,7 +270,7 @@
      "src": "",
      "label": "connectors",
      "code": [
-      "module IPhone18Pro.library.Block displayConnectorCowling;",
+      "module Smartphone.library.Block displayConnectorCowling;",
       "displayConnectorCowling.x = 0.021000 m;",
       "displayConnectorCowling.y = 0.100900 m;",
       "let List<Solid> connectors = [];",
@@ -280,7 +280,7 @@
     }
    ],
    "header": [
-    "// iPhone 18 Pro",
+    "// Smartphone",
     "output List<Solid> enclosure source algorithm.enclosure;",
     "output List<Solid> display source algorithm.display;",
     "output List<Solid> screen source algorithm.screenFace.pieces;",

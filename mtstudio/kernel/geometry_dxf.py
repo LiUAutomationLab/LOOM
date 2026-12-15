@@ -196,7 +196,7 @@ def sheet_from_dxf(raw):
     loops.sort(key=_extent, reverse=True)
     plane = raw['plane']
     origin = [float(c) for c in plane['origin']]
-    u, v, n = plane_basis([float(c) for c in plane['normal']])
+    u, v, n = plane_basis([float(c) for c in plane['normal']], plane.get('xDirection'))
     to3d = lambda p: [origin[i] + scale * (p[0] * u[i] + p[1] * v[i]) for i in range(3)]
     built = []
     for loop in loops:

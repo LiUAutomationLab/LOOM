@@ -1,4 +1,4 @@
-import { edgesOf, pointAt } from './sketchModel.js';
+import { edgesOf, pointAt, pointLine } from './sketchModel.js';
 
 // Arc conditions of a distance dimension (audit SK-010, 2026-12-08), as SolidWorks has them: an end of a distance that is the centre of a
 // circle or arc can measure to its centre, or to the near side of it (min: the centre distance less the radius, a ligament) or the far side
@@ -43,6 +43,17 @@ export const hasSide = arcs => (arcs || []).some(row => SIGN[row.condition]);
 
 // How far apart the dimension's two ends are with its conditions: the centre distance less (min) or plus (max) each radius. Metres; null when a
 // point is gone.
+export function gapLength(model, point, line, arcs = []) {
+  const found = pointLine(model, point, line);
+  return found ? (arcs || []).reduce((sum, row) => sum + (SIGN[row.condition] ? SIGN[row.condition] * (radiusOf(model, row.edge) || 0) : 0), found.distance) : null;
+}
+// Where a gap dimension leaves the circle: [u, v] on the rim its condition names, else the point itself.
+export function gapStart(model, point, line, arcs = []) {
+  const p = pointAt(model, point), found = pointLine(model, point, line), row = (arcs || []).find(item => SIGN[item.condition]);
+  if (!p || !found || !row || found.distance < 1e-12) return p ? [p.u, p.v] : null;
+  const part = -SIGN[row.condition] * (radiusOf(model, row.edge) || 0) / found.distance;
+  return [p.u + (found.foot[0] - p.u) * part, p.v + (found.foot[1] - p.v) * part];
+}
 export function conditionedDistance(model, a, b, arcs = []) {
   const p = pointAt(model, a), q = pointAt(model, b);
   if (!p || !q) return null;
@@ -98,8 +109,13 @@ export function rimPairTarget(model, target, pick) {
 // ---- the value box (SketchEditor's prompt): which distance it is about, and a condition picked in its header
 // { a, b, arcs, index? } for a box on a distance between two points (a new one, or one there whose value is #index), else null.
 export function promptPair(model, prompt) {
-  if (!prompt || prompt.toLine || prompt.edge || prompt.gapOf || prompt.betweenOf || prompt.pattern || prompt.fillet) return null;
+  if (!prompt || prompt.edge || prompt.betweenOf || prompt.pattern || prompt.fillet || prompt.doubled) return null;
+  // the centre of a circle or arc to a line (DM-011): the margin from an edge to the near or far side of a hole
+  if (prompt.gapOf) return { a: prompt.gapOf.point, b: null, line: prompt.gapOf.line, arcs: prompt.arcs || [] };
+  if (prompt.toLine) return prompt.index === undefined ? { a: prompt.a, b: null, line: prompt.toLine, arcs: prompt.arcs || [] } : null;
   if (prompt.index !== undefined) {
+    const gap = model.items.find(row => row.t === 'dim' && row.kind === 'gap' && !row.driven && row.value === `#${prompt.index}`);
+    if (gap) return { a: gap.a, b: null, line: gap.b, arcs: prompt.arcs ?? gap.arcs ?? [], index: prompt.index };
     const item = prompt.kind === 'distance' && model.items.find(row => row.t === 'dim' && row.kind === 'distance' && !row.driven && row.value === `#${prompt.index}`);
     return item ? { a: item.a, b: item.b, arcs: prompt.arcs ?? item.arcs ?? [], index: prompt.index } : null;
   }
@@ -112,6 +128,12 @@ export function pickCondition(model, row, point, condition, shown) {
   if (!pair) return row;
   const arcs = setEndCondition(model, pair.a, pair.b, pair.arcs, point, condition);
   const fresh = row.index === undefined && row.auto !== undefined && row.text === row.auto;
+  if (pair.line) {      // written `dim gap P L V condition min K`, also when the line is level or upright and the plain size was a dx or dy
+    const size = row.index === undefined && (fresh || row.auto === undefined) ? gapLength(model, pair.a, pair.line, arcs) : null, text = size != null ? shown(size) : row.text;
+    if (row.gapOf || row.index !== undefined) return { ...row, arcs, text, ...(size != null ? { auto: text } : {}) };
+    const { toLine, a, b, kind: _, ...rest } = row;
+    return { ...rest, gapOf: { point: pair.a, line: pair.line }, arcs, text, ...(size != null ? { auto: text } : {}) };
+  }
   const kind = row.index === undefined && hasSide(arcs) ? 'distance' : row.kind;
   const measured = fresh && kind === 'distance' ? conditionedDistance(model, pair.a, pair.b, arcs) : null;
   const text = measured != null ? shown(measured) : row.text;
@@ -122,7 +144,7 @@ export function setArcConditions(model, index, arcs) {
   if (arcs === undefined) return model;
   const kept = arcs.filter(row => SIGN[row.condition]);
   return { ...model, items: model.items.map(item => {
-    if (item.t !== 'dim' || item.kind !== 'distance' || item.value !== `#${index}`) return item;
+    if (item.t !== 'dim' || !['distance', 'gap'].includes(item.kind) || item.value !== `#${index}`) return item;
     const { arcs: _old, ...rest } = item;
     return kept.length ? { ...rest, arcs: kept } : rest;
   }) };

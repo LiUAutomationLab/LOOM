@@ -2,16 +2,15 @@ MT Saddle {
   // A part of the RoadBike: drawn with the rail clamp point (under the rails) on the origin, x forward, z up.
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A road saddle: an 8 mm shell extruded from a spline outline (narrow nose, wide rear) and rounded, on two bent 7 mm rails 43 mm apart that run under it from the nose to the tail."; }
+  about { summary "A road saddle: an 8 mm shell extruded from a spline outline (narrow nose, wide rear) and rounded, on two bent 7 mm rails 43 mm apart that run under it from the nose to the tail."; }
 
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.saddle.solid;
+  outputs {
+    output Solid solid source steps.saddle.solid;
   }
 
-  configuration { }
+  parameters { }
 
-  algorithm {
+  steps {
     module Geometry.Planes.StandardPlane top;
     top.orientation = "XY";
     module Geometry.Sketches.Sketch shellOutline;

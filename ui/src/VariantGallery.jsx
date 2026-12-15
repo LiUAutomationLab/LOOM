@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { escCloses } from './dialogEscape.js';
 import { Check, Columns2, LayoutGrid, Play, X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 import { applyRequest, cardFrame, keepGallery, keptGallery, compareLine, differenceNote, galleryCards, pickCard, sharedFrame } from './variantGallery.js';
 import { variantPicture } from './variantPicture.js';
 import { sweepRange, sweepValues, unitOf } from './sweepValues.js';
@@ -71,7 +73,7 @@ export default function VariantGallery({ parameters = [], configs = [], configsI
     <button type="button" className="button primary" onClick={done}>Done</button>
   </div>;
 
-  return <div className="modal-backdrop"><section className="modal variant-gallery" role="dialog" aria-modal="true" aria-labelledby="gallery-title">
+  return <div className="modal-backdrop" onKeyDown={escCloses}><section className="modal variant-gallery" role="dialog" aria-modal="true" aria-labelledby="gallery-title">
     <div className="modal-heading"><h2 id="gallery-title"><LayoutGrid size={16} /> Variant gallery</h2><button type="button" className="icon-button" title="Close" aria-label="Close the gallery" onClick={done}><X size={16} /></button></div>
     <div className="modal-body">
       <div className="gallery-source" role="radiogroup" aria-label="Variants from">
@@ -84,10 +86,10 @@ export default function VariantGallery({ parameters = [], configs = [], configsI
         <label>To<input aria-label="Gallery to" value={sweep.to} onChange={event => setSweep({ ...sweep, to: event.target.value })} /></label>
         <label>Variants<input aria-label="Gallery variants" type="number" min="2" max={MAX} value={sweep.steps} onChange={event => setSweep({ ...sweep, steps: event.target.value })} /></label>
         <button className="button primary" disabled={busy || !sweep.parameter}><Play size={14} />{busy ? 'Building…' : 'Build the gallery'}</button>
-      </form> : <div className="sweep-form"><span className="dialog-hint">{configs.length >= 2 ? `Each of the ${Math.min(configs.length, MAX)} saved configurations, built as it is saved.` : 'Save two or more configurations first (Parameters > Configurations).'}</span>
+      </form> : <div className="sweep-form"><span className="dialog-hint">{configs.length >= 2 ? `${Math.min(configs.length, MAX)} saved configurations` : <>Save two configurations first. <InfoTip about="configurations">You make them in Parameters &gt; Configurations.</InfoTip></>}</span>
         <button type="button" className="button primary" disabled={busy || configs.length < 2} onClick={build}><Play size={14} />{busy ? 'Building…' : 'Build the gallery'}</button></div>}
       {error && <p role="alert" className="three-group-error">{error}</p>}
-      {!cards.length && !busy && <p className="dialog-hint">Each variant is rebuilt and drawn from the same angle at the same scale, with its volume, mass and size. The model itself does not change.</p>}
+      {!cards.length && !busy && <p className="dialog-hint">The model does not change. <InfoTip about="the gallery">Each variant is rebuilt and drawn from the same angle at the same scale, with its volume, mass and size.</InfoTip></p>}
       {cards.length > 0 && <ul className="gallery-grid">{cards.map(card => {
         const on = picked.indexOf(card.key);
         return <li key={card.key} className="gallery-cell"><button type="button" className={`gallery-card ${card.ok ? '' : 'failed'} ${on >= 0 ? 'picked' : ''}`} aria-pressed={on >= 0} disabled={!card.ok} title={card.ok ? 'Pick it to compare' : card.error} onClick={() => setPicked(current => pickCard(current, card))}>

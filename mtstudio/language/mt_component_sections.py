@@ -4,6 +4,7 @@ This is syntax/type plumbing, not a model-specific implementation. Original sour
 spans survive lowering so graphical wiring edits change the authored expression.
 """
 from mtstudio.language.mt_descriptor import DescriptorError
+from mtstudio.language.mt_words import input_now
 
 BODY_SCOPES = ('geometry', 'collections', 'components', 'expressions', 'algorithm')
 RESERVED = {'inputs', 'configuration', 'geometryObjects', *BODY_SCOPES}
@@ -28,7 +29,8 @@ def finish_components(result, *, qualify_references=True):
         if path[0] == 'components': path = path[1:]
         if len(path) != 2 or path[0] not in modules:
             raise DescriptorError('Expression binding must target a declared component input')
-        module, port = modules[path[0]], path[1]
+        module = modules[path[0]]
+        port = input_now(module['class'], path[1])
         if port in module['bindings']:
             raise DescriptorError('Duplicate component input binding ' + '.'.join(path))
         module['bindings'][port] = binding['expression']

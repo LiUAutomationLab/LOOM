@@ -1,15 +1,15 @@
 MT PumpAndTank {
   descriptor { usage Template; }
-  naturalLanguage { summary "A pump and a tank, each with the port where a pipe joins it."; }
-  methodSignature {
-    value Length distance source configuration.distance;
-    output Solid pump source algorithm.pumpPort.solid;
-    output Solid tank source algorithm.tankPort.solid;
+  about { summary "A pump and a tank, each with the port where a pipe joins it."; }
+  outputs {
+    value Length distance source parameters.distance;
+    output Solid pump source steps.pumpPort.solid;
+    output Solid tank source steps.tankPort.solid;
   }
-  configuration {
+  parameters {
     parameter Length distance domain [150 mm,600 mm] default 300 mm;
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ pumpCorner;
     pumpCorner.x = 0 m;
     pumpCorner.y = 0 m;

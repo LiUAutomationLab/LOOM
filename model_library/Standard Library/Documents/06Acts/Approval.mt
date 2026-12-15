@@ -1,6 +1,6 @@
 MT Approval extends Documents.Acts.Act {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L3"; family "13"; }
-  naturalLanguage {
+  about {
     summary "An act that accepts a document or a change.";
     concepts {
       Documents.Act;

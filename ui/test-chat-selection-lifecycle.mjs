@@ -25,7 +25,7 @@ try {
   assert(answer.observations.some(item => item.skill === 'clarify_geometry'));
   await page.getByTitle('Finish geometry selection').waitFor();
 
-  await page.getByRole('button', { name: '3D', exact: true }).click();
+  await page.locator('.lens-switch button[data-view="three"]').click();
   const picker = page.getByRole('combobox', { name: 'Selected geometry object' });
   await picker.selectOption('wall_axis_start');
   await page.waitForFunction(() => document.querySelector('.three-scene')?.dataset.reviewObjectIds?.includes('wall_axis_start'));

@@ -67,7 +67,7 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('.chat-completion')].at(-1)?.textContent?.includes('No boundary members are missing.'));
   assert.equal(await page.locator('.chat-completion').last().getByRole('button', { name: 'Select all loop members' }).count(), 0);
 
-  await page.getByRole('button', { name: '3D', exact: true }).click();
+  await page.locator('.lens-switch button[data-view="three"]').click();
   await page.waitForFunction(() => document.querySelector('.three-scene')?.dataset.reviewObjectIds?.split(',').length === 8);
   await page.getByRole('combobox', { name: 'Selected geometry object' }).selectOption('wall_reference_line');
   await page.waitForFunction(() => document.querySelector('.chat-selected-list')?.textContent?.includes('geometry.referenceLine'));
@@ -110,7 +110,7 @@ try {
   await page.waitForFunction(() => document.querySelector('.kg-plan-status')?.textContent?.includes('Reconnect the assembly'));
   await plan.getByText('Add RectangleProfile2').hover();
   await page.waitForFunction(() => document.querySelector('.kg-plan-status')?.textContent?.includes('Add RectangleProfile2'));
-  await page.getByRole('button', { name: '3D', exact: true }).click();
+  await page.locator('.lens-switch button[data-view="three"]').click();
   await plan.getByText('Remove redundant lines').hover();
   await page.waitForFunction(() => document.querySelector('.three-scene')?.dataset.planLineCount === '4');
   await plan.getByRole('button', { name: 'Add verified replacement to MT draft' }).click();
@@ -120,7 +120,7 @@ try {
   assert.equal(await page.getByRole('textbox', { name: 'Current model MT source' }).inputValue(), proposal.proposed_source);
   await page.getByRole('button', { name: 'Node modeller', exact: true }).click();
   await page.locator('.react-flow__node').filter({ hasText: 'RectangleProfile2' }).first().waitFor();
-  await page.getByRole('button', { name: '3D', exact: true }).click();
+  await page.locator('.lens-switch button[data-view="three"]').click();
   await page.waitForFunction(() => document.querySelector('.three-scene')?.dataset.reviewObjectIds === '');
   await page.getByRole('combobox', { name: 'Selected geometry object' }).selectOption('wall_axis_end');
   assert.equal(await page.locator('.three-scene').getAttribute('data-review-object-ids'), '');

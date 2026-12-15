@@ -65,6 +65,24 @@ def pipe_size(raw):
     return {'outsideDiameter': od, 'wall': wall, 'minBendRadius': ratio * od, 'massPerMetre': mass}
 
 
+NOMINAL = {'NPS 1/2': 15, 'NPS 3/4': 20, 'NPS 1': 25, 'NPS 1-1/4': 32, 'NPS 1-1/2': 40, 'NPS 2': 50, 'NPS 2-1/2': 65, 'NPS 3': 80, 'NPS 4': 100,
+           'NPS 5': 125, 'NPS 6': 150, 'NPS 8': 200, 'NPS 10': 250, 'NPS 12': 300}
+
+
+def nominal_bore(outside, size=''):
+    """The nominal size of a pipe in millimetres, as a number to write: 50 for DN50 and NPS 2. A pipe given by its outside diameter alone is looked up in the
+    pipe tables; a tube, which is named by its outside diameter, keeps that."""
+    def number(name):
+        return NOMINAL.get(name) or (int(name[2:]) if name.startswith('DN') and name[2:].isdigit() else None)
+    found = number(str(size or '').strip())
+    for standard in _pack('pipe_sizes.json').values() if found is None else ():
+        near = [name for name, row in standard['sizes'].items() if abs(row[0] - outside * 1000) < 0.35 and number(name)]
+        if near:
+            found = number(near[0])
+            break
+    return f'{found or outside * 1000:g}'
+
+
 # ---------------------------------------------------------------- route
 def _pt(point, name):
     from mtstudio.kernel.geometry_kernel import _point
@@ -100,6 +118,9 @@ def route_points(raw):
 def _sized(raw):
     """The raw inputs with outsideDiameter, wall and radius filled from the named standard and size (a value that was given is kept)."""
     route = raw.get('route')
+    if isinstance(route, dict) and route.get('spec'):      # a line class: what it names wins over the defaults of a piece (geometry_pipe_spec)
+        from mtstudio.kernel.geometry_pipe_spec import with_class
+        raw = with_class(raw, route['spec'])
     if isinstance(route, dict) and route.get('standard') is not None:   # a Route carries its pipe size and radius: a run on it need not say them again
         raw = {**raw, **{k: route[k] for k in ('standard', 'size') if route.get(k) and not str(raw.get(k) or '').strip()}}
         if route.get('radius') and not float(raw.get('radius') or 0):
@@ -217,6 +238,13 @@ def _record(kind, points, radii, od, wall, line, rule, pieces, bends, extra=None
     return record
 
 
+def _of_route(route):
+    """What the route says of the whole line: the name of its line class and the fall it was given."""
+    if not isinstance(route, dict):
+        return {}
+    return {'lineClass': (route.get('spec') or {}).get('name', ''), 'fall': route.get('fall', 0.0)}
+
+
 def pipe_run(raw):
     """A tube or pipe along a route: a hollow wall (wall 0 takes it from standard and size, and without them is a rod), true circular bends of `radius` (or `radii`, one per corner), bender data and the run record."""
     from mtstudio.kernel.geometry_kernel import _num, native_solid, op_assign_material
@@ -248,8 +276,8 @@ def pipe_run(raw):
     props.setdefault('Kerf', '3 mm')
     tube['properties'] = props
     tube['run'] = _record(kind, points, corner_radii(points, radii_in or radius), od, wall, line, rule, pieces, bends,
-                          {'minStraightRatio': _num(raw.get('minStraightRatio', 0.0), 'minStraightRatio', nonnegative=True), 'massPerMetre': raw.get('_massPerMetre', 0.0),
-                           'clamp': _num(raw.get('clampLength', 0.0), 'clampLength', nonnegative=True)})
+                          {'minStraightRatio': _num(raw.get('minStraightRatio', 0.0), 'minStraightRatio', nonnegative=True), 'massPerMetre': raw.get('_massPerMetre', 0.0), 'size': str(raw.get('size') or ''),
+                           'clamp': _num(raw.get('clampLength', 0.0), 'clampLength', nonnegative=True), **_of_route(raw['route'])})
     return tube
 
 
@@ -302,6 +330,10 @@ def cable_run(raw):
     rule = od * float(spec['minRadiusDynamic' if motion == 'dynamic' else 'minRadiusStatic'])
     radius = _num(raw.get('radius', 0.0), 'radius', nonnegative=True) or rule
     points = _curve_points(raw['route'])
+    if not radius:      # a single wire: its table gives no least bend radius
+        if len(points) > 2:
+            raise ValueError(f'No least bend radius is known for {cable}: type the bend radius')
+        radius = od
     tube = bent_tube({'points': [{'coordinates': p} for p in points], 'diameter': od, 'wall': 0.0, 'radius': radius})
     pieces, bends, last = layout(points, radius)
     slack = _num(raw.get('slack', 0.0), 'slack', nonnegative=True)

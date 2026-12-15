@@ -18,12 +18,12 @@
   <p>Name the project <code>ManualPart</code>. LOOM then opens <b class="ui">New MT file</b> with <strong>Destination</strong> set to it. Set <strong>Filename</strong> to <code>Plate.mt</code>. The MT source box already holds this starter (if yours shows something else, replace it with this):</p>
 <pre><code>MT Plate {
   descriptor { usage Template; }
-  naturalLanguage { summary "A plate drawn by hand: a sketch, named dimensions, an extrusion, rounded corners and holes."; }
-  methodSignature {
-    output Point origin source algorithm.origin.point;
+  about { summary "A plate drawn by hand: a sketch, named dimensions, an extrusion, rounded corners and holes."; }
+  outputs {
+    output Point origin source steps.origin.point;
   }
-  configuration { }
-  algorithm {
+  parameters { }
+  steps {
     module Geometry.Points.PointXYZ origin;
     origin.x = 0 m;
     origin.y = 0 m;
@@ -66,7 +66,7 @@
       <tr><td>Chose the Top plane</td><td><code>module Geometry.Planes.StandardPlane plane_xy;</code> and <code>plane_xy.orientation = "XY";</code></td></tr>
       <tr><td>Drew the rectangle</td><td>a <code>Geometry.Sketches.Sketch sketch1</code> whose <code>entities</code> list has the points, four <code>line</code> entries, and <code>horizontal</code> and <code>vertical</code> constraints</td></tr>
       <tr><td>Started the rectangle on <code>O</code></td><td>two of the lines start and end at <code>O</code>, the sketch origin, so the position needs no constraint</td></tr>
-      <tr><td>Typed <code>width = 100 mm</code></td><td><code>parameter Length width default 100 mm;</code> in <code>configuration</code>, <code>value Length width source configuration.width;</code> in <code>methodSignature</code>, and <code>inputs.width</code> in <code>sketch1.dimensions</code></td></tr>
+      <tr><td>Typed <code>width = 100 mm</code></td><td><code>parameter Length width default 100 mm;</code> in <code>parameters</code>, <code>value Length width source parameters.width;</code> in <code>outputs</code>, and <code>inputs.width</code> in <code>sketch1.dimensions</code></td></tr>
     </tbody>
   </table></div>
   <p>The numbers in the point entries, such as <code>"point p3 0.1 0.06"</code>, are only the starting guess for the sketch solver. The size comes from <code>sketch1.dimensions</code>, which is why changing <code>width</code> will move everything.</p>
@@ -88,7 +88,7 @@
 
 <li id="fillet"><div>
   <h3><span class="tag build">Build</span>Round the corners with a selector</h3>
-  <p>Click <b class="ui">Fillet</b> in the <b class="ui">Modify</b> group. <strong>solid</strong> is already <code>plate.solid</code>. Fill in:</p>
+  <p>Click <b class="ui">Fillet</b> in the <b class="ui">Change</b> group. <strong>solid</strong> is already <code>plate.solid</code>. Fill in:</p>
   <div class="tablewrap"><table>
     <thead><tr><th>Field</th><th>Enter</th></tr></thead>
     <tbody>
@@ -103,7 +103,7 @@
 
 <li id="hole"><div>
   <h3><span class="tag build">Build</span>Drill a hole</h3>
-  <p>Click <b class="ui">Hole</b> in the <b class="ui">Modify</b> group. <strong>solid</strong> is <code>rounded.solid</code>. The hole starts at the point x, y, z on the top face and goes <strong>depth</strong> deep, so a depth larger than the plate makes a through hole. Fill in:</p>
+  <p>Click <b class="ui">Hole</b> in the <b class="ui">Make</b> group. <strong>solid</strong> is <code>rounded.solid</code>. The hole starts at the point x, y, z on the top face and goes <strong>depth</strong> deep, so a depth larger than the plate makes a through hole. Fill in:</p>
   <div class="tablewrap"><table>
     <thead><tr><th>Field</th><th>Enter</th></tr></thead>
     <tbody>
@@ -163,8 +163,8 @@
       <tr><td>count</td><td><code>3</code></td></tr>
     </tbody>
   </table></div>
-  <p>Click <b class="ui">Insert</b>. This dialog has no <em>Show in the 3D view</em> box, because the result is a <em>list</em> of solids, and nothing new appears yet. Open <b class="ui">Code</b> and add one line to the <code>methodSignature</code>, below the other outputs:</p>
-<pre><code>output List&lt;Solid&gt; row source algorithm.row.solids;</code></pre>
+  <p>Click <b class="ui">Insert</b>. This dialog has no <em>Show in the 3D view</em> box, because the result is a <em>list</em> of solids, and nothing new appears yet. Open <b class="ui">Code</b> and add one line to the <code>outputs</code>, below the other outputs:</p>
+<pre><code>output List&lt;Solid&gt; row source steps.row.solids;</code></pre>
   <p><span class="tag check">Check</span>Back in <b class="ui">3D</b> the Browser lists <code>row 0</code>, <code>row 1</code> and <code>row 2</code>, each 59 167.9 mm³, spaced 80 mm apart in Y. The first copy sits exactly where <code>mirrored</code> is. Because <code>dy</code> is written with <code>inputs.depth</code>, a deeper plate spaces the row further apart.</p>
   <p class="note"><b class="ui">Circular pattern</b> has the same shape: <strong>solid</strong>, <strong>count</strong> and an <strong>axis</strong>, which must be a <em>Line</em>. A line has to exist first, for example a <code>TwoPointLine</code> from <code>origin.point</code> to a second point straight above it.</p>
 </div></li>
@@ -200,4 +200,4 @@ finish.hole = inputs.hole;</code></pre>
 <h3 class="sec">Checkpoint</h3>
 <p>The project exactly as it should be at the end of this tutorial: <code>Plate.mt</code> with the sketch, the plate, the rounded corners and the hole. It replaces your <code>Plate.mt</code>; LOOM keeps a backup of the file it replaces in <code>output/backups</code>.</p>
 <p><button type="button" data-act="checkpoint" data-id="t7">Load the tutorial 7 checkpoint</button></p>
-<p>Before you log out: <button type="button" data-act="git">Keep your work on GitLab</button></p>
+<p>Before you log out: <button type="button" data-act="git">Keep your work on GitHub</button></p>

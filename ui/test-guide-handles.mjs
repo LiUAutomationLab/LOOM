@@ -45,8 +45,8 @@ test('insert and remove a point of the list', () => {
 
 import { evaluateLength, readNames } from './src/guideHandles.js';
 const HEX = `
-  configuration { parameter Length size domain [1.5 mm,19 mm] default 5 mm; parameter Length longArm domain [20 mm,300 mm] default 80 mm; }
-  algorithm {
+  parameters { parameter Length size domain [1.5 mm,19 mm] default 5 mm; parameter Length longArm domain [20 mm,300 mm] default 80 mm; }
+  steps {
     let Length r = inputs.size / 2 / cos(30 deg);
     let Length zc = inputs.size / 2;
     module Geometry.Points.PointXYZ c3; c3.x = 0 mm; c3.y = 0 mm - r; c3.z = zc;

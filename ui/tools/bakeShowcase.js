@@ -7,7 +7,7 @@
   const SHOW = {   // the models whose build is played in the hero: path -> { title, labels (History steps to show, in order) }
     'User Library/Bicycle/Bicycle.mt': { title: 'Bicycle', labels: ['frame', 'cockpit', 'saddle', 'brakes', 'accessories', 'frontWheel', 'chain'] },
     // film: true bakes the real triangles of every step (showcase/<Model>-film.json) for the 3D film, instead of pictures
-    'User Library/IPhone18Pro/IPhone18Pro.mt': { title: 'iPhone 18 Pro', film: true },
+    'User Library/Smartphone/Smartphone.mt': { title: 'Smartphone', film: true },
   };
   const ZOOM = 0.62, FRAME_ASPECT = 1.7, CARD_ASPECT = 1.6, RECEIVER = 'http://127.0.0.1:3091';
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));

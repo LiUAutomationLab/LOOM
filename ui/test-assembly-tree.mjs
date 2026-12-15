@@ -32,6 +32,13 @@ test('the parts list counts each part file once with its quantity', () => {
   assert.deepEqual(assemblyTree(pen).partsList.map(row => [row.part, row.count]), [['Barrel', 1], ['Cap', 1], ['Refill', 2]]);
 });
 
+test('parts grouped from bodies are listed by the names they were given, and a pattern of one counts its copies', () => {
+  const group = (name, label) => ({ name, class: 'Geometry.Assembly.Component', bindings: { solids: `[${name}_body.solid]`, ...(label ? { name: `"${label}"` } : {}) } });
+  const tree = assemblyTree([group('base', 'Base plate'), group('brick', 'brick'), group('brick_2', 'brick'), group('lid'),
+    { name: 'row', class: 'Geometry.Assembly.ComponentPattern', bindings: { solids: 'lid.parts', count: '4' } }]);
+  assert.deepEqual(tree.partsList.map(row => [row.part, row.count]), [['Base plate', 1], ['brick', 2], ['lid', 4]]);
+});
+
 test('a part placement is in its component row (AS-014 round 3); other features stay under Features; a ground fixes its part', () => {
   const tree = assemblyTree([...pen, { name: 'ground1', class: 'Geometry.Joints.Ground', bindings: { solid: 'refill1.solid' } }]);
   assert.equal(tree.shown.has('cap1_place_solid'), true);
@@ -48,7 +55,7 @@ test('a suppressed module is left out', () => {
 
 // ChessSet as an assembly: templates go into Components written once inside loops; the board is a grounded Component of a list
 const chessSource = `MT ChessSet {
-  algorithm {
+  steps {
     module ChessSet.library.Board boardBody;
     module Geometry.Operations.AssignMaterial boardWood; boardWood.solid = boardBody.solid;
     let List<Solid> boardParts = [boardWood.solid];
@@ -110,4 +117,19 @@ test('the server record becomes the Browser rows: holds, loop counts, mates with
   assert.deepEqual(rows.mates.map(row => row.label), ['whitePawn → board ×8']);
   assert.deepEqual(rows.partsList.map(row => [row.part, row.count]), [['Pawn', 16]]);
   assert.equal(fromRecord(null, modules), null);
+});
+
+test('a part made from another part\'s output is a component too: the cola of the bottle (2026-12-13)', () => {
+  const solid = [{ name: 'solid', type: 'Solid' }];
+  const bottle = [
+    { name: 'glass', class: 'Bottle.library.Glass', part: true, bindings: {}, outputs: [...solid, { name: 'inside', type: 'Solid' }] },
+    { name: 'cola', class: 'Bottle.library.Cola', part: false, bindings: { inside: 'glass.inside', fillHeight: 'inputs.fillHeight' }, outputs: solid },
+    { name: 'seal', class: 'Bottle.library.Seal', part: true, bindings: {}, outputs: solid },
+    { name: 'sealOnLip', class: 'Geometry.Joints.RigidJoint', bindings: { solid: 'seal.solid', parent: 'glass.solid' } },
+    { name: 'notch', class: 'Bottle.library.Notch', part: false, bindings: { from: 'glass.inside' }, outputs: solid },
+    { name: 'cut', class: 'Geometry.Operations.BooleanDifference', bindings: { target: 'glass.solid', tool: 'notch.solid' } },
+  ];
+  const tree = assemblyTree(bottle, '');
+  assert.deepEqual(tree.components.map(row => [row.module.name, row.state]), [['glass', 'fixed'], ['cola', 'in context'], ['seal', 'mated']]);
+  assert.deepEqual(tree.partsList.map(row => row.part), ['Cola', 'Glass', 'Seal']);
 });

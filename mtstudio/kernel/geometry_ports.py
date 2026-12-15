@@ -97,6 +97,8 @@ def moved(records, trsf):
         for key in ('direction', 'startDirection', 'endDirection', 'xDirection'):      # xDirection: a joint origin's or coordinate system's X (PF-038)
             if key in item:
                 item[key] = vector(item[key])
+        if 'branch' in item:                # where a tee's branch ends (a pipe part's record)
+            item['branch'] = point(item['branch'])
         if 'points' in item:
             item['points'] = [point(p) for p in item['points']]
         out.append(item)

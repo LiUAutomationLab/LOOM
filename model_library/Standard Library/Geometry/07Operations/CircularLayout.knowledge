@@ -7,7 +7,7 @@ knowledge Geometry.Operations.CircularLayout {
   input angle "total angle they spread over, or the angle between neighbours when spacing is step";
   input spacing "spread fits count over angle; step makes angle the gap between neighbours";
   input alignment "left puts the original first, centre in the middle, right last";
-  input reverse "turns them all the other way";
+  input flip "turns them all the other way";
   aliases { "circular layout"; "pattern angles"; }
   works "gives the axis line and the angles of a circular pattern; makes no geometry";
   shows { kind layout; why "places other features: layout"; }

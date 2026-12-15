@@ -2,13 +2,14 @@
 
 `pipe_piece` returns one piece of a route: piece `index` of the straights (0 .. bends) or of the bends (0 .. bends - 1). The straight pieces are cut node to node
 less the fittings' take-out: between one bend's end and the next one's start, so their cut lengths already allow for the elbows. `PipeFittings` (a composite)
-loops over them. `pipe_tee` is a tee at a point on a header, with a branch of its own size; the branch table in the spec pack says which size pairs a tee may join.
+loops over them. `pipe_tee` is a tee at a point on a header, with a branch of its own size, and cuts the header it is given (geometry_pipe_header); the branch table in the spec pack says which size pairs a tee may join.
 `line_list` groups the runs and pieces by line tag; `pcf` writes them as an ISOGEN piping component file (a starting point: check it in the isometric tool)."""
 from __future__ import annotations
 
 import csv
 import io
 import math
+import re
 
 from mtstudio.kernel.geometry_pipes import _curve_points, _sized, _unit
 
@@ -69,7 +70,9 @@ def _layout_of(raw):
 def pipe_piece(raw):
     """Piece `index` of a fitted route: kind straight (a cut length of pipe) or bend (an elbow, a true torus segment of the bend radius)."""
     from mtstudio.kernel.geometry_kernel import _num, native_solid, op_assign_material
+    typed = float(raw.get('minBendRadius') or 0)
     raw, row, points, od, wall, radius, pieces, bends = _layout_of(raw)
+    spec = (raw['route'].get('spec') if isinstance(raw['route'], dict) else None) or {}
     kind = str(raw.get('piece') or 'straight').strip().lower()
     if kind not in ('straight', 'bend'):
         raise ValueError('piece must be straight or bend')
@@ -89,17 +92,41 @@ def pipe_piece(raw):
         props.update({'Stock': f'Pipe {od * 1000:g} x {wall * 1000:g}', 'Cut length': f'{length * 1000:.1f} mm', 'Stock length': '6000 mm', 'Kerf': '3 mm'})
     else:
         angle = bends[index]['angle']
-        props.update({'Part number': f'ELBOW {math.degrees(angle):.0f} {od * 1000:g}x{wall * 1000:g} R{radius * 1000:g}', 'Description': f'Elbow {math.degrees(angle):.0f} degrees',
-                      'Standard': 'butt-weld elbow'})
+        props.update({'Part number': f'ELBOW {math.degrees(angle):.0f} {od * 1000:g}x{wall * 1000:g} R{radius * 1000:g}', 'Description': f'Elbow {math.degrees(angle):.0f} degrees, radius {radius * 1000:g} mm{cut_elbow(angle)}',
+                      'Standard': spec.get('elbowStandard') or 'butt-weld elbow'})
     if line:
         props['Line'] = line
     solid['properties'] = props
     material = str(raw.get('material') or '').strip()
     solid = op_assign_material({'solid': solid, 'material': material}) if material else solid
+    solid['pipe_part'] = {'kind': kind, 'start': list(piece[1]), 'end': list(piece[-1]), 'outsideDiameter': od, 'wall': wall, 'line': line, 'size': str(raw.get('size') or '')}
+    if kind == 'bend':
+        solid['pipe_part'].update({'angle': bends[index]['angle'], 'radius': radius, 'position': _crossing(piece, bends[index]['angle'], radius)})
     if kind == 'straight' and index == 0:   # the first straight carries the whole route's record, so the route check sees the ends; it is partial for clearance
-        from mtstudio.kernel.geometry_pipes import _record
-        solid['run'] = _record('pipe', points, [b['radius'] for b in bends], od, wall, line, float(raw.get('minBendRadius') or od), pieces, bends, {'partial': True})
+        from mtstudio.kernel.geometry_pipes import _of_route, _record
+        solid['run'] = _record('pipe', points, [b['radius'] for b in bends], od, wall, line, typed or min(od, radius), pieces, bends,      # elbows are bought, not bent: the rule of the bender is not theirs
+                               {'partial': True, 'size': str(raw.get('size') or ''), **_of_route(raw['route'])})
     return solid
+
+
+ELBOWS = (45.0, 90.0)
+CLOSE = 1.0      # degrees
+
+
+def cut_elbow(angle):
+    """What to say of an elbow that is not sold as it is: '' for 45 and 90 degrees, within a degree."""
+    turn = math.degrees(angle)
+    if any(abs(turn - sold) <= CLOSE for sold in ELBOWS):
+        return ''
+    return ', cut from a 90 degree elbow' if turn < 90 else ', a special: more than 90 degrees'
+
+
+def _crossing(arc, angle, radius):
+    """Where the two straights beside a bend cross: the elbow's centre point (audit TR-111). `arc` is ('arc', start, middle, end)."""
+    chord = [(a + b) / 2 for a, b in zip(arc[1], arc[3])]
+    out = _unit([m - c for m, c in zip(arc[2], chord)])
+    reach = radius * (1 / math.cos(angle / 2) - 1)      # from the middle of the arc, away from the bend's own centre
+    return [m + reach * c for m, c in zip(arc[2], out)]
 
 
 def make_piece(s):
@@ -111,25 +138,47 @@ def pipe_tee(raw):
     branch table allows (a branch no bigger than the header)."""
     from mtstudio.kernel.geometry_kernel import _num, _point, native_solid, op_assign_material
     at = list(_point(raw['at'], 'at'))
-    header = _unit([float(raw['headerDx']), float(raw['headerDy']), float(raw['headerDz'])])
+    header_axis = _unit([float(raw['headerDx']), float(raw['headerDy']), float(raw['headerDz'])])
     branch = _unit([float(raw['branchDx']), float(raw['branchDy']), float(raw['branchDz'])])
     od, wall = _num(raw['outsideDiameter'], 'outsideDiameter', positive=True), _num(raw.get('wall', 0.0), 'wall', nonnegative=True)
     bod, bwall = _num(raw['branchDiameter'], 'branchDiameter', positive=True), _num(raw.get('branchWall', 0.0), 'branchWall', nonnegative=True)
     if bod > od + 1e-9:
         raise ValueError(f'A branch of {bod * 1000:g} mm cannot come off a header of {od * 1000:g} mm: the branch is larger')
-    if abs(sum(a * b for a, b in zip(header, branch))) > 0.2:
+    if abs(sum(a * b for a, b in zip(header_axis, branch))) > 0.2:
         raise ValueError('The branch must leave the header at about a right angle')
     header_length = _num(raw.get('headerLength', 0.0), 'headerLength', nonnegative=True) or 3 * od
     branch_length = _num(raw.get('branchLength', 0.0), 'branchLength', nonnegative=True) or 2 * od
-    solid = native_solid({'op': 'pipe_tee', 'at': at, 'header': header, 'branch': branch, 'od': od, 'wall': wall, 'bod': bod, 'bwall': bwall, 'hl': header_length, 'bl': branch_length})
+    header, line, olet = list(raw.get('header') or []), '', raw.get('connection') == 'olet' and bool(raw.get('header'))
+    if header:      # the pipe it stands on is cut for it: ended at each side of the tee, or drilled for an olet (geometry_pipe_header)
+        from mtstudio.kernel.geometry_pipe_header import cut_header
+        header, line = cut_header(header, at, header_length / 2 if not olet else 0.6 * bod, {'branch': branch, 'radius': bod / 2 - bwall, 'reach': od} if olet else None)
+    solid = native_solid({'op': 'pipe_olet', 'at': at, 'header': header_axis, 'branch': branch, 'od': od, 'bod': bod, 'bwall': bwall, 'bl': branch_length} if olet else
+                         {'op': 'pipe_tee', 'at': at, 'header': header_axis, 'branch': branch, 'od': od, 'wall': wall, 'bod': bod, 'bwall': bwall, 'hl': header_length, 'bl': branch_length})
     solid['properties'] = {'Part number': f'TEE {od * 1000:g}x{bod * 1000:g}', 'Description': 'Equal tee' if abs(od - bod) < 1e-9 else 'Reducing tee', 'Standard': 'butt-weld tee'}
     # its three ports, so runs connect to it
-    ends = [('header1', [a - header_length / 2 * h for a, h in zip(at, header)], [-c for c in header], od),
-            ('header2', [a + header_length / 2 * h for a, h in zip(at, header)], header, od),
+    ends = [('header1', [a - header_length / 2 * h for a, h in zip(at, header_axis)], [-c for c in header_axis], od),
+            ('header2', [a + header_length / 2 * h for a, h in zip(at, header_axis)], header_axis, od),
             ('branch', [a + branch_length * b for a, b in zip(at, branch)], branch, bod)]
-    solid['ports'] = [{'name': name, 'position': position, 'direction': direction, 'size': size, 'kind': 'pipe', 'standard': '', 'stub': 0.0} for name, position, direction, size in ends]
+    solid['ports'] = [{'name': name, 'position': position, 'direction': direction, 'size': size, 'kind': 'pipe', 'standard': '', 'stub': 0.0} for name, position, direction, size in (ends[2:] if olet else ends)]
+    if line:
+        solid['properties']['Line'] = line
     material = str(raw.get('material') or '').strip()
-    return op_assign_material({'solid': solid, 'material': material}) if material else solid
+    solid = op_assign_material({'solid': solid, 'material': material}) if material else solid
+    solid['pipe_part'] = {'kind': 'olet' if olet else 'tee', 'start': ends[0][1], 'end': ends[1][1], 'position': at, 'branch': ends[2][1], 'outsideDiameter': od, 'wall': wall,
+                          'branchDiameter': bod, 'line': line, 'size': str(raw.get('size') or ''), 'branchSize': str(raw.get('branchSize') or '')}
+    return {'solid': solid, 'header': header}
+
+
+def make_olet(s):
+    """An olet: the stub welded on the outside of the header, shaped to it at the foot."""
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
+    from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+    from mtstudio.kernel.geometry_kernel import _boolean_shape, _single_solid
+    at, h, b = s['at'], s['header'], s['branch']
+    stub = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(*at), gp_Dir(*b)), s['bod'] / 2, s['bl']).Shape()
+    pipe = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(*[a - 2 * s['bod'] * c for a, c in zip(at, h)]), gp_Dir(*h)), s['od'] / 2, 4 * s['bod']).Shape()
+    bore = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(*at), gp_Dir(*b)), s['bod'] / 2 - s['bwall'], s['bl'] + 1e-4).Shape()
+    return _single_solid(_boolean_shape('difference', _boolean_shape('difference', stub, pipe), bore), 'olet')
 
 
 def make_tee(s):
@@ -154,31 +203,96 @@ def _label(mesh, index):
     return str(mesh.get('label') or mesh.get('output_port') or f'part {index + 1}')
 
 
-def line_list(meshes):
-    """CSV: one row per line tag: runs and pieces, size, developed length, bends, mass (from the volume and the material's density), fittings by part number."""
-    lines = {}
+FITTING = re.compile(r'^(TEE|REDUCING TEE|OLET|FLANGE|REDUCER|CAP|ELBOW)\b')
+SAME_PLACE = 1e-3      # metres: two pipe ends that meet
+
+
+def _touching(part):
+    """Where a piece of piping meets the next ones, and its middle (the bolts of a joint stand round the middle of its gasket)."""
+    if not isinstance(part, dict):
+        return []
+    places = [part[key] for key in ('start', 'end') if part.get(key)]
+    middle = [[(a + b) / 2 for a, b in zip(*places)]] if len(places) == 2 and part['kind'] in ('gasket', 'valve') else []
+    return [*places, *middle, *([part['position']] if part.get('position') and part['kind'] in ('bolt', 'support', 'coupling') else [])]
+
+
+def line_tags(meshes):
+    """{index: line tag} of every piece of piping: pipes, the pieces of a fitted line, and the fittings. A fitting with no tag of its own takes the tag of the
+    line it stands on: the one its header or pipe end meets first (audit TR-110: tees and flanges were left out of the line list)."""
+    tags, loose = {}, []
+    ends = []       # (position, tag)
+    stretches = []  # (a, b, tag): the centre lines, for a tee put on a pipe that was not cut for it
     for index, mesh in enumerate(meshes):
+        props, run, part = mesh.get('properties') or {}, mesh.get('run'), mesh.get('pipe_part')
+        tag = str(props.get('Line') or '')
+        if isinstance(run, dict) and run.get('kind') in ('pipe', 'tube', 'hose'):
+            tag = tag or str(run.get('line') or '')
+            stretches += [(a, b, tag) for a, b in zip(run['points'], run['points'][1:])]
+            if not run.get('partial'):
+                ends += [(run['start'], tag), (run['end'], tag)]
+        pipe = props.get('Run') or 'Line' in props or isinstance(run, dict) and run.get('kind') in ('pipe', 'tube', 'hose')
+        if isinstance(part, dict):
+            ends += [(place, tag) for place in _touching(part) if tag]
+        if tag or pipe:
+            tags[index] = tag
+            ends += [(port['position'], tag) for port in mesh.get('ports') or [] if tag]
+        elif isinstance(part, dict) or FITTING.match(str(props.get('Part number') or '')):
+            loose.append(index)
+            tags[index] = ''
+
+    def reached(place):
+        for position, tag in ends:
+            if tag and math.dist(place, position) < SAME_PLACE:
+                return tag
+        for a, b, tag in stretches:
+            if tag:
+                d = _unit([q - p for p, q in zip(a, b)])
+                t = sum((x - p) * c for x, p, c in zip(place, a, d))
+                if -SAME_PLACE <= t <= math.dist(a, b) + SAME_PLACE and math.dist(place, [p + t * c for p, c in zip(a, d)]) < SAME_PLACE:
+                    return tag
+        return ''
+    while loose:      # a cap on a reducer on a pipe: one after the other
+        found = None
+        for index in loose:
+            ports = [port['position'] for port in meshes[index].get('ports') or []] + _touching(meshes[index].get('pipe_part'))      # in order: a tee's header ends come before its branch
+            tag = next((tag for tag in map(reached, ports) if tag), '')
+            if tag:
+                found = index, tag, ports
+                break
+        if found is None:
+            break
+        index, tag, ports = found
+        loose.remove(index)
+        tags[index] = tag
+        ends += [(position, tag) for position in ports]
+    return tags
+
+
+def line_list(meshes):
+    """CSV: one row per line tag: pipes, pieces and fittings, size, length of pipe (a bent pipe's developed length, every straight of a fitted line), bends, mass (from
+    the volume and the material's density), fittings by part number. What no line reaches is in the row (untagged)."""
+    lines = {}
+    for index, tag in line_tags(meshes).items():
+        mesh = meshes[index]
         props = mesh.get('properties') or {}
-        if not props.get('Run') and 'Line' not in props:
-            continue
-        tag = props.get('Line') or '(untagged)'
-        row = lines.setdefault(tag, {'items': 0, 'length': 0.0, 'bends': 0, 'mass': 0.0, 'sizes': set(), 'fittings': {}})
+        row = lines.setdefault(tag or '(untagged)', {'items': 0, 'length': 0.0, 'bends': 0, 'mass': 0.0, 'sizes': set(), 'fittings': {}})
         row['items'] += 1
         run = mesh.get('run') if isinstance(mesh.get('run'), dict) else None
+        part = mesh.get('pipe_part') if isinstance(mesh.get('pipe_part'), dict) else None
         if run and not run.get('partial'):
             row['length'] += run['length']
             row['bends'] += run['bends']
-        if props.get('Cut length') and not run:
+        elif props.get('Cut length'):
             row['length'] += float(str(props['Cut length']).split()[0]) / 1000
         if props.get('Piece', '').startswith('bend'):
             row['bends'] += 1
-        if run:
-            row['sizes'].add(f"{run['outsideDiameter'] * 1000:g}x{run['wall'] * 1000:g}")
+        if run or (part and part['kind'] in ('straight', 'bend')):
+            row['sizes'].add(f"{(run or part)['outsideDiameter'] * 1000:g}x{(run or part)['wall'] * 1000:g}")
         if mesh.get('density') and mesh.get('volume'):
             row['mass'] += mesh['volume'] * mesh['density']
         if props.get('Part number'):
             row['fittings'][props['Part number']] = row['fittings'].get(props['Part number'], 0) + 1
-    if not lines:
+    if not any(isinstance(mesh.get('run'), dict) or (mesh.get('properties') or {}).get('Run') or 'Line' in (mesh.get('properties') or {}) for mesh in meshes):
         raise ValueError('The model has no pipe runs or pieces: add Pipes > Pipe run or Pipe fittings')
     out = io.StringIO()
     writer = csv.writer(out, lineterminator=chr(10))
@@ -190,35 +304,6 @@ def line_list(meshes):
 
 
 def pcf(meshes):
-    """An ISOGEN piping component file (millimetres): per line tag, a PIPE for each straight and an ELBOW for each bend, from the run records. A starting point for an
-    isometric tool: check the keys and units against its configuration."""
-    from mtstudio.kernel.geometry_tube import layout
-    by_line = {}
-    for index, mesh in enumerate(meshes):
-        run = mesh.get('run')
-        if isinstance(run, dict) and run.get('kind') in ('pipe', 'tube', 'hose'):
-            by_line.setdefault(run.get('line') or f'LINE-{index + 1}', []).append(run)
-    if not by_line:
-        raise ValueError('The model has no pipe runs to write: add Pipes > Pipe run')
-    mm = lambda p: ' '.join(f'{c * 1000:.2f}' for c in p)
-    out = ['ISOGEN-FILES ISOGEN.FLS', 'UNITS-BORE MM', 'UNITS-CO-ORDS MM', 'UNITS-WEIGHT KGS', 'UNITS-BOLT-DIA MM', 'UNITS-BOLT-LENGTH MM']
-    for tag, runs in sorted(by_line.items()):
-        out += [f'PIPELINE-REFERENCE {tag}', '    PROJECT-IDENTIFIER MT', '    AREA A1']
-        for run in runs:
-            bore = f"{run['outsideDiameter'] * 1000:.1f}"
-            pieces, bends, _ = layout(run['points'], run['radii'] or run['minBendRadius'] or run['outsideDiameter'])
-            arc_index = 0
-            for piece in pieces:
-                if piece[0] == 'line':
-                    out += ['PIPE', f'    END-POINT {mm(piece[1])} {bore}', f'    END-POINT {mm(piece[2])} {bore}', '    ITEM-CODE PIPE']
-                else:
-                    angle = bends[arc_index]['angle']
-                    r = bends[arc_index]['radius']
-                    chord_mid = [(a + b) / 2 for a, b in zip(piece[1], piece[3])]
-                    to_mid = [m - c for m, c in zip(piece[2], chord_mid)]
-                    norm = math.sqrt(sum(c * c for c in to_mid)) or 1.0
-                    centre = [m - r * c / norm for m, c in zip(piece[2], to_mid)]
-                    out += ['ELBOW', f'    END-POINT {mm(piece[1])} {bore}', f'    END-POINT {mm(piece[3])} {bore}', f'    CENTRE-POINT {mm(centre)}',
-                            f'    ANGLE {round(math.degrees(angle) * 100)}', '    SKEY ELBW']
-                    arc_index += 1
-    return ('\n'.join(out) + '\n').encode('utf-8')
+    """The piping component file with every fitting, weld and bolt (geometry_pipe_outputs)."""
+    from mtstudio.kernel.geometry_pipe_outputs import pcf as written
+    return written(meshes)

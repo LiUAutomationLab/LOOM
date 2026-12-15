@@ -1,0 +1,6 @@
+{
+  "long radius (1.5D)": {"note": "Butt-weld elbows, long radius: centre to end of a 90 degree elbow, ASME B16.9 (nominal bore mm: radius mm).", "standard": "ASME B16.9",
+    "radius": {"15": 38, "20": 38, "25": 38, "32": 48, "40": 57, "50": 76, "65": 95, "80": 114, "100": 152, "125": 190, "150": 229, "200": 305, "250": 381, "300": 457}},
+  "short radius (1D)": {"note": "Butt-weld elbows, short radius: centre to end of a 90 degree elbow, ASME B16.9 (nominal bore mm: radius mm).", "standard": "ASME B16.9",
+    "radius": {"25": 25, "32": 32, "40": 38, "50": 51, "65": 64, "80": 76, "100": 102, "125": 127, "150": 152, "200": 203, "250": 254, "300": 305}}
+}

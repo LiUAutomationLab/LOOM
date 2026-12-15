@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { escCloses } from './dialogEscape.js';
 import './recipeNodes.css';
 import { createPortal } from 'react-dom';
 import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, ReactFlowProvider, useEdgesState, useNodesState } from '@xyflow/react';
@@ -6,6 +7,7 @@ import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow,
 // Wires are smooth horizontal S-curves, as in other node editors; they fan out of a socket instead of running together.
 const EDGE_DEFAULTS = { type: 'default', pathOptions: { curvature: 0.5 } };
 import { ChevronDown, ChevronRight, CircleDot, ClipboardPaste, Copy, Plus, RefreshCw, SlidersHorizontal, Trash2, Wrench, PackagePlus, X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 import { api, slug } from './model.js';
 import { MT_METHOD_DRAG } from './LibraryPanel.jsx';
 import { DockTabs, StructureList } from './WorkspaceDock.jsx';
@@ -1898,7 +1900,7 @@ function NodeModeller({
               {selectedInstance && (() => {
                 const calls = computeCallsForInstance(recipe, geometry?.wireframe?.program_trace, selectedInstance.id);
                 return calls.length ? <details className="mt-compute-trace"><summary>MT evaluation · {calls.length} calls</summary>
-                  <p>These calls are derived from MT. Edit the definitions in MT Source to change expressions or mapped construction.</p>
+                  <p>From MT: edit in MT Source. <InfoTip about="these calls">The calls come from the MT code. To change an expression or a mapped construction, edit its definition in MT Source.</InfoTip></p>
                   <ol>{calls.map(row => <li key={row.instance_path}><strong>{row.class}</strong><code>{row.instance_path}</code><small>{row.source_path}</small>
                     {row.declared_at && <small>Called at {row.declared_at.source_path}:{row.declared_at.line}</small>}
                     <details><summary>Resolved inputs</summary><pre>{JSON.stringify(row.inputs, null, 2)}</pre></details></li>)}</ol>
@@ -1992,7 +1994,7 @@ function NodeModeller({
             </>}
           {recipe?.coordinate_frame && !(workspacePreview.body_graph?.sections?.length === 1 && workspacePreview.body_graph.sections[0] === 'collections') && <section className="frame-editor">
               <div className="frame-heading">
-                <strong>Coordinate frame</strong>
+                <strong>Coordinate frame</strong> <InfoTip about="the coordinate frame">Deterministic binding interprets dimensions in this local frame. The start section and its first point remain anchored by default.</InfoTip>
                 <span>{recipe.coordinate_frame.handedness}</span>
               </div>
               <small>
@@ -2003,10 +2005,6 @@ function NodeModeller({
                   <span>{axis.toUpperCase()}</span>
                   <input value={recipe.coordinate_frame.axes?.[axis] || ''} onChange={event => updateFrameAxis(axis, event.target.value)} />
                 </label>)}
-              <p>
-                Deterministic binding interprets dimensions in this local frame. The start
-                section and its first point remain anchored by default.
-              </p>
             </section>}
           <button className="drawer-toggle" onClick={() => setCatalogOpen(value => !value)}>
             {catalogOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -2041,7 +2039,7 @@ function NodeModeller({
         }}><PackagePlus size={16} />Create MT class</button>
         </div></>}
       {collectionEditor && <CollectionCallEditor catalog={catalog} source={workingSource} sourcePath={workspacePreview.entry.source_path} {...collectionEditor} onClose={() => setCollectionEditor(null)} onSource={onSourceEdit} />}
-      {extractOpen && <div className="modal-backdrop"><form className="modal mt-import-modal" role="dialog" aria-modal="true" aria-labelledby="create-class-title" onSubmit={createClass}>
+      {extractOpen && <div className="modal-backdrop" onKeyDown={escCloses}><form className="modal mt-import-modal" role="dialog" aria-modal="true" aria-labelledby="create-class-title" onSubmit={createClass}>
         <div className="modal-heading"><h2 id="create-class-title">Create MT class</h2><button type="button" className="icon-button" title="Close class creation" disabled={busy} onClick={() => setExtractOpen(false)}><X size={16} /></button></div>
         <div className="modal-body"><label className="field"><span>Class name</span><input autoFocus aria-label="MT class name" value={className} required maxLength={80} pattern="[A-Za-z_][A-Za-z0-9_]*" disabled={busy} onChange={event => setClassName(event.target.value)} /></label>
           <div className="library-path" aria-label="New MT class file">{workspacePreview?.entry.source_path?.startsWith('User Library/')

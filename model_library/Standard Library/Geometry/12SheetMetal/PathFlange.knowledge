@@ -9,5 +9,7 @@ knowledge Geometry.SheetMetal.PathFlange {
   input sheet "an existing sheet the path flange is added to";
   input at "points that place the flange on that sheet";
   aliases { "path flange"; "bent strip"; "strip along points"; }
+  input path "the centre line drawn as an open sketch, instead of points";
+  needs "always: points | path";
   works "a strip of sheet along the centre line through the points, bent at every corner";
 }

@@ -1,14 +1,14 @@
 MT LineEndpoint {
   descriptor { implementation Primitive; }
-  naturalLanguage {
+  about {
     summary "Returns the end point of a directed finite line."; useWhen "Use it to get the endpoint of a directed finite line, for points along a curve use PointOnCurve.";
     concepts { Geometry.Point3D; Geometry.Line3D; }
   }
-  methodSignature {
+  outputs {
     input Line line cardinality [1, 1];
     output Point point;
   }
-  algorithm {
+  steps {
     operation lineEndpoint;
     arguments {
       line = inputs.line;

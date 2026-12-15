@@ -27,7 +27,7 @@ from pathlib import Path
 
 SCRIPTS = ('tools/models/',)   # where a generator may live: a descriptor cannot point the Studio at any other file
 RUN_SECONDS = 300
-MAX_SCRIPT = 120_000   # characters: the largest generator (gen_bicycle.py) is about 70 000
+WHOLE_SCRIPT = 60_000   # characters: a longer script (gen_bicycle.py is 120 000 and grows) goes to the model as the parts that bear on the change
 SYSTEM = ('You change a Python script that writes MT model files, so that it writes a person\'s edit itself. You get the script and the lines '
           'the person changed in one file it writes (before and after). Find the code that writes those lines (a constant, a number, a format '
           'string, a list) and change it there, the smallest change that makes the script write exactly the new lines; change a named constant '
@@ -74,6 +74,44 @@ def changed_lines(before: str, after: str, context: int = 2) -> str:
     return ''.join(difflib.unified_diff(_normal(before).splitlines(True), _normal(after).splitlines(True), 'saved', 'edited', n=context))
 
 
+def script_parts(script: str, change: str, source_path: str = '', limit: int = WHOLE_SCRIPT) -> str:
+    """What the model reads of a script: all of it when it is short, else the lines that bear on the change, each with the lines round it, up to
+    `limit` characters. A line counts by the names, words and numbers it shares with the changed lines, the rare ones most; the numbers count in
+    millimetres and metres both (a script holds 8 where the file says 0.008 m). Gaps are marked, so nothing reads as one block that is not."""
+    if len(script) <= limit:
+        return script
+    lines = script.split('\n')
+    words = lambda text: set(re.findall(r'[A-Za-z_]\w{2,}|\d+(?:\.\d+)?', text))
+    changed = '\n'.join(line[1:] for line in change.splitlines() if line[:1] in '+-' and not line.startswith(('+++', '---')))
+    near = '\n'.join(line[1:] for line in change.splitlines() if line[:1] == ' ')
+    wanted = {word: 3.0 for word in words(changed)}
+    for word in list(wanted):      # stemBolt_12 is written by a loop over stemBolt; 0.008 m may be held as 8
+        for other in ({re.sub(r'_?\d+$', '', word)} if word[0].isalpha() else {f'{float(word) * 1000:g}', f'{float(word) / 1000:g}', f'{float(word):g}'}):
+            if len(other) > 2 or other[:1].isdigit():
+                wanted.setdefault(other, 2.0)
+    for word in words(near) | words(Path(source_path).stem):
+        wanted.setdefault(word, 1.0)
+    held = [words(line) | {re.sub(r'_?\d+$', '', word) for word in words(line)} for line in lines]
+    count = {word: sum(word in row for row in held) for word in wanted}
+    score = [sum(weight / count[word] for word, weight in wanted.items() if word in row) for row in held]
+    kept, size = set(), 0
+    for index in sorted(range(len(lines)), key=lambda i: -score[i]):
+        if score[index] <= 0:
+            break
+        block = [i for i in range(max(0, index - 12), min(len(lines), index + 13)) if i not in kept]
+        size += sum(len(lines[i]) + 1 for i in block)
+        if size > limit and kept:
+            break
+        kept.update(block)
+    out, last = [], -1
+    for index in sorted(kept):
+        if index != last + 1:
+            out.append(f'# ... {index - last - 1} lines of the script left out here ...')
+        out.append(lines[index])
+        last = index
+    return '\n'.join(out + ([f'# ... {len(lines) - last - 1} lines of the script left out here ...'] if last < len(lines) - 1 else []))
+
+
 def apply_edits(script: str, edits: list) -> str:
     """The script with each {find, replace} made; a find that is not in the script exactly once is refused, naming it."""
     out = script
@@ -97,7 +135,8 @@ def _json(text: str) -> dict:
 
 
 def _ask(client, script_name: str, script: str, change: str, problem: str = '') -> dict:
-    user = (f'The script {script_name}:\n```python\n{script}\n```\n\nThe person changed these lines of a file it writes:\n```diff\n{change}```\n'
+    user = (f'The script {script_name}' + (' (it is long: these are the parts that bear on the change; only edit lines you can see)' if '\n# ... ' in script or script.startswith('# ... ') else '')
+            + f':\n```python\n{script}\n```\n\nThe person changed these lines of a file it writes:\n```diff\n{change}```\n'
             + (f'\nYour last answer could not be used: {problem}\nAnswer again.' if problem else ''))
     if hasattr(client, 'answer'):   # an OllamaClient-like client (the bench's and the tests')
         return _json(client.answer([{'role': 'system', 'content': SYSTEM}, {'role': 'user', 'content': user}], {'type': 'object'})['content'])
@@ -171,16 +210,14 @@ def propose(root: Path, source_path: str, edited: str, client=None) -> dict:
         raise ValueError('This file is not written by a script')
     script_path = _script(root, name)
     script = script_path.read_text(encoding='utf-8')
-    if len(script) > MAX_SCRIPT:
-        raise ValueError(f'{name} is too long to send to the model ({len(script)} characters)')
     change = changed_lines(saved, edited)
     if not change:
         raise ValueError('Nothing changed: the text is the saved file')
     client = client or chat_client(root)
-    problem, changed, note = '', None, ''
+    problem, changed, note, shown = '', None, '', script_parts(script, change, source_path)
     for _ in range(2):   # one more try when the model's edits cannot be made
         try:
-            answer = _ask(client, name, script, change, problem)
+            answer = _ask(client, name, shown, change, problem)
             changed, note = apply_edits(script, answer.get('edits') or []), str(answer.get('note') or '')
             break
         except ValueError as error:

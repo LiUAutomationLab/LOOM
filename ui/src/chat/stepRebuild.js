@@ -24,8 +24,8 @@ async function follow(jobId, onMessage) {
   }
 }
 
-/** The part classes of an imported project, from its assembly's name: library path of each stepparts file. */
-const partPaths = (project, parts) => parts.map(slug => ({ slug, path: `User Library/${project}/stepparts/${slug}_${project}.mt` }));
+/** The part files of an imported project as the Studio gives them: the class name, the name the STEP file has for the part, and the library path. */
+export const partRows = result => (result.part_files || []).map(part => ({ slug: part.name, original: part.original || '', path: part.source_path }));
 
 export async function convert(id, slug) {
   const job = jobs.find(row => row.id === id);
@@ -49,7 +49,7 @@ export async function rebuild(id, slug) {
   try {
     const found = await api('/api/library/rebuild/step', { method: 'POST', body: JSON.stringify({ source_path: part.path }) });
     change({ measuring: false, measured: { solids: found.solids, faces: found.faces } });
-    window.dispatchEvent(new CustomEvent('mt-chat-command', { detail: { mode: 'draft', text: `Rebuild ${part.slug.replace(/_Px$/, '')} as a clean parametric model.`, note: { label: 'Measurements from the STEP file', text: found.message }, at: Date.now() } }));
+    window.dispatchEvent(new CustomEvent('mt-chat-command', { detail: { mode: 'draft', text: `Rebuild ${part.original || part.slug} as a clean parametric model.`, note: { label: 'Measurements from the STEP file', text: found.message }, at: Date.now() } }));
   } catch (failure) { change({ measuring: false, rebuildError: failure.message }); }
 }
 
@@ -67,7 +67,7 @@ export async function start(file) {
     if (!response.ok || !started.job) throw new Error(started.error || 'The file was refused');
     const done = await follow(started.job, message => set(id, { message }));
     const result = done.result;
-    const parts = partPaths(result.project, result.part_names || []).map(part => ({ ...part, state: 'exact' }));
+    const parts = partRows(result).map(part => ({ ...part, state: 'exact' }));
     set(id, { state: 'done', result, parts });
     window.dispatchEvent(new CustomEvent('mt-library-changed', { detail: { created_project: result.project, created_source_path: result.source_path } }));
     // the person chooses: Convert (traced from the faces) or Rebuild (modelled afresh)

@@ -1,0 +1,15 @@
+knowledge Geometry.Pipes.HoseAssembly {
+  source "input meanings written by Claude with the class, 2026-12-14; not reviewed by a person";
+  input route "the route the pipe is laid on";
+  input hoseType "the hose standard";
+  input size "the nominal size of the hose, DN6 to DN51";
+  input endA "the name of the fitting at the start; none leaves it out";
+  input endB "the name of the fitting at the end; none leaves it out";
+  input roundTo "the hose length is rounded up to a multiple of this";
+  input slack "extra length for movement";
+  input radius "the bend radius; 0 takes that of the route, or the least of the hose";
+  input material "the hose material";
+  input line "the line tag, for example 50-CW-001";
+  aliases { "flexible hose"; "hydraulic hose"; "hose with fittings"; }
+  works "a flexible hose with its end fittings, cut to a round length";
+}

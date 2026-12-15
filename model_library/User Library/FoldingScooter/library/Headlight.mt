@@ -1,15 +1,14 @@
 MT Headlight {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "The headlight on the front of the head, in world coordinates around the hinge point (hx, hz): a bracket against the hinge base, a tapered housing, a glass lens, six LEDs on a ring (one CircularPattern about the lamp's axis) and two mounting screws."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
+  about { summary "The headlight on the front of the head, in world coordinates around the hinge point (hx, hz): a bracket against the hinge base, a tapered housing, a glass lens, six LEDs on a ring (one CircularPattern about the lamp's axis) and two mounting screws."; }
+  outputs {
+    output List<Solid> parts source steps.parts;
   }
-  configuration {
+  parameters {
     parameter Length hx domain [0.1 m,2 m] default 0.80 m;
     parameter Length hz domain [0.1 m,1 m] default 0.30 m;
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     let Length lz = inputs.hz - 0.022 m;
     module FoldingScooter.library.ScRoundBlock bracket;

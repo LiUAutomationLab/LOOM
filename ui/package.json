@@ -1,11 +1,12 @@
 {
-  "name": "kg1-node-studio",
+  "name": "loom-ui",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:page": "vite build --config page/vite.config.js",
     "verify-layout": "node verify-layout.mjs",
     "verify-node-modeller": "node verify-node-modeller.mjs"
   },

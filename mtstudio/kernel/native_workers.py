@@ -54,7 +54,7 @@ def _serve(channel):
     _channel = channel
     while True:
         try:
-            task, args, root, quality, deferred, picks, held, makers = channel.recv()
+            task, args, root, quality, deferred, picks, held, makers, scope = channel.recv()
         except (EOFError, OSError):
             return
         kernel.STEP_ROOT = root
@@ -62,6 +62,7 @@ def _serve(channel):
         kernel.MESH_QUALITY.set(quality)
         kernel.DEFER_MESH.set(deferred)
         pick_memory.restore(picks)
+        pick_memory.SCOPE.set(scope)
         if makers is not None:     # the MT steps the Studio knows made which build specs (face_provenance), new since the last task
             from mtstudio.kernel import face_provenance
             face_provenance.load(*makers)
@@ -186,7 +187,7 @@ def run(task, label, *args):
         token.operation(ident, label)
         from mtstudio.language import held_results
         makers, mark = _makers_for(process)
-        channel.send((task, args, kernel.STEP_ROOT, kernel.MESH_QUALITY.get(), kernel.DEFER_MESH.get(), pick_memory.snapshot(), held_results.folder(), makers))
+        channel.send((task, args, kernel.STEP_ROOT, kernel.MESH_QUALITY.get(), kernel.DEFER_MESH.get(), pick_memory.snapshot(), held_results.folder(), makers, pick_memory.SCOPE.get()))
         _makers_sent[process.pid] = mark      # only once it is on its way
         while True:
             check()

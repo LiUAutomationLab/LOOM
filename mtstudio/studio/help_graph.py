@@ -339,7 +339,7 @@ def _chat(helper: dict, messages: list, seconds: float, tools: list | None = Non
 
 def _places_named(text: str) -> list[str]:
     """The "A > B > C" places an answer names."""
-    def tidy(place):   # ("(Design > Solid > Modify / Fillet)": the closing bracket is not part of the place)
+    def tidy(place):   # ("(Design > Solid > Change / Fillet)": the closing bracket is not part of the place)
         place = place.strip(' *.`,;:')
         while place.endswith(')') and place.count(')') > place.count('('):
             place = place[:-1].rstrip(' *.`')

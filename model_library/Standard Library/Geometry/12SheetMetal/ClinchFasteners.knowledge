@@ -1,0 +1,13 @@
+knowledge Geometry.SheetMetal.ClinchFasteners {
+  source "written by Claude with the class, gap audit 2026-12-13 (TR-059); sizes from PennEngineering tables, each row of the table names its own; not reviewed by a person";
+  works "self-clinching nuts, studs and standoffs pressed into a sheet, with the holes they need";
+  notFor "screws through clearance holes: use FastenersInHoles";
+  input solid "the sheet or plate; the click fills it";
+  input at "clicks on the sheet where a fastener goes, or in holes that are there; the side clicked is the side it stands on";
+  input every "a hole clicked: every hole like it gets one too; off: that hole only";
+  input fastener "the part, from the table of self-clinching fasteners; a row of your own goes in User Library/Specs/clinch_fasteners.json";
+  input length "whole length of a stud or standoff, the part in the sheet included; a nut has none";
+  input otherSide "the part stands on the side away from the click";
+  input material "what the fasteners are made of, for the mass";
+  aliases { "PEM nut"; "clinch nut"; "press nut"; "self-clinching stud"; "clinch standoff"; "pressed-in nut"; }
+}

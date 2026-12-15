@@ -1,0 +1,15 @@
+{
+  "skill": "assembly-checks",
+  "pick": [
+    "Check the assembly for overlaps and loose parts.",
+    "Do any parts collide in this assembly?",
+    "Will the stand tip over?",
+    "Are any parts floating in the assembly?",
+    "Does anything overlap in the trolley assembly?"
+  ],
+  "skip": [
+    "Put the lid on the box.",
+    "Check the part against the drawing.",
+    "Round the edges of the block 2 mm."
+  ]
+}

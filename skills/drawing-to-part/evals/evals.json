@@ -1,0 +1,19 @@
+{
+  "skill": "drawing-to-part",
+  "tasks": [
+    {
+      "id": "guide-block-views",
+      "prompt": "The part is given by a three-view drawing (third-angle), sizes in mm. Front view (x across, z up): a T, 70 wide and 15 high at the bottom, with a stem 30 wide (x 20 to 50) up to 40 high, and a groove 20 wide and 5 high along the bottom (x 25 to 45). Top view: 40 deep, with a 12 mm hole at x 35, 20 from the front, shown hidden in the front view from the top down to the groove. Right view: 40 deep and 40 high. No datum is marked.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          64041.6,
+          0.5
+        ],
+        "tree_issues": 0
+      },
+      "why": "front outline 70*15 + 30*25 - 20*5 = 1700 mm2 x 40 deep = 68000, minus the hole pi*6^2*35 (z 40 down to the groove at z 5) = 3958.4 -> 64041.6 mm3 (examples/guide_block.mt). The drawing is given in words: the eval needs no image"
+    }
+  ]
+}

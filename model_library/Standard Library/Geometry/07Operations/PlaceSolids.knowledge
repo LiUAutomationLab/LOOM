@@ -5,6 +5,7 @@ knowledge Geometry.Operations.PlaceSolids {
   input dx "x of the move applied after the turn";
   input dy "y of the move applied after the turn";
   input dz "z of the move applied after the turn";
+  input matrix "the whole move as 12 numbers (3 rows of 4: the turn, then the shift in metres), for parts that are tilted; it replaces the turn and the move";
   aliases { "place parts"; "position parts"; "place assembly"; }
   works "the same turn and move for every solid of a list";
   notFor "a single part: use PlaceSolid";

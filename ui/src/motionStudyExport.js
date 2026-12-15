@@ -1,5 +1,8 @@
 import { framePoses } from './motionViewport.js';
 
+// The study's film (FilmButton): its frames one after the other, 0.15 s each as in the GIF, faster when that would pass a minute.
+export const studyFrameAt = (study, t) => Math.min(study.frames.length - 1, Math.floor(t / Math.min(60, study.frames.length * 0.15) * study.frames.length));
+
 export async function saveStudyGif(study, name, restorePose) {
   const { GIFEncoder, quantize, applyPalette } = await import('gifenc');
   const gif = GIFEncoder();

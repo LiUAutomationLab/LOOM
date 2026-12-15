@@ -1,22 +1,22 @@
 MT FrameLoft {
   descriptor { usage Template; }
-  naturalLanguage { summary "A body lofted through two drawn frames: a rectangle at the nose end and a smaller one at the tail end."; }
-  methodSignature {
-    value Length width source configuration.width;
-    value Length height source configuration.height;
-    value Length length source configuration.length;
-    value Length tipWidth source configuration.tipWidth;
-    value Length tipHeight source configuration.tipHeight;
-    output Point origin source algorithm.origin.point;
-    output Solid body source algorithm.body.solid;
+  about { summary "A body lofted through two drawn frames: a rectangle at the nose end and a smaller one at the tail end."; }
+  outputs {
+    value Length width source parameters.width;
+    value Length height source parameters.height;
+    value Length length source parameters.length;
+    value Length tipWidth source parameters.tipWidth;
+    value Length tipHeight source parameters.tipHeight;
+    output Point origin source steps.origin.point;
+    output Solid body source steps.body.solid;
   }
-  configuration {
+  parameters {
     parameter Length width default 400 mm;
     parameter Length height default 300 mm;
     parameter Length length default 3 m;
     parameter Length tipWidth default 200 mm;
     parameter Length tipHeight default 150 mm; }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ origin;
     origin.x = 0 m;
     origin.y = 0 m;

@@ -2,6 +2,8 @@
 // drawn), and the right-click menu's actions. Moved out of SketchEditor.jsx unchanged (audit SK-046, 2026-12-09).
 import { TOOL_TITLES } from './sketchToolPanel.js';
 import { contextItems, dimensionStart } from './sketchMenus.js';
+import { patternOf } from './sketchPatternItem.js';
+import { shapeEdit } from './sketchShapeEdit.js';
 import { markMenuItems } from './sketchDimKinds.js';
 import { dragZoomView, sketchMouseAction } from './sketchInput.js';
 import { isMarquee, marqueeHits, selectionAfterBox, boxModes } from './sketchSelect.js';
@@ -9,7 +11,8 @@ import { QUICK_SNAPS } from './sketchSnaps.js';
 import { getValues } from '../settings.js';
 import { ORIGIN, ANGLE_DIMS, angleEditText, drivingAngle, addDriven, addDimension, edgesOf, dragExtend, mergePoints, offsetRef, chamferRef, movePoint, pointAt, removeSelected, trimPathHits, isConstruction } from './sketchModel.js';
 import { setConstruction, setFixed } from './sketchModel.js';
-import { trimPathWith, restoreDims, startsBox, pickedReference } from './sketchGaps.js';
+import { copyHeld } from './blockText.js';
+import { trimPathWith, trimNote, restoreDims, startsBox, pickedReference } from './sketchGaps.js';
 import { LEFT_DRAWING } from './sketchHints.js';
 import { dimFields, dragPlaced, hiddenDims, lockPlacing, lockablePlacing, setDimFlag, showAllDims } from './sketchDimBox.js';
 import { removeRule, rulesOf, atOfAnchor } from './sketchModel.js';
@@ -82,7 +85,7 @@ export function runOnMove(ctx, raw) {
   if (labelDrag.current?.place) {
     const row = labelDrag.current, at = [row.at0[0] + (event.clientX - row.x) / v.scale, row.at0[1] - (event.clientY - row.y) / v.scale];
     if (!row.moved && Math.hypot(event.clientX - row.x, event.clientY - row.y) < 3) return;      // a click on the value is a pick, not a move
-    row.moved = true; setModel(old => dragPlaced(old, row.index, at, shownLength)); return;      // audit SK-027: dragged across, a point pair takes the kind its place says
+    row.moved = true; const turn = event.shiftKey; setModel(old => dragPlaced(old, row.index, at, shownLength, turn)); return;      // DM-087: the text goes anywhere and the kind stays; with Shift it takes the kind its place says (SK-027)
   }
   if (labelDrag.current) { const row = labelDrag.current; setSpacing(old => ({ ...old, [row.value]: Math.max(8, row.gap + row.project(event.clientX - row.x, event.clientY - row.y)) })); return; }
   if (zoomDrag.current && event.buttons) {
@@ -185,7 +188,7 @@ export function runOnUp(ctx, raw) {
     }
     const before = live.current.model, cut = trimPathHits(before, row.path, live.current.solved?.samples || {}).length;
     const next = trimPathWith(before, row.path, live.current.solved?.samples || {}, { keepConstruction: !!paletteNow.current.trimKeep, ignoreConstruction: !!paletteNow.current.trimIgnore });
-    if (next === before) setProblem('The path crosses nothing to trim.'); else { setProblem(''); commit(next); setInferred(`Trimmed the ${cut} piece${cut === 1 ? '' : 's'} the path crossed. Undo (Ctrl+Z) brings them back.`); }
+    if (next === before) setProblem('The path crosses nothing to trim.'); else { setProblem(''); commit(next); setInferred(`Trimmed the ${cut} piece${cut === 1 ? '' : 's'} the path crossed. Undo (Ctrl+Z) brings them back. ${trimNote(before, next, live.current.solved?.samples)}`.trim()); }
     return;
   }
   if (pending.current) { const { at } = pending.current; pending.current = null; click(at); }    // it never moved: it was a click
@@ -228,7 +231,7 @@ export function runOnContext(ctx, event) {
     const index = Number(markEl.getAttribute('data-mark')), items = markMenuItems(live.current.model, index);
     if (items.length) { setSelection(new Set([`r:${index}`])); setMenu({ x: Math.min(event.clientX, window.innerWidth - 240), y: Math.min(event.clientY, window.innerHeight - 40), items }); return; }
   }
-  const at = locate(event), edge = at.point ? null : nearestEdge(at.x, at.y), now = live.current.model;
+  const now = live.current.model, at = locate(event), words = ctx.wordsAt?.(at), edge = words ? { name: words, t: 'text' } : at.point ? null : nearestEdge(at.x, at.y);
   const key = at.point ? `p:${at.point.name}` : edge ? `e:${edge.name}` : null;
   let keys = selection;
   if (key && !selection.has(key)) { keys = new Set([key]); setSelection(keys); }
@@ -240,8 +243,9 @@ export function runOnContext(ctx, event) {
     { rule: true },
     ...QUICK_SNAPS.map(([id, label]) => ({ id: `qso:${id}`, label: `Only ${label.charAt(0).toLowerCase()}${label.slice(1)}`, run: { type: 'action', name: 'quicksnaponly', arg: id } })),     // SolidWorks' Quick Snap: that snap alone, the others hidden
     { id: 'qs-all', label: 'All snaps on', run: { type: 'action', name: 'quicksnapall' } }] };
-  const menuItems = contextItems({ target, points, edges, tool, origin: target?.name === ORIGIN,
-    construction: target?.kind === 'edge' && isConstruction(now, target.name), fixed: target?.kind === 'point' && Boolean(now.items.find(item => item.t === 'point' && item.name === target.name)?.fixed),
+  const menuItems = contextItems({ target, points, edges, tool, words: Boolean(words), block: ctx.blockMenu?.(now, target, edges), pattern: target?.kind === 'edge' ? patternOf(now, target.name) : null, edit: target?.kind === 'edge' ? shapeEdit(now, target.name) : null, origin: target?.name === ORIGIN,
+    ...(row => ({ linked: Boolean(row?.linkedStatement), lost: Boolean(row?.lost) }))(target?.kind === 'edge' && now.items.find(item => item.name === target.name)),
+    construction: target?.kind === 'edge' && isConstruction(now, target.name), fixed: target?.kind === 'point' && Boolean(copyHeld(now, target.name) ?? now.items.find(item => item.t === 'point' && item.name === target.name)?.fixed),
     rules: target ? rulesOf(now, target.kind === 'point' ? 'p' : 'e', target.name) : [], canUndo: history.current.length > 0, canRedo: future.current.length > 0, snap: snapGrid,
     dimension: Boolean(dimensionStart(now, points, edges)), recent: recentTools.current.map(name => ({ name, label: TOOL_TITLES[name] || name.replace(/^./, c => c.toUpperCase()) })) });      // audit SK-042
   const snapAt = menuItems.findIndex(item => item.id === 'snap');
@@ -265,6 +269,7 @@ export function runMenuItem(ctx, item) {
     commit(next); if (flag === 'hidden') { setSelection(new Set()); setInferred('Hid that dimension. Right-click the drawing > Show hidden dimensions brings it back (Ctrl+Z too).'); }
     return;
   }
+  if (run.name === 'markNote') { const box = host.current.getBoundingClientRect(); ctx.setNoteBox({ index: run.arg, x: (menuAt?.x ?? box.left + 40) - box.left, y: (menuAt?.y ?? box.top + 40) - box.top }); return; }
   if (run.name === 'showHiddenDims') { commit(showAllDims(now)); setInferred('Every dimension is shown again.'); return; }
   if (run.name === 'markEdit') {
     const row = now.items[run.arg], number = Number(String(row?.value).slice(1)), box = host.current.getBoundingClientRect();
@@ -284,9 +289,14 @@ export function runMenuItem(ctx, item) {
     return;
   }
   if (run.type === 'relation') { applyRelation(run.name); return; }
-  if (run.name === 'selectChain') { const chain = chainOf(edgesOf(now), run.arg); setSelection(new Set([...chain.edges.map(name => `e:${name}`), ...chain.points.map(name => `p:${name}`)])); setInferred(`Selected the chain: ${chain.edges.length} shape${chain.edges.length === 1 ? '' : 's'} joined end to end.`); }
+  if (run.name === 'selectChain') { const chain = chainOf(edgesOf(now), run.arg, now.made?.parts); setSelection(new Set([...chain.edges.map(name => `e:${name}`), ...chain.points.map(name => `p:${name}`)])); setInferred(`Selected the chain: ${chain.edges.length} shape${chain.edges.length === 1 ? '' : 's'} joined end to end.`); }
   else if (run.name === 'construction') { const names = new Set([run.arg, ...selectedEdges()]), on = !isConstruction(now, run.arg); commit([...names].reduce((current, name) => setConstruction(current, name, on), now)); }
-  else if (run.name === 'fix') commit(setFixed(now, run.arg, !now.items.find(row => row.t === 'point' && row.name === run.arg)?.fixed));
+  else if (run.name === 'editPattern') { const box = host.current?.getBoundingClientRect(); ctx.editPattern(run.arg, box && menuAt ? { x: menuAt.x - box.left, y: menuAt.y - box.top } : undefined); }
+  else if (run.name === 'editShape') { const box = host.current?.getBoundingClientRect(); ctx.editShape(run.arg, box && menuAt ? { x: menuAt.x - box.left, y: menuAt.y - box.top } : undefined); }
+  else if (run.name === 'pickNewEdge') ctx.pickNewEdge(run.arg);
+  else if (run.name === 'breakLink') ctx.breakLink(run.arg);
+  else if (run.name === 'block') ctx.blocks.act(run.arg.name, run.arg.copy);      // SK-114
+  else if (run.name === 'fix') commit(setFixed(now, run.arg, !(copyHeld(now, run.arg) ?? now.items.find(row => row.t === 'point' && row.name === run.arg)?.fixed)));
   else if (run.name === 'removeRule') commit(removeRule(now, run.arg));
   else if (run.name === 'delete') { if (selection.size) { commit(removeSelected(now, selection)); setSelection(new Set()); } }
   else if (run.name === 'selectTool') setTool('select');

@@ -60,9 +60,22 @@ def parse(text: str, choices=ROUTES) -> tuple[str, dict]:
     raise ValueError(f'The router gave no route: {str(text)[:200]}')
 
 
-def route(model: str, message: str, timeout: float = 60.0) -> tuple[str, dict]:
-    """('question' | 'change' | 'part' | 'assembly' | 'document', scores). Raises when the model cannot be asked."""
-    done = subprocess.run(command(model), input=message, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
+def environment(host: str = '') -> dict:
+    """The CLI's environment, pointed at the Chat's own Ollama server (OLLAMA_HOST): without it the CLI asked this PC's default server,
+    whatever address the Chat uses (audit CS-029)."""
+    import os
+    env = dict(os.environ)
+    if host:
+        from mtstudio.studio.chat.service import ollama_root
+        env['OLLAMA_HOST'] = ollama_root(host)
+    return env
+
+
+def route(model: str, message: str, timeout: float = 60.0, host: str = '') -> tuple[str, dict]:
+    """('question' | 'change' | 'part' | 'assembly' | 'document', scores). Raises when the model cannot be asked. `host` is the Chat's
+    Ollama address (its base_url); '' keeps the CLI's own default."""
+    done = subprocess.run(command(model), input=message, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout,
+                          env=environment(host))
     if done.returncode != 0:
         raise ValueError(f'The router failed: {(done.stderr or done.stdout).strip()[:200]}')
     return parse(done.stdout)

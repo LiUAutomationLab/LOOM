@@ -1,0 +1,192 @@
+{
+  "about": "MT arithmetic as mt_compute.py evaluates it. tests/test_mt_arithmetic_cases.py checks Python against this table and ui/test-mt-values.mjs checks the editor's value hints (mtValues.js): a hint is either this value or no hint at all, never another number. `error` cases must be refused by both.",
+  "cases": [
+    {
+      "expression": "2 m + 50 cm",
+      "value": 2.5,
+      "dimension": "length"
+    },
+    {
+      "expression": "3 * 20 mm",
+      "value": 0.06,
+      "dimension": "length"
+    },
+    {
+      "expression": "1 m / 50 cm",
+      "value": 2,
+      "dimension": "scalar"
+    },
+    {
+      "expression": "cos(60 deg)",
+      "value": 0.5,
+      "dimension": "scalar"
+    },
+    {
+      "expression": "-(1 m - 3 m)",
+      "value": 2,
+      "dimension": "length"
+    },
+    {
+      "expression": ".5 m",
+      "value": 0.5,
+      "dimension": "length"
+    },
+    {
+      "expression": "5. mm",
+      "value": 0.005,
+      "dimension": "length"
+    },
+    {
+      "expression": "2 meters",
+      "value": 2,
+      "dimension": "length"
+    },
+    {
+      "expression": "90 degrees",
+      "value": 1.5707963267948966,
+      "dimension": "angle"
+    },
+    {
+      "expression": "1.5e3 mm",
+      "value": 1.5,
+      "dimension": "length"
+    },
+    {
+      "expression": "hypot(3 m, 4 m)",
+      "value": 5,
+      "dimension": "length"
+    },
+    {
+      "expression": "mod(7 mm, 3 mm)",
+      "value": 0.001,
+      "dimension": "length"
+    },
+    {
+      "expression": "atan2(1 m, 1 m)",
+      "value": 0.7853981633974483,
+      "dimension": "angle"
+    },
+    {
+      "expression": "min(2 mm, 1 cm)",
+      "value": 0.002,
+      "dimension": "length"
+    },
+    {
+      "expression": "1 in + 1 ft",
+      "value": 0.3302,
+      "dimension": "length"
+    },
+    {
+      "expression": "1 m + 2",
+      "error": true
+    },
+    {
+      "expression": "2 + 1 m",
+      "error": true
+    },
+    {
+      "expression": "cos(1 m)",
+      "error": true
+    },
+    {
+      "expression": "sqrt(4 mm)",
+      "error": true
+    },
+    {
+      "expression": "1 m + 1 deg",
+      "error": true
+    },
+    {
+      "expression": "2 / 0",
+      "error": true
+    },
+    {
+      "expression": "1 m /",
+      "error": true
+    },
+    {
+      "expression": "1 m * 2 m",
+      "value": 2,
+      "dimension": "area"
+    },
+    {
+      "expression": "2 m * 3 m * 4 m",
+      "value": 24,
+      "dimension": "volume"
+    },
+    {
+      "expression": "6 m * 2 m / 3 m",
+      "value": 4,
+      "dimension": "length"
+    },
+    {
+      "expression": "(2 m * 3 m * 4 m) / (2 m * 3 m)",
+      "value": 4,
+      "dimension": "length"
+    },
+    {
+      "expression": "100 mm * 20 mm",
+      "value": 0.002,
+      "dimension": "area"
+    },
+    {
+      "expression": "sqrt(4 m * 1 m)",
+      "value": 2,
+      "dimension": "length"
+    },
+    {
+      "expression": "1 m * 1 m * 1 m * 1 m",
+      "error": true
+    },
+    {
+      "expression": "1 m / (1 m * 1 m)",
+      "error": true
+    },
+    {
+      "expression": "1 m * 1 m + 1 m",
+      "error": true
+    },
+    {
+      "expression": "1 m * 1 deg",
+      "error": true
+    },
+    {
+      "expression": "floor(300 mm / 100 mm)",
+      "value": 3,
+      "dimension": "scalar"
+    },
+    {
+      "expression": "floor(2.7)",
+      "value": 2,
+      "dimension": "scalar"
+    },
+    {
+      "expression": "ceil(12.4 mm / 1 mm) * 1 mm",
+      "value": 0.013,
+      "dimension": "length"
+    },
+    {
+      "expression": "round(2.5)",
+      "value": 3,
+      "dimension": "scalar"
+    },
+    {
+      "expression": "trunc(-2.7)",
+      "value": -2,
+      "dimension": "scalar"
+    },
+    {
+      "expression": "abs(-3 mm)",
+      "value": 0.003,
+      "dimension": "length"
+    },
+    {
+      "expression": "ceil(12.4 mm)",
+      "error": true
+    },
+    {
+      "expression": "round(30 deg)",
+      "error": true
+    }
+  ]
+}

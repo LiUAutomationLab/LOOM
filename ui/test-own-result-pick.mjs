@@ -14,7 +14,7 @@ test('a click on the tool\'s own preview does not become its body', () => {
   assert.equal(ownResultOr('extrude_1', 'hole_1'), 'extrude_1');
   assert.equal(ownResultOr(null, 'hole_1'), null);
   // the one place a click's body fills a body row goes through it
-  assert.match(form, /const madeBy = bodyField && event\.detail\.objectId && ownResultOr\(moduleOfObject\?\.\(event\.detail\.objectId\), module\.name\), body = madeBy && referenceFor\(madeBy, [^;]*'Solid', inserting \? bodiesAtOpen\.current : suggestions\)/);   // the body row's own type since TG re-check batch C (Blend surface: a Surface)
+  assert.match(form, /const madeBy = bodyField && event\.detail\.objectId && ownResultOr\(moduleOfObject\?\.\(event\.detail\.objectId\), module\.name\), body = madeBy && referenceFor\(madeBy, [^;]*'Solid', inserting \? bodiesAtOpen\.current : suggestions, moduleOfObject\.output\?\.\(event\.detail\.objectId\)\)/);   // the body row's own type since TG re-check batch C (Blend surface: a Surface)
   // inserting, the tool has no name yet (the server names its preview hole_1): only the bodies there were when the panel opened count
   assert.match(form, /const bodiesAtOpen = useRef\(suggestions\);/);
 });

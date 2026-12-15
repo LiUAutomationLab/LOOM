@@ -107,6 +107,26 @@ def expected(info, shapes, a, b, common):
     return ''
 
 
+WHY = {'thread': 'A screw in its threaded hole', 'chain': 'A chain on its teeth'}
+
+
+def meant(a, b, common):
+    """Why two parts of the Interference check, each (mesh, shape), are meant to overlap (a WHY text), or ''. The same rules as the motion check, and a
+    chain only as far as a tooth reaches into a link: a chain drawn through a frame tube is a fault."""
+    try:
+        info = {}
+        for key, (mesh, _) in (('a', a), ('b', b)):
+            info[key] = body_info({'id': key, **mesh})
+            info[key]['part'] = ''      # bodies of one part are left out before this
+        why = expected(info, {'a': a[1], 'b': b[1]}, 'a', 'b', common)
+        if why == 'chain':
+            link = a if info['a']['group'] == 'chain' else b
+            why = why if volume(common) < volume(link[1]) / 3 else ''
+        return WHY.get(why, '')
+    except Exception:       # noqa: BLE001 - not known to be meant: shown as an overlap
+        return ''
+
+
 def clash(info, shapes, a, b, minimum=MIN_MM3):
     """{ 'volume' (mm3), 'expected' (why, or ''), 'at' (the overlap's centre, mm) } when bodies a and b share more than `minimum` mm3,
     else None. `shapes` maps body ids to exact shapes."""

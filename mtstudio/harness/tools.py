@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Callable
 
 ACCESS = ('read', 'propose', 'act', 'reach', 'screen')   # see docs/harness/04: what a tool may touch, least to most
-PARAM_TYPES = {'string': str, 'integer': int, 'number': (int, float), 'boolean': bool, 'object': dict, 'array': (list, str)}   # an array of strings; one string (one item per line) is accepted too
+PARAM_TYPES = {'string': str, 'integer': int, 'number': (int, float), 'boolean': bool, 'object': dict, 'array': (list, str), 'value': (str, list, int, float)}   # value: an MT expression, or a JSON list for a list input (no MT list inside a JSON string, 2026-12-10)   # an array of strings; one string (one item per line) is accepted too
 UNSET = object()
 
 
@@ -34,6 +34,7 @@ class Param:
     required: bool = True
     enum: tuple = ()
     default: object = None
+    items: str = 'string'   # what an array holds, as the model is told
 
 
 @dataclass(frozen=True)
@@ -90,6 +91,7 @@ class ToolContext:
         self.root = Path(root)
         self.project = project
         self.allow = set(allow)
+        self.granted: set = set()   # single tools this run may use outside its access classes: the MCP tools a person allow-listed (audit AW-001)
         self._providers = dict(PROVIDERS)
         self._providers.update(providers or {})
         self._made: dict = {}
@@ -112,6 +114,19 @@ def provider(name: str):
         PROVIDERS[name] = factory
         return factory
     return wrap
+
+
+def param_schema(param: Param) -> dict:
+    """One parameter as JSON schema, the same for a model's tool list and for MCP."""
+    if param.type == 'value':
+        spec = {'anyOf': [{'type': 'string'}, {'type': 'number'}, {'type': 'array', 'items': {'type': 'string'}}], 'description': param.description}
+    else:
+        spec = {'type': param.type, 'description': param.description}
+    if param.type == 'array':
+        spec['items'] = {'type': param.items}
+    if param.enum:
+        spec['enum'] = list(param.enum)
+    return spec
 
 
 def register(tool: Tool) -> Tool:
@@ -161,12 +176,7 @@ def schemas(ids: list[str] | None = None, access: tuple = ('read',), groups: tup
             continue
         properties = {}
         for param in tool.params:
-            spec = {'type': param.type, 'description': param.description}
-            if param.type == 'array':
-                spec['items'] = {'type': 'string'}
-            if param.enum:
-                spec['enum'] = list(param.enum)
-            properties[param.name] = spec
+            properties[param.name] = param_schema(param)
         rows.append({'type': 'function', 'function': {'name': tool.id.replace('.', '_'), 'description': tool.description,
                                                       'parameters': {'type': 'object', 'properties': properties, 'required': [p.name for p in tool.params if p.required]}}})
     return rows
@@ -242,7 +252,7 @@ def call(tool_id: str, context: ToolContext, args: dict | None = None) -> dict:
     try:
         tool = get(resolve_name(tool_id))
         envelope['tool'] = tool.id
-        if tool.access not in context.allow:
+        if tool.access not in context.allow and tool.id not in getattr(context, 'granted', ()):
             raise ToolError(f'{tool.id} is a {tool.access} tool and this run may only use: {", ".join(sorted(context.allow))}.')
         output = tool.run(context, **_arguments(tool, args))
         envelope.update(ok=True, data=output['data'], sources=output.get('sources', []))

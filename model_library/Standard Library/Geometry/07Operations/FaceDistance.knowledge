@@ -1,0 +1,10 @@
+knowledge Geometry.Operations.FaceDistance {
+  input solid "the part to change, often an imported one";
+  input fromAt "a click on the face that stays";
+  input at "a click on the face that moves, parallel to the first";
+  input distance "how far apart the two faces must be";
+  aliases { "dimension between faces"; "drive a face distance"; "change imported body size"; "direct edit size"; }
+  returns "changed";
+  works "moves a flat face of a part until it is the typed distance from another face";
+  notFor "moving a face by an amount: use PressPullFaces";
+}

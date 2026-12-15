@@ -15,12 +15,14 @@ from mtstudio.language import mt_math as MATH
 from mtstudio.language.mt_port_types import TYPE_OF
 from mtstudio.language.point_line_evaluator import EvaluationError, LENGTH_UNITS, ANGLE_UNITS, method_operation
 from mtstudio.language.mt_port_types import SUBTYPES, dimension
-from mtstudio.language.mt_call_cache import light_hit, remember_light   # graphics-only components (AS-030)
+from mtstudio.language.mt_call_cache import is_light, light_hit, light_is_old, remember_light   # graphics-only components (AS-030)
 
 LIMIT = 4096
 # One computation covers a whole model instance. A detailed model (a bicycle with a 110-pitch chain needs about
 # 273000 steps, and a rack holding one beside twenty lighter copies about 500000) must fit; a runaway loop must still be stopped promptly.
 STEP_BUDGET = 600000
+# Operations that leave out an output they have no value for: a reading the pick does not have, the share of a limit when a strength is missing.
+MAY_LEAVE_OUT = frozenset({'measuredValue', 'drivenSize', 'ladder', 'handrail', 'stairFlight', 'weldStrength', 'boltStrength', 'rivetStrength', 'bondStrength', 'pointStrength'})
 SCHEMAS = {
     'Station': {'index': 'Integer', 'position': 'Length', 'radius': 'Length', 'normal': 'List<Real>'},
     'Point': {'coordinates': 'List<Length>'},
@@ -162,7 +164,7 @@ def cast(value, kind):
         if type(number) not in {int, float} or not math.isfinite(number):
             raise EvaluationError(kind + ': requires a finite number')
         if kind == 'Integer':
-            if int(number) != number: raise EvaluationError('Integer requires an integer')
+            if int(number) != number: raise EvaluationError('Integer requires an integer; make a whole number of it with floor(...), ceil(...) or round(...)')
             number = int(number)
         return Datum(kind, number)
     if value.type != kind: raise EvaluationError(f'{value.type} cannot produce {kind}')
@@ -210,7 +212,7 @@ def _unknown_broken(exc, broken):
 
 
 def _unset_input(node, env):
-    """True when an expression is just `inputs.name` (or `configuration.name`) for an optional input the call left unset."""
+    """True when an expression is just `inputs.name` (or `parameters.name`) for an optional input the call left unset."""
     path = node.get('path') if isinstance(node, dict) and node.get('kind') == 'ref' else None
     if not isinstance(path, list) or len(path) != 2 or path[0] not in ('inputs', 'configuration'):
         return False
@@ -225,6 +227,7 @@ def _report(error, failures, blocked, runtime):
     error.module_blocked_by = dict(blocked)
     error.module_states = dict(runtime.module_states)
     error.module_timings = dict(runtime.module_timings)
+    error.module_reused = dict(runtime.module_reused)
 
 
 _PLANNED = {}        # id(a catalog method) -> (that method, its planned body[, the JSON of both, when guarded])
@@ -272,7 +275,7 @@ def _face_makers(results,path,definition,inputs,replayed=None):
 # made it (Inspect and the reply then say "saddle.shellHollow, placed by saddleMate", not just the mate). APP_GAPS_FROM_BIKE_WORK_2026-11-29.md, gap 5.
 PLACING = frozenset({'placeOnPath', 'mateFaces', 'asBuiltJoint', 'placeByMatrix', 'translateSolid', 'placeSolid', 'mateSolid', 'mateSolids',
                      'rigidJoint', 'revoluteJoint', 'sliderJoint', 'cylindricalJoint', 'ballJoint', 'planarJoint', 'pinSlotJoint', 'screwJoint',
-                     'originJoint', 'explodeSolid', 'rotateSolid', 'groundMove'})
+                     'originJoint', 'explodeSolid', 'rotateSolid', 'groundMove', 'moveCopy', 'constrainSolid', 'mateSet', 'alignSolid', 'layOnFace', 'moveToTouch', 'universalJoint', 'generalJoint'})
 
 
 def _carry_chain(raw, produced):
@@ -281,13 +284,24 @@ def _carry_chain(raw, produced):
         if isinstance(source, dict) and isinstance(target, dict) and source.get('mt_call_chain') and not target.get('mt_call_chain'):
             target['mt_call_chain'] = [dict(link) for link in source['mt_call_chain']]
     if isinstance(produced, dict):
-        carry(raw.get('solid'), produced.get('solid'))
-        sources = raw.get('solids') or []
+        if not (raw.get('copy') is True or 'matrix' in raw and raw.get('solids')):      # Move copy that keeps the original, or moves several as one body: no longer one part
+            carry(raw.get('solid'), produced.get('solid'))
+        sources = raw.get('solids') or raw.get('parts') or []      # parts: a Mate set's
         for port in ('solids', 'mated'):
             placed = produced.get(port)
             if isinstance(placed, list) and len(placed) == len(sources):
                 for source, target in zip(sources, placed):
                     carry(source, target)
+
+
+def _line_of(statement, path, exc):
+    """The line a failure is on: the line of the input it is about (`a.sizeX = ...`), when it is about one, else the statement's (MT review E5)."""
+    lines = statement.get('binding_lines') or {}
+    port = getattr(exc, 'binding', None)
+    if port is None and lines:
+        about = re.match(re.escape(f"{path}.{statement['id']}.") + r'(\w+):', str(exc))
+        port = about[1] if about else None
+    return lines.get(port) or statement['line']
 
 
 class ComputeRuntime:
@@ -305,6 +319,8 @@ class ComputeRuntime:
         # Seconds each of those modules took (a map's calls, and a module inside a top-level loop, add up): the Code view
         # shows them so a person sees which line the build time goes to. A call the reuse cache answers costs ~0.
         self.module_timings = {}
+        # Those of them that were not built now: every call was answered with what an earlier build gave (the Browser says "reused").
+        self.module_reused = {}
         from mtstudio.language.mt_call_cache import CallReuse
         self.reuse=CallReuse(catalog)
 
@@ -398,9 +414,8 @@ class ComputeRuntime:
             if op in {'==','!=','<','<=','>','>='}:
                 if not (da and da==db) and not (a.type==b.type and a.type in {'Boolean','String'} and op in {'==','!='}):
                     raise EvaluationError('Comparison requires compatible numeric units or equal Boolean/String types')
-                import operator
-                return Datum('Boolean',{'==':operator.eq,'!=':operator.ne,'<':operator.lt,'<=':operator.le,
-                                       '>':operator.gt,'>=':operator.ge}[op](a.value,b.value))
+                if da:return Datum('Boolean',MATH.compare(op,a.value,b.value,da))
+                return Datum('Boolean',(a.value==b.value)==(op=='=='))
             if op=='%':
                 left,right=cast(a,'Integer').value,cast(b,'Integer').value
                 if right<=0:raise EvaluationError('Integer remainder requires a positive divisor')
@@ -431,11 +446,22 @@ class ComputeRuntime:
     @staticmethod
     def field(value, key):
         if not isinstance(value.value, dict) or key not in value.value:
-            raise EvaluationError('Unknown MT compute field ' + key)
+            has = ', '.join(value.value) if isinstance(value.value, dict) else ''
+            raise EvaluationError('Unknown MT compute field ' + key + (f' (this one has: {has})' if 0 < len(has) < 200 else ''))
         return value.value[key]
 
     def function(self, name, args):
         """General collection/math primitives, independent of model intent."""
+        if name == 'fromSketch':      # layout.points.pivot: mt_sketch_names
+            from mtstudio.language.mt_sketch_names import read
+            try:
+                kind, found = read(plain(args[0]), *(item.value for item in args[1:]))
+            except ValueError as exc:
+                raise EvaluationError(str(exc)) from exc
+            return wrap(found, kind)
+        if name == 'namedSize':
+            kind = args[1].type
+            return Datum('Size', {'name': args[0].value, 'kind': 'String' if kind == 'Text' else kind if kind in ('Length', 'Angle', 'Integer', 'String') else 'Length', 'value': args[1].value})
         if name=='bind' and len(args)==2:
             from mtstudio.language.mt_types import split_type
             if not args[0].type.startswith('Method<'):raise EvaluationError('bind requires a typed MT method')
@@ -463,7 +489,7 @@ class ComputeRuntime:
         if name == 'greaterOrEqual' and len(args) == 2:
             if not dimension(args[0].type) or dimension(args[0].type) != dimension(args[1].type):
                 raise EvaluationError('greaterOrEqual requires compatible numeric dimensions')
-            return Datum('Boolean', args[0].value >= args[1].value)
+            return Datum('Boolean', MATH.compare('>=', args[0].value, args[1].value, dimension(args[0].type)))
         if name == 'range' and len(args) in {1, 2, 3}:
             values = [cast(item, 'Integer').value for item in args]
             if len(values) == 1: values = [0, values[0]]
@@ -478,7 +504,7 @@ class ComputeRuntime:
             if result is None: raise EvaluationError(MATH.explain(name, kinds))
             try: value = MATH.convert(name, args[0].value, kinds[0]) if name in MATH.CONVERT else MATH.apply(name, [item.value for item in args])
             except ValueError as error: raise EvaluationError(str(error))
-            return Datum(TYPE_OF[result], value)
+            return Datum(MATH.result_type(name, result), value)
         if name == 'zipStrict' and len(args) >= 2:
             lists = [self.sequence(item) for item in args]
             if len({len(item) for item in lists}) != 1:
@@ -500,13 +526,21 @@ class ComputeRuntime:
             return Datum('Integer', len(self.sequence(args[0])))
         if name == 'contains' and len(args) == 2:   # contains(list, value): is the value one of the list (numbers, text, true/false)
             wanted = plain(args[1])
-            return Datum('Boolean', any(plain(item) == wanted for item in self.sequence(args[0])))
-        if name == 'Pick' and len(args) in (3, 6, 7):   # a point clicked in the 3D view, written where it is used: Pick(40 mm, 10 mm, 6 mm) or with the way the face or edge pointed, Pick(40 mm, 10 mm, 6 mm, 0, 0, 1)
+            kind = dimension(args[1].type)
+            return Datum('Boolean', any(MATH.equal(item.value, wanted, kind) if kind and dimension(item.type) == kind else plain(item) == wanted
+                                        for item in self.sequence(args[0])))
+        if name == 'Face' and args and args[0].type == 'String':      # a face of a part by its name, Face("collar.top"): found where it is used (kernel.named_faces)
+            near = [item.value for item in args[1:] if item.type != 'String']
+            if len(near) not in (0, 3) or any(isinstance(item, bool) or not isinstance(item, (int, float)) for item in near):
+                raise EvaluationError('Face takes the name of a face in quotes, then optionally a point near it: Face("collar.top", 10 mm, 0 mm, 5 mm)')
+            word = args[-1].value if len(args) > 1 and args[-1].type == 'String' else None
+            return wrap({'coordinates': [0.0, 0.0, 0.0], 'named': str(args[0].value), **({'near': [float(item) for item in near]} if near else {}), **({'word': word} if word else {})}, 'Point')
+        if name == 'Pick' and len(args) in (3, 4, 6, 7):   # a point clicked in the 3D view, written where it is used: Pick(40 mm, 10 mm, 6 mm) or with the way the face or edge pointed, Pick(40 mm, 10 mm, 6 mm, 0, 0, 1)
             face = None
-            if len(args) == 7:      # and the step that made the face, Pick(..., 0, 0, 1, "lid.pad"): the pick keeps to that step's face (audit AS-010)
-                if args[6].type != 'String':
-                    raise EvaluationError('Pick: the seventh value is the face name, in quotes')
-                face, args = str(args[6].value), args[:6]
+            if len(args) in (4, 7):      # and the step that made the face, Pick(..., 0, 0, 1, "lid.pad"): the pick keeps to that step's face (audit AS-010); an edge, "lid.pad+lid.hole"
+                if args[-1].type != 'String':
+                    raise EvaluationError('Pick: the last value is the name of the face or edge, in quotes')
+                face, args = str(args[-1].value), args[:-1]
             numbers = [item.value for item in args]
             if any(isinstance(item, bool) or not isinstance(item, (int, float)) for item in numbers):
                 raise EvaluationError('Pick takes numbers: three lengths, and optionally three direction numbers')
@@ -557,19 +591,22 @@ class ComputeRuntime:
         previous = self.context
         try:
             if definition['id'] in stack or len(stack)>=12:return self._call(definition,inputs,path,stack,declared_at)
-            light=light_hit(path)     # a graphics-only component (AS-030): what it gave last, not built again
+            version=self.reuse.fingerprint(definition) if is_light(path) else ''
+            light=light_hit(path,version)     # a graphics-only component (AS-030): what it gave last, not built again
             if light is not None:
+                light_is_old(path,self.reuse.key(definition,inputs,path,declared_at,True),version)      # said as a warning: it no longer fits what it reads
                 self.tick();results,trace=light;self.trace.extend(trace)
                 self.reuse.stats['lightweight_calls']=self.reuse.stats.get('lightweight_calls',0)+1
                 _face_makers(results,path,definition,inputs,trace)
                 return results
             key=self.reuse.key(definition,inputs,path,declared_at)
+            mark=key or (self.reuse.key(definition,inputs,path,declared_at,True) if is_light(path) else None)
             hit=self.reuse.get(key)
             if hit is not None:
                 self.tick();results,trace=hit;self.trace.extend(trace)
                 self.reuse.stats['reused_calls']+=1;self.reuse.stats['replayed_trace_calls']+=len(trace)
                 _face_makers(results,path,definition,inputs,trace)
-                remember_light(path,results,trace)
+                remember_light(path,results,trace,mark,version)
                 return results
             start=len(self.trace)
             self.reuse.stats['executed_calls']+=1
@@ -579,7 +616,7 @@ class ComputeRuntime:
             began=time.perf_counter()
             result=self._call(definition,copy_inputs(inputs),path,stack,declared_at)
             self.reuse.put(key,(result,self.trace[start:]),(definition['id'],path),time.perf_counter()-began)
-            remember_light(path,result,self.trace[start:])
+            remember_light(path,result,self.trace[start:],mark,version)
             _face_makers(result,path,definition,inputs)
             return result
         finally: self.context = previous
@@ -600,6 +637,7 @@ class ComputeRuntime:
             bound[key] = self.method_value(value.value,specs[key]['type']) if specs[key]['type'].startswith('Method<') else cast(value,specs[key]['type'])
             source = specs[key].get('source') or ''
             if source.startswith('configuration.'): configured[source.split('.',1)[1]] = bound[key]
+        given = set(configured)      # what the caller gave, before the defaults: `required unless solids` is settled by solids being given
         for name, parameter in parameters.items():
             if name in configured: continue
             if parameter.get('required'):
@@ -609,6 +647,7 @@ class ComputeRuntime:
         for key, spec in specs.items():
             if key not in bound:
                 name = (spec.get('source') or '').removeprefix('configuration.')
+                if name not in configured and parameters.get(name,{}).get('unless') in given:continue
                 if name not in configured:
                     if spec.get('optional'):continue
                     raise EvaluationError(f'{path}.{key}: unresolved value input (required binding)')
@@ -625,7 +664,7 @@ class ComputeRuntime:
                     for value in values:
                         if value not in allowed:
                             raise EvaluationError(f'{path}.{name}: {value!r} is not one of the declared choices ({", ".join(allowed)})')
-                elif len(bounds.value)!=2 or not all(bounds.value[0].value<=value<=bounds.value[1].value for value in values):
+                elif len(bounds.value)!=2 or not all(MATH.compare('<=',bounds.value[0].value,value,dimension(item_type)) and MATH.compare('<=',value,bounds.value[1].value,dimension(item_type)) for value in values):
                     raise EvaluationError(f'{path}.{name}: outside the declared MT domain limit')
         operation = method_operation(definition)
         trace_entry = {'instance_path': path, 'class': definition['mt_name'], 'source_path': definition['source_path'],
@@ -643,7 +682,17 @@ class ComputeRuntime:
             scopes = {name:{} for name in BODY_SCOPES}
             env.update({key: Datum('Record', value) for key, value in scopes.items()})
             env['geometryObjects'] = env['geometry']
-            self.execute(self.ordered_body(definition),env,scopes,definition,path,stack)
+            try:self.execute(self.ordered_body(definition),env,scopes,definition,path,stack)
+            except EvaluationError as error:
+                if not stack and signature.get('assembly') and getattr(error,'build_failures',None):      # the parts that can be shown are (AS-082, AS-083)
+                    from mtstudio.language.mt_partial_build import partial_outputs
+                    made=partial_outputs(self,signature,env)
+                    if made:self.provenance(made,definition,path,declared_at);error.partial_results=made
+                elif not stack and getattr(error,'build_failures',None):      # a part: the bodies as they were before the failed step (SK-124)
+                    from mtstudio.language.mt_partial_build import part_before
+                    made,extra=part_before(self,definition,env)
+                    if made:self.provenance(made,definition,path,declared_at);error.partial_results=made;error.partial_extra=extra
+                raise
             results = {}
             for output in signature['outputs']:
                 source = output.get('source')
@@ -682,7 +731,8 @@ class ComputeRuntime:
             results = {'surface': Datum('Surface', surface)}
         else:
             results = self.primitive(operation, bound, path)
-        results = {port['name']: cast(results[port['name']], port['type']) for port in signature['outputs']}
+        # a Measured value gives only the readings its pick has (an edge has no area): a step that reads another one is told so in field()
+        results = {port['name']: cast(results[port['name']], port['type']) for port in signature['outputs'] if port['name'] in results or operation not in MAY_LEAVE_OUT}
         self.provenance(results, definition, path,declared_at)
         trace_entry['outputs']=trace_plain(results)
         return results
@@ -717,6 +767,7 @@ class ComputeRuntime:
                     raise EvaluationError('MT compute evaluation exceeds the step budget')
                 self.module_states[name] = 'built'
                 self.module_timings[name] = seconds
+                self.module_reused[name] = not worker.reuse.stats['executed_calls']
                 for key, count in worker.reuse.stats.items():
                     self.reuse.stats[key] += count
                 continue
@@ -763,7 +814,9 @@ class ComputeRuntime:
                                  dict(bindings),scope,set(owned),loop_item)
                 elif kind=='check':
                     value=self.expression(statement['expression'],context)
-                    if value.type!='Boolean' or value.value is not True:raise EvaluationError('MT compute check failed: '+statement['expression'].get('name','condition'))
+                    if value.type!='Boolean' or value.value is not True:
+                        tested=statement.get('text') or statement['expression'].get('name','condition')
+                        raise EvaluationError('MT compute check failed: '+(f"{statement['message']} ({tested})" if statement.get('message') else tested))
                 else:
                     child=method_class(self.catalog,statement['class'])
                     def call(local_env,child_path):
@@ -778,8 +831,12 @@ class ComputeRuntime:
                         optional={p['name'] for p in [*called['method_signature']['value_inputs'],*called['method_signature']['geometry_inputs']] if p.get('optional')}
                         # an optional input left unset, passed straight on to an optional input of a module, leaves that one unset too
                         # (Circular pattern with no axis line: CircularLayout says what to click, not "Unknown MT compute field axis")
-                        actual={key:self.argument(item,specs[key],local_env) if key in specs else self.expression(item,local_env) for key,item in arguments.items()
-                                if not (key in optional and _unset_input(item,local_env))}
+                        actual={}
+                        for key,item in arguments.items():
+                            if key in optional and _unset_input(item,local_env):continue
+                            try:actual[key]=self.argument(item,specs[key],local_env) if key in specs else self.expression(item,local_env)
+                            except (ValueError,KeyError,TypeError) as wrong:
+                                wrong.binding=key;raise      # the message gives the line of this input
                         from mtstudio.language.mt_assembly_parts import with_generated   # a sub-assembly's `parts` port (HA-07)
                         declared={'source_path':definition['source_path'],'line':statement['line']}
                         produced=self.call(called,actual,child_path,(*stack,definition['id']),declared)
@@ -790,7 +847,7 @@ class ComputeRuntime:
                         if loop_item is not None:self.annotate_item(result,loop_item,child_path)
                         return result
                     child_base=path+('.collections.' if scope=='collections' else '.')+statement['id']
-                    started=time.perf_counter()
+                    started=time.perf_counter();made_before=self.reuse.stats['executed_calls']
                     if kind=='module':bindings[statement['id']]=call(context,child_base)
                     elif kind=='map':
                         values=[]
@@ -802,17 +859,20 @@ class ComputeRuntime:
                     if not stack:
                         self.module_states[statement['id']]='built'
                         self.module_timings[statement['id']]=self.module_timings.get(statement['id'],0.0)+time.perf_counter()-started
+                        self.module_reused[statement['id']]=self.module_reused.get(statement['id'],True) and self.reuse.stats['executed_calls']==made_before
             except (ValueError,KeyError,TypeError) as exc:
                 if isinstance(exc, BuildCancelled):
                     raise
                 if not stack and kind in {'module','map'}:self.module_states[statement['id']]='failed'
-                error=EvaluationError(f"{definition['source_path']}:{statement['line']}: {exc}")
+                # a branch adds nothing to a place in the same file: `else if` named the file once per level (a loop's line stays: tutorial 4 reads it)
+                placed=kind=='if' and re.match(re.escape(definition['source_path'])+r':\d+: ',str(exc))
+                error=EvaluationError(str(exc) if placed else f"{definition['source_path']}:{_line_of(statement,path,exc)}: {exc}")
                 # the model's module that failed, for the report: this statement, or the one inside a loop or branch of it
                 inner=getattr(exc,'failed_module',None)
                 if not stack and (inner or kind in {'module','map'}):
                     error.failed_module=inner or {'module':statement['id'],'class':statement['class'],'line':statement['line'],
                         'source_path':definition['source_path'],'text':str(error)}
-                if not stack:error.module_states=dict(self.module_states);error.module_timings=dict(self.module_timings)
+                if not stack:error.module_states=dict(self.module_states);error.module_timings=dict(self.module_timings);error.module_reused=dict(self.module_reused)
                 waits=_unknown_broken(exc,broken) if collect else None
                 if waits:
                     # it read a failed module in a way the static look missed (the symbol was never bound): blocked, not failed
@@ -826,6 +886,10 @@ class ComputeRuntime:
                     failures.append((statement,error));_report(failures[0][1],failures,blocked,self)
                     raise failures[0][1]
                 failures.append((statement,error))
+                if definition['method_signature'].get('assembly'):      # a mate that fails leaves its part where it was (AS-082)
+                    from mtstudio.language.mt_partial_build import left_in_place
+                    kept=left_in_place(self,statement,context)
+                    if kept is not None:bindings[statement['id']]=kept;continue
                 failed=error.failed_module['module'] if getattr(error,'failed_module',None) else statement.get('id',kind)
                 for name,_module in _defined(statement):broken.setdefault(name,failed)
         if failures:
@@ -920,7 +984,7 @@ class ComputeRuntime:
         if operation == 'extrudeClosedProfile':
             from mtstudio.kernel.geometry_extrusion import extrude_polygon
             from mtstudio.kernel.geometry_upto import flag
-            distance = -raw['distance'] if flag(raw.get('reverse')) else raw['distance']   # reverse: the other way along the plane normal
+            distance = -raw['distance'] if flag(raw.get('flip')) else raw['distance']   # flip: the other way along the plane normal
             from mtstudio.kernel.geometry_feature_options import apply_operation, start_offset   # startOffset and operation: P11 options
             if raw.get('fromPlane'):
                 from mtstudio.kernel.geometry_model_options import extrude_from_plane
@@ -960,5 +1024,8 @@ class ComputeRuntime:
                 for value in produced.values():
                     if isinstance(value, dict):   # a list of solids (frame members) has no single owner
                         value['owner'] = path
+            undeclared = sorted(set(produced) - set(outputs))
+            if undeclared:   # the kernel made a value its class does not declare (ReferenceSketch's lines, 2026-12-10): said as that, not as a bare KeyError 'lines'
+                raise EvaluationError(f"operation {operation} made {', '.join(undeclared)}, which its class does not declare as an output (outputs: {', '.join(outputs)})")
             return {name: Datum('Solid', value) if outputs[name] == 'Solid' else wrap(value, outputs[name]) for name, value in produced.items()}
         raise EvaluationError('MT compute primitive is unsupported: ' + str(operation))

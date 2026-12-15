@@ -121,7 +121,8 @@ function applyColor(mesh,row){
     mesh.material.transparent=true;mesh.material.opacity=getValues()['graphics.ghostOpacity']??GHOST_OPACITY;mesh.material.depthWrite=false;mesh.material.roughness=.65;mesh.renderOrder=1;mesh.material.needsUpdate=true;return;
   }
   const clear=row.closed&&row.opacity!==undefined&&row.opacity<1;   // glass: see through it, draw it after what it contains, and give it a shine
-  mesh.material.transparent=!row.closed||clear;mesh.material.opacity=row.closed?(clear?row.opacity:1):SURFACE_OPACITY;mesh.material.depthWrite=Boolean(row.closed)&&!clear;
+  const full=row.closed||Boolean(row.stand_in);   // a simplified part (AS-150) is drawn solid, though it is an open mesh
+  mesh.material.transparent=!full||clear;mesh.material.opacity=full?(clear?row.opacity:1):SURFACE_OPACITY;mesh.material.depthWrite=full&&!clear;
   mesh.material.roughness=clear?.08:.65;mesh.renderOrder=clear?2:0;mesh.material.needsUpdate=true;
   syncMaps(mesh, row.appearance_maps);
 }
@@ -185,7 +186,7 @@ export function reconcileMeshes(scene,meshes,rows) {
     mesh.geometry.dispose();
     mesh.geometry.deleteAttribute('uv');
     mesh.userData.tintKey = null;
-    mesh.userData.isNativeSolid=row.closed===true;
+    mesh.userData.isNativeSolid=row.closed===true;mesh.userData.standIn=row.stand_in||null;
     mesh.userData.preview=row;applyColor(mesh,row);syncDecals(mesh,row);syncFaceTints(mesh,row);syncCloud(mesh,row.cloudDisplay);
   }
   for(const [id,mesh] of meshes)if(!live.has(id)){

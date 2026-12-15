@@ -24,5 +24,5 @@ export function finish(id) {
 export function stepTasks(jobs) {
   return jobs.flatMap(job => job.state === 'working' ? [{ id: job.id, label: `Importing ${job.name}`, detail: job.message }]
     : job.parts.filter(part => part.state === 'working' || part.measuring).map(part => ({ id: job.id,
-      label: `${part.measuring ? 'Measuring' : 'Converting'} ${part.slug.replace(/_Px$/, '')}`, detail: part.measuring ? '' : part.message })));
+      label: `${part.measuring ? 'Measuring' : 'Converting'} ${part.slug}`, detail: part.measuring ? '' : part.message })));
 }

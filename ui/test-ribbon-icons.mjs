@@ -31,7 +31,7 @@ test('every module has its own icon, and each one can be drawn', () => {
 test('a module pinned from a menu looks like the same module on the default ribbon', () => {
   const catalog = classes.map(cls => ({ class: cls, name: cls.split('.').pop(), summary: '', inputs: [] }));
   const different = [];
-  for (const tab of buildRibbon(catalog)) for (const panel of tab.panels) for (const command of panel.commands) if (command.class && iconFor(command.class) !== command.icon) different.push(`${command.label} (${command.class}): ribbon ${command.icon}, menu ${iconFor(command.class)}`);
+  for (const tab of buildRibbon(catalog)) for (const panel of tab.panels) for (const command of panel.commands) if (command.class && !Object.keys(command.bindings || {}).length && iconFor(command.class) !== command.icon)   // a preset of a class (Cut = Extrude with operation "cut") keeps its own icon different.push(`${command.label} (${command.class}): ribbon ${command.icon}, menu ${iconFor(command.class)}`);
   assert.deepEqual(different, []);
 });
 

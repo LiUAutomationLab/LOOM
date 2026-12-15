@@ -13,3 +13,9 @@ test('when all are there the same array comes back, and an empty source changes 
   assert.equal(modulesPresent(modules, source), modules);
   assert.equal(modulesPresent(modules, ''), modules);
 });
+
+test('a mate line without a name of its own stays listed while its line is in the file', () => {
+  const line = 'hinge crank.h1 in frame.h1 turn 60 deg;', rows = [{ name: 'crank' }, { name: 'crank_hinge', mate_line: line }];
+  assert.equal(modulesPresent(rows, `module Bar crank;\n${line}`), rows);
+  assert.deepEqual(modulesPresent(rows, 'module Bar crank;').map(row => row.name), ['crank']);
+});

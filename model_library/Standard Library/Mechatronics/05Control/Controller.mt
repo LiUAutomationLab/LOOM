@@ -1,13 +1,13 @@
 MT Controller {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Reads signals and gives commands by a control law or program.";
     concepts {
       Mechatronics.Controller;
     }
   }
 
-  configuration {
+  parameters {
     parameter String kind domain ["PLC", "microcontroller", "robot controller", "PC"] default "PLC";
     parameter Real cycleTime domain [0, 10] default 0.01;
   }

@@ -1,6 +1,6 @@
 MT Proposal {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L2"; }
-  naturalLanguage {
+  about {
     summary "What someone suggests; it binds nothing until an act accepts it.";
     concepts {
       Documents.Statement;

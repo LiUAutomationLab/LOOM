@@ -3,12 +3,12 @@
 // Volume = 100*50*8 - 60*30*4 = 40000 - 7200 = 32800 mm3. The cut is drawn on the top face (z = 8 mm) and goes down, so its distance is negative.
 MT PocketedPlate {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (sketch-language): a plate with a pocket, using dimensions, rules, an offset plane and ExtrudeCut."; }
-  methodSignature {
-    output Solid solid source algorithm.pocket.solid;
+  about { summary "Skill example (sketch-language): a plate with a pocket, using dimensions, rules, an offset plane and ExtrudeCut."; }
+  outputs {
+    output Solid solid source steps.pocket.solid;
   }
-  configuration { }
-  algorithm {
+  parameters { }
+  steps {
     module Geometry.Planes.StandardPlane top;
     top.orientation = "XY";
     module Geometry.Sketches.Sketch plate_outline;

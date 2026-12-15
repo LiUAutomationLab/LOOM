@@ -1,20 +1,20 @@
 MT ScWeld {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A fillet weld that can be reused anywhere: give the seam by its two end points and, for each of the two surfaces it joins, the direction that surface lies in away from the seam. The weld is count beads of length segment, one every pitch from the seam's start (count 1 with segment as long as the seam is a continuous weld). size is the leg length, process the welding process. The beads are separate solids carrying Weld size, Weld length and Process, so they total in the weld table. One line per joint replaces the seam line, the two side points and the weld module."; }
-  methodSignature {
-    value Length x1 source configuration.x1; value Length y1 source configuration.y1; value Length z1 source configuration.z1;
-    value Length x2 source configuration.x2; value Length y2 source configuration.y2; value Length z2 source configuration.z2;
-    value Real ax source configuration.ax; value Real ay source configuration.ay; value Real az source configuration.az;
-    value Real bx source configuration.bx; value Real by source configuration.by; value Real bz source configuration.bz;
-    value Length size source configuration.size;
-    value Length segment source configuration.segment;
-    value Length pitch source configuration.pitch;
-    value Integer count source configuration.count;
-    value String process source configuration.process;
-    value String material source configuration.material;
-    output List<Solid> beads source algorithm.beads;
+  about { summary "A fillet weld that can be reused anywhere: give the seam by its two end points and, for each of the two surfaces it joins, the direction that surface lies in away from the seam. The weld is count beads of length segment, one every pitch from the seam's start (count 1 with segment as long as the seam is a continuous weld). size is the leg length, process the welding process. The beads are separate solids carrying Weld size, Weld length and Process, so they total in the weld table. One line per joint replaces the seam line, the two side points and the weld module."; }
+  outputs {
+    value Length x1 source parameters.x1; value Length y1 source parameters.y1; value Length z1 source parameters.z1;
+    value Length x2 source parameters.x2; value Length y2 source parameters.y2; value Length z2 source parameters.z2;
+    value Real ax source parameters.ax; value Real ay source parameters.ay; value Real az source parameters.az;
+    value Real bx source parameters.bx; value Real by source parameters.by; value Real bz source parameters.bz;
+    value Length size source parameters.size;
+    value Length segment source parameters.segment;
+    value Length pitch source parameters.pitch;
+    value Integer count source parameters.count;
+    value String process source parameters.process;
+    value String material source parameters.material;
+    output List<Solid> beads source steps.beads;
   }
-  configuration {
+  parameters {
     parameter Length x1 default 0 m; parameter Length y1 default 0 m; parameter Length z1 default 0 m;
     parameter Length x2 default 0.03 m; parameter Length y2 default 0 m; parameter Length z2 default 0 m;
     parameter Real ax default 0; parameter Real ay default 1; parameter Real az default 0;
@@ -26,7 +26,7 @@ MT ScWeld {
     parameter String process default "MIG";
     parameter String material default "Steel";
   }
-  algorithm {
+  steps {
     let List<Solid> beads = [];
     let Length reach = 0.01 m;
     module Geometry.Points.PointXYZ seamA;

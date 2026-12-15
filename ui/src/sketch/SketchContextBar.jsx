@@ -5,7 +5,7 @@ import React from 'react';
 import { Ruler, SquareDashed } from 'lucide-react';
 import { RelationIcon } from './RelationIcon.jsx';
 import { RELATIONS, applicableRelations, dimensionStart } from './sketchMenus.js';
-import { EXTRA_RELATIONS, applyExtraRelation, extraRelations } from './sketchDimKinds.js';
+import { EXTRA_RELATIONS, extraRelations } from './sketchDimKinds.js';
 import { edgesOf, isConstruction, pointAt } from './sketchModel.js';
 import './sketchContextBar.css';
 
@@ -31,7 +31,7 @@ export function SketchContextBar({ contextBar, act }) {
   const { applyRelation, commit, live, setSelection, setTool, setDraft, setInferred, p3Command } = act;
   return <div className="sk-context-bar" role="toolbar" aria-label="Relations and actions for the selection" style={{ left: contextBar.x, top: contextBar.y }} onPointerDown={event => event.stopPropagation()}>
     {contextBar.names.map(name => { const row = RELATIONS.find(item => item.name === name); return <button key={name} type="button" title={`${row.label} (add this relation to the selection)`} aria-label={row.label} onClick={() => applyRelation(name)}><RelationIcon name={name} size={18} /></button>; })}
-    {contextBar.extras.map(name => { const row = EXTRA_RELATIONS.find(item => item.name === name); return <button key={name} type="button" title={`${row.label} (add this relation to the selection)`} aria-label={row.label} onClick={() => { commit(applyExtraRelation(live.current.model, name, contextBar.pts, contextBar.rows)); setSelection(new Set()); }}><RelationIcon name={name} size={18} /></button>; })}
+    {contextBar.extras.map(name => { const row = EXTRA_RELATIONS.find(item => item.name === name); return <button key={name} type="button" title={`${row.label} (add this relation to the selection)`} aria-label={row.label} onClick={() => applyRelation(name)}><RelationIcon name={name} size={18} /></button>; })}
     {(contextBar.dim || contextBar.construction) && (contextBar.names.length > 0 || contextBar.extras.length > 0) && <span className="sk-context-sep" aria-hidden="true" />}
     {contextBar.dim && <button type="button" title="Dimension the selection (D): then click where the value goes" aria-label="Dimension" onClick={() => { const start = contextBar.dim; setTool('dimension'); setSelection(new Set()); setDraft(start); setInferred('Click where the dimension goes. Esc cancels.'); }}><Ruler size={15} /></button>}
     {contextBar.construction && <button type="button" className={contextBar.construction === 'off' ? 'on' : undefined} aria-pressed={contextBar.construction === 'off'} title={contextBar.construction === 'on' ? 'Make construction (dashed: Extrude leaves it out)' : 'Make normal geometry (part of the profile again)'} aria-label={contextBar.construction === 'on' ? 'Make construction' : 'Make normal geometry'}

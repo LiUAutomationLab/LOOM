@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Circle, Download, Play, Plug, Radio, Square as StopIcon, Upload } from 'lucide-react';
 import { api } from './model.js';
+import GraphicsProblem, { startsAgain } from './graphicsStart.jsx';
 import SaveStudyButton from './SaveStudyButton.jsx';
 import { ARM_NAMES, JOINT_NAMES, column, jointFrames, origin, toDegrees } from './urKinematics.js';
 
@@ -79,7 +80,9 @@ const hasJoints = parameters => [1, 2, 3, 4, 5, 6].every(i => (parameters || [])
 
 const format = (value, digits = 1) => Number.isFinite(value) ? value.toFixed(digits) : '–';
 
-export default function TwinView({ tools = null, modelName = '', sourcePath = '' }) {
+export default startsAgain(TwinView);
+function TwinView({ tools = null, modelName = '', sourcePath = '', onRetry }) {
+  const [noGraphics, setNoGraphics] = useState('');
   const mount = useRef(null), scene = useRef({}), latest = useRef(null);
   const [state, setState] = useState(null), [offline, setOffline] = useState(''), [host, setHost] = useState(() => { try { return localStorage.getItem('mt-twin-host') || ''; } catch { return ''; } });
   const [recording, setRecording] = useState(false), [samples, setSamples] = useState(0);
@@ -91,7 +94,8 @@ export default function TwinView({ tools = null, modelName = '', sourcePath = ''
 
   useEffect(() => {   // the 3D scene
     const element = mount.current;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    let renderer;
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (failure) { setNoGraphics(failure.message || 'WebGL is unavailable.'); return undefined; }      // it took the whole page down
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     element.appendChild(renderer.domElement);
     const stage = new THREE.Scene();
@@ -222,7 +226,7 @@ export default function TwinView({ tools = null, modelName = '', sourcePath = ''
       <span className={`twin-status ${status.tone}`}><Circle size={9} fill="currentColor" /> {status.text}</span>
     </div>
     <div className="twin-body">
-      <div className="twin-canvas" ref={mount} aria-label="Digital twin 3D view" />
+      <div className="twin-canvas" ref={mount} aria-label="Digital twin 3D view">{noGraphics && <GraphicsProblem reason={noGraphics} onRetry={onRetry} />}</div>
       <aside className="twin-panel">
         <section>
           <h3>Joints</h3>
@@ -254,7 +258,7 @@ export default function TwinView({ tools = null, modelName = '', sourcePath = ''
           <button type="button" onClick={sendPose} disabled={!canSend || !q} title={canSend ? 'Write the current joint angles into the model as q1 to q6' : 'The open model has no q1 to q6 parameters'}><Upload size={14} /> Send pose to model</button>
           <small>{note || (samples ? `${samples} samples` : 'Records the joint angles as the twin moves.')}</small>
         </section>
-        <p className="twin-note">Read-only: the twin only listens to the controller and never sends a command to move the robot.</p>
+        <p className="twin-note">Read-only: it never moves the robot.</p>
       </aside>
     </div>
   </div>;

@@ -5,7 +5,7 @@ import { overflowSides, pageStep, revealOffset, scrollForThumb, thumbGeometry } 
 const nameOf = path => path.split('/').pop().replace(/\.mt$/, '');
 
 // One tab per open model. Each keeps its own undo history, selection and camera; a dot marks unsaved changes.
-// Click selects, the x (or a middle click) closes, + opens the Start page to pick another model.
+// Click selects, the x (or a middle click) closes, + opens the New MT file dialog (Part, Assembly, Document).
 // When there are more tabs than room, a small arrow appears at each end that hides some, and a slim glowing line under the tabs shows where you
 // are and can be dragged (or clicked); the mouse wheel and the active tab also move the strip. The + stays in view at the end.
 export default function DocumentTabs({ tabs, active, dirty, preview = '', onKeep, onSelect, onClose, onNew }) {
@@ -101,6 +101,6 @@ export default function DocumentTabs({ tabs, active, dirty, preview = '', onKeep
           </div>)}</div>
       </div>}
     </div>}
-    <button type="button" className="doc-tab-new" aria-label="Open another model" title="Open another model" onClick={onNew}><Plus size={14} /></button>
+    <button type="button" className="doc-tab-new" aria-label="New file" title="New file: a part, an assembly or a document" onClick={onNew}><Plus size={14} /></button>
   </div>;
 }

@@ -1,0 +1,12 @@
+knowledge Geometry.Operations.LivingHinge {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "Two plastic parts joined by a thin strip that bends";
+  input fixed "the part that stays";
+  input moving "the part that folds";
+  input at "a click on the face of the fixed part they fold toward";
+  input thickness "how thick the strip is";
+  input drop "how far the strip lies under that face";
+  input inset "how much shorter the strip is at each end";
+  input angle "0 flat, 180 shut";
+  aliases { "living hinge"; "film hinge"; "integral hinge"; }
+}

@@ -1,13 +1,13 @@
 MT Wing {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Represents one aircraft lifting surface with a fuselage root attachment and an engine attachment location.";
     concepts {
       PhysicalArchitecture.LiftingSurface;
     }
   }
 
-  configuration {
+  parameters {
     parameter Length span domain [1 m, 80 m] default 12 m;
     parameter Length rootChord domain [0.2 m, 20 m] default 2.5 m;
     parameter Real taperRatio domain [0.05, 1] default 0.48;

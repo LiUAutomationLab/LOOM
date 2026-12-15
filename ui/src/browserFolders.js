@@ -54,6 +54,20 @@ export const renameMember = (folders, from, to) => clean(folders).map(folder => 
 
 export const folderOf = (folders, name) => clean(folders).find(folder => folder.members.includes(name))?.name || null;
 
+// The Components list in its own order (`component_order` in the file, AS-019): the parts named there first, in that order, then the others as built.
+export function inOwnOrder(rows, order = []) {
+  const at = new Map((order || []).map((name, index) => [name, index]));
+  return at.size ? [...rows].sort((a, b) => (at.get(a.module.name) ?? at.size) - (at.get(b.module.name) ?? at.size)) : rows;
+}
+
+// The names after `name` is dropped before or after `target`.
+export function orderAfterDrop(names, name, where, target) {
+  const rest = names.filter(each => each !== name), at = rest.indexOf(target);
+  if (at < 0 || !names.includes(name)) return names;
+  rest.splice(where === 'after' ? at + 1 : at, 0, name);
+  return rest;
+}
+
 // Items for the Features list, in order: { type: 'module', module }, an automatic group (see browserGroups.js) or { type: 'folder', key, name, modules, items }.
 // A folder sits where its first member (in the file's order) is; inside it the alike holes still fold. Folders with no module showing are not drawn.
 export function layoutFeatures(modules, folders, { grouped = true } = {}) {

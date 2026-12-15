@@ -2,16 +2,15 @@ MT Cup {
   // A part of the TableAssembly: drawn standing on the origin, its axis along Z.
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A glass cup: a cylinder hollowed from above, leaving a 5 mm floor and a 5 mm wall."; }
+  about { summary "A glass cup: a cylinder hollowed from above, leaving a 5 mm floor and a 5 mm wall."; }
 
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.glass.solid;
+  outputs {
+    output Solid solid source steps.glass.solid;
   }
 
-  configuration { }
+  parameters { }
 
-  algorithm {
+  steps {
     // outside
     module Geometry.Points.PointXYZ base;
     base.x = 0 m; base.y = 0 m; base.z = 0 m;

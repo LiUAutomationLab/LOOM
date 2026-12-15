@@ -1,0 +1,15 @@
+{
+  "skill": "colours-and-materials",
+  "pick": [
+    "Make the knob red.",
+    "Everything is grey, give the parts sensible colours.",
+    "Paint the housing dark green with a matte finish.",
+    "Make the cover transparent so I can see the gears.",
+    "Can the handle be black plastic and the pins brushed steel?"
+  ],
+  "skip": [
+    "Make the wall 2 mm thicker.",
+    "Put the pin in the hole of the bracket.",
+    "Make an assembly drawing with a parts list."
+  ]
+}

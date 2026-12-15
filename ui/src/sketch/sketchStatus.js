@@ -15,6 +15,8 @@ export function sketchState({ solved = null, empty = false, redundantText = '', 
   if (empty) return { text: 'Empty', tone: 'empty' };
   if (!solved) return { text: 'Solving', tone: '' };
   if (!solved.solved) return { text: 'No solution', tone: 'bad' };
+  const tight = /does not fit/.test(solved.profile_message || '') && /"fillet (\S+)/.exec(solved.profile_message);      // DM-051: the build refuses it, so the editor says so too
+  if (tight) return { text: `Fillet ${tight[1]} is too big`, tone: 'bad' };
   if (redundantText) return { text: `Over defined: ${redundantText} repeats the others`, tone: 'bad' };
   if (solved.redundant?.length) return { text: 'Over defined', tone: 'bad' };
   if (solved.dof === 0) return { text: 'Fully defined', tone: 'good' };
@@ -51,7 +53,7 @@ export function unreadValue(model, values = [], angles = []) {
     if (at < 0) return null;
     const text = String((prefix === '#' ? model.dims : model.angles || [])[at] ?? '').trim();
     const index = model.items.findIndex(item => (item.t === 'dim' || item.t === 'fillet') && String(item.value) === `${prefix}${at}`);
-    const name = /^([A-Za-z_]\w*)\s*=/.exec(text)?.[1];
+    const name = /^([A-Za-z_]\w*)\s*:?=/.exec(text)?.[1];
     const said = name ? `${what} ${name}` : text ? `${what} "${text.length > 24 ? `${text.slice(0, 23)}…` : text}"` : `A ${what.toLowerCase()}`;
     return { message: `${said} could not be read. Use a value like ${example}.`, key: index >= 0 ? `r:${index}` : null };
   };

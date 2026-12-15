@@ -1,0 +1,16 @@
+knowledge Geometry.Weldments.PointStrength {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person; where each formula was read stands in mtstudio/physics/hand_checks.py";
+  works "points that share the load evenly";
+  notFor "the sheet between the points, peeling, fatigue: not checked";
+  input joint "the points that share the load";
+  input shear "the whole force along the joint, in kN, with your load factors in it";
+  input tension "the whole force that pulls the parts apart, in kN, with your load factors in it";
+  input shearEach "the shear force one point held in a test, in kN";
+  input tensionEach "the pull one point held in a test, in kN; needed when tension is given";
+  input safetyFactor "against the tested force; 2 is a value to start from";
+  input count "how many points share the load; 0 counts the ones clicked";
+  returns "changed";
+  effects "volume same, bodies same";
+  shows { kind output; why "a check: the joint stays as it was"; }
+  aliases { "clinch strength"; "spot weld strength"; "clinched joint check"; "press joint strength"; }
+}

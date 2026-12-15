@@ -1,0 +1,10 @@
+knowledge Geometry.Hardware.SplineJoint {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "Parallel splines (ISO 14, medium series) on a shaft and in the hub on it: click the round face of the shaft";
+  input shaft "the shaft, as thick as the outside of the spline";
+  input hub "the part on the shaft, drilled to the inner diameter of the spline";
+  input at "a click on the round face of the shaft";
+  input length "how far the spline runs from the nearer end; 0 for the whole step";
+  aliases { "splined shaft"; "parallel key spline"; "straight sided spline"; }
+  shows { kind cut; why "cuts the splines in shaft and hub"; }
+}

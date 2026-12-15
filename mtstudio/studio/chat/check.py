@@ -8,6 +8,8 @@
                spans only part of the part's depth may sit at the front, the back or the middle (the `test` part, 2026-12-07: the tower
                was put at the front, the drawing has it at the back; volume and box are the same either way, so no check could see it).
                An answer moves the feature in the spec and the part is rebuilt without a model.
+    validation the part measured against the spec dimension by dimension along straight lines (harness/validator.against_spec):
+               "N of M dimensions match", the mismatches with the drawing's value and the part's, and what could not be checked.
 
 Coordinates are the spec's: millimetres, x right, y back (y = 0 is the front), z up.
 """
@@ -121,22 +123,48 @@ def _corners(profile: dict) -> list:
     return out
 
 
-def inside_point(feature: dict):
-    """A point (x, y, z) inside an extruded feature on a standard plane, or None when it has none we can find."""
+def _taken_away(point, later: list) -> bool:
+    """Whether a later cut or hole removes `point`: the middle of a three-armed plate is where its centre hole goes (Problem 1.13,
+    2026-12-11: "Inside plate: material vs empty" on a correct plate)."""
+    for feature in later:
+        if feature.get('kind') == 'hole':
+            at, way = [float(v) for v in feature.get('at') or (0, 0, 0)], [float(v) for v in feature.get('direction') or (0, 0, 1)]
+            norm = sum(c * c for c in way) ** 0.5 or 1.0
+            way = [c / norm for c in way]
+            gap = [p - a for p, a in zip(point, at)]
+            along = sum(g * c for g, c in zip(gap, way))
+            if sum((g - along * c) ** 2 for g, c in zip(gap, way)) ** 0.5 <= float(feature.get('diameter') or 0) / 2 + 0.5:
+                return True
+        elif feature.get('kind') == 'cut':
+            axes = PLANE_AXES.get(feature.get('plane')) if isinstance(feature.get('plane'), str) else None
+            corners = _corners(feature.get('profile') or {})
+            if axes and len(corners) >= 3 and _inside(corners, (point[axes[0]], point[axes[1]])):
+                depth = feature.get('depth')
+                if feature.get('through') or not isinstance(depth, (list, tuple)) or len(depth) != 2                         or min(depth) - 0.5 <= point[axes[2]] <= max(depth) + 0.5:
+                    return True
+    return False
+
+
+def inside_point(feature: dict, later: list | None = None):
+    """A point (x, y, z) inside an extruded feature on a standard plane and not taken away by a `later` cut or hole, or None when it
+    has none we can find."""
     axes = PLANE_AXES.get(feature.get('plane')) if isinstance(feature.get('plane'), str) else None
     depth = feature.get('depth')
     corners = _corners(feature.get('profile') or {})
     if not axes or not isinstance(depth, (list, tuple)) or len(depth) != 2 or len(corners) < 3:
         return None
     xs, ys = [c[0] for c in corners], [c[1] for c in corners]
-    candidates = [(sum(xs) / len(xs), sum(ys) / len(ys))]
-    for a, b in corners:   # just inside each corner, towards the middle
+    middle = (sum(xs) / len(xs), sum(ys) / len(ys))
+    candidates = [middle]
+    for a, b in corners:   # just inside each corner, towards the middle, then halfway from the middle to each corner (an arm, a lug)
         candidates.append((a + 0.5 * (1 if a < max(xs) else -1), b + 0.5 * (1 if b < max(ys) else -1)))
+    candidates += [((a + middle[0]) / 2, (b + middle[1]) / 2) for a, b in corners]
     for a, b in candidates:
         if _inside(corners, (a, b)):
             point = [0.0, 0.0, 0.0]
             point[axes[0]], point[axes[1]], point[axes[2]] = a, b, (float(depth[0]) + float(depth[1])) / 2
-            return tuple(point)
+            if not _taken_away(point, later or []):
+                return tuple(point)
     return None
 
 
@@ -152,7 +180,7 @@ def ticks(spec: dict, measured: dict, solids: list | None = None) -> list[dict]:
             rows.append(_row(f'Overall {axis}', _num(overall[axis]), _num(size[index]), abs(float(overall[axis]) - size[index]) <= TOL))
     for view in spec.get('views') or []:
         axes = PLANE_AXES.get(str(view.get('axes') or '').upper())
-        if not axes or not size:
+        if not axes or not size or not part_spec.whole_view(view):   # a detail or section is not the part's size
             continue
         for key, index in (('width', axes[0]), ('height', axes[1])):
             if view.get(key) is not None:
@@ -187,10 +215,11 @@ def ticks(spec: dict, measured: dict, solids: list | None = None) -> list[dict]:
                          'found' if found else 'not found', found is not None))
     if solids:
         from mtstudio.harness import part_tools
-        for feature in spec.get('features') or []:
+        features = list(spec.get('features') or [])
+        for at, feature in enumerate(features):
             if feature.get('kind') not in ('add', 'cut'):
                 continue
-            point = inside_point(feature)
+            point = inside_point(feature, features[at + 1:] if feature.get('kind') == 'add' else [])
             if point is None:
                 continue
             state = part_tools.probe_points(solids, [list(point)])[0]['is']
@@ -252,11 +281,18 @@ def apply_choices(spec: dict, answers: dict) -> dict:
     return out
 
 
+def _asks(questions: list) -> list:
+    """The reader's questions as the Chat asks any: at most three, none asking back a size it chose ("Is lower section height 33 mm?" is
+    an assumption the person can change, not a question; the clevis card asked six, two of them so)."""
+    from mtstudio.studio.chat import guided
+    return guided.asks(questions)
+
+
 def review(root, source_path: str, source: str, spec: dict) -> dict:
     """Pictures, ticks and choices for a built spec: what the drawing card shows. The part is built once for all three."""
     from mtstudio.harness import part_grade
     from mtstudio.studio.studio_library_workspace import evaluate_library_workspace
-    out = {'pictures': {}, 'ticks': [], 'choices': choices(spec), 'questions': [str(q) for q in (spec.get('questions') or [])][:6],
+    out = {'pictures': {}, 'ticks': [], 'choices': choices(spec), 'questions': _asks([str(q) for q in ((spec.get('check') or {}).get('questions') or spec.get('questions') or [])]),   # its own and its unsure sizes
            'assumptions': [str(a) for a in (spec.get('assumptions') or [])][:6]}
     try:
         built = evaluate_library_workspace(Path(root), {'source_path': source_path, 'source': source})
@@ -264,4 +300,40 @@ def review(root, source_path: str, source: str, spec: dict) -> dict:
         measured, solids = part_grade._measure_shapes(shapes, built), part_grade._solids(shapes)
     except Exception as error:   # noqa: BLE001
         return {**out, 'error': f'The part did not build for the comparison: {error}'[:300]}
-    return {**out, 'pictures': pictures(built, solids), 'ticks': ticks(spec, measured, solids)}
+    done = {**out, 'pictures': pictures(built, solids), 'ticks': ticks(spec, measured, solids), 'validation': validation(spec, solids)}
+    return {**done, 'verdict': verdict(done, spec)}
+
+
+def verdict(review: dict, spec: dict) -> dict:
+    """One answer for the card: does the part match the drawing? It gathers every check, so one lenient check can no longer show a
+    green tick over another's failures (the clevis, 2026-12-11: "5 of 5 dimensions match" in green while 6 of 10 stated sizes failed
+    and the spec check said three dimensions were not on the part; the 5 were the only ones measured). The view look adds its findings
+    when it ran (chat/agent.py puts them in after). -> {ok, reasons, unchecked}."""
+    reasons = []
+    wrong = [row for row in review.get('ticks') or [] if not row.get('ok')]
+    if wrong:
+        reasons.append(f"{len(wrong)} of {len(review['ticks'])} stated sizes differ: " + ', '.join(f"{row['name']} {row['stated']} vs {row['measured']}" for row in wrong[:4]))
+    checked = review.get('validation') or {}
+    if checked.get('mismatches'):
+        many = len(checked['mismatches'])
+        reasons.append(f"{many} dimension{'s' if many > 1 else ''} differ{'' if many > 1 else 's'}: " + '; '.join(
+            f"{row.get('name')}: drawing {row.get('expected')}, part {row.get('measured')}" for row in checked['mismatches'][:4]))
+    missing = [text for text in ((spec.get('check') or {}).get('issues') or []) if 'is not on the part' in text]
+    if missing:
+        reasons.append(f"{len(missing)} dimension{'s are' if len(missing) > 1 else ' is'} not on the part: " + ', '.join(text.split(' (')[0].replace('Dimension ', '') for text in missing[:6]))
+    other = [text for text in ((spec.get('check') or {}).get('issues') or []) if 'is not on the part' not in text]
+    if other:
+        reasons.append(f'{len(other)} other problems in the reading: ' + other[0][:160])
+    unchecked = len(checked.get('unchecked') or [])
+    return {'ok': not reasons, 'reasons': reasons, 'unchecked': unchecked}
+
+
+def validation(spec: dict, solids: list) -> dict:
+    """The built part against the drawing's spec dimension by dimension (harness/validator.against_spec: no model, well under a
+    second): what the card's "N of M dimensions match" and the reply's plain word on a mismatch come from."""
+    from mtstudio.harness import validator
+    try:
+        return validator.against_spec(spec, solids=solids)
+    except Exception as error:   # noqa: BLE001  (the card still shows the pictures and ticks)
+        return {'verdict': 'unknown', 'matched': 0, 'total': 0, 'rows': [], 'mismatches': [], 'unchecked': [], 'problems': [],
+                'summary': f'The dimension check could not run: {type(error).__name__}: {error}'[:300]}

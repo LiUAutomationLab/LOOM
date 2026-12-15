@@ -26,6 +26,7 @@ const RELIEFS = { relief: RELIEF, reliefWidth: RELIEF_WIDTH, reliefDepth: RELIEF
 export const PROMPTS = {
   BaseFlange: {
     profile: 'Choose the closed sketch (or polygon) that is the outline of the flat plate.',
+    material: 'What the sheet is made of, such as Steel or Aluminium. Empty: the part has no mass yet.',
     plane: 'The plane the outline is drawn on; the plate is thickened along its normal.',
     thickness: 'Sheet thickness, e.g. 2 mm. Every later feature on this sheet shares it.',
     bendRadius: 'Inside bend radius the flanges, hems and jogs on this sheet use unless they set their own.',
@@ -44,6 +45,8 @@ export const PROMPTS = {
     kFactor: OWN_K, bendTable: OWN_TABLE,
     lengths: 'Optional: a length for each clicked edge, in the order you clicked them, in place of Length (e.g. [20 mm, 10 mm]).',
     upTo: 'Optional: click a vertex; each flange runs up to where it lies along the flange, in place of Length. Straight edges only.',
+    upToFace: 'Optional: click a flat face of another part. The flange stops where it first touches it.',
+    merge: 'With Up to face on the edge of a flat sheet in line with the flange: the two become one sheet.',
     corner: 'Where flanges on two edges picked together meet at a corner: open leaves them apart; closed runs each into the corner and mitres them, leaving the corner gap; welded closes the gap.',
     cornerGap: 'The gap left between two mitred flanges at a closed corner.',
     lengthFrom: 'Where the length is measured from: bend end (the flat flange alone), outer or inner (the virtual sharp outside or inside the bend), or tangent (the bend\'s outer tangent).',
@@ -115,7 +118,7 @@ export const PROMPTS = {
     // audit SM-010 round 3 (2026-12-09): several edges make a chain, mitred where they meet (SolidWorks' Miter flange)
     sheet: SHEET, at: 'Click near the sheet edge the profile runs off; the flange runs the whole edge long. Click more edges, end to end, to run it round a chain, mitred at the corners.',
     profile: 'Choose the profile drawn square to that edge (lines only: the flange\'s centre line). Each corner becomes a bend.',
-    bendRadius: BEND_RADIUS, reverse: 'Runs the profile from its other end.',
+    bendRadius: BEND_RADIUS, flip: 'Runs the profile from its other end.',
     startOffset: 'Optional: how far short of the start of the edges the flange stops. Empty runs it from the start.',
     endOffset: 'Optional: how far short of the end of the edges the flange stops. Empty runs it to the end.',
   },
@@ -177,8 +180,8 @@ export const PROMPTS = {
 
 export const LABELS = {
   BaseFlange: { kFactor: 'K-factor', rule: 'Sheet rule', bendValue: 'Bend allowance or deduction' },
-  EdgeFlange: { at: 'Edges to flange', lengthFrom: 'Length measured from', position: 'Flange position', setBack: 'Bend set back', flip: 'Bend the other way', outline: 'Flange outline',
-    lengths: 'Length of each edge', upTo: 'Up to vertex', kFactor: 'Own K-factor', reliefRatio: 'Relief ratio' },
+  EdgeFlange: { merge: 'Join to that sheet', at: 'Edges to flange', lengthFrom: 'Length measured from', position: 'Flange position', setBack: 'Bend set back', flip: 'Bend the other way', outline: 'Flange outline',
+    lengths: 'Length of each edge', upTo: 'Up to vertex', upToFace: 'Up to face', kFactor: 'Own K-factor', reliefRatio: 'Relief ratio' },
   MiterFlange: { at: 'Edges of the chain' },
   Hem: { at: 'Edges to hem', length: 'Return length' },
   Jog: { at: 'Edges to jog', height: 'Step', length: 'Run after the step', path: 'Sketch line to jog at', hold: 'Stays flat', direction: 'Step direction' },

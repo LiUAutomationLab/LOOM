@@ -1,36 +1,22 @@
 MT Saddle {
-  descriptor { generatedBy "tools/models/gen_bicycle.py"; version "0.1"; usage Template; }
-  naturalLanguage { summary "Seatpost, clamp head, one bent-wire rail each side, a 3 mm moulded nylon saddle shell open underneath, rear bumper, nose and padding."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
+  descriptor { generatedBy "tools/models/gen_bicycle.py"; role Part; version "0.1"; usage Template; }
+  about { summary "Seatpost, clamp head, one bent-wire rail each side, a 3 mm moulded nylon saddle shell open underneath, rear bumper, nose and padding."; }
+  outputs {
+    output List<Solid> parts source steps.parts;
   }
-  configuration {
-    parameter Length wheelbase domain [0.8 m,1.3 m] default 1.00 m;
+  parameters {
     parameter Length wheelR domain [0.2 m,0.45 m] default 0.34 m;
     parameter Length bbX domain [0.3 m,0.6 m] default 0.41 m;
     parameter Length bbDrop domain [0 m,0.15 m] default 0.07 m;
     parameter Length seatLen domain [0.35 m,0.75 m] default 0.56 m;
     parameter Angle seatAngle domain [60 deg,85 deg] default 73.5 deg;
-    parameter Length headTopX domain [0.6 m,1.1 m] default 0.795 m;
-    parameter Length headTopZ domain [0.6 m,1.0 m] default 0.855 m;
-    parameter Angle headAngle domain [60 deg,85 deg] default 73 deg;
-    parameter Length headLen domain [0.08 m,0.3 m] default 0.17 m;
-    parameter Length crankLen domain [0.14 m,0.2 m] default 0.1725 m;
-    parameter Angle crankAngle domain [-90 deg,90 deg] default -25 deg;
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
-    let Length az = inputs.wheelR;
-    let Length fx = inputs.wheelbase;
     let Length bbx = inputs.bbX;
     let Length bbz = inputs.wheelR - inputs.bbDrop;
     let Length stx = inputs.bbX - inputs.seatLen * cos(inputs.seatAngle);
     let Length stz = inputs.wheelR - inputs.bbDrop + inputs.seatLen * sin(inputs.seatAngle);
-    let Length htx = inputs.headTopX;
-    let Length htz = inputs.headTopZ;
-    let Length hbx = inputs.headTopX + inputs.headLen * cos(inputs.headAngle);
-    let Length hbz = inputs.headTopZ - inputs.headLen * sin(inputs.headAngle);
     let Length ppx = inputs.bbX - (inputs.seatLen + 0.14 m) * cos(inputs.seatAngle);
     let Length ppz = inputs.wheelR - inputs.bbDrop + (inputs.seatLen + 0.14 m) * sin(inputs.seatAngle);
     module Geometry.Solids.HollowTube seatpost_1;

@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { escCloses } from './dialogEscape.js';
 import { ReactFlow, ReactFlowProvider, Handle, Position, Controls, Background, MiniMap, MarkerType, useUpdateNodeInternals } from '@xyflow/react';
 import { Box, Check, ChevronDown, ChevronRight, FunctionSquare, GitBranch, HelpCircle, Layers, ListPlus, Plus, Repeat, Search, SlidersHorizontal, Target } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
+import { wordOf } from './mtWords.js';
 import './graphEditor.css';
 
 // Wires are smooth horizontal S-curves, as in other node editors; they fan out of a socket instead of running together.
@@ -82,7 +85,7 @@ function BodyNode({ data }) {
       {!port.static && <Handle type="target" position={Position.Left} id={'in:'+port.name} className={'typed-handle '+(isValueType(port.type)?'value-input-handle':'input-handle')}/>}
       <span>{readableFormula(port.label || port.name)}</span><small>{shortType(port.type)}</small>{tag(port)}
       {(port.inline_formula || data.bindings?.[port.name] && visibleBinding(data.bindings[port.name])) && <code className="mt-modelling-binding">{port.script_source_id && 'Script: '}{readableFormula(port.inline_formula || data.bindings[port.name])}</code>}
-      {port.source_ref && <code className="mt-modelling-binding">{port.source_ref}</code>}
+      {port.source_ref && <code className="mt-modelling-binding">{wordOf(port.source_ref)}</code>}
     </div>;
   const compactOut = port=>{const value=data.evaluated_outputs?.[port.name];return <div className="node-port-row output-port-row" key={'out:'+port.name} title={port.type}>
       <span>{readableFormula(port.label || (data.kind==='Expression'&&port.name==='value'?data.label:port.name))}</span>
@@ -121,7 +124,7 @@ function BodyNode({ data }) {
     <header className="mt-node-head"><span className="mt-node-icon" aria-hidden="true">{React.createElement(nodeIcon(data), { size: 15 })}</span><div className="node-label" title={data.label}>{data.label}</div>
       <StatusBadge status={data.status} />
       <div className="node-type" title={data.kind === 'RepeatedModule' ? 'Repeated MT module' : ['Loop','Conditional','Expression','Append','LanguageInputs','LanguageOutputs'].includes(data.kind) ? 'MT language · '+data.kind : data.kind}>{kindPill(data)}</div></header>
-    {data.class_name && <div className="mt-node-meta"><code className="body-class-name">{data.class_name}</code><small>{data.scope}.{data.instance_symbol}</small></div>}
+    {data.class_name && <div className="mt-node-meta"><code className="body-class-name">{data.class_name}</code><small>{wordOf(data.scope)}.{data.instance_symbol}</small></div>}
     {data.source_order && <small className="body-source-order">Source step {data.source_order}</small>}
     {data.iteration && <div className="body-iteration-control">{data.kind==='RepeatedModule'&&<Handle type="target" position={Position.Left} id="iteration:sequence" className="typed-handle value-input-handle" />}<strong>Ordered repetition · {data.iteration.sequence_type}</strong><code>{data.iteration.sequence}</code><small>Each {data.iteration.item_type} is bound as {data.iteration.variable}.</small></div>}
     {data.execution && <small className="body-execution">{!data.execution.observed ? 'Execution unresolved or branch not reached' : data.kind==='Loop' ? `${data.execution.iterations} observed iterations` : `Then: ${data.execution.then} · Else: ${data.execution.else}`} · bounded trace</small>}
@@ -431,8 +434,8 @@ export default function MTBodyGraph({ graph:rootGraph, onSource, source, sourceP
       {(catalog || controlGraph) && <div className="graph-menu-host">
         <button type="button" className="graph-primary" aria-haspopup="menu" aria-expanded={toolMenu === 'add'} disabled={!editable} onClick={() => setToolMenu(m => m === 'add' ? null : 'add')}><Plus size={14} aria-hidden="true" />Add</button>
         {toolMenu === 'add' && <div className="graph-menu" role="menu" onKeyDown={e => { if (e.key === 'Escape') setToolMenu(null); }}>
-          {catalog && <button role="menuitem" autoFocus onClick={() => { setToolMenu(null); const box = container.current.getBoundingClientRect(); openQuickAdd({ clientX: box.left + box.width / 2 - 160, clientY: box.top + 80 }); }}>
-            <span className="graph-check" /><strong>Node…</strong><small>An MT method from the library. Also: drop a wire on empty canvas, double-click it, or press Tab.</small></button>}
+          {catalog && <button role="menuitem" title="An MT method from the library. Also: drop a wire on empty canvas, double-click it, or press Tab." autoFocus onClick={() => { setToolMenu(null); const box = container.current.getBoundingClientRect(); openQuickAdd({ clientX: box.left + box.width / 2 - 160, clientY: box.top + 80 }); }}>
+            <span className="graph-check" /><strong>Node…</strong></button>}
           {controlGraph && <button role="menuitem" disabled={graph.region_info?.can_insert === false} onClick={() => { setToolMenu(null); insertStatement(); }}>
             <span className="graph-check" /><strong>MT statement…</strong><small>A formula, loop or condition, typed as MT.</small></button>}
         </div>}
@@ -440,16 +443,16 @@ export default function MTBodyGraph({ graph:rootGraph, onSource, source, sourceP
       <div className="graph-menu-host">
         <button type="button" aria-haspopup="menu" aria-expanded={toolMenu === 'view'} onClick={() => setToolMenu(m => m === 'view' ? null : 'view')}>View<ChevronDown size={13} aria-hidden="true" /></button>
         {toolMenu === 'view' && <div className="graph-menu" role="menu" onKeyDown={e => { if (e.key === 'Escape') setToolMenu(null); }}>
-          {instanceGraph && <button role="menuitemcheckbox" aria-checked={showInputWires} autoFocus onClick={() => setShowInputWires(value => { remember('mt-graph-input-wires', !value); return !value; })}>
-            <Check size={14} className="graph-check" aria-hidden="true" /><strong>Input wires</strong><small>Draw every wire from the class inputs. Off: each port names its input, and hovering a card shows its wires.</small></button>}
-          {beside3d && <button role="menuitemcheckbox" aria-checked={beside3d.on} onClick={() => { setToolMenu(null); beside3d.toggle(); }}>
-            <Check size={14} className="graph-check" aria-hidden="true" /><strong>3D beside</strong><small>The model next to the graph; hovering a card lights up what it builds.</small></button>}
+          {instanceGraph && <button role="menuitemcheckbox" title="Draw every wire from the class inputs. Off: each port names its input, and hovering a card shows its wires." aria-checked={showInputWires} autoFocus onClick={() => setShowInputWires(value => { remember('mt-graph-input-wires', !value); return !value; })}>
+            <Check size={14} className="graph-check" aria-hidden="true" /><strong>Input wires</strong></button>}
+          {beside3d && <button role="menuitemcheckbox" title="The model next to the graph; hovering a card lights up what it builds." aria-checked={beside3d.on} onClick={() => { setToolMenu(null); beside3d.toggle(); }}>
+            <Check size={14} className="graph-check" aria-hidden="true" /><strong>3D beside</strong></button>}
           <button role="menuitemcheckbox" aria-checked={showMiniMap} onClick={() => setShowMiniMap(value => { remember('mt-graph-minimap', !value); return !value; })}>
             <Check size={14} className="graph-check" aria-hidden="true" /><strong>Overview map</strong></button>
           {groups.length > 0 && <button role="menuitem" onClick={() => { setToolMenu(null); const next = collapsed.size ? new Set() : new Set(groups.map(g => g.id)); setCollapsed(next); remember('mt-graph-collapsed:' + sourcePath, [...next]); }}>
             <span className="graph-check" /><strong>{collapsed.size ? 'Expand all groups' : 'Collapse all groups'}</strong></button>}
-          {instanceGraph && onLayoutChange && <button role="menuitem" disabled={!editable} onClick={() => { setToolMenu(null); onLayoutChange(Object.fromEntries(graph.nodes.filter(n => positions[n.id]).map(n => [n.id, positions[n.id]]))); setPlaced({}); arranged.current = false; fitted.current = ''; }}>
-            <span className="graph-check" /><strong>Arrange</strong><small>Lay out by dependency, groups together, and keep it as the file's arrangement.</small></button>}
+          {instanceGraph && onLayoutChange && <button role="menuitem" title="Lay out by dependency, groups together, and keep it as the file's arrangement" disabled={!editable} onClick={() => { setToolMenu(null); onLayoutChange(Object.fromEntries(graph.nodes.filter(n => positions[n.id]).map(n => [n.id, positions[n.id]]))); setPlaced({}); arranged.current = false; fitted.current = ''; }}>
+            <span className="graph-check" /><strong>Arrange</strong></button>}
           <button role="menuitem" onClick={() => { setToolMenu(null); flow.current?.fitView({ padding: 0.15, duration: 200 }); }}><span className="graph-check" /><strong>Fit to window</strong></button>
         </div>}
       </div>
@@ -472,16 +475,16 @@ export default function MTBodyGraph({ graph:rootGraph, onSource, source, sourceP
       <button type="button" className="graph-class-toggle" aria-expanded={classOpen} onClick={() => setClassOpen(value => !value)}>
         {classOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}<strong>Class</strong>
         <small>{graph.contract ? `${graph.contract.inputs.length} inputs · ${graph.contract.outputs.length} outputs` : ''}{graph.implementations?.length ? ` · ${graph.implementations.length} scripted` : ''}</small></button>
-      {classOpen && graph.contract && <section className="body-class-contract"><h4>Signature · declared in methodSignature</h4>
-        <div className="body-contract-inputs">{graph.contract.inputs.map(port => <label key={port.name}><span>{port.name} · {port.type}</span><code>{port.source || 'caller supplied'}</code></label>)}</div>
-        {graph.contract.outputs.map(port => <div className="body-contract-output" key={port.name}><span>{port.name} · {port.type}</span><code>{port.source_namespace}.{port.source}</code>
+      {classOpen && graph.contract && <section className="body-class-contract"><h4>Signature · declared in outputs</h4>
+        <div className="body-contract-inputs">{graph.contract.inputs.map(port => <label key={port.name}><span>{port.name} · {port.type}</span><code>{port.source ? wordOf(port.source) : 'caller supplied'}</code></label>)}</div>
+        {graph.contract.outputs.map(port => <div className="body-contract-output" key={port.name}><span>{port.name} · {port.type}</span><code>{wordOf(port.source_namespace)}.{port.source}</code>
           {graph.contract.evaluated_outputs?.[port.name] !== undefined && <details className="body-result"><summary>Class result {port.name}</summary><pre>{JSON.stringify(graph.contract.evaluated_outputs[port.name],null,2)}</pre></details>}
         </div>)}</section>}
-      {classOpen && graph.implementations?.length > 0 && <section className="body-implementation"><h4>Scripted expressions · {graph.implementations.length}</h4><p>MT source expressions, not component instances. Dashed wires labelled script run through this code.</p>{graph.implementations.map(row => <div key={row.id}><pre>{row.source_text || (row.edit_target?.field==='binding' ? row.expression : row.source_span ? source?.slice(...row.source_span) : row.expression)}</pre>{row.readonly ? <button type="button" onClick={()=>onSource(row.id)}>Open script in MT source</button> : <button type="button" disabled={!editable} onClick={() => openEditor({...row,label:row.symbol})}>Edit {row.symbol}</button>}</div>)}</section>}
+      {classOpen && graph.implementations?.length > 0 && <section className="body-implementation"><h4>Scripted expressions · {graph.implementations.length}</h4><p>Dashed wires run through this code. <InfoTip about="scripted expressions">These are MT source expressions, not component instances. Their wires are labelled script.</InfoTip></p>{graph.implementations.map(row => <div key={row.id}><pre>{row.source_text || (row.edit_target?.field==='binding' ? row.expression : row.source_span ? source?.slice(...row.source_span) : row.expression)}</pre>{row.readonly ? <button type="button" onClick={()=>onSource(row.id)}>Open script in MT source</button> : <button type="button" disabled={!editable} onClick={() => openEditor({...row,label:row.symbol})}>Edit {row.symbol}</button>}</div>)}</section>}
     </aside>}
     {inspectedNode && <aside className="mt-modelling-inspector" aria-label="Selected MT operation">
       <button type="button" className="mt-inspector-close" aria-label="Close operation inspector" onClick={()=>setInspected(null)}>×</button>
-      <strong>{inspectedNode.label}</strong><code>{inspectedNode.class_name || inspectedNode.source_section || (inspectedNode.boundary_kind==='scope_updates'?'Loop/branch boundary':'MT '+inspectedNode.kind)}</code>
+      <strong>{inspectedNode.label}</strong><code>{inspectedNode.class_name || (inspectedNode.source_section && wordOf(inspectedNode.source_section)) || (inspectedNode.boundary_kind==='scope_updates'?'Loop/branch boundary':'MT '+inspectedNode.kind)}</code>
       {statuses.get(inspectedNode.instance_symbol)?.title && <p className={'inspector-status ' + statuses.get(inspectedNode.instance_symbol).state}>{statuses.get(inspectedNode.instance_symbol).title}</p>}
       {inspectedNode.source_description && <p>{inspectedNode.source_description}</p>}
       {inspectedNode.expression && <MtCode wrap text={inspectedNode.expression} />}
@@ -494,7 +497,7 @@ export default function MTBodyGraph({ graph:rootGraph, onSource, source, sourceP
         {p.declaration && <><MtCode wrap text={p.declaration} /><button type="button" onClick={()=>onSource(p.declaration_source_id)}>Open declaration · {p.name} · line {p.declaration_line}</button></>}
       </div>)}
       {actionsOf(inspectedNode).map(action => <button type="button" key={action.label} onClick={action.run}>{action.label}</button>)}
-      {inspectedNode.runtime_calls?.length>0 && <details><summary>MT call trace · {inspectedNode.runtime_calls.length} calls</summary><small>Trace of this result, including reused calls with unchanged inputs and MT definitions.</small><pre>{JSON.stringify(inspectedNode.runtime_calls.map(c=>({class:c.class,instance_path:c.instance_path})),null,2)}</pre></details>}
+      {inspectedNode.runtime_calls?.length>0 && <details><summary>MT call trace · {inspectedNode.runtime_calls.length} calls <InfoTip about="the call trace">The calls behind this result. Calls reused because their inputs and MT definitions did not change are listed too.</InfoTip></summary><pre>{JSON.stringify(inspectedNode.runtime_calls.map(c=>({class:c.class,instance_path:c.instance_path})),null,2)}</pre></details>}
       {inspectedNode.parameter_control && <ParameterControl parameter={{...inspectedNode.parameter_control,node_id:inspectedNode.id}} onEdit={onParameterEdit} locked={!editable}/>}
     </aside>}
     <div className="graph-canvas" onDoubleClick={event => { if (event.target.classList?.contains('react-flow__pane')) openQuickAdd(event); }}><ReactFlowProvider><ReactFlow defaultEdgeOptions={EDGE_DEFAULTS} nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView minZoom={0.04} maxZoom={2} zoomOnDoubleClick={false}
@@ -541,17 +544,17 @@ export default function MTBodyGraph({ graph:rootGraph, onSource, source, sourceP
         {!actionsOf(menu.row).length && <button role="menuitem" disabled>No actions{editable ? '' : ' while updating'}</button>}
       </div></>}
     {adding && <QuickAdd catalog={catalog} sourcePath={sourcePath} at={adding.at} from={adding.from} onChoose={addNode} onClose={() => setAdding(null)} />}
-    {editor && <div className="modal-backdrop"><form className="modal body-expression-editor" role="dialog" aria-modal="true" aria-label={(editor.bindingEditor ? 'Edit MT bindings ' : 'Edit MT expression ') + editor.label} onSubmit={submit}>
+    {editor && <div className="modal-backdrop" onKeyDown={escCloses}><form className="modal body-expression-editor" role="dialog" aria-modal="true" aria-label={(editor.bindingEditor ? 'Edit MT bindings ' : 'Edit MT expression ') + editor.label} onSubmit={submit}>
       <div className="modal-heading"><h2>{editor.bindingEditor ? 'Instance bindings' : 'Edit expression'} · {editor.label}</h2></div>
       {editor.edit_target?.field==='insert' && <div className="modal-body">
-        {editor.inserting && <label>MT section<select aria-label="New statement section" value={insertScope} onChange={e=>setInsertScope(e.target.value)}>{graph.sections.map(s=><option key={s} value={s}>{s}</option>)}</select></label>}
-        <p>Insert one MT statement at the end of this section or expanded body. Rename new symbols as needed. Validation runs before the draft changes.</p>
-        {graph.execution_mode==='Dataflow' && <p>Dataflow top level accepts MT calls, immutable formulas and checks. Put ordered loops or conditional construction in a called MT.</p>}
+        {editor.inserting && <label>MT section<select aria-label="New statement section" value={insertScope} onChange={e=>setInsertScope(e.target.value)}>{graph.sections.map(s=><option key={s} value={s}>{wordOf(s)}</option>)}</select></label>}
+        <p>One MT statement. <InfoTip about="the statement">It goes at the end of this section or expanded body. Rename new symbols as needed. It is checked before the draft changes.{graph.execution_mode==='Dataflow' && ' The top level of a Dataflow class takes MT calls, formulas and checks. Put loops and conditions in an MT class you call.'}</InfoTip></p>
+        
         {graph.execution_mode!=='Dataflow' && <><button type="button" onClick={()=>setExpression('for each item in [] {\n  // Add MT declarations and ordered appends here.\n}')}>Loop template</button>
         <button type="button" onClick={()=>setExpression('if true {\n  // Selected branch.\n} else {\n  // Alternative branch.\n}')}>Condition template</button></>}
         <button type="button" onClick={()=>{if(graph.sections.includes('algorithm'))setExpression('module Collections.Logic.Not negated;\nnegated.value = false;');else if(graph.sections.includes('components')){setInsertScope('components');setExpression('module Geometry.Curves.LineAlongX extraBaseline;');}else setExpression('module Collections.Logic.Not negated {\n  value = false;\n};');}}>MT call template</button>
       </div>}
-      <div className="modal-body"><p>Changes update the MT draft. Save the MT file to persist them.</p>{editor.bindingEditor && ['components','algorithm'].includes(editor.scope) && <p>Connections update MT source bindings. Leave an optional input blank to use its configured default; required inputs must remain bound.</p>}{editor.kind==='RepeatedModule' && <label>Ordered sequence · each item is {editor.iteration.variable}<MtTextArea aria-label="MT iteration sequence" value={sequence} onChange={e => setSequence(e.target.value)} spellCheck={false} required /></label>}{editor.bindingEditor ? Object.entries(bindings).map(([port,value]) => <label key={port}>{port}<MtTextArea aria-label={'MT binding ' + port} value={value} onChange={e => setBindings({...bindings,[port]:e.target.value})} spellCheck={false} required={!['components','algorithm'].includes(editor.scope)} /></label>) : <MtTextArea aria-label="MT expression" value={expression} onChange={e => setExpression(e.target.value)} spellCheck={false} required />}{error && <p role="alert">{error}</p>}</div>
+      <div className="modal-body">{editor.bindingEditor && ['components','algorithm'].includes(editor.scope) && <p>Inputs <InfoTip about="the inputs">Leave an optional input blank to use its default. A required input must have a value.</InfoTip></p>}{editor.kind==='RepeatedModule' && <label>Ordered sequence · each item is {editor.iteration.variable}<MtTextArea aria-label="MT iteration sequence" value={sequence} onChange={e => setSequence(e.target.value)} spellCheck={false} required /></label>}{editor.bindingEditor ? Object.entries(bindings).map(([port,value]) => <label key={port}>{port}<MtTextArea aria-label={'MT binding ' + port} value={value} onChange={e => setBindings({...bindings,[port]:e.target.value})} spellCheck={false} required={!['components','algorithm'].includes(editor.scope)} /></label>) : <MtTextArea aria-label="MT expression" value={expression} onChange={e => setExpression(e.target.value)} spellCheck={false} required />}{error && <p role="alert">{error}</p>}</div>
       <div className="modal-actions"><button type="button" className="button" disabled={busy} onClick={() => setEditor(null)}>Cancel</button><button className="button primary" type="submit" disabled={busy}>{editor.bindingEditor ? 'Apply bindings to MT draft' : 'Apply expression to MT draft'}</button></div>
     </form></div>}
   </section>;

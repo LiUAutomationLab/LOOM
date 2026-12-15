@@ -55,7 +55,8 @@ def _warm(key, root, relative, done, token):
     _local.warming = True
     build = mt_cancel.begin(relative, token)   # library_workspace takes it as the current build; an edit can stop it (wait_for_warmup)
     try:
-        with reuse_calls(True):
+        from mtstudio.studio.open_parts import window
+        with reuse_calls(True), window():
             authored_workspace(root, relative)
     except Exception:                          # stopped by an edit, or a model that does not build (it says so when it is edited, as before)
         pass

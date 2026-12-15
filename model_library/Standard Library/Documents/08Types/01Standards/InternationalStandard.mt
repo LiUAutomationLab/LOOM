@@ -1,6 +1,6 @@
 MT InternationalStandard extends Documents.Types.Standards.Standard {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "norm"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "A standard issued by an international body such as ISO or IEC.";
     concepts {
       Documents.Type;

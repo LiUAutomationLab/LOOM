@@ -1,17 +1,16 @@
 MT ChainPitch {
   descriptor { generatedBy "tools/models/gen_bicycle.py"; version "0.1"; usage Template; }
-  naturalLanguage { summary "One pitch of a bicycle roller chain between pin centres p and q in the plane y = cy: two obround side plates (inner-link plates when plateOffset equals the roller half-width, outer-link plates when it is larger), the hollow roller around the pin at p, and that pin. 12.7 mm nominal pitch, 7.75 mm roller, 3.2 mm pin, 0.8 mm plates."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
+  about { summary "One pitch of a bicycle roller chain between pin centres p and q in the plane y = cy: two obround side plates (inner-link plates when plateOffset equals the roller half-width, outer-link plates when it is larger), the hollow roller around the pin at p, and that pin. 12.7 mm nominal pitch, 7.75 mm roller, 3.2 mm pin, 0.8 mm plates."; }
+  outputs {
+    output List<Solid> parts source steps.parts;
   }
-  configuration {
+  parameters {
     parameter Point p required;
     parameter Point q required;
     parameter Length cy default 0 m;
     parameter Length plateOffset domain [0.001 m,0.01 m] default 0.00119 m;
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     let Real dx = (inputs.q.coordinates[0] - inputs.p.coordinates[0]) / 1 m;
     let Real dz = (inputs.q.coordinates[2] - inputs.p.coordinates[2]) / 1 m;

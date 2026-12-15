@@ -1,6 +1,6 @@
 MT SystemElement {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "A part of a system that does one or more functions: a product, a person or software.";
     concepts {
       Systems.Element;

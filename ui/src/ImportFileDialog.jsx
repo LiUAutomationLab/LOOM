@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { escCloses } from './dialogEscape.js';
 import { X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 import { FILE_SUFFIXES } from './exchangeModel.js';
 
 // Import a mesh (STL, OBJ, glTF), a point cloud, or an IGES / BREP model: the file is sent as it is and the Studio makes a project whose class
@@ -23,10 +25,10 @@ export default function ImportFileDialog({ onClose, onDone, file: given = null }
     };
     request.send(file);
   };
-  return <div className="modal-backdrop"><form className="modal" role="dialog" aria-modal="true" aria-labelledby="import-file-title" onSubmit={submit}>
+  return <div className="modal-backdrop" onKeyDown={escCloses}><form className="modal" role="dialog" aria-modal="true" aria-labelledby="import-file-title" onSubmit={submit}>
     <div className="modal-heading"><h2 id="import-file-title">Import a file</h2><button type="button" className="icon-button" title="Close" disabled={busy} onClick={onClose}><X size={16} /></button></div>
     <div className="modal-body">
-      <p>A mesh (STL, OBJ, glTF, GLB), a point cloud (x y z per line) an IGES or BREP model, or an LOOM native document (.xbf). It is kept in a new project and opened as a model: a closed mesh or model as a solid, anything else as a surface. Use Import STEP for STEP files.</p>
+      <p>A mesh, a point cloud, IGES, BREP or XBF. <InfoTip about="the files">A mesh is STL, OBJ, glTF or GLB. A point cloud has x y z on each line. The file is kept in a new project and opened as a model: a closed shape as a solid, anything else as a surface. For a STEP file use Import STEP.</InfoTip></p>
       {given ? <p className="field"><span>File</span> <b>{given.name}</b></p> : <label className="field"><span>File</span><input type="file" accept={FILE_SUFFIXES.join(',')} aria-label="File to import" required disabled={busy} onChange={event => setFile(event.target.files?.[0] || null)} /></label>}
       <label className="field"><span>Numbers in the file are</span><select aria-label="Unit of the file" value={unit} disabled={busy} onChange={event => setUnit(event.target.value)}><option value="mm">millimetres</option><option value="cm">centimetres</option><option value="m">metres</option><option value="in">inches</option><option value="ft">feet</option></select></label>
       {error && <p role="alert" className="three-group-error">{error}</p>}

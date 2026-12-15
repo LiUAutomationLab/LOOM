@@ -15,10 +15,11 @@ from datetime import date
 
 from mtstudio.documents import formulas, looks, table_checks, tables
 from mtstudio.harness import units as harness_units
-from mtstudio.language.mt_descriptor import DescriptorError, Parser, literal
+from mtstudio.language.mt_descriptor import DescriptorError, Parser, literal, read_to_the_end
 
 ROLE = 'Document'
-SECTIONS = ('descriptor', 'about', 'requires', 'source', 'naturalLanguage', 'languages', 'document')
+SECTIONS = ('descriptor', 'about', 'requires', 'source', 'languages', 'document')
+OLD_SECTIONS = ('naturalLanguage',)      # its summary is written in `about` since 2026-12-14; still read
 # a drawing (profile draw) carries its sheet in these blocks; mtstudio.language.mt_drawing reads them (MT_DRAWINGS.md)
 LANGUAGE_CODE = re.compile(r'^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$')
 DRAWING_SECTIONS = ('sheet', 'part', 'views', 'notes', 'annotations', 'tables')
@@ -233,6 +234,14 @@ class DocumentParser(Parser):
                 unit['means'] = meaning if meaning is not None else self.label()
             elif key == 'default':
                 unit['default'] = True   # holds only where nothing more specific is stated
+            elif key == 'about':   # `about "P-118", "P-101-2"`: the things this statement is about, by the names the project gives them
+                named = [self.string('the name of the thing, such as "P-118"').strip()]
+                while self.peek() == ',':
+                    self.take(',')
+                    named.append(self.string('the name of the next thing').strip())
+                if not all(named):
+                    self.fail('about names a thing, such as about "P-118"')
+                unit['about'] = list(dict.fromkeys(named))
             elif key in {'when', 'quotes'}:
                 unit[key] = self.anchor()
             elif key in {'verifies', 'derivedFrom', 'on'}:
@@ -302,6 +311,7 @@ class DocumentParser(Parser):
         return unit
 
     TAIL = {'at', 'confidence', 'review', 'applies'}
+    SAYS = TAIL | {'about'}     # a block that says something: it can name the thing it says it about
     CELL_TAIL = TAIL | {'mark', 'means'}
     TABLE_WORDS = {'columns', 'row', 'axis', 'values', 'cell', 'rest', 'read', 'grid', 'view', 'look', 'check'}
 
@@ -330,7 +340,7 @@ class DocumentParser(Parser):
         if keyword in {'paragraph', 'note', 'caution', 'warning', 'item'}:
             text = self.string(f'the {keyword} text')
             unit = self.unit(keyword, offset, path, text=text, statementType='description')
-            self.attributes(unit, self.TAIL | {'quotes'})
+            self.attributes(unit, self.SAYS | {'quotes'})
             return self.finish(unit)
         if keyword == 'list':
             unit = self.unit('list', offset, path)
@@ -341,14 +351,14 @@ class DocumentParser(Parser):
         if keyword == 'step':
             anchor = self.anchor()
             unit = self.unit('procedure_step', offset, path, anchor, text=self.string('the step text'), statementType='description')
-            self.attributes(unit, self.TAIL | {'controls', 'when'})     # `when A-1`: the step belongs to the unit A-1 (a WHEN link, as on a requirement)
+            self.attributes(unit, self.SAYS | {'controls', 'when'})     # `when A-1`: the step belongs to the unit A-1 (a WHEN link, as on a requirement)
             return self.finish(unit)
         if keyword == 'requirement':
             return self.requirement(offset, path)
         if keyword == 'assumption':
             anchor = self.anchor()
             unit = self.unit('statement', offset, path, anchor, text=self.string('the assumption'), statementType='assumption')
-            self.attributes(unit, self.TAIL)
+            self.attributes(unit, self.SAYS)
             return self.finish(unit)
         if keyword == 'value':
             anchor = self.anchor()
@@ -359,7 +369,13 @@ class DocumentParser(Parser):
             expression, text = self.spanned_expression()
             unit = self.unit('parameter_value', offset, path, anchor, title=title, text=f'{title}: {text}', role=role,
                              statementType=VALUE_ROLES[role], expression=text, quantity=_quantity(expression))
-            self.attributes(unit, self.TAIL | {'from', 'on', 'verifies', 'binds', 'limit', 'default'})
+            if unit['quantity'] is None:   # `"18 ± 2 Nm"`: the words of the document, read the way a table cell is
+                typed = tables.parse_value(text.strip('"')) if text[:1] == '"' else None
+                if typed and typed['kind'] == 'quantity':
+                    unit['quantity'] = {'value': typed['value'], 'unit': typed['unit']}
+                elif typed:
+                    unit['typed'] = typed
+            self.attributes(unit, self.SAYS | {'from', 'on', 'verifies', 'binds', 'limit', 'default'})
             return self.finish(unit)
         if keyword == 'table':
             return self.table(offset, path)
@@ -367,7 +383,7 @@ class DocumentParser(Parser):
             anchor = self.anchor()
             caption = self.string('the figure caption')
             unit = self.unit('figure', offset, path, anchor, title=caption, text=caption, statementType='description')
-            self.attributes(unit, self.TAIL | {'from'})
+            self.attributes(unit, self.SAYS | {'from'})
             return self.finish(unit)
         if keyword == 'message':
             return self.message(offset, path)
@@ -377,7 +393,7 @@ class DocumentParser(Parser):
             if state not in DECISION_STATES:
                 self.fail(f'A decision is {", ".join(DECISION_STATES)}')
             unit = self.unit('decision', offset, path, anchor, text=self.string('the decision'), state=state, statementType='decision')
-            self.attributes(unit, self.TAIL | {'quotes', 'limit'} | set(ACT_FIELDS))
+            self.attributes(unit, self.SAYS | {'quotes', 'limit'} | set(ACT_FIELDS))
             return self.finish(unit)
         if keyword == 'attachment':
             return self.attachment(offset, path)
@@ -409,7 +425,7 @@ class DocumentParser(Parser):
         title = self.string('the requirement title')
         unit = self.unit('requirement', offset, path, anchor, title=title, text=title, modality=modality,
                          statementType=STATEMENT_OF_MODALITY[modality], priority=MODALITIES[modality], check=None, expression='')
-        words = self.TAIL | {'by', 'when', 'verify', 'derivedFrom', 'limit', 'binds', 'default'}
+        words = self.SAYS | {'by', 'when', 'verify', 'derivedFrom', 'limit', 'binds', 'default'}
         if self.peek() == ':':
             self.take(':')
             unit['_check'], unit['expression'] = self.spanned_expression()
@@ -429,7 +445,7 @@ class DocumentParser(Parser):
                 elif key in words:
                     self.attributes(unit, {key})
                 else:
-                    self.fail(f"A requirement body holds check, verify, rationale, statement, derivedFrom, when, at, confidence and review, not '{key}'")
+                    self.fail(f"A requirement body holds check, verify, rationale, statement, derivedFrom, about, when, at, confidence and review, not '{key}'")
                 self.take(';')
             self.take('}')
             if self.peek() == ';':
@@ -449,7 +465,7 @@ class DocumentParser(Parser):
         unit = self.unit('table', offset, path, anchor, title=title, text=title, statementType='description', columns=[], rows=[])
         if self.peek() == '(':
             self.signature(unit, anchor)
-        self.attributes(unit, self.TAIL | {'from'})
+        self.attributes(unit, self.SAYS | {'from'})
         if self.peek() == ';':
             tables.apply_types(unit)
             return self.finish(unit)
@@ -459,7 +475,7 @@ class DocumentParser(Parser):
             if not self.peek():
                 self.fail('A table is not closed: expected }')
             if self.peek() not in self.TABLE_WORDS:   # a cell written as a path: External.Normal.* = 0.1
-                unit.setdefault('statements', []).append(self.cell_statement(self.tokens[self.index][2], path_form=True))
+                unit.setdefault('statements', []).append(self.cell_statement(self.next_offset(), path_form=True))
                 self.take(';')
                 continue
             key = self.name()
@@ -673,7 +689,7 @@ class DocumentParser(Parser):
         while self.peek() != '}':
             if not self.peek():
                 self.fail('A grid is not closed: expected }')
-            offset = self.tokens[self.index][2]
+            offset = self.next_offset()
             row = self.label()
             self.take(':')
             cells = [self.cell()]
@@ -856,7 +872,7 @@ class DocumentParser(Parser):
         while self.peek() != '}':
             token = self.tokens[self.index] if self.index < len(self.tokens) else ('name', '', len(self.source))
             section = self.name()
-            if section not in SECTIONS and section not in DRAWING_SECTIONS:
+            if section not in SECTIONS and section not in OLD_SECTIONS and section not in DRAWING_SECTIONS:
                 self.fail(f"A document has the sections {', '.join(SECTIONS)}; '{section}' is not one of them. "
                           'A document never holds a model body such as algorithm or geometry.', token[2])
             if section in seen:
@@ -871,7 +887,8 @@ class DocumentParser(Parser):
             elif section == 'languages':
                 result['languages'] = self.languages_section()
             elif section == 'about':
-                result['about'] = self.about()
+                result['about'], said = self.about()
+                result['summary'] = said if said is not None else result['summary']
             elif section == 'requires':
                 result['requires'] = self.requires()
             elif section == 'source':
@@ -883,11 +900,13 @@ class DocumentParser(Parser):
                     if self.index >= len(self.tokens):
                         self.fail(f'unclosed {section} block', token[2])
                     text = self.tokens[self.index][1]
+                    if depth == 1 and self.tokens[self.index - 1][1] in {'{', ';'}:
+                        self.drawing_line(section, result['blocks'])
                     self.index += 1
                     depth += (text == '{') - (text == '}')
                 result.setdefault('drawing_sections', []).append(section)
             else:
-                result['blocks'] = self.blocks([])
+                result['blocks'] += self.blocks([])
                 result['spans']['document_close'] = self.tokens[self.index - 1][2]
         self.take('}')
         if self.index != len(self.tokens):
@@ -898,6 +917,24 @@ class DocumentParser(Parser):
             raise DocumentError(f"Only a drawing (profile draw) has the sections {', '.join(result['drawing_sections'])}")
         result['units'] = self.units
         return result
+
+    def drawing_line(self, section: str, blocks: list[dict]) -> None:
+        """A general note or a named dimension of a drawing as a line of the document, so it can be linked to and cited like any other (`note-1`, `D1`).
+        Only looks ahead: what the statement means, and whether it is right, stays with the drawing parser."""
+        end = next((i for i in range(self.index, len(self.tokens)) if self.tokens[i][1] in {';', '{', '}'}), None)
+        words = self.tokens[self.index:end] if end is not None and self.tokens[end][1] == ';' else []
+        if section == 'notes' and len(words) == 2 and words[0][1] == 'note' and words[1][0] == 'string':
+            unit = self.unit('note', words[0][2], [], text=json.loads(words[1][1]), statementType='description', drawing=True)
+        elif section == 'annotations' and len(words) > 5 and words[0][1] == 'dimension' and words[2][1] == 'between':
+            start, split = words[3][2], next((i for i, word in enumerate(words) if word[1] == 'and'), None)
+            if split is None:
+                return
+            one, other = self.raw[start:words[split][2]].strip(), self.raw[words[split + 1][2]:self.tokens[end][2]].strip() if split + 1 < len(words) else ''
+            unit = self.unit('dimension', words[0][2], [], words[1][1], title=f'Dimension {words[1][1]}', text=f'Distance between {one} and {other}', statementType='description', drawing=True)
+        else:
+            return
+        self.units.append(unit)
+        blocks.append(unit)
 
     def requires(self) -> list[dict]:
         """`requires { "ISO 273"; "ISO 4762@B"; }`: the documents this one cannot be applied without (its normative references)."""
@@ -910,14 +947,17 @@ class DocumentParser(Parser):
         self.take('}')
         return rows
 
-    def about(self) -> dict:
-        """`about { object PaperPlane; level type; }` or `about { object "SN-004"; level individual; instanceOf PaperPlane; }`: each key ends with `;`."""
+    def about(self) -> tuple[dict | None, str | None]:
+        """`about { summary "The limits of the plane."; object PaperPlane; level type; }` or `about { object "SN-004"; level individual; instanceOf PaperPlane; }`:
+        each key ends with `;`. (what the document is about, None when it names no object; its summary, None when it has none)."""
         self.take('{')
-        result = {}
+        result, summary = {}, None
         while self.peek() != '}':
             key = self.name()
             if key == 'object':
                 result['object'] = self.object_name()
+            elif key == 'summary':
+                summary = self.string('the summary')
             elif key == 'level':
                 result['level'] = self.name()
                 if result['level'] not in LEVELS:
@@ -927,13 +967,15 @@ class DocumentParser(Parser):
             elif key in ASPECTS:
                 result.setdefault('designations', {})[key] = self.string(f'the {key} designation')
             else:
-                self.fail(f"About holds object, level, instanceOf, function, product and location, not '{key}'")
+                self.fail(f"About holds summary, object, level, instanceOf, function, product and location, not '{key}'")
             self.take(';')
         self.take('}')
         if 'object' not in result:
-            self.fail('About names an object')
+            if result or summary is None:
+                self.fail('About names an object')
+            return None, summary
         result.setdefault('level', 'type')
-        return result
+        return result, summary
 
     def source_section(self) -> dict:
         self.take('{')
@@ -961,6 +1003,10 @@ def _quantity(expression: dict) -> dict | None:
     if expression.get('kind') == 'unary' and expression.get('operator') in {'-', '+'}:
         sign = -1.0 if expression['operator'] == '-' else 1.0
         expression = expression['operand']
+    if expression.get('kind') == 'binary' and expression.get('operator') == '/' and (expression.get('right') or {}).get('kind') == 'ref':   # 7.4 m/s: a unit with a stroke in it
+        inner, unit = _quantity(expression['left']), '/'.join(expression['right'].get('path') or [])
+        whole = f"{inner['unit']}/{unit}" if inner and inner['unit'] else ''
+        return {'value': sign * inner['value'], 'unit': whole} if whole and harness_units.known(whole) else None
     if expression.get('kind') != 'number':
         return None
     return {'value': sign * expression['value'], 'unit': expression.get('unit', '')}
@@ -992,7 +1038,8 @@ def _compile_check(expression: dict, evaluator: str | None, parser: DocumentPars
 def parse_document(source: str) -> dict:
     """The document as plain data. Raises DocumentError (a ValueError) with the line of the first mistake."""
     try:
-        return DocumentParser(source).parse_document()
+        parser = DocumentParser(source)
+        return read_to_the_end(parser, parser.parse_document)
     except DocumentError:
         raise
     except DescriptorError as error:

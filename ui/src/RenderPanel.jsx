@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Aperture, Camera, ChevronDown, ChevronRight, Crosshair, FolderOpen, Images, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 import { DEFAULT_RENDER, RENDER_BACKGROUNDS, RENDER_LOOKS, RENDER_SAMPLES, RENDER_SIZES, RENDER_TONES } from './renderStudio.js';
 import { api } from './model.js';
 import './renderStudio.css';
@@ -129,8 +130,7 @@ export default function RenderPanel({ active = true, path = '' }) {
     {settings.look === 'highlight' && <div className="render-row"><small>{(settings.highlight || []).length} highlighted</small>
       <button type="button" className="button" disabled={busy} title="Highlight the bodies selected in the view; every other body is faded" onClick={useSelection}><Crosshair size={13} />Use selection</button></div>}
     <label><span>Background</span><select value={settings.background} disabled={busy} onChange={event => set({ background: event.target.value })}>
-      {RENDER_BACKGROUNDS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
-    {slide && settings.background !== 'transparent' && <p className="render-hint">For a slide, a Transparent background lets the picture sit on any colour.</p>}
+      {RENDER_BACKGROUNDS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>{slide && settings.background !== 'transparent' && <InfoTip about="the background">For a slide, a Transparent background lets the picture sit on any colour.</InfoTip>}</label>
     <div className="render-angle"><span>Angle</span>
       <input type="number" step="5" aria-label="Azimuth in degrees" title="Azimuth: turns around the model, in degrees" value={angle.azimuth} disabled={busy} onChange={event => setAngle(old => ({ ...old, azimuth: Number(event.target.value) }))} />
       <input type="number" step="5" min="-89" max="89" aria-label="Elevation in degrees" title="Elevation: looks down from above, in degrees" value={angle.elevation} disabled={busy} onChange={event => setAngle(old => ({ ...old, elevation: Number(event.target.value) }))} />
@@ -164,7 +164,7 @@ export default function RenderPanel({ active = true, path = '' }) {
       <button type="button" className="render-shots-head" aria-expanded={shotsOpen} onClick={() => setShotsOpen(value => !value)}>
         {shotsOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}<Images size={13} /><b>Shots</b><small>{shots.length}</small></button>
       {shotsOpen && <>
-        <p className="render-hint">A shot keeps this look and this camera in the project, so its picture can be made again after the model changes. Pictures go to the project's Presentations folder, ready for a slide.</p>
+        <p className="render-hint">Keeps this look and camera. <InfoTip about="shots">A shot is kept in the project, so its picture can be made again after the model changes. Pictures go to the project's Presentations folder, ready for a slide.</InfoTip></p>
         <ul>{shots.map(shot => { const image = list.images?.[shot.id];
           return <li key={shot.id} className={rendering === shot.id ? 'busy' : ''}>
             <button type="button" className="render-thumb" title="Go to this shot: its look and its camera" disabled={busy} onClick={() => goTo(shot)}>{image ? <img src={imageUrl(image)} alt="" /> : <Camera size={14} />}</button>

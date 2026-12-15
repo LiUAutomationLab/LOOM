@@ -8,6 +8,7 @@ knowledge Geometry.Solids.LoftOptions {
   input endVector "a point whose coordinates are read as the end direction";
   input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
   input profiles "the closed profiles the loft passes through, in order";
+  input contours "points in the sketch regions to loft through, for sections whose sketch has several; empty takes each whole sketch";
   input ruled "true makes flat sides between sections; otherwise a smooth skin";
   input smoothing "tunes the smooth skin";
   input startDirection "direction the skin leaves the first section: normal, vector or none";

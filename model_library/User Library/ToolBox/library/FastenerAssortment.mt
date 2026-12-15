@@ -1,15 +1,15 @@
 MT FastenerAssortment {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "Loose fasteners for the small bins of a tool box, lying on the plane z = 0: four M8 x 30 hex bolts, six M8 nuts, a stack of four M8 washers with three loose ones beside it, and five M6 x 20 socket head screws. Each kind is one standard part (ISO bolt, nut, washer, screw; the bolt has its real thread, the small screws a plain shank to keep the model light) scattered by a loop over lists of positions and angles (PlaceSolid). Every list fills the area 0..105 mm in X and 0..55 mm in Y, so a caller moves each list into its own bin."; }
-  methodSignature {
-    output List<Solid> bolts source algorithm.bolts;
-    output List<Solid> nuts source algorithm.nuts;
-    output List<Solid> washers source algorithm.washers;
-    output List<Solid> screws source algorithm.screws;
+  about { summary "Loose fasteners for the small bins of a tool box, lying on the plane z = 0: four M8 x 30 hex bolts, six M8 nuts, a stack of four M8 washers with three loose ones beside it, and five M6 x 20 socket head screws. Each kind is one standard part (ISO bolt, nut, washer, screw; the bolt has its real thread, the small screws a plain shank to keep the model light) scattered by a loop over lists of positions and angles (PlaceSolid). Every list fills the area 0..105 mm in X and 0..55 mm in Y, so a caller moves each list into its own bin."; }
+  outputs {
+    output List<Solid> bolts source steps.bolts;
+    output List<Solid> nuts source steps.nuts;
+    output List<Solid> washers source steps.washers;
+    output List<Solid> screws source steps.screws;
   }
-  configuration {
+  parameters {
   }
-  algorithm {
+  steps {
     // bolt: lying along +Y through the origin, a flat of the head down
     module ToolBox.library.TbRod boltLine;
     boltLine.x1 = 0 mm; boltLine.y1 = -12 mm; boltLine.z1 = 6.55 mm;

@@ -5,10 +5,15 @@ export function previewOutputKey(row) {
   return p?.producer_method_instance_id && p.output_port ? `${p.producer_method_instance_id}:${p.output_port}` : null;
 }
 
+// A plane or sketch nothing uses yet is drawn by the server for the step that makes it (provenance.datum). It is no output of the file, so it is no group:
+// counted as one, all such planes shared a row called 'plane' in the Browser that nothing could delete (the user, 2026-12-13).
+export const isDatum=row=>Boolean(row?.provenance?.datum);
+export const datumModules=wire=>new Set((wire?.curves || []).filter(isDatum).map(row=>String(row.provenance.instance_path).split('.')[1]));
+
 export function previewOutputGroups(wire={}) {
   const groups=new Map();
   for(const kind of ['points','edges','curves','meshes']) for(const row of wire[kind] || []) {
-    const key=previewOutputKey(row);if(!key)continue;
+    const key=isDatum(row)?null:previewOutputKey(row);if(!key)continue;
     if(!groups.has(key))groups.set(key,{key,instanceId:row.provenance.producer_method_instance_id,port:row.provenance.output_port,ids:new Set(),meshes:[]});
     groups.get(key).ids.add(row.id);
     if(kind==='meshes')groups.get(key).meshes.push(row);
@@ -18,15 +23,18 @@ export function previewOutputGroups(wire={}) {
   return [...groups.values()].map(({meshes,...g})=>({...g,...groupColours(meshes),count:g.ids.size,solids:meshes.length,label:instances.size>1?`${g.instanceId}.${g.port}`:g.port}));
 }
 
-export function filterPreviewOutputs(renderData,wire={},hidden=new Set(),ghost=new Set()) {
+export function filterPreviewOutputs(renderData,wire={},hidden=new Set(),ghost=new Set(),colours={}) {
   const groups=previewOutputGroups(wire);
+  const tints=new Map(groups.filter(g=>colours[g.key]).flatMap(g=>[...g.ids].map(id=>[id,colours[g.key]])));   // a colour for this picture only (displayStates.js)
+  const look=row=>tints.has(row.id)?{...row,color:tints.get(row.id)}:row;
   const hiddenIds=new Set(groups.filter(g=>hidden.has(g.key)).flatMap(g=>[...g.ids]));
-  const ghostIds=ghost.size?new Set(groups.filter(g=>ghost.has(g.key)).flatMap(g=>[...g.ids])):null;   // faded bodies: the mesh row is marked, the view draws it see-through
+  const reference=(wire?.meshes||[]).filter(row=>row.reference_only);   // a part for reference only is always drawn faded (AS-016)
+  const ghostIds=ghost.size||reference.length?new Set([...groups.filter(g=>ghost.has(g.key)).flatMap(g=>[...g.ids]),...reference.map(row=>row.id)]):null;   // faded bodies: the mesh row is marked, the view draws it see-through
   return {...renderData,points:new Map([...renderData.points].filter(([id])=>!hiddenIds.has(id))),
     // Segment coordinates have already been resolved. Hiding a point's output
     // must not remove another output's connected line (e.g. frame rails).
     segments:renderData.segments.filter(row=>!hiddenIds.has(row.id)),
-    meshes:(renderData.meshes || []).filter(row=>!hiddenIds.has(row.id)).map(row=>ghostIds&&ghostIds.has(row.id)?{...row,ghost:true}:row)};
+    meshes:(renderData.meshes || []).filter(row=>!hiddenIds.has(row.id)).map(row=>ghostIds&&ghostIds.has(row.id)?{...look(row),ghost:true}:look(row))};
 }
 
 export function sourcePreviewPayload({sourcePath,source,parameterValues,geometry,recipe}) {
@@ -48,7 +56,15 @@ export function acceptedSourcePreview({workspace,sourcePath,source,geometry,reci
   return wireframe?{wireframe,warnings:workspace.warnings || [],basis:'MT source',
     ...(workspace.module_states?{module_states:workspace.module_states}:{}),
     ...(workspace.module_blocked_by?{module_blocked_by:workspace.module_blocked_by}:{}),
-    ...(workspace.module_timings?{module_timings:workspace.module_timings}:{})}:null;   // build time per module, for the Code view
+    ...(workspace.module_timings?{module_timings:workspace.module_timings}:{}),
+    ...(workspace.module_reused?{module_reused:workspace.module_reused}:{})}:null;   // build time per module, for the Code view
+}
+
+// The model as it last built, for a text that does not build: the workspace keeps its last accepted reply, with the text it came from.
+// Broken code then leaves the 3D view as it was, in place or opened again from the Code view (2026-12-13: it went empty while the status
+// bar said the last valid model was shown). Null when this file has not built yet.
+export function lastBuiltPreview({workspace,sourcePath}) {
+  return workspace?.source?acceptedSourcePreview({workspace,sourcePath,source:workspace.source,geometry:workspace.geometry,recipe:workspace.recipe}):null;
 }
 
 // The /edit replies on their way, by model path and text. The editor (useModelEditing) names each one it sends, with a promise that

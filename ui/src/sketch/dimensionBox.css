@@ -1,12 +1,14 @@
 /* The dimension box's own parts (DimensionBox.jsx, design tools audit batch 7, 2026-12-08). */
 /* SK-024 / SK-022: the header holds the name field and the Driven toggle between the title and ✓ ✗ */
-.value-box .dim-head { display: flex; align-items: center; gap: 4px; flex: none; }
-.value-box .dim-head .dim-name { width: 56px; height: 20px; padding: 0 5px; box-sizing: border-box; border: 1px solid var(--sc-border); border-radius: 5px; background: transparent; color: var(--sc-text); font: 11px var(--code-font, ui-monospace, monospace); }
+.value-box .dim-head { display: flex; align-items: center; gap: 8px; min-width: 0; }      /* the row under the value: its name, and whether it only measures */
+.value-box .dim-name-field { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; color: var(--sc-dim); font-size: var(--sk-font-s, 11px); }
+.value-box .dim-head .dim-name { flex: 1; width: 0; min-width: 0; height: 24px; padding: 0 2px; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--sc-border); border-radius: 0; background: transparent; color: var(--sc-text); font: 11.5px var(--code-font, ui-monospace, monospace); }
 .value-box .dim-head .dim-name::placeholder { color: var(--sc-dim); opacity: .7; }
 .value-box .dim-head .dim-name:read-only { color: var(--sc-dim); }
 .value-box .dim-head .dim-name:focus-visible { outline: 2px solid var(--sc-accent, #3bb28f); outline-offset: 0; }
-.value-box .dim-head .dim-driven { display: grid; place-items: center; width: 22px; height: 20px; padding: 0; border: 1px solid var(--sc-border); border-radius: 5px; background: transparent; color: var(--sc-dim); cursor: pointer; }
-.value-box .dim-head .dim-driven.on { background: color-mix(in srgb, var(--sc-dim) 22%, transparent); color: var(--sc-text); border-color: var(--sc-dim); }
+.value-box .dim-head .dim-driven { display: inline-flex; align-items: center; gap: 4px; flex: none; height: 24px; padding: 0 7px; border: 0; border-radius: 5px; background: transparent; color: var(--sc-dim); font: inherit; font-size: var(--sk-font-s, 11px); cursor: pointer; }
+.value-box .dim-head .dim-driven:hover { color: var(--sc-text); background: color-mix(in srgb, var(--sc-text) 8%, transparent); }
+.value-box .dim-head .dim-driven.on { background: color-mix(in srgb, var(--sc-dim) 22%, transparent); color: var(--sc-text); }
 .value-box .dim-head .dim-driven:focus-visible { outline: 2px solid var(--sc-accent, #3bb28f); outline-offset: 1px; }
 /* SK-053: the suggestions open as a list under the field, over the box, so the box keeps its size */
 .value-box .dim-hint-anchor { position: relative; display: block; height: 0; margin-top: -6px; }
@@ -34,3 +36,6 @@
 /* SK-058: an arrowhead is clicked to flip the arrows in or out */
 .sketch-editor .sk-dim .sk-flippable .sk-dim-arrow { cursor: pointer; pointer-events: visiblePainted; }
 .sketch-editor .sk-dim .sk-flippable .sk-dim-arrow:hover { fill: var(--sk-tone); }
+.sk-note-field { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 6px; font-size: 11px; color: var(--sc-dim); }
+.sk-note-field input { min-width: 0; }
+.sk-note-problem { color: var(--sk-bad, #d0352f); }

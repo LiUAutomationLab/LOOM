@@ -1,0 +1,57 @@
+/* The bars over the 3D view keep to the free part of it (hand-built assembly, 2026-12-13). */
+
+/* GAP-046: what is selected, the picks and the Quick mates sit beside a docked Browser, as the trail above them does (ideas.css); a long bar wraps */
+.three-viewport:has(> .browser-tree:not(.browser-right):not(.browser-free)) > .selection-bar { --beside: calc(var(--browser-width, 230px) + 20px);
+  left: var(--beside); right: min(var(--beside), max(140px, 100% - var(--beside) - 480px)); transform: none; width: fit-content; max-width: none; margin-inline: auto; }
+.three-viewport:has(> .browser-tree.browser-right:not(.browser-free)) > .selection-bar { --beside: calc(var(--browser-width, 230px) + 20px);
+  right: var(--beside); left: 12px; transform: none; width: fit-content; max-width: none; margin-inline: auto; }
+.three-viewport > .selection-bar { flex-wrap: wrap; }
+.three-viewport > .selection-bar > .sb-text { flex: 0 1 auto; max-width: 100%; }
+
+/* a tool panel docked beside the Browser (its default place): the bars start after it, or the pick modes were under the panel that asks for the pick */
+.pref-panel-left .three-viewport:has(> .browser-tree:not(.browser-right):not(.browser-free)):has(> .feature-slot:not([data-side="right"]) > *) > :is(.model-crumbs, .entity-modes, .selection-bar) { --beside: calc(var(--browser-width, 230px) + 332px); }
+.pref-panel-left .three-viewport:has(> .browser-tree:not(.browser-right):not(.browser-free)):has(> .feature-slot:not([data-side="right"]) > *) > :is(.model-crumbs, .entity-modes) { margin-inline: 0 auto; right: 8px; }
+
+/* the trail is there only in the 3D view on its own (not in Split, not in Zen): without it the bars move up into its row, level with the Browser (user, 2026-12-14) */
+.three-viewport:not(:has(> .model-crumbs)), .app-shell.zen .three-viewport { --no-trail: 36px; }
+
+/* GAP-047: each step of the trail gives way before the trail is cut off */
+.model-crumbs > .crumb { flex: 0 1 auto; }
+.model-crumbs > .crumb .crumb-label { min-width: 2ch; }
+/* in a very narrow view (both side panels open in a small window) what does not fit beside the Browser ends at the view's edge, not over the Chat */
+.three-viewport { overflow-x: clip; }
+.three-viewport:has(> .browser-tree:not(.browser-right):not(.browser-free)) > .model-crumbs { max-width: calc(100% - var(--beside) - 8px); }
+.three-viewport:has(> .browser-tree:not(.browser-right):not(.browser-free)) > .model-crumbs:not(:has(.crumb.open)) { overflow: clip; }
+
+/* GAP-042: the one thing to do in an empty assembly */
+.empty-assembly { position: absolute; inset: 0; z-index: 3; display: grid; place-items: end center; padding-bottom: 92px; pointer-events: none; }   /* above the view's bar: the origin stays in sight */
+.empty-assembly .button { pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; }
+.three-viewport:has(> .browser-tree:not(.browser-right):not(.browser-free)) > .empty-assembly { padding-left: calc(var(--browser-width, 230px) + 20px); }
+
+/* GAP-079: a click that named nothing is answered where the hint was */
+.step-hint.missed { color: var(--sk-warn, #b7791f); font-weight: 600; }
+
+/* GAP-044: Insert design is on: the + beside every part */
+.library-panel.inserting .library-leaf .insert-button { opacity: 1; color: var(--sc-accent); }
+
+/* GAP-084: the legend's icon at the end of the section's header, clear of its count */
+.browser-section.has-tip { position: relative; }
+.browser-section.has-tip > .browser-head { padding-right: 28px; }
+.browser-section.has-tip > .info-tip.info-tip.info-tip { position: absolute; top: 4px; right: 4px; }
+
+/* GAP-023, GAP-102: one set of each thing while a sketch is open. The sketch has its own view bar (zoom, fit, orbit), and the history cannot be rolled while it
+   is drawn, so the view's bar and the history strip wait until it closes. Finish and Cancel are at the end of the ribbon; the corner pair shows when the
+   ribbon is folded, on another tab, or not there (Zen, a window of its own). */
+.three-viewport:has(.sketch-editor) :is(.three-bottom-toolbar, .history-timeline) { display: none; }
+/* what picks in the 3D view and its grid note showed through under the sketch's own chip and hint line */
+.three-viewport:has(.sketch-editor) > :is(.entity-modes, .model-crumbs, .selection-bar), .three-viewport:has(.sketch-editor) .grid-scale-label { visibility: hidden; }
+.sketch-editor > .sk-viewbar { bottom: 48px; }   /* above a hint of two lines */
+.app-shell:not(.zen):has(.ribbon-end-button.main) .sk-corner { display: none; }
+/* always in sight at the ribbon's end, also when the ribbon is wider than the window and scrolls */
+.ribbon-panels > .ribbon-end { position: sticky; right: -10px; z-index: 2; background: var(--sc-panel); }
+
+/* HS-011: at 800 px the row of buttons at the top was 21 px wider than the window, so the last one, which hides the side panel and makes room, was off the edge */
+@media (max-width: 860px) {
+  .app-shell .topbar .icon-button.icon-button { width: 26px !important; min-width: 0; flex: 0 0 26px !important; }
+  .app-shell .topbar .topbar-sep { margin: 0 2px; }
+}

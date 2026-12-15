@@ -55,7 +55,7 @@ test('a project class takes the colour of what makes its body', () => {
 });
 
 test('every hole and fastener class folds into its group', () => {
-  const holes = classes.filter(cls => /Hole/.test(cls) && !/FastenerInHole/.test(cls));
+  const holes = classes.filter(cls => /Hole/.test(cls) && !/Fasteners?InHole/.test(cls));
   for (const cls of holes) assert.equal(categoryOf(cls)?.id, 'holes', cls);
   for (const cls of classes.filter(cls => /^Geometry\.Hardware\.(Iso(Screw|HexBolt|Nut|Washer)|Turned|StandardPart|Fastener)/.test(cls))) assert.equal(categoryOf(cls)?.id, 'fasteners', cls);
   const placed = groupModules([1, 2, 3, 4].map(i => ({ name: `place${String.fromCharCode(96 + i)}`, class: 'Geometry.Operations.PlaceByMatrix' })));

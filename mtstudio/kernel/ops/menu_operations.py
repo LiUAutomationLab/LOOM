@@ -3,7 +3,7 @@
 layOnFace: turn a solid so a picked flat face lies on the build plate (the XY plane, the solid above it), the way a slicer lays a part on a
 face for printing. It is the "Print Face" item of the face menu. The part keeps its X/Y position under the picked point.
 """
-from mtstudio.kernel.geometry_kernel import _face_normal, _nearest_shapes, _point, _transformed, _unique_faces, shape_of
+from mtstudio.kernel.geometry_kernel import _face_normal, _nearest_shapes, _transformed, _unique_faces, picked_point, shape_of
 
 
 def op_lay_on_face(raw):
@@ -11,9 +11,9 @@ def op_lay_on_face(raw):
     picks = raw.get('at') or []
     if not picks:
         raise ValueError('Lay on face needs a point on the flat face to lay down (at)')
-    point = _point(picks[0], 'at')
+    point = picked_point(picks[0])
     shape = shape_of(solid)
-    found = _nearest_shapes(shape, _unique_faces(shape), [point], 'face')
+    found = _nearest_shapes(shape, _unique_faces(shape), [point], 'face', [point.facing] if point.facing else None)
     face = found[0] if isinstance(found, list) else found
     if isinstance(face, (list, tuple)):
         face = face[0]

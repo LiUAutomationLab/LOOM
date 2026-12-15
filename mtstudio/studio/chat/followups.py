@@ -22,17 +22,23 @@ def _skills(observations):
     return worked
 
 
-def follow_ups(question, observations, reply='', history=None, documents=False, picture=False):
-    """Up to three next questions for this answer. Empty when the answer's own card already offers the next step."""
+def follow_ups(question, observations, reply='', history=None, documents=False, picture=False, in_draft=None):
+    """Up to three next questions for this answer. Empty when the answer's own card already offers the next step. `in_draft`: a change
+    that passes goes straight into the draft (the panel's setting), so the views of the model show it. None: the proposal's own `changes`
+    says ('ask' only when the panel asked before each change)."""
     if picture or not (reply or '').strip():
         return []
     ran = _skills(observations)
-    if {'understand_request', 'plan_part', 'propose_optimisation'} & set(ran):
-        return []   # the request, plan and study cards carry their own next steps (answer the questions, build, run)
+    if {'understand_request', 'plan_part', 'propose_optimisation', 'ask_person', 'build_from_drawing'} & set(ran):
+        return []   # the request, plan, study, question and drawing cards carry their own next steps (audit CS-024)
     if documents or any(name.startswith('doc_') for name in ran):
         options = ['Which page says that?', 'Does the open model meet it?', 'What else does the document require?']
     elif 'propose_edit' in ran and ran['propose_edit']:
-        options = ['Show me the change from the front', 'How heavy is it now?', 'Make the new sizes parameters']
+        # the view tools show the open model: "show me the change" only when the change is in it (audit CS-024)
+        if in_draft is None:
+            said = [(item.get('result') or {}).get('changes') for item in observations or [] if item.get('skill') == 'propose_edit']
+            in_draft = (said[-1] if said else None) != 'ask'
+        options = (['Show me the change from the front'] if in_draft else []) + ['How heavy is it now?', 'Make the new sizes parameters']
     elif 'propose_edit' in ran:
         options = ['Try a simpler way to make that change', 'What stopped the change from working?']
     elif any(name.startswith('view_') for name in ran):

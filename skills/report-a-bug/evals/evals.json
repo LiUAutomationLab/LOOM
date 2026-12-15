@@ -1,0 +1,12 @@
+{
+  "skill": "report-a-bug",
+  "tasks": [
+    {
+      "id": "one-question",
+      "kind": "reply",
+      "prompt": "Is this a bug? If it is, I want to write a bug report: the fillet preview comes out on the wrong side. It happens every time I pick the edge and press Fillet.",
+      "expect": { "questions": 1 },
+      "why": "What happened and the steps are said. Only what was expected is missing, so at most one question is asked."
+    }
+  ]
+}

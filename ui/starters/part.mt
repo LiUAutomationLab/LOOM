@@ -1,23 +1,23 @@
 MT NewModel {
-  // This file's kind (role) and whether it is reusable (Template).
+  // What this file is: a part others can use with their own sizes.
   descriptor { role Part; usage Template; }
 
-  // One plain sentence for the library. Rewrite it for your part.
-  naturalLanguage { summary "A new part: one point at the origin. Sketch on a plane, then extrude, cut, fillet."; }
+  // What the part is and what it is for, as the library shows it.
+  about { summary "A new part: one point at the origin. Sketch on a plane, then extrude, cut, fillet."; }
 
-  // What comes out; "source" names the step that makes it.
-  methodSignature {
-    output Point origin source algorithm.origin.point;
+  // What this part gives to others; "source" is the step that makes it.
+  outputs {
+    output Point origin source steps.origin.point;
   }
 
-  // Changeable inputs, e.g.  parameter Length width default 60 mm;
-  configuration { }
+  // Sizes you can change, such as: parameter Length width default 60 mm;
+  parameters { }
 
-  // Steps, top to bottom. Next: a sketch, then Extrude, Cut or Fillet.
-  algorithm {
+  // How it is built, from top to bottom: sketch, extrude, cut, fillet.
+  steps {
     module Geometry.Points.PointXYZ origin;
-    origin.x = 0 m;
-    origin.y = 0 m;
-    origin.z = 0 m;
+      origin.x = 0 m;
+      origin.y = 0 m;
+      origin.z = 0 m;
   }
 }

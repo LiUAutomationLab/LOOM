@@ -22,6 +22,7 @@ export function setFaceMakerSource(path, source) {
 // over their text. The server refused those (400 "No body ... in this build"); not asked, not kept, so it is asked again once the text is in.
 const OUTPUTS = 'geometry_mt_outputs.';
 export function builtHere(meshId, source) {
+  if (String(meshId).startsWith('context:')) return false;      // a neighbour, seen while the part is edited in its place: not a body of this file
   if (!String(meshId).startsWith(OUTPUTS) || !/^\s*output\s/m.test(source)) return true;   // other ids (instances, bundles): the server decides
   const name = String(meshId).slice(OUTPUTS.length).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`^\\s*output\\s+[\\w.]+\\s+${name}\\s+source\\b`, 'm').test(source);

@@ -1,18 +1,18 @@
 MT DrilledPlate {
   descriptor { usage Template; }
-  naturalLanguage { summary "A plate with a bolt circle of clearance holes, each spot drilled, and a reamed H7 pin hole in the middle that stops short of the back."; }
-  methodSignature {
-    value Integer boltCount source configuration.boltCount;
-    value Length boltRadius source configuration.boltRadius;
-    value Length thickness source configuration.thickness;
-    output Solid plate source algorithm.pin.solid;
+  about { summary "A plate with a bolt circle of clearance holes, each spot drilled, and a reamed H7 pin hole in the middle that stops short of the back."; }
+  outputs {
+    value Integer boltCount source parameters.boltCount;
+    value Length boltRadius source parameters.boltRadius;
+    value Length thickness source parameters.thickness;
+    output Solid plate source steps.pin.solid;
   }
-  configuration {
+  parameters {
     parameter Integer boltCount domain [3,12] default 6;
     parameter Length boltRadius domain [10 mm,38 mm] default 25 mm;
     parameter Length thickness domain [6 mm,30 mm] default 12 mm;
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ origin;
     origin.x = 0 m;
     origin.y = 0 m;

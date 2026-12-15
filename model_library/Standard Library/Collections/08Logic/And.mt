@@ -2,19 +2,18 @@ MT And {
   descriptor {
     version "0.12"; usage Template;
   }
-  methodSignature {
-    values configuration;
-    output Boolean result source algorithm.result;
+  outputs {
+    output Boolean result source steps.result;
   }
-  configuration {
+  parameters {
     parameter Boolean left required;
     parameter Boolean right required;
   }
-  algorithm {
+  steps {
     let Boolean result = inputs.left and inputs.right;
   }
 
-  naturalLanguage {
+  about {
     summary "Return true when both Boolean inputs are true."; useWhen "Use it to check if two conditions are both true, unlike Or which passes if either is true.";
   }
 }

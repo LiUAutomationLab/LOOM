@@ -1,0 +1,13 @@
+knowledge Geometry.Operations.AnglePin {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "A slanted pin that moves a side core as the mould opens";
+  input slider "the side core, as Side core made it";
+  input half "the mould half that holds the pin and moves away";
+  input other "the mould half the side core stays with";
+  input plane "the parting plane";
+  input angle "how much the pin leans; more angle, more travel";
+  input diameter "the pin's diameter";
+  input travel "how far the side core moves; 0 is the least it needs and 2 mm more";
+  input clearance "room round the pin in the side core";
+  aliases { "angle pin"; "angled pin"; "cam pin"; "horn pin"; "slide"; }
+}

@@ -1,6 +1,6 @@
 MT Decision extends Documents.Acts.Act {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L3"; family "13"; keyword "decision"; }
-  naturalLanguage {
+  about {
     summary "A choice made, with its state: proposed, accepted or rejected.";
     concepts {
       Documents.Act;

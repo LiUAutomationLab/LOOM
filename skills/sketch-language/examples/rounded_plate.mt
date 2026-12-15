@@ -5,12 +5,12 @@
 // Volume = (60*40 + pi*20^2/2 - pi*6^2) * 10 = (2400 + 628.32 - 113.10) * 10 = 29152.2 mm3.
 MT RoundedPlate {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (sketch-language): a plate with a rounded end and a hole, from lines, one arc and a circle."; }
-  methodSignature {
-    output Solid solid source algorithm.plate.solid;
+  about { summary "Skill example (sketch-language): a plate with a rounded end and a hole, from lines, one arc and a circle."; }
+  outputs {
+    output Solid solid source steps.plate.solid;
   }
-  configuration { }
-  algorithm {
+  parameters { }
+  steps {
     module Geometry.Planes.StandardPlane top;
     top.orientation = "XY";
     module Geometry.Sketches.Sketch outline;

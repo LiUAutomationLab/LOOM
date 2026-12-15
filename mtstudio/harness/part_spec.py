@@ -32,6 +32,7 @@ short way round, which a half circle does not have).
 from __future__ import annotations
 from mtstudio.kernel.kernel_options import moved_shape
 
+import hashlib
 import json
 import math
 import os
@@ -72,6 +73,14 @@ def now() -> str:
 
 # ---- reading and cleaning ------------------------------------------------------------------------------------------------------
 
+def _sent(value) -> str:
+    """The value as the model sent it, short, for an error: without it the model repeated the same mistake every round (2026-12-11)."""
+    if value is None:
+        return 'it is missing'
+    text = json.dumps(value, ensure_ascii=False, default=str)
+    return 'you sent ' + (text if len(text) <= 120 else text[:117] + '...')
+
+
 def _number(value, where: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         try:
@@ -85,7 +94,7 @@ def _number(value, where: str) -> float:
 
 def _pair(value, where: str) -> list[float]:
     if not isinstance(value, (list, tuple)) or len(value) != 2:
-        raise SpecError(f'{where} is a pair [a, b].')
+        raise SpecError(f'{where} is two numbers [a, b]; {_sent(value)}.')
     return [_number(value[0], where + ' a'), _number(value[1], where + ' b')]
 
 
@@ -169,7 +178,7 @@ def _profile(row, where: str) -> dict:
 
 def _triple(value, where: str) -> list[float]:
     if not isinstance(value, (list, tuple)) or len(value) != 3:
-        raise SpecError(f'{where} is a point or direction [x, y, z].')
+        raise SpecError(f'{where} is a point or direction, three numbers [x, y, z]; {_sent(value)}.')
     return [_number(value[i], f'{where} {"xyz"[i]}') for i in range(3)]
 
 
@@ -331,7 +340,17 @@ def _dimension(row, number: int) -> dict:
     if confidence not in CONFIDENCE:
         raise SpecError(f'Dimension {number}: confidence is sure or unsure.')
     return {'id': str(row.get('id') or f'D{number}')[:24], 'name': str(row.get('name') or '')[:120], 'value': _number(row.get('value'), f'Dimension {number} value'),
-            'unit': str(row.get('unit') or 'mm')[:8], 'view': str(row.get('view') or '')[:40], 'confidence': confidence, 'note': str(row.get('note') or '')[:200]}
+            'unit': str(row.get('unit') or 'mm')[:8], 'view': str(row.get('view') or '')[:40], 'confidence': confidence, 'note': str(row.get('note') or '')[:200],
+            **({'along': along} if (along := str(row.get('along') or '').strip().lower()) in ('x', 'y', 'z') else {})}   # the axis it measures along
+
+
+PART_VIEW = re.compile(r'detail|scale|enlarg|section|close', re.I)
+
+
+def whole_view(view: dict) -> bool:
+    """Whether a view shows the whole part at full size, so its width and height are the part's. A detail, a scaled or enlarged view
+    or a section shows part of it: Detail A (4:1) of Problem 1.13 was ticked as "40 vs 120.46" on the card (2026-12-11)."""
+    return not PART_VIEW.search(str(view.get('name') or ''))
 
 
 def _view(row, number: int) -> dict:
@@ -344,6 +363,11 @@ def _view(row, number: int) -> dict:
     if width <= 0 or height <= 0:
         raise SpecError(f'View {number}: its width and height are above zero.')
     return {'name': str(row.get('name') or axes)[:40], 'axes': axes, 'width': width, 'height': height}
+
+
+# A drawing that is not to scale, in the sheet's or the person's words. "Do not scale drawing" is another thing: never measure the paper.
+NOT_TO_SCALE = re.compile(r"\bn\.?\s?t\.?\s?s\b|\bnot\s+(?:drawn\s+|made\s+)?(?:to|in)\s+scale\b|\b(?:isn['’]?t|wasn['’]?t)\s+(?:drawn\s+)?(?:to|in)\s+scale\b"
+                          r"|\bout\s+of\s+scale\b|\bscale\s*:?\s*none\b", re.I)
 
 
 def clean(spec) -> dict:
@@ -392,7 +416,8 @@ def clean(spec) -> dict:
         chains.append({'parts': [str(part) for part in row['parts']], 'total': str(row['total'])})
     return {'schema': SCHEMA, 'title': str(spec.get('title') or '')[:120], 'units': 'mm', 'origin': str(spec.get('origin') or '')[:300],
             'sources': [str(row)[:300] for row in (spec.get('sources') or [])][:8], 'overall': overall, 'views': [_view(row, number) for number, row in enumerate(views, 1)],
-            'stated': stated, 'features': cleaned,
+            'stated': stated, **({'not_to_scale': str(spec['not_to_scale'])[:120]} if NOT_TO_SCALE.search(str(spec.get('not_to_scale') or '')) else {}),
+            'features': cleaned,
             'dimensions': [_dimension(row, number) for number, row in enumerate(dimensions, 1)], 'chains': chains,
             'notes': [str(row)[:300] for row in (spec.get('notes') or [])][:20], 'questions': [str(row)[:300] for row in (spec.get('questions') or [])][:20],
             'assumptions': [str(row)[:300] for row in (spec.get('assumptions') or [])][:20], 'updated': now(),
@@ -570,7 +595,7 @@ def _hole_tool(feature: dict, shape):
 def _edges(feature: dict, shape) -> list:
     """The edge nearest each of the feature's points; refused when a point is not on an edge of the part."""
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from mtstudio.kernel.true_distance import distance as true_distance
     from OCP.TopAbs import TopAbs_EDGE
     from OCP.TopoDS import TopoDS
     from OCP.TopExp import TopExp_Explorer
@@ -582,7 +607,7 @@ def _edges(feature: dict, shape) -> list:
     chosen = []
     for point in feature['edges']:
         vertex = BRepBuilderAPI_MakeVertex(gp_Pnt(*point)).Vertex()
-        distance, nearest = min(((BRepExtrema_DistShapeShape(vertex, edge).Value(), index) for index, edge in enumerate(edges)), default=(math.inf, -1))
+        distance, nearest = min(((true_distance(vertex, edge).Value(), index) for index, edge in enumerate(edges)), default=(math.inf, -1))
         if distance > 0.5:
             raise SpecError(f'Feature {feature["id"]}: no edge of the part passes within 0.5 mm of {point} (the nearest is {distance:.3g} mm away). '
                             'Give a point on each edge, such as its midpoint.')
@@ -658,7 +683,7 @@ def face_plane(shape, point, where: str) -> dict:
     origin is the point, moved onto the face."""
     from OCP.BRepAdaptor import BRepAdaptor_Surface
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from mtstudio.kernel.true_distance import distance as true_distance
     from OCP.GeomAbs import GeomAbs_Plane
     from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED
     from OCP.TopExp import TopExp_Explorer
@@ -668,7 +693,7 @@ def face_plane(shape, point, where: str) -> dict:
     explorer, best = TopExp_Explorer(shape, TopAbs_FACE), None
     while explorer.More():
         face = TopoDS.Face(explorer.Current())
-        distance = BRepExtrema_DistShapeShape(vertex, face).Value()
+        distance = true_distance(vertex, face).Value()
         if best is None or distance < best[0]:
             best = (distance, face)
         explorer.Next()
@@ -693,8 +718,8 @@ def face_plane(shape, point, where: str) -> dict:
 def _nearest_face_text(shape, solid) -> str:
     """Where a feature that floats or misses is, against the part: the gap and the nearest point of the part."""
     try:
-        from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-        measure = BRepExtrema_DistShapeShape(solid, shape)
+        from mtstudio.kernel.true_distance import distance as true_distance
+        measure = true_distance(solid, shape)
         if not measure.IsDone():
             return ''
         on_part = measure.PointOnShape2(1)
@@ -703,9 +728,9 @@ def _nearest_face_text(shape, solid) -> str:
         return ''
 
 
-def build(spec: dict) -> dict:
+def build(spec: dict, *, keep: bool = False) -> dict:
     """The spec's features as one shape, step by step: the volume after each feature, the final size, volume and body count.
-    Raises SpecError on a profile the kernel cannot make."""
+    Raises SpecError on a profile the kernel cannot make. With `keep`, the shape itself too ('shape', millimetres; never stored)."""
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Fuse, BRepAlgoAPI_Cut
     from mtstudio.kernel.kernel_options import tuned_boolean
     from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
@@ -761,7 +786,120 @@ def build(spec: dict) -> dict:
                       **({'where': near} if near else {})})
         span = after
     return {'volume_mm3': round(span['volume_mm3'], 3), 'size': [round(v, 4) for v in span['size']], 'min': [round(v, 4) for v in span['min']],
-            'max': [round(v, 4) for v in span['max']], 'bodies': span['bodies'], 'steps': steps, 'resolved': resolved}
+            'max': [round(v, 4) for v in span['max']], 'bodies': span['bodies'], 'steps': steps, 'resolved': resolved, **({'shape': shape} if keep else {})}
+
+
+# ---- every size read off the drawing is on the part ------------------------------------------------------------------------------
+# The features can agree with each other and with the overall box and still be the wrong part: in the human test of 2026-12-11 the
+# reader took a hole's height (16) for the base height (30) and every check passed. The sizes it listed in "dimensions" were read off
+# the drawing on their own, so each one must show on the solid: as the gap between two parallel faces (or a face and a hole's centre
+# line, or two centre lines), or as a hole's or round's diameter or radius. One that shows nowhere was misread, or its feature was.
+
+DIMENSION_MATCH = 0.05   # mm
+# construction and reference sizes are no gap between faces either: the circle a pattern's tips or valleys lie on (Problem 1.13's
+# Ø125 and Ø40, 2026-12-11) was reported missing from the part and sent the reader back to the drawing twice for nothing
+NOT_A_LENGTH = re.compile(r'angle|chamfer|thread|pitch|taper|draft|°|deg|construction|reference|\bref\b|imaginary|virtual|'
+                          r'circle through|lies? on|bolt circle|\bpcd\b', re.I)
+
+
+def part_sizes(shape) -> tuple[dict, set]:
+    """({face direction: the offsets of the flat faces and centre lines across it}, {the diameters and radii of round faces},
+    {edge lengths and distances between parallel centre lines} (slanted_sizes)), mm."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_Cylinder, GeomAbs_Plane
+    from OCP.TopAbs import TopAbs_FACE
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopoDS import TopoDS
+
+    def key(vector):   # one direction for a face and the face opposite it
+        values = [round(c, 4) + 0.0 for c in vector]
+        first = next((c for c in values if abs(c) > 1e-6), 1.0)
+        return tuple(-c if first < 0 else c for c in values)
+    levels, rounds, axes = {}, set(), []
+    explorer = TopExp_Explorer(shape, TopAbs_FACE)
+    while explorer.More():
+        surface = BRepAdaptor_Surface(TopoDS.Face(explorer.Current()))
+        if surface.GetType() == GeomAbs_Plane:
+            axis = surface.Plane().Axis()
+            way = key([axis.Direction().X(), axis.Direction().Y(), axis.Direction().Z()])
+            spot = axis.Location()
+            levels.setdefault(way, set()).add(round(way[0] * spot.X() + way[1] * spot.Y() + way[2] * spot.Z(), 4))
+        elif surface.GetType() == GeomAbs_Cylinder:
+            cylinder = surface.Cylinder()
+            rounds.update({round(2 * cylinder.Radius(), 4), round(cylinder.Radius(), 4)})
+            axis = cylinder.Axis()
+            axes.append(([axis.Direction().X(), axis.Direction().Y(), axis.Direction().Z()], axis.Location()))
+        explorer.Next()
+    for way in list(levels):   # a hole's centre line is a level across every face direction it lies square to
+        for direction, spot in axes:
+            if abs(sum(a * b for a, b in zip(way, direction))) < 1e-6:
+                levels[way].add(round(way[0] * spot.X() + way[1] * spot.Y() + way[2] * spot.Z(), 4))
+    return levels, rounds, slanted_sizes(shape, axes)
+
+
+def slanted_sizes(shape, axes) -> set:
+    """Sizes that are not a gap along a face's normal: the length of each straight edge (a sloped face's 36 mm side) and the distance
+    between two parallel centre lines (two bosses 15 mm apart along a slope), mm."""
+    import math
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from OCP.GCPnts import GCPnts_AbscissaPoint
+    from OCP.GeomAbs import GeomAbs_Line
+    from OCP.TopAbs import TopAbs_EDGE
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopoDS import TopoDS
+    found = set()
+    explorer = TopExp_Explorer(shape, TopAbs_EDGE)
+    while explorer.More():
+        curve = BRepAdaptor_Curve(TopoDS.Edge(explorer.Current()))
+        if curve.GetType() == GeomAbs_Line:
+            found.add(round(GCPnts_AbscissaPoint.Length_s(curve), 4))
+        explorer.Next()
+    for i, (one, at_one) in enumerate(axes):
+        for other, at_other in axes[i + 1:]:
+            if abs(abs(sum(a * b for a, b in zip(one, other))) - 1) > 1e-6:
+                continue
+            gap = [at_other.X() - at_one.X(), at_other.Y() - at_one.Y(), at_other.Z() - at_one.Z()]
+            along = sum(a * b for a, b in zip(gap, one))
+            found.add(round(math.sqrt(max(0.0, sum(c * c for c in gap) - along * along)), 4))
+    return found
+
+
+def unshown_dimensions(spec: dict, shape) -> list[str]:
+    """An issue for each length in the spec's "dimensions" that the solid does not show anywhere (see above). Angles, chamfers and
+    threads are not lengths between faces and are left out."""
+    rows = [row for row in spec.get('dimensions') or [] if isinstance(row.get('value'), (int, float)) and row['value'] > 0
+            and not NOT_A_LENGTH.search(f"{row.get('name', '')} {row.get('unit', '')} {row.get('note', '')}")]
+    if not rows:
+        return []
+    levels, rounds, slanted = part_sizes(shape)
+
+    def gaps_across(ways):
+        found = set()
+        for way in ways:
+            ordered = sorted({*levels[way], 0.0})   # the origin counts as a level: "hole x offset 130 mm" is measured from it (test_spec_guard)
+            found.update(round(high - low, 4) for i, low in enumerate(ordered) for high in ordered[i + 1:])
+        return found
+    # where a round end bounds the part, its tip is no flat face: the overall box gives "overall length 99.06" (to the arc's tip, test_spec_guard 1.5)
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRepBndLib import BRepBndLib
+    box = Bnd_Box()
+    BRepBndLib.Add_s(shape, box, False)
+    low, high = box.CornerMin(), box.CornerMax()
+    for way, (a, b) in zip(((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), ((low.X(), high.X()), (low.Y(), high.Y()), (low.Z(), high.Z()))):
+        levels.setdefault(way, set()).update({round(a, 4), round(b, 4)})
+    every = set(rounds) | gaps_across(list(levels)) | slanted
+    square = {axis: gaps_across([way for way in levels if abs(abs(way['xyz'.index(axis)]) - 1) < 1e-6]) for axis in 'xyz'}
+    issues = []
+    for row in rows:   # a size said to run along x, y or z must be a gap along that axis: a step height is not a width, nor a hole's size
+        gaps = square[row['along']] if row.get('along') else every
+        if not any(abs(gap - row['value']) <= DIMENSION_MATCH for gap in gaps):
+            where = f", {row['view']} view" if row.get('view') else ''
+            along = f' along {row["along"]}' if row.get('along') else ''
+            issues.append(f'Dimension {row["id"]} ({row.get("name") or "unnamed"}, {row["value"]:g} mm{along}{where}) is not on the part: no two faces or '
+                          f'hole centres are {row["value"]:g} mm apart{along}, and no hole or round is that size. Look at that view again: which two '
+                          'edges does it measure between, and do the sizes next to it add up? Then fix the feature it belongs to, or the '
+                          'dimension if it was misread.')
+    return issues
 
 
 # ---- the check -----------------------------------------------------------------------------------------------------------------
@@ -775,6 +913,7 @@ def build_steps(spec: dict, root, name: str = 'SpecBuild') -> tuple[dict, list]:
     at once. A hidden folder was used before; once the library learned to skip dot folders (the .mt-held caches) nothing built there."""
     import uuid
     from mtstudio.harness import spec_mt
+    from mtstudio.studio.studio_library import clear_scratch
     from mtstudio.studio.studio_library_workspace import evaluate_library_workspace
     root = Path(root).resolve()
     folder = root.joinpath(*SCRATCH_FOLDER)
@@ -787,10 +926,7 @@ def build_steps(spec: dict, root, name: str = 'SpecBuild') -> tuple[dict, list]:
         result = evaluate_library_workspace(root, {'source_path': target.relative_to(root).as_posix(), 'source': source})
     finally:
         target.unlink(missing_ok=True)
-        try:
-            folder.rmdir()   # only when no other build is using it
-        except OSError:
-            pass
+        clear_scratch(folder)   # only when no other build is using it
     return result, names
 
 
@@ -823,7 +959,7 @@ def _failed_step(spec: dict, root, names: list, warnings) -> tuple:
     found = re.search(r'error in ([A-Za-z_]+?)(\d+) \(', ' '.join(str(row) for row in warnings or []))
     if found:
         source, _ = spec_mt.source(spec, 'Steps', root=root, steps=True)
-        ends = [int(number) for number in re.findall(r'output Solid step\d+ source algorithm\.[A-Za-z_]+?(\d+)\b', source)]
+        ends = [int(number) for number in re.findall(r'output Solid step\d+ source (?:steps|algorithm)\.[A-Za-z_]+?(\d+)\b', source)]
         for index, end in enumerate(ends):
             if end >= int(found.group(2)) and index < len(names):
                 return names[index]
@@ -877,13 +1013,14 @@ def _as_mt_too(spec: dict, root, geometry: dict) -> tuple[dict | None, list[str]
     return {**geometry, **{key: studio[key] for key in ('volume_mm3', 'size', 'min', 'max', 'bodies', 'steps')}, 'built_by': 'studio'}, out
 
 
-def check(spec, root=None) -> dict:
+def check(spec, root=None, pages: list | None = None) -> dict:
     """Everything the harness can say about a spec without a model: issues to fix, questions for a person, and the spec's own
-    geometry. `ok` is true when there are no issues (questions may remain)."""
+    geometry. `ok` is true when there are no issues (questions may remain). With the drawing's `pages` (base64 pictures) the part is also
+    laid over them (drawing_overlay): `fit` is what that found, and a part that does not fit the drawing's lines is an issue."""
     try:
         spec = clean(spec)
     except SpecError as error:
-        return {'ok': False, 'issues': [str(error)], 'questions': [], 'geometry': None, 'spec': None}
+        return {'ok': False, 'issues': [str(error)], 'questions': [], 'geometry': None, 'spec': None, 'fit': None}
     issues, questions = [], list(spec['questions'])
     for feature in spec['features']:
         profile = feature.get('profile') or {}
@@ -917,10 +1054,14 @@ def check(spec, root=None) -> dict:
     for row in spec['dimensions']:
         if row['confidence'] == 'unsure':
             questions.append(f'Is {row["name"] or row["id"]} {row["value"]:g} {row["unit"]}' + (f' ({row["view"]})' if row['view'] else '') + '?' + (f' {row["note"]}' if row['note'] else ''))
-    geometry = None
+    geometry, shape, fit = None, None, None
     if not shape_issues:
         try:
-            geometry = build_studio(spec, root) if any(row['kind'] == 'op' for row in spec['features']) else build(spec)
+            geometry = build_studio(spec, root) if any(row['kind'] == 'op' for row in spec['features']) else build(spec, keep=True)
+            shape = geometry.pop('shape', None)   # measured here, never stored
+            if shape is not None:
+                issues.extend(unshown_dimensions(spec, shape))
+                fit = _laid_over(shape, spec, pages)
         except SpecError as error:
             issues.append(str(error))
         except Exception as error:   # the kernel refused a profile: say which way it failed, the model can rewrite it
@@ -929,6 +1070,8 @@ def check(spec, root=None) -> dict:
             studio, problems = _as_mt_too(spec, root, geometry)
             issues.extend(problems)
             geometry = studio or geometry
+    if fit and fit['issue']:
+        issues.append(fit['issue'])
     if geometry:
         previous_bodies = [1] + [row['bodies'] for row in geometry['steps'][:-1]]
         for step, bodies_before in zip(geometry['steps'], previous_bodies):
@@ -954,7 +1097,7 @@ def check(spec, root=None) -> dict:
                 if abs(measured - stated) > SIZE_TOLERANCE:
                     issues.append(f'The features are {measured:g} mm along {axis}, but the overall size says {stated:g} mm. A feature is the wrong size or in the wrong place, or the overall size is misread.')
         for view in spec['views']:
-            if re.search(r'detail|scale|enlarg|section', view['name'], re.I):   # a close-up or a section shows part of the part, often scaled
+            if not whole_view(view):   # a close-up or a section shows part of the part, often scaled
                 continue
             (ia, ib), _ = PLANES[view['axes']]
             for label, stated_size, measured in (('width', view['width'], geometry['size'][ia]), ('height', view['height'], geometry['size'][ib])):
@@ -968,7 +1111,29 @@ def check(spec, root=None) -> dict:
                               f'({100 * (geometry["volume_mm3"] - stated_volume) / stated_volume:+.1f} %). Some size or feature is misread.')
         if not spec['overall'] and not spec['views']:
             questions.append('The spec gives no overall size, so nothing checks that the features add up to the part on the drawing. What are the overall length, width and height?')
-    return {'ok': not issues, 'issues': issues, 'questions': questions, 'geometry': geometry, 'spec': spec}
+    return {'ok': not issues, 'issues': issues, 'questions': questions, 'geometry': geometry, 'spec': spec, 'fit': fit}
+
+
+_LAID: dict = {}   # the last comparisons: a reading is checked by the reader and again when it is saved, and each takes seconds
+
+
+def _laid_over(shape, spec: dict, pages: list | None) -> dict | None:
+    """The part laid over the drawing (drawing_overlay.compare); None when there is no drawing, it is not to scale (its written sizes are
+    then all there is to go by), or nothing can be said."""
+    if not pages or spec.get('not_to_scale'):
+        return None
+    from mtstudio.harness import drawing_overlay
+    views = [view for view in spec['views'] if whole_view(view)]
+    key = hashlib.sha1(json.dumps([spec['features'], views, pages], sort_keys=True).encode()).hexdigest()
+    if key not in _LAID:
+        try:
+            found = drawing_overlay.compare(shape, views, pages)
+        except Exception:   # noqa: BLE001  (a page or a part it cannot lay out is no finding)
+            found = None
+        while len(_LAID) >= 32:
+            _LAID.pop(next(iter(_LAID)), None)
+        _LAID[key] = found
+    return _LAID[key]
 
 
 # ---- what the finished model must match ----------------------------------------------------------------------------------------
@@ -1046,13 +1211,24 @@ def read(root, project) -> dict | None:
     return json.loads(target.read_text(encoding='utf-8'))
 
 
+def source_pages(root, project, spec: dict) -> list:
+    """The drawing's pages the spec was read from (base64); empty when there are none or they are gone."""
+    from mtstudio.harness import runs
+    try:
+        return runs.attachment_images(root, {'project': project, 'attachments': list(spec.get('sources') or [])})
+    except Exception:   # noqa: BLE001
+        return []
+
+
 def write(root, project, spec) -> dict:
     """Check the spec and save it with what the check found; a spec that cannot be read is refused, one with issues is kept so a
     person can fix it."""
-    result = check(spec)
+    result = check(spec, pages=source_pages(root, project, spec))
     if result['spec'] is None:
         raise SpecError(result['issues'][0])
     stored = {**result['spec'], 'check': {key: result[key] for key in ('ok', 'issues', 'questions', 'geometry')}}
+    if result['fit']:   # how well it lies on the drawing, for the cards and the finished part's check
+        stored['check']['drawing_fit'] = {key: result['fit'][key] for key in ('fits', 'score', 'views')}
     target = path_for(root, project)
     target.parent.mkdir(parents=True, exist_ok=True)
     handle, temporary = tempfile.mkstemp(dir=target.parent, suffix='.tmp')
@@ -1060,6 +1236,90 @@ def write(root, project, spec) -> dict:
         json.dump(stored, out, indent=2)
     os.replace(temporary, target)
     return stored
+
+
+# ---- versions: the spec is a reading of the drawing, and a later look may correct it -------------------------------------------------
+# (the user, 2026-12-11: "the part spec is not a one-time ground truth"). Every change a re-read makes is kept as a numbered version
+# with a note of what changed and why, beside the live spec.json, so a person can see how the reading moved and go back.
+
+VERSIONS_FOLDER = ('harness', 'spec_versions')
+
+
+def _versions_folder(root, project) -> Path:
+    return briefs.project_folder(Path(root), project).joinpath(*VERSIONS_FOLDER)
+
+
+def versions(root, project) -> list[dict]:
+    """The spec's change log, oldest first: [{version, at, by, note, changes}]."""
+    target = _versions_folder(root, project) / 'log.json'
+    return json.loads(target.read_text(encoding='utf-8')) if target.is_file() else []
+
+
+def _number_text(value) -> str:
+    return f'{value:g}' if isinstance(value, (int, float)) and not isinstance(value, bool) else json.dumps(value)
+
+
+def changes(old: dict | None, new: dict | None) -> list[str]:
+    """What differs between two readings of a drawing, in words: dimensions by id, features by id, the overall size, and the questions and
+    assumptions dropped or added. The check's own results are not compared."""
+    old, new, out = old or {}, new or {}, []
+    for key in ('x', 'y', 'z'):
+        was, now_ = (old.get('overall') or {}).get(key), (new.get('overall') or {}).get(key)
+        if was != now_:
+            out.append(f'overall {key}: {_number_text(was)} -> {_number_text(now_)}')
+
+    def by_id(rows):
+        return {str(row.get('id')): row for row in rows or [] if isinstance(row, dict)}
+    was_dims, now_dims = by_id(old.get('dimensions')), by_id(new.get('dimensions'))
+    for key in now_dims:
+        before, after = was_dims.get(key), now_dims[key]
+        label = f'{key} ({after.get("name") or "unnamed"})'
+        if before is None:
+            out.append(f'dimension {label} added: {_number_text(after.get("value"))}')
+            continue
+        for field in ('value', 'along', 'view', 'confidence'):
+            if before.get(field) != after.get(field):
+                out.append(f'dimension {label} {field}: {_number_text(before.get(field))} -> {_number_text(after.get(field))}')
+    out += [f'dimension {key} ({row.get("name") or "unnamed"}) removed' for key, row in was_dims.items() if key not in now_dims]
+    was_features, now_features = by_id(old.get('features')), by_id(new.get('features'))
+    for key, after in now_features.items():
+        before = was_features.get(key)
+        if before is None:
+            out.append(f'feature {key} added ({after.get("kind")})')
+            continue
+        moved = [field for field in sorted(set(before) | set(after)) if json.dumps(before.get(field), sort_keys=True) != json.dumps(after.get(field), sort_keys=True)]
+        for field in moved[:4]:
+            out.append(f'feature {key} {field}: {json.dumps(before.get(field))[:120]} -> {json.dumps(after.get(field))[:120]}')
+    out += [f'feature {key} removed' for key in was_features if key not in now_features]
+    for field in ('questions', 'assumptions'):
+        was_rows, now_rows = [str(row) for row in old.get(field) or []], [str(row) for row in new.get(field) or []]
+        out += [f'{field[:-1]} settled: {row[:160]}' for row in was_rows if row not in now_rows]
+        out += [f'{field[:-1]} added: {row[:160]}' for row in now_rows if row not in was_rows]
+    return out
+
+
+def save_version(root, project, spec: dict, *, note: str, by: str = '') -> dict:
+    """Save a corrected spec as the next version: the spec as it was is kept first (as version 1 when no version was kept yet), the new
+    one is checked and written as the live spec, and the log says what changed and why. -> {stored, version, changes}."""
+    folder = _versions_folder(root, project)
+    folder.mkdir(parents=True, exist_ok=True)
+    log = versions(root, project)
+    previous = read(root, project)
+    if not log and previous is not None:   # the reading every later version is compared with
+        (folder / 'v1.json').write_text(json.dumps(previous, indent=2), encoding='utf-8')
+        log.append({'version': 1, 'at': now(), 'by': 'the drawing reader', 'note': 'as first read', 'changes': []})
+    found = changes(previous, spec)
+    stored = write(root, project, spec)
+    if previous and previous.get('accepted'):   # a person accepted the old reading: the new one is theirs to accept again (the brief keeps
+        stored.pop('accepted', None)            # the old spec's agreed sizes until they do; an agent cannot change an agreed requirement)
+        target = path_for(root, project)
+        target.write_text(json.dumps(stored, indent=2), encoding='utf-8')
+        found.append('the spec was accepted before this change: a person must accept it again')
+    number = (log[-1]['version'] + 1) if log else 1
+    (folder / f'v{number}.json').write_text(json.dumps(stored, indent=2), encoding='utf-8')
+    log.append({'version': number, 'at': now(), 'by': str(by or '')[:120], 'note': str(note or '')[:600], 'changes': found[:40]})
+    (folder / 'log.json').write_text(json.dumps(log, indent=2), encoding='utf-8')
+    return {'stored': stored, 'version': number, 'changes': found}
 
 
 # ---- the agent's tool ----------------------------------------------------------------------------------------------------------
@@ -1073,6 +1333,7 @@ def _tool_read(context):
     found = stored.get('check') or {}
     return result({'spec': {key: stored.get(key) for key in ('title', 'origin', 'overall', 'features', 'dimensions', 'notes', 'assumptions')},
                    'geometry': found.get('geometry'), 'issues': found.get('issues', []), 'questions': found.get('questions', []),
+                   'version': (versions(context.root, project) or [{'version': 1}])[-1]['version'],
                    'text': as_text(stored, found.get('geometry'))}, [source('model', '/'.join(SPEC_PATH))])
 
 

@@ -2,12 +2,11 @@
 // Volume = 70*40*20 - pi*11^2*20 (bore) - 20*20*2 (relief) - 2*(pi*3.3^2*33.5 + pi*5.5^2*6.5) (M6 counterbores, 6.6 clearance, 11 x 6.5 counterbore) = 44069.7 mm3.
 MT BearingBlock {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (machined-part): a bearing block machined from bar. The side profile with the bearing bore is sketched once and extruded both ways from the mid plane; a relief pocket is cut from the underside; two counterbored M6 holes are one hole series at sketched centres; the bore edges are chamfered last."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.block.solid;
+  about { summary "Skill example (machined-part): a bearing block machined from bar. The side profile with the bearing bore is sketched once and extruded both ways from the mid plane; a relief pocket is cut from the underside; two counterbored M6 holes are one hole series at sketched centres; the bore edges are chamfered last."; }
+  outputs {
+    output Solid solid source steps.block.solid;
   }
-  configuration {
+  parameters {
     parameter Length length domain [0.02 m,0.5 m] default 70 mm;
     parameter Length height domain [0.01 m,0.5 m] default 40 mm;
     parameter Length thickness domain [0.005 m,0.2 m] default 20 mm;
@@ -17,7 +16,7 @@ MT BearingBlock {
     parameter Length reliefWidth domain [0.002 m,0.3 m] default 20 mm;
     parameter Length reliefDepth domain [0.0005 m,0.05 m] default 2 mm;
   }
-  algorithm {
+  steps {
     // Base feature: the side profile with the bore, sketched on the mid plane and extruded both ways
     module Geometry.Planes.StandardPlane midPlane;
     midPlane.orientation = "XZ";

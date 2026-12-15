@@ -1,6 +1,6 @@
 MT Unresolved {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L2"; }
-  naturalLanguage {
+  about {
     summary "What could not be read, with a typed reason, kept rather than guessed.";
     concepts {
       Documents.Statement;

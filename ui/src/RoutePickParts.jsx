@@ -2,11 +2,12 @@
 // useRoutePicks sends the markers the open row takes to the 3D view and writes a click on one into the rows; PortNameChoices, HarnessBuilder
 // and LeadButton are drawn under a row by ModuleForm.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import InfoTip from './InfoTip.jsx';
 import './pickOverlay.css';   // the harness builder's rows
 import { referenceFor } from './featureGuide.js';
 import { lengthText } from './moduleCommands.js';
 import { ALONG_PICKED, HARNESS_CLASSES, LEAD_FOR_FEATURE, MARKER_PICKED, PICKABLES, PICK_MARKERS, alongFieldFor, alongOf, alongValues, harnessNodes, leadFor,
-  moduleOfReference, namesWith, nodeLabel, nodeMarkers, portClickValues, portMarkers, portNamesOf, segmentsOf, wantsPortMarkers, withSegment, withoutSegment } from './routePicks.js';
+  moduleOfReference, namesWith, nodeLabel, nodeMarkers, portClickValues, portMarkers, portNamesOf, routeInTrace, segmentsOf, wantsPortMarkers, withSegment, withoutSegment } from './routePicks.js';
 
 const short = cls => String(cls || '').split('.').pop();
 const EMPTY = { ports: [], curves: [] };
@@ -29,7 +30,14 @@ export function useRoutePicks({ className, rows = [], active, values, setValues,
     if (harness && (active === 'segments' || active === 'nodeNames')) return nodeMarkers(nodes, firstNode);
     return [];
   }, [className, row, pickables, moduleOf, values, harness, active, nodes, firstNode]);
-  const along = useMemo(() => (routeModule ? pickables.curves.filter(curve => moduleOf(curve.id) === routeModule).map(curve => ({ key: curve.id, points: curve.corners })) : []), [routeModule, pickables, moduleOf]);
+  const [trace, setTrace] = useState(() => window.mtGuideTrace || null);
+  useEffect(() => { const read = () => setTrace(window.mtGuideTrace || null); window.addEventListener('mt-guide-trace', read); return () => window.removeEventListener('mt-guide-trace', read); }, []);
+  const along = useMemo(() => {
+    if (!routeModule) return [];
+    const drawn = pickables.curves.filter(curve => moduleOf(curve.id) === routeModule).map(curve => ({ key: curve.id, points: curve.corners }));
+    const built = drawn.length ? null : routeInTrace(trace, values.route);
+    return built ? [{ key: `route:${values.route}`, points: built }] : drawn;
+  }, [routeModule, pickables, moduleOf, trace, values.route]);
   const sentKey = JSON.stringify([markers.map(item => [item.key, item.chosen, item.at, item.label]), along, visible]);   // a rebuild that moves a part moves its markers
   useEffect(() => {
     window.dispatchEvent(new CustomEvent(PICK_MARKERS, { detail: visible && (markers.length || along.length) ? { markers, along } : null }));
@@ -77,7 +85,7 @@ export function useRoutePicks({ className, rows = [], active, values, setValues,
 // Port in's name: the ports of the chosen part, as buttons (the box still takes a typed name).
 export function PortNameChoices({ ports, moduleOf, solid, value, onChoose }) {
   const module = moduleOfReference(solid), names = portNamesOf(ports, moduleOf, module);
-  if (!module) return <p className="step-hint">Choose the part first, or click a port marker in the 3D view: it fills the part and the name.</p>;
+  if (!module) return <p className="step-hint">Click a port in the 3D view. <InfoTip about="the port">The click fills the part and the name. You can also choose the part first.</InfoTip></p>;
   if (!names.length) return <p className="step-hint">{module} has no ports shown in the 3D view. Add one with Port on part.</p>;
   return <span className="module-words" role="group" aria-label="Ports of the part">{names.map(name => <button type="button" key={name} className="module-word"
     aria-pressed={String(value ?? '') === JSON.stringify(name)} onClick={() => onChoose(JSON.stringify(name))}>{name}</button>)}</span>;
@@ -86,7 +94,8 @@ export function PortNameChoices({ ports, moduleOf, solid, value, onChoose }) {
 // Harness: the nodes with a name box each, and the segments, made by clicking two nodes (here or in the 3D view). The lists stay as text above.
 export function HarnessBuilder({ rowName, values, nodes, firstNode, onFirst, setValues }) {
   const segments = segmentsOf(values.segments);
-  if (!nodes.length) return <p className="step-hint">Click the node points in the 3D view first (Node points), then name them and join them here.</p>;
+  if (!nodes.length && /\w/.test(values.parts || '')) return rowName === 'segments' ? <p className="step-hint">Join the connectors and clips in the table.</p> : null;
+  if (!nodes.length) return <p className="step-hint">Click the node points first. <InfoTip about="the nodes">Click them in the 3D view (Node points), then name them and join them here.</InfoTip></p>;
   const pick = node => {
     if (firstNode === null || firstNode === node.index) { onFirst(firstNode === node.index ? null : node.index); return; }
     const names = namesWith(values.nodeNames, nodes.length, -1, ''), named = harnessNodes(values.nodes, names);

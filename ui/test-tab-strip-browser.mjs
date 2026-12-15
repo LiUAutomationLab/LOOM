@@ -1,3 +1,4 @@
+import { studioForTests } from './studioForTests.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
@@ -5,7 +6,7 @@ import { chromium } from 'playwright-core';
 // The open-model tab strip with more tabs than room: arrows at each hidden end, a slim glowing line to drag, the wheel, and the chosen tab kept in
 // sight, and the tabs never run under the view switch (Nodes, 3D, Code, ...). Run against a Studio whose library has the User Library models:
 //   STUDIO_URL=http://127.0.0.1:3097/ node test-tab-strip-browser.mjs
-const base = process.env.STUDIO_URL || 'http://127.0.0.1:3031/';
+const base = studioForTests();
 const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const MODELS = ['B2SimpleTruss/B2SimpleTruss', 'B3SlopedRoof/B3SlopedRoof', 'B4DiagonalPanels/B4DiagonalPanels', 'B5WovenCurves/B5WovenCurves', 'Bicycle/Bicycle', 'Bicycle/library/AccessoriesCockpit',
   'Bicycle/library/AccessoriesFork', 'Bicycle/library/AccessoriesFrame'].map(name => `User Library/${name}.mt`);   // eight: the most tabs the Studio keeps open

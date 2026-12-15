@@ -1,7 +1,7 @@
 # One-command setup for LOOM.
-#   pwsh -File .\setup.ps1             Studio and its app features (Motion, mesh tools, PDF drawings, Oscar's voice)
-#   pwsh -File .\setup.ps1 -Extras     also the opt-in extras: Claude as the chat model, pytest for developers
-#   pwsh -File .\setup.ps1 -SkipModels Studio only: no app features, voice files or Ollama models
+#   powershell -ExecutionPolicy Bypass -File .\setup.ps1             Studio and its app features (Motion, mesh tools, PDF drawings, the helper's voice)
+#   powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Extras     also the opt-in extras: Claude as the chat model, pytest for developers
+#   powershell -ExecutionPolicy Bypass -File .\setup.ps1 -SkipModels Studio only: no app features, voice files or Ollama models
 # Finds or installs Python 3.12 and Node.js 24 in user folders (no admin rights and
 # no permanent PATH change), then creates .venv, installs packages and builds the UI.
 param([string]$Python = '', [switch]$SkipModels, [switch]$Extras)
@@ -14,7 +14,7 @@ Set-Location $PSScriptRoot
 # stop before anything is installed.
 $root = [IO.Path]::GetPathRoot($PSScriptRoot)
 if ($root.StartsWith('\\') -or ([IO.DriveInfo]::new($root).DriveType -eq [IO.DriveType]::Network)) {
-    throw "This folder is on a network drive ($PSScriptRoot), where the UI build fails. Clone or move the repo to a local drive such as C:\Users\$env:USERNAME\MT2\cadagent and run this script there."
+    throw "This folder is on a network drive ($PSScriptRoot), where the UI build fails. Clone or move the repo to a local drive such as C:\Users\$env:USERNAME\LOOM and run this script there."
 }
 
 $PythonVersion = '3.12'
@@ -56,7 +56,7 @@ function Find-Python {
 
 function Install-Python {
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-        throw "Python $PythonVersion is missing and winget is not available. Install 64-bit Python $PythonVersion, then run: pwsh -File .\setup.ps1 -Python <path to python.exe>"
+        throw "Python $PythonVersion is missing and winget is not available. Install 64-bit Python $PythonVersion, then run: powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Python <path to python.exe>"
     }
     Write-Host "Installing Python $PythonVersion for this user (no admin rights, no PATH change)..."
     & winget install --id Python.Python.3.12 --exact --scope user --silent --disable-interactivity `
@@ -129,7 +129,7 @@ if ($Python) {
         $pythonExe = Find-Python
     }
     if (-not $pythonExe) {
-        throw "Python $PythonVersion could not be installed, possibly because of IT restrictions. Install it another way, then run: pwsh -File .\setup.ps1 -Python <path to python.exe>"
+        throw "Python $PythonVersion could not be installed, possibly because of IT restrictions. Install it another way, then run: powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Python <path to python.exe>"
     }
 }
 Write-Host "Python: $pythonExe"
@@ -196,7 +196,7 @@ function Install-OptionalPackage([string]$package) {
     return $ok
 }
 
-# App features (`# optional:` lines): Motion, the mesh tools, PDF drawings, Oscar's Kokoro voice. Kokoro also needs its two voice files.
+# App features (`# optional:` lines): Motion, the mesh tools, PDF drawings, the helper's Kokoro voice. Kokoro also needs its two voice files.
 function Install-OptionalFeatures {
     $packages = @(Get-OptionalLines 'optional')
     if ($SkipModels -or -not $packages) { return }
@@ -207,7 +207,7 @@ function Install-OptionalFeatures {
         if ($ok -and $package -like 'kokoro-onnx*') { $kokoro = $true }
     }
     if (-not ($packages | Where-Object { $_ -like 'kokoro-onnx*' })) { return }
-    Write-Host "Oscar's Kokoro voice files (about 120 MB, once)..."
+    Write-Host "The helper's Kokoro voice files (about 120 MB, once)..."
     $failed = $true
     if ($kokoro) {
         $ErrorActionPreference = 'Continue'
@@ -226,7 +226,7 @@ function Install-Extras {
     $packages = @(Get-OptionalLines 'extra')
     if (-not $packages) { return }
     if (-not $Extras) {
-        Write-Host "Opt-in extras not installed: $(($packages | ForEach-Object { ($_ -split '[<>=!~\[ ]', 2)[0] }) -join ', '). Add them with: pwsh -File .\setup.ps1 -Extras"
+        Write-Host "Opt-in extras not installed: $(($packages | ForEach-Object { ($_ -split '[<>=!~\[ ]', 2)[0] }) -join ', '). Add them with: powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Extras"
         return
     }
     Write-Host 'Opt-in extras:'
@@ -235,7 +235,7 @@ function Install-Extras {
 try { Install-Extras } catch { Write-Host "Opt-in extras skipped: $($_.Exception.Message)" }
 
 # --- Optional Ollama models (`# ollama:` lines of requirements.txt) ---
-# Oscar's voice (phonon) is optional: it needs Ollama 0.40.9 or later and, for now, Apple Silicon. Setup tries to pull each listed
+# The helper's voice (phonon) is optional: it needs Ollama 0.40.9 or later and, for now, Apple Silicon. Setup tries to pull each listed
 # model, says plainly if it cannot, and carries on. Modelling never depends on it; Oscar then uses this computer's own voice.
 function Install-OptionalModels {
     $models = @(Get-OptionalLines 'ollama')
@@ -262,5 +262,5 @@ function Install-OptionalModels {
 }
 try { Install-OptionalModels } catch { Write-Host "Optional models skipped: $($_.Exception.Message)" }
 
-Write-Host 'LOOM is ready. Start with: pwsh -File .\studio.ps1 start'
+Write-Host 'LOOM is ready. Start with: powershell -NoProfile -ExecutionPolicy Bypass -File .\studio.ps1 start'
 Write-Host 'Then open http://127.0.0.1:3031/ . No AI account or API key is needed for modelling.'

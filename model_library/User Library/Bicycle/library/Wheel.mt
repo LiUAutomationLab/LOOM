@@ -1,11 +1,10 @@
 MT Wheel {
   descriptor { generatedBy "tools/models/gen_bicycle.py"; version "0.3"; usage Template; }
-  naturalLanguage { summary "Disc-brake wheel in the XZ plane with its axle along Y. Hub: barrel, flanges, freehub, axle with end caps. Rim: revolved U-section with spoke nipples. Tyre: hollow torus with a 1.5 mm wall and 72 tread bars. Cross-laced 2 mm spokes, `segments` of them (rim holes alternate between the flanges), valve with cap, and a brake rotor with ring, carrier, six arms and bolts. With cogs > 0 it carries a real-pitch 11-28 ten-speed cassette of toothed sprockets on the drive (+Y) side and a 135 mm axle; otherwise a 110 mm axle."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
+  about { summary "Disc-brake wheel in the XZ plane with its axle along Y. Hub: barrel, flanges, freehub, axle with end caps. Rim: revolved U-section with spoke nipples. Tyre: hollow torus with a 1.5 mm wall and 72 tread bars. Cross-laced 2 mm spokes, `segments` of them (rim holes alternate between the flanges), valve with cap, and a brake rotor with ring, carrier, six arms and bolts. With cogs > 0 it carries a real-pitch 11-28 ten-speed cassette of toothed sprockets on the drive (+Y) side and a 135 mm axle; otherwise a 110 mm axle."; }
+  outputs {
+    output List<Solid> parts source steps.parts;
   }
-  configuration {
+  parameters {
     parameter Length cx default 0 m;
     parameter Length cz default 0.34 m;
     parameter Length rimRadius domain [0.05 m,0.5 m] default 0.2895 m;
@@ -15,7 +14,7 @@ MT Wheel {
     parameter Length rotorRadius domain [0.04 m,0.15 m] default 0.08 m;
     parameter Integer detail domain [1,3] default 3;
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     let Angle step = 360 deg / inputs.segments;
     // Level of detail: 3 is the full wheel, 2 trims the repeated extras, 1 keeps the hub, rim, tyre and a few spokes.
@@ -534,6 +533,7 @@ MT Wheel {
       cog.cz = inputs.cz;
       cog.cy = 0.0325 m + c * 0.0036 m;
       cog.teeth = cogTeeth;
+      cog.turn = 90 deg - 180 deg / cogTeeth;      // a gap between two teeth at the top, where the chain's first pin on the cog sits
       cog.rootRadius = pitchRadius - 0.0039 m; cog.tipRadius = pitchRadius + 0.0024 m; cog.thickness = 0.0018 m;
       cog.boreRadius = 0.0085 m; cog.material = "Steel";
       append cog.solid to parts;

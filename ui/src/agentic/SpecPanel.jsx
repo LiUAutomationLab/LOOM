@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, FileImage, Hammer, ScanText, Upload } from 'lucide-react';
+import InfoTip from '../InfoTip.jsx';
 import { api } from '../model.js';
 import { getSetting } from '../settings.js';
 
@@ -104,8 +105,7 @@ export default function SpecPanel({ project, sourcePath, inProject, agentReady, 
   if (!project) return null;
   return <details className="sp-panel" open={Boolean(spec) || attachments.length > 0}>
     <summary><FileImage size={14} /> From a drawing or sketch</summary>
-    <p className="ag-muted">Attach a drawing, a hand sketch or a photo. The agent model reads it into a part spec first; the harness checks the spec (outlines,
-      the views against each other, any volume the drawing states) and lists what it could not read. Fix and accept the spec, then let an agent build it.</p>
+    <p className="ag-muted">Attach a drawing, a sketch or a photo. <InfoTip about="reading a drawing">The agent model reads it into a part spec first; the harness checks the spec (outlines, the views against each other, any volume the drawing states) and lists what it could not read. Fix and accept the spec, then let an agent build it.</InfoTip></p>
     <div className="pr-row">
       <label className="button"><Upload size={14} /> Attach drawings<input type="file" accept="image/png,image/jpeg,image/webp,application/pdf,.pdf" multiple hidden onChange={event => { attach(event.target.files); event.target.value = ''; }} /></label>
       {attachments.map(path => <span key={path} className="ag-chip" title={path}>{path.split('/').pop()}</span>)}
@@ -136,14 +136,13 @@ export default function SpecPanel({ project, sourcePath, inProject, agentReady, 
         <tbody>{(spec.features || []).map(feature => { const step = geometry?.steps?.find(row => row.feature === feature.id); return <tr key={feature.id}>
           <td>{feature.id}</td><td>{feature.kind}{feature.revolve ? ' (revolve)' : ''}</td><td title={JSON.stringify(feature)}>{data?.described?.[feature.id] || profileText(feature)}</td>
           <td>{step ? `${fmt(step.volume_mm3)} mm³` : ''}</td></tr>; })}</tbody></table>
-      {(spec.dimensions || []).length > 0 && <table className="sp-table"><thead><tr><th>Dimension</th><th>View</th><th>Value (mm)</th><th>Sure?</th></tr></thead>
+      {(spec.dimensions || []).length > 0 && <table className="sp-table"><thead><tr><th>Dimension <InfoTip about="the dimensions">Changing a dimension here records what the drawing says; a wrong feature outline is fixed by reading again with a note, or in harness/spec.json.</InfoTip></th><th>View</th><th>Value (mm)</th><th>Sure?</th></tr></thead>
         <tbody>{spec.dimensions.map(row => { const edit = edits[row.id] || {}; return <tr key={row.id} className={(edit.confidence || row.confidence) === 'unsure' ? 'sp-unsure' : ''}>
           <td>{row.name || row.id}</td><td>{row.view}</td>
           <td><input type="number" step="any" value={edit.value ?? row.value} onChange={event => setEdits(current => ({ ...current, [row.id]: { ...current[row.id], value: Number(event.target.value) } }))} aria-label={`${row.name || row.id} value`} /></td>
           <td><input type="checkbox" checked={(edit.confidence || row.confidence) === 'sure'} onChange={event => setEdits(current => ({ ...current, [row.id]: { ...current[row.id], confidence: event.target.checked ? 'sure' : 'unsure' } }))} aria-label={`${row.name || row.id} is sure`} /></td></tr>; })}</tbody></table>}
       {(spec.notes || []).length > 0 && <ul className="ag-muted">{spec.notes.map(text => <li key={text}>Note: {text}</li>)}</ul>}
       {(spec.assumptions || []).length > 0 && <ul className="ag-muted">{spec.assumptions.map(text => <li key={text}>Assumed: {text}</li>)}</ul>}
-      <p className="ag-muted">Changing a dimension here records what the drawing says; a wrong feature outline is fixed by reading again with a note, or in harness/spec.json.</p>
       <div className="pr-row">
         <button type="button" className="button" disabled={busy || !Object.keys(edits).length} onClick={save}>Save and check</button>
         <button type="button" className="button" disabled={busy || !geometry} onClick={accept} title={found.ok ? 'Put one solid, its size and its volume into the brief as agreed requirements' : 'Accept with its issues on record, or fix them first'}><Check size={14} /> Accept spec</button>

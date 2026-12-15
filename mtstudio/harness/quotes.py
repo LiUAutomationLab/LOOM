@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 
 SCALES = (1.0, 1e3, 1e-3, 1e6, 1e-6)   # a number WITH a unit may be a known value in a neighbouring unit (mm for m, MPa for Pa); a bare number must match exactly
-IDENTIFIER = re.compile(r'\b(?:(?:table|clause|section|figure|item|step|page|row)\s+\d+(?:\.\d+)*|(?:ISO|DIN|EN|ASTM|IEC|SS|ANSI|ASME|BS|JIS)[-\s]?\d+(?:[.:-]\d+)*|[A-Za-z]{1,3}-?\d+(?:\.\d+)*|\d+(?:\.\d+){2,})\b', re.I)   # ISO 273, R-2.1, M5, V12, 1.2.3: names, not quantities
+IDENTIFIER = re.compile(r'\b(?:(?:table|clause|section|figure|item|step|page|row)\s+\d+(?:\.\d+)*|(?:ISO|DIN|EN|ASTM|IEC|SS|ANSI|ASME|BS|JIS)[-\s]?\d+(?:[.:-]\d+)*|(?!(?:mm|cm|dm|km|um|m|in|ft)[23]\b)[A-Za-z]{1,3}-?\d+(?:\.\d+)*|\d+(?:\.\d+){2,})\b', re.I)   # ISO 273, R-2.1, M5, V12, 1.2.3: names, not quantities (mm3, cm3, m2 are units)
 
 
 def _norm(text: str) -> str:

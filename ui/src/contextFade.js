@@ -10,7 +10,7 @@ export function fadeMesh(mesh, faded) {
   const material = mesh?.material;
   if (!material || Array.isArray(material)) return false;
   const was = mesh.userData.contextFade;
-  if (faded && !was) {
+  if (faded && (!was || material.opacity !== FADED_OPACITY)) {      // again when a redraw gave it its own look back
     mesh.userData.contextFade = { transparent: material.transparent, opacity: material.opacity, depthWrite: material.depthWrite };
     Object.assign(material, { transparent: true, opacity: FADED_OPACITY, depthWrite: false });
     material.needsUpdate = true;

@@ -12,6 +12,10 @@ Block kinds an adapter or the interpreter may produce (all are dicts with `kind`
     attachment   name, file, type, bytes, sha256, locator
     requirement  modality, title, statement, limit, native, locator, confidence     (proposed by interpret.py)
     decision     text, limit, quotes, locator, confidence                            (proposed by interpret.py)
+    step         text, locator, confidence                                           (proposed by statement_agent.py)
+    value        role, title, text, limit, locator, confidence                         (proposed by statement_agent.py)
+
+A requirement, decision, step or value may also carry `applies` (conditions, as the document words them) and `about` (names), and a decision its `state`.
 
 Every text from outside goes inside an MT string (json.dumps), so it is data: it cannot open a section, end a block or run anything.
 """
@@ -23,7 +27,7 @@ from datetime import date
 
 from mtstudio.documents.adapters.base import Outline
 
-PREFIX = {'message': 'M', 'requirement': 'E', 'decision': 'D', 'table': 'T', 'figure': 'F', 'attachment': 'A'}
+PREFIX = {'message': 'M', 'requirement': 'E', 'decision': 'D', 'table': 'T', 'figure': 'F', 'attachment': 'A', 'step': 'S', 'value': 'V'}
 
 
 def mt(text) -> str:
@@ -68,6 +72,12 @@ def _tail(block: dict) -> str:
 
 def _limit(limit: dict | None) -> str:
     return f" limit {limit['op']} {limit['value']:g} {limit['unit']}".rstrip() if limit else ''
+
+
+def _says(block: dict) -> list[str]:
+    """What a statement is said about, and when it holds."""
+    about = [f"about {', '.join(map(mt, block['about']))}"] if block.get('about') else []
+    return about + [f'applies when {mt(condition)}' for condition in block.get('applies') or []]
 
 
 class Writer:
@@ -126,13 +136,20 @@ class Writer:
             parts.append(locator_text(block['locator']).strip())
         if block.get('default'):
             parts.append('default')
+        parts += _says(block)
         parts += [f"confidence {block['confidence']:g}", f"review {block.get('review', 'extracted')}"]
         self.add(f"requirement {anchor} {block['modality']} {mt(block['title'])} {{ {'; '.join(parts)}; }}")
 
     def do_decision(self, block, message):
         anchor = self.anchors.take('D')
         quotes = f' quotes {message}' if message and block.get('quotes') else ''
-        self.add(f"decision {anchor} proposed {mt(block['text'])}{quotes}{_limit(block.get('limit'))}{_tail(block)};")
+        self.add(f"decision {anchor} {block.get('state', 'proposed')} {mt(block['text'])}{quotes}{_limit(block.get('limit'))}{_tail(block)}{''.join(' ' + said for said in _says(block))};")
+
+    def do_step(self, block, message):
+        self.add(f"step {self.anchors.take('S')} {mt(block['text'])}{_tail(block)}{''.join(' ' + said for said in _says(block))};")
+
+    def do_value(self, block, message):
+        self.add(f"value {self.anchors.take('V')} {block['role']} {mt(block['title'])} {mt(block['text'])}{_limit(block.get('limit'))}{_tail(block)}{''.join(' ' + said for said in _says(block))};")
 
     def do_attachment(self, block, message):
         anchor = self.anchors.take('A')
@@ -180,4 +197,4 @@ def render_document(name: str, outline: Outline, *, native: str | None, sha256: 
     body = render_blocks(outline.blocks, anchors)
     summary = outline.summary or (f"Imported {container['file']} ({pipeline}); not reviewed yet." if container.get('file') else f'Imported with {pipeline}; not reviewed yet.')
     return '\n'.join([f"MT {name} {{", '  descriptor {', *descriptor, '  }', '  source {', *source_lines, '  }',
-                      f'  naturalLanguage {{ summary {mt(summary)}; }}', '  document {', *body, '  }', '}', ''])
+                      f'  about {{ summary {mt(summary)}; }}', '  document {', *body, '  }', '}', ''])

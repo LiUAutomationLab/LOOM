@@ -46,7 +46,7 @@ test('the edit panel switches a fillet between one radius and a radius per edge'
   assert.deepEqual(editClassParam(back), {});
   const tree = source('BrowserTree.jsx'), form = source('ModuleForm.jsx');
   assert.match(tree, /onKind=\{radiusToggleFor\(editing\.class\) \? \(cls, values\) => setEditing\(switchedEdit\(editing, cls, values\)\)/);
-  assert.match(tree, /moduleTools\.run\('module\.edit', \{ name: editing\.name, bindings, \.\.\.editClassParam\(editing\)/);
+  assert.match(tree, /panelTools\.run\('module\.edit', \{ name: editing\.name, bindings, \.\.\.editClassParam\(editing\)/);
   assert.match(form, /\{onKind && radiusToggleFor\(module\.class\) && /);       // not only when inserting
   assert.match(form, /useState\(module\.startValues \|\| module\.bindings \|\| \{\}\)/);
 });

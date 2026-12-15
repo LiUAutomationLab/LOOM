@@ -11,13 +11,16 @@ workspace, the schema appears with it, written by no one.
 """
 from __future__ import annotations
 
+import json
 import re
 
 from mtstudio.harness import brief as briefs
 from mtstudio.harness import builtin, evaluators, mt_tools, mtlib, ribbon, verification  # noqa: F401  (mt_tools provides the library facility, builtin the evaluators a brief names)
+from mtstudio.harness import units
 from mtstudio.harness.draft import Draft, editing_commands
 from mtstudio.harness.drawing_draft import open_draft
 from mtstudio.harness.tools import Param, Tool, ToolContext, ToolError, register, result, source
+from mtstudio.language.mt_words import input_now, inputs_now
 
 
 def _draft(context: ToolContext) -> Draft:
@@ -41,7 +44,8 @@ def _open(context, source_path):
     except ValueError as error:
         raise ToolError(str(error), hint='Use the path of a .mt file relative to the library, such as User Library/Project/Model.mt.') from error
     context.state['draft'] = draft
-    return result(_state(draft), [source('model', source_path)])
+    from mtstudio.harness import file_kind
+    return result({**_state(draft), **file_kind.pointer(context, file_kind.kind_of(draft))}, [source('model', source_path)])
 
 
 def _apply(context, command, params):
@@ -49,9 +53,17 @@ def _apply(context, command, params):
     allowed = context.state.get('allowed_commands')   # a run may narrow what its agent can do; none set means every editing command
     if allowed is not None and command not in allowed:
         raise ToolError(f'{command} is not available to this run.', hint='Available: ' + ', '.join(sorted(allowed)) + '.')
+    if command in ('component.move_level', 'component.new_part', 'component.from_block', 'component.pose', 'component.save_out', 'component.link', 'links.keep', 'component.reach', 'component.tab_slot'):
+        raise ToolError(f'{command} also changes a file beside this one, so it cannot be a step of a draft.', hint='Tell the person to do it: right-click the part in the Browser, Sub-assembly. Or make the new file with file_new.')
+    if command == 'component.make_subassembly':
+        raise ToolError('component.make_subassembly makes a new file: use assembly_group.', hint='assembly_group(parts=["axle", "wheel"], name="WheelSet")')
+    if command == 'module.extract':
+        raise ToolError('module.extract makes a new file: use file_extract_part.', hint='file_extract_part names the modules and the new part; the rest of the model then uses one instance of it.')
     try:
         step = draft.apply(command, params or {})
     except KeyError as error:   # a missing parameter: say which and what the command takes, not just the bare key
+        if not (error.args and isinstance(error.args[0], str)) or error.args[0] in (params or {}):   # raised inside the compiler, not by a parameter left out
+            raise ToolError(f'{command} stopped on an internal error: {error}.', hint='Nothing was changed, and the parameters are not at fault. Try it another way, and report it with report_bug.') from error
         spec = (editing_commands().get(command) or COMMAND_HELP.get(command) or {}).get('params', '')
         raise ToolError(f'{command} is missing the parameter {error}.', hint=f'{command} takes: {spec}. Example: draft_apply command=module.edit params={{"name": "frame", "bindings": {{"size": "\\"SHS 50x50x4\\""}}}}.' if command == 'module.edit' else f'{command} takes: {spec}.') from error
     except ValueError as error:   # the compiler's or the command's own reason: exactly what a model needs to correct itself
@@ -91,6 +103,11 @@ def mt_value(value, type_name: str = '') -> str:
         try:   # a Python-style list written as text: ['point a 0 0', 'line l1 a b']
             value = ast.literal_eval(value.strip())
         except (ValueError, SyntaxError):
+            pass
+    if item_type == 'Size' and isinstance(value, str) and re.match(r'\s*\[\s*"', value):
+        try:   # the named sizes of a sketch as JSON text: ["width = inputs.width"]
+            value = json.loads(value)
+        except ValueError:
             pass
     if isinstance(value, (list, tuple)):
         return '[' + ', '.join(mt_value(item, item_type) for item in value) + ']'
@@ -135,6 +152,14 @@ def _missing_module(draft: Draft, module: str) -> ToolError:
                      hint=f'Modules now: {have}. Make a new module first with draft_insert (or part_sketch, part_extrude, part_cut, part_join), then change its inputs.')
 
 
+def own_file_hint(module: str, item) -> str:
+    """How to change a part that is a file of its own: only its inputs are in this draft (report 20261214-e6e3b684, point 5)."""
+    path = str(getattr(item, 'source_path', '') or '').replace('\\', '/')
+    if not path.startswith('User Library/'):
+        return ''
+    return f' The rest of {module} is in its own file: file_switch(source_path="{path}") opens it as the draft, and file_switch back to this one when it is changed (a live build stays in the open file: ask the person to open the part).'
+
+
 def _set_input(context, module, input, value):
     """Change one input, writing the value as MT for that input's type (a list, a quoted word), like draft.insert does."""
     draft = _draft(context)
@@ -142,8 +167,9 @@ def _set_input(context, module, input, value):
     if row is None:
         raise _missing_module(draft, module)
     item = context.get('library').resolve(row['class'])[0]
+    input = input_now(item.qualified_name, input) if item is not None else input
     if item is not None and input not in _input_types(item):
-        raise ToolError(f'{module} ({item.name}) has no input {input!r}.', hint=f'Its inputs: {_inputs_text(item)}.')
+        raise ToolError(f'{module} ({item.name}) has no input {input!r}.', hint=f'Its inputs: {_inputs_text(item)}.{own_file_hint(module, item)}')
     check_value(input, _input_types(item).get(input, '') if item else '', value)
     return _apply(context, 'module.edit', {'name': module, 'bindings': {input: mt_value(value, _input_types(item).get(input, '') if item else '')}})
 
@@ -158,13 +184,87 @@ def _origin_point(draft: Draft) -> str | None:
     return 'origin.point' if row else None
 
 
+COMMON_COMMANDS = ('module.insert', 'module.mate', 'module.edit', 'module.rename', 'module.delete', 'module.suppress', 'module.unsuppress',
+                   'parameter.add', 'parameter.edit', 'parameter.set', 'parameter.delete', 'parameter.rename', 'parameter.note', 'parameter.tolerance', 'sketch.commit', 'output.remove',
+                   'component.place', 'component.fix', 'component.pattern', 'component.mirror', 'component.dissolve', 'explode.auto', 'explode.save', 'explode.delete')   # = design_agent.AGENT_COMMANDS (a test holds them equal)
+
+
+STEP_LIMIT = 40   # the commands one draft_apply may carry
+
+
+def _command_forms() -> str:
+    """Each command an agent may apply with its params, read from the commands table the buttons use (studio_commands.COMMANDS), so the
+    tool says what parameter.add wants (default, not value) instead of a model finding it from an error (cloud test 3.1, 2026-12-10)."""
+    from mtstudio.studio.studio_commands import COMMANDS
+    return ' Params per command (? = optional): ' + '; '.join(f'{name} {{{COMMANDS[name][1]}}}' for name in COMMON_COMMANDS if name in COMMANDS) + '.'
+
+
+def _apply_command(context, command, params):
+    """draft_apply: the bindings of a module.edit or module.insert written as MT for each input's type, as draft_set_input and
+    draft_insert write them. Sent raw, a JSON list of sketch entities or targets reached the compiler as a Python list and was refused
+    as "Unsupported MT token" (practice level 3, 2026-12-10: 3.7 six times, 3.8 on a join extrude); an edit of a module the draft does
+    not have now says to insert it first."""
+    params = dict(params or {})
+    bindings = params.get('bindings')
+    if command in ('module.edit', 'module.insert') and isinstance(bindings, dict):
+        draft, library = _draft(context), context.get('library')
+        if command == 'module.edit':
+            row = next((row for row in draft.modules if row.get('name') == params.get('name') and row.get('class')), None)
+            if row is None and params.get('name'):
+                raise _missing_module(draft, params['name'])
+            cls = row['class'] if row else ''
+        else:
+            cls = params.get('class') or ''
+        item = library.resolve(cls)[0] if cls else None
+        types = _input_types(item) if item is not None else {}
+        params['bindings'] = {key: value if value is None else mt_value(value, types.get(key, '')) for key, value in bindings.items()}
+    return _apply(context, command, params)
+
+
+def _apply_any(context, command='', params=None, steps=None):
+    """draft_apply: one command, or several in one call. Several are kept together or not at all: naming the sizes of a chair took
+    19 calls of one change each (a report, 2026-12-14)."""
+    if not steps:
+        if not command:
+            raise ToolError('draft_apply needs a command, or steps.', hint='Example: draft_apply command=parameter.add params={"name": "width", "default": "80 mm"}.')
+        return _apply_command(context, command, params)
+    if isinstance(steps, str):   # the list sent as JSON text, as small models do
+        try:
+            steps = json.loads(steps)
+        except ValueError as error:
+            raise ToolError('steps is not a list of commands.', hint='Example: steps=[{"command": "parameter.add", "params": {"name": "width", "default": "80 mm"}}].') from error
+    steps = [steps] if isinstance(steps, dict) else steps
+    if command or params:
+        raise ToolError('Give either command and params, or steps, not both.', hint='Put the command in steps as one more {command, params}.')
+    if len(steps) > STEP_LIMIT:
+        raise ToolError(f'{len(steps)} steps are too many for one call: at most {STEP_LIMIT}.', hint='Send them in two calls.')
+    for number, step in enumerate(steps, 1):
+        if not isinstance(step, dict) or not step.get('command') or not isinstance(step.get('params') or {}, dict):
+            raise ToolError(f'Step {number} is not a command.', hint='Each step is {"command": "parameter.add", "params": {"name": "width", "default": "80 mm"}}.')
+    draft = _draft(context)
+    before, done = len(draft.script), []
+    for number, step in enumerate(steps, 1):
+        try:
+            reply = _apply_command(context, str(step['command']), step.get('params'))
+        except Exception as error:
+            while len(draft.script) > before:
+                draft.undo()
+            if not isinstance(error, ToolError):
+                raise
+            raise ToolError(f'Step {number} of {len(steps)} ({step["command"]}): {error}', hint=f'None of the {len(steps)} steps was kept. {error.hint or ""}'.strip()) from error
+        done.append(reply['data']['applied'])
+    reply['data']['applied'] = '; '.join(done)
+    return reply
+
+
 def _insert(context, cls, bindings, name, after):
     library = context.get('library')
     item, candidates = library.resolve(cls)
     if item is None:
         raise ToolError(f'There is no class {cls!r}.', hint='Use mt_find_class, then the full class name.', suggestions=[c.qualified_name for c in candidates] or library.suggest(cls))
     types = _input_types(item)
-    unknown = sorted(set(bindings or {}) - set(types))
+    bindings = inputs_now(item.qualified_name, bindings or {})
+    unknown = sorted(set(bindings) - set(types))
     if unknown:
         raise ToolError(f'{item.name} has no input ' + ', '.join(repr(name) for name in unknown) + '.', hint=f'Its inputs: {_inputs_text(item)}.')
     bindings = dict(bindings or {})
@@ -200,6 +300,20 @@ def _state_tool(context):
     return result(_state(_draft(context)), [source('model', _draft(context).source_path)])
 
 
+def _read_tool(context, module='', lines='', users_of='', inputs_of='', component=''):
+    """Exact numbered lines of the draft (or of a component file of the assembly): the Chat's read_source, over the draft as it is now."""
+    from mtstudio.studio.chat.edit import read_source
+    draft = _draft(context)
+    if getattr(draft, 'kind', 'model') == 'drawing':
+        raise ToolError('A drawing has no MT source to read.', hint='Use draft_state for its sheet and views.')
+    try:
+        data = read_source(draft.source, module or '', lines or '', users_of=users_of or '', inputs_of=inputs_of or '', component=component or '',
+                           root=context.root, source_path=draft.source_path)
+    except ValueError as error:
+        raise ToolError(str(error), hint='draft_state lists the modules and parameters; read by module, lines "40-90", users_of or inputs_of.') from error
+    return result(data, [source('model', data.get('file') or draft.source_path)])
+
+
 def _verify(context):
     draft = _draft(context)
     parts = draft.source_path.split('/')
@@ -208,7 +322,7 @@ def _verify(context):
         state = briefs.read(context.root, project)
     except ValueError as error:
         raise ToolError(str(error), hint='Verification needs a model inside a User Library project, with a brief.') from error
-    report = verification.verify_brief(state['brief'], draft.context())
+    report = verification.verify_brief(briefs.for_agent(state['brief']), draft.context())   # never the hidden requirements (an answer key)
     rows = [{key: row[key] for key in ('id', 'title', 'verdict', 'value', 'unit', 'margin', 'note')} for row in report['verdicts']]
     return result({'summary': report['summary'], 'verdicts': rows, 'revision': report['revision']}, [source('model', draft.source_path)])
 
@@ -230,8 +344,26 @@ def _measure(context, evaluator, args):
     except ValueError as error:
         raise ToolError(str(error), hint='Use eval_list to see the evaluators and the arguments they take.') from error
     keep = ('quantity', 'value', 'unit', 'low', 'high', 'status', 'note')
-    return result({'evaluator': evaluator, 'revision': draft.revision, 'results': [{key: row[key] for key in keep} for row in rows]},
+    shown = [{key: row[key] for key in keep} for row in rows]
+    for row in shown:   # the evaluators speak SI; a part is drawn and talked about in mm (a live summary read "0.08 x 0.05 x 0.02 m", 2026-12-11)
+        row.update(_in_mm(row.get('value'), row.get('unit')))
+    return result({'evaluator': evaluator, 'revision': draft.revision, 'results': shown},
                   [source('evaluator', evaluator), source('model', draft.source_path)])
+
+
+MM = {'length': 'mm', 'area': 'mm2', 'volume': 'mm3'}
+
+
+def _in_mm(value, unit) -> dict:
+    """{'in_mm': '80 mm'} for an SI length, area or volume (the value stays as the evaluator gave it, for graders and checks); else {}."""
+    target = MM.get(units.family(unit) or '') if unit and isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    if not target or units.normal(unit) == units.normal(target):
+        return {}
+    try:
+        converted = units.convert(float(value), unit, target)
+    except (ValueError, KeyError):
+        return {}
+    return {'in_mm': f"{converted:.6g} {target.replace('mm2', 'mm²').replace('mm3', 'mm³')}"}
 
 
 def _proposal(context):
@@ -246,7 +378,7 @@ def _try(context, command, params):
     parts = draft.source_path.split('/')
     project = parts[1] if len(parts) > 2 and parts[0] == 'User Library' else ''
     try:
-        brief = briefs.read(context.root, project)['brief']
+        brief = briefs.for_agent(briefs.read(context.root, project)['brief'])
     except ValueError as error:
         raise ToolError(str(error), hint='Trying a move needs a model inside a User Library project, with a brief.') from error
     if not brief['requirements']:
@@ -268,6 +400,64 @@ def _try(context, command, params):
     return result({'tried': applied['data']['applied'], 'kept': False, 'improves': better, 'breaks': worse, 'verdicts': rows, 'advice': advice, 'revision': draft.revision}, [source('model', draft.source_path)])
 
 
+def _flex(context, name, values=None):
+    """The flex check (harness/flex.py): a parameter set to nearby values on copies of the draft, each rebuilt and compared; the draft is kept."""
+    from mtstudio.harness import flex
+    draft = _draft(context)
+    if getattr(draft, 'kind', 'model') == 'drawing':
+        raise ToolError('A drawing has no parameters to flex.', hint='Flex the part the drawing shows.')
+    try:
+        found = flex.flex(draft, name, [str(value) for value in values] if values else None)
+    except ValueError as error:
+        raise ToolError(str(error), hint='draft_state lists the parameters. Flex the one that drives the sketch or feature you made.') from error
+    return result(found, [source('model', draft.source_path)])
+
+
+GIVEN_DIMENSION = re.compile(r'^\s*(?P<name>[^=:]+?)\s*[=:]\s*(?P<value>-?\d+(?:\.\d+)?)\s*(?:mm)?\s*,?\s*at\s*\[?\s*(?P<at>-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?)\s*\]?\s*,?\s*along\s+(?P<along>[xyz])\b', re.I)
+
+
+def _given_dimensions(rows) -> list:
+    """Dimensions an agent lists itself: objects {name, value, at, along}, or strings "slot width = 10 at 30, 20, 15 along x"."""
+    out = []
+    for row in rows or []:
+        if isinstance(row, str):
+            found = GIVEN_DIMENSION.match(row)
+            row = ({'name': found['name'], 'value': float(found['value']), 'at': [float(v) for v in found['at'].split(',')], 'along': found['along']}
+                   if found else {'name': row[:60]})
+        if isinstance(row, dict) and isinstance(row.get('at'), str):
+            row = {**row, 'at': [float(v) for v in re.findall(r'-?\d+(?:\.\d+)?', row['at'])]}
+        out.append(row if isinstance(row, dict) else {})
+    return out
+
+
+def _validate(context, dimensions=None):
+    """The draft measured against the drawing dimension by dimension (validator.against_spec, no model): the project's part spec when it
+    has one, and any dimensions the agent lists."""
+    from mtstudio.harness import part_spec, part_tools, validator
+    parts = (getattr(context.state.get('draft'), 'source_path', '') or '').split('/')
+    project = context.state.get('project') or (parts[1] if len(parts) > 2 and parts[0] == 'User Library' else None)   # the in-app agent sets no project: the draft's path says it
+    use = context.state.get('use_project_spec', True)   # a design-agent run says whether it builds from the saved spec (design_agent.py)
+    spec = part_spec.read(context.root, project) if project and use else None
+    given = _given_dimensions(dimensions)
+    if not spec and not given:
+        raise ToolError(('This run does not build from the project\'s saved part spec (it can be an earlier drawing\'s)' if project and not use
+                         else 'This project has no part spec') + ' (the drawing\'s dimensions as a checked list, made by the drawing reader or a person), '
+                        'so draft_validate checks only the dimensions you list, and none were given.',
+                        hint='List the drawing\'s dimensions: draft_validate(dimensions=["slot width = 10 at 30, 20, 15 along x"]): the value, a point inside the feature (mm) and the axis to measure along.')
+    report = validator.against_spec(spec, solids=part_tools._draft_solids(context), given=given)
+    advice = ('Every dimension measured matches.' if report['verdict'] == 'pass' else
+              'Fix the mismatches (change the size or place in the sketch or feature that makes them), then validate again.' if report['verdict'] == 'fail'
+              else 'Nothing could be measured.')
+    if report['verdict'] == 'fail' and spec and context.state.get('spec_loop'):   # the spec is a reading too (spec_loop.py, the user 2026-12-11)
+        advice = ('For each mismatch decide first: is the part wrong, or the spec? If the part does not follow the spec, fix the sketch or feature '
+                  'that makes it. If the spec may be misread (look at that view with view_drawing: the size does not add up with the ones beside '
+                  'it, or rests on an assumption), call spec_reread(about, question) before you change the part. Then validate again.')
+    return result({'verdict': report['verdict'], 'summary': report['summary'],
+                   'checked_against': ' and '.join(part for part in ('the project part spec' if spec else '', 'the dimensions you listed' if given else '') if part),
+                   'mismatches': [{key: row.get(key) for key in ('name', 'expected', 'measured', 'note') if row.get(key)} for row in report['mismatches']][:12],
+                   'matched': [row['name'] for row in report['rows'] if row['ok']][:30], 'unchecked': report['unchecked'][:10], 'advice': advice})
+
+
 COMMAND_HELP = {}   # drawing commands describe themselves in drawing_draft.COMMANDS
 
 
@@ -281,13 +471,14 @@ def register_tools():
                   lambda context, **kw: _insert(context, kw['class'], kw['bindings'], kw['name'], kw['after']), access='propose', returns='{modules, applied}',
                   aliases=(('class_name', 'class'), ('cls', 'class'), ('type', 'class'), ('module', 'name'), ('inputs', 'bindings'), ('values', 'bindings'), ('params', 'bindings')),
                   example='draft_insert(class="Geometry.Solids.Box", bindings={"sizeX": "40 mm", "sizeY": "20 mm", "sizeZ": "10 mm"}, name="block")'))
-    register(Tool('draft.apply', 'Apply a command', 'Apply any of the Studio editing commands to the draft: module.edit (change or remove input bindings), module.rename, module.delete, module.suppress, module.unsuppress, parameter.add, parameter.edit, parameter.set, module.insert and more. The same commands the buttons run.',
-                  (Param('command', 'string', 'The command id, such as parameter.set'), Param('params', 'object', 'The command parameters, for example {"values": {"width": "40 mm"}}', False, default={})),
-                  _apply, access='propose', returns='{modules, parameters, applied}',
+    register(Tool('draft.apply', 'Apply a command', 'Apply any of the Studio editing commands to the draft: module.edit (change or remove input bindings), module.rename, module.delete (bridge: true deletes a feature in the middle of the tree on its own, the next feature then works on the solid it worked on), module.suppress, module.unsuppress, parameter.add, parameter.edit, parameter.set, module.insert and more. The same commands the buttons run. Several changes at once: give steps instead, a list of {command, params}; they are applied in order and kept only if every one of them builds (draft_undo still takes them back one at a time).' + _command_forms(),
+                  (Param('command', 'string', 'The command id, such as parameter.set (leave it out when you give steps)', False, default=''), Param('params', 'object', 'The command parameters, for example {"values": {"width": "40 mm"}}', False, default={}),
+                   Param('steps', 'array', 'Several commands in one call, in order: [{"command": "parameter.add", "params": {"name": "width", "default": "40 mm"}}, ...]', False, default=[], items='object')),
+                  _apply_any, access='propose', returns='{modules, parameters, applied}',
                   aliases=(('cmd', 'command'), ('parameters', 'params'), ('args', 'params')),
                   example='draft_apply(command="module.delete", params={"name": "block"})'))
     register(Tool('draft.set_input', 'Change a module input', 'Change one input of one module in the draft: for example module base, input sizeZ, value 15 mm. Use this to change a size, a distance or an angle that is written inside a module (draft_state lists the modules). To change a named model parameter use draft_set_parameter instead.',
-                  (Param('module', 'string', 'The module name, such as base'), Param('input', 'string', 'The input name, such as sizeZ'), Param('value', 'string', 'An MT expression with a unit, such as 15 mm or 0.2 m or 45 deg')),
+                  (Param('module', 'string', 'The module name, such as base'), Param('input', 'string', 'The input name, such as sizeZ'), Param('value', 'value', 'An MT expression with a unit, such as 15 mm or 0.2 m or 45 deg; for a list input (sketch entities, dimensions, targets) a JSON array such as ["rectangle r O 20mm 10mm"], never an MT list inside a string')),
                   lambda context, module, input, value: _set_input(context, module, input, value), access='propose', returns='{modules, applied}',
                   aliases=(('name', 'module'), ('module_name', 'module'), ('input_name', 'input'), ('property', 'input'), ('key', 'input'), ('val', 'value')),
                   example='draft_set_input(module="base", input="sizeZ", value="15 mm")'))
@@ -301,14 +492,34 @@ def register_tools():
     register(Tool('draft.try_parameter', 'Try a parameter change', 'Find out what changing a named model parameter would do to every requirement, without keeping it: the draft stays as it was. Then make the change you want with draft_set_parameter.',
                   (Param('name', 'string', 'The parameter name, such as width'), Param('value', 'string', 'An MT expression with a unit, such as 80 mm')),
                   lambda context, name, value: _try(context, 'parameter.set', {'values': {name: value}}), access='propose', returns='{tried, improves, breaks, verdicts, advice}'))
+    register(Tool('draft.flex', 'Flex a parameter', 'The flex check: set a parameter to nearby values (10 % down and up, or the values given), rebuild each on a copy and compare with the draft: it holds when the model still builds with the same bodies, holes, faces and edges. The draft is not changed. Use it after a sketch or feature to see that it keeps its intent when a size changes.',
+                  (Param('name', 'string', 'The parameter name, such as width'), Param('values', 'array', 'Values to try instead of 10 % either way, such as ["45 mm", "60 mm"] (optional)', False, default=[])),
+                  lambda context, name, values=None: _flex(context, name, values), access='propose', returns='{holds, tries: [{value, holds, note, volume}], advice, restored}',
+                  aliases=(('parameter', 'name'), ('param', 'name')), example='draft_flex(name="width")'))
     register(Tool('draft.undo', 'Undo the last step', 'Take back the last command applied to the draft.', (), _undo, access='propose', returns='{undone}'))
     register(Tool('draft.state', 'Show the draft', 'The draft as it is: its modules (name and class) and parameters, and how many steps were applied.', (), _state_tool, access='propose', returns='{modules, parameters, steps}'))
+    register(Tool('draft.read', 'Read the draft source', 'Exact numbered lines of the draft\'s MT source, without reading the whole file: every line about one module (module), a line range (lines "40-90"), what uses a parameter, module or value (users_of), or what a module or value is built from (inputs_of). component reads a part file of an assembly instead (its module name, class or library path; read-only), with the same options. Find before you read: draft_state or an outline -> locate -> read the exact lines -> edit -> check.',
+                  (Param('module', 'string', 'A module name', False), Param('lines', 'string', 'A line range, "start-end"', False),
+                   Param('users_of', 'string', 'A parameter, module or value: the lines that use it', False),
+                   Param('inputs_of', 'string', 'A module or value: the lines it is built from', False),
+                   Param('component', 'string', 'A component of the assembly to read instead (module name, class or library path)', False)),
+                  _read_tool, access='propose', returns='{lines, total_lines, cut, note, users | inputs, file}',
+                  aliases=(('name', 'module'), ('range', 'lines'), ('uses', 'inputs_of'), ('used_by', 'users_of'), ('part', 'component')),
+                  example='draft_read(users_of="width")'))
     register(Tool('draft.verify', 'Check the draft against the brief', 'Measure the draft against its project brief and return a verdict for every requirement. Use it after changes to see whether they helped.',
                   (), _verify, access='propose', returns='{summary, verdicts}'))
     register(Tool('eval.list', 'List the measurements', 'The evaluators that can measure a model (mass and size, interference, stability, fastener fit, material cost...), what each reports, how much to trust it and roughly how long it takes. Start with the cheapest that can answer.',
                   (), _eval_list, returns='{evaluators: [{id, reports, fidelity, seconds, args}]}'))
     register(Tool('draft.measure', 'Measure the draft', 'Measure the draft with one evaluator and get values with units, uncertainty and status. A failed or unavailable measurement gives no number. Use eval_list to choose.',
                   (Param('evaluator', 'string', 'The evaluator id, such as geometry.mass'), Param('args', 'object', 'Its arguments (optional)', False, default={})), _measure, access='propose', returns='{results: [{quantity, value, unit, low, high, status}]}'))
+    register(Tool('draft.validate', 'Check against the drawing', 'Measure the draft against the drawing dimension by dimension, with no model: every size of the project\'s part spec '
+                  '(a slot\'s width, a block\'s length, a hole\'s diameter and depth, the overall size) and any dimensions you list. Returns "N of M dimensions match", '
+                  'each mismatch with the drawing\'s value and the part\'s, and what could not be checked. Call it before finishing a part built from a drawing.',
+                  (Param('dimensions', 'array', 'Dimensions to check besides the spec\'s (optional): "name = value at x, y, z along x|y|z", the point inside the '
+                         'feature (or the gap) in mm, such as ["slot width = 10 at 30, 20, 15 along x"]', False, default=[]),),
+                  lambda context, dimensions=None: _validate(context, dimensions), access='propose',
+                  returns='{verdict, summary, mismatches: [{name, expected, measured, note}], matched, unchecked, advice}',
+                  aliases=(('dims', 'dimensions'), ('checks', 'dimensions')), example='draft_validate(dimensions=["slot width = 10 at 30, 20, 15 along x"])'))
     register(Tool('draft.proposal', 'Make the proposal', 'The proposal for a person to review: the edit script (every command applied, in the app\'s words) and the model-level diff.', (), _proposal, access='propose', returns='{script, diff}'))
 
 

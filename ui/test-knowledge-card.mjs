@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { canReview, cardCommand, cardGroups, valueExpression } from './src/knowledgeMarks.js';
 
-const PART = 'User Library/WingBeamAssy/library/AftBracket_P0023.mt';
+const PART = 'User Library/ExampleBeam/library/AftBracket_P0023.mt';
 const data = {
   objects: [{ id: 'FL-6', kind: 'flag', statement: 'Countersink the holes.', onto: ['part_a'], trust: 'written', links: {} }, { id: 'W-1', kind: 'warning', statement: 'Hot.', onto: ['other'], trust: 'written' }],
   issues: [{ object: 'FL-6', level: 'warning', message: 'selector matches nothing' }],

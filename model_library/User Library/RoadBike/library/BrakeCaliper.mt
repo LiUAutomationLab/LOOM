@@ -2,18 +2,17 @@ MT BrakeCaliper {
   // A part of the RoadBike: drawn with the middle of the rotor's braking band on the origin, the rotor in the XZ plane, z out from the hub.
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A two-piston hydraulic disc caliper: a body sketched in section as a U over the rotor (0.6 mm pad clearance each side), 40 mm long, its edges rounded, two M5 post-mount threads in its outboard face, and a mounting foot reaching outboard (-Y) where it is fixed to a fork blade instead."; }
+  about { summary "A two-piston hydraulic disc caliper: a body sketched in section as a U over the rotor (0.6 mm pad clearance each side), 40 mm long, its edges rounded, two M5 post-mount threads in its outboard face, and a mounting foot reaching outboard (-Y) where it is fixed to a fork blade instead."; }
 
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.ported.solid;
+  outputs {
+    output Solid solid source steps.ported.solid;
   }
 
-  configuration {
+  parameters {
     parameter Length footReach domain [0 m,0.03 m] default 0.012 m;
   }
 
-  algorithm {
+  steps {
     module Geometry.Planes.StandardPlane side;
     side.orientation = "YZ";
     module Geometry.Sketches.Sketch section;

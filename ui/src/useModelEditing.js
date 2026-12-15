@@ -78,6 +78,11 @@ export default function useModelEditing({
 }) {
   const [source, setSource] = useState(''),
     [locations, setLocations] = useState({});
+  const sourceNow = useRef(''); sourceNow.current = source;
+  // a live build (chat/LiveBuildCard.jsx) is writing this file: only its own steps (group live-<run>) change the draft meanwhile; any other
+  // edit (3D, Inspect, a ribbon command, Undo) is refused with the mt-live-locked event, so the agent's steps never land on a changed draft
+  const liveLocked = (text, group) => window.mtLiveBuild?.path === librarySourcePath && !String(group || '').startsWith('live-') && text !== sourceNow.current;
+  const refuseLive = () => window.dispatchEvent(new CustomEvent('mt-live-locked', { detail: { path: librarySourcePath } }));
   const [error, setError] = useState(''),
     [pending, setPending] = useState(false);
   const [draftVersion, setDraftVersion] = useState(0),
@@ -186,6 +191,7 @@ export default function useModelEditing({
     };
   }, [scopeKey, signature, architecture, enabled, record, Boolean(libraryDocument)]);
   const editSource = useCallback((text, options) => {
+    if (liveLocked(text, options?.group)) { refuseLive(); return false; }
     editGroup.current = options?.group || null;   // edits sharing a group become one undo step
     editFinal.current = Boolean(options?.group && options?.final);
     immediate.current = Boolean(options?.immediate);
@@ -341,8 +347,8 @@ export default function useModelEditing({
       if (step === 'cancel') { editGroup.current = null; editFinal.current = false; }
     }
   }, [restore]);
-  const undo = useCallback(() => restore(-1), [restore]),
-    redo = useCallback(() => restore(1), [restore]);
+  const undo = useCallback(() => { if (window.mtLiveBuild?.path === librarySourcePath) { refuseLive(); return; } restore(-1); }, [restore, librarySourcePath]),   // eslint-disable-line react-hooks/exhaustive-deps
+    redo = useCallback(() => { if (window.mtLiveBuild?.path === librarySourcePath) { refuseLive(); return; } restore(1); }, [restore, librarySourcePath]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const handler = event => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName) || event.target.isContentEditable) return;

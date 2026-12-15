@@ -2,17 +2,17 @@ MT Sin {
   descriptor {
     version "0.8"; usage Template;
   }
-  methodSignature {
-    value Angle angle source configuration.angle;
-    output Real value source algorithm.value;
+  outputs {
+    value Angle angle source parameters.angle;
+    output Real value source steps.value;
   }
-  configuration {
+  parameters {
     parameter Angle angle required;
   }
-  algorithm {
+  steps {
     let Real value = sin(inputs.angle);
   }
-  naturalLanguage {
+  about {
     summary "Evaluate the sine of an angle, preserving explicit angle units."; useWhen "Use it to compute the sine of an angle with explicit units, returning a real value for model calculations.";
   }
 }

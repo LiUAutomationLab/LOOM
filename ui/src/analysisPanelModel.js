@@ -8,6 +8,8 @@ export const ACTION_KINDS = {
   'inspect:comb': 'comb', 'inspect:isocurves': 'isocurves', 'inspect:min-radius': 'min-radius', 'inspect:zebra': 'zebra', 'inspect:environment': 'environment',
   'inspect:continuity': 'continuity', 'inspect:contact': 'contact', 'inspect:compare': 'compare', 'inspect:self-intersection': 'self-intersection',
   'inspect:proximity': 'proximity', 'inspect:geometry': 'geometry', 'inspect:repair': 'repair', 'inspect:dependents': 'dependents', 'inspect:design': 'design',
+  'inspect:interference': 'interference', 'inspect:hole-alignment': 'hole-alignment',
+  'inspect:by-value': 'by-value', 'inspect:print-check': 'print-check', 'inspect:symmetry': 'symmetry', 'inspect:stack': 'stack', 'inspect:watched': 'watched', 'inspect:quality': 'quality', 'inspect:tolerance-status': 'tolerance-status',
   'inspect:sheet-check': 'sheet-check',   // audit SM-015: the sheet rules drawn on the part
 };
 
@@ -16,7 +18,7 @@ export const analysisKindOf = action => ACTION_KINDS[String(action || '')] || nu
 
 export const KIND_GROUPS = [
   ['Measure', [['measure', 'Measure'], ['section', 'Section on plane'], ['mass', 'Mass properties']]],
-  ['Check', [['contact', 'Check contact'], ['proximity', 'Proximity'], ['compare', 'Compare bodies'], ['draft', 'Draft analysis'], ['thickness', 'Thickness'],
+  ['Check', [['quality', 'Build quality'], ['interference', 'Interference'], ['hole-alignment', 'Hole alignment'], ['stack', 'Tolerance stack-up'], ['tolerance-status', 'Tolerance status'], ['watched', 'Watched values'], ['print-check', '3D print check'], ['symmetry', 'Symmetry'], ['by-value', 'Colour by value'], ['contact', 'Check contact'], ['proximity', 'Proximity'], ['compare', 'Compare bodies'], ['draft', 'Draft analysis'], ['thickness', 'Thickness'],
     ['accessibility', 'Accessibility'], ['components', 'Component colours'], ['geometry', 'Geometry check'], ['self-intersection', 'Self-intersection'], ['repair', 'Repair report'],
     ['sheet-check', 'Sheet check']]],
   ['Surface quality', [['zebra', 'Zebra'], ['curvature', 'Curvature map'], ['comb', 'Curvature comb'], ['isocurves', 'Isocurves'], ['min-radius', 'Minimum radius'],
@@ -41,6 +43,12 @@ export const DEFAULT_OPTIONS = {
   continuity: { angle_tolerance_deg: 0.1, samples: 12 },
   contact: { tolerance_mm: 0.001, sets: false, setA: [], setB: [], exclude: [] },
   proximity: { distance_mm: 1 },
+  interference: { clearance_mm: 0, touching: false, same_group: false, budget_seconds: 30, exclude: [] },
+  'hole-alignment': { tolerance_mm: 0.01, reach_mm: 0, gap_mm: 5 },   // reach 0: automatic, the middle of one hole inside the other
+  'by-value': { by: 'mass' },
+  'print-check': { up: [0, 0, 1], limit_deg: 45, minimum_mm: 0.8, bed_mm: [0, 0, 0] },   // bed 0, 0, 0: the size of the printer is not checked
+  symmetry: { tolerance_mm: 0.01 },
+  stack: {}, watched: {}, 'tolerance-status': {}, quality: { resize: true, seconds: 60 },
   compare: { against: 'bodies', a: '', b: '', revision: '', other: '', show: 'both', tolerance_mm3: 0, deviation: false, spacing_mm: 0, addedColor: '#3aa05a', removedColor: '#d9453b' },
   repair: { minimum_size_mm: 0 },
   dependents: { feature: '' },
@@ -53,7 +61,10 @@ const vector = value => (Array.isArray(value) ? value : [0, 0, 1]).map(Number);
 
 // The analyses that can run on some of the bodies only (the form's `bodies`: ids; empty is every body).
 export const BODY_SUBSET_KINDS = ['section', 'mass', 'draft', 'thickness', 'accessibility', 'components', 'curvature', 'min-radius', 'zebra', 'environment',
-  'isocurves', 'comb', 'continuity', 'contact', 'self-intersection', 'proximity', 'geometry', 'repair'];
+  'isocurves', 'comb', 'continuity', 'contact', 'self-intersection', 'proximity', 'geometry', 'repair', 'interference', 'hole-alignment', 'by-value', 'print-check', 'symmetry', 'tolerance-status'];
+
+// Panels that ask the server themselves (MoreChecks.jsx): no options form, no Run
+export const OWN_KINDS = ['stack', 'watched'];
 
 // The analyses that can run on picked faces or edges only (P15): clicks in the 3D view while the analysis is open; none picked is every body.
 // What a click picks: the face (isocurves, minimum radius), the edge (continuity), the edge or the face's edges (comb), the plane of a face (section).
@@ -115,6 +126,13 @@ function kindOptions(kind, form, picks) {
       ...(form.sets && (form.setA || []).length && (form.setB || []).length ? { sets: [[...form.setA], [...form.setB]] } : {}),
       ...((form.exclude || []).length ? { exclude: form.exclude.map(pair => [...pair]) } : {}) };
     case 'design': return Object.fromEntries(['measures', 'sketchCounts', 'timeline', 'bodyList'].filter(key => form[key]).map(key => [key, true]));
+    case 'interference': return { clearance: Math.max(0, mm(form.clearance_mm)), budget_seconds: Number(form.budget_seconds) > 0 ? Number(form.budget_seconds) : 30,
+      ...(form.touching ? { touching: true } : {}), ...(form.same_group ? { same_group: true } : {}), ...((form.exclude || []).length ? { exclude: form.exclude.map(pair => [...pair]) } : {}) };
+    case 'hole-alignment': return { tolerance: mm(form.tolerance_mm) || 1e-5, gap: Math.max(0, mm(form.gap_mm)), ...(Number(form.reach_mm) > 0 ? { reach: mm(form.reach_mm) } : {}) };
+    case 'by-value': return { by: form.by || 'mass' };
+    case 'print-check': { const bed = vector(form.bed_mm || [0, 0, 0]); return { up: vector(form.up), limit_deg: Number(form.limit_deg) || 45, ...(Number(form.minimum_mm) > 0 ? { minimum: mm(form.minimum_mm) } : {}), ...(bed.every(side => side > 0) ? { bed: bed.map(mm) } : {}) }; }
+    case 'quality': return { resize: form.resize !== false, seconds: Number(form.seconds) || 60 };
+    case 'symmetry': return { tolerance: mm(form.tolerance_mm) || 1e-5 };
     case 'proximity': return { distance: mm(form.distance_mm) || 0.001 };
     case 'compare': {
       const base = form.against === 'version' ? { against: 'version', revision: form.revision || 'HEAD' } : form.against === 'file' ? { against: 'file', other: form.other || '' } : { against: 'bodies', a: form.a, b: form.b };
@@ -162,7 +180,7 @@ export function formatValue(value, unit, units = 'mm', decimals = 2) {
   if (Array.isArray(value)) {
     if (unit === 'point' || unit === 'vector' || unit === 'm') return `${value.map(v => formatLength(v, units, decimals).replace(/ \S+$/, '')).join(', ')} ${units}`;
     if (unit === 'direction') return value.map(v => trim(v, 4)).join(', ');
-    return value.map(v => (typeof v === 'number' ? trim(v, 5) : String(v))).join(', ');
+    return value.map(v => (typeof v === 'number' ? trim(v, 5) : String(v))).join(', ') + (unit === 'mm4' ? ' mm⁴' : '');
   }
   if (typeof value !== 'number') return String(value);
   switch (unit) {
@@ -171,6 +189,7 @@ export function formatValue(value, unit, units = 'mm', decimals = 2) {
     case 'm3': return formatVolume(value, units, decimals);
     case 'deg': return `${trim(value, 5)}°`;
     case 'kg': return `${trim(value, 6)} kg`;
+    case 'mm4': return `${trim(value, 6)} mm⁴`;
     case '': return Number.isInteger(value) ? String(value) : trim(value, 6);
     default: return `${trim(value, 5)} ${unit}`;
   }

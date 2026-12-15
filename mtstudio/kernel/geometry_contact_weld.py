@@ -105,9 +105,9 @@ def _outward_normal_at(face, point):
 
 def _distance(point, shape):
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from mtstudio.kernel.true_distance import distance as true_distance
     from OCP.gp import gp_Pnt
-    measure = BRepExtrema_DistShapeShape(BRepBuilderAPI_MakeVertex(gp_Pnt(*point)).Vertex(), shape)
+    measure = true_distance(BRepBuilderAPI_MakeVertex(gp_Pnt(*point)).Vertex(), shape)
     return measure.Value() if measure.IsDone() else 1e9
 
 
@@ -671,11 +671,12 @@ def _clear_inside(sections, parts):
 
 def _obstructed(bead, a, b, avoid=(), sections=None):
     """Whether more than 5% of the bead lies inside a, b or a solid in `avoid`. With the bead's sections, a bead none of whose inside points
-    is in a part is clear at once; any other is measured with the exact booleans."""
+    is in a part is clear at once; any other, and every straight bead, is measured with the exact booleans (until 2026-12-13 a straight bead 39%
+    inside the tube beside it was kept: FoldingScooter's neck gusset)."""
     whole = _volume(bead)
     if whole <= 0:
         return True
-    if sections and _clear_inside(sections, (a, b, *avoid)):
+    if sections and len(sections) > 2 and _clear_inside(sections, (a, b, *avoid)):   # a straight bead has one section, at its start: too little to judge by, and its boolean is quick
         return False
     return _cut_volume(bead, (a, b, *avoid)) > 0.05 * whole
 

@@ -14,9 +14,9 @@ earlier common-language audit (all history).
 Legacy geometry-body examples in section 2b are compatibility syntax; section 2 is
 the current authoring form, and its examples are checked by a test.
 
-Collections and Geometry use one `algorithm` body: `module Class name;` declarations,
+Collections and Geometry use one `steps` body: `module Class name;` declarations,
 bindings, expressions and ordered control flow. Backend invocation is
-`algorithm { operation name; }` (with `arguments { }` only for ports that differ).
+`steps { operation name; }` (with `arguments { }` only for ports that differ).
 `Collections.Maps.Map<T, R>` calls a Method once per item in an MT `for each` loop;
 the older `LegacyMap` / `Count` calls specialise to typed recipe methods
 (`studio_collection_editing.py`).
@@ -99,28 +99,27 @@ A file has these sections, in this order:
 | Section | What it holds |
 | --- | --- |
 | `descriptor` | Metadata: `version`, `usage` (`Instance` for a model, `Template` for a reusable class), `role` (`Part`, `Assembly`, `Document`, `Declaration`, `Interface`; see MT_GRAMMAR.md), `implementation Primitive` for a class that calls a kernel operation. |
-| `naturalLanguage` | `summary "..."`, `useWhen "..."` (when to pick this class) and optional aliases and concepts: text for people, search and agents, never executed. |
-| `methodSignature` | The public contract. `values configuration;` makes every parameter an input; `output Type name source algorithm.instance.port;` names each public result. |
-| `configuration` | `parameter Type name domain [low, high] default value;`, or `required` / `optional` for an input that has no default. |
-| `algorithm` | The construction: module instances, their bindings, `let` values, `check`s and loops. |
+| `about` | `summary "..."`, `useWhen "..."` (when to pick this class) and optional aliases and concepts: text for people, search and agents, never executed. |
+| `outputs` | What the class gives out; every parameter is an input. `output Type name source steps.instance.port;` names each public result. |
+| `parameters` | `parameter Type name domain [low, high] default value;`, or `required` / `optional` for an input that has no default. |
+| `steps` | The construction: module instances, their bindings, `let` values, `check`s and loops. |
 
 ### A complete model
 
 ```mt
 MT HoledPlate {
   descriptor { version "1.0"; usage Instance; }
-  naturalLanguage { summary "A rectangular steel plate with one round hole through its middle."; }
-  methodSignature {
-    values configuration;
-    output Solid plate source algorithm.steel.solid;
+  about { summary "A rectangular steel plate with one round hole through its middle."; }
+  outputs {
+    output Solid plate source steps.steel.solid;
   }
-  configuration {
+  parameters {
     parameter Length width domain [10 mm, 1000 mm] default 120 mm;
     parameter Length depth domain [10 mm, 1000 mm] default 80 mm;
     parameter Length thickness domain [1 mm, 50 mm] default 6 mm;
     parameter Length holeRadius domain [1 mm, 30 mm] default 8 mm;
   }
-  algorithm {
+  steps {
     // the blank: a box on the origin
     module Geometry.Points.PointXYZ origin;
     module Geometry.Solids.Box blank;
@@ -191,7 +190,7 @@ Write one or the other for a given input, not both (a second binding of the same
 
 ### A reusable class
 
-A class other files call has `usage Template`. A *composite* has an `algorithm` like the model
+A class other files call has `usage Template`. A *composite* has a `steps` like the model
 above. A *primitive* calls one kernel operation. With `operation name;` alone, every input goes to the
 operation's port of the same name; write an `arguments { port = expression; }` block only for a port that is
 named or computed differently. The Slot primitive (abridged) needs no block:
@@ -199,18 +198,17 @@ named or computed differently. The Slot primitive (abridged) needs no block:
 ```mt
 MT Slot {
   descriptor { version "0.1"; usage Template; implementation Primitive; }
-  naturalLanguage { summary "Native sheet-metal slot cut through a sheet at a point."; }
-  methodSignature {
-    values configuration;
+  about { summary "Native sheet-metal slot cut through a sheet at a point."; }
+  outputs {
     output Solid solid;
   }
-  configuration {
+  parameters {
     parameter Solid sheet required;
     parameter Point at required;
     parameter Length slotLength domain [0.1 mm, 10000 mm] default 20 mm;
     parameter Length slotWidth domain [0.1 mm, 10000 mm] default 4 mm;
   }
-  algorithm {
+  steps {
     operation sheetSlot;
   }
 }
@@ -271,7 +269,7 @@ normal points straight up or down, u is +X. Then v = normal x u.
 | `PlaneFromFace` | the face's outward normal (`flip` turns it inward) | Z x normal | normal x u |
 
 So on the front plane XZ a positive extrude grows toward -Y and an
-`OffsetPlane` of +20 mm from XZ sits at Y = -20 mm. Use `reverse = true` on
+`OffsetPlane` of +20 mm from XZ sits at Y = -20 mm. Use `flip = true` on
 `ExtrudeClosedProfile`, `ExtrudeCut`, `ExtrudeUpToNext` or `CutUpToNext` (or a
 negative distance) to go the other way. For `AnglePlane`, when the hinge axis
 is level u lies along the hinge (its sign is the one that keeps u = Z x
@@ -452,7 +450,7 @@ descriptor modules, and compiles supported geometry. For a signature-only
 method it creates placeholder input/output objects and a seeded recipe; for
 explicitly connected older syntax `_legacy_geometry` lowers the connections;
 otherwise it preserves a definition-only view. `_bind_defaults` connects
-configuration parameters to value ports. `evaluate_library_workspace`
+parameters to value ports. `evaluate_library_workspace`
 validates the request and returns the built results (from the build cache when
 the model is already built) or warnings.
 Nothing in this module saves a recipe or a product file.
@@ -490,7 +488,7 @@ editor IDs into MT annotation text.
 
 Despite its legacy name, this is a **passive MT method catalog builder**.
 `parse_mt` removes comments, reads class/summary/aliases/concepts,
-configuration rows, an explicit `methodSignature`, geometry interface
+configuration rows, an explicit `outputs`, geometry interface
 requirements, outputs, and operations. It maps MT output types to internal
 geometry types and marks example methods nonselectable. For
 `compositePointLine`, it also parses the class's authored implementation.

@@ -60,3 +60,8 @@ test('other classes keep the scaling to the model; joint limits and stock length
   assert.deepEqual(insertLengths('Geometry.Joints.SliderJoint', [{ name: 'offsetMin', metres: -1000 }, { name: 'offsetMax', metres: 1000 }], null), {});
   assert.deepEqual(insertLengths('Geometry.Weldments.StructuralMember', [{ name: 'stockLength', metres: 6 }, { name: 'width', metres: 0.04 }], null), { width: null });
 });
+
+test('a ladder keeps its size beside a small model (audit TR-030)', () => {
+  assert.deepEqual(insertLengths('Geometry.Weldments.Ladder', [{ name: 'height', metres: 3 }], 0.2), { height: null });
+  assert.notEqual(insertLengths('Geometry.Solids.RectBeam', [{ name: 'height', metres: 3 }], 0.2).height, null);
+});

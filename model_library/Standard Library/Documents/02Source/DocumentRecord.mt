@@ -1,6 +1,6 @@
 MT DocumentRecord {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L0"; }
-  naturalLanguage {
+  about {
     summary "A document as a whole: its id, title, origin and family.";
     concepts {
       Documents.Source;

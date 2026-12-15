@@ -1,21 +1,21 @@
-.mtc-drawing { display: grid; gap: 8px; font-size: calc(var(--mtc-text, 14px) - 1.5px); }
+.mtc-drawing { display: grid; gap: 8px; font-size: var(--mtc-small); }
 .mtc-drawing figure { margin: 0; display: grid; gap: 2px; }
 .mtc-drawing figure button { padding: 0; border: 1px solid var(--k-line); border-radius: 6px; background: #fff; cursor: zoom-in; overflow: hidden; display: block; }
 .mtc-drawing figure img { display: block; width: 100%; height: auto; }
-.mtc-drawing figcaption { color: var(--k-dim); font-size: 11px; text-align: center; }
+.mtc-drawing figcaption { color: var(--k-dim); font-size: var(--mtc-caption); text-align: center; }
 .mtc-drawing-compare { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: start; }   /* the drawing full width above the views: side by side it is too small to read */
 .mtc-drawing-views { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .mtc-drawing-views { display: grid; gap: 4px; }
 /* Option C (2026-12-08): no box and no bold heading; the question in the reading serif a size down, small radios, the ranges quiet */
 .mtc-drawing-choices { margin: 0; padding: 8px 0 0; border: 0; border-top: 1px solid var(--k-line); display: grid; gap: 8px; min-width: 0; }
-.mtc-drawing-choices legend { float: left; width: 100%; padding: 0; margin-bottom: 4px; font-weight: 400; font-size: calc(var(--mtc-text, 14px) - 2.5px); color: var(--k-dim); }
+.mtc-drawing-choices legend { float: left; width: 100%; padding: 0; margin-bottom: 4px; font-weight: 400; font-size: var(--mtc-caption); color: var(--k-dim); }
 .mtc-drawing-choice { display: grid; gap: 4px; clear: both; }
-.mtc-drawing-question { margin: 0 0 2px; font-family: "Source Serif 4", Charter, "Iowan Old Style", Georgia, serif; font-size: calc(var(--mtc-text, 14px) - 1px); line-height: 1.55; font-optical-sizing: auto; }
-.mtc-drawing-choice label { display: flex; gap: 7px; align-items: center; min-height: 22px; cursor: pointer; font-size: calc(var(--mtc-text, 14px) - 1.5px); font-weight: 400; }
+.mtc-drawing-question { margin: 0 0 2px; font-family: "Source Serif 4", Charter, "Iowan Old Style", Georgia, serif; font-size: var(--mtc-small); line-height: 1.55; font-optical-sizing: auto; }
+.mtc-drawing-choice label { display: flex; gap: 7px; align-items: center; min-height: 22px; cursor: pointer; font-size: var(--mtc-small); font-weight: 400; }
 .mtc-drawing-choice input[type="radio"] { width: 13px; height: 13px; margin: 0; accent-color: var(--k-accent); flex: none; }
-.mtc-drawing-choice label small { color: var(--k-dim); font-size: calc(var(--mtc-text, 14px) - 2.5px); }
+.mtc-drawing-choice label small { color: var(--k-dim); font-size: var(--mtc-caption); }
 .mtc-drawing-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
-.mtc-drawing-foot .mtc-dim { font-size: calc(var(--mtc-text, 14px) - 2.5px); }
+.mtc-drawing-foot .mtc-dim { font-size: var(--mtc-caption); }
 .mtc-drawing-ticks table { width: 100%; border-collapse: collapse; margin-top: 4px; }
 .mtc-drawing-ticks th { text-align: left; color: var(--k-dim); font-weight: 500; }
 .mtc-drawing-ticks td, .mtc-drawing-ticks th { padding: 2px 6px 2px 0; vertical-align: top; }
@@ -25,5 +25,40 @@
 .mtc-drawing-open ul { margin: 4px 0; padding-left: 18px; } .mtc-drawing-open ul.asked li::marker { content: '? '; }
 .mtc-drawing-zoom { position: fixed; inset: 0; z-index: 1000; background: rgb(0 0 0 / 70%); display: grid; place-items: center; cursor: zoom-out; }
 .mtc-drawing-zoom img { max-width: 92vw; max-height: 92vh; background: #fff; border-radius: 6px; }
-.mtc-proposal-delta { font-weight: 400; color: var(--k-dim); font-size: calc(var(--mtc-text, 14px) - 2px); }   /* one quiet meta line, not a second bold title */
+.mtc-proposal-delta { font-weight: 400; color: var(--k-dim); font-size: var(--mtc-small); }   /* one quiet meta line, not a second bold title */
 .mtc-proposal-head strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }   /* a long title stays a title: two lines at most */
+/* checked against the drawing, dimension by dimension (DimensionCheck.jsx): the headline always shows, a mismatch is listed open */
+.mtc-dimcheck { display: grid; gap: 4px; font-size: var(--mtc-small); }
+.mtc-dimcheck-head { margin: 0; display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.mtc-dimcheck-head strong { font-weight: 500; }
+.mtc-dimcheck-head.good svg, .mtc-dimcheck .good { color: #3a9a5b; } .mtc-dimcheck-head.bad svg, .mtc-dimcheck .bad { color: #d9534f; }
+.mtc-dimcheck-bad { margin: 0; padding-left: 18px; color: #d9534f; } .mtc-dimcheck-bad b { font-weight: 600; }
+.mtc-dimcheck-all summary { cursor: pointer; color: var(--k-dim); }
+.mtc-dimcheck-all table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.mtc-dimcheck-all th { text-align: left; color: var(--k-dim); font-weight: 500; }
+.mtc-dimcheck-all td, .mtc-dimcheck-all th { padding: 2px 6px 2px 0; vertical-align: top; }
+.mtc-dimcheck-all tr[data-ok="no"] td { color: #d9534f; }
+.mtc-dimcheck-all ul { margin: 2px 0; padding-left: 18px; }
+/* the reader's own questions: open and answerable, set apart so they are not missed (human test 2026-12-11) */
+.mtc-drawing-asked { margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--k-accent, #d97757); border-radius: 8px; display: grid; gap: 8px; min-width: 0;
+  background: color-mix(in srgb, var(--k-accent, #d97757) 7%, transparent); }
+.mtc-drawing-asked legend { padding: 0 4px; font-weight: 600; }
+.mtc-drawing-asked .chat-hint { margin: 0; }
+.mtc-drawing-ask { display: grid; gap: 4px; min-width: 0; }
+.mtc-drawing-ask span { line-height: 1.4; }
+.mtc-drawing-ask input[type="text"] { width: 100%; min-width: 0; box-sizing: border-box; }
+.mtc-drawing-asked .button { justify-self: start; }
+/* what the model saw in the built views (DrawingReview.jsx ViewLook) */
+.mt-chat.mtc .mtc-drawing-look { margin: 6px 0; font-size: var(--mtc-small); line-height: var(--mtc-leading-rows); }
+.mt-chat.mtc .mtc-drawing-look p { margin: 0 0 2px; }
+.mt-chat.mtc .mtc-drawing-look ul { margin: 2px 0 4px; padding-left: 16px; }
+.mt-chat.mtc .mtc-drawing-look li { color: var(--mtc-warn); }
+.mt-chat.mtc .mtc-drawing-look li strong { text-transform: capitalize; }
+.mt-chat.mtc .mtc-ok-text { color: var(--mtc-ok); }
+/* the card's one answer (DrawingReview.jsx Verdict) */
+.mt-chat.mtc .mtc-drawing-verdict { margin: 4px 0 8px; font-size: var(--mtc-body); line-height: var(--mtc-leading-rows); }
+.mt-chat.mtc .mtc-drawing-verdict p { margin: 0; display: flex; align-items: center; gap: 6px; }
+.mt-chat.mtc .mtc-drawing-verdict.good { color: var(--mtc-ok); }
+.mt-chat.mtc .mtc-drawing-verdict.bad > p:first-child { color: var(--mtc-bad); }
+.mt-chat.mtc .mtc-drawing-verdict ul { margin: 4px 0; padding-left: 18px; font-size: var(--mtc-small); }
+.mt-chat.mtc .mtc-drawing-verdict .mtc-dim { font-size: var(--mtc-small); }

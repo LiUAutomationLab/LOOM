@@ -74,7 +74,7 @@ test('SK-015/SK-016: solver statements read in words, the reason kept', () => {
   assert.ok(sameStatement('dim dy p1 p2 #0 at 0.01 0.02 ordinate', 'dim dy p1 p2 #0 (without it the rest can be met)'));
   assert.equal(readableStatement(model, 'dim dy p1 p2 #0 (without it the rest can be met)', writeItem), 'Vertical distance: p1, p2 = 10 mm (without it the rest can be met)');
   assert.equal(readableStatement(model, 'tangent X Y', writeItem), 'tangent X Y', 'no match: as it came');
-  assert.match(source('sketch/SketchEditor.jsx'), /cannot all be met: \$\{result\.failed\.slice\(0, 3\)\.map\(text => readableStatement\(/);
+  assert.match(source('sketch/SketchEditor.jsx'), /\$\{CONFLICT\} \$\{result\.failed\.slice\(0, 3\)\.map\(text => readableStatement\(/);
 });
 
 // Audit SK-016 (2026-12-08)
@@ -99,4 +99,10 @@ test('SK-016: the conflict card offers undo, driven and remove, and only those t
   assert.match(editor, /tryRepairs\(repairChoices\(current, previous, culprits/, 'the editor tries each before offering it');
   assert.match(editor, /onPointerEnter={\(\) => setRepairPreview\(choice\)}/, 'pointing at a choice previews it');
   assert.match(editor, /sk-repair-ghost/);
+});
+
+test('the conflict is said once: the red bar is left out while the card with the ways out is open', async () => {
+  const { CONFLICT } = await import('./src/sketch/sketchRepair.js');
+  assert.match(CONFLICT, /cannot all be met/);
+  assert.ok(source('sketch/SketchEditor.jsx').includes('!(repair && !refOffer && !keep && problem.startsWith(CONFLICT))'));
 });

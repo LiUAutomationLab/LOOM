@@ -78,7 +78,7 @@ export const PROMPTS = {
   ScaleSolid: { factor: SCALE_FACTOR, about: SCALE_ABOUT },
   ScaleSolids: { factor: SCALE_FACTOR, about: 'Optional: click the point to scale about. Empty scales about the middle of all the bodies together.', solids: 'Click the bodies to scale together.' },
   // TG-226
-  MoveCopy: { dx: 'How far to move along X, e.g. 50 mm (Y and Z below).', about: 'Turn about the X, Y or Z axis through the pivot, or about a clicked face or edge (Turn about a click).',
+  MoveCopy: { dx: 'How far to move along X, e.g. 50 mm (Y and Z below).', about: 'Click a face or edge to turn about, or pick X, Y or Z.',
     aboutAt: 'Click a round face or an edge to turn about its axis, or a flat face to turn about its normal.', angle: 'How far to turn, e.g. 90 deg. 0 only moves.',
     copy: 'On: keep the original and add the copies.', count: 'How many copies, each moved again from the last (a row, or a ring when turned).' },
   // Partly-fixed rows (2026-12-09): TG-073, TG-184

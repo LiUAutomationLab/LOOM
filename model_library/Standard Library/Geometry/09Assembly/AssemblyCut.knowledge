@@ -1,0 +1,13 @@
+knowledge Geometry.Assembly.AssemblyCut {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "a cut across the chosen parts of an assembly, kept out of the part files";
+  notFor "a cut in one part: make it in the part with ExtrudeCut";
+  input solids "the parts to cut, where they stand";
+  input profile "the closed sketch to cut with";
+  input plane "the plane of that sketch";
+  input depth "how deep, along the plane's normal; 0 cuts right through both ways";
+  input flip "cut to the other side of the plane";
+  input tools "bodies to take away instead of a sketch; they are not drawn";
+  aliases { "assembly feature"; "machining after welding"; "cut across parts"; "assembly cut"; }
+  shows { kind cut; why "takes material out of parts in the assembly"; }
+}

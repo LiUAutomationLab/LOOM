@@ -1,0 +1,17 @@
+{
+  "skill": "record-a-source",
+  "pick": [
+    "Read this old standard into the project.",
+    "Record what this legacy specification says and what is unclear in it.",
+    "Add this PDF standard as a source and keep its statements.",
+    "Put this company standard in the project sources.",
+    "Import this legacy document and note what it states."
+  ],
+  "skip": [
+    "Write a specification for this part.",
+    "Build the part from the attached drawing.",
+    "Open the source code of the model.",
+    "Use standard M6 screws.",
+    "Where does this value come from?"
+  ]
+}

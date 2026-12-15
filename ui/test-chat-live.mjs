@@ -13,7 +13,7 @@ try {
   assert.equal(status.graph_available, true, 'LangGraph is unavailable in the Studio backend');
   assert.equal(status.model_configured, true, 'No local chat model is configured');
   await page.getByRole('button', { name: 'RibFrameRectangles', exact: true }).click();
-  await page.getByRole('button', { name: '3D', exact: true }).click();
+  await page.locator('.lens-switch button[data-view="three"]').click();
   await page.getByRole('tab', { name: 'Chat' }).click();
   await page.waitForFunction(chatIsReady);
 

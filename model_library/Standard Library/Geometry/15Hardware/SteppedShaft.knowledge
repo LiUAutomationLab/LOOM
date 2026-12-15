@@ -1,0 +1,18 @@
+knowledge Geometry.Hardware.SteppedShaft {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "A shaft from a list of steps: the diameter and the length of each, from the start of the axis on";
+  input diameters "the diameter of each step";
+  input lengths "the length of each step";
+  input bore "a hole through the whole shaft; 0 for none";
+  input chamfer "the chamfer at both ends";
+  input cornerRadius "the round in the corner of each step";
+  input undercut "the undercut in every corner (DIN 509): E into the thinner step, F into the shoulder too";
+  input bending "the bending moment in Nm";
+  input torque "the torque in Nm";
+  input material "the material, for the weight";
+  input axis "the axis line: starts where the part begins and runs the way it goes";
+  input axisSolid "the body whose round face, rim or edge is clicked for the axis";
+  input axisAt "a click on that round face, rim or edge";
+  aliases { "shaft generator"; "turned shaft"; "axle"; }
+  shows { section component; kind add; why "a machine part of its own"; }
+}

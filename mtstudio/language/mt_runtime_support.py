@@ -15,7 +15,7 @@ INTRINSIC_ARGUMENTS = {
     'sphere': {'center':'inputs.center','radius':'inputs.radius','diameter':'inputs.diameter','operation':'inputs.operation','targets':'inputs.targets'},
     'cylinder': {'axis':'inputs.axis','radius':'inputs.radius','diameter':'inputs.diameter','operation':'inputs.operation','targets':'inputs.targets','axisSolid':'inputs.axisSolid','axisAt':'inputs.axisAt','height':'inputs.height'},
     'closedPolygonProfile': {'points':'inputs.points'},
-    'extrudeClosedProfile': {'profile':'inputs.profile','plane':'inputs.plane','distance':'inputs.distance','reverse':'inputs.reverse','fromPlane':'inputs.fromPlane','startOffset':'inputs.startOffset','operation':'inputs.operation','targets':'inputs.targets'},
+    'extrudeClosedProfile': {'profile':'inputs.profile','plane':'inputs.plane','distance':'inputs.distance','flip':'inputs.flip','fromPlane':'inputs.fromPlane','startOffset':'inputs.startOffset','operation':'inputs.operation','targets':'inputs.targets'},
     'collectionMap': {name: 'inputs.' + name for name in ('items', 'itemType', 'method', 'bindings')},
     'collectionCount': {'items': 'inputs.items', 'itemType': 'inputs.itemType'},
     'addReal': {'left': 'inputs.left', 'right': 'inputs.right'},

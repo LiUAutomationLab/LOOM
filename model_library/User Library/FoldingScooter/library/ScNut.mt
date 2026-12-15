@@ -1,14 +1,14 @@
 MT ScNut {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A hexagon nut built along z from z = 0, with its threaded bore through it: across flats about 1.6 times the nominal diameter, 0.8 of the diameter thick. One solid, zinc-plated steel."; }
-  methodSignature {
-    value Length diameter source configuration.diameter;
-    output Solid solid source algorithm.nut.solid;
+  about { summary "A hexagon nut built along z from z = 0, with its threaded bore through it: across flats about 1.6 times the nominal diameter, 0.8 of the diameter thick. One solid, zinc-plated steel."; }
+  outputs {
+    value Length diameter source parameters.diameter;
+    output Solid solid source steps.nut.solid;
   }
-  configuration {
+  parameters {
     parameter Length diameter domain [0.001 m,0.05 m] default 0.008 m;
   }
-  algorithm {
+  steps {
     let Length r = inputs.diameter * 0.924;
     let Length rh = r * 0.5;
     let Length rv = r * 0.866;

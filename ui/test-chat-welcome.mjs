@@ -25,7 +25,7 @@ test('a model with parameters asks about them; one without offers to make some',
 });
 
 test('a model of several parts asks what they are', () => {
-  const source = 'MT Set {\n  methodSignature { output List<Solid> white source algorithm.white; }\n}';
+  const source = 'MT Set {\n  outputs { output List<Solid> white source steps.white; }\n}';
   assert.equal(starterQuestions({ sourcePath: 'Set/Set.mt', source })[0], 'Which parts make up this model?');
 });
 

@@ -9,12 +9,11 @@
 // Volume = (80*50 - 4*(5^2 - pi*5^2/4))*8 - 2*pi*3^2*8 = 31828.3 - 452.4 = 31375.9 mm3 (before 39434.5: down 8058.6, as expected).
 MT EditPlate {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (model-editing), after: the same plate 2 mm thinner, holes 60 mm apart, corners rounded in its sketch."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.holes.solid;
+  about { summary "Skill example (model-editing), after: the same plate 2 mm thinner, holes 60 mm apart, corners rounded in its sketch."; }
+  outputs {
+    output Solid solid source steps.holes.solid;
   }
-  configuration {
+  parameters {
     parameter Length length domain [0.02 m,1 m] default 80 mm;
     parameter Length width domain [0.02 m,1 m] default 50 mm;
     parameter Length thickness domain [0.002 m,0.1 m] default 8 mm;
@@ -22,7 +21,7 @@ MT EditPlate {
     parameter Length holeDiameter domain [0.002 m,0.05 m] default 6 mm;
     parameter Length cornerRadius domain [0.001 m,0.02 m] default 5 mm;
   }
-  algorithm {
+  steps {
     // Base feature: the plate outline, centred on the origin, corners rounded in the sketch, extruded up
     module Geometry.Planes.StandardPlane top;
     top.orientation = "XY";

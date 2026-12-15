@@ -7,8 +7,8 @@ bend radius, a tolerance, a clash allow-list, a limit) and never reach a state o
     {"rules": [{"pattern": "configuration.minBendRadius", "reason": "shop tooling"},
                {"pattern": "*.status", "forbid": ["released"], "reason": "release is a person's decision"}]}
 
-A pattern is a case-insensitive wildcard over the symbol paths and binding slots the model diff reports (`configuration.width`,
-`algorithm.hammer.sizeX`), matching the whole path or any tail of it (`hammer.sizeX` is enough). A rule without `forbid` refuses any change to what it names, including removing it. With `forbid` it refuses only a new
+A pattern is a case-insensitive wildcard over the symbol paths and binding slots the model diff reports (`parameters.width`,
+`steps.hammer.sizeX`), matching the whole path or any tail of it (`hammer.sizeX` is enough). A rule without `forbid` refuses any change to what it names, including removing it. With `forbid` it refuses only a new
 value in that list. Nothing an agent can call writes this file: it is a person's, edited outside the agent's tools.
 
 Enforcement is on the model diff, not on the command, so it holds whichever command or sequence made the change. The draft tools undo a
@@ -23,6 +23,7 @@ from pathlib import Path
 
 from mtstudio.harness import brief as briefs
 from mtstudio.harness import units
+from mtstudio.language.mt_words import path_id
 
 FILE = ('harness', 'protected.json')
 LIMIT = 200
@@ -79,8 +80,8 @@ def write(root, project, rules) -> list[dict]:
 
 
 def _matches(rule: dict, name: str) -> bool:
-    """The pattern matches the whole symbol path or any tail of it, so `base.sizeY` finds `algorithm.base.sizeY`."""
-    parts, pattern = name.lower().split('.'), rule['pattern'].lower()
+    """The pattern matches the whole symbol path or any tail of it, so `base.sizeY` finds `steps.base.sizeY`."""
+    parts, pattern = path_id(name.lower()).split('.'), path_id(rule['pattern'].lower())      # `parameters.width` and the older `configuration.width` are one name
     return any(fnmatch.fnmatchcase('.'.join(parts[start:]), pattern) for start in range(len(parts)))
 
 

@@ -1,15 +1,14 @@
 MT SnapHook {
   descriptor { version "0.2"; usage Template; }
-  naturalLanguage { summary "A cantilever snap hook standing up (+Z) from a flat face: a flexible arm with a ramped catch on its +Y side at the tip. The arm is width wide (X) and thickness thick (Y) and stands height; the catch sticks out hookDepth in +Y over the top hookHeight of the arm, ramped on top so a mating part slides over it and flat underneath so it holds. x, y, z is the middle of the base of the arm, on its -Y side. The arm starts 1% of its height inside the part so no coplanar faces remain. Rule of thumb for plastic: arm length about 5 to 10 times its thickness, catch depth no more than about 2 times the thickness. hookAngle tilts the underside of the catch up toward its tip (0 = flat underneath, a hook that holds for good; 30 to 45 degrees lets it be pulled off again). join false gives the hook as a body of its own (arm and catch), not joined to the part. at (a pick on any face of the solid) stands the hook on that face at the pick, along its outward normal, instead of on a +Z face at x, y, z; spin turns it about the normal, so the catch faces any way (0: the face plane's level direction is X, the catch on its Y side)."; useWhen "Add a cantilever snap hook standing up from a flat face to catch a lip on a mating part."; }
-  methodSignature {
-    value Solid solid source configuration.solid;
-    value Length x source configuration.x;
-    value Length y source configuration.y;
-    value Length z source configuration.z;
-    values configuration;
-    output Solid solid source algorithm.placed.solid;
+  about { summary "A cantilever snap hook standing up (+Z) from a flat face: a flexible arm with a ramped catch on its +Y side at the tip. The arm is width wide (X) and thickness thick (Y) and stands height; the catch sticks out hookDepth in +Y over the top hookHeight of the arm, ramped on top so a mating part slides over it and flat underneath so it holds. x, y, z is the middle of the base of the arm, on its -Y side. The arm starts 1% of its height inside the part so no coplanar faces remain. Rule of thumb for plastic: arm length about 5 to 10 times its thickness, catch depth no more than about 2 times the thickness. hookAngle tilts the underside of the catch up toward its tip (0 = flat underneath, a hook that holds for good; 30 to 45 degrees lets it be pulled off again). join false gives the hook as a body of its own (arm and catch), not joined to the part. at (a pick on any face of the solid) stands the hook on that face at the pick, along its outward normal, instead of on a +Z face at x, y, z; spin turns it about the normal, so the catch faces any way (0: the face plane's level direction is X, the catch on its Y side)."; useWhen "Add a cantilever snap hook standing up from a flat face to catch a lip on a mating part."; }
+  outputs {
+    value Solid solid source parameters.solid;
+    value Length x source parameters.x;
+    value Length y source parameters.y;
+    value Length z source parameters.z;
+    output Solid solid source steps.placed.solid;
   }
-  configuration {
+  parameters {
     parameter Solid solid required;
     parameter Length x default 0 m; parameter Length y default 0 m; parameter Length z default 0 m;
     parameter Length width domain [0.0001 m,10 m] default 5 mm;
@@ -22,7 +21,7 @@ MT SnapHook {
     parameter List<Point> at default [];
     parameter Angle spin domain [-360 deg,360 deg] default 0 deg;
   }
-  algorithm {
+  steps {
     module Geometry.Operations.FaceFrame local;
     local.solid = inputs.solid;
     local.at = inputs.at;

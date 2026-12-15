@@ -41,6 +41,8 @@ export default function HistoryPop({ excluded = false, project, sourcePath, thre
     if (row.source_path === sourcePath && row.project_id === project) { onChoose(row.thread_id); return; }
     sessionStorage.setItem(`mt-chat:${row.project_id}:${row.source_path}`, row.thread_id);
     window.dispatchEvent(new CustomEvent('mt-open-model', { detail: { path: row.source_path } }));
+    // a file already open in a tab keeps its chat mounted and does not read sessionStorage again: its chat opens the thread on this
+    window.dispatchEvent(new CustomEvent('mt-chat-open-thread', { detail: { path: row.source_path, project: row.project_id, thread_id: row.thread_id } }));
   };
   const folders = [...new Set(threads.map(item => item.folder).filter(Boolean))].sort();
   const fileName = path => path.split('/').pop().replace(/\.mt$/, '');
@@ -84,7 +86,7 @@ export default function HistoryPop({ excluded = false, project, sourcePath, thre
           {hit.found_in !== 'title' && hit.found_in !== 'meaning' && <small>{hit.snippet}</small>}</span>
       </button></React.Fragment>)}
     </> : <>
-      <button type="button" className={`mtc-row ${threadId ? '' : 'on'}`} onClick={() => onChoose('')}><Plus size={14} /><span>New chat</span></button>
+      <button type="button" className={`mtc-row ${threadId ? '' : 'on'}`} disabled={pending} title={pending ? 'Stop the answer first' : undefined} onClick={() => onChoose('')}><Plus size={14} /><span>New chat</span></button>
       {threads.length === 0 && <p className="mtc-dim mtc-pad">{excluded ? 'This project is turned off for the assistant, so its conversations are not shown. Turn it on under the chat to see them.' : 'No earlier conversations for this file.'}</p>}
       {groupThreads(threads).map(group => <div key={group.key} role="group" aria-label={group.label}>
         {group.label && <h4 className="mtc-group-head">{group.label}{group.folder && <button type="button" className="mtc-tool" title="Ungroup these conversations" aria-label={`Ungroup ${group.label}`}

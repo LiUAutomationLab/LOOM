@@ -6,6 +6,7 @@ knowledge Geometry.Solids.GuidedLoft {
   input operation "how the result combines with targets: new separate body, join fuses, cut removes, intersect keeps overlap";
   input pieces "one makes a joined loft one body with what it only touches; separate keeps bodies apart";
   input profiles "the closed profiles the loft passes through, in order";
+  input contours "points in the sketch regions to loft through, for sections whose sketch has several; empty takes each whole sketch";
   input targets "the bodies the result is fused with, cut from or intersected with, picked in 3D";
   aliases { "loft with guides"; "guided loft"; "loft with rails"; "guide curves"; }
   works "through the closed profiles in order, the skin pulled to follow the guide curves";

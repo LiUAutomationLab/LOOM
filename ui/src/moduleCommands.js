@@ -1,4 +1,7 @@
+import { TRADE_AXIS_CLASSES } from './tradeTools.js';
 import { fractionLength, lengthValue } from './format.js';
+import { typedSize } from './typedSizes.js';
+import { mateSnapFor } from './mateSnaps.js';
 import { isReferenceModule } from './classPresentation.js';
 import { framePickText, optionWords } from './plainWords.js';
 import { FACE_AT_POINTS, PICK_KINDS, pickKeepsDirectionOf, centreSnapAt } from './insertGuesses.js';
@@ -49,7 +52,7 @@ export function defaultBindings(describe, filled = {}) {
 const ONE_OF = [['path', 'pathSolid']];
 export function missingRequired(describe, edited = {}) {
   const rows = describe?.parameters || [], filled = name => String(edited[name] ?? '').trim() !== '';
-  const named = rows.filter(row => row.required && !row.default && !filled(row.name) && !(row.unless && filled(row.unless))).map(row => row.name);
+  const named = rows.filter(row => row.required && !row.default && !filled(row.name) && ![].concat(row.unless || []).some(filled)).map(row => row.name);
   for (const group of ONE_OF) {
     const present = group.filter(name => rows.some(row => row.name === name && !row.required && !row.default));
     if (present.length === group.length && !group.some(filled)) named.push(group[0]);
@@ -59,6 +62,45 @@ export function missingRequired(describe, edited = {}) {
 
 // The server asks for bypass when other modules read the one being suppressed.
 export const needsBypass = message => /bypass: true/.test(String(message || ''));
+
+// The Delete dialog from the dry run (module.delete_plan), one for every place that deletes a feature (the Browser, the History strip and the 3D
+// view's menus all come through the Browser's act). A feature in the middle of the history goes on its own when it can (bridge, 2026-12-09):
+// the next feature works on what it worked on, as in SolidWorks, Fusion or Onshape; deleting what reads it too stays the second answer.
+// Returns { title, message, confirmLabel, danger, params, alternative: { label, params } | null, check }; params null: the answer only closes.
+// check: { label, checked } when the main answer leaves modules only it used (plan.absorbed: its sketch, a union's tool body): ticked, as
+// SolidWorks' "Also delete absorbed features"; the main answer then sends absorbed: true (deleteParams).
+const listed = names => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+// The main answer's command parameters, with absorbed: true when the tick box is ticked.
+export const deleteParams = (ask, ticked) => (ask?.params ? { ...ask.params, ...(ask.check && ticked ? { absorbed: true } : {}) } : null);
+export function deleteDialog(plan = {}, name = plan.module || '') {
+  const readers = (plan.dependants || []).map(row => row.name);
+  const outputs = (plan.outputs || []).length;
+  const back = plan.handed_back || [];   // the last feature: the model's output goes back to the result it read (2026-12-09)
+  const goes = back.length ? ` The model's output goes back to ${back.join(', ')}.` : outputs ? ` ${outputs} model output${outputs === 1 ? '' : 's'} go${outputs === 1 ? 'es' : ''} with it.` : '';
+  const links = plan.links_kept || [], stays = links.length ? ` ${listed(links.map(row => row.name).filter((item, at, all) => all.indexOf(item) === at))} followed it and ${links.length === 1 ? 'keeps its place' : 'keep their places'} as a fixed copy.` : '';
+  const lastOutput = (plan.blocked || '').includes('last output');
+  const bridge = plan.bridge || {};
+  const absorbed = (plan.absorbed || []).map(row => row.name);
+  const check = absorbed.length ? { label: `Also delete ${listed(absorbed)} (only ${name} used ${absorbed.length === 1 ? 'it' : 'them'})`, checked: true } : null;
+  const cascade = readers.length && !lastOutput ? { label: `Delete ${readers.length + 1} modules`, params: { name, cascade: true } } : null;
+  if (readers.length && bridge.possible) {
+    const rewires = bridge.rewires || [];
+    const modules = [...new Set(rewires.filter(row => row.reader !== '(model output)').map(row => row.reader))];
+    const who = [...modules, ...(rewires.some(row => row.reader === '(model output)') ? ['the model output'] : [])];
+    const onto = [...new Set(rewires.map(row => row.to))];
+    return { title: `Delete ${name}?`, danger: true, confirmLabel: `Delete ${name}`, params: { name, bridge: true },
+      message: `${listed(who)} ${who.length === 1 ? 'works' : 'work'} on ${listed(onto)} instead, as ${name} did.`
+        + (cascade ? ` Or delete ${listed(readers)} with it (${readers.length + 1} modules).` : '') + ' Undo brings it back.',
+      alternative: cascade, check };
+  }
+  const why = readers.length && bridge.reason ? ` ${name} cannot go on its own: ${bridge.reason}.` : '';
+  if (cascade) return { title: `Delete ${name}?`, danger: true, confirmLabel: cascade.label, params: cascade.params, alternative: null,
+    message: `${listed(readers)} read${readers.length === 1 ? 's' : ''} ${name}, so ${readers.length === 1 ? 'it goes' : 'they go'} with it.${why}${goes}${stays} Undo brings them back.` };
+  if (readers.length) return { title: `Cannot delete ${name}`, confirmLabel: 'OK', danger: false, params: null, alternative: null,
+    message: `${listed(readers)} read${readers.length === 1 ? 's' : ''} it, and deleting them all would take the model's last output.${why} Make another module the output first.` };
+  return { title: `Delete ${name}?`, danger: true, confirmLabel: 'Delete', params: { name }, alternative: null, check,
+    message: `The module and its inputs are removed from the MT draft.${goes}${stays} Undo brings them back.` };
+}
 
 // Menu entries for one module row; a suppressed module can only be restored, renamed or deleted.
 export function moduleMenu(module) {
@@ -98,15 +140,15 @@ const EDGE_AT_CLASSES = new Set(['EdgeFlange', 'Hem', 'FilletMultiRadius', 'Rip'
 const SHEET_FACE_AT = ['Dimple', 'Louver', 'Slot', 'Vent', 'Lance', 'Bridge', 'CrossBreak', 'DishedHole', 'FlangedHole', 'FormingDie', 'FormingTool', 'FormingToolCatalogue',
   'SheetGusset', 'CornerTrim', 'Stamp', 'ClosedCorner'];   // Stamp (audit SM-022): the points its punch is pressed at. Corner trim: where each trim goes, clicked where it lies (the kernel cuts at the point, or breaks the outline corner nearest it)
 const FACE_AT_CLASSES = new Set(['HoleAtPoints', 'HoleWizard', 'IsoHoleSeries', 'IsoTappedHole', 'IsoTappedHoleSeries', 'ThreadOnFace', 'PointOnFace', 'ShellSolid', 'FilletFullRound',
-  'ExtrudeToFace', 'CutToFace', 'OffsetFace', 'ReplaceFace', 'ReshapeFace', 'FaceAppearance', 'SplitFace', 'AxisNormalToFace', 'LayOnFace', 'WrapOnFace',
-  'PlaneFromFace', 'FaceOutline', 'OffsetFaceSurface', 'LipOnRim', 'DeleteFacesOpen', ...SHEET_FACE_AT,
+  'ExtrudeToFace', 'CutToFace', 'OffsetFace', 'ReplaceFace', 'ReshapeFace', 'FaceAppearance', 'SurfaceFinish', 'FaceDistance', 'DatumFeature', 'GeometricTolerance', 'SplitFace', 'AxisNormalToFace', 'LayOnFace', 'WrapOnFace',
+  'PlaneFromFace', 'FaceOutline', 'OffsetFaceSurface', 'LipOnRim', 'WallVent', 'LivingHinge', 'SideCore', 'MouldLifter', 'DeleteFacesOpen', 'PlyDrape', ...SHEET_FACE_AT,
   ...FACE_AT_POINTS, ...FACE_PLACED_CLASSES]);   // FACE_PLACED: Boss, Lip ... stand on the face clicked (TG-146..)   // the pipe-end fittings and Port: a click on the end face (insertGuesses.js, TG re-check batch B)   // holes go on a face: a click lands on a face, with its direction.
 // Extrude up to a face and the other classes that name a face took edges too: a click near the face's rim sent the edge's tangent (-Z on a vertical edge) as the
 // face's direction and the kernel refused it ("does not point the way it did when picked"; browser pass 21 Nov).
 // P14 pick inputs named for what they pick, on any class: edges for edgeAt (positions from two edges) and pathAt (a sweep path along body
 // edges), faces for upToAt (a hole or a thread up to a face). axisAt / aboutAt (an edge or a round face), bends and along take whatever is
 // clicked, with no snap to corners.
-const PORT_PICKS = { edgeAt: 'edge', pathAt: 'edge', upToAt: 'face' };
+const PORT_PICKS = { openingEdges: 'edge', edgeAt: 'edge', pathAt: 'edge', upToAt: 'face', fromAt: 'face' };
 
 // Inputs that name a file in the model library (Import STEP's path, From DXF's path ...), by class and port, with the file types the class reads. The insert panel
 // gives them a Browse button: the chosen file is kept in the model's project folder and the field gets its library path; typing a path still works.
@@ -116,7 +158,7 @@ const IMAGES = '.png,.jpg,.jpeg,.webp,.gif,.svg';
 const FILE_PORTS = {
   ImportStep: { path: '.step,.stp' }, ImportStepCopies: { path: '.step,.stp' }, ImportIges: { path: '.igs,.iges' }, ImportBrep: { path: '.brep,.brp' },
   ImportDocument: { path: '.xbf' }, ImportSurfaceFile: { path: '.igs,.iges,.brep,.brp,.step,.stp' }, InsertMesh: { path: '.stl,.obj,.gltf,.glb' },
-  InsertPointCloud: { path: '.xyz,.csv,.txt,.pts,.asc,.ply' }, SheetFromDxf: { path: '.dxf' }, FitMeshFileSection: { file: '.stl' },
+  InsertPointCloud: { path: '.xyz,.csv,.txt,.pts,.asc,.ply' }, SheetFromDxf: { path: '.dxf,.dwg' }, FitMeshFileSection: { file: '.stl' },
   // a decal's or canvas's picture (TG-020, TG-021): the image file is kept in the project as the other files are, and the artwork names its library path
   SurfaceDecal: { artwork: IMAGES }, FaceCanvas: { artwork: IMAGES },
   PcbFromGerber: { path: GERBER, drills: '.drl,.xln,.exc,.txt', placement: '.csv,.pos,.txt', copper: GERBER, copperBottom: GERBER, mask: GERBER, maskBottom: GERBER, silk: GERBER, silkBottom: GERBER },
@@ -156,6 +198,14 @@ export function avoidBodiesFor(className, suggestions = [], values = {}) {
   const bodies = suggestions.filter(item => item.type === 'Solid' && !item.consumed && !item.text.startsWith('inputs.') && !welded.has(item.text)).map(item => item.text);
   return bodies.length ? `[${bodies.join(', ')}]` : null;
 }
+// What the viewer lets a click land on: an axis row takes rims, round faces and straight edges, never a flat face (hand-built assembly GAP-105). The hole of a
+// fastener or of copies is a rim or a round face only: a screw does not run along an edge (HA-004). `about` of Move copy also takes a flat face, so it is none.
+const AXIS_ROWS = new Set(['axisAt', 'followerAt', 'alongAt']), HOLE_AXIS = /^(FastenerPart|IsoFastenerStack|IsoScrew|IsoHexBolt|IsoNut|IsoWasher)$/;
+export const pickSortFor = (className, port) => {
+  const name = String(className || '').split('.').pop();
+  if (port === 'holeAt' || (port === 'axisAt' && HOLE_AXIS.test(name)) || (port === 'at' && (name === 'FastenerInHole' || name === 'AxisThroughRound'))) return 'round';
+  return pickOnlyFor(className, port) || (AXIS_ROWS.has(port) ? 'axis' : null);
+};
 export const pickOnlyFor = (className, port) => {
   if (constructionPickFor(className, port)) return constructionPickFor(className, port);   // tool guide batch I: Remove body, Filler, Replace face ... (constructionInputs.js)
   if (PORT_PICKS[port]) return PORT_PICKS[port];
@@ -174,8 +224,16 @@ export const pickOnlyFor = (className, port) => {
 export function carryKindValues(values, fromClass, toClass, toInputs) {
   const names = new Set((toInputs || []).map(input => input.name)), sort = (cls, port) => pickOnlyFor(cls, port) || 'edge';
   const isPick = port => port === 'at' || port === 'except' || Boolean(PORT_PICKS[port]);
-  return Object.fromEntries(Object.entries(values || {}).filter(([port, text]) => names.has(port) && String(text ?? '').trim()
+  // a word the new kind's list does not have (Constrain's kind "distance" in a Face mate) stays behind
+  const known = (port, text) => { const options = (toInputs || []).find(input => input.name === port)?.domain?.options, word = /^"(.*)"$/.exec(String(text).trim())?.[1]; return !options || word === undefined || options.includes(word); };
+  const kept = Object.fromEntries(Object.entries(values || {}).filter(([port, text]) => names.has(port) && String(text ?? '').trim() && known(port, text)
     && (!isPick(port) || sort(fromClass, port) === sort(toClass, port))));
+  // flip says the opposite on Constrain (on: flush) and on Mate and the joints (on: against): turned over, so the faces stay as they were clicked (GAP-078)
+  const constrain = cls => String(cls || '').split('.').pop() === 'Constrain';
+  if (names.has('flip') && countPicks(values?.fromPoint) && countPicks(values?.toPoint) && ((constrain(fromClass) && pickSetsFlip(toClass)) || (pickSetsFlip(fromClass) && constrain(toClass)))) {
+    if (/^\s*true\s*$/.test(String(values.flip ?? ''))) delete kept.flip; else kept.flip = 'true';
+  }
+  return kept;
 }
 // The classes whose `at` points name a sheet edge to flange. While one is being picked the viewer draws an arrow at the snapped edge for the way the
 // flange will bend (toward the broad face beside the edge), and none where the kernel would refuse the edge.
@@ -188,7 +246,7 @@ const FLANGE_CLASSES = new Set(['EdgeFlange', 'MiterFlange', 'Hem', 'Jog']);
 // joint's frame onto it (a flat face's point and normal, a circle's centre and axis). A joint origin's `at` sets its `snap` choice.
 const FRAME_JOINT_PICKS = ['fromPoint', 'toPoint'];
 // Mate and Mate many take the same picks (tool audit 2026-11-21: a face, hole or edge on each part, not a typed frame).
-const FRAME_MATE_CLASSES = ['MateSolid', 'MateSolids', 'RigidJoint', 'RevoluteJoint', 'SliderJoint', 'CylindricalJoint', 'BallJoint', 'PlanarJoint', 'PinSlotJoint'];
+const FRAME_MATE_CLASSES = ['MateSolid', 'MateSolids', 'RigidJoint', 'RevoluteJoint', 'SliderJoint', 'CylindricalJoint', 'BallJoint', 'PlanarJoint', 'PinSlotJoint', 'UniversalJoint', 'GeneralJoint'];
 const DIRECTED_POINTS = { Constrain: ['fromPoint', 'toPoint'], JointOrigin: ['at'], CoordinateSystem: ['at'], OriginJoint: ['fromPoint', 'toPoint'],
   ...Object.fromEntries(FRAME_MATE_CLASSES.map(name => [name, FRAME_JOINT_PICKS])) };
 // The mates whose part side and parent side are each one click: the click on the part moves on to the parent's row.
@@ -249,7 +307,7 @@ export const pickLimitFor = (className, port) => {
 // One list for every place that asks "can this result be shown?" (the panel's Show in the 3D view, the Browser's show-the-result button).
 export const SHOWN_OUTPUT_TYPES = ['Solid', 'List<Solid>', 'Surface'];
 export const isShownOutput = output => SHOWN_OUTPUT_TYPES.includes(output?.type);
-const AXIS_PICK_CLASSES = new Set(['Cylinder', 'Cone', 'RotateSolid', 'CircularPattern', 'CircularFeaturePattern',
+const AXIS_PICK_CLASSES = new Set([...TRADE_AXIS_CLASSES, 'Cylinder', 'Cone', 'RotateSolid', 'CircularPattern', 'CircularFeaturePattern', 'ComponentPattern',
   'RectBeam', 'Coil', 'RevolveCut', 'FeatureRevolve', 'RevolvedRib', 'RevolveSurface', 'AsBuiltJoint', 'GearCoupling', 'ScrewJoint', 'RackPinion',
   'CamFollower', 'StandardPart', 'IsoFastenerStack', 'IsoScrew', 'IsoHexBolt', 'IsoNut', 'IsoWasher', 'IsoThreadedRod',
   'PerpendicularPlane', 'SpunProfile', 'PlaceSolid', 'PlaceSolids', 'RotateJoint', 'ExtrudeSurface', 'LinearFeaturePattern', 'Torus', 'PlaneOnFace']);   // the last three: direction from an edge (2026-11-24)
@@ -270,10 +328,10 @@ export function nextPickField(rows, values, port, className) {
     const other = list.find(row => pair.includes(row.name) && row.name !== port && !String(values?.[row.name] ?? '').trim());
     if (other) return other;
   }
-  return list.slice(from + 1).concat(list.slice(0, Math.max(from, 0))).find(row => row.name !== port && row.required && pointFieldKind(row.type) && !String(values?.[row.name] ?? '').trim()) || null;
+  return list.slice(from + 1).concat(list.slice(0, Math.max(from, 0))).find(row => row.name !== port && row.required && ![].concat(row.unless || []).some(name => String(values?.[name] ?? '').trim()) && pointFieldKind(row.type) && !String(values?.[row.name] ?? '').trim()) || null;
 }
 const HOLE_CLASSES = new Set(['HoleAtPoints', 'HoleWizard', 'IsoHoleSeries', 'IsoTappedHole', 'IsoTappedHoleSeries', 'HoleSolid']);   // HoleSolid: its face click (TG-117)
-export const pickSnapFor = (className, port) => (snapsToCentre(className, port) || ((port === 'at' || (port === 'positions' && /HoleWizard$/.test(String(className)))) && HOLE_CLASSES.has(String(className).split('.').pop())) || centreSnapAt(className, port) ? 'centre' : pickOnlyFor(className, port) === 'vertex' ? 'vertex' : port === 'at' || pickOnlyFor(className, port) || pickKeepsDirection(className, port) ? null : 'vertex');
+export const pickSnapFor = (className, port) => mateSnapFor(className, port) || (snapsToCentre(className, port) || ((port === 'at' || (port === 'positions' && /HoleWizard$/.test(String(className)))) && HOLE_CLASSES.has(String(className).split('.').pop())) || centreSnapAt(className, port) ? 'centre' : pickOnlyFor(className, port) === 'vertex' ? 'vertex' : port === 'at' || pickOnlyFor(className, port) || pickKeepsDirection(className, port) ? null : 'vertex');
 export const pickArrowFor = (className, port) => (port === 'at' && FLANGE_CLASSES.has(String(className || '').split('.').pop()) ? 'flange' : null);
 // Audit SM-003 (2026-12-08): the bend arrow left at the last flange edge clicked is a button: a click on it turns `flip` over (the flange bends toward
 // the other face). Only the classes with a flip input: Miter flange and Jog bend toward the face the edge is picked on and have none. Hem has one
@@ -286,21 +344,22 @@ export const flippedText = text => (/^\s*true\s*$/i.test(String(text ?? '')) ? '
 // `signed` is true when a negative length reverses it (Extrude); the others always go along the normal.
 const DIRECTION_CLASSES = {
   // the depth is never negative: Reverse turns it (Audit PF-001); Direction 2 (end2, distance2) and a mid plane show a second arrow the other way (PF-032)
-  Extrude: { plane: 'plane', length: 'distance', signed: true, reverse: 'reverse', end: 'end', length2: 'distance2', end2: 'end2' },
+  Extrude: { plane: 'plane', length: 'distance', signed: true, reverse: 'flip', end: 'end', length2: 'distance2', end2: 'end2' },
   ExtrudeClosedProfile: { plane: 'plane', length: 'distance', signed: true }, ExtrudedProfile: { plane: 'plane', length: 'distance', signed: true },
   Rib: { plane: 'plane', length: 'depth', signed: false }, BaseFlange: { plane: 'plane', length: 'thickness', signed: false }, Emboss: { plane: 'plane', length: 'height', signed: false },
 };
 export const directionHintFor = className => DIRECTION_CLASSES[String(className || '').split('.').pop()] || null;
+const valuePart = text => String(text ?? '').replace(/^\s*#?[A-Za-z_]\w*\s*=(?!=)/, '').trim();   // "thickness = 15 mm" is 15 mm, kept as a size
 // -1 for a length typed as a negative number or named by a parameter whose value is negative, else 1.
 export function lengthSign(text, parameters = []) {
-  let value = String(text ?? '').trim();
+  let value = valuePart(text);
   const named = /^(?:inputs\.)?([A-Za-z_]\w*)$/.exec(value);
   if (named) { const row = parameters.find(item => item.name === named[1]); if (row?.default != null) value = String(row.default).trim(); }
   return /^-/.test(value) ? -1 : 1;
 }
 // A length typed as one literal ("40 mm", "-0.04 m", a bare number in `units`) or named by a parameter with such a default, in metres; null when it is an expression.
 export function lengthMetres(text, parameters = [], units = 'm') {
-  let value = String(text ?? '').trim();
+  let value = valuePart(text);
   const named = /^(?:inputs\.)?([A-Za-z_]\w*)$/.exec(value);
   if (named) { const row = parameters.find(item => item.name === named[1]); if (row?.default != null) value = String(row.default).trim(); }
   const match = /^(-?\d+(?:\.\d+)?(?:e-?\d+)?)\s*(mm|cm|m|in|ft)?$/i.exec(value);
@@ -346,8 +405,13 @@ Object.assign(VALUE_HANDLES, {
 // placeAngle (a part placed by its own bindings, audit AS-014) turns about the vertical axis through the origin, as PlaceSolid's angle with no
 // hinge does: the same arc and ring, on any class whose panel shows the place rows (placeBindings.js withPlaceRows), while its row is open
 export const PLACE_ANGLE_HANDLE = Object.freeze({ field: 'placeAngle', anchor: 'hinge', hinge: 'origin', unit: 'deg', min: -360, max: 360, activeOnly: true });
+// placeDx, placeDy, placeDz (2026-12-09): an arrow along the world axis, from where the part's origin is with that one value at 0 to where it is
+// (placeBindings.js placeArrowAnchor), dragged like a linear pattern's step; the Insert panel's Component placement box uses the same handles
+export const PLACE_MOVE_HANDLES = Object.freeze(Object.fromEntries([['placeDx', [1, 0, 0]], ['placeDy', [0, 1, 0]], ['placeDz', [0, 0, 1]]]
+  .map(([field, direction]) => [field, Object.freeze({ field, anchor: 'place', along: 'fixed', direction, activeOnly: true })])));
 export function valueHandleFor(className, active = '') {
   if (active === 'placeAngle') return PLACE_ANGLE_HANDLE;
+  if (Object.hasOwn(PLACE_MOVE_HANDLES, active)) return PLACE_MOVE_HANDLES[active];
   const found = VALUE_HANDLES[String(className || '').split('.').pop()];
   if (!Array.isArray(found)) return found && (!found.activeOnly || found.field === active) ? found : null;
   return found.find(item => item.field === active) || found.find(item => !item.activeOnly) || null;
@@ -410,12 +474,12 @@ export function parseDirectedPicks(text) {
   if (!value.startsWith('[') || !value.endsWith(']')) return null;
   const parts = value.slice(1, -1).split(/(?<=\))\s*,\s*(?=Pick\()/);
   const plain = String.raw`(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)`;
-  const one = new RegExp(String.raw`^Pick\(\s*` + [PICK_NUMBER, PICK_NUMBER, PICK_NUMBER, plain, plain, plain].join(String.raw`\s*,\s*`) + String.raw`\s*\)$`);
+  const one = new RegExp(String.raw`^Pick\(\s*` + [PICK_NUMBER, PICK_NUMBER, PICK_NUMBER, plain, plain, plain].join(String.raw`\s*,\s*`) + String.raw`\s*(?:,\s*"([^"]*)"\s*)?\)$`);      // the last: the name of the face or edge (audit SK-125)
   const picks = [];
   for (const part of parts) {
     const found = one.exec(part.trim());
     if (!found) return null;
-    picks.push({ point: [pickMetres(found[1], found[2]), pickMetres(found[3], found[4]), pickMetres(found[5], found[6])], direction: [Number(found[7]), Number(found[8]), Number(found[9])] });
+    picks.push({ point: [pickMetres(found[1], found[2]), pickMetres(found[3], found[4]), pickMetres(found[5], found[6])], direction: [Number(found[7]), Number(found[8]), Number(found[9])], ...(found[10] ? { name: found[10] } : {}) });
   }
   return picks.length ? picks : null;
 }
@@ -425,7 +489,8 @@ export function moveDirectedPick(text, index, axis, metres) {
   const picks = parseDirectedPicks(text);
   if (!picks?.[index] || !Number.isInteger(axis) || axis < 0 || axis > 2 || !Number.isFinite(metres)) return null;
   picks[index].point[axis] = metres;
-  return `[${picks.map(pick => pickToken(pick.point, pick.direction)).join(', ')}]`;
+  delete picks[index].name;      // another place: the server names what is there
+  return `[${picks.map(pick => pick.name ? `${pickToken(pick.point, pick.direction).slice(0, -1)}, "${pick.name}")` : pickToken(pick.point, pick.direction)).join(', ')}]`;
 }
 
 export function materialExpression(text, original) {
@@ -459,18 +524,42 @@ export function originAlias(text, type) {
 }
 
 // An Explode (one part) result names the part it moved, so Explode trail fills both of its rows from one click on the exploded part (TG-102)
+// The steps that only move a part (a mate, a joint, a placement): what they give is that part, so the panels name the part and not the step (GAP-077)
+const MOVES_ONE = /^Geometry\.(?:Assembly\.MateSolid|Joints\.(?!MateSet)\w+|Operations\.(?:TranslateSolid|RotateSolid|PlaceSolid|AlignSolid))$/;
+export function partMoved(module, byName, seen = new Set()) {
+  if (!module || seen.has(module.name) || !MOVES_ONE.test(module.class || '')) return null;
+  seen.add(module.name);
+  const owner = /^([A-Za-z_]\w*)\.\w+$/.exec(String(module.bindings?.solid ?? '').trim())?.[1];
+  return owner ? partMoved(byName.get(owner), byName, seen) || owner : null;
+}
 const explodedFrom = (module, output) => (/(?:^|\.)ExplodeSolid$/.test(module.class) && output.type === 'Solid' && /^[A-Za-z_]\w*\.[A-Za-z_]\w*$/.test(String(module.bindings?.solid ?? '').trim()) ? String(module.bindings.solid).trim() : null);
+// The points, lines and driven sizes a sketch gives by name (layout.points.pivot, gap audit SK-127 and SK-128). Their type has `named:` in front, so
+// only a panel's list offers them: nothing fills a field with one by itself.
+export function sketchNames(module) {
+  if (!/(?:^|\.)Sketch(?:3D)?$/.test(module.class || '')) return [];
+  const space = /3D$/.test(module.class);      // a 3D sketch gives its driven sizes only
+  const rows = [...String(module.bindings?.entities ?? '').matchAll(/"(point|line|ref)\s+([^"]+)"/g)].map(([, word, rest]) => {
+    const name = word === 'ref' ? /\sname:([A-Za-z_]\w*)/.exec(rest)?.[1] : /^([A-Za-z_]\w*)(?=\s)/.exec(rest)?.[1];
+    if (!name || space && word !== 'ref') return null;
+    const angle = word === 'ref' && /^(?:angle|corner|anglepts|arcangle|doubleangle)\b/.test(rest);
+    return word === 'ref' ? { text: `${module.name}.sizes.${name}`, type: angle ? 'named:Angle' : 'named:Length', from: module.class }
+      : { text: `${module.name}.${word}s.${name}`, type: word === 'point' ? 'named:Point' : 'named:Line', from: module.class };
+  }).filter(Boolean);
+  return rows.slice(0, 200);
+}
 export function suggestionsFor(modules = [], catalog = [], parameters = []) {
   const outputs = new Map(catalog.map(row => [row.class, row.outputs]));
   // a class outside the ribbon's catalog (a part of the user's project inserted into an assembly): module.list sends its outputs with it
   for (const module of modules) if (module.class && module.outputs && !outputs.has(module.class)) outputs.set(module.class, module.outputs);
   // x_axis_end and its kin are the far ends of the axes made for Origin.X/Y/Z; they are not points anyone means to pick
   const live = modules.filter(module => !module.suppressed && module.class);
+  const byName = new Map(live.map(module => [module.name, module])), carries = new Map(live.map(module => [module.name, partMoved(module, byName)]));
   // `name.port` texts that another module's binding reads, with the types that reader makes: a solid already used by a later feature that makes a
   // solid is consumed. A plane taken from one of its faces, or a measurement, only looks at it (the server tells the same way: _consumed_results),
   // so the body stays the one a following Extrude merges into.
   const read = new Map();
   for (const module of live) {
+    if (/Hardware\.(FastenerInHole|FastenersInHoles|CompressionSpring)$/.test(module.class)) continue;   // a screw only looks at the part it goes into: the server leaves it drawn too
     const made = new Set((outputs.get(module.class) || []).map(output => output.type));
     for (const text of Object.values(module.bindings || {})) for (const found of String(text).matchAll(/(?<![\w.])([A-Za-z_]\w*\.[A-Za-z_]\w*)\b/g)) read.set(found[1], new Set([...(read.get(found[1]) || []), ...made]));
   }
@@ -488,8 +577,8 @@ export function suggestionsFor(modules = [], catalog = [], parameters = []) {
     }
   }
   const fromModules = live.filter(module => !/^[xyz]_axis_end$/.test(module.name)).flatMap(module =>
-    (outputs.get(module.class) || []).map(output => ({ text: `${module.name}.${output.name}`, type: output.type, from: module.class, ...(flat.has(module.name) ? { flat: true } : null), ...(explodedFrom(module, output) ? { explodes: explodedFrom(module, output) } : null), ...(isConsumed(read.get(`${module.name}.${output.name}`), output.type) ? { consumed: true } : null) })));
-  return [...ORIGIN_CHOICES, ...fromModules, ...parameters.map(parameter => ({ text: `inputs.${parameter.name}`, type: parameter.type, ...(parameter.default !== undefined ? { value: parameter.default } : {}) }))];
+    (outputs.get(module.class) || []).map(output => ({ text: `${module.name}.${output.name}`, type: output.type, from: module.class, ...(output.type === 'Solid' && carries.get(module.name) ? { part: carries.get(module.name) } : null), ...(flat.has(module.name) ? { flat: true } : null), ...(explodedFrom(module, output) ? { explodes: explodedFrom(module, output) } : null), ...(isConsumed(read.get(`${module.name}.${output.name}`), output.type) ? { consumed: true } : null) })));
+  return [...ORIGIN_CHOICES, ...fromModules, ...live.flatMap(sketchNames), ...parameters.map(parameter => ({ text: `inputs.${parameter.name}`, type: parameter.type, ...(parameter.default !== undefined ? { value: parameter.default } : {}) }))];
 }
 
 // A click in the 3D view named this module; the value for the field being filled: its output of the field's type. A list field (Union's
@@ -588,7 +677,7 @@ export function restateLength(text, unit) {
 }
 
 export function withUnit(text, type, units = 'm') {
-  const value = String(text ?? '');
+  const value = ['Length', 'Angle', 'Real', 'Number', 'Integer'].includes(type) ? typedSize(text) : String(text ?? '');
   if (type === 'Length' && fractionLength(value, units)) return fractionLength(value, units);   // "1 3/8 in" typed: the decimal MT reads (Round 3 PF-062)
   if (!BARE_NUMBER.test(value)) return value;
   if (type === 'Length') return `${value.trim()} ${units}`;
@@ -616,9 +705,10 @@ export function pickPromptFor(kind, port, type) {
 
 // The listed modules that are still in the draft: after a panel's Cancel the draft is back at once but the module list follows a moment later, and a panel
 // opened in that gap guessed a module that was gone. A module whose name is nowhere in the source is left out; the same array comes back when none is.
+// A mate line without `as` gets its name from its part and word (crank_hinge), which no text holds: the line itself is looked for.
 export function modulesPresent(modules = [], source = '') {
   if (!source || !modules.length) return modules;
   const words = new Set(String(source).match(/[A-Za-z_]\w*/g));
-  const here = row => !row.name || words.has(row.name);
+  const here = row => !row.name || words.has(row.name) || Boolean(row.mate_line && source.includes(row.mate_line));
   return modules.every(here) ? modules : modules.filter(here);
 }

@@ -58,6 +58,13 @@ def post(handler) -> None:
         _send(handler, HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32600, 'message': 'The request is too large.'}})
         return
     body = handler.rfile.read(length)
+    key = handler.headers.get('X-MT-Run')
+    if key:   # OpenCode working for the Chat: its calls belong to one live run (harness/opencode_agent.py)
+        from mtstudio.harness.opencode_agent import bridge
+        run = bridge(key)
+        status, headers, reply = run.post(body) if run else (404, {}, {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32000, 'message': 'This run has ended.'}})
+        _send(handler, status, reply, headers)
+        return
     status, headers, reply = sessions(handler.library_root).post(body, handler.headers.get('Mcp-Session-Id'))
     _send(handler, status, reply, headers)
 
@@ -82,7 +89,7 @@ def settings(root, port: int | None = None) -> dict:
     with live.guard:
         clients = sorted({str(server.context.state.get('client_name') or 'an MCP client') for server, _, _ in live.sessions.values()})
     return {**values, 'levels': list(outside_agent.LEVELS), 'url': url, 'sessions': len(live.sessions), 'clients': clients,
-            'forced': outside_agent.forced(), 'projects': projects(root), 'proposals': waiting(root),
+            'forced': outside_agent.forced(), 'projects': projects(root), 'proposals': waiting(root), 'waiting': waiting_by_project(root),
             'claude_code': f'claude mcp add --transport http mt-studio {url}',
             'python': sys.executable, 'repo': str(Path(__file__).resolve().parents[2]), 'bridge': f'python -m mtstudio.harness.mcp_bridge {url}'}
 
@@ -93,16 +100,23 @@ def projects(root) -> list[str]:
     return sorted(path.name for path in folder.iterdir() if path.is_dir() and not path.name.startswith('.')) if folder.is_dir() else []
 
 
-def waiting(root) -> int:
-    """Proposals from outside agents (runs handed in over MCP) waiting for a person's Apply or Reject."""
+def waiting_by_project(root) -> dict:
+    """{project: count} of proposals from outside agents (runs handed in over MCP) waiting for a person's Apply or Reject."""
     from mtstudio.harness import runs
-    count = 0
+    found = {}
     for project in projects(root):
         try:
-            count += sum(1 for row in runs.listing(root, project) if row.get('status') == 'proposed' and str(row.get('model') or '').startswith('outside:'))
+            count = sum(1 for row in runs.listing(root, project) if row.get('status') == 'proposed' and str(row.get('model') or '').startswith('outside:'))
         except (OSError, ValueError):
             continue
-    return count
+        if count:
+            found[project] = count
+    return found
+
+
+def waiting(root) -> int:
+    """How many proposals from outside agents wait, in all projects."""
+    return sum(waiting_by_project(root).values())
 
 
 def save_settings(root, payload: dict, port: int | None = None) -> dict:

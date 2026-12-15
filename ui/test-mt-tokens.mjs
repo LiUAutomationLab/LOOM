@@ -31,9 +31,9 @@ test('a module line: the whole class path is a type, the instance name is a vari
 });
 
 test('a section name opens a block only before {; as a prefix it is a namespace', () => {
-  assert.equal(kindOf(tokens('configuration {'), 'configuration'), 'definitionKeyword');
-  const list = tokens('value Length wheelbase source configuration.wheelbase;');
-  assert.equal(kindOf(list, 'configuration'), 'namespace');
+  assert.equal(kindOf(tokens('parameters {'), 'parameters'), 'definitionKeyword');
+  const list = tokens('value Length wheelbase source parameters.wheelbase;');
+  assert.equal(kindOf(list, 'parameters'), 'namespace');
   assert.equal(kindOf(list, 'value'), 'keyword');
   assert.equal(kindOf(list, 'Length'), 'typeName');
 });

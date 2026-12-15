@@ -1,13 +1,12 @@
 MT RackPinion {
   descriptor { version "0.2"; usage Template; implementation Primitive; }
-  naturalLanguage { summary "Couples a rack and a pinion: the rack slides by the pinion radius times the turn angle (or the pinion turns as the rack slides)."; useWhen "Use it to link a sliding rack and a turning pinion so one motion drives the other."; }
-  methodSignature {
-    values configuration;
+  about { summary "Couples a rack and a pinion: the rack slides by the pinion radius times the turn angle (or the pinion turns as the rack slides)."; useWhen "Use it to link a sliding rack and a turning pinion so one motion drives the other."; }
+  outputs {
     output Solid solid;
     output Length offset;
     output Angle angle;
   }
-  configuration {
+  parameters {
     parameter Solid solid required;
     parameter Line axis optional;
     parameter String drive domain ["pinion", "rack"] default "pinion";
@@ -15,11 +14,11 @@ MT RackPinion {
     parameter Length driverOffset default 0 m;
     parameter Length radius default 20 mm;
     parameter List<Profile> pitchCircle default [];
-    parameter Boolean reverse default false;
+    parameter Boolean flip default false;
     parameter Solid axisSolid optional;
     parameter List<Point> axisAt default [];
   }
-  algorithm {
+  steps {
     operation rackPinion;
   }
 }

@@ -1,10 +1,11 @@
+import { studioForTests } from './studioForTests.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
 
 // Run against a Studio that has User Library/Table/SimpleTable.mt:
 //   STUDIO_URL=http://127.0.0.1:3061/ node test-code-intelligence.mjs
-const base = process.env.STUDIO_URL || 'http://127.0.0.1:3031/';
+const base = studioForTests();
 const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
 test('Code view intelligence: breadcrumb, hover, go to definition, highlight, completion, live warnings, rename, symbols, format', async () => {
@@ -48,7 +49,7 @@ test('Code view intelligence: breadcrumb, hover, go to definition, highlight, co
     const useLine = lineOf('top.ax');
     await line(useLine).click();
     await page.locator('.cm-scroller').evaluate(element => { element.scrollLeft = 0; });   // Playwright scrolls a line wider than the pane sideways to click its middle
-    assert.deepEqual(await page.locator('.source-breadcrumb > button').allInnerTexts(), ['SimpleTable', 'algorithm', 'top']);
+    assert.deepEqual(await page.locator('.source-breadcrumb > button').allInnerTexts(), ['SimpleTable', 'steps', 'top']);
 
     // the same name lights up everywhere it is used
     await clickWord(lineOf('module Geometry.Solids.PlanarQuadPlate top;'), 'top');

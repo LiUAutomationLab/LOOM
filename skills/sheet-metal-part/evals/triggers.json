@@ -1,0 +1,21 @@
+{
+  "skill": "sheet-metal-part",
+  "pick": [
+    "A tray folded from 1.5 mm sheet with 20 mm flanges.",
+    "A sheet metal bracket with a hem.",
+    "Give me the flat pattern of this bent cover.",
+    "A sheet metal box with flanges on four sides.",
+    "Add a 20 mm flange to the long edge."
+  ],
+  "skip": [
+    "A milled plate 20 mm thick.",
+    "A moulded tray with 2 mm walls.",
+    "Weld two tubes together.",
+    "put four M6 bolts in the flange",
+    "Fasten the flanges with M12 bolts.",
+    "A pipe flange with eight holes."
+  ],
+  "known_misses": [
+    "pick: Bend a cover from 1 mm steel sheet."
+  ]
+}

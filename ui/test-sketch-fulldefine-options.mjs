@@ -53,10 +53,10 @@ test('the values go above or below; ordinate draws them as ordinates', async () 
 });
 
 test('the box: options with their defaults, and the editor re-proposes when they change', () => {
-  assert.deepEqual(fullDefineOptions({}), { relations: true, scheme: 'baseline', datumH: 'O', datumV: 'O', side: 'above' });
+  assert.deepEqual(fullDefineOptions({}), { relations: true, scheme: 'baseline', datumH: 'O', datumV: 'O', side: 'above', slanted: false });
   assert.equal(fullDefineOptions({ scheme: 'nonsense' }).scheme, 'baseline');
   const fields = fullDefineFields({ scheme: 'chain', datumH: 'gone' }, ['a', 'b']);
-  assert.deepEqual(fields.map(field => field.key), ['relations', 'scheme', 'datumH', 'datumV', 'side']);
+  assert.deepEqual(fields.map(field => field.key), ['relations', 'scheme', 'datumH', 'datumV', 'slanted', 'side']);
   assert.equal(fields[1].value, 'chain');
   assert.equal(fields[2].value, 'O', 'a datum no longer in the sketch falls back to the origin');
   assert.deepEqual(fields[2].options.map(([id]) => id), ['O', 'a', 'b']);

@@ -1,0 +1,19 @@
+knowledge Geometry.Pipes.FlangeJoint {
+  source "input meanings written by Claude with the class, 2026-12-14; not reviewed by a person";
+  input route "the route the pipe is laid on";
+  input distance "how far along the route its middle stands";
+  input joint "pipe to pipe, to a flange that is there, or a blind end";
+  input standard "the pipe standard; a Line class on the route sets it";
+  input size "the nominal size of the pipe; a Line class on the route sets it";
+  input flangeStandard "the flange standard and pressure class";
+  input flangeType "weld neck or slip-on";
+  input gasket "the gasket material";
+  input gasketThickness "the gasket thickness; 0 takes the usual one";
+  input grade "the strength class of the bolts; empty takes 8.8, or A193 B7 for ASME studs";
+  input matingThickness "the thickness of the flange it is bolted to; 0 takes the same as this one";
+  input angle "turns the bolt holes and what stands on the part round the pipe";
+  input material "the material of the pieces";
+  input header "the pipe it is put in; the header output is that pipe cut for it";
+  aliases { "flange pair"; "bolted flange"; "blind flange"; "gasket and bolts"; }
+  works "two flanges with their gasket and bolts in a pipe";
+}

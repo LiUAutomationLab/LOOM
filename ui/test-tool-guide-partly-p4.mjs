@@ -60,7 +60,7 @@ test('TG-073 / TG-184 Flange and Bent bracket: a face click stands it on the fac
   const text = lib('12SheetMetal/SheetMetalFlange.mt'), rows = [...text.matchAll(/parameter (\S+) (\w+)/g)].map(([, type, name]) => ({ name, type }));
   assert.deepEqual(groupsFor('SheetMetalFlange', rows).map(group => group.title), ['Sheet rules']);   // rule and K-factor folded
   assert.match(text, /parameter Length bendRadius domain \[0\.00005 m,0\.5 m\] default 0\.002 m;/);  // class defaults unchanged
-  for (const [tab, label] of [['model', 'Flange'], ['sheetmetal', 'Bent bracket']]) {
+  for (const [tab, label] of [['model', 'Sheet flange'], ['sheetmetal', 'Bent bracket']]) {
     const tip = commands.find(command => command.class === cls && command.label === label)?.tip || '';
     goodTip(tip);
     assert.match(tip, /face/); assert.ok(tab);

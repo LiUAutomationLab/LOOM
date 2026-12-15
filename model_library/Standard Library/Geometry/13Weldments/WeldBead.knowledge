@@ -12,4 +12,5 @@ knowledge Geometry.Weldments.WeldBead {
   works "a triangular fillet section run along a line path in the corner between two surfaces";
   notFor "placing by clicking two faces: use WeldBeadAtFaces";
   input colour "display colour of the part; empty uses the default";
+  input simple "draws a thin line in place of the bead; its size, length and mass stay in the weld table";
 }

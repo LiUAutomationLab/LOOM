@@ -1,12 +1,12 @@
 MT HexKeySet {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "Five hex keys (8, 6, 5, 4 and 3 mm) lying flat and nested inside each other like chevrons, the largest outermost with its long arm on the line y = 0 from the origin along +X and every short arm pointing to +Y. One HexKey per size, made in a loop over lists of sizes, arm lengths and offsets. About 105 x 55 mm."; }
-  methodSignature {
-    output List<Solid> keys source algorithm.keys;
+  about { summary "Five hex keys (8, 6, 5, 4 and 3 mm) lying flat and nested inside each other like chevrons, the largest outermost with its long arm on the line y = 0 from the origin along +X and every short arm pointing to +Y. One HexKey per size, made in a loop over lists of sizes, arm lengths and offsets. About 105 x 55 mm."; }
+  outputs {
+    output List<Solid> keys source steps.keys;
   }
-  configuration {
+  parameters {
   }
-  algorithm {
+  steps {
     let List<Length> sizes = [8 mm, 6 mm, 5 mm, 4 mm, 3 mm];
     let List<Length> longArms = [100 mm, 89 mm, 80 mm, 72 mm, 65 mm];
     let List<Length> shortArms = [36 mm, 32 mm, 28 mm, 25 mm, 20 mm];

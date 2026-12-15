@@ -2,18 +2,18 @@ MT Not {
   descriptor {
     version "0.12"; usage Template;
   }
-  methodSignature {
-    value Boolean value source configuration.value;
-    output Boolean result source algorithm.result;
+  outputs {
+    value Boolean value source parameters.value;
+    output Boolean result source steps.result;
   }
-  configuration {
+  parameters {
     parameter Boolean value required;
   }
-  algorithm {
+  steps {
     let Boolean result = not inputs.value;
   }
 
-  naturalLanguage {
+  about {
     summary "The opposite of a true/false value: true becomes false and false becomes true."; useWhen "Use it to flip a Boolean value, such as inverting a condition before passing it to other logic operations.";
   }
 }

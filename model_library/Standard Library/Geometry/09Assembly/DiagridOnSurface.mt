@@ -1,20 +1,19 @@
 MT DiagridOnSurface {
   descriptor { usage Template; }
-  naturalLanguage { summary "One alternating straight diagonal per sampled UV cell. Phase selects the retained checkerboard node parity; this explicitly declared pattern is not a LunchBox equivalence claim."; useWhen "Use it to generate one alternating diagonal line per UV cell on a surface, for a grid of straight members."; }
-  methodSignature {
-    values configuration;
-    output List<Line> lines source algorithm.lines;
-    output List<Point> nodes source algorithm.nodes;
-    output List<List<Integer>> cellAddresses source algorithm.cells.addresses;
-    output List<List<Integer>> nodeAddresses source algorithm.nodeAddresses;
+  about { summary "One alternating straight diagonal per sampled UV cell. Phase selects the retained checkerboard node parity; this explicitly declared pattern is not a LunchBox equivalence claim."; useWhen "Use it to generate one alternating diagonal line per UV cell on a surface, for a grid of straight members."; }
+  outputs {
+    output List<Line> lines source steps.lines;
+    output List<Point> nodes source steps.nodes;
+    output List<List<Integer>> cellAddresses source steps.cells.addresses;
+    output List<List<Integer>> nodeAddresses source steps.nodeAddresses;
   }
-  configuration {
+  parameters {
     parameter Surface surface required;
     parameter Integer uDivisions domain [1,12] default 4;
     parameter Integer vDivisions domain [1,12] default 4;
     parameter Integer phase domain [0,1] default 0;
   }
-  algorithm {
+  steps {
     module Geometry.Surfaces.SampleGrid grid;
     module Collections.Grids.CellCorners<Point> cells;
     grid.surface = inputs.surface;

@@ -18,13 +18,13 @@ export const LENGTH_UNITS = [['mm', 'millimetres'], ['cm', 'centimetres'], ['m',
 
 // The formats the Export dialog offers, in the order shown. `unit`: the file has no unit of its own, so the dialog asks for one.
 export const EXPORT_FORMATS = [
-  { id: 'step', label: 'STEP', ext: 'step', note: 'Exact solids for any CAD program (AP242): assembly structure, names, colours, materials. Written in millimetres.' },
-  { id: 'stl', label: 'STL', ext: 'stl', unit: true, note: 'A triangle mesh for 3D printing and slicers. Curved faces become small flat facets.' },
-  { id: 'iges', label: 'IGES', ext: 'igs', note: 'Surfaces and solids for older CAD and CAM systems.' },
-  { id: 'glb', label: 'glTF', ext: 'glb', note: 'A binary glTF (GLB) for web viewers, AR and presentations, in metres as glTF requires.' },
+  { id: 'step', label: 'STEP', ext: 'step', note: 'Exact solids with the assembly, in mm', about: 'For any CAD program (AP242). It keeps the assembly structure, names, colours and materials.' },
+  { id: 'stl', label: 'STL', ext: 'stl', unit: true, note: 'Triangle mesh for 3D printing', about: 'Curved faces become small flat facets.' },
+  { id: 'iges', label: 'IGES', ext: 'igs', note: 'Surfaces and solids for older CAD' },
+  { id: 'glb', label: 'glTF', ext: 'glb', note: 'For web viewers and AR, in metres', about: 'A binary glTF file (GLB). It also works in presentations. glTF is always in metres.' },
   { id: 'vrml', label: 'VRML', ext: 'wrl', note: 'VRML 2.0 for older visualisation tools.' },
-  { id: 'brep', label: 'BREP', ext: 'brep', note: 'Exact shapes in Open CASCADE BREP, for other Open CASCADE programs.' },
-  { id: 'xbf', label: 'XBF', ext: 'xbf', note: 'An Open CASCADE XCAF document: parts, names, colours, layers and materials.' },
+  { id: 'brep', label: 'BREP', ext: 'brep', note: 'For Open CASCADE programs', about: 'Exact shapes in the Open CASCADE BREP format.' },
+  { id: 'xbf', label: 'XBF', ext: 'xbf', note: 'Open CASCADE document with colours', about: 'An XCAF document. It keeps parts, names, colours, layers and materials.' },
 ];
 
 export const STL_KINDS = [['stl', 'Text (ASCII)'], ['stlbinary', 'Binary, smaller'], ['stlfine', 'Fine triangles (0.1 mm)'], ['stlbodies', 'One file per body (zip)']];

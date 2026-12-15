@@ -26,22 +26,6 @@ test('AS-009: a click on an edge fills the Path mate path', () => {
   assert.match(mt, /parameter Boolean tangentChain default true;/);
 });
 
-// AS-015: a circular component pattern round any axis clicked, and a row along an edge clicked
-test('AS-015: "edge" in the pattern answer makes the axis or the way a click', async () => {
-  const { patternStep, clickedPatternParams } = await import('./src/componentPattern.js');
-  assert.deepEqual(patternStep('6 round edge'), { count: 6, kind: 'circular', angle: 0, click: 'axis' });
-  assert.deepEqual(patternStep('4, 90 deg, edge'), { count: 4, kind: 'circular', angle: 90, click: 'axis' });
-  assert.deepEqual(patternStep('3, 50, edge'), { count: 3, spacing: 50, click: 'along' });
-  assert.equal(patternStep('3, edge'), null);
-  assert.deepEqual(patternStep('3, 50, 0, 0'), { count: 3, dx: 50, dy: 0, dz: 0 }, 'the typed row is unchanged');
-  const axis = clickedPatternParams(patternStep('4, 90 deg, edge'), { kind: 'edge', point: [0.07, 0.03, 0.01], direction: [0, 0, 1] }, 'post');
-  assert.deepEqual(axis, { count: 4, kind: 'circular', angle: 90, axisAt: 'Pick(0.07, 0.03, 0.01, 0, 0, 1)', axisBody: 'post' });
-  assert.equal(clickedPatternParams(patternStep('6 round edge'), { kind: 'face', point: [0, 0, 0] }, ''), null, 'no body clicked');
-  assert.deepEqual(clickedPatternParams(patternStep('3, 50, edge'), { kind: 'edge', point: [0, 0, 0], direction: [1, 0, 0] }, 'x'), { count: 3, spacing: 50, along: [1, 0, 0] });
-  assert.equal(clickedPatternParams(patternStep('3, 50, edge'), { kind: 'face', point: [0, 0, 0], direction: [0, 0, 1] }, 'x'), null, 'a face is not a way');
-  assert.match(source('BrowserTree.jsx'), /pickOnce\(detail => \{\r?\n\s+const body = detail\.objectId/);
-});
-
 // AS-022: the explode panel lists the steps (select, reorder, how far, how much it turns, delete); the triad's ring writes a turn in the step
 test('AS-022: the explode step list orders, renumbers and reads its values', async () => {
   const { explodeStepRows, reorderedSteps, amountText } = await import('./src/p6/explodePlay.js');

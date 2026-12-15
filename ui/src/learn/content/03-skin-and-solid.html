@@ -1,7 +1,7 @@
 <p class="learn-lede">Four circles become a fuselage: a skin through the sections, then one solid you can measure. You also learn why something you built may not appear in 3D.</p>
 
 <div class="focus"><strong>Configuration focus</strong><ul>
-  <li><strong>Deliverables:</strong> the outputs in <code>methodSignature</code> decide what a configured product delivers to the 3D view and to other models.</li>
+  <li><strong>Deliverables:</strong> the outputs in <code>outputs</code> decide what a configured product delivers to the 3D view and to other models.</li>
   <li><strong>Design for reuse:</strong> you choose to output the section lists, because the frames configured later will need them.</li>
   <li><strong>Valid is not the same as right:</strong> the kernel checks that a solid closes, not that it is the one you meant.</li>
 </ul></div>
@@ -16,7 +16,7 @@
 <li id="skin"><div>
   <h3><span class="tag build">Build</span>The skin: a surface through the sections</h3>
   <p><button type="button" data-act="open" data-path="User Library/FuselageTutorial/MyFuselage.mt" data-view="split">Open MyFuselage in Split</button></p>
-  <p>Click at the end of the line with the closing <code>}</code> of the section loop (still inside <code>algorithm</code>) and paste:</p>
+  <p>Click at the end of the line with the closing <code>}</code> of the section loop (still inside <code>steps</code>) and paste:</p>
 <pre><code>
 
     // Skin: an open surface through the sections, nose to tail.
@@ -24,9 +24,9 @@
     skin.profiles = sections;</code></pre>
   <p><code>LoftSurface</code> joins each section to the next with straight lines, in the order of the list. One statement takes the whole list: add a fifth section to the lists and the loop, and the skin follows without a change here.</p>
   <p><span class="tag look">Look</span>Now look at 3D. Nothing new is there: still four circles.</p>
-  <p>This is expected. The 3D view draws only what the class <em>outputs</em>: the lines in <code>methodSignature</code> that start with <code>output</code>. Right now that is <code>sections</code>, the circles. The module <code>skin</code> runs, but nothing outside the class can see its result, not even the 3D view. To make it visible, promise it as an output. In <code>methodSignature</code>, click at the end of the <code>output List&lt;Profile&gt; sections …</code> line and paste:</p>
+  <p>This is expected. The 3D view draws only what the class <em>outputs</em>: the lines in <code>outputs</code> that start with <code>output</code>. Right now that is <code>sections</code>, the circles. The module <code>skin</code> runs, but nothing outside the class can see its result, not even the 3D view. To make it visible, promise it as an output. In <code>outputs</code>, click at the end of the <code>output List&lt;Profile&gt; sections …</code> line and paste:</p>
 <pre><code>
-    output Surface skin source algorithm.skin.surface;</code></pre>
+    output Surface skin source steps.skin.surface;</code></pre>
   <p><span class="tag check">Check</span>3D shows the skin: a nose cone, a cylinder and a tail cone, open at both ends. Turn the model and look in through the nose.</p>
 </div></li>
 
@@ -38,13 +38,13 @@
     // Solid: the same sections, filled and closed at both ends.
     module Geometry.Solids.LoftSolid volume;
     volume.profiles = sections;</code></pre>
-  <p>Then make the output block of <code>methodSignature</code> read:</p>
-<pre><code>    output Solid solid source algorithm.volume.solid;
-    output Surface skin source algorithm.skin.surface;
-    output List&lt;Profile&gt; sections source algorithm.sections;
-    output List&lt;Length&gt; positions source algorithm.positions;
-    output List&lt;Length&gt; radii source algorithm.radii;
-    output List&lt;Length&gt; heights source algorithm.heights;</code></pre>
+  <p>Then make the output block of <code>outputs</code> read:</p>
+<pre><code>    output Solid solid source steps.volume.solid;
+    output Surface skin source steps.skin.surface;
+    output List&lt;Profile&gt; sections source steps.sections;
+    output List&lt;Length&gt; positions source steps.positions;
+    output List&lt;Length&gt; radii source steps.radii;
+    output List&lt;Length&gt; heights source steps.heights;</code></pre>
   <p>Outputs are the class's public result: what the 3D view draws, and what any other file that uses <code>MyFuselage</code> can connect to.</p>
   <ul>
     <li><code>solid</code>: the result.</li>
@@ -77,8 +77,8 @@
 
 <li id="panels"><div>
   <h3><span class="tag look">Look</span>Inputs, outputs and summary</h3>
-  <p>Your class's inputs and outputs, as another file will see them, are in the <b class="ui">Browser</b>: <strong>Parameters</strong> are the inputs, <strong>Bodies</strong> the outputs. Click an empty spot in the 3D view so nothing is selected: the top card of <b class="ui">Inspect</b> shows the summary you wrote in <code>naturalLanguage</code>. Update that summary in the code so it describes the model, for example:</p>
-<pre><code>  naturalLanguage { summary "A simple fuselage: four round sections from three lists, a lofted skin and one solid."; }</code></pre>
+  <p>Your class's inputs and outputs, as another file will see them, are in the <b class="ui">Browser</b>: <strong>Parameters</strong> are the inputs, <strong>Bodies</strong> the outputs. Click an empty spot in the 3D view so nothing is selected: the top card of <b class="ui">Inspect</b> shows the summary you wrote in <code>about</code>. Update that summary in the code so it describes the model, for example:</p>
+<pre><code>  about { summary "A simple fuselage: four round sections from three lists, a lofted skin and one solid."; }</code></pre>
   <p>Save.</p>
 </div></li>
 </ol>
@@ -88,4 +88,4 @@
 <p><button type="button" data-act="checkpoint" data-id="t3">Load the tutorial 3 checkpoint</button></p>
 
 <h3 class="sec">What comes next</h3>
-<p>You can now build a body from scratch. Tutorials 4 to 6 add the structure inside it: your own classes, frames and stringers. If your body is not round, tutorial 8 lofts frames you draw yourself instead of circles: <button type="button" data-act="tutorial" data-id="t8">Open tutorial 8</button>. Before you log out: <button type="button" data-act="git">Keep your work on GitLab</button></p>
+<p>You can now build a body from scratch. Tutorials 4 to 6 add the structure inside it: your own classes, frames and stringers. If your body is not round, tutorial 8 lofts frames you draw yourself instead of circles: <button type="button" data-act="tutorial" data-id="t8">Open tutorial 8</button>. Before you log out: <button type="button" data-act="git">Keep your work on GitHub</button></p>

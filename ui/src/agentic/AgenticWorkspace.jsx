@@ -1,29 +1,38 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Bot, Bug, Boxes, ClipboardList, GitBranch, GitCommitHorizontal, History, Inbox, Network, Rocket, Save, Sparkles, Undo2, Workflow, Zap } from 'lucide-react';
+import { BookOpen, Bot, Bug, Boxes, Cable, ClipboardList, Cpu, FileSearch, GitBranch, GitCommitHorizontal, History, Inbox, Network, Plug, Save, Sparkles, Undo2, Workflow, Zap } from 'lucide-react';
+import InfoTip from '../InfoTip.jsx';
+import { wordOf } from '../mtWords.js';
 import { api } from '../model.js';
 import MermaidView from './MermaidView.jsx';
+import PageHead, { PageActions } from './PageHead.jsx';
 import './agentic.css';
 import BriefTab from './BriefTab.jsx';
 import ProposalsTab from './ProposalsTab.jsx';
+import DocumentsTrial from './DocumentsTrial.jsx';
 import useCommand from './useCommand.js';
-import { AgentsList, Missions, Models, Skills } from './AgentsPages.jsx';
+import { AgentsList, Models, Skills } from './AgentsPages.jsx';
 import ProjectPage from './ProjectPage.jsx';
 import AutomationsPage from './AutomationsPage.jsx';
+import PluginsSettings from '../PluginsSettings.jsx';
+import OutsideAgentsSettings from '../OutsideAgentsSettings.jsx';
+import McpServersCard from './McpServersCard.jsx';
 import { useActive } from '../Slots.jsx';
 
 // The Agentic workspace: the harness around LOOM's agents. The chat beside it is one way in; this screen is where runs,
 // proposals, versions, diagrams, skills and models are looked after. Tabs not built yet are shown and labelled Soon, with
 // what they will do, so the plan is visible to everyone working on it.
 export const AGENTIC_TABS = [
-  { id: 'brief', label: 'Brief', icon: ClipboardList, text: 'What the project must achieve, written so a check can pass or fail it: requirements with limits, units and sources, the tools that measure them, and a verdict on the open model.' },
-  { id: 'missions', label: 'Missions', icon: Rocket, partial: true, text: 'Every ask to an agent and the runs it started, as a tree: variants side by side, continued and handed-over runs under the run they continued, with the models, edits and time used. Starting a mission from the Brief, sub-agents and pausing are coming.' },
-  { id: 'proposals', label: 'Proposals', icon: Inbox, text: 'Ask an agent to change a model: it works on a draft with the Studio\'s own commands, measures itself against the Brief, and comes back with a proposal: what it did, the requirements before and after, and the checks made. Only you apply or reject it.' },
-  { id: 'versions', label: 'Versions', icon: History, text: 'A version history for each project: checkpoints, branches, and diffs that read as model changes.' },
-  { id: 'skills', label: 'Skills & agents', icon: Sparkles, partial: true, text: 'The skills a design agent picks up, read from their files with their worked examples, and evals that build every example and check it; then the built-in skills of the chat assistant. Writing agents as files and sharing skills is coming.' },
-  { id: 'agents', label: 'Agents', icon: Bot, text: 'Every assistant LOOM runs, each defined in one place: its job, the model it uses and why, what it may do, its limits, and how that model did on the agent benchmarks.' },
-  { id: 'project', label: 'Project memory', icon: BookOpen, text: 'What every assistant knows about this project: your instructions and remembered facts, the Brief and your rules. The Chat and agent runs read it before they propose; the rules are enforced on every change.' },
-  { id: 'automations', label: 'Automations', icon: Zap, text: 'What the harness does on its own when something happens in a project: first, checking a saved model against the Brief in the background.' },
-  { id: 'models', label: 'Models', icon: Bot, text: 'The model agent runs use, the bigger ones a stuck run is handed to, the chat model, and how each model did on the agent benchmarks.' },
+  { id: 'brief', label: 'Brief', icon: ClipboardList, text: 'Requirements, and what measures them.', info: 'What the project must achieve, written so a check can pass or fail it: requirements with limits, units and sources, the tools that measure them, and a verdict on the open model.' },
+  { id: 'proposals', label: 'Proposals', icon: Inbox, text: 'What agents did, for you to apply or reject.', info: 'What agents and the Chat did in this project, as a list or as a tree of asks. An agent works on a draft and cannot save: you read what it changed and how it measures against the Brief, then apply or reject it.' },
+  { id: 'trial', label: 'Documents trial', icon: FileSearch, partial: true, text: 'Drop a document, see its MT file.', info: 'What was kept, what was left out, and what nobody has read yet. Nothing is saved.' },
+  { id: 'versions', label: 'Versions', icon: History, text: 'Checkpoints, branches and diffs.' },
+  { id: 'skills', label: 'Skills', icon: Sparkles, text: 'What agents read before they work.', info: 'What a design agent reads before it works: each skill with its worked examples, and evals that build every example and check it. Below them, the tools of the chat assistant.' },
+  { id: 'agents', label: 'Agents', icon: Bot, text: 'The assistants and their limits.', info: 'Every assistant LOOM runs: its one job, its model and why, what it may do and its limits. A model with no score on the agent benchmarks is flagged.' },
+  { id: 'project', label: 'Project memory', icon: BookOpen, text: 'What every assistant knows about this project.', info: 'What every assistant knows about this project: your instructions and remembered facts, the Brief and your rules. The Chat and agent runs read it before they propose; the rules are enforced on every change.' },
+  { id: 'automations', label: 'Automations', icon: Zap, text: 'Checks and commands that run on their own.', info: 'What the harness does on its own in a project: checks and Studio commands run when a model is saved, when you press Run now, or on a schedule, as you or a plugin wrote them. A command never changes a model: it proposes, and you apply.' },
+  { id: 'plugins', label: 'Plugins', icon: Plug, text: 'Added classes, buttons and skills.', info: 'Folders that add MT classes, ribbon buttons, commands, agent skills and automations without running code of their own. Each is checked before it is switched on. The same page as Preferences › Plugins.' },
+  { id: 'mcp', label: 'Outside agents', icon: Cable, text: 'What agents outside Studio may do here.', info: 'Whether agents outside LOOM (Claude Code, Claude Desktop, other MCP clients on this computer) may reach this Studio, and how far: off, look only, or propose changes you apply on Proposals. The same page as Preferences › Outside agents.' },
+  { id: 'models', label: 'Models', icon: Cpu, text: 'Every model: where it runs, what it is used for, and how it did.', info: 'One row for each model the Studio uses, has installed or has measured. Use for gives a model a job. A stuck agent run can be handed to the bigger models marked Stuck runs, when that is on under Proposals.' },
 ];
 
 export const projectOf = sourcePath => /^User Library\/([^/]+)\//.exec(sourcePath || '')?.[1] || '';
@@ -50,8 +59,8 @@ function ModelDiff({ model }) {
     <p className="ag-summary">{model.summary}</p>
     {Object.entries(model.errors || {}).map(([side, message]) => <p key={side} className="ag-warning">The {side} version could not be read as MT: {message}</p>)}
     {[['added', 'Added', model.added], ['removed', 'Removed', model.removed]].map(([key, title, rows]) => rows.length > 0 && <section key={key}><h4 className={`ag-${key}`}>{title}</h4>
-      <ul>{rows.map(row => <li key={row.symbol}><code>{row.symbol}</code> <span className="ag-muted">{row.type || row.kind}</span></li>)}</ul></section>)}
-    {model.changed.length > 0 && <section><h4 className="ag-changed">Changed</h4><ul>{model.changed.map(row => <li key={row.symbol}><code>{row.symbol}</code>
+      <ul>{rows.map(row => <li key={row.symbol}><code>{wordOf(row.symbol)}</code> <span className="ag-muted">{row.type || row.kind}</span></li>)}</ul></section>)}
+    {model.changed.length > 0 && <section><h4 className="ag-changed">Changed</h4><ul>{model.changed.map(row => <li key={row.symbol}><code>{wordOf(row.symbol)}</code>
       {row.fields.map(field => <div key={field.field} className="ag-change"><span>{field.field}</span><del>{value(field.before)}</del><ins>{value(field.after)}</ins></div>)}</li>)}</ul></section>}
     {model.bindings.length > 0 && <section><h4 className="ag-changed">Bindings</h4><table className="ag-bindings"><tbody>{model.bindings.map(row => <tr key={row.slot}>
       <td><code>{row.slot}</code></td><td><del>{value(row.before)}</del></td><td><ins>{value(row.after)}</ins></td></tr>)}</tbody></table></section>}
@@ -120,16 +129,16 @@ function Versions({ projects, project, setProject, refreshProjects, sourcePath, 
     const result = await post('/api/versions/restore', { path: file, revision: selected }, '');
     if (result) onRestoreDraft(`User Library/${project}/${result.path}`, result.source, commit?.short);
   };
-  if (!project) return <div className="ag-pane"><ProjectPicker projects={projects} project={project} onChange={setProject} /><p className="ag-muted">Open a model from a User Library project, or choose a project.</p></div>;
-  if (!state) return <div className="ag-pane"><ProjectPicker projects={projects} project={project} onChange={setProject} /><p className="ag-muted">Reading the history…</p></div>;
-  if (!state.tracking) return <div className="ag-pane"><ProjectPicker projects={projects} project={project} onChange={setProject} />
+  if (!project) return <div className="ag-pane"><PageActions><ProjectPicker projects={projects} project={project} onChange={setProject} /></PageActions><p className="ag-muted">Open a model from a User Library project, or choose a project.</p></div>;
+  if (!state) return <div className="ag-pane"><PageActions><ProjectPicker projects={projects} project={project} onChange={setProject} /></PageActions><p className="ag-muted">Reading the history…</p></div>;
+  if (!state.tracking) return <div className="ag-pane"><PageActions><ProjectPicker projects={projects} project={project} onChange={setProject} /></PageActions>
     <div className="ag-start"><History size={30} /><h3>Start a version history for {project}</h3>
-      <p>Every save of a file in this project will then be recorded as a version you can compare and go back to. The history is kept in <code>output/versions</code>, outside the library, so the Studio's own Git folder is not affected.</p>
-      <p>Agents will work on their own branches of this history, so nothing they do reaches your files until you merge it.</p>
-      <button type="button" className="button primary" disabled={busy} onClick={() => post('/api/versions/start', {})}><GitBranch size={15} /> Start history</button></div></div>;
+      <p>Keeps a version at every save, so you can compare and go back.</p>
+      <button type="button" className="button primary" disabled={busy} onClick={() => post('/api/versions/start', {})}><GitBranch size={15} /> Start history</button> <InfoTip about="the history">It is kept in <code>output/versions</code>, outside the library, so the Studio's own Git folder is not affected. Agents work on their own branches of it, so nothing they do reaches your files until you merge it.</InfoTip></div></div>;
   return <div className="ag-pane ag-versions">
-    <header className="ag-bar">
-      <ProjectPicker projects={projects} project={project} onChange={setProject} />
+    <PageActions><ProjectPicker projects={projects} project={project} onChange={setProject} />
+      <button type="button" className={`button ${graph ? 'active' : ''}`} aria-pressed={graph} onClick={() => setGraph(value => !value)}><Workflow size={14} /> Graph</button></PageActions>
+    <div className="ag-bar">
       {state && <span className="ag-chip"><GitBranch size={13} /> {state.branch} · {state.head}</span>}
       <span className="ag-chip">{state?.changes?.length || 0} unsaved change{state?.changes?.length === 1 ? '' : 's'} to the history</span>
       <form className="ag-inline" onSubmit={event => { event.preventDefault(); post('/api/versions/checkpoint', { message }).then(result => result && setMessage('')); }}>
@@ -138,8 +147,7 @@ function Versions({ projects, project, setProject, refreshProjects, sourcePath, 
       <form className="ag-inline" onSubmit={event => { event.preventDefault(); post('/api/versions/branch', { name: branch, at: selected === 'working' ? 'HEAD' : selected }).then(result => result && setBranch('')); }}>
         <input ref={branchRef} value={branch} onChange={event => setBranch(event.target.value)} placeholder="concept-b" aria-label="New branch name" />
         <button type="submit" className="button" disabled={busy || !branch.trim()} title="Create a branch at the selected version without switching to it"><GitBranch size={14} /> Branch</button></form>
-      <button type="button" className={`button ${graph ? 'active' : ''}`} aria-pressed={graph} onClick={() => setGraph(value => !value)}><Workflow size={14} /> Graph</button>
-    </header>
+    </div>
     {graph && <div className="ag-graph"><MermaidView text={chart} /></div>}
     <div className="ag-columns">
       <ol className="ag-timeline" aria-label="Versions">
@@ -169,15 +177,23 @@ function Versions({ projects, project, setProject, refreshProjects, sourcePath, 
   </div>;
 }
 
-const PAGE_OF_TAB = { ag_brief: 'brief', ag_versions: 'versions', ag_agents: 'proposals' };   // Diagrams moved to Documents, Feedback to Learn (2026-12-08)   // Agents opens on Proposals: the agent runs
-const AGENT_PAGES = ['proposals', 'skills', 'models', 'missions', 'automations', 'agents', 'project'];
+const PAGE_OF_TAB = { ag_brief: 'brief', ag_versions: 'versions', ag_trial: 'trial', ag_agents: 'proposals' };   // Diagrams moved to Documents, Feedback to Learn (2026-12-08)   // Agents opens on Proposals: the agent runs
+const AGENT_PAGES = ['proposals', 'skills', 'models', 'automations', 'agents', 'project', 'plugins', 'mcp'];
 const tabOfPage = page => AGENT_PAGES.includes(page) ? 'ag_agents' : `ag_${page}`;
+
+// A command for this workspace that arrived while no copy of it was on screen (actions.js keeps it): taken once, and only while fresh.
+export function takePending(now = Date.now()) {
+  const pending = typeof window === 'undefined' ? null : window.__mtAgenticPending;
+  if (!pending) return null;
+  window.__mtAgenticPending = null;
+  return now - (pending.at || 0) < 30000 && AGENTIC_TABS.some(row => row.id === pending.tab) ? pending : null;
+}
 
 export default function AgenticWorkspace({ sourcePath, source, setNotice: notify, setProblems: problems, onRestoreDraft, onLocate, onOpenModel }) {
   const callbacks = useRef({ notify, problems });   // the app hands new functions on every render; keep effects from re-running on them
   callbacks.current = { notify, problems };
   const setNotice = useCallback(text => callbacks.current.notify?.(text), []), setProblems = useCallback(list => callbacks.current.problems?.(list), []);
-  const [tab, setTab] = useState(() => { try { return window.localStorage.getItem('mt-agentic.tab') || 'proposals'; } catch { return 'proposals'; } });
+  const [tab, setTab] = useState(() => { try { const kept = window.localStorage.getItem('mt-agentic.tab'); return kept && kept !== 'missions' ? kept : 'proposals'; } catch { return 'proposals'; } });
   const [command, setCommand] = useState(null);
   const visible = useActive(), visibleRef = useRef(visible);   // every open model has its own copy of this screen: only the one on screen acts
   visibleRef.current = visible;
@@ -189,11 +205,13 @@ export default function AgenticWorkspace({ sourcePath, source, setNotice: notify
   useEffect(() => { const next = projectOf(sourcePath); if (next) setProject(next); }, [sourcePath]);
   useEffect(() => {   // ribbon commands (`agentic:<page>[:<command>]`) and the ribbon tabs themselves choose the page
     const onCommand = event => {
-      if (!visibleRef.current) return;
-      const { tab: page, command: name, at } = event.detail || {};
+      if (!visibleRef.current) return;   // hidden: the command waits in window.__mtAgenticPending for the screen that shows (audit AW-016)
+      const { tab: page, command: name, at, text, project: wanted } = event.detail || {};
       if (!AGENTIC_TABS.some(row => row.id === page)) return;
+      if (window.__mtAgenticPending?.at === at) window.__mtAgenticPending = null;
       choose(page);
-      if (name) setCommand({ page, name, at: at || Date.now() });
+      if (wanted) setProject(wanted);   // Outside agents: open Proposals on the project the hand-ins are in, not the open model's
+      if (name) setCommand({ page, name, at: at || Date.now(), ...(text ? { text } : {}) });   // text: /brief <words> in the Chat
     };
     const onTab = event => {
       if (!visibleRef.current) return;
@@ -203,29 +221,44 @@ export default function AgenticWorkspace({ sourcePath, source, setNotice: notify
     window.addEventListener('mt-agentic', onCommand); window.addEventListener('mt-ribbon-tab', onTab);
     return () => { window.removeEventListener('mt-agentic', onCommand); window.removeEventListener('mt-ribbon-tab', onTab); };
   }, [choose]);
+  useEffect(() => {   // a command sent while this screen was hidden (Open the run from the Chat): taken when it shows, once (audit AW-016)
+    if (!visible) return;
+    const pending = takePending();
+    if (!pending) return;
+    choose(pending.tab);
+    if (pending.command) setCommand({ page: pending.tab, name: pending.command, at: pending.at, ...(pending.text ? { text: pending.text } : {}) });
+  }, [visible, choose]);
+  useEffect(() => {   // a page's command is used once: leaving the page drops it, so coming back does not run it again (audit AW-017)
+    setCommand(current => (current && current.page !== tab ? null : current));
+  }, [tab]);
   useEffect(() => {   // keep the ribbon on the tab of the page shown
     if (!visible) return undefined;
-    const timer = window.setTimeout(() => window.dispatchEvent(new CustomEvent('mt-ribbon-select', { detail: { tab: tabOfPage(tab) } })), 0);
+    const timer = window.setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('mt-ribbon-select', { detail: { tab: tabOfPage(tab) } }));
+      window.dispatchEvent(new CustomEvent('mt-agentic-page', { detail: { page: tab } }));   // its button stays marked
+    }, 0);
     return () => window.clearTimeout(timer);
   }, [tab, visible]);
   const active = useMemo(() => AGENTIC_TABS.find(row => row.id === tab) || AGENTIC_TABS.find(row => row.id === 'versions'), [tab]);
   const pageCommand = command?.page === active.id ? command : null;
-  const shared = { projects, project, setProject, refreshProjects, sourcePath, source, setNotice, setProblems, command: pageCommand };
-  const Icon = active.icon;
+  const shared = { projects, project, setProject, refreshProjects, sourcePath, source, setNotice, setProblems, command: pageCommand, visible };
+  const reportError = useCallback(message => { if (message) setProblems([message]); }, [setProblems]);   // the Preferences pages report '' when all is well again
   return <div className="agentic-workspace-body">
-    <header className="ag-page-head"><Icon size={16} aria-hidden="true" /><h2>{active.label}</h2>{active.soon && <span className="ag-badge soon">Soon</span>}{active.partial && <span className="ag-badge partial">Partly built</span>}
-      <p className="ag-muted">{active.text}</p></header>
+    <PageHead key={active.id} icon={active.icon} title={active.label} text={active.text} info={active.info}
+      badge={active.soon ? <span className="ag-badge soon">Soon</span> : active.partial ? <span className="ag-badge partial">Partly built</span> : null}>
     <div className="ag-main">
       {active.id === 'versions' ? <Versions {...shared} onRestoreDraft={onRestoreDraft} />
+          : active.id === 'trial' ? <DocumentsTrial {...shared} />
           : active.id === 'brief' ? <BriefTab {...shared} Picker={ProjectPicker} />
           : active.id === 'proposals' ? <ProposalsTab {...shared} Picker={ProjectPicker} onLocate={onLocate} onOpenModel={onOpenModel} />
             : active.id === 'skills' ? <Skills {...shared} status={status} Picker={ProjectPicker} />
-              : active.id === 'models' ? <Models status={status} />
+              : active.id === 'models' ? <Models status={status} setNotice={setNotice} />
               : active.id === 'agents' ? <AgentsList {...shared} Picker={ProjectPicker} />
               : active.id === 'project' ? <ProjectPage {...shared} Picker={ProjectPicker} />
               : active.id === 'automations' ? <AutomationsPage {...shared} Picker={ProjectPicker} />
-              : active.id === 'missions' ? <Missions {...shared} Picker={ProjectPicker} />
+              : active.id === 'plugins' ? <div className="ag-pane ag-extend"><PluginsSettings onError={reportError} command={pageCommand} /></div>
+              : active.id === 'mcp' ? <div className="ag-pane ag-extend"><OutsideAgentsSettings onError={reportError} /><McpServersCard {...shared} Picker={ProjectPicker} onError={reportError} /></div>
                 : <Soon tab={active} />}
-    </div>
+    </div></PageHead>
   </div>;
 }

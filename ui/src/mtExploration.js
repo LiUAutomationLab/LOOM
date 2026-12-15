@@ -1,9 +1,9 @@
 const PAGE_SIZE = 6;
 
 const SECTION_LABELS = {
-  configuration: 'Configuration', geometry: 'Geometry', engineering: 'Engineering',
-  relations: 'Relations', relationships: 'Relationships', constraints: 'Constraints', methodSignature: 'Method signature',
-  components: 'Components', algorithm: 'Algorithm', expressions: 'Expressions (legacy)',
+  configuration: 'Parameters', geometry: 'Geometry', engineering: 'Engineering',
+  relations: 'Relations', relationships: 'Relationships', constraints: 'Constraints', methodSignature: 'Outputs', naturalLanguage: 'About',
+  components: 'Components', algorithm: 'Steps', expressions: 'Expressions (legacy)',
   collections: 'Collections (legacy)', declarations: 'Declarations', contract: 'Contract',
 };
 

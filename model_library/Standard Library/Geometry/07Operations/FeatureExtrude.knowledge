@@ -9,7 +9,7 @@ knowledge Geometry.Operations.FeatureExtrude {
   input at "a point on the face the prism stops at";
   input distance "how far the prism goes when extent is distance";
   input draft "angle the sides lean inward";
-  input reverse "turns the prism the other way along the normal";
+  input flip "turns the prism the other way along the normal";
   aliases { "feature extrude"; "extrude up to face"; "drafted extrude"; }
   works "adds or cuts a straight prism along the plane normal, to a distance or up to a face";
   notFor "a curved path: use FeatureSweep";

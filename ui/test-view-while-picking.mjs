@@ -34,7 +34,11 @@ test('HS-11: the 3D view takes the kept camera before it fits, and keeps its own
   assert.match(source.slice(mount, fit), /else if\(kept\)\{controls\.target\.fromArray\(kept\.target\);camera\.position\.fromArray\(kept\.position\);\}/);
   assert.match(source, /keepCamera\(viewKey, \{ position: camera\.position\.toArray\(\), target: controls\.target\.toArray\(\)/);
   const update = source.slice(source.indexOf('const update=data=>{'), source.indexOf('sectionControl.current=section;'));
-  assert.doesNotMatch(update, /fitView|preset\(/, 'a model update never moves the camera');
+  // the one exception (the user, 2026-12-11: "after building a part, it should fit to screen"): a part that grows past its last bounds is
+  // fitted; an edit inside them, a sketch, a reopened view (no bounds yet) and a failed build that comes back keep the person's camera
+  assert.doesNotMatch(update.replace('if(grew)fitView();', ''), /fitView|preset\(/, 'a model update moves the camera only when the part grew');
+  assert.match(update, /const grew=solidBox!==null&&!solids\.isEmpty\(\)/, 'no bounds yet (a view made again) or no solids: no fit');
+  assert.match(update, /if\(solidBox===null\|\|!solids\.isEmpty\(\)\)solidBox=solids;/, 'an empty build keeps the last bounds');
   const workspace = read('./src/LibraryWorkspace.jsx');
   assert.match(workspace, /useEffect\(\(\) => \(\) => \{ window\.setTimeout\(\(\) => forgetCamera\(sourcePath\), 0\); \}, \[sourcePath\]\);/);
 });
@@ -84,7 +88,7 @@ test('HA-16: the wiring: the pick events move the panel, CSS puts it on that sid
   assert.match(module, /slot\.dataset\.side = onLeft \? 'right' : 'left'/);
   assert.match(module, /if \(!slot\.firstElementChild\) delete slot\.dataset\.side;/, 'the next panel opens where panels always open');
   const source = read('./src/ThreeWireframe.jsx');
-  assert.match(source, /const panelClear=attachPanelClear\(\{THREE,container,getCamera:\(\)=>camera,meshes:\(\)=>nativeMeshes\}\)/);
+  assert.match(source, /const panelClear=attachPanelClear\(\{THREE,container,getCamera:\(\)=>camera,meshes:\(\)=>nativeMeshes,makeRoom:\(room,again\)=>slideModel\(room,again\)\}\)/);
   assert.match(source, /panelClear\.dispose\(\);/);
   assert.match(source, /freeSpan\(box,viewCovers\(container\.closest\('\.three-viewport'\)\)\)/);
   assert.match(read('./src/agentMirror.js'), /freeSpan\(box, viewCovers\(canvas\.closest\('\.three-viewport'\)\)\)/);

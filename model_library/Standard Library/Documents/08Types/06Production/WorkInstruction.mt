@@ -1,6 +1,6 @@
 MT WorkInstruction extends Documents.Profiles.ProcedureProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "proc"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "How a worker does one production step: the parts, tools and actions in order, with checks and warnings.";
     concepts {
       Documents.Type;

@@ -1,6 +1,6 @@
 MT MailThread extends Documents.Profiles.ConversationProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "conv"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "Mail messages on one subject, with what each quotes.";
     concepts {
       Documents.Type;

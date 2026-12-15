@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import Any
 
 from mtstudio.documents.role import is_document_file, is_document_stat
+from mtstudio.language.mt_source_document import at
+from mtstudio.language.mt_words import VALUES, every_parameter_is_an_input, section_pattern, word as word_of
 
 OUTPUT_TYPE_COMPATIBILITY = {
     "Geometry": ["GeometricAssembly"],
@@ -59,18 +61,20 @@ def _without_comments(source: str, preserve_width=False) -> str:
         text = found.group()
         if text[0] == '"':
             if len(text) == 1:   # only the last alternative matches a lone quote: the string is never closed
-                raise MTParseError("unclosed string literal")
+                raise MTParseError(f"Line {source.count(chr(10), 0, found.start()) + 1}: A text in quotes is not closed: its last \" is missing here or further up")
             return text
         return _NOT_LINE_BREAK.sub(' ', text) if preserve_width else ''
     return _COMMENT_OR_STRING.sub(drop, source)
 
 
 def _block(source: str, keyword: str) -> str | None:
-    match = re.search(rf"\b{re.escape(keyword)}\s*\{{", source)
+    # the word of a section, not the same word inside a text: `summary "the parameters { x }"` (MT review D4, 2026-12-13)
+    found = [found for found in re.finditer(rf'"(?:\\.|[^"\\])*"|\b{section_pattern(keyword)}\s*\{{', source) if found.group()[0] != '"']
+    match = next((each for each in found if each.group().startswith(keyword)), found[0] if found else None)      # an older document has `about` and `naturalLanguage`
     if not match:
         return None
     start = source.find("{", match.start())
-    depth = 0
+    opened = []      # the open braces, so an unclosed block names the line of the innermost one
     quote = False
     escaped = False
     for index in range(start, len(source)):
@@ -86,18 +90,19 @@ def _block(source: str, keyword: str) -> str | None:
         if char == '"':
             quote = True
         elif char == "{":
-            depth += 1
+            opened.append(index)
         elif char == "}":
-            depth -= 1
-            if depth == 0:
+            opened.pop()
+            if not opened:
                 return source[start + 1:index]
-    raise MTParseError(f"unclosed {keyword} block")
+    raise MTParseError(f"Unclosed {word_of(keyword)} block" + at(source, opened[-1]))
 
 
 def _quoted_values(block: str | None) -> list[str]:
     if not block:
         return []
-    return [bytes(value, "utf-8").decode("unicode_escape") for value in re.findall(r'"((?:\\.|[^"\\])*)"', block)]
+    from mtstudio.language.mt_source_document import quoted_text
+    return [quoted_text(value) for value in re.findall(r'"((?:\\.|[^"\\])*)"', block)]
 
 
 def _concept_values(block: str | None) -> list[str]:
@@ -132,6 +137,7 @@ def _parameter_rows(configuration: str | None, source: str | None = None) -> lis
             parser.take('parameter'); kind, name = parser.type_name(), parser.name()
             domain = None
             if parser.peek() == 'domain': parser.take('domain'); domain = parser.expression()
+            tolerance = parser.tolerance()
             required = parser.peek() == 'required'
             optional = parser.peek() == 'optional'
             unless = None
@@ -141,13 +147,13 @@ def _parameter_rows(configuration: str | None, source: str | None = None) -> lis
                     parser.take('unless'); unless = parser.name()
             else:
                 parser.take('default')
-                start = parser.tokens[parser.index][2]
+                start = parser.next_offset()
                 expression = parser.expression()
-                finish = parser.tokens[parser.index][2]
+                finish = parser.next_offset()
                 default = statement[start:finish].strip()
             parser.take(';')
             rows.append({'name':name,'type':kind,'default':default,'expression':expression,'domain':domain,'required':required,'optional':optional,
-                         **({'unless': unless} if unless else {})})
+                         **({'unless': unless} if unless else {}), **({'tolerance': tolerance} if tolerance else {})})
         except ValueError as exc:   # no second, looser reading: a parameter the parser refuses is an error
             raise MTParseError(_file_line(source or configuration, statement, str(exc))) from exc
     return rows
@@ -160,6 +166,7 @@ def _method_signature(source: str) -> dict[str, Any] | None:
     the MT runtime, but they are not a reliable source of individual argument
     types or cardinalities for interactive recipe construction.
     """
+    source = _without_comments(source, True)   # a comment between the ports is no declaration (the widths are kept, so the line numbers hold)
     block = _block(source, "methodSignature")
     if block is None:
         return None
@@ -183,7 +190,7 @@ def _method_signature(source: str) -> dict[str, Any] | None:
     header = re.search(r'\bMT\s+\w+\s*<([^>]+)>', source)
     type_parameters = [p.strip() for p in header[1].split(',')] if header else []
     value_inputs, outputs = [], []
-    implied = False
+    implied = every_parameter_is_an_input(source)
     input_form = re.compile(r"\s*input\s+[A-Za-z_]\w*\s+[A-Za-z_]\w*\s+cardinality\s*\[\s*\d+\s*,\s*(?:\d+|\*)\s*\]\s*;\s*")
     def where(text):   # the statement's line in the source, when it can be found
         spot = source.find(text.strip()[:60])
@@ -193,11 +200,11 @@ def _method_signature(source: str) -> dict[str, Any] | None:
         if word not in {'input', 'value', 'values', 'static', 'output', 'objectMapping', 'expose'}:   # a misspelled keyword used to be dropped without a word
             import difflib
             near = difflib.get_close_matches(word, ['input', 'value', 'static', 'output'], 1)
-            raise MTParseError(where(statement) + f"Unknown methodSignature declaration '{word or statement.strip()[:20]}'" + (f". Did you mean '{near[0]}'?" if near else '') + " Use input, value, values, static or output.")
+            raise MTParseError(where(statement) + f"Unknown word in outputs: '{word or statement.strip()[:20]}'" + (f". Did you mean '{near[0]}'?" if near else '') + " Use input, value, values, static or output.")
         if word in {'objectMapping', 'expose'}: continue   # a block, read below (expose lines are read below)
         if word == 'values':
-            # `values configuration;` is the short form of one `value <Type> <name> source configuration.<name>;` line for every parameter that has no value line of its own
-            if not re.fullmatch(r'\s*values\s+configuration\s*;\s*', statement): raise MTParseError(where(statement) + "Write the short form as: values configuration;")
+            # the older `values configuration;`: every parameter is an input, as `outputs { }` has it without the line
+            if not re.fullmatch(r'\s*' + VALUES.pattern + r'\s*', statement): raise MTParseError(where(statement) + 'Every parameter is an input: leave this line out')
             implied = True
             continue
         if word == 'input':
@@ -210,8 +217,8 @@ def _method_signature(source: str) -> dict[str, Any] | None:
             source_name, namespace = None, None
             if parser.peek() == 'source':
                 parser.take('source'); written = parser.expression()
-                # a source must be a dotted name (configuration.width); a number or a sum here raised KeyError: 'path', which says nothing
-                if 'path' not in written: parser.fail('A source is a dotted name, like configuration.width or algorithm.box.solid.')
+                # a source must be a dotted name (parameters.width); a number or a sum here raised KeyError: 'path', which says nothing
+                if 'path' not in written: parser.fail('A source is a dotted name, like parameters.width or steps.box.solid.')
                 path = written['path']
                 namespace, source_name = path[0], '.'.join(path[1:])
                 if namespace == 'geometryObjects': namespace = 'geometry'
@@ -226,7 +233,7 @@ def _method_signature(source: str) -> dict[str, Any] | None:
             raise MTParseError(('Unsupported output declaration: ' if direction=='output' else '')+str(exc)) from exc
         if direction == 'output':
             if namespace and namespace not in {'geometry','geometryObjects','configuration','collections','components','expressions','algorithm','declarations'}:
-                raise MTParseError('Unsupported output source namespace ' + namespace + ': a module of the algorithm is read as source algorithm.'
+                raise MTParseError('Unsupported output source namespace ' + namespace + ': a step is read as source steps.'
                                    + namespace + ('.' + source_name if source_name else '.<output>'))
             outputs.append({'type':kind,'name':name,**shape,
                             **({'source':source_name,'source_namespace':namespace} if source_name else {})})
@@ -236,15 +243,15 @@ def _method_signature(source: str) -> dict[str, Any] | None:
             value_inputs.append({'type':kind,'name':name,'source':(namespace+'.'+source_name) if namespace else None,
                                  'optional':optional,**shape,**({'static':True} if direction=='static' else {})})
     if implied:
-        named = {row['name'] for row in value_inputs}
+        named = {row['name'] for row in value_inputs} | {(row['source'] or '').removeprefix('configuration.') for row in value_inputs}      # `value Ratio ratio source parameters.parameter;` gives it another name
         for row in _parameter_rows(_block(source, 'configuration'), source):
             if row['name'] in named: continue
             try: shape = port_type(row['type'], type_parameters)
             except ValueError as exc: raise MTParseError(str(exc)) from exc
             value_inputs.append({'type': row['type'], 'name': row['name'], 'source': 'configuration.' + row['name'], 'optional': row['optional'], **shape})   # a parameter declared optional is an optional input
-    if not outputs: raise MTParseError('methodSignature must declare at least one output')
-    if len({p['name'] for p in outputs}) != len(outputs): raise MTParseError('methodSignature output names must be unique')
-    if len({p['name'] for p in value_inputs}) != len(value_inputs): raise MTParseError('methodSignature input names must be unique')
+    if not outputs: raise MTParseError('outputs must declare at least one output')
+    if len({p['name'] for p in outputs}) != len(outputs): raise MTParseError('The names in outputs must be unique')
+    if len({p['name'] for p in value_inputs}) != len(value_inputs): raise MTParseError('The names of the inputs must be unique')
     # Only the old geometry evaluator needs a carrier. Typed results never become objects.
     output = outputs[0] if not is_value_type(outputs[0]['type']) and outputs[0].get('source', outputs[0]['name']) == outputs[0]['name'] else {
         'type': 'GeometryCollection', 'name': 'mtOutputs', 'internal': True}
@@ -326,13 +333,12 @@ def _parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> di
     if not summary_match and re.search(r'\bsummary\s+"(?:\\.|[^"\\])*"', natural or ""):
         # an MT statement ends with `;`. A summary without one used to be dropped in silence, emptying the class's
         # description in the catalog; it is an error, so whoever writes the file fixes it.
-        at = source.find('summary', source.find('naturalLanguage'))
+        at = source.find(natural)      # the section is taken from this very text
+        at = source.find('summary', max(at, 0))
         line = source.count('\n', 0, at) + 1 if at >= 0 else 1
-        raise MTParseError(f'line {line}: naturalLanguage summary must end with ";" (summary "...";)')
-    summary = (
-        bytes(summary_match.group(1), "utf-8").decode("unicode_escape")
-        if summary_match else ""
-    )
+        raise MTParseError(f'line {line}: about: summary must end with ";" (summary "...";)')
+    from mtstudio.language.mt_source_document import quoted_text
+    summary = quoted_text(summary_match.group(1)) if summary_match else ""
     aliases = _quoted_values(_block(natural or "", "aliases"))
     concepts = _concept_values(_block(natural or "", "concepts"))
     relative = path.relative_to(source_root).as_posix()
@@ -412,7 +418,7 @@ def _parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> di
     if primitive is not None or backend_algorithm:
         from mtstudio.language.mt_descriptor import parse_descriptor
         parsed_primitive=parse_descriptor(source)
-        if not method_signature:raise MTParseError('A primitive requires explicit methodSignature inputs and outputs')
+        if not method_signature:raise MTParseError('A primitive requires explicit outputs and inputs and outputs')
         from mtstudio.language.mt_runtime_support import INTRINSIC_ARGUMENTS
         if operations[0] in INTRINSIC_ARGUMENTS and not parsed_primitive.get('arguments'):
             raise MTParseError('A canonical primitive must explicitly route its intrinsic arguments')
@@ -424,6 +430,10 @@ def _parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> di
         except DescriptorError as exc:
             raise MTParseError(str(exc)) from exc
         program = implementation['body']
+        from mtstudio.language import mt_mate_lines
+        mt_mate_lines.wire(program, method_signature)      # the parts read where the mate lines put them
+        from mtstudio.language import mt_part_links
+        mt_part_links.wire(program)      # a link reads its part as it is without its links
         unsupported = ('modules', 'bindings',
                        'constraints', 'relationships', 'components', 'products', 'functions', 'physical_relationships', 'conventions')
         if any(implementation.get(key) for key in unsupported):
@@ -464,7 +474,7 @@ def _parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> di
             if (not method_signature
                     or {row['name']: row['type'] for row in [*method_signature['value_inputs'], *method_signature['geometry_inputs']]} != contract_inputs
                     or {row['name']: row['type'] for row in method_signature['outputs']} != results):
-                raise MTParseError(f'{name}: methodSignature does not match the {operation} runtime contract')
+                raise MTParseError(f'{name}: outputs does not match the {operation} runtime contract')
     if authored_composition:
         operations = ['compositePointLine']
     if declared_composite:
@@ -493,6 +503,7 @@ def _parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> di
             "content_hash": record["content_hash"],
             "method_signature": method_signature,
         })
+        from mtstudio.language.mt_parameter_order import in_reading_order      # a default may read a parameter below it (DM-068)
         from mtstudio.language.mt_runtime_support import runtime_support
         record['methods'][-1]['parameter_input'] = bool(re.search(r'\brole\s+ParameterInput\s*;', _block(source, 'descriptor') or ''))
         if record['methods'][-1]['parameter_input']:
@@ -504,7 +515,7 @@ def _parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> di
         record['methods'][-1]['runtime_support'] = runtime_support(operation)
         record['methods'][-1]['definition_domain'] = 'primitive' if primitive is not None or backend_algorithm else 'composition' if components is not None or expressions is not None or algorithm is not None else 'geometry' if geometry and collections is None else 'collections'
         record['methods'][-1]['configuration'] = [{'id':p['name'],'type':p['type'],'default':p['expression'],'domain':p['domain'],'required':p['required'],'optional':p.get('optional',False),
-                                                   **({'unless': p['unless']} if p.get('unless') else {})} for p in record['parameters']]
+                                                   **({'unless': p['unless']} if p.get('unless') else {})} for p in in_reading_order(record['parameters'], 'name', 'expression', strict=False)]
         if _block(geometry, 'arguments') is not None or backend_algorithm:   # an operation with no arguments block routes every input by name
             from mtstudio.language.mt_descriptor import parse_descriptor, DescriptorError, literal
             from mtstudio.language.mt_runtime_support import validate_intrinsic_arguments
@@ -527,7 +538,7 @@ def _parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> di
             record['methods'][-1]['type_parameters'] = type_parameters
             if type_parameters: record['methods'][-1]['selectable'] = False
             record['methods'][-1]['configuration'] = [{'id':p['name'],'type':p['type'],'default':p['expression'],'domain':p['domain'],'required':p['required'],
-                                                       **({'unless': p['unless']} if p.get('unless') else {})} for p in record['parameters']]
+                                                       **({'unless': p['unless']} if p.get('unless') else {})} for p in in_reading_order(record['parameters'], 'name', 'expression', strict=False)]
             record['methods'][-1]['source_component_graph'] = bool(algorithm is not None or components is not None or expressions is not None or collections is not None or configured_body)
             record['methods'][-1]['mt_body'] = program
             record['methods'][-1]['execution_mode']='Unified' if algorithm is not None else 'Dataflow' if dataflow else 'Ordered'
@@ -544,7 +555,7 @@ def _parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> di
         except DescriptorError as exc:
             raise MTParseError(f"{relative}: {exc}") from exc
         if not method_signature or implementation["components"] or implementation["products"]:
-            raise MTParseError("Composite point/line classes require a methodSignature and no physical architecture")
+            raise MTParseError("Composite point/line classes require an outputs section and no physical architecture")
         if authored_composition:
             from mtstudio.language.mt_descriptor import literal
             for frame in implementation['frames']:
@@ -563,7 +574,7 @@ def _parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> di
                     method['component_body']=implementation['body']
                 if authored_composition:
                     method['mt_body'] = implementation['body']
-    elif method_signature and method_signature['output'].get('internal') and not set(operations) <= {'mtCompute', 'scaleLength', 'collectionMap', 'collectionCount', 'addReal', 'multiplyReal', 'subtractInteger', 'divideInteger', 'scaleAngle', 'sine', 'scaleSolids', 'mateSolids', 'intermittentWeldAtFaces', 'patternAtPoints', 'fillPattern', 'tabAndSlot'}:
+    elif method_signature and method_signature['output'].get('internal') and not set(operations) <= {'mtCompute', 'spotWelds', 'scaleLength', 'collectionMap', 'collectionCount', 'addReal', 'multiplyReal', 'subtractInteger', 'divideInteger', 'scaleAngle', 'sine', 'scaleSolids', 'mateSolids', 'intermittentWeldAtFaces', 'patternAtPoints', 'fillPattern', 'tabAndSlot', 'componentPattern', 'componentMirror', 'keyJoint', 'beltDrive', 'steppedShaft', 'splineJoint', 'discSpring', 'ringGroove', 'oringGroove', 'gearPair', 'bevelGears', 'wormGear', 'gearRatio', 'compressionSpring', 'extensionSpring', 'torsionSpring', 'snapPocket', 'rivets', 'ladder', 'handrail', 'stairFlight', 'fastenersInHoles', 'holeThroughParts', 'assemblyCut', 'drivenSize', 'harnessBundles', 'bossPair', 'lipGroovePair', 'cableTray', 'plasticVent', 'livingHinge', 'shutOffHoles', 'sideCore', 'anglePin', 'mouldLifter', 'plyStack', 'pipeFittings', 'pipeLengths', 'flangeJoint', 'pipeValve', 'pipeInline', 'pipeSupports', 'hoseAssembly', 'partLink', 'mateInside', 'weldStrength', 'boltStrength', 'rivetStrength', 'bondStrength', 'pointStrength'}:
         raise MTParseError('Typed/multiple outputs require an authored composite or a supported typed runtime operation')
     if method_signature and method_signature['output'].get('internal'):
         for method in record['methods']:

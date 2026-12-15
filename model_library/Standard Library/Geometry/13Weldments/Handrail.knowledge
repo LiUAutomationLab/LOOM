@@ -1,0 +1,18 @@
+knowledge Geometry.Weldments.Handrail {
+  source "written by Claude with the class, gap audit 2026-12-13 (TR-030); not reviewed by a person";
+  works "straight runs between points, level or sloping";
+  notFor "curved rails: use BentTube";
+  input points "where it runs, in order, on the floor";
+  input closed "runs back to the first point";
+  input height "from the floor to the top of the rail";
+  input postPitch "the most between two posts";
+  input middleRails "how many, evenly under the top rail";
+  input toeBoard "height of the board at the floor; 0 makes none";
+  input railSize "round tube of the top rail and the posts";
+  input middleSize "round tube of the middle rails, thinner than the posts";
+  input material "for the mass and the cut list";
+  input yieldStrength "in MPa; 0 takes the yield strength of the material";
+  input safetyFactor "against yield; 1.5 is a value to start from, the rule names none";
+  input colour "colour of the part (a name, #rrggbb or a material); empty keeps its own";
+  aliases { "handrail"; "guard rail"; "railing"; "balustrade"; "toe board"; }
+}

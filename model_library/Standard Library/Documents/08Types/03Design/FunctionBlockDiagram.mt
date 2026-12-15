@@ -1,6 +1,6 @@
 MT FunctionBlockDiagram extends Documents.Profiles.ListProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "list"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "The functions of a product and what flows between them.";
     concepts {
       Documents.Type;

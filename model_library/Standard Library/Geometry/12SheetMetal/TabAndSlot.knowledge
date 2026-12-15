@@ -6,6 +6,13 @@ knowledge Geometry.SheetMetal.TabAndSlot {
   input width "the width of each tab along the joint";
   input length "how far the tabs reach (0: through the slot part)";
   input clearance "the gap round each tab in its slot";
+  input pitch "from one tab to the next, the row centred on the joint; 0 spreads them evenly";
+  input endDistance "from the end of the joint to the first tab; with a pitch the row starts there, without one it is kept at both ends";
+  input skip "numbers of tabs to leave out, such as [2, 5]; tab 1 is at the low end of x, y or z";
+  input otherEnd "number and measure from the other end of the joint";
+  input corners "the two free corners of each tab: sharp, round or chamfer, to lead it into its slot";
+  input cornerSize "radius or chamfer of the tab corners";
+  input slotRelief "radius of a round hole at each corner of a slot, so a cutter leaves room for a square tab; 0 for none";
   aliases { "tab and slot"; "self-locating tabs"; "slotted joint"; }
   works "tabs on the end face of tabPart pass through matching slots cut in slotPart";
 }

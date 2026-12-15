@@ -187,12 +187,12 @@ def _centre(box, side: str) -> list:
 def write(name: str, found: list[dict], parts: dict, solved: dict, made: dict, summary: str = '') -> str:
     placed = solved['placed']
     lines = [f'MT {name} {{', '  descriptor { version "0.1"; usage Instance; }',
-             f'  naturalLanguage {{ summary "{(summary or "An assembly placed by its interfaces (docs/harness/23 stage 5).").replace(chr(34), chr(39))}"; }}',
-             '  methodSignature {']
-    lines += [f'    output Solid {piece["id"]} source algorithm.m_{piece["id"]}.solid;' for piece in found if piece['id'] in placed]
+             f'  about {{ summary "{(summary or "An assembly placed by its interfaces (docs/harness/23 stage 5).").replace(chr(34), chr(39))}"; }}',
+             '  outputs {']
+    lines += [f'    output Solid {piece["id"]} source steps.m_{piece["id"]}.solid;' for piece in found if piece['id'] in placed]
     if made['bolts'] or made['welds']:
-        lines.append('    output List<Solid> hardware source algorithm.hardware;')
-    lines += ['  }', '  algorithm {']
+        lines.append('    output List<Solid> hardware source steps.hardware;')
+    lines += ['  }', '  steps {']
     if made['bolts'] or made['welds']:
         lines.append('    let List<Solid> hardware = [];')
     for piece in found:

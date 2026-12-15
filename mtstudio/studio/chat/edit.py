@@ -21,18 +21,20 @@ import difflib
 import re
 from pathlib import Path
 
+from mtstudio.language.mt_words import every_parameter_is_an_input
+
 EDIT_BLOCK = re.compile(r'<{5,9}\s*SEARCH[ \t]*\r?\n(.*?)\r?\n?={5,9}[ \t]*\r?\n(.*?)\r?\n?>{5,9}\s*REPLACE', re.S)
 FENCE = re.compile(r'```[ \t]*([A-Za-z-]*)[ \t]*\r?\n(.*?)```', re.S)
 CLASS_HEAD = re.compile(r'^\s*MT\s+[A-Za-z_]\w*\s*(<[^>]*>)?(\s+extends\s+[\w.]+)?\s*\{')
-OUTPUT_LINE = re.compile(r'\boutput\s+([\w<>]+)\s+(\w+)\s+source\s+algorithm\.(\w+)\.(\w+)\s*;')
+OUTPUT_LINE = re.compile(r'\boutput\s+([\w<>]+)\s+(\w+)\s+source\s+(?:steps|algorithm)\.(\w+)\.(\w+)\s*;')
 LENGTH_TYPES = {'Length', 'Angle'}
 BARE_NUMBER = re.compile(r'^\s*-?\d+(\.\d+)?\s*$')
 MAX_SEARCH_MISS_LINES = 12
 
 EDIT_PROMPT = """
-Changing the model: you cannot edit files yourself, but you can PROPOSE a change that the person applies with a button under your answer.
+Changing the model: you CAN change it. You do it by writing the change in your answer as edit blocks (no tool is needed for it); the Studio builds and checks it and {applied}. Never say you cannot change the file or that your tools are read-only.
 Do it only when they ask for a change or for something to be made. Write one or two sentences saying what the change does, then the change
-as edit blocks against the MT source shown above (copy SEARCH lines exactly from it, enough to be unique):
+as edit blocks against the MT source in these instructions (copy SEARCH lines exactly from it, enough to be unique):
 <<<<<<< SEARCH
 exact existing lines
 =======
@@ -40,16 +42,66 @@ the new lines
 >>>>>>> REPLACE
 To add lines, SEARCH for an existing line and REPLACE it with that line plus the new ones. For a new part (asked as a separate part, or
 when this file is empty) give instead the whole file in one ```mt block, 'MT PartName {' named for the part; the person can use it for
-this file or save it as a new part. When the source above is an outline or a compact digest (not the file text), call read_source for the exact lines you change. MT rules: every length has a unit (20 mm, 0.5 m) and every angle one (30 deg); every
+this file or save it as a new part. When that source is an outline or a compact digest (not the file text), call read_source for the exact lines you change. MT rules: every length has a unit (20 mm, 0.5 m) and every angle one (30 deg); every
 statement ends with ';'; declare a module by its full class name, for example 'module Geometry.Solids.Box base;', then bind 'base.sizeX = 100 mm;' using the input names exactly as the
 class lists them (call find_class when you are unsure); refer to a parameter as inputs.width; a result the person should see needs an
-output line in methodSignature naming the module that makes it, for example 'output Solid body source algorithm.drilled.solid;'; join solids with Geometry.Boolean.BooleanUnion (target, tool)
-and cut with Geometry.Boolean.BooleanDifference (target, tool). Prefer parameters for main sizes. Never say the change is made: say it is
-proposed. The harness builds and measures it; if it fails you will be told why and asked to fix it.
+output line in outputs naming the module that makes it, for example 'output Solid body source steps.drilled.solid;'. Add a feature the way an engineer would, on the
+body before it: a hole with Geometry.Operations.HoleAtPoints (solid, at, diameter); a pocket or cut-out as a Geometry.Sketches.Sketch on
+the face's plane (entities such as ["point c 20mm 10mm", "rectangle r centre c 30mm 12mm"]) cut with Geometry.Operations.ExtrudeCut or
+ExtrudeCutThroughAll; a boss as a sketch extruded with Geometry.Solids.ExtrudeClosedProfile and joined with Geometry.Boolean.BooleanUnion
+(target, tool). Use Geometry.Boolean.BooleanDifference with a Box or Cylinder only where the part is already built from such shapes. Prefer parameters for main sizes. Never say the change is made or saved:
+the Studio checks it first. It builds and measures it; if it fails you will be told why and asked to fix it.
 """
+# what happens to a change that passes (the panel's setting, sent with the message: chat/agent.py changes_mode)
+EDIT_APPLIED = {'draft': 'puts it in the unsaved draft when it passes (the person can Undo it)',
+                'ask': 'the person applies it with a button under your answer'}
+EDIT_PROMPT_TEXT = EDIT_PROMPT
+EDIT_PROMPT = EDIT_PROMPT_TEXT.replace('{applied}', EDIT_APPLIED['ask'])
 
-COMMON_CLASSES = ('PointXYZ', 'TwoPointLine', 'Box', 'Cylinder', 'CylinderAt', 'Sphere', 'Cone', 'Wedge', 'BooleanUnion', 'BooleanDifference',
-                  'FilletEdges', 'ChamferEdges', 'HoleSolid', 'MoveCopy', 'LinearPattern', 'CircularPattern', 'MirrorSolid', 'AssignMaterial')
+
+def edit_prompt(mode: str = 'ask') -> str:
+    """The edit format, worded for what happens to a change that passes: 'draft' (straight into the draft) or 'ask' (an Apply button)."""
+    return EDIT_PROMPT_TEXT.replace('{applied}', EDIT_APPLIED.get(mode, EDIT_APPLIED['ask']))
+
+# the feature classes first (sketch, extrude, cut, hole: what skills/part-modelling and model.tree_style ask for), then the primitives
+# an existing part may already be built from (agents review 2026-12-09: the prompt taught primitive cuts, which tree_style flags)
+COMMON_CLASSES = ('PointXYZ', 'TwoPointLine', 'Sketch', 'ExtrudeClosedProfile', 'ExtrudeCut', 'ExtrudeCutThroughAll', 'HoleAtPoints',
+                  'BooleanUnion', 'BooleanDifference', 'FilletEdges', 'ChamferEdges', 'MirrorFeature', 'LinearFeaturePattern', 'CircularFeaturePattern',
+                  'Box', 'Cylinder', 'CylinderAt', 'Sphere', 'Cone', 'Wedge', 'HoleSolid', 'MoveCopy', 'LinearPattern', 'CircularPattern', 'MirrorSolid',
+                  'AssignMaterial')
+# The cards a change turn is given (audit CS-019: all 26 were 6 k characters on every change call): the feature classes EDIT_PROMPT teaches,
+# the classes the open file already uses, and the ones the request's words point at.
+CORE_CARDS = ('Sketch', 'ExtrudeClosedProfile', 'ExtrudeCut', 'ExtrudeCutThroughAll', 'HoleAtPoints', 'BooleanUnion')
+CARD_WORDS = (
+    (r'\b(holes?|drill\w*|bores?|bored|tap(ped)?|counter\w*)\b', ('HoleAtPoints', 'HoleSolid')),
+    (r'\b(fillet\w*|round\w*)\b', ('FilletEdges',)),
+    (r'\b(chamfer\w*|bevel\w*)\b', ('ChamferEdges',)),
+    (r'\b(mirror\w*|symmetr\w*|both sides|other side)\b', ('MirrorFeature', 'MirrorSolid')),
+    (r'\b(pattern\w*|array|copies|rows?|repeat\w*|evenly|around|circle of|ring of)\b',
+     ('LinearFeaturePattern', 'CircularFeaturePattern', 'LinearPattern', 'CircularPattern')),
+    (r'\b(box|block|plate|cube|slab|bar)\b', ('Box',)),
+    (r'\b(cylinders?|rods?|pins?|shafts?|tubes?|pegs?|posts?|bosses|boss|round bar)\b', ('Cylinder', 'CylinderAt')),
+    (r'\b(spheres?|balls?|dome)\b', ('Sphere',)),
+    (r'\b(cones?|tapers?)\b', ('Cone',)),
+    (r'\b(wedges?|ramps?|slopes?)\b', ('Wedge',)),
+    (r'\b(move|moved|copy|copies|shift|translate|rotate|turn)\b', ('MoveCopy',)),
+    (r'\b(material|steel|alumin\w*|wood|plastic|abs|pla|brass|copper|titanium)\b', ('AssignMaterial',)),
+    (r'\b(points?)\b', ('PointXYZ',)),
+    (r'\b(lines?|edges?)\b', ('TwoPointLine',)),
+    (r'\b(cut|subtract|remove|pocket|slot|notch)\b', ('BooleanDifference',)),
+)
+
+
+def card_names(request: str, source: str = '') -> tuple:
+    """The COMMON_CLASSES a change turn gets cards for: the core, those the source uses, those the request names (in COMMON_CLASSES order)."""
+    wanted = set(CORE_CARDS)
+    used = set(re.findall(r'\bmodule\s+(?:[\w]+\.)*(\w+)', source or ''))
+    wanted |= used & set(COMMON_CLASSES)
+    for pattern, names in CARD_WORDS:
+        if re.search(pattern, request or '', re.I):
+            wanted |= set(names)
+    wanted |= {name for name in COMMON_CLASSES if re.search(r'\b' + name + r'\b', request or '')}
+    return tuple(name for name in COMMON_CLASSES if name in wanted)
 
 
 # ------------------------------------------------------------------ reading the change out of an answer
@@ -164,15 +216,14 @@ def _nearest(lines: list[str], want: list[str]) -> str:
     return 'The closest lines in the file are:\n' + '\n'.join(near)
 
 
-VALUES_LINE = re.compile(r'\bvalues\s+configuration\s*;')
-SIGNATURE_OPEN = re.compile(r'(\bmethodSignature\s*\{[ \t]*\r?\n?)')
+SIGNATURE_OPEN = re.compile(r'(\b(?:outputs|methodSignature)\s*\{[ \t]*\r?\n?)')
 PARAMETER_LINE = re.compile(r'^\s*parameter\s+\w', re.M)
 
 
 def declare_values(source: str) -> str:
-    """A model with parameters reads them through `values configuration;` in its signature. parameter.add writes that line; a model that
+    """A model with parameters reads them as inputs. An `outputs { }` says so by itself; the older `methodSignature { }` needs the line `values configuration;`. parameter.add writes that line; a model that
     adds a parameter to a new, empty file forgets it, and every inputs.<name> is then unresolved (the chat's new-part runs, 2026-11-26)."""
-    if VALUES_LINE.search(source) or not PARAMETER_LINE.search(source):
+    if every_parameter_is_an_input(source) or not PARAMETER_LINE.search(source):
         return source
     newline = '\r\n' if '\r\n' in source else '\n'
     return SIGNATURE_OPEN.sub(lambda m: m.group(1).rstrip('\r\n') + newline + '    values configuration;' + newline, source, count=1)
@@ -359,8 +410,10 @@ def describe(step: dict) -> str:
 
 
 # ------------------------------------------------------------------ the proposal
-def propose(root: Path, context: dict, answer: str) -> dict | None:
-    """The proposal an answer makes, checked; None when the answer proposes no change."""
+def propose(root: Path, context: dict, answer: str, progress=None) -> dict | None:
+    """The proposal an answer makes, checked; None when the answer proposes no change. progress(text), when given, hears each stage as it
+    starts: building a whole part takes minutes, and the card showed one row, "Checking the change", the whole time (the human test, 2026-12-11)."""
+    say = progress or (lambda text: None)
     change = find_change(answer)
     if change is None:
         return None
@@ -382,6 +435,7 @@ def propose(root: Path, context: dict, answer: str) -> dict | None:
         if head:
             after = re.sub(r'^(\s*MT\s+)[A-Za-z_]\w*', lambda m: m.group(1) + head.group(1), after, count=1)
     after = declare_values(after)
+    say('Checking the MT and the class rules')
     problems = lint(root, after)
     if not problems:     # the class rules a step is checked by (docs/harness/19): only what the change brought in, not what was there
         from mtstudio.harness import class_schema
@@ -390,14 +444,17 @@ def propose(root: Path, context: dict, answer: str) -> dict | None:
     if problems:
         return {**result, 'problems': problems, 'stage': 'check', 'proposed_source': after}
     from mtstudio.harness import guards as rule_guards   # a person's rules for the project: the same check agent runs meet (harness/guards.py)
+    say("Checking the project's rules")
     guarded = rule_guards.check_source(root, source_path, before, after)
     if rule_guards.failures(guarded):
         return {**result, 'problems': rule_guards.failures(guarded), 'stage': 'guard', 'proposed_source': after, 'guards': guarded}
     result['guards'] = guarded   # warnings only (rejected before): they travel with the proposal to the card
+    say('Building and measuring the part')
     measured = measure(root, source_path, after)
     if not measured.get('builds'):
         return {**result, 'problems': ['It does not build: ' + quote_build_error(str(measured.get('error', ''))[:500], after)], 'stage': 'build',
                 'proposed_source': after}
+    say('Measuring the file as it was, and listing the steps')
     base = _measure_cached(root, source_path, before)
     commands = to_commands(root, source_path, before, after)
     diff = ''.join(difflib.unified_diff(before.replace('\r\n', '\n').splitlines(True), after.replace('\r\n', '\n').splitlines(True),
@@ -423,14 +480,34 @@ ASKED = {'holes': re.compile(r'\b(holes?|drill|bore|tap(ped)?|countersink|counte
 
 
 ADDS = re.compile(r'\b(add|another|second|third|more|extra|new)\b', re.I)
-SIZE = re.compile(r'\b(longer|shorter|wider|narrower|taller|thicker|thinner|bigger|smaller|size|resize|length|width|height|thick(ness)?|depth|'
-                  r'deeper|scale|extend|trim|remove|delete|split)\b', re.I)
-BIG = re.compile(r'\b(shell|hollow|remove|delete|replace|split|scale|half|halve|double|resize|rebuild|redesign|pocket|thinner|lighter)\b', re.I)
+# a size asked for: the words, and factors or stated sizes ("twice as long", "x2", "by 20 mm", "50 %"); audit CS-010 found "twice as long"
+# and "as wide" sent back as unasked size changes
+SIZE = re.compile(r'\b(longer|shorter|wider|narrower|taller|higher|lower|deeper|shallower|thicker|thinner|bigger|smaller|larger|size|resize|'
+                  r'long|short|wide|narrow|tall|high|deep|thick(ness)?|thin|length|width|height|depth|diameter|radius|'
+                  r'scale|extend|lengthen|shorten|widen|stretch|trim|remove|delete|split|twice|double|triple|half|halve|times)\b'
+                  r'|\b\d+(\.\d+)?\s*(x|×|times)\b|\b(x|×)\s*\d|%|\bby\s+\d+(\.\d+)?\s*(mm|cm|m|in|inch(es)?)\b', re.I)
+BIG = re.compile(r'\b(shell|hollow|remove|delete|replace|split|scale|half|halve|double|twice|triple|times|resize|rebuild|redesign|pocket|'
+                 r'thinner|lighter)\b|\b\d+(\.\d+)?\s*(x|×|times)\b|\b(x|×)\s*\d|%', re.I)
 
 
 def _box(measured: dict) -> str:
     box = measured.get('box_mm') or []
     return ' x '.join(f'{value:g}' for value in box) if box else '?'
+
+
+def _box_explains(request: str, before: dict, after: dict, v0: float, v1: float) -> bool:
+    """A size change that was asked for, and the volume moved about as much as the bounding box did: what a size change does."""
+    if not SIZE.search(request):
+        return False
+    a, b = before.get('box_mm') or [], after.get('box_mm') or []
+    if len(a) != len(b) or not a:
+        return False
+    import math
+    box0, box1 = math.prod(abs(v) for v in a), math.prod(abs(v) for v in b)
+    if not box0 or not box1:
+        return False
+    ratio = (v1 / v0) / (box1 / box0)
+    return 0.5 <= ratio <= 2.0
 
 
 def after_checks(request: str, before: dict | None, after: dict) -> list[str]:
@@ -456,7 +533,7 @@ def after_checks(request: str, before: dict | None, after: dict) -> list[str]:
         out.append(f'The size of the part changed ({_box(before)} -> {_box(after)} mm) and the request did not ask for a size change: is the output '
                    f'still the whole part?')
     v0, v1 = before.get('volume_mm3') or 0, after.get('volume_mm3') or 0
-    if v0 and abs(v1 - v0) > 0.3 * v0 and not BIG.search(request):
+    if v0 and abs(v1 - v0) > 0.3 * v0 and not BIG.search(request) and not _box_explains(request, before, after, v0, v1):
         out.append(f'The volume went from {v0:.0f} to {v1:.0f} mm3 ({100 * (v1 - v0) / v0:+.0f} %): far more than the request asks for. '
                    f'Check which solid is the output and what each cut takes away.')
     if changed['bodies'] and 'bodies' not in asked:
@@ -491,30 +568,129 @@ def class_cards(root: Path, names=COMMON_CLASSES) -> str:
     return 'Common classes (inputs marked ? are optional):\n' + '\n'.join(rows)
 
 
-def read_source(source: str, module: str = '', lines: str = '', limit: int = 120) -> dict:
-    """Exact lines of the open source, numbered: around a module (its declaration, every line that names it, and two lines either side)
-    or a line range "40-90". For a file too long for the prompt (it gets an outline), so edit blocks can copy the real text."""
+READ_NOTE = 'Copy SEARCH text from these lines without the "N: " numbers.'
+LOCATE_LINE = re.compile(r'^\s*(MT\s+\w|[A-Za-z]+(\s+[A-Za-z_]\w*)?\s*\{|parameter\s|output\s|value\s|module\s)')
+
+
+def read_source(source: str, module: str = '', lines: str = '', limit: int = 120, *, users_of: str = '', inputs_of: str = '',
+                component: str = '', root=None, source_path: str = '') -> dict:
+    """Exact lines of the open source, numbered, so edit blocks can copy the real text of a file too long for the prompt:
+      module: around a module (its declaration, every line that names it, and two lines either side);
+      lines: a range "40-90";
+      users_of: what uses a parameter, module or value (the statements that reference it, and its own declaration);
+      inputs_of: what a module or value uses (its own statements and the declaration of every name they reference);
+      component: read another file instead, read-only: a component of this assembly (its module name, its class, or a library path).
+        With nothing else asked, a component gives its declarations (an index of the file) or, when short, its whole text.
+    """
+    from mtstudio.language import mt_reference_index
+    shown_path = ''
+    if component:
+        shown_path, source = component_source(root, source, source_path, component)
     rows = source.replace('\r\n', '\n').split('\n')
-    if module:
+    extra = {}
+    if users_of or inputs_of:
+        asked = users_of or inputs_of
+        try:
+            index = mt_reference_index.ReferenceIndex(source)
+        except ValueError as error:
+            raise ValueError(f'The source cannot be indexed ({error}); read it by lines instead.') from None
+        name = mt_reference_index.resolve_name(asked)
+        if not index.kind_of(name):
+            close = difflib.get_close_matches(name, sorted(index.defined), n=5, cutoff=0.6)
+            raise ValueError(f"No parameter, module or value '{asked}' in {'that file' if component else 'the open source'}."
+                             + (f" Close names: {', '.join(close)}." if close else ''))
+        declared = index.declaration(name)
+        if users_of:
+            units, names = index.users_of(name)
+            wanted = {declared - 1} if declared else set()
+            extra = {'kind': index.kind_of(name), 'users': names}
+        else:
+            units, names = index.inputs_of(name)
+            wanted = {index.declaration(used) - 1 for used in names if index.declaration(used)}
+            extra = {'kind': index.kind_of(name), 'inputs': names}
+        for unit in units:
+            wanted.update(range(unit['first'] - 1, unit['last']))
+        wanted = sorted(i for i in wanted if 0 <= i < len(rows))
+    elif module:
         name = re.escape(module.strip().split('.')[-1])
         hits = [i for i, row in enumerate(rows) if re.search(rf'(\bmodule\s+[\w.<>]+\s+{name}\s*;)|(\b{name}\.\w+\s*=)|(\b{name}\.\w+\b)', row)]
         if not hits:
-            raise ValueError(f"No module '{module}' in the open source. Module names are the second word of 'module <Class> <name>;'.")
+            raise ValueError(f"No module '{module}' in {'that file' if component else 'the open source'}. Module names are the second word of 'module <Class> <name>;'.")
         wanted = sorted({j for i in hits for j in range(max(0, i - 2), min(len(rows), i + 3))})
-    else:
+    elif lines:
         match = re.fullmatch(r'\s*(\d+)\s*-\s*(\d+)\s*', lines or '')
         if not match:
-            raise ValueError('Give a module name, or lines as "start-end" (1-based).')
+            raise ValueError('Give lines as "start-end" (1-based).')
         start, end = max(1, int(match.group(1))), min(len(rows), int(match.group(2)))
         wanted = list(range(start - 1, end))
+    elif component:
+        if len(rows) <= limit:
+            wanted = list(range(len(rows)))
+        else:   # an index of the part: its header, sections, parameters, outputs and module declarations, numbered
+            wanted = [i for i, row in enumerate(rows) if LOCATE_LINE.match(row)]
+            extra = {'index': True, 'note_index': 'Only the declarations are shown: read the lines you need with lines, module, users_of or inputs_of and the same component.'}
+    else:
+        raise ValueError('Give a module name, lines as "start-end" (1-based), users_of or inputs_of a name, or a component to read.')
     shown, previous = [], None
     for i in wanted[:limit]:
         if previous is not None and i != previous + 1:
             shown.append('...')
         shown.append(f'{i + 1}: {rows[i]}')
         previous = i
-    return {'lines': '\n'.join(shown), 'total_lines': len(rows), 'cut': len(wanted) > limit,
-            'note': 'Copy SEARCH text from these lines without the "N: " numbers.'}
+    note = READ_NOTE
+    if component:
+        note = (f'{shown_path} is a component file, read-only here: a change to it is made in that file, not in the open one. '
+                + extra.pop('note_index', ''))
+    return {'lines': '\n'.join(shown), 'total_lines': len(rows), 'cut': len(wanted) > limit, 'note': note.strip(),
+            **({'file': shown_path} if shown_path else {}), **extra}
+
+
+def component_source(root, source: str, source_path: str, component: str) -> tuple[str, str]:
+    """(library-relative path, text) of a component file an assembly uses, read-only. The component is named by its module (instance) name in
+    the open source, its class (RoadBike.library.Frame, or Frame when the open file's project has one), or its path in the library. Only a
+    .mt file inside the library is read: an absolute path, `..` or a link that leaves it is refused."""
+    from mtstudio.language.mt_source_document import read_source as read_file
+    if root is None:
+        raise ValueError('Reading a component needs the library; it is not available here.')
+    library_root = Path(root).resolve()
+    text = (component or '').strip().strip('"\'')
+    if not text:
+        raise ValueError('Name the component: its module name in this assembly, its class, or its library path.')
+    if '/' in text or '\\' in text or text.lower().endswith('.mt'):
+        candidates = [text if text.lower().endswith('.mt') else text + '.mt']
+    else:
+        class_name = text
+        found = re.search(rf'\bmodule\s+([\w.]+)(?:\s*<[^>]*>)?\s+{re.escape(text)}\s*;', source or '')
+        if found:   # a module name of the open file: its class
+            class_name = found.group(1)
+        parts = class_name.split('.')
+        here = Path(source_path or '').parent
+        candidates = ['User Library/' + '/'.join(parts) + '.mt']
+        if source_path:
+            candidates += [(here / 'library' / (parts[-1] + '.mt')).as_posix(), (here / (parts[-1] + '.mt')).as_posix()] if len(parts) == 1 else []
+        candidates.append(class_name)   # the library's own resolver: Standard Library order prefixes, short names
+    for candidate in candidates:
+        relative = candidate
+        if not candidate.lower().endswith('.mt'):
+            from mtstudio.harness.mtlib import library
+            item, choices = library(library_root).resolve(candidate)
+            if item is None:
+                if choices:
+                    raise ValueError(f"'{component}' names several classes: {', '.join(row.qualified_name for row in choices[:5])}. Give the full name.")
+                continue
+            relative = item.source_path
+        if Path(relative).is_absolute() or re.match(r'^[A-Za-z]:', relative):
+            raise ValueError('Give a path inside the library (such as User Library/Project/Part.mt), not an absolute path.')
+        try:
+            file = (library_root / relative).resolve()
+        except (OSError, ValueError):
+            continue
+        if library_root not in file.parents or file.suffix.lower() != '.mt':
+            raise ValueError(f"'{component}' is outside the library: only .mt files of the project and the library can be read.")
+        if file.is_file():
+            return file.relative_to(library_root).as_posix(), read_file(file)
+    raise ValueError(f"No component '{component}' found: give its module name in this assembly (the second word of 'module <Class> <name>;'), "
+                     f'its class, or its path in the library.')
 
 
 def find_class(root: Path, query: str, limit: int = 4) -> dict:

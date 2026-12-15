@@ -788,7 +788,7 @@ def hole_edges_wrap(impl):
         edges = _pts(raw, 'edgeAt')
         if not edges:
             return impl(raw)
-        from mtstudio.kernel.geometry_kernel import _num, _point, shape_of
+        from mtstudio.kernel.geometry_kernel import _num, picked_point, shape_of
         from mtstudio.kernel.geometry_placed_features import point_from_edges
         distances = [_num(d, 'edgeDistances') for d in raw.get('edgeDistances') or []]
         at = list(raw.get('at') or [])
@@ -798,7 +798,7 @@ def hole_edges_wrap(impl):
             raise ValueError(f'Place holes from edges: give two distances per hole (edgeDistances), for at most the {len(at)} holes clicked')
         shape = shape_of(raw['solid'])
         for index in range(len(distances) // 2):
-            placed, _ = point_from_edges(shape, list(_point(at[index], 'at')), edges, distances[2 * index:2 * index + 2])
+            placed, _ = point_from_edges(shape, picked_point(at[index]), edges, distances[2 * index:2 * index + 2])
             at[index] = {'coordinates': placed}
         return impl({**{key: value for key, value in raw.items() if key not in ('edgeAt', 'edgeDistances')}, 'at': at})
     return run
@@ -1072,7 +1072,7 @@ def selected_loops(loops, normal, points):
     for number, point in enumerate(points, 1):
         outline = smallest_around(flat(point))
         if outline is None:
-            raise ValueError(f'Contours: point {number} lies outside every closed outline of the sketch. Click inside the region to extrude')
+            raise ValueError(f'Contours: point {number} lies outside every closed outline of the sketch. Click inside the region to use')
         holes = [k for k in range(len(wires)) if k != outline and areas[k] < areas[outline]
                  and smallest_around(marks[k], leave=k) == outline]
         for k in [outline] + holes:
@@ -1089,7 +1089,11 @@ def contours_wrap(impl):
         from mtstudio.kernel.geometry_extrude_options import _loops_of
         loops, normal = _loops_of(raw['profile'], raw['plane'])
         profile = {key: value for key, value in raw['profile'].items() if key not in ('points', 'samples', 'loops', 'normal')}
-        profile.update({'loops': selected_loops(loops, normal, points), 'normal': list(normal)})
+        kept = selected_loops(loops, normal, points)
+        profile.update({'loops': kept, 'normal': list(normal)})
+        runs = raw['profile'].get('samples') or []
+        if len(runs) == len(loops):      # the places along each outline stay with it: a revolve reads them to tell which side of the axis it is on
+            profile['samples'] = [run for loop in kept for own, run in zip(loops, runs) if own is loop]
         return impl({**raw, 'profile': profile})
     return run
 

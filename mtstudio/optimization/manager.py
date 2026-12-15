@@ -197,7 +197,7 @@ def _shown_rows(library_root, path, values):
 
 
 def _slim(row):
-    return {key: row[key] for key in ('id', 'label', 'color', 'vertices', 'triangles') if key in row}
+    return {key: row[key] for key in ('id', 'label', 'color', 'vertices', 'triangles', 'face_ends') if key in row}
 
 
 def preview_design(library_root, payload):

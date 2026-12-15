@@ -8,7 +8,7 @@ import { layoutRows } from './src/extrudeGroups.js';
 test('the panel numbers steps and counts the guide in the order the groups draw them', () => {
   const form = readFileSync(new URL('./src/ModuleForm.jsx', import.meta.url), 'utf8');
   assert.match(form, /const drawnSteps = classGroups \? layoutRows\(module\.class, shownSteps\)\.flatMap/);
-  assert.match(form, /guideStep\(drawnSteps, active, picksOf\)/);
+  assert.match(form, /guideStep\(drawnSteps, active, picksOf, labelOf\)/);
   assert.match(form, /drawnSteps\.indexOf\(row\) \+ 1/);
 });
 

@@ -1,6 +1,6 @@
 // Which part (a class in the same User Library project) a body of an assembly comes from, read from the model's own text.
 // The 3D view labels a body by its output, with the item number for a list ("desk 0", "Fastener_D52_L52 3"). From that
-// output, follow what each name is made from — `output ... source algorithm.m.port`, `x.port = ...`, `let T x = ...` and
+// output, follow what each name is made from — `output ... source steps.m.port`, `x.port = ...`, `let T x = ...` and
 // `append ... to x` — back to the nearest instance of a class of this project.
 // A list built item by item (`let List<Solid> white = [];` then `append whiteRook0.solid to white;` ...) is followed to the
 // numbered item first: following the whole list took its first part for every body (ChessSet opened the rook for every piece).
@@ -29,7 +29,7 @@ export function partOfOutput(source, label, libraryPath) {
     const statement = raw.replace(/^[\s\S]*[{}]/, '').trim();
     let m;
     if ((m = /^module\s+([\w.]+)\s+(\w+)$/.exec(statement))) classes.set(m[2], m[1]);
-    else if ((m = /^output\s[\s\S]*?\b(\w+)\s+source\s+algorithm\.(\w+)/.exec(statement))) outputs.set(m[1], m[2]);
+    else if ((m = /^output\s[\s\S]*?\b(\w+)\s+source\s+(?:steps|algorithm)\.(\w+)/.exec(statement))) outputs.set(m[1], m[2]);
     else if ((m = /^let\s[\s\S]*?\b(\w+)\s*=(?!=)([\s\S]*)$/.exec(statement))) {
       link(m[1], m[2]);
       const written = /^\s*\[([\s\S]*)\]\s*$/.exec(m[2]);
@@ -59,4 +59,40 @@ export function partOfOutput(source, label, libraryPath) {
   const looped = new RegExp(`for\\s+each[^{]*\\{[^}]*\\bappend\\b[^;]*\\bto\\s+${list}\\b`).test(source);
   const item = numbered && !looped ? (items.get(list) || [])[Number(numbered[1])] : null;
   return (item && walk(item)) || walk(list);
+}
+
+// The part a module of the open file is made from, following the body itself and not what shaped it: a cut reads its target, a material,
+// fillet or mate its solid. So a knight with eyes cut into it is still the knight, and a plate made here that a part was cut out of is no part
+// (bug report 20261213-b7e1ffe6: a cut body has a call chain that starts at the cut, and the search of the whole text found the felt pad first).
+const BODY_INPUTS = ['target', 'solid', 'solids', 'body', 'bodies', 'base', 'source'];
+export function partOfModule(source, name, libraryPath) {
+  const project = String(libraryPath || '').split('/'), own = project[0] === 'User Library' ? project[1] : '';
+  if (!source || !name || !own) return '';
+  const classes = new Map(), inputs = new Map();
+  for (const raw of source.replace(/\/\/[^\n]*/g, '').split(';')) {
+    const statement = raw.replace(/^[\s\S]*[{}]/, '').trim();
+    let m;
+    if ((m = /^module\s+([\w.]+)(?:<[^>]*>)?\s+(\w+)$/.exec(statement))) classes.set(m[2], m[1]);
+    else if ((m = /^(\w+)\.(\w+)\s*=(?!=)([\s\S]*)$/.exec(statement))) inputs.set(m[1], { ...(inputs.get(m[1]) || {}), [m[2]]: m[3] });
+  }
+  const seen = new Set();
+  const walk = at => {
+    if (seen.has(at) || !classes.has(at)) return '';
+    seen.add(at);
+    const [folder, ...rest] = classes.get(at).replace(/\.Variant_(?:[0-9a-f]{2})+$/, '').split('.');
+    if (folder === own && rest.length) return `User Library/${folder}/${rest.join('/')}.mt`;
+    const read = inputs.get(at) || {}, port = BODY_INPUTS.find(key => read[key] !== undefined);
+    for (const [, next] of String(port ? read[port] : '').matchAll(NAME)) { const found = walk(next); if (found) return found; }
+    return '';
+  };
+  return walk(name);
+}
+
+/** The part file a body in the 3D view comes from: its call chain first (exact, also for lists filled in loops); when no part file is in it
+ *  because the body was cut or joined in this file, the module that made it, followed back; the text alone only without a chain. */
+export function partOfBody({ chain, source, label, libraryPath }) {
+  const exact = partFromChain(chain, libraryPath);
+  if (exact) return exact;
+  const maker = (Array.isArray(chain) ? chain : []).map(row => String(row?.instance_path || '').split('.').filter(part => !/^each_\w+\[\d+\]$/.test(part))[1]).find(Boolean);
+  return maker ? partOfModule(source, maker, libraryPath) : partOfOutput(source, label, libraryPath);
 }

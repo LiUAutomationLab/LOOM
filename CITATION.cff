@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: If you use LOOM in your research, please cite it as below.
+type: software
+title: "LOOM: Lab for Object-Oriented Modeling"
+abstract: >-
+  Parametric CAD where the model is a text file. Code, node graph and 3D view edit the same source, and Open CASCADE builds the solids.
+version: 0.4.0
+license: Apache-2.0
+repository-code: https://github.com/LiUAutomationLab/LOOM
+keywords: [parametric CAD, computer-aided design, modelling language, knowledge graph, engineering design]
+authors:
+  - {family-names: Tarkian, given-names: Mehdi, affiliation: Linköping University}
+  - {family-names: Ikechukwu, given-names: Oscar, affiliation: Linköping University}
+  - {family-names: Aghaee Hakkak, given-names: Aref, affiliation: Linköping University}
+  - {family-names: Pourrasoul Ouzi, given-names: Hamideh, affiliation: Linköping University}

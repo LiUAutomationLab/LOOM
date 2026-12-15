@@ -1,7 +1,8 @@
 # MT documents: the grammar
 
-A document is an `.mt` file whose descriptor says `role Document`. It is not a model: it has no algorithm and no geometry, and everything taken from outside sits
+A document is an `.mt` file whose descriptor says `role Document`. It is not a model: it has no steps and no geometry, and everything taken from outside sits
 inside strings. This page is the syntax. The design (why, the workspace, the tools) is in MT_DOCUMENTS.md.
+Every form in one table, each with an example the parser reads: MT_DOCUMENT_STATEMENTS.md (generated from mtstudio/language/document_grammar.py).
 
 ## The file
 
@@ -10,7 +11,7 @@ MT PaperPlaneSpec {
   descriptor { role Document; id "PP-SPEC-001"; title "Paper plane specification"; revision A; status draft; profile norm; genre specification; origin internal; }
   about { object PaperPlane; level type; }
   source { native "file.md"; sha256 "..."; mode archive; system "file"; extraction { pipeline "markdown"; version "1"; date "2026-11-13"; review extracted; } }
-  naturalLanguage { summary "What the dart must achieve."; }
+  about { summary "What the dart must achieve."; }
   languages { written en; show sv; sv { "Paper plane specification" = "Pappersflygplan, specifikation"; } }
   document { ... blocks ... }
 }
@@ -36,7 +37,7 @@ MT PaperPlaneSpec {
 | assumption | `assumption A-1 "Paper of 80 g/m2.";` |
 | value | `value V-1 cited "Clearance M5" 5.5 mm from "ISO-273#T-1[M5, medium]" binds PaperPlane.holeD;`  (computed, nominal, cited, measured or asserted) |
 | table | `table T-1 "Sizes" { columns "Size", "Clearance [mm]"; row "M5", 5.5; }` |
-| figure | `figure F-1 "Three view" from drawing(PaperPlane);` |
+| figure | `figure F-1 "Three view" from drawing(PaperPlane);` or a file beside the document: a picture, or a sketch in MT whose named sizes are the letters of a table (`from "Figures/Screw.mt"`, `mtstudio/documents/figures.py`) |
 | message | `message M-1 from "a@x.com" to "b@x.com" date "2026-11-04T10:00:00+01:00" messageId "<1@x>" subject "..." { ...blocks... }` |
 | decision | `decision D-1 proposed "We accept up to 32 kg." quotes M-1 limit <= 32 kg;`  (proposed, accepted or rejected; an act may say who and when: `decision D-2 accepted "..." applies when "serial 0400 and later" authority "Change board" signed "2026-10-10" effective "2026-10-15" recorded "2026-10-11";`) |
 | identity | `identity I-1 resolved "CL-4 plate" same "CL4-P02" basis "same drawing number" authority "Change board";`  (candidate, resolved or rejected; resolved and rejected say their `basis`) |
@@ -52,6 +53,7 @@ Any of these may follow, in any order, before the semicolon:
 - `confidence 0.5`, and `review extracted | reviewed | trusted | rejected`: how sure the extraction is, and whether a person has checked it.
 - `by geometry.mass`: the evaluator that measures a check.  `when A-1`: an assumption it holds under.  `verify analysis | test | inspection | review | demonstration`.
 - `quotes M-1`: the message a proposal quotes.  `limit <= 7 g`: what a sentence bounds, without saying which model quantity it is.
+- `about "P-118"` or `about "P-118", "P-101-2"`: the thing this one statement, table or figure is about, when the sentence says only "the cover screws" or the document is about more than one thing. The name is a part number of a parts list in the project, a document or a place in one, or a model or its parameter. It is a link (`ABOUT`); a name nothing in the project has is reported and does not stop a save. It is not printed on the page, because the document does not say it.
 - `derivedFrom "ID#anchor"`, `verifies "ID#anchor"`, `from "ID#anchor"`: references to other documents.
 - `binds PaperPlane.span`, `controls PaperPlane.noseFold`: the model parameter a value is for, or a step controls.
 - `applies when Plate.span > 0.2 m`: the unit holds only then (also on a section, a table, or one table row). A comparison is judged by the harness against the subject model: `by geometry.mass` measures it; `applies when Plate.material == "steel"` compares a text parameter; `applies when "the joint is wet"` is a sentence a person answers yes or no. A section's conditions govern what is inside it. `doc.applicable` says true, false, or null with what is needed.
@@ -114,6 +116,8 @@ A table whose first column is a text key and whose other columns are numbers can
 `ID@REVISION#ANCHOR[row, column]`. The id alone means the latest revision. `#R-2.1` inside a document means a unit of that document. A table cell is `ID#T-1[M5, Clearance medium]`.
 A reference is a string, because `#` is not an MT token. A reference that does not resolve is reported, and does not stop a save.
 
+A cell needs no such words: `row "R-1, R-2", "QP-07", "P-118";` is written as on paper. A document, a rule of this document, a rule written after a document (`CS-014 R-4.2`) and a part that a parts list of the project has (a document of profile `list` with a column headed `Part no`) are found in it, and become a link from the table that keeps the row and the column. A name that leads nowhere stays text. `CS-014#T-1[M8]` in a cell is exact, and is reported when it does not resolve.
+
 ## What a document may not hold
 
-`algorithm`, `geometry`, `configuration` and any other section a model has. The parser refuses them, and a translation of outside text cannot add one.
+`steps`, `geometry`, `parameters` and any other section a model has. The parser refuses them, and a translation of outside text cannot add one.

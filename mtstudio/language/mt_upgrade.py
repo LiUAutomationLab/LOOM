@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import re
 
+from mtstudio.language.mt_words import own_names
 from mtstudio.language.mt_source_document import closing, mask, sections, statements
 
 _WORDS = ('collections', 'components', 'expressions', 'primitive', 'compute')
@@ -87,6 +88,7 @@ def _upgrade(source: str) -> str:
     rows = sections(source)
     by_name = {row['name']: row for row in rows}
     names = set(by_name)
+    steps = 'algorithm' if own_names(mask(source)) else 'steps'      # in an older file a step may be called `steps`: there the older word stays
     new_body = {}       # section name -> its new body (header kept)
     renamed = {}        # section name -> new header word
     removed = set()     # sections dropped (their statements moved)
@@ -99,7 +101,7 @@ def _upgrade(source: str) -> str:
         new_body['algorithm'] = _flatten_modules(body)
     elif declared:
         first = next(row['name'] for row in rows if row['name'] in {'components', 'expressions'})
-        renamed[first], new_body[first] = 'algorithm', '\n' + declared + '\n  '
+        renamed[first], new_body[first] = steps, '\n' + declared + '\n  '
         removed |= ({'components', 'expressions'} & names) - {first}
     if 'collections' in names and 'algorithm' not in names and not declared:
         if 'geometry' in names:   # beside an older geometry block, the statements join that block (it reads the same statements)
@@ -107,14 +109,14 @@ def _upgrade(source: str) -> str:
             # at the start: the collections section was worked out before the geometry that reads it
             new_body['geometry'] = '\n' + by_name['collections']['body'].strip('\n') + '\n' + _local_groups(by_name['geometry']['body'])
         else:
-            renamed['collections'], new_body['collections'] = 'algorithm', _flatten_modules(by_name['collections']['body'])
+            renamed['collections'], new_body['collections'] = steps, _flatten_modules(by_name['collections']['body'])
     if 'geometry' in names and 'geometry' not in new_body:
         body = _local_groups(by_name['geometry']['body'])
         if body != by_name['geometry']['body']:
             new_body['geometry'] = body
     if 'primitive' in names and 'algorithm' not in names:
-        renamed['primitive'] = 'algorithm'
-    if (declared or 'algorithm' in renamed.values()) and 'descriptor' in names:
+        renamed['primitive'] = steps
+    if (declared or steps in renamed.values()) and 'descriptor' in names:
         # an algorithm is always ordered by what depends on what: `execution Dataflow` is implied, and refused
         cleaned = re.sub(r'\s*\bexecution\s+Dataflow\s*;', '', by_name['descriptor']['body'])
         if cleaned != by_name['descriptor']['body']:
@@ -129,8 +131,8 @@ def _upgrade(source: str) -> str:
             result = result[:row['open'] + 1] + new_body[name] + result[row['end'] - 1:]
         if name in renamed:
             result = result[:row['start']] + renamed[name] + ' ' + result[row['open']:]
-    targets = {'components': 'algorithm.', 'expressions': 'algorithm.',
-               'collections': 'geometry.' if 'geometry' in names and 'algorithm' not in names else 'algorithm.'}
+    targets = {'components': steps + '.', 'expressions': steps + '.',
+               'collections': 'geometry.' if 'geometry' in names and 'algorithm' not in names else steps + '.'}
     for word, target in targets.items():
         if word in names:   # components.first.product -> algorithm.first.product
             clean = mask(result)

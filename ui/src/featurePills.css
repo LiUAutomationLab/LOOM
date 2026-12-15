@@ -14,6 +14,11 @@
 .feature-pills .fp-pill b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .feature-pills .fp-pill.driven { border-style: dashed; cursor: default; opacity: .8; }
 .feature-pills .fp-pill.pending b { opacity: .6; }
+.feature-pills .fp-pill small { color: var(--sc-dim, #9aa1ad); font-size: 10px; }
+.feature-pills .fp-drawing { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 11px; }
+.feature-pills .fp-box .fp-drawing input { flex: none; width: 14px; height: 14px; margin: 0; padding: 0; }
+.feature-pills .fp-where { display: grid; gap: 2px; margin-top: 4px; font-size: 11px; }
+.feature-pills .fp-where small { color: var(--sc-dim, #9aa1ad); }
 .feature-pills .fp-sub { margin-top: 2px; color: var(--sc-dim, #9aa1ad); font-size: 10.5px; }
 .feature-pills .fp-none { color: var(--sc-dim, #9aa1ad); }
 .feature-pills .fp-box { position: static; }

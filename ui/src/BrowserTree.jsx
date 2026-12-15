@@ -1,30 +1,38 @@
 import { LAYOUT_EVENT } from './layouts.js';
+import { itemTag, useItemNumbers } from './itemNumbers.js';
+import { drawStage, stageItems } from './drawingStage.js';
+import { tabSlotItems } from './tabSlotParts.js';
+import { tellNearClash } from './nearClash.js';
 import { hintFromView, showHint } from './hints.js';
 import { useActive } from './Slots.jsx';
-import { convertStepPart, convertible } from './convertPart.js';
+import { convertStepPart, convertible, onePartImport } from './convertPart.js';
 import { isShown } from './constructionGeometry.js';
 import AskFlyout from './AskFlyout.jsx';
 import { ICONS as RIBBON_ICONS } from './Ribbon.jsx';
 import { iconFor } from './moduleIcons.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowUpDown, Link2, ListOrdered, Puzzle, Columns3, Folder, FolderOpen, PencilLine, AlertTriangle, FileSymlink, MessageCircleQuestion, Bookmark, CircleDashed, Box, ChevronsDownUp, Search, ChevronsUpDown, LayoutGrid, PanelBottom, PanelLeft, PanelRight, PanelTop, Square, SquareDashed, Component, PackagePlus, Crosshair, Camera, ChevronDown, ChevronRight, Eye, EyeOff, FileText, FunctionSquare, Grid3x3, History, Layers, MapPin, Palette, PenLine, Pencil, Scissors, Settings, Trash2, Type, Wand2, XCircle, Star, Tag, Paperclip, X } from 'lucide-react';
+import { ArrowUpDown, Link2, Lock, ListOrdered, Puzzle, Columns3, Folder, FolderOpen, PencilLine, AlertTriangle, FileSymlink, MessageCircleQuestion, Bookmark, CircleDashed, Box, ChevronsDownUp, Search, ChevronsUpDown, LayoutGrid, PanelBottom, PanelLeft, PanelRight, PanelTop, Square, SquareDashed, Component, PackagePlus, Crosshair, Camera, ChevronDown, ChevronRight, ChevronUp, Eye, EyeOff, FileText, FunctionSquare, Grid3x3, History, Layers, MapPin, Palette, PenLine, Pencil, Scissors, Settings, Trash2, Type, Wand2, XCircle, Star, Tag, Paperclip, X } from 'lucide-react';
 import { favouriteItem, favouriteRows, parseTags, renameFavourite, renameTagged, tagCounts, tagItems, tagsOf, withTags, isFavourite } from './browserMarks.js';
 import { findMatches, findStatus, goTo, stepFind } from './browserFind.js';
 import { AttachmentRows } from './AttachmentRows.jsx';
-import { addFolder, deleteFolder, folderOf, freeFolderName, layoutFeatures, moveInto, removeFrom, renameFolder, renameMember } from './browserFolders.js';
+import { addFolder, deleteFolder, folderOf, freeFolderName, inOwnOrder, layoutFeatures, moveInto, orderAfterDrop, removeFrom, renameFolder, renameMember } from './browserFolders.js';
 import { pruneSelection, rangeBetween } from './browserSelection.js';
 import { groupModules } from './browserGroups.js';
 import { relatedTo } from './featureLinks.js';
 import { moveFailure } from './browserMoveNote.js';
-import { filterBodies, filterModules, filterParameters, filterSummary, toggleAllBodies } from './browserFilter.js';
+import { findingText, isStage, unmatedNote } from './unmatedParts.js';
+import { filterBodies, filterModules, filterParameters, filterSummary, matchesQuery, problemSummary, toggleAllBodies } from './browserFilter.js';
+import { Network } from 'lucide-react';
+import SpoolRows from './SpoolRows.jsx';
+import { filterSpools } from './spools.js';
 import { AXIS_COLOURS, KIND_COLOURS, PLANE_COLOURS, SECTION_COLOURS, VIEW_COLOURS, colourFlags, featureKind, moduleProblems, stoppedLine, unbuiltModules, DEFINED_MARKS } from './browserColours.js';
 
 // The icon of each feature kind (see browserColours.js); shown when Browser colours include kinds.
 const KIND_ICONS = { sketch: PenLine, add: Box, cut: Scissors, modify: Wand2, pattern: Grid3x3, material: Palette, reference: MapPin, layout: LayoutGrid, other: Component };
 
 // The icon of each module-menu command (the commands themselves are listed in moduleCommands.js).
-const MODULE_MENU_ICONS = { freezeHere: Snowflake, unfreeze: Snowflake, rollHere: History, rollEnd: History, convertPart: Wand2, ask: MessageCircleQuestion, openPart: FileSymlink, extract: PackagePlus, editSketch: Pencil, edit: Pencil, rename: Type, suppress: EyeOff, unsuppress: Eye, delete: Trash2 };
+const MODULE_MENU_ICONS = { tabSlotParts: FileSymlink, drawStage: FileText, freezeHere: Snowflake, unfreeze: Snowflake, rollHere: History, rollEnd: History, convertPart: Wand2, ask: MessageCircleQuestion, openPart: FileSymlink, extract: PackagePlus, editSketch: Pencil, edit: Pencil, rename: Type, suppress: EyeOff, unsuppress: Eye, delete: Trash2 };
 import { updateSetting } from './settings.js';
 import { KnowledgeMark, KnowledgeRows, knowledgeMarks, useKnowledge } from './KnowledgeRows.jsx';
 import KnowledgeCard from './KnowledgeCard.jsx';
@@ -32,23 +40,29 @@ import { useSetting } from './useSettings.js';
 import { bodiesLabel, browserSections } from './browserTree.js';
 import { currentAssembly, noComponentsText } from './assemblyTree.js';
 import SubAssemblyParts from './SubAssemblyParts.jsx';
+import { inPlace } from './inPlace.js';
+import { broughtFrom, lockItems, readMark, shareItems } from './sketchReads.js';
+import { configurationOf, dropPlace, missingNote, partWorkItems, startPartWork } from './partWork.js';   // replace, copy with mates, sub-assemblies, configurations
+import { timeShort, timeWords, useBuildTimes } from './buildTimes.js';
 import { startEditInContext } from './EditInContext.jsx';   // AS-025 edit in context (the panel is App's: one for the file on screen)
 import { modelKind } from './modelKind.js';
-import { isReference, isShownOutput, moduleMenu, needsBypass, shortClass, suggestionsFor } from './moduleCommands.js';
+import { deleteDialog, deleteParams, isReference, isShownOutput, moduleMenu, needsBypass, shortClass, suggestionsFor } from './moduleCommands.js';
 import { sketchPlaneChoices } from './sketchPlaneChoices.js';
 import { plainName } from './plainWords.js';
 import { referenceFor } from './featureGuide.js';
 import PanelHandle from './PanelHandle.jsx';
 import usePanelSize from './usePanelSize.js';
+import { displayWords } from './displayStates.js';
 import { deleteView, onViewsChanged, readViews, renameView } from './namedViews.js';
-import { ANGLE_CHOICES, MASS_CHOICES, PRECISION_CHOICES, PROJECTION_CHOICES, UNIT_CHOICES } from './documentSettings.js';
+import { ANGLE_CHOICES, DRAWING_STANDARD_CHOICES, GENERAL_TOLERANCE_CHOICES, MASS_CHOICES, PRECISION_CHOICES, PROJECTION_CHOICES, UNIT_CHOICES } from './documentSettings.js';
 import DesignPropertiesDialog from './DesignPropertiesDialog.jsx';
 import ModuleForm from './ModuleForm.jsx';
 import { featurePanelOpen } from './featurePicking.js';
 import SceneMenu, { fitMenu } from './SceneMenu.jsx';
 import { featureLinkItems, folderMenu, originMenu, parameterMenu, sectionMenu, viewMenu } from './browserRowMenus.js';
 import { meshDetailFor } from './meshDetail.js';
-import { bodyRowMenu, sketchRowItems, componentRowItems, componentPartModule } from './sceneContext.js';
+import { partOfModule } from './partOfOutput.js';
+import { bodyRowMenu, outputMaker, shapeRowMenu, sketchRowItems, componentRowItems, componentPartModule } from './sceneContext.js';
 import { assemblyMotions } from './dofTriad.js';
 import { mateFrameItems } from './mateFrameItems.js';
 import { sketchPlaneOf } from './planeFrames.js';
@@ -59,7 +73,7 @@ import { historyMarker, moduleClipboard, rollTo, runAtMarker, setHistoryMarker, 
 import { replayFeatures, useHistoryMarker } from './featureReplay.js';
 import { editRollbackTo, setEditRollback } from './editRollback.js';
 import { freezeCommand, freezeItems, freezeMove, freezeRow, freezeStep, freezeTarget, frozenNames } from './freezeBar.js';   // Round 3 PF-057; dragged: round 4
-import { Snowflake } from 'lucide-react';
+import { Anchor, Bolt, Maximize2, Link as LinkIcon, Ruler, Snowflake, Unlink } from 'lucide-react';
 import { classView } from './classPresentation.js';
 import { sketchPairs } from './historyStrip.js';
 import { ROLL_TIP_KEY, barRow, barTarget, effectiveMarker, pointRow, rolledNames, sectionBars, showRollTip, stepMarker } from './treeRollback.js';
@@ -69,10 +83,15 @@ import VariantGallery from './VariantGallery.jsx';
 import { readConfigurations } from './configurations.js';
 import { readRules, tableSource } from './p6/configTools.js';
 import { useMadeBy } from './faceMakers.js';
-import { freedomTips } from './mateFreedom.js';
-import { clickedPatternParams, isFlexible, mirrorPlane, patternStep, pickOnce } from './componentPattern.js';
+import { freedomTips, partFreedoms } from './mateFreedom.js';
+import { useCountedFreedom } from './countedFreedom.js';
+import { partMark, RING_LEGEND } from './partState.js';
+import InfoTip from './InfoTip.jsx';
+import { isFlexible } from './componentPattern.js';
 import { cableTravelParams, cableTravelStart } from './cableTravelAsk.js';   // tool guide TG-014: Cable travel from one cable
 import { editClassParam, radiusToggleFor, switchedEdit } from './multiRadius.js';   // Audit PF-007: Multiple radius in the edit panel
+import { placeEditTarget } from './placeBindings.js';   // Place...: the Edit panel on its Place rows, with the drag handles (2026-12-09)
+import { publishStep } from './selectedStep.js';   // the selected step, which the code view in Split marks
 
 // A class as the Browser names it when it has no label of its own: ExtrudeClosedProfile reads Extrude closed profile (Audit X-004, 2026-12-08)
 const classWords = cls => plainName(shortClass(cls));
@@ -80,11 +99,12 @@ const classWords = cls => plainName(shortClass(cls));
 // CAD-style browser over the 3D view: bodies with eye toggles, parameters, named views and the model's
 // features. With `moduleTools`, Features lists the modules of the MT source (right-click or double-click to
 // edit, rename, suppress or delete); every change is a command on the source, never a canvas edit.
-function Section({ title, count, open, onToggle, children, icon, tone, onMenu, badge = null }) {
-  return <div className={`browser-section${count === 0 ? ' is-empty' : ''}`}>
+function Section({ title, count, open, onToggle, children, icon, tone, onMenu, badge = null, tip = null }) {   // tip: what the marks in this list mean, behind an icon beside the header
+  return <div className={`browser-section${count === 0 ? ' is-empty' : ''}${tip ? ' has-tip' : ''}`}>
     <button type="button" className="browser-row browser-head" aria-expanded={open} onClick={onToggle} onContextMenu={onMenu}>
       {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}{tone ? <span className="browser-tone" style={{ color: tone }}>{icon}</span> : icon}<span>{title}</span>{badge}{count !== undefined && <small>{count}</small>}
     </button>
+    {tip && <InfoTip about={title}>{tip}</InfoTip>}
     {open && <div className="browser-children">{children}</div>}
   </div>;
 }
@@ -104,10 +124,22 @@ function SettingSelect({ label, aria, set, shown, value, title, onChange, childr
 // The normals of the origin planes (model axes), for Normal To on a sketch drawn on one or on the plane itself
 const ORIGIN_NORMALS = { 'Origin.XY': [0, 0, 1], 'Origin.XZ': [0, -1, 0], 'Origin.YZ': [1, 0, 0] };
 
-const PART_STATE_TIPS = { fixed: 'Stays where it is: other parts are mated onto it, or it is grounded', mated: 'Placed by a mate or joint onto another part', placed: 'Put at a position by coordinates, not mated: it does not follow another part when that moves', 'in context': "Made from another part's geometry (a liquid from a bottle's inside): it follows that part, no mate needed", 'in hole': 'A fastener placed by the hole it is in', 'on layout': "Drawn where the assembly's layout values put it (top-down, skeleton modelling): it follows the layout", free: 'Not connected yet: mate it to another part or ground it' };
+// The server's last reading of each open assembly: code that does not read keeps it, as the 3D view keeps its last good model (2026-12-13)
+const ASSEMBLY_READ = new Map();
 
-export default function BrowserTree({ construction = null, name, groups, hidden, steps, position, parameters, viewKey, moduleTools, warnings, moduleStates, moduleBlockedBy, sketchStates, source, onError, onNotice, onToggleBody, onFeature, onView, onSavedView, bodyTarget, onSceneRun, lockedBodies, onFeatureSelection }) {
+// A component's state as one mark (partState.js): an anchor, a dot, or a ring with its DOF; pointing at it says it in words.
+const STATE_ICONS = { Anchor, MapPin, Link: LinkIcon, Bolt, Ruler, Unlink };
+function PartState({ state, freedom }) {
+  const mark = partMark(state, freedom), Icon = STATE_ICONS[mark.icon];
+  return <em className={`browser-part-state ${mark.tone} ${mark.kind}`} role="img" aria-label={mark.label} title={mark.label}>{Icon ? <Icon size={13} aria-hidden="true" /> : mark.kind === 'ring' ? <i>{mark.text}</i> : <i />}</em>;
+}
+
+// the place a part is open in, when this file is that part
+const inPlaceOf = path => (inPlace()?.file === path ? inPlace() : null);
+export default function BrowserTree({ spools = [], onSelectIds, construction = null, name, groups, hidden, steps, position, parameters, viewKey, moduleTools, warnings, moduleStates, moduleBlockedBy, sketchStates, source, onError, onNotice, onToggleBody, onFeature, onView, onSavedView, bodyTarget, onSceneRun, lockedBodies, onFeatureSelection }) {
   const colours = colourFlags(useSetting('layout.browserColours'));
+  const buildTimes = useBuildTimes(), showBuildTimes = useSetting('layout.browserTimes');   // how long each step took (buildTimes.js)
+  const timeOf = useMemo(() => new Map((buildTimes?.path === viewKey ? buildTimes.rows : []).map(row => [row.name, row])), [buildTimes, viewKey]);
   const madeBy = useMadeBy();   // the step that made the face picked in the 3D view: its row is marked and brought into view
   const onScreen = useActive();   // this model's workspace is the one in front: only then does it answer the window's commands with a hint (HA-18)
   useEffect(() => {
@@ -116,7 +148,7 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
     window.setTimeout(() => { treeRef.current?.querySelector(`[data-module="${CSS.escape(madeBy.module)}"]`)?.scrollIntoView({ block: 'nearest' }); }, 60);
   }, [madeBy?.module]);
   const tone = key => colours.sections ? SECTION_COLOURS[key] : undefined;
-  const closedSections = { favourites: false, doc: false, binder: false, parameters: false, views: false, origin: false, reference: false, bodies: false, features: false, knowledge: false, configs: false, components: true, mates: true, partsList: false };
+  const closedSections = { favourites: false, doc: false, binder: false, parameters: false, views: false, origin: false, reference: false, bodies: false, spools: false, features: false, knowledge: false, configs: false, components: true, mates: true, partsList: false };
   const [open, setOpen] = useState(closedSections);
   const knowledge = useKnowledge(viewKey, source);
   const knowledgeOn = knowledgeMarks(knowledge), [knowledgeFocus, setKnowledgeFocus] = useState(null), [knowledgeCard, setKnowledgeCard] = useState(null);   // the card a bookmark opens: { element, rect }
@@ -141,6 +173,9 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
   const sketchOn = orientation => { if (moduleTools) window.dispatchEvent(new CustomEvent('mt-sketch-command', { detail: { command: 'begin', choice: { orientation } } })); else showHint('noModel'); };
   // The ring beside the title: filled, the Browser is pinned at the top left; open, it is free and the title bar drags it (the place is remembered).
   const treeRef = useRef(null), dragMoved = useRef(false);
+  const pathRef = useRef(''); pathRef.current = moduleTools?.path || '';
+  // a feature chosen here: the Inspector shows its values (mt-feature-selected), and it is the selected step (selectedStep.js)
+  const announce = name => { faceFollow.current = false; window.dispatchEvent(new CustomEvent('mt-feature-selected', { detail: { name } })); if (pathRef.current) publishStep({ path: pathRef.current, module: name, from: 'tree' }); };
   const [free, setFree] = useState(() => { try { return localStorage.getItem('mt-browser-free') === '1'; } catch { return false; } });
   const [spot, setSpot] = useState(() => { try { const saved = JSON.parse(localStorage.getItem('mt-browser-spot') || 'null'); return saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) ? saved : null; } catch { return null; } });
   const [side, setSide] = useState(() => { try { return localStorage.getItem('mt-browser-side') === 'right' ? 'right' : 'left'; } catch { return 'left'; } }), [panelMenu, setPanelMenu] = useState(null);
@@ -188,6 +223,7 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
     window.addEventListener(LAYOUT_EVENT, again);
     return () => window.removeEventListener(LAYOUT_EVENT, again);
   }, []);
+  const itemNumbers = useItemNumbers(moduleTools?.path || '', moduleStates);      // TR-025
   const toggleGrouping = () => setGrouped(value => { try { localStorage.setItem('mt-browser-group', value ? '0' : '1'); } catch { /* not remembered */ } return !value; });
   const [query, setQuery] = useState(''), [searchOpen, setSearchOpen] = useState(false), [onlyProblems, setOnlyProblems] = useState(false);
   const toggleBrowser = () => setCollapsed(value => { try { localStorage.setItem('mt-browser-open', value ? '1' : '0'); } catch { /* not remembered */ } return !value; });
@@ -195,14 +231,21 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
   const [menu, setMenu] = useState(null), [editing, setEditing] = useState(null), [ask, setAsk] = useState(null), [paramsOpen, setParamsOpen] = useState(false), [galleryOpen, setGalleryOpen] = useState(false), [paramsTab, setParamsTab] = useState('parameters'), [selected, setSelected] = useState(''), [picked, setPicked] = useState(() => new Set()), [propsOpen, setPropsOpen] = useState(false), [viewAsk, setViewAsk] = useState(false), [, bump] = useState(0);
   // Browser -> 3D: the feature under the pointer and the ones selected here light their bodies in the 3D view (ThreeWireframe listens)
   const treeHover = modules => window.dispatchEvent(new CustomEvent('mt-tree-hover', { detail: { modules } }));
+  // a row selected because a face or edge of its body was picked: it does not light the whole body, which would cover the picked face's glow
+  const faceFollow = useRef(false);
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent('mt-tree-focus', { detail: { modules: picked.size ? [...picked] : selected ? [selected] : [] } }));
+    window.dispatchEvent(new CustomEvent('mt-tree-focus', { detail: { modules: picked.size ? [...picked] : selected && !faceFollow.current ? [selected] : [] } }));
   }, [picked, selected]);
   useEffect(() => () => { treeHover([]); window.dispatchEvent(new CustomEvent('mt-tree-focus', { detail: { modules: [] } })); }, []);
   useEffect(() => {   // 3D -> Browser: bodies picked in the 3D view select (and bring into view) the features that made them
     const fromScene = event => {
       const names = (event.detail?.modules || []).filter(name => (moduleTools?.modules || []).some(row => row.name === name));
-      setPicked(new Set(names.length > 1 ? names : [])); setSelected(names.length === 1 ? names[0] : ''); onFeatureSelection?.(names);
+      // `face`: a face, edge or corner was picked. Its feature's row is selected and brought into view, but the pick stays the selection:
+      // the body is not lit whole, and the feature is not handed to the ribbon's commands as a picked body would be
+      const face = Boolean(event.detail?.face);
+      if (face && !names.length && !faceFollow.current) return;   // picks cleared: a row the person selected here stays
+      faceFollow.current = face;
+      setPicked(new Set(names.length > 1 ? names : [])); setSelected(names.length === 1 ? names[0] : ''); if (!face) onFeatureSelection?.(names);
       if (names.length) window.setTimeout(() => { treeRef.current?.querySelector(`[data-module="${CSS.escape(names[0])}"]`)?.scrollIntoView({ block: 'nearest' }); }, 60);
     };
     window.addEventListener('mt-scene-select', fromScene);
@@ -214,7 +257,7 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
     return () => window.removeEventListener('mt-clear-selection', clear);
   }, [onFeatureSelection]);
   useEffect(() => {   // a finished sketch is the selected feature (as in SolidWorks), so the Extrude or Cut that follows takes it, not an older one still selected
-    const select = event => { const name = event.detail?.name; if (!name) return; setPicked(new Set()); setSelected(name); window.dispatchEvent(new CustomEvent('mt-feature-selected', { detail: { name } })); };
+    const select = event => { const name = event.detail?.name; if (!name) return; setPicked(new Set()); setSelected(name); announce(name); };
     window.addEventListener('mt-select-feature', select);
     return () => window.removeEventListener('mt-select-feature', select);
   }, []);
@@ -267,7 +310,7 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
   const [find, setFind] = useState(null), [found, setFound] = useState('');   // find: null (closed) | { mode: 'find' | 'goto', text }
   const findRows = (moduleTools?.modules || []).map(row => ({ name: row.name, class: row.class, tags: tagsOf(fileTags, row.name), bindings: row.bindings }));
   const findMatchList = find?.mode === 'find' ? findMatches(findRows, find.text) : [];
-  const jump = name => { setFound(name); rowRunner.current?.({ action: 'find', name }); window.dispatchEvent(new CustomEvent('mt-feature-selected', { detail: { name } })); };
+  const jump = name => { setFound(name); rowRunner.current?.({ action: 'find', name }); announce(name); };
   const stepFinding = direction => { const next = stepFind(findMatchList, found, direction); if (next) jump(next); };
   const typeFind = (mode, text) => { setFind({ mode, text }); if (mode === 'find') { const first = findMatches(findRows, text)[0]; if (first) jump(first); else setFound(''); } };
   const submitFind = event => {
@@ -286,6 +329,9 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
     window.setTimeout(() => treeRef.current?.querySelector('.browser-find input')?.focus(), 0);
   };
   const tree = browserSections({ groups, hidden, steps, position, parameters, savedViews: saved });
+  // Another design tab in front takes the tools away: the Edit panel stays, hidden, with what was typed in it, as the ribbon's Insert panel does
+  const toolsKept = useRef(null); if (moduleTools) toolsKept.current = moduleTools;
+  const panelTools = moduleTools || toolsKept.current;
   const modules = moduleTools?.modules || [];
   // The roll-back bar (treeRollback.js): the History marker of this file, and where the bar is while it is dragged (undefined: no drag)
   const catalogBy = useMemo(() => new Map((moduleTools?.catalog || []).map(row => [row.class, row])), [moduleTools?.catalog]);   // a class's summary and outputs
@@ -355,11 +401,13 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
     }
     setPicked(next);
     onFeatureSelection?.([...next]);
-    if (!event.shiftKey) { setSelected(name); if (!event.ctrlKey && !event.metaKey) window.dispatchEvent(new CustomEvent('mt-feature-selected', { detail: { name } })); }   // the Inspector shows its values
+    if (!event.shiftKey) { setSelected(name); if (!event.ctrlKey && !event.metaKey) announce(name); }   // the Inspector shows its values
   };
-  // a module that is a part kept in this model's own project folder (WingBeamAssy.library.Bracket in User Library/WingBeamAssy/...): its file, so it can be opened in a tab of its own
+  // a module that is a part kept in this model's own project folder (ExampleBeam.library.Bracket in User Library/ExampleBeam/...): its file, so it can be opened in a tab of its own
   // a component opens the part it is made of (Audit AS-005); any other row its own part file
-  const openablePart = module => partPath(module) || (module?.class === 'Geometry.Assembly.Component' ? partPath(componentPartModule(module, moduleTools?.modules || []) || {}) : '');
+  const convertTarget = module => convertible(partPath(module)) ? partPath(module) : /\.ImportStep$/.test(module?.class || '') ? onePartImport(viewKey, source) : '';
+  const partFile = module => openablePart(module) || (path => (/^User Library\//.test(path || '') ? path : ''))(catalogBy.get(module?.class)?.source_path);   // also a part from another project
+  const openablePart = module => partPath(module) || (module?.class === 'Geometry.Assembly.Component' ? partPath(componentPartModule(module, moduleTools?.modules || []) || {}) || partOfModule(source, module.name, viewKey) : '');   // through a material, a cut or a fillet too
   // a shown body a component makes, for Isolate on its row: the first body whose modules include the component
   // Isolate keeps every body it makes, not only the first one's group (AS-005 round 3): the target carries all their ids
   const componentBody = module => { if (!bodyTarget) return null; const all = []; for (const body of tree.bodies) { const found = bodyTarget(body.key); if (found?.id && (found.modules || []).includes(module.name)) all.push(found); } return all.length ? { ...all[0], ids: all.map(row => row.id) } : null; };
@@ -391,11 +439,21 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
   const moveRow = async (name, where, targetName, at) => {
     try {
       let already = null, moved = null;
-      try { moved = await moduleTools.run('module.move', { name, [where]: targetName }); } catch (failure) { if (!moveFailure(failure).ignore) throw failure; already = failure; }
+      const listed = componentRows.map(row => row.module.name);
+      if (listed.includes(name) && listed.includes(targetName)) {   // the Components list has an order of its own: what is built first does not change (AS-019)
+        const names = orderAfterDrop(inOwnOrder(assembly.components, fileDocument.component_order).map(row => row.module.name), name, where, targetName);
+        moved = await moduleTools.run('component.order', { names });
+      } else try { moved = await moduleTools.run('module.move', { name, [where]: targetName }); } catch (failure) { if (!moveFailure(failure).ignore) throw failure; already = failure; }
       const into = folderOf(folders, targetName), was = folderOf(folders, name);   // dropped among the features of a folder: it joins it; among loose ones: it leaves its folder
       if (into !== was) await setFolders(into ? moveInto(folders, into, [name]) : removeFrom(folders, [name]), moved?.source);
       else if (already) throw already;
     } catch (failure) { setMoveNote({ ...at, text: moveFailure(failure).text }); }
+  };
+  const moveLevel = async params => {   // a part into a sub-assembly, or out of one (AS-007); the sub-assembly's own file changes
+    try { const result = await moduleTools.run('component.move_level', params); if (result?.summary) (onNotice || (() => {}))(result.summary); } catch (failure) {
+      if (/would change with it/.test(failure.message || '') && !params.everywhere) setAsk({ title: 'Change it everywhere?', message: `${failure.message}.`, confirmLabel: 'Change everywhere', onSubmit: () => { setAsk(null); moveLevel({ ...params, everywhere: true }); } });
+      else fail(failure);
+    }
   };
   const dropIntoFolder = async (name, folderName, at) => {
     if (folderOf(folders, name) === folderName) return;
@@ -403,10 +461,13 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
   };
   const act = async (action, module) => {
     setMenu(null);
-    if (action === 'convertPart') { convertStepPart(partPath(module)); return; }
+    if (action === 'convertPart') { convertStepPart(convertTarget(module)); return; }
     if (action === 'rollHere') { rollTo(rollPath, effectiveMarker(modules, module.name)); return; }
     if (action === 'rollEnd') { rollTo(rollPath, null); return; }
     if (action === 'freezeHere' || action === 'unfreeze') { const [command, params] = freezeCommand(action, module); attempt(() => moduleTools.run(command, params)); return; }   // Round 3 PF-057
+    if (action === 'tabSlotParts') { attempt(() => moduleTools.run('component.tab_slot', { name: module.name })); return; }   // audit TR-048
+    if (action === 'drawStage') { drawStage(rollPath, module.name); return; }   // audit TR-043
+    if (action === 'usedIn') { window.dispatchEvent(new CustomEvent('mt-action', { detail: { action: 'manage:used-in', target: { path: partFile(module) } } })); return; }
     if (action === 'openPart') { window.dispatchEvent(new CustomEvent('mt-open-model', { detail: { path: openablePart(module) } })); return; }
     const run = (command, params) => attempt(() => moduleTools.run(command, params));
     if (action === 'extract') {
@@ -423,6 +484,11 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
     else if (action === 'edit' && module.class === 'Geometry.Sketches.Sketch3D') window.dispatchEvent(new CustomEvent('mt-sketch-command', { detail: { command: 'sketch3d-edit', name: module.name } }));   // the 3D sketch editor (SC289)
     else if (action === 'edit') setEditing(module);
     else if (action === 'merge') await run('module.merge_series', { name: module.name });
+    else if (action === 'ground') await attempt(async () => {      // one way to ground a part (gap audit AS-036, 2026-12-13): the ribbon's Ground is Fix in place / Float
+      const on = !(String(module.bindings?.grounded ?? '').trim() === 'true' || (fileDocument.fixed || []).includes(module.name));
+      const result = await moduleTools.run('component.fix', { name: module.name, fixed: on });
+      if (result?.summary) (onNotice || (() => {}))(result.summary);
+    });
     else if (action === 'flexible') await attempt(async () => {   // Audit AS-014 (2026-12-08): flexible lifts the sub-assembly's joints here, again makes it rigid
       const result = await moduleTools.run('component.flexible', { name: module.name, flexible: !isFlexible(module) });
       if (result?.summary) (onNotice || (() => {}))(result.summary);
@@ -431,29 +497,7 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
       message: 'The joint the cable crosses, then its value at the first pose and at the second, separated by commas (deg for a hinge, mm for a slider), and if you like the allowance in mm: hinge, 0, 90, 20. The route is copied at each pose (steps ending _poseA and _poseB) and a Cable travel sizes the cable over both.',
       onSubmit: text => { setAsk(null); const params = cableTravelParams(text, module.name); if (!params) { (onNotice || (() => {}))('Type the joint and its two values, for example hinge, 0, 90.'); return; }
         attempt(async () => { const result = await moduleTools.run('cable.travel', params); if (result?.summary) (onNotice || (() => {}))(result.summary); }); } });
-    else if (action === 'mirrorComponent') setAsk({ title: `Mirror ${module.name}`, value: 'YZ, 0', confirmLabel: 'Mirror',   // Audit AS-015 round 3 (2026-12-09)
-      message: 'The origin plane to mirror across (YZ, XZ or XY), then how far out along its normal in mm. The mirror image is the opposite hand, built from this part, so it follows every change to it.',
-      onSubmit: text => { setAsk(null); const plane = mirrorPlane(text); if (!plane) { (onNotice || (() => {}))('Type YZ, XZ or XY, then the distance, for example YZ, 0.'); return; }
-        attempt(async () => { const result = await moduleTools.run('component.mirror', { name: module.name, ...plane }); if (result?.summary) (onNotice || (() => {}))(result.summary); }); } });
-    else if (action === 'patternComponent') setAsk({ title: `Pattern ${module.name}`, value: '3, 50, 0, 0', confirmLabel: 'Pattern',   // Audit AS-015 (2026-12-08)
-      message: `How many in all, then the step from one to the next in mm along X, Y and Z, separated by commas. Each copy is the same part with its own placement, so the bill of materials counts them as one part. Round an axis: the count and the turn, as 6, 60 deg (or 6 round for evenly round), then the centre of the vertical axis in mm (6, 60 deg, 50, 30). Add edge to click instead: 6 round edge turns round the hole, round face or edge you click next; 3, 50, edge puts them 50 mm apart along the straight edge you click.`,
-      onSubmit: text => { setAsk(null); const step = patternStep(text); if (!step) { (onNotice || (() => {}))('Type the count and the step, for example 3, 50, 0, 0.'); return; }
-        const patterned = params => attempt(async () => { const result = await moduleTools.run('component.pattern', { name: module.name, ...params }); if (result?.summary) (onNotice || (() => {}))(result.summary); });
-        if (!step.click) { patterned(step); return; }
-        // Audit AS-015 (2026-12-09): the axis (round) or the way (row) is the next click in the 3D view
-        (onNotice || (() => {}))(step.click === 'axis' ? 'Click the axis in the 3D view: a hole, a round face or an edge to turn round (Esc cancels).' : 'Click a straight edge in the 3D view: the copies go along it (Esc cancels).');
-        pickOnce(detail => {
-          const body = detail.objectId && moduleTools.moduleOfObject ? moduleTools.moduleOfObject(detail.objectId) : '';
-          const params = clickedPatternParams(step, detail, body);
-          if (!params) { (onNotice || (() => {}))(step.click === 'axis' ? 'That click was not on a part: pattern again and click an edge or round face.' : 'Click a straight edge for the way: pattern again.'); return; }
-          patterned(params);
-        }); } });
-    else if (action === 'replaceClass') setAsk({ title: `Replace ${module.name}`, value: module.class, confirmLabel: 'Replace',   // Audit AS-016 (2026-12-08)
-      message: `Type the class of the part that takes its place (as in the Model Library, e.g. Geometry.Solids.Box). It keeps the name ${module.name}, so its mates and joints read the new part. Inputs the new part has not are taken out and named.`,
-      onSubmit: next => { setAsk(null); const wanted = String(next || '').trim(); if (wanted && wanted !== module.class) attempt(async () => {
-        const result = await moduleTools.run('module.replace', { name: module.name, class: wanted });
-        if (result?.summary) (onNotice || (() => {}))(result.summary);
-      }); } });
+    else if (action === 'replaceClass') startPartWork({ mode: 'replace', name: module.name });   // a list of the parts, and the mates that lost their face (AS-017)
     else if (action === 'unsuppress') await run('module.unsuppress', { name: module.name });
     else if (action === 'rename') setAsk({ title: `Rename ${module.name}`, value: module.name, confirmLabel: 'Rename',
       onSubmit: next => { setAsk(null); if (next !== module.name) attempt(async () => {
@@ -465,20 +509,13 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
         if (tagsOf(fileTags, module.name).length) await moduleTools.run('document.tags.set', { tags: renameTagged(fileTags, module.name, next) }, { from: latest });
       }); } });
     else if (action === 'delete') await attempt(async () => {
-      // a dry run first (module.delete_plan): the dialog says what goes with it, and offers to take the modules that read it too (SC043)
+      // a dry run first (module.delete_plan): the dialog says what goes with it (SC043). A feature in the middle goes on its own when it can, the
+      // next feature working on what it worked on (bridge); deleting the modules that read it too is the second answer (moduleCommands.deleteDialog)
       const { plan = {} } = await moduleTools.run('module.delete_plan', { name: module.name }) || {};
-      const readers = (plan.dependants || []).map(row => row.name);
-      const outputs = (plan.outputs || []).length;
-      const back = plan.handed_back || [];   // the last feature: the model's output goes back to the result it read (2026-12-09)
-      const goes = back.length ? ` The model's output goes back to ${back.join(', ')}.` : outputs ? ` ${outputs} model output${outputs === 1 ? '' : 's'} go${outputs === 1 ? 'es' : ''} with it.` : '';
-      const lastOutput = (plan.blocked || '').includes('last output');
-      if (readers.length && !lastOutput) setAsk({ title: `Delete ${module.name}?`, danger: true, confirmLabel: `Delete ${readers.length + 1} modules`,
-        message: `${readers.join(', ')} read${readers.length === 1 ? 's' : ''} ${module.name}, so ${readers.length === 1 ? 'it goes' : 'they go'} with it.${goes} Undo brings them back.`,
-        onSubmit: () => { setAsk(null); run('module.delete', { name: module.name, cascade: true }); } });
-      else if (readers.length) setAsk({ title: `Cannot delete ${module.name}`, message: `${readers.join(', ')} read${readers.length === 1 ? 's' : ''} it, and deleting them all would take the model's last output. Make another module the output first.`, confirmLabel: 'OK',
-        onSubmit: () => setAsk(null) });
-      else setAsk({ title: `Delete ${module.name}?`, message: `The module and its inputs are removed from the MT draft.${goes} Undo brings them back.`, confirmLabel: 'Delete', danger: true,
-        onSubmit: () => { setAsk(null); run('module.delete', { name: module.name }); } });
+      const ask = deleteDialog(plan, module.name);
+      setAsk({ title: ask.title, message: ask.message, confirmLabel: ask.confirmLabel, danger: ask.danger, check: ask.check,
+        onSubmit: (_, ticked) => { setAsk(null); const params = deleteParams(ask, ticked); if (params) run('module.delete', params); },
+        alternative: ask.alternative && { label: ask.alternative.label, onSubmit: () => { setAsk(null); run('module.delete', ask.alternative.params); } } });
     });
     else if (action === 'suppress') await attempt(async () => {
       try { await moduleTools.run('module.suppress', { name: module.name }); } catch (failure) {
@@ -513,6 +550,9 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
       deleteView: view => deleteView(viewKey, view.name),
       originAll: on => { originRows.forEach(row => { if (row.kind !== 'plane' || !on) updateSetting(row.id, on); }); if (on) updateSetting('graphics.axes', true); },
       toggleOrigin: row => toggleOrigin(row), sketchOn: plane => sketchOn(plane), lookAtPlane: plane => lookAtPlane(plane), selectPlane: plane => selectPlane(plane),
+      openParts: () => window.dispatchEvent(new CustomEvent('mt-action', { detail: { action: 'manage:open-parts' } })),
+      mateLines: () => attempt(async () => { const result = await moduleTools.run('module.mate_lines', {}); if (result?.summary) (onNotice || (() => {}))(result.summary); }),
+      partsLight: on => moduleTools.run('component.lightweight', { names: componentRows.map(row => row.module.name), lightweight: on }).catch(fail),
       bodiesAll: on => tree.bodies.forEach(body => { if (body.visible !== on) onToggleBody(body.key, on); }),
       folderToggle: name => setClosedFolders(previous => { const next = new Set(previous); if (next.has(`folder:${name}`)) next.delete(`folder:${name}`); else next.add(`folder:${name}`); return next; }),
       folderRename: name => setAsk({ title: `Rename folder ${name}`, value: name, confirmLabel: 'Rename', onSubmit: next => { setAsk(null); if (next.trim() && next.trim() !== name) attempt(() => setFolders(renameFolder(folders, name, next))); } }),
@@ -522,7 +562,7 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
     };
     actions[item.do]?.(item.arg);
   };
-  const sectionMenuFor = key => openRowMenu(sectionMenu(key, { open, hasModel: Boolean(moduleTools), bodies: tree.bodies }));
+  const sectionMenuFor = key => openRowMenu(sectionMenu(key, { open, hasModel: Boolean(moduleTools), bodies: tree.bodies, parts: componentRows.map(row => row.module.name), lightweight, mates: mateRows.map(row => row.module) }));
   const rowRunner = useRef(null);
   rowRunner.current = async ({ action, name: target, names = [], with: other, relation: kind }) => {
     if (!moduleTools) return;
@@ -542,7 +582,7 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
     } else if (action === 'folderNew') {
       const members = (names.length ? names : [target]).filter(each => modules.some(row => row.name === each && !isReference(row)));   // the Reference section has no folders
       if (members.length) setAsk({ title: 'New folder', value: freeFolderName(folders, 'Folder'), confirmLabel: 'Create folder',
-        message: `Groups ${members.length === 1 ? members[0] : `${members.length} features`} in a folder of the Features list. Only the tree changes: the model and its order stay as they are. The folder is saved in the file.`,
+        message: `Groups ${members.length === 1 ? members[0] : `${members.length} rows`} in a folder of the list. Only the tree changes: the model and its order stay as they are. The folder is saved in the file.`,
         onSubmit: label => { setAsk(null); attempt(() => setFolders(addFolder(folders, label, members))); } });
     }
     else if (action === 'folderOut') await attempt(() => setFolders(removeFrom(folders, names.length ? names : [target])));
@@ -600,6 +640,10 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
   }, []);
   const placeComponent = module => attempt(async () => {   // Audit AS-014 round 3 (2026-12-09): where the component is, asked and written on its one node
     const node = (await moduleTools.run('component.node', { name: module.name }))?.node || {};
+    // 2026-12-09: the Edit panel of what places it opens on its Place rows (or a PlaceSolid's angle), so the arrows and the ring can be dragged in
+    // the 3D view and the rows typed; the typed box below stays for a part with no panel to open
+    const target = moduleTools.modules.find(row => row.name === (node.placement || module.name) && !row.suppressed);
+    if (target) { setEditing(placeEditTarget(target)); return; }
     const now = ['dx', 'dy', 'dz', 'angle'].map(key => String(node.transform?.[key] ?? '0').replace(/\s*(mm|deg)$/, '')).join(', ');
     setAsk({ title: `Place ${module.name}`, value: now, confirmLabel: 'Place',
       message: `${node.file ? `Part file: ${node.file}. ` : ''}Where it is in the assembly: X, Y, Z in mm, then the turn about the vertical axis in degrees.`,
@@ -612,10 +656,12 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
     const run = item.run || {}, fire = (eventName, detail) => window.dispatchEvent(new CustomEvent(eventName, { detail }));
     setMenu(null); setBodyMenu(null);
     if (run.type === 'module') { if (run.action === 'timeline') fire('mt-module-act', run); else rowRunner.current?.(run); }
-    else if (run.type === 'command' && moduleTools) attempt(() => moduleTools.run(run.command, run.params));
+    else if (run.type === 'command' && moduleTools) attempt(async () => { const result = await moduleTools.run(run.command, run.params); if (result?.summary && /^component\./.test(run.command)) (onNotice || (() => {}))(result.summary); });
+    else if (run.type === 'part-work') startPartWork(run.detail);
     else if (run.type === 'insert') fire('mt-insert-module', { class: run.class, bindings: run.bindings || {} });
     else if (run.type === 'local' && run.format === 'sketchdxf') fire('mt-action', { action: 'export:sketchdxf', module: run.module });
     else if (run.type === 'local' && run.name === 'place' && menu?.module && moduleTools) placeComponent(menu.module);   // one component node (AS-014 round 3)
+    else if (run.type === 'sketch') fire('mt-sketch-command', { command: run.command, name: run.name });
     else if (run.type === 'sketch-display') setSketchChoice(viewKey, run.module, { [run.what]: run.value });   // CM052: Show/Hide, Hide Profile, Show Dimensions
     else if (onSceneRun) onSceneRun(item, target);
   };
@@ -626,13 +672,14 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
   useEffect(() => {
     if (!isAssembly) { setAssemblyRecord(null); return undefined; }
     let live = true;
-    const timer = window.setTimeout(() => { moduleTools.run('assembly.mates', {}).then(found => { if (live) setAssemblyRecord(found ? { ...found, forSource: source } : null); }).catch(() => { if (live) setAssemblyRecord(null); }); }, 300);
+    const timer = window.setTimeout(() => { moduleTools.run('assembly.mates', {}).then(found => { const record = found ? { ...found, forSource: source } : null; if (record && viewKey) ASSEMBLY_READ.set(viewKey, record); if (live) setAssemblyRecord(record); }).catch(() => { if (live) setAssemblyRecord(ASSEMBLY_READ.get(viewKey) || { failed: true }); }); }, 300);
     return () => { live = false; window.clearTimeout(timer); };
   }, [isAssembly, source]);   // eslint-disable-line react-hooks/exhaustive-deps
   const allProblems = moduleTools ? moduleProblems(moduleTools.modules, warnings, viewKey, source) : new Map();
   // the server's assembly check (assembly.mates findings: a free part, a part placed by coordinates, a mate onto typed coordinates) marks its rows
   // as warnings and goes to the Problems list (audit AS-004: it was worked out and never shown)
-  for (const finding of (isAssembly && assemblyRecord?.findings) || []) if (finding?.item && !allProblems.has(finding.item)) allProblems.set(finding.item, { level: 'warning', message: finding.detail });
+  for (const finding of (isAssembly && assemblyRecord?.findings) || []) if (finding?.item && finding.item !== 'assembly' && !isStage(finding) && !allProblems.has(finding.item)) allProblems.set(finding.item, { level: 'warning', message: findingText(finding) });
+  const unmated = isAssembly ? unmatedNote(assemblyRecord?.findings || []) : null;      // parts not mated yet: one quiet line with its button (GAP-041, GAP-053)
   useEffect(() => { window.dispatchEvent(new CustomEvent('mt-assembly-findings', { detail: { path: viewKey, findings: (isAssembly && assemblyRecord?.findings) || [] } })); }, [isAssembly, assemblyRecord, viewKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   // after a failure, what it left unbuilt is greyed, like a CAD timeline; it also names the failed module when no warning did,
   // so the "only problems" filter (allProblems) and the marks (problems) agree
@@ -655,28 +702,35 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
     }
   };
   const configurations = fileDocument.configurations || [];
+  const shapeOf = name => constructionOf.has(name) ? null : tree.shapes.find(shape => shape.label === name && modules.some(module => module.name === name && isReference(module)));
   const moduleRow = (module, note, tag, nest = null) => { if (typeof tag !== 'string') tag = undefined; if (typeof note !== 'string') note = undefined; if (!nest || typeof nest !== 'object' || !nest.sketch) nest = null;
+    const times = tag ? / ×\d+/.exec(note || '')?.[0] : '';   // "×14" stands beside the component's name: it must not be cut with the part's
+    if (times) note = note.replace(times, '');
     const view = classView(module.class, { entry: catalogBy.get(module.class), module }), about = view.summary ? ` · ${view.summary.length > 160 ? `${view.summary.slice(0, 157)}…` : view.summary}` : '';   // never a .map index or array (React error #31 blanked the Studio)
     const kind = featureKind(module.class, module.builds_on), Icon = (iconFor(module.class) !== 'Box' && RIBBON_ICONS[iconFor(module.class)]) || KIND_ICONS[kind] || Component, problem = problems.get(module.name), waitsOn = colours.model ? blocked.get(module.name) : undefined; return <div role="button" tabIndex={0} draggable={!module.suppressed && Boolean(moduleTools)} data-drop={dropMark?.name === module.name ? dropMark.where : undefined}
           onDragStart={event => { dragName.current = module.name; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', module.name); }}
-          onDragOver={event => { if (!dragName.current || dragName.current === module.name) return; event.preventDefault(); const box = event.currentTarget.getBoundingClientRect(), where = event.clientY < box.top + box.height / 2 ? 'before' : 'after'; if (dropMark?.name !== module.name || dropMark.where !== where) setDropMark({ name: module.name, where }); }}
+          onDragOver={event => { if (!dragName.current || dragName.current === module.name) return; event.preventDefault(); const box = event.currentTarget.getBoundingClientRect(), where = dropPlace(box, event.clientY, Boolean(componentRows.find(row => row.module.name === module.name)?.parts) && componentRows.some(row => row.module.name === dragName.current)); if (dropMark?.name !== module.name || dropMark.where !== where) setDropMark({ name: module.name, where }); }}
           onDragLeave={() => setDropMark(mark => mark?.name === module.name ? null : mark)}
-          onDrop={event => { event.preventDefault(); const name = dragName.current, where = dropMark?.name === module.name ? dropMark.where : 'before'; dragName.current = null; setDropMark(null); if (name && name !== module.name) moveRow(name, where, module.name, { x: event.clientX, y: event.clientY }); }}
-          onDragEnd={() => { dragName.current = null; setDropMark(null); }} data-module={module.name} className={`browser-row browser-action browser-module ${flash === module.name ? 'browser-flash' : ''} ${module.suppressed ? 'browser-muted browser-struck' : ''} ${picked.has(module.name) || (!picked.size && selected === module.name) ? 'browser-selected' : ''} ${problem?.level === 'failed' ? 'browser-failed' : ''} ${waitsOn ? 'browser-blocked' : ''}${rolled.has(module.name) ? ' browser-rolled' : ''}${frozen.has(module.name) ? ' browser-frozen' : ''}${view.step ? ' browser-step' : ''}${relation?.names.has(module.name) ? ` browser-related ${relation.kind}` : ''}${relation?.name === module.name ? ' browser-related-origin' : ''}${madeBy?.module === module.name ? ' browser-made-by' : ''}`}
-          key={module.name} onMouseEnter={() => treeHover([module.name])} onMouseLeave={() => treeHover([])} onClick={event => choose(module.name, event)} title={module.suppressed ? `${module.name} is suppressed` : `${module.name} · ${view.label || shortClass(module.class)}${view.step ? ' (a step: it makes nothing to see)' : ''}${about}${nest ? ` · made from ${nest.sketch.name}` : ''}${problem ? ` · ${problem.level === 'failed' ? 'failed' : 'warning'}: ${problem.message}` : ''}${waitsOn ? (waitsOn.reason === 'depends' ? ` · not built: it depends on ${waitsOn.root}, which failed` : ` · not run: the model stopped at ${waitsOn.root}, which failed`) : ''}${dofTips.has(module.name) ? ` · ${dofTips.get(module.name)}` : ''}${rolled.has(module.name) ? ' · rolled back: not built (drag the roll-back bar down to build it)' : ''}${frozen.has(module.name) ? ' · frozen: above the freeze bar, not rebuilt' : ''} · double-click to edit, right-click for more`}
+          onDrop={event => { event.preventDefault(); const name = dragName.current, where = dropMark?.name === module.name ? dropMark.where : 'before'; dragName.current = null; setDropMark(null); if (name && name !== module.name && where === 'into') moveLevel({ name, into: module.name }); else if (name && name !== module.name) moveRow(name, where, module.name, { x: event.clientX, y: event.clientY }); }}
+          onDragEnd={() => { dragName.current = null; setDropMark(null); }} data-module={module.name} className={`browser-row browser-action browser-module ${dropMark?.name === module.name && dropMark.where === 'into' ? 'drop-into ' : ''}${flash === module.name ? 'browser-flash' : ''} ${module.suppressed ? 'browser-muted browser-struck' : (fileDocument.notOpen || []).includes(module.name) ? 'browser-muted' : ''} ${picked.has(module.name) || (!picked.size && selected === module.name) ? 'browser-selected' : ''} ${problem?.level === 'failed' ? 'browser-failed' : ''} ${waitsOn ? 'browser-blocked' : ''}${rolled.has(module.name) ? ' browser-rolled' : ''}${frozen.has(module.name) ? ' browser-frozen' : ''}${view.step ? ' browser-step' : ''}${relation?.names.has(module.name) ? ` browser-related ${relation.kind}` : ''}${relation?.name === module.name ? ' browser-related-origin' : ''}${madeBy?.module === module.name ? ' browser-made-by' : ''}`}
+          key={module.name} onMouseEnter={() => treeHover([module.name])} onMouseLeave={() => treeHover([])} onClick={event => choose(module.name, event)} title={(fileDocument.notOpen || []).includes(module.name) ? `${module.name} is not open: the window does not build it. Right-click to open it` : module.suppressed ? `${module.name} is suppressed` : `${module.name} · ${view.label || shortClass(module.class)}${view.step ? ' (a step: it makes nothing to see)' : ''}${about}${nest ? ` · made from ${nest.sketch.name}` : ''}${problem ? ` · ${problem.level === 'failed' ? 'failed' : 'warning'}: ${problem.message}` : ''}${waitsOn ? (waitsOn.reason === 'depends' ? ` · not built: it depends on ${waitsOn.root}, which failed` : ` · not run: the model stopped at ${waitsOn.root}, which failed`) : ''}${dofTips.has(module.name) ? ` · ${dofTips.get(module.name)}` : ''}${tag && tag !== 'checking' ? ` · ${tag}` : ''}${tag && lightweight.includes(module.name) ? ' · graphics only' : ''}${rolled.has(module.name) ? ' · rolled back: not built (drag the roll-back bar down to build it)' : ''}${frozen.has(module.name) ? ' · frozen: above the freeze bar, not rebuilt' : ''}${timeOf.has(module.name) ? ` · ${timeWords(timeOf.get(module.name))}` : ''} · double-click to edit, right-click for more`}
           onDoubleClick={() => !module.suppressed && !featurePanelOpen() && act(module.class === 'Geometry.Sketches.Sketch' ? 'editSketch' : 'edit', module)} onContextMenu={event => { event.preventDefault(); setRowMenu(null); if (!picked.has(module.name)) { setPicked(new Set()); setSelected(module.name); } setMenu({ x: event.clientX, y: event.clientY, module }); }}
           onKeyDown={event => { if (event.key === 'Escape' && relation) { event.stopPropagation(); setRelation(null); } else if (event.key === 'Enter' && !module.suppressed) act('edit', module); else if (event.key === 'F2') { event.preventDefault(); act('rename', module); } else if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) { event.preventDefault(); const box = event.currentTarget.getBoundingClientRect(); setMenu({ x: box.left + 20, y: box.bottom, module }); } }}>
           {nest && <button type="button" className="browser-nest-toggle" aria-expanded={nest.open} aria-label={`${nest.open ? 'Hide' : 'Show'} ${nest.sketch.name} under ${module.name}`} title={`${nest.open ? 'Hide' : 'Show'} the sketch it was made from (${nest.sketch.name})`}
             onClick={event => { event.stopPropagation(); nest.toggle(); }} onDoubleClick={event => event.stopPropagation()}>{nest.open ? <ChevronDown size={11} /> : <ChevronRight size={11} />}</button>}
-          {colours.kinds && <Icon size={13} className="browser-kind" style={KIND_COLOURS[kind] ? { color: KIND_COLOURS[kind] } : undefined} aria-hidden="true" />}{(mark => mark && <span className={`browser-defined ${sketchStates.get(module.name)}`} title={mark[1]}>{mark[0]}</span>)(sketchStates?.get(module.name) && DEFINED_MARKS[sketchStates.get(module.name)])}{nest && !nest.open && (mark => mark && <span className={`browser-defined ${sketchStates.get(nest.sketch.name)}`} title={`${nest.sketch.name}: ${mark[1]}`}>{mark[0]}</span>)(sketchStates?.get(nest.sketch.name) && DEFINED_MARKS[sketchStates.get(nest.sketch.name)])}<span>{module.name}</span>{isFavourite(favourites, 'module', module.name) && <Star size={11} className="browser-star" aria-label="favourite" />}{tagsOf(fileTags, module.name).length > 0 && <em className="browser-tags" title={`Tags: ${tagsOf(fileTags, module.name).join(', ')}`}>{tagsOf(fileTags, module.name).map(tag => `#${tag}`).join(' ')}</em>}
+          {colours.kinds && <Icon size={13} className="browser-kind" style={KIND_COLOURS[kind] ? { color: KIND_COLOURS[kind] } : undefined} aria-hidden="true" />}{(mark => mark && <span className={`browser-defined ${sketchStates.get(module.name)}`} title={mark[1]}>{mark[0]}</span>)(sketchStates?.get(module.name) && DEFINED_MARKS[sketchStates.get(module.name)])}{nest && !nest.open && (mark => mark && <span className={`browser-defined ${sketchStates.get(nest.sketch.name)}`} title={`${nest.sketch.name}: ${mark[1]}`}>{mark[0]}</span>)(sketchStates?.get(nest.sketch.name) && DEFINED_MARKS[sketchStates.get(nest.sketch.name)])}<span>{module.name}</span>{times && <span className="browser-times">{times.trim()}</span>}{(mark => mark && <small className="browser-reads" title={mark.title}>{mark.locked ? <Lock size={11} aria-label="locked" /> : <Link2 size={11} aria-hidden="true" />}{mark.parts.join(', ')}</small>)(readMark(module, moduleTools?.modules, broughtFrom(inPlaceOf(moduleTools?.path))))}{isFavourite(favourites, 'module', module.name) && <Star size={11} className="browser-star" aria-label="favourite" />}{tagsOf(fileTags, module.name).length > 0 && <em className="browser-tags" title={`Tags: ${tagsOf(fileTags, module.name).join(', ')}`}>{tagsOf(fileTags, module.name).map(tag => `#${tag}`).join(' ')}</em>}
           {waitsOn && <CircleDashed size={13} className="browser-problem blocked" aria-label={waitsOn.reason === 'depends' ? `not built: depends on ${waitsOn.root}` : `not run: stopped at ${waitsOn.root}`} />}
           {problem && (problem.level === 'failed' ? <XCircle size={13} className="browser-problem failed" aria-label="failed" /> : <AlertTriangle size={13} className="browser-problem warning" aria-label="warning" />)}
           {knowledgeOn.get(module.name) && <KnowledgeMark mark={knowledgeOn.get(module.name)} onOpen={(ids, rect) => setKnowledgeCard(card => card?.element === module.name ? null : { element: module.name, ids, rect })} />}
           {(item => item && (on => <button type="button" className="icon-button browser-module-eye" aria-pressed={on} aria-label={`${on ? 'Hide' : 'Show'} ${module.name} in 3D`}
             title={on ? `Hide ${module.name} in 3D` : `Show ${module.name} in 3D${item.used ? ' (a feature uses it, so it is hidden by default)' : ''}`}
             onClick={event => { event.stopPropagation(); toggleConstruction(module.name, on); }}>{on ? <Eye size={13} /> : <EyeOff size={13} />}</button>)(isShown(item, construction.display)))(constructionOf.get(module.name))}
-          {tag && <em className={`browser-part-state ${tag.replace(/ /g, '-')}`} title={dofTips.has(module.name) ? `${PART_STATE_TIPS[tag]} · ${dofTips.get(module.name)}` : PART_STATE_TIPS[tag]}>{tag}{dofTips.has(module.name) && /^(\d+) DOF left/.test(dofTips.get(module.name)) ? ` · ${/^(\d+)/.exec(dofTips.get(module.name))[1]} DOF` : ''}</em>}<small>{note ?? (view.label || classWords(module.class))}</small></div>; };
+          {(shape => shape && <button type="button" className="icon-button browser-module-eye" aria-pressed={shape.visible} aria-label={`${shape.visible ? 'Hide' : 'Show'} ${shape.label}`} title={`${shape.visible ? 'Hide' : 'Show'} ${shape.label} in 3D`}
+            onClick={event => { event.stopPropagation(); onToggleBody(shape.key, !shape.visible); }}>{shape.visible ? <Eye size={13} /> : <EyeOff size={13} />}</button>)(shapeOf(module.name))}
+          {(item => item && <span className="browser-item" title={item.title}>{item.text}</span>)(itemTag(itemNumbers.items, module))}
+          <small>{note ?? (showBuildTimes && timeOf.has(module.name) ? timeShort(timeOf.get(module.name)) : view.label || classWords(module.class))}</small>{tag && <PartState state={tag} freedom={freedoms.get(module.name)} />}</div>; };
   const q = query.trim(), filtering = Boolean(q) || onlyProblems;
+  const ownRow = new Set(modules.filter(isReference).map(module => module.name));   // an output named as its step has the eye on that step's row, not a row of its own
   const featureRow = module => {
     const sketch = nestedSketch.get(module.name);
     if (!sketch) return moduleRow(module);
@@ -685,13 +739,13 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
     return <React.Fragment key={module.name}>{moduleRow(module, undefined, undefined, { sketch, open, toggle })}{open && <div className="browser-nested">{moduleRow(sketch)}</div>}</React.Fragment>;
   };
   // a group row opens by a click, when a module inside it is selected, and while a search or the problems filter is on
-  const renderItems = items => items.map(item => {
-    if (item.type === 'module') return withBar(item.module.name, featureRow(item.module));
+  const renderItems = (items, draw = featureRow, list = 'features') => items.map(item => {
+    if (item.type === 'module') return withBar(item.module.name, draw(item.module), list);
     if (item.type === 'folder') {   // a user folder (browserFolders.js): open unless closed; a drop on its head puts the dragged feature in it
       const members = item.modules.map(module => module.name), isOpen = filtering || !closedFolders.has(item.key) || (relation && members.some(name => relation.names.has(name) || relation.name === name));
       const failing = members.filter(name => problems.has(name)).length, FolderIcon = isOpen ? FolderOpen : Folder;
       return closedBar(isOpen, <div className="browser-group browser-folder" key={item.key} data-folder={item.name}>
-        <button type="button" className="browser-row browser-action browser-group-head" data-bar-last={item.modules[item.modules.length - 1]?.name} data-bar-first={item.modules[0]?.name} aria-expanded={isOpen} data-drop={dropMark?.name === item.key ? 'into' : undefined} title={`${item.name}: ${members.join(', ')}. Drag features here; right-click to rename or delete it.`}
+        <button type="button" className="browser-row browser-action browser-group-head" data-bar-last={item.modules[item.modules.length - 1]?.name} data-bar-first={item.modules[0]?.name} aria-expanded={isOpen} data-drop={dropMark?.name === item.key ? 'into' : undefined} title={`${item.name}: ${members.join(', ')}. Drag rows here; right-click to rename or delete it.`}
           onClick={() => runRowMenu({ do: 'folderToggle', arg: item.name })} onContextMenu={openRowMenu(folderMenu({ name: item.name }, { open: isOpen }))}
           onKeyDown={event => { if (event.key === 'F2') { event.preventDefault(); runRowMenu({ do: 'folderRename', arg: item.name }); } }}
           onDragOver={event => { if (!dragName.current) return; event.preventDefault(); if (dropMark?.name !== item.key) setDropMark({ name: item.key, where: 'into' }); }}
@@ -700,8 +754,8 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
           {isOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}<FolderIcon size={13} className="browser-kind" aria-hidden="true" /><span>{item.name} <em>×{members.length}</em></span>
           {failing > 0 && <XCircle size={13} className="browser-problem failed" aria-label={`${failing} with problems`} />}
           <small>folder</small></button>
-        {isOpen && <div className="browser-group-body">{renderItems(item.items)}</div>}
-      </div>, members);
+        {isOpen && <div className="browser-group-body">{renderItems(item.items, draw, list)}</div>}
+      </div>, members, list);
     }
     const names = item.modules.map(module => module.name), isOpen = filtering || openGroups.has(item.key) || names.includes(selected) || names.some(name => picked.has(name)) || Boolean(relation && names.some(name => relation.names.has(name)));
     const failing = names.filter(name => problems.has(name)).length;
@@ -717,11 +771,20 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
     </div>, names);
   });
   const filter = { query: q, onlyProblems, problems: allProblems, tags: fileTags };
-  const favouriteList = favouriteRows(favourites, modules, tree.bodies);
+  // the rows on the part right-clicked: its configurations are read when the menu opens (AS-030)
+  const menuClass = isAssembly && menu && !menu.module.suppressed ? String(menu.module.class || '') : '', [menuConfigurations, setMenuConfigurations] = useState([]);
+  useEffect(() => { let live = true; setMenuConfigurations([]);
+    if (menuClass && !/^(Geometry|Collections)\./.test(menuClass)) moduleTools.describe(menuClass.split('.Variant_')[0]).then(found => { if (live) setMenuConfigurations((found?.configurations || []).map(row => row.name || row)); }).catch(() => {});
+    return () => { live = false; }; }, [menuClass]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const favouriteList = favouriteRows(favourites, modules, [...tree.bodies, ...tree.shapes]);
   const unstar = row => attempt(() => moduleTools.run('document.favourites.set', { favourites: favourites.filter(entry => entry !== `${row.kind}:${row.name}`) }));
   const assembly = isAssembly ? currentAssembly(assemblyRecord, modules, source) : null;   // the server's reading, or the Browser's own while that is behind (HA-06)
-  const dofTips = freedomTips(assembly?.mates || [], row => /^(\S+) → /.exec(row.label || '')?.[1] || '');   // "1 DOF left: turns about Z" on mated parts and mates (AS-013)
-  const motionsText = JSON.stringify(assemblyMotions(assembly, viewKey || ''));   // the DOF triad on the part selected in 3D reads the same (AS-013, dofTriad.js)
+  const [builtTrace, setBuiltTrace] = useState(null);   // what the joints of the last build gave: the freedom of a part that several mates hold (AS-087)
+  useEffect(() => { const read = () => setBuiltTrace(window.mtGuideTrace || null); read(); window.addEventListener('mt-guide-trace', read); return () => window.removeEventListener('mt-guide-trace', read); }, []);
+  const counted = useCountedFreedom(moduleTools?.run, builtTrace, Boolean(onScreen && assembly?.mates?.length), source);   // each part's own number, from all the mates together
+  const movedPart = row => /^(\S+) → /.exec(row.label || '')?.[1] || '', freedoms = partFreedoms(assembly?.mates || [], movedPart, modules, builtTrace, counted);   // the ring's number on a mated part
+  const dofTips = freedomTips(assembly?.mates || [], movedPart, modules, builtTrace, counted);   // "1 DOF left: turns about Z" on mated parts and mates (AS-013)
+  const motionsText = JSON.stringify(assemblyMotions(assembly, viewKey || '', counted));   // the DOF triad on the part selected in 3D reads the same (AS-013, dofTriad.js)
   useEffect(() => { window.dispatchEvent(new CustomEvent('mt-assembly-motions', { detail: JSON.parse(motionsText) })); }, [motionsText]);
   // A sketch read only by the feature right after it sits under that feature, folded (historyStrip.sketchPairs, as the History strip pairs them)
   const nestedSketch = useMemo(() => { const pairs = sketchPairs(modules.filter(row => !row.suppressed), source || ''), byName = new Map(modules.map(row => [row.name, row]));
@@ -731,9 +794,19 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
   // The bar is drawn under its feature's row (or after a closed group or folder holding it), at the top, or at the end of the list. An
   // assembly has one build order across Components, Mates and Features, so one marker: each of those sections draws the bar at its own
   // cut where that says something (treeRollback.sectionBars), and a drag in any of them moves the same marker.
-  const componentRows = assembly ? assembly.components.filter(row => filterModules([row.module], filter).length) : [];
-  const lightweight = moduleTools?.document?.lightweight || [], withLight = (name, note) => lightweight.includes(name) ? `${note} · graphics only` : note;   // AS-030: kept as last built while others are edited
+  const componentRows = assembly ? inOwnOrder(assembly.components, fileDocument.component_order).filter(row => filterModules([row.module], filter).length) : [];
+  const partWords = Math.max(4, ...componentRows.map(row => String(row.note || classWords(row.module.class)).length));   // the column of part names is as wide as the longest one
+  const lightweight = moduleTools?.document?.lightweight || [], withLight = (name, note) => [note, lightweight.includes(name) && 'graphics only', (moduleTools?.document?.notOpen || []).includes(name) && 'not open', { box: 'box', outline: 'outline', outer: 'outer faces' }[moduleTools?.document?.simplified?.[name]], (moduleTools?.document?.reference_only || []).includes(name) ? 'reference only' : (moduleTools?.document?.not_in_parts_list || []).includes(name) ? 'not in parts list' : (moduleTools?.document?.one_line_in_parts_list || []).includes(name) && 'one line in parts list'].filter(Boolean).join(' · ');   // AS-030: kept as last built while others are edited
+  const menuRow = menuClass ? componentRows.find(row => row.module.name === menu.module.name) : null;
+  const partMenu = menuRow && { kind: menuRow.parts ? 'assembly' : menuClass === 'Geometry.Assembly.Component' ? 'body' : 'part', names: componentRows.map(row => row.module.name).filter(name => picked.has(name)), layout: (moduleTools?.document?.layout_parts || []).includes(menu.module.name),
+    configurations: menuConfigurations, current: configurationOf(menuClass) };
   const mateRows = assembly ? assembly.mates.filter(row => filterModules([row.module], filter).length) : [];
+  // a component's and a mate's row, for the folders of their lists (AS-020); a sub-assembly's parts fold out under it, read only (HA-07)
+  const componentRow = module => {
+    const row = componentRows.find(each => each.module.name === module.name) || { module }, node = moduleRow(module, withLight(module.name, row.note || classWords(module.class)), row.state);
+    return row.parts ? <React.Fragment key={module.name}>{node}<SubAssemblyParts name={module.name} parts={row.parts} onMoveOut={moduleTools && !module.suppressed ? part => moveLevel({ name: module.name, part, out: true }) : null} /></React.Fragment> : node;
+  };
+  const mateRow = module => moduleRow(module, mateRows.find(each => each.module.name === module.name)?.label || classWords(module.class));
   const rollFeatures = replayFeatures(modules);
   const rollSections = assembly ? { components: componentRows.map(row => row.module.name), mates: mateRows.map(row => row.module.name), features: featureModules.map(row => row.name) }
     : { features: featureModules.map(row => row.name) };
@@ -859,11 +932,25 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
   useEffect(() => {
     if (featureCount > 0 && featuresOpenedFor.current !== viewKey) { featuresOpenedFor.current = viewKey; setOpen(current => ({ ...current, features: true })); }
   }, [viewKey, featureCount]);
+  const makerOf = body => outputMaker(source, bodyTarget?.(body.key)?.output || body.label);   // the step a result comes from, as the file says it
+  // one output of the file with its eye: a body under Bodies, a point, plane or curve under Reference
+  const outputRow = body => <div className={`browser-row ${body.visible ? '' : 'browser-muted'}${lockedBodies?.has(body.key) ? ' browser-locked' : ''}`} key={body.key}
+      onContextMenu={event => { if (!bodyTarget) return; event.preventDefault(); setMenu(null); setRowMenu(null); setBodyMenu({ x: event.clientX, y: event.clientY, target: { ...bodyTarget(body.key), visible: body.visible, ...(body.solids ? {} : { shape: true, maker: makerOf(body) }) } }); }}
+      {...(body.solids || !moduleTools ? {} : { tabIndex: 0, title: `A result of this file${makerOf(body) ? `, made by ${makerOf(body)}` : ''}. Del takes it off the results; the step stays.`,   // a div with a tab stop takes the focus on a click, so Del is for it
+        onKeyDown: event => { if (event.target !== event.currentTarget || event.key !== 'Delete') return; event.preventDefault(); event.stopPropagation(); window.dispatchEvent(new CustomEvent('mt-module-act', { detail: { action: 'remove-output', name: bodyTarget?.(body.key)?.output || body.label } })); } })}>
+      {colours.model && <span className="browser-swatches" aria-hidden="true">{body.colours.map(colour => <i key={colour} style={{ background: colour }} />)}</span>}
+      <span title={body.material ? `${body.label} · ${body.material}` : body.label}>{body.label}</span>{isFavourite(favourites, 'body', body.key) && <Star size={11} className="browser-star" aria-label="favourite" />}<small>{!body.solids ? (makerOf(body) ? `from ${makerOf(body)}` : 'result') : colours.model && body.material ? `${body.material} · ${body.count}` : body.count}</small>
+      <button type="button" className="icon-button" title={body.visible ? `Hide ${body.label}` : `Show ${body.label}`} aria-label={`${body.visible ? 'Hide' : 'Show'} ${body.label}`} aria-pressed={body.visible}
+        onClick={() => onToggleBody(body.key, !body.visible)}>{body.visible ? <Eye size={13} /> : <EyeOff size={13} />}</button>
+    </div>;
+  const shownShapes = onlyProblems ? [] : filterBodies(tree.shapes.filter(shape => !ownRow.has(shape.label) || constructionOf.has(shape.label)), q);
   const shownBodies = onlyProblems ? [] : filterBodies(tree.bodies, q), shownParameters = onlyProblems ? [] : filterParameters(moduleTools ? moduleTools.parameters : [], q);
-  const shownCount = referenceModules.length + featureModules.length + shownBodies.length + shownParameters.length, totalCount = modules.length + tree.bodies.length + (moduleTools ? moduleTools.parameters.length : 0);
+  const shownSpools = onlyProblems ? [] : filterSpools(spools, q, matchesQuery), pieceCount = rows => rows.reduce((sum, row) => sum + row.pieces.length, 0);
+  const shownCount = pieceCount(shownSpools) + referenceModules.length + featureModules.length + componentRows.length + mateRows.length + shownBodies.length + shownShapes.length + shownParameters.length, totalCount = pieceCount(spools) + modules.length + tree.bodies.length + tree.shapes.length + (moduleTools ? moduleTools.parameters.length : 0);
   const shown = key => filtering || open[key];   // while filtering, every section that has a match is open
   const allBodiesVisible = tree.bodies.length > 0 && tree.bodies.every(body => body.visible);
   const [revealing, setRevealing] = useState(false);
+  const loading = Boolean(moduleTools) && !modules.length && /^\s*module\s+[A-Za-z_]/m.test(source || '');      // the file has steps and their list has not come yet (GAP-083)
   const solidClasses = new Set((moduleTools?.catalog || []).filter(row => (row.outputs || []).some(isShownOutput)).map(row => row.class));
   const solidFeatures = modules.filter(row => !row.suppressed && solidClasses.has(row.class));
   const hiddenResult = tree.bodyCount === 0 && solidFeatures.length && !solidFeatures.some(row => row.exposed) ? solidFeatures.at(-1) : null;
@@ -874,7 +961,7 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
     finally { setRevealing(false); }
   };
   const colourMode = useSetting('layout.browserColours'), coloursOn = colourMode !== 'off';
-  return <aside ref={treeRef} className={`browser-tree${free ? ' browser-free' : ''}${!free && side === 'right' ? ' browser-right' : ''}`} data-free={free ? '1' : undefined} aria-label="Browser" onKeyDown={treeKeys} style={{ '--browser-width': `${width.size}px`, ...(free && spot ? { left: spot.x, top: spot.y } : null) }}>
+  return <aside ref={treeRef} className={`browser-tree${width.size < 280 ? ' browser-narrow' : ''}${free ? ' browser-free' : ''}${!free && side === 'right' ? ' browser-right' : ''}`} data-free={free ? '1' : undefined} aria-label="Browser" onKeyDown={treeKeys} style={{ '--browser-width': `${width.size}px`, '--part-words': `${partWords}ch`, ...(free && spot ? { left: spot.x, top: spot.y } : null) }}>
     {!collapsed && <PanelHandle panel={width} direction={1} label="Resize the Browser" className="browser-handle" />}
     <div className="browser-titlebar" onPointerDown={startDrag} onDoubleClick={() => { if (free) { setSpot(null); try { localStorage.removeItem('mt-browser-spot'); } catch { /* not remembered */ } } }}>
       <button type="button" className={`browser-pin-dot${free ? '' : ' on'}`} aria-pressed={!free} aria-label={free ? 'Pin the Browser' : 'Free the Browser'} title={free ? 'Free: drag the title bar to move it (double-click it to put it back). Click to pin it at the top left.' : 'Pinned at the top left. Click to make it movable.'} onClick={togglePin} />
@@ -887,7 +974,7 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
       <button type="button" className="browser-tool" title="Search the tree" aria-label="Search the tree" aria-pressed={searchOpen} onClick={() => { setSearchOpen(value => !value); if (searchOpen) setQuery(''); }}><Search size={14} /></button>
       <button type="button" className="browser-tool" title={allBodiesVisible ? 'Hide all bodies' : 'Show all bodies'} aria-label={allBodiesVisible ? 'Hide all bodies' : 'Show all bodies'} disabled={!tree.bodies.length}
         onClick={() => toggleAllBodies(tree.bodies).changes.forEach(key => onToggleBody(key, !allBodiesVisible))}>{allBodiesVisible ? <Eye size={14} /> : <EyeOff size={14} />}</button>
-      <button type="button" className="browser-tool" title={onlyProblems ? 'Show every feature' : 'Show only features with problems'} aria-label="Problems only" aria-pressed={onlyProblems} disabled={!moduleTools} onClick={() => setOnlyProblems(value => !value)}>
+      <button type="button" className="browser-tool" title={onlyProblems ? 'Show everything' : 'Show only what has a problem'} aria-label="Problems only" aria-pressed={onlyProblems} disabled={!moduleTools} onClick={() => setOnlyProblems(value => !value)}>
         <AlertTriangle size={14} />{allProblems.size > 0 && <b>{allProblems.size}</b>}</button>
       <button type="button" className="browser-tool" title={grouped ? 'Show every hole and fastener on its own row' : 'Fold alike holes and fasteners into one row'} aria-label="Group alike features" aria-pressed={grouped} disabled={!moduleTools} onClick={toggleGrouping}><Layers size={14} /></button>
       <button type="button" className="browser-tool" title={coloursOn ? 'Turn the colour marks off' : 'Turn the colour marks on'} aria-label="Browser colours" aria-pressed={coloursOn} onClick={() => updateSetting('layout.browserColours', coloursOn ? 'off' : 'combined')}><Palette size={14} /></button>
@@ -903,7 +990,7 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
       {find.mode === 'find' && <small role="status">{findStatus(findMatchList, found, find.text)}</small>}
       <button type="button" className="icon-button" title={find.mode === 'goto' ? 'Switch to Find' : 'Switch to Go To'} aria-label={find.mode === 'goto' ? 'Switch to Find' : 'Switch to Go To'} onClick={() => typeFind(find.mode === 'goto' ? 'find' : 'goto', find.text)}>{find.mode === 'goto' ? 'Find' : 'Go to'}</button>
       <button type="button" className="icon-button" title="Close Find" aria-label="Close Find" onClick={() => setFind(null)}><X size={12} /></button></div>}
-    {!collapsed && filtering && <div className="browser-filter-note" role="status">{filterSummary(shownCount, totalCount)}{onlyProblems ? ' with problems' : ''}</div>}
+    {!collapsed && filtering && <div className="browser-filter-note" role="status">{onlyProblems ? problemSummary(shownCount) : filterSummary(shownCount, totalCount)}</div>}
     {!collapsed && <div className="browser-body">
       <div className="browser-row browser-model"><Box size={13} /><span title={name}>{name || 'Model'}</span>
         {moduleTools && kind.shown && <em className={`browser-kind-chip${kind.kind === 'Assembly' ? ' assembly' : ''}`} title={kind.declared ? `Declared in the file: role ${kind.declared}` : 'Read from the modules: joints, mates, ground and components make an assembly'}>{kind.label}</em>}</div>
@@ -911,16 +998,17 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
         <span>{tree.bodyCount} bodies and no joints. Is this an assembly?</span>
         <button type="button" className="browser-link-button" title="Writes role Assembly into the file. The model does not change." onClick={() => setDocument({ role: 'Assembly' })}>Make it an assembly</button>
         <button type="button" className="browser-link-button" onClick={() => dismissNote('nudge')}>Not now</button></div>}
-      {moduleTools && !filtering && kind.mismatch && dismissedNote !== 'mismatch' && <div className="browser-kind-note" role="status">
-        <span>Says role Assembly, but nothing connects the parts yet: add a joint, a mate or a ground.</span>
-        <button type="button" className="browser-link-button" onClick={() => dismissNote('mismatch')}>Not now</button></div>}
+      {moduleTools && missingNote(warnings) && <div className="browser-stage-note" role="alert" title={missingNote(warnings)}><span>A part file is missing.</span><button type="button" className="browser-link-button" onClick={() => startPartWork({ mode: 'missing' })}>Find it…</button></div>}
+      {moduleTools && !filtering && unmated && <div className="browser-stage-note" role="status" title={unmated.names.join(', ')}>
+        <span>{unmated.text}</span><button type="button" className="browser-link-button" onClick={() => window.dispatchEvent(new CustomEvent(unmated.fix.event, { detail: unmated.fix.detail }))}>{unmated.fix.label}</button>
+        {unmated.names.length > 0 && <button type="button" className="browser-link-button" title="Looks for the mates that hold the parts where they stand. You tick the ones to keep." onClick={() => startPartWork({ mode: 'mates' })}>Find mates…</button>}</div>}
       {moduleTools && !filtering && problemCount > 0 && <div className="browser-problems-row" role="status" title={problemTitle}>
         <AlertTriangle size={13} aria-hidden="true" /><span>{problemCount} {problemCount === 1 ? 'problem' : 'problems'}</span>
         <button type="button" className="browser-link-button" onClick={goToFirstProblem}>Go to</button>
         {problemNames.length > 1 && <button type="button" className="browser-link-button" onClick={() => setOnlyProblems(true)}>Show all</button>}</div>}
       {relation && <div className="browser-relation" role="status"><span>{relation.kind === 'feeds' ? `${relation.names.size} ${relation.names.size === 1 ? 'feature depends' : 'features depend'} on ${relation.name}` : `${relation.name} is built from ${relation.names.size} ${relation.names.size === 1 ? 'feature' : 'features'}`}</span>
         <button type="button" className="icon-button" title="Clear (Esc)" aria-label="Clear the dependents view" onClick={() => setRelation(null)}><XCircle size={13} /></button></div>}
-      {filtering && shownCount === 0 && <div className="browser-row browser-muted" role="status"><span>{onlyProblems ? 'No features have problems' : 'Nothing matches'}</span></div>}
+      {filtering && shownCount === 0 && !onlyProblems && <div className="browser-row browser-muted" role="status"><span>Nothing matches</span></div>}
       {moduleTools && !filtering && favouriteList.length > 0 && <Section title="Favorites" onMenu={sectionMenuFor('favourites')} tone={tone('favourites')} count={favouriteList.length} open={open.favourites} onToggle={() => flip('favourites')} icon={<Star size={13} />}>
         {favouriteList.map(row => <div className="browser-row browser-action browser-favourite" key={`${row.kind}:${row.name}`} data-favourite={row.name} role="button" tabIndex={0} title={row.kind === 'module' ? `${row.name}: click to select it in the tree` : `${row.label}: click to show it in Bodies`}
           onClick={() => row.kind === 'module' ? jump(row.name) : setOpen(current => ({ ...current, bodies: true }))} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.click(); }}
@@ -938,6 +1026,8 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
           <option value="">{Number.isInteger(fileDocument.precision) ? 'Default' : `Default (${settingsDecimals})`}</option>{PRECISION_CHOICES.map(count => <option key={count} value={count}>{count}</option>)}</SettingSelect>
         {[['angle_units', 'Angles', ANGLE_CHOICES, 'Default (deg)', 'deg'], ['mass_units', 'Mass', MASS_CHOICES, 'Default (kg)', 'kg'],
           ['material', 'Material', (fileDocument.materials || []).map(name => [name, name]), 'None', 'None', 'What a body without its own material is made of: its colour in 3D, and its mass in Review'],
+          ['general_tolerance', 'General tolerance', GENERAL_TOLERANCE_CHOICES, 'Not set', 'Not set', 'For sizes without a tolerance of their own: new drawings and stack-ups use it'],
+          ['drawing_standard', 'Drawing standard', DRAWING_STANDARD_CHOICES, 'Not set', 'ISO', 'The rules a new drawing of this model follows. ASME: sizes read from the bottom, third angle'],
           ['projection', 'Projection', PROJECTION_CHOICES, 'Not set', 'Not set', 'How views are laid out on a drawing of this model']].map(([key, label, choices, empty, fallback, help]) =>
           <SettingSelect key={key} label={label} aria={label} set={!!fileDocument[key]} shown={(choices.find(([value]) => value === fileDocument[key]) || [0, fileDocument[key] || fallback])[1]} value={fileDocument[key] || ''}
             title={help || (fileDocument[key] ? 'Saved in this file' : 'Not set in this file')} onChange={value => setDocument({ [key]: value || null })}>
@@ -967,19 +1057,20 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
           : tree.parameters.length ? tree.parameters.map(parameter => <div className="browser-row" key={parameter.name}><span>{parameter.name}</span><small>{parameter.type}</small></div>)
           : <div className="browser-row browser-muted"><span>None</span></div>}
       </Section>}
-      {moduleTools && !filtering && configurations.length > 0 && <Section title="Configurations" count={configurations.length} open={open.configs} onToggle={() => flip('configs')} icon={<Columns3 size={13} />}>
+      {moduleTools && !filtering && <Section title="Configurations" count={configurations.length} open={open.configs} onToggle={() => flip('configs')} icon={<Columns3 size={13} />}>
         {configurations.map(config => <div className="browser-row browser-attach" key={config.name} title={`${config.name}: ${Object.keys(config.values || {}).length} values${Object.keys(config.features || {}).length ? `, ${Object.keys(config.features).length} features` : ''}. Apply sets them in one step (Ctrl+Z undoes it).`}>
           <span className="browser-attach-text">{config.name}</span>
           <button type="button" className="browser-link-button browser-apply" onClick={() => attempt(() => moduleTools.run('configuration.apply', { name: config.name }))}>Apply</button></div>)}
-        <button type="button" className="browser-row browser-action" onClick={() => { setParamsTab('configurations'); setParamsOpen(true); }}><span>Manage configurations…</span></button>
+        <button type="button" className="browser-row browser-action" onClick={() => { setParamsTab('configurations'); setParamsOpen(true); }}><span>{configurations.length ? 'Manage configurations…' : 'Save a set of values…'}</span></button>
       </Section>}
       {!filtering && <Section title="Named Views" onMenu={sectionMenuFor('views')} tone={tone('views')} count={tree.views.presets.length + saved.length} open={open.views} onToggle={() => flip('views')} icon={<Camera size={13} />}>
         {tree.views.presets.map(view => { const Icon = VIEW_ICONS[view.id]; return <button type="button" className="browser-row browser-action" key={view.id} onClick={() => onView(view.id)} onContextMenu={openRowMenu(viewMenu(view))}>{colours.kinds && Icon && <Icon size={13} className="browser-kind" style={{ color: VIEW_COLOURS[view.id] }} aria-hidden="true" />}<span>{view.label}</span></button>; })}
         {saved.map(view => <div className="browser-row browser-action browser-saved-view" key={view.name} onContextMenu={openRowMenu(viewMenu(view, { saved: true }))}>
-          <button type="button" className="browser-view-go" title={view.inFile ? 'Saved in this file' : 'Saved in this browser only; save it again to keep it in the file'} onClick={() => onSavedView(view)}><Bookmark size={13} /><span>{view.name}</span><small>{view.inFile ? 'file' : 'browser'}</small></button>
+          <button type="button" className="browser-view-go" title={[view.inFile ? 'Saved in this file' : 'Saved in this browser only; save it again to keep it in the file', displayWords(view.display)].filter(Boolean).join(' · ')} onClick={() => onSavedView(view)}><Bookmark size={13} /><span>{view.name}</span><small>{view.inFile ? 'file' : 'browser'}</small></button>
           <button type="button" className="icon-button" title={`Rename view ${view.name}`} aria-label={`Rename view ${view.name}`} onClick={() => setAsk({ title: `Rename view ${view.name}`, value: view.name, confirmLabel: 'Rename',
             onSubmit: next => { setAsk(null); renameView(viewKey, view.name, next); } })}><PencilLine size={13} /></button>
           <button type="button" className="icon-button" title={`Delete view ${view.name}`} aria-label={`Delete view ${view.name}`} onClick={() => deleteView(viewKey, view.name)}><Trash2 size={13} /></button></div>)}
+        {(fileDocument.explodedViews || []).map(view => <button type="button" className="browser-row browser-action" key={`exploded ${view.name}`} title={`Show ${view.name}: ${view.steps.length} step${view.steps.length === 1 ? '' : 's'}`} onClick={() => window.dispatchEvent(new CustomEvent('mt-action', { detail: { action: 'manage:exploded', target: { view: view.name } } }))}><Maximize2 size={12} /><span>{view.name}</span><small>exploded</small></button>)}
         <button type="button" className="browser-row browser-action" onClick={() => setViewAsk(true)}><span>Save current view…</span></button>
       </Section>}
       {moduleTools && !filtering && <div className="browser-group-head">Geometry</div>}
@@ -994,32 +1085,28 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
           <button type="button" className="icon-button" title={row.on ? `Hide ${row.title}` : `Show ${row.title}`} aria-label={`${row.on ? 'Hide' : 'Show'} ${row.title}`} aria-pressed={row.on} onClick={() => toggleOrigin(row)}>{row.on ? <Eye size={13} /> : <EyeOff size={13} />}</button>
         </div>)}
       </Section>}
-      {(!filtering || referenceModules.length > 0) && <Section title="Reference" onMenu={sectionMenuFor('reference')} tone={tone('reference')} count={moduleTools ? referenceModules.length : undefined} open={shown('reference')} onToggle={() => flip('reference')} icon={<Layers size={13} />}>
-        {moduleTools ? (referenceModules.length ? renderItems(groupModules(referenceModules, { enabled: grouped })) : <div className="browser-row browser-muted"><span>No points or planes of your own yet</span></div>)
+      {(!filtering || referenceModules.length + shownShapes.length > 0) && <Section title="Reference" onMenu={sectionMenuFor('reference')} tone={tone('reference')} count={moduleTools ? referenceModules.length : undefined} open={shown('reference')} onToggle={() => flip('reference')} icon={<Layers size={13} />}>
+        {moduleTools ? (referenceModules.length ? renderItems(groupModules(referenceModules, { enabled: grouped })) : shownShapes.length ? null : <div className="browser-row browser-muted"><span>No points or planes of your own yet</span></div>)
           : <div className="browser-row browser-muted"><span>No model open</span></div>}
+        {shownShapes.map(outputRow)}
       </Section>}
       {hiddenResult && <div className="browser-empty-result" role="status"><p>No solid feature is shown in 3D.</p><button type="button" className="button" disabled={revealing} onClick={revealResult}>{revealing ? 'Showing…' : `Show ${hiddenResult.name}`}</button></div>}
       {(!filtering || shownBodies.length > 0) && <Section title="Bodies" onMenu={sectionMenuFor('bodies')} tone={tone('bodies')} count={filtering ? shownBodies.length : tree.bodyCount} open={shown('bodies')} onToggle={() => flip('bodies')} icon={<Box size={13} />}>
-        {tree.bodies.length ? shownBodies.map(body => <div className={`browser-row ${body.visible ? '' : 'browser-muted'}${lockedBodies?.has(body.key) ? ' browser-locked' : ''}`} key={body.key}
-          onContextMenu={event => { if (!bodyTarget) return; event.preventDefault(); setMenu(null); setRowMenu(null); setBodyMenu({ x: event.clientX, y: event.clientY, target: { ...bodyTarget(body.key), visible: body.visible } }); }}>
-          {colours.model && <span className="browser-swatches" aria-hidden="true">{body.colours.map(colour => <i key={colour} style={{ background: colour }} />)}</span>}
-          <span title={body.material ? `${body.label} · ${body.material}` : body.label}>{body.label}</span>{isFavourite(favourites, 'body', body.key) && <Star size={11} className="browser-star" aria-label="favourite" />}<small>{colours.model && body.material ? `${body.material} · ${body.count}` : body.count}</small>
-          <button type="button" className="icon-button" title={body.visible ? `Hide ${body.label}` : `Show ${body.label}`} aria-label={`${body.visible ? 'Hide' : 'Show'} ${body.label}`} aria-pressed={body.visible}
-            onClick={() => onToggleBody(body.key, !body.visible)}>{body.visible ? <Eye size={13} /> : <EyeOff size={13} />}</button>
-        </div>) : <div className="browser-row browser-muted"><span>No bodies yet</span></div>}
+        {tree.bodies.length ? shownBodies.map(outputRow) : <div className="browser-row browser-muted"><span>No bodies yet</span></div>}
       </Section>}
-      {assembly && (!filtering || componentRows.length > 0) && <Section title="Components" badge={rolledBadge('components')} tone={tone('features')} count={componentRows.length} open={shown('components')} onToggle={() => flip('components')} icon={<Puzzle size={13} />}>
-        {componentRows.length ? rollList('components', componentRows.map(row => withBar(row.module.name, row.parts ? <React.Fragment key={row.module.name}>{moduleRow(row.module, withLight(row.module.name, row.note || classWords(row.module.class)), row.state)}<SubAssemblyParts name={row.module.name} parts={row.parts} /></React.Fragment>   // a sub-assembly: its parts fold out under it, read only (HA-07)
-          : moduleRow(row.module, withLight(row.module.name, row.note || classWords(row.module.class)), row.state), 'components'))) : <div className="browser-row browser-muted"><span>{noComponentsText(assembly)}</span></div>}
+      {shownSpools.length > 0 && <Section title="Spools" tone={tone('bodies')} count={shownSpools.length} open={shown('spools')} onToggle={() => flip('spools')} icon={<Network size={13} />}
+        tip="The pieces of pipe welded together in the workshop. The numbers follow the model: a new flange joint makes a new spool."><SpoolRows spools={shownSpools} onSelect={onSelectIds} unfolded={filtering} /></Section>}
+      {assembly && (!filtering || componentRows.length > 0) && <Section title="Components" tip={open.components && componentRows.length > 0 ? RING_LEGEND : null} onMenu={sectionMenuFor('components')} badge={rolledBadge('components')} tone={tone('features')} count={componentRows.length} open={shown('components')} onToggle={() => flip('components')} icon={<Puzzle size={13} />}>
+        {componentRows.length ? rollList('components', renderItems(layoutFeatures(componentRows.map(row => row.module), folders, { grouped: false }), componentRow, 'components')) : <div className="browser-row browser-muted"><span>{noComponentsText(assembly, loading)}</span></div>}
       </Section>}
-      {assembly && (!filtering || mateRows.length > 0) && <Section title="Mates" badge={rolledBadge('mates')} tone={tone('features')} count={mateRows.length} open={shown('mates')} onToggle={() => flip('mates')} icon={<Link2 size={13} />}>
-        {mateRows.length ? rollList('mates', mateRows.map(row => withBar(row.module.name, moduleRow(row.module, row.label || classWords(row.module.class)), 'mates'))) : <div className="browser-row browser-muted"><span>Nothing connected yet: Assemble › Mate, then click a face on each part</span></div>}
+      {assembly && (!filtering || mateRows.length > 0) && <Section title="Mates" onMenu={sectionMenuFor('mates')} badge={rolledBadge('mates')} tone={tone('features')} count={mateRows.length} open={shown('mates')} onToggle={() => flip('mates')} icon={<Link2 size={13} />}>
+        {mateRows.length ? rollList('mates', renderItems(layoutFeatures(mateRows.map(row => row.module), folders, { grouped: false }), mateRow, 'mates')) : <div className="browser-row browser-muted"><span>{loading ? 'Loading…' : 'No mates yet'}</span></div>}
       </Section>}
       {assembly && !filtering && assembly.partsList.length > 0 && <Section title="Parts list" tone={tone('features')} count={assembly.partsList.reduce((sum, row) => sum + row.count, 0)} open={shown('partsList')} onToggle={() => flip('partsList')} icon={<ListOrdered size={13} />}>
-        {assembly.partsList.map(row => <div className="browser-row browser-part-row" key={row.class} title={`${row.class}: ${row.count} in this assembly`}><span>{row.part}</span><small>×{row.count}</small></div>)}
+        {assembly.partsList.map(row => <div className="browser-row browser-part-row" key={`${row.class} ${row.part} ${row.number || ''}`} title={`${row.number ? `${row.number}, ` : ''}${row.part}: ${row.count} in this assembly${row.more ? ', and the copies a pattern puts in holes or at points (the bill of materials counts them)' : ''}`}><span>{row.part}</span><small>×{row.count}{row.more ? '+' : ''}</small></div>)}
       </Section>}
       {(!filtering || featureModules.length > 0) && <Section title="Features" badge={rolledBadge('features')} onMenu={sectionMenuFor('features')} tone={tone('features')} count={moduleTools ? featureModules.length : tree.features.length} open={shown('features')} onToggle={() => flip('features')} icon={<History size={13} />}>
-        {moduleTools ? (featureModules.length ? rollList('features', renderItems(layoutFeatures(featureModules, folders, { grouped }))) : <div className="browser-row browser-muted"><span>{modules.length ? 'Only points and planes so far' : 'No modules in this file'}</span></div>)
+        {moduleTools ? (featureModules.length ? rollList('features', renderItems(layoutFeatures(featureModules, folders, { grouped }))) : <div className="browser-row browser-muted"><span>{loading ? 'Loading…' : !modules.length ? 'No steps yet' : assembly ? 'None' : 'Only points and planes so far'}</span></div>)
           : tree.features.map(feature => <button type="button" className={`browser-row browser-action ${feature.state === 'pending' ? 'browser-muted' : ''}`} key={feature.key}
             title="Roll the preview back to this step" onClick={() => onFeature(feature.index + 1)}><span>{feature.label}</span><small>{feature.count}</small></button>)}
       </Section>}
@@ -1029,33 +1116,34 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
       onOpenPart={file => window.dispatchEvent(new CustomEvent('mt-open-model', { detail: { path: file } }))} />}
     {menu && createPortal(<><div className="scene-context-shield" onPointerDown={() => setMenu(null)} onContextMenu={event => { event.preventDefault(); setMenu(null); }} />
       <div ref={fitMenu} className="scene-context-menu" role="menu" aria-label={`${menu.module.name} actions`} style={{ left: Math.max(4, Math.min(menu.x, window.innerWidth - 200)), top: Math.max(4, Math.min(menu.y, window.innerHeight - 170)) }}>
+        <div className="menu-sub"><button role="menuitem" aria-expanded={askIn !== null} className={askIn !== null ? 'open' : ''} onClick={() => setAskIn(askIn === null ? '' : null)}>{(() => { const Icon = MODULE_MENU_ICONS.ask; return Icon ? <Icon size={14} /> : null; })()}Ask about this part<ChevronUp size={13} style={{ marginLeft: 'auto' }} /></button>
+          {askIn !== null && <AskFlyout name={menu.module.name} onClose={() => setAskIn(null)} onAsk={question => askAbout(menu.module, question)} />}</div>
         {menu.module.class === 'Geometry.Assembly.Component' && <button role="menuitem" onClick={() => { moduleTools.setActiveComponent(menu.module.name); setMenu(null); }}>Activate component</button>}
         {assembly?.components.some(row => row.module.name === menu.module.name) && <button role="menuitem" title="Edit this part with the others faded; picks on them give its inputs" onClick={() => { startEditInContext(menu.module.name); setMenu(null); }}>Edit in context</button>}
         {assembly?.components.some(row => row.module.name === menu.module.name) && <button role="menuitem" aria-checked={lightweight.includes(menu.module.name)} title={lightweight.includes(menu.module.name) ? 'Build it again with the model (it is shown as last built while graphics only)' : 'Keep its last build: it is not built again while other parts are edited or driven'}
           onClick={() => { const name = menu.module.name; setMenu(null); moduleTools.run('component.lightweight', { name, lightweight: !lightweight.includes(name) }).catch(fail); }}>{lightweight.includes(menu.module.name) ? 'Resolve (build again)' : 'Graphics only (lightweight)'}</button>}
-        {[...(openablePart(menu.module) ? [{ id: 'openPart', label: 'Open part in new tab' }] : []), ...(convertible(partPath(menu.module)) ? [{ id: 'convertPart', label: 'Convert to editable MT' }] : []), ...moduleMenu(menu.module), ...(!menu.module.suppressed && /HoleAtPoints$/.test(menu.module.class) ? [{ id: 'merge', label: 'Merge identical hole modules into one' }] : []), ...(menu.module.suppressed ? [] : [{ id: 'extract', label: picked.size > 1 && picked.has(menu.module.name) ? `Create MT class from ${picked.size} modules…` : 'Create MT class…' }]), ...rollItems(menu.module), ...(moduleTools ? freezeItems(menu.module, freezeAt) : []), { id: 'ask', label: 'Ask about this part' }].map(item => item.id === 'ask'
-          ? <div key="ask" className="menu-sub"><button role="menuitem" aria-expanded={askIn !== null} className={askIn !== null ? 'open' : ''} onClick={() => setAskIn(askIn === null ? '' : null)}>{(() => { const Icon = MODULE_MENU_ICONS.ask; return Icon ? <Icon size={14} /> : null; })()}{item.label}<ChevronRight size={13} style={{ marginLeft: 'auto' }} /></button>
-              {askIn !== null && <AskFlyout name={menu.module.name} onClose={() => setAskIn(null)} onAsk={question => askAbout(menu.module, question)} />}</div>
-          : <React.Fragment key={item.id}>{item.danger && <hr className="menu-rule" />}<button role="menuitem" className={item.danger ? 'danger' : ''} onClick={() => act(item.id, menu.module)}>{(() => { const Icon = MODULE_MENU_ICONS[item.id]; return Icon ? <Icon size={14} /> : null; })()}{item.label}</button></React.Fragment>)}
+        {[...(openablePart(menu.module) ? [{ id: 'openPart', label: 'Open part in new tab' }] : []), ...(partFile(menu.module) ? [{ id: 'usedIn', label: 'Used in…' }] : []), ...(convertTarget(menu.module) ? [{ id: 'convertPart', label: 'Convert to editable MT' }] : []), ...moduleMenu(menu.module), ...(!menu.module.suppressed && /HoleAtPoints$/.test(menu.module.class) ? [{ id: 'merge', label: 'Merge identical hole modules into one' }] : []), ...(menu.module.suppressed ? [] : [{ id: 'extract', label: picked.size > 1 && picked.has(menu.module.name) ? `Create MT class from ${picked.size} modules…` : 'Create MT class…' }]), ...rollItems(menu.module), ...(moduleTools ? freezeItems(menu.module, freezeAt) : []), ...stageItems(menu.module, rollPath), ...tabSlotItems(menu.module, modules, partFile)].map(item => <React.Fragment key={item.id}>{item.danger && <hr className="menu-rule" />}<button role="menuitem" className={item.danger ? 'danger' : ''} onClick={() => act(item.id, menu.module)}>{(() => { const Icon = MODULE_MENU_ICONS[item.id]; return Icon ? <Icon size={14} /> : null; })()}{item.label}</button></React.Fragment>)}
       </div>
       {!menu.module.suppressed && moduleTools && <div ref={fitMenu} className="scene-context-menu browser-menu-extra" role="menu" style={{ left: Math.max(4, Math.min(menu.x + 214, window.innerWidth - 200)), top: Math.max(4, Math.min(menu.y, window.innerHeight - 220)) }}>
-      <SceneMenu items={[...(menu.module.class === 'Geometry.Assembly.Component' || assembly?.components.some(row => row.module.name === menu.module.name) ? componentRowItems(menu.module, { bodyId: componentBody(menu.module)?.id, fixedParts: moduleTools?.document?.fixed }) : []),
+      <SceneMenu items={[...(menu.module.class === 'Geometry.Assembly.Component' || assembly?.components.some(row => row.module.name === menu.module.name) ? componentRowItems(menu.module, { bodyId: componentBody(menu.module)?.id, fixedParts: moduleTools?.document?.fixed, marks: moduleTools?.document, names: componentRows.map(row => row.module.name).filter(name => picked.has(name)) }) : []),
+        ...(partMenu ? partWorkItems(menu.module.name, partMenu) : []),
         ...mateFrameItems(menu.module),   // AS-010: a mate's pick saved as a frame (JointOrigin) on the part
         ...(/JointPosition$/.test(menu.module.class || '') ? [{ id: 'revert', label: 'Revert to this position', icon: 'History', run: { type: 'command', command: 'position.revert', params: { name: menu.module.name } } }, { rule: true }] : []),
         ...(/ContactSet$/.test(menu.module.class || '') ? [{ id: 'contact-on', label: 'Enable contact set', icon: 'Eye', run: { type: 'command', command: 'contact.enable', params: { name: menu.module.name, enabled: true } } },
           { id: 'contact-off', label: 'Disable contact set', icon: 'EyeOff', run: { type: 'command', command: 'contact.enable', params: { name: menu.module.name, enabled: false } } }, { rule: true }] : []),
         ...(/^Geometry\.Sketches\.Sketch(3D)?$/.test(menu.module.class || '') ? [...sketchRowItems(menu.module, menu.module.class === 'Geometry.Sketches.Sketch' ? moduleTools.modules.filter(row => row.class === 'Geometry.Sketches.Sketch' && row.name !== menu.module.name).map(row => row.name) : [],
-          displayOf(menu.module.name, moduleTools.modules, sketchChoices(viewKey).get(menu.module.name)), menu.module.class === 'Geometry.Sketches.Sketch' ? sketchPlaneChoices(moduleTools.modules, menu.module) : []), { rule: true }] : []),
+          displayOf(menu.module.name, moduleTools.modules, sketchChoices(viewKey).get(menu.module.name)), menu.module.class === 'Geometry.Sketches.Sketch' ? sketchPlaneChoices(moduleTools.modules, menu.module) : [], Boolean(assembly)), ...lockItems(readMark(menu.module, moduleTools.modules, broughtFrom(inPlaceOf(moduleTools.path))))(menu.module.name), { rule: true }] : []),
+        ...shareItems(menu.module, moduleTools.source),
         ...(isReference(menu.module) ? [] : featureLinkItems(menu.module, { names: picked.size > 1 && picked.has(menu.module.name) ? modules.map(row => row.name).filter(row => picked.has(row) && !isReference(modules.find(each => each.name === row))) : [menu.module.name], inFolder: folderOf(folders, menu.module.name),
           feeds: relatedTo(menu.module.name, 'feeds', modules).length, reads: relatedTo(menu.module.name, 'reads', modules).length })),
         favouriteItem(favourites, 'module', menu.module.name), ...tagItems(menu.module.name, fileTags), { rule: true },
         { id: 'copy', label: 'Copy', icon: 'Layers2', key: 'Ctrl+C', run: { type: 'module', action: 'copy', name: menu.module.name } },
         { id: 'paste', label: 'Paste after', icon: 'Layers2', key: 'Ctrl+V', disabled: !moduleClipboard.value, run: { type: 'module', action: 'paste', name: menu.module.name } },
-        { id: 'timeline', label: 'Find in Timeline', icon: 'History', run: { type: 'module', action: 'timeline', name: menu.module.name } }]}
+        ...(/^Geometry\.Sketches\.Sketch(3D)?$/.test(menu.module.class || '') ? [] : [{ id: 'timeline', label: 'Find in Timeline', icon: 'History', run: { type: 'module', action: 'timeline', name: menu.module.name } }])]}
         onRun={item => runRowItem(item, item.id === 'isolate' ? componentBody(menu.module) : null)} /></div>}</>, document.body)}
     {bodyMenu && createPortal(<><div className="scene-context-shield" onPointerDown={() => setBodyMenu(null)} onContextMenu={event => { event.preventDefault(); setBodyMenu(null); }} />
       <div ref={fitMenu} className="scene-context-menu" role="menu" aria-label={`${bodyMenu.target.label} actions`} style={{ left: Math.max(4, Math.min(bodyMenu.x, window.innerWidth - 230)), top: Math.max(4, Math.min(bodyMenu.y, window.innerHeight - 520)) }}>
-        <SceneMenu items={[favouriteItem(favourites, 'body', bodyMenu.target.key), { rule: true }, ...bodyRowMenu(bodyMenu.target, { canPaste: Boolean(moduleClipboard.value), locked: lockedBodies?.has(bodyMenu.target.key), detail: meshDetailFor(viewKey)[bodyMenu.target.output || bodyMenu.target.label] })]} onRun={item => runRowItem(item, bodyMenu.target)} /></div></>, document.body)}
+        <SceneMenu items={[favouriteItem(favourites, 'body', bodyMenu.target.key), { rule: true }, ...(bodyMenu.target.shape ? shapeRowMenu(bodyMenu.target) : bodyRowMenu(bodyMenu.target, { canPaste: Boolean(moduleClipboard.value), locked: lockedBodies?.has(bodyMenu.target.key), detail: meshDetailFor(viewKey)[bodyMenu.target.output || bodyMenu.target.label] }))]} onRun={item => runRowItem(item, bodyMenu.target)} /></div></>, document.body)}
     {rowMenu && createPortal(<><div className="scene-context-shield" onPointerDown={() => setRowMenu(null)} onContextMenu={event => { event.preventDefault(); setRowMenu(null); }} />
       <div ref={fitMenu} className="scene-context-menu" role="menu" aria-label="Browser actions" style={{ left: Math.max(4, Math.min(rowMenu.x, window.innerWidth - 230)), top: Math.max(4, rowMenu.y) }}>
         <SceneMenu items={rowMenu.items} onRun={runRowMenu} /></div></>, document.body)}
@@ -1066,19 +1154,20 @@ export default function BrowserTree({ construction = null, name, groups, hidden,
         <button role="menuitem" aria-checked={!free && side === 'right'} onClick={() => dock('right')}>Dock right{!free && side === 'right' ? ' ✓' : ''}</button>
         <button role="menuitem" aria-checked={free} onClick={() => dock('float')}>Floating{free ? ' ✓' : ''}</button>
         <hr className="menu-rule" />
+        <button role="menuitem" aria-checked={itemNumbers.on} title="The number of each part in the parts list, the cut list and the balloons" onClick={() => { setPanelMenu(null); itemNumbers.toggle(); }}>Item numbers{itemNumbers.on ? ' ✓' : ''}</button>
         <button role="menuitem" onClick={() => { setPanelMenu(null); toggleBrowser(); }}>{collapsed ? 'Open panel' : 'Close panel'}</button></div></>, document.body)}
     {moveNote && createPortal(<div className="browser-move-note" role="alert" style={{ left: Math.max(8, Math.min(moveNote.x, window.innerWidth - 330)), top: Math.max(8, Math.min(moveNote.y + 14, window.innerHeight - 90)) }} onClick={() => setMoveNote(null)}>{moveNote.text}</div>, document.body)}
     {galleryOpen && moduleTools && (() => { const table = tableSource(moduleTools.document, readConfigurations(viewKey), readRules(viewKey)); return createPortal(<VariantGallery parameters={moduleTools.parameters} configs={table.rows} configsInFile={Boolean(table.inFile)} tools={moduleTools} onError={fail} onClose={() => setGalleryOpen(false)} />, document.body); })()}
-    {paramsOpen && moduleTools && createPortal(<ParametersDialog path={viewKey} initialTab={paramsTab} parameters={moduleTools.parameters} tools={moduleTools} onError={fail} onClose={() => setParamsOpen(false)} />, document.body)}
+    {paramsOpen && moduleTools && createPortal(<ParametersDialog path={viewKey} initialTab={paramsTab} parameters={moduleTools.parameters} tools={moduleTools} onClose={() => setParamsOpen(false)} />, document.body)}
     {ask && createPortal(<AskDialog {...ask} onCancel={() => setAsk(null)} />, document.body)}
     {propsOpen && moduleTools && createPortal(<DesignPropertiesDialog properties={fileDocument.properties} onClose={() => setPropsOpen(false)}
       onApply={values => moduleTools.run('document.properties.set', { values })} />, document.body)}
-    {viewAsk && createPortal(<AskDialog title="Save view" message="Name the current camera. It is saved in this model's file and appears under Named Views." value="" confirmLabel="Save"
+    {viewAsk && createPortal(<AskDialog title="Save view" message="Keeps the camera, the section, and what is hidden, faded and coloured now. Saved in this model's file." value="" confirmLabel="Save"
       onCancel={() => setViewAsk(false)} onSubmit={viewName => { setViewAsk(false); window.dispatchEvent(new CustomEvent('mt-view-command', { detail: { action: 'view:save', name: viewName } })); }} />, document.body)}
-    {editing && createPortal(<ModuleForm key={`${editing.name}:${editing.class}`} module={editing} onKind={radiusToggleFor(editing.class) ? (cls, values) => setEditing(switchedEdit(editing, cls, values)) : undefined} describe={moduleTools.describe} moduleOfObject={moduleTools.moduleOfObject} suggestWords={moduleTools.pickWords} suggestions={suggestionsFor(moduleTools.modules.filter(row => row.name !== editing.name), moduleTools.catalog, moduleTools.parameters)} onCancel={() => setEditing(null)}
-      currentSource={moduleTools.currentSource} sourcePath={moduleTools.path} onRevert={moduleTools.revert}
-      onCommand={(command, params, options) => moduleTools.run(command, params, options)}
-      onPreview={(bindings, name, options, preview) => moduleTools.preview('module.edit', { name: editing.name, bindings, ...editClassParam(editing), framePicks: viewKey || '', ...(options?.expose === undefined ? {} : { expose: options.expose }) }, preview)}
-      onSubmit={async (bindings, name, options, preview, keep) => { await moduleTools.run('module.edit', { name: editing.name, bindings, ...editClassParam(editing), framePicks: viewKey || '', ...(options?.expose === undefined ? {} : { expose: options.expose }) }, preview); if (!keep) setEditing(null); }} />, document.body)}
+    {editing && panelTools && createPortal(<div style={{ display: moduleTools ? 'contents' : 'none' }}><ModuleForm key={`${editing.name}:${editing.class}`} module={editing} onKind={radiusToggleFor(editing.class) ? (cls, values) => setEditing(switchedEdit(editing, cls, values)) : undefined} describe={panelTools.describe} moduleOfObject={panelTools.moduleOfObject} suggestWords={panelTools.pickWords} suggestions={suggestionsFor(panelTools.modules.filter(row => row.name !== editing.name), panelTools.catalog, panelTools.parameters)} onCancel={() => setEditing(null)}
+      currentSource={panelTools.currentSource} sourcePath={panelTools.path} onRevert={panelTools.revert}
+      onCommand={(command, params, options) => panelTools.run(command, params, options)}
+      onPreview={(bindings, name, options, preview) => panelTools.preview('module.edit', { name: editing.name, bindings, ...editClassParam(editing), framePicks: viewKey || '', ...(options?.expose === undefined ? {} : { expose: options.expose }) }, preview)}
+      onSubmit={async (bindings, name, options, preview, keep) => { const edited = await panelTools.run('module.edit', { name: editing.name, bindings, ...editClassParam(editing), framePicks: viewKey || '', ...(options?.expose === undefined ? {} : { expose: options.expose }) }, preview); tellNearClash({ path: panelTools.path, source: edited?.source ?? panelTools.currentSource?.(), module: editing.name, cls: editing.class }); if (!keep) setEditing(null); }} /></div>, document.body)}
   </aside>;
 }

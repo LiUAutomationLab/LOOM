@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Aperture, Copy, FolderOpen, Images, RefreshCw } from 'lucide-react';
+import InfoTip from '../InfoTip.jsx';
 import { api } from '../model.js';
 import { RENDER_LOOKS } from '../renderStudio.js';
 
@@ -43,11 +44,10 @@ export default function PresentationsPage({ sourcePath, setNotice, setProblems }
   };
   return <div className="pr-page">
     <header className="dc-pagehead"><Images size={15} aria-hidden="true" /><h2>Presentations</h2>
-      <p className="dc-muted">{project ? `Shots of the ${project} project` : 'Shots of every project'}: each keeps a look and a camera, made in View &gt; Render &gt; Shots, so its picture can be rendered again after the model changes.</p>
+      <p className="dc-muted">{project || 'Every project'}</p>
       <button type="button" className="dc-icon" title="Read the shot lists again" onClick={refresh}><RefreshCw size={14} /></button></header>
     {lists === null ? <p className="dc-muted pr-empty">Reading the shot lists…</p>
-      : !lists.length ? <div className="pr-empty"><p>No shots yet{project ? ` in ${project}` : ''}.</p>
-        <p className="dc-muted">Open a model, choose View &gt; Render, set a look (Realistic, X-ray, Highlight or Flat) and a camera, then Add shot. Render all puts the pictures in the project's Presentations folder, with a transparent background if you choose one.</p>
+      : !lists.length ? <div className="pr-empty"><p>No shots yet{project ? ` in ${project}` : ''}. Make one in View &gt; Render. <InfoTip about="shots">Open a model, set a look (Realistic, X-ray, Highlight or Flat) and a camera, then press Add shot. Render all puts the pictures in the project's Presentations folder, with a transparent background if you choose one. A shot can be rendered again after the model changes.</InfoTip></p>
         {sourcePath && <button type="button" className="button primary" onClick={() => renderIn3d({ model: sourcePath })}><Aperture size={13} />Render the open model</button>}</div>
         : lists.map(list => <section key={list.path} className="pr-list">
           <div className="pr-list-head"><h3>{list.title || list.name}</h3><span className="dc-muted">{list.model}{list.error ? ` · ${list.error}` : ''}</span>

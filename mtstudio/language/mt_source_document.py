@@ -6,6 +6,8 @@ import json
 import re
 from pathlib import Path
 
+from mtstudio.language.mt_words import section_id, word
+
 
 def at(text: str, offset: int) -> str:
     """' (line N)' for an offset, so the editor can mark the line."""
@@ -26,6 +28,17 @@ def mask(source: str) -> str:
             raise ValueError('Unclosed MT comment' + at(source, found.start()))
         return _NOT_NEWLINE.sub(' ', text)
     return _SKIPPED.sub(blank, source)
+
+
+def quoted_text(inner: str) -> str:
+    """The text between two quotes as written, its escapes read (\\", \\\\, \\n, \\u00d8). Letters such as Ø and ° stay as they are: reading them with
+    `unicode_escape` turned them into two wrong letters each (MT review D5, 2026-12-13). An escape MT does not know is left as written."""
+    if '\\' not in inner:
+        return inner
+    try:
+        return json.loads(f'"{inner}"', strict=False)
+    except ValueError:
+        return inner
 
 
 def closing(masked: str, start: int) -> int:
@@ -76,10 +89,12 @@ def sections(source: str) -> list[dict]:
         if not re.fullmatch(r'[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)?', header):
             raise ValueError('Invalid MT section header' + at(clean, start))
         finish = closing(clean, opened)
-        rows.append({'name': header.split()[0], 'header': header, 'start': start, 'open': opened, 'end': finish + 1,
+        written, _, rest = header.partition(' ')      # `name` is the section's id, `word` is what the file says (mt_words)
+        rows.append({'name': section_id(written), 'word': written, 'header': f'{section_id(written)} {rest}'.strip(), 'start': start, 'open': opened, 'end': finish + 1,
                      'body': source[opened + 1:finish]})
         position = finish + 1
-    names = [row['header'] for row in rows]
+    words = {row['word'] for row in rows}      # an older document and drawing has `about { object X; }` beside its `naturalLanguage`
+    names = [row['header'] for row in rows if row['word'] != 'naturalLanguage' or 'about' not in words]
     if len(names) != len(set(names)):
         raise ValueError('Duplicate MT section')
     return rows
@@ -141,13 +156,13 @@ def require_local_frame(source: str) -> str:
     if row is None:
         if needs_no_frame(all_sections):
             return ''  # data-only definitions and Declarations have no spatial coordinate frame
-        from mtstudio.language.mt_descriptor import SECTIONS
+        from mtstudio.language.mt_descriptor import OLD_SECTIONS, SECTIONS
         import difflib
         for item in all_sections:   # no body section was found: most often one of them is misspelled, so say that rather than ask for a geometry block
-            if item['name'] not in SECTIONS:
-                near = difflib.get_close_matches(item['name'], sorted(SECTIONS), 1)
+            if item['word'] not in SECTIONS and item['word'] == item['name'] and item['name'] not in OLD_SECTIONS:
+                near = difflib.get_close_matches(item['name'], sorted(SECTIONS), 1) or [OLD_SECTIONS[old] for old in difflib.get_close_matches(item['name'], OLD_SECTIONS, 1)]
                 raise ValueError(f"Unknown section '{item['name']}'{at(source, item['start'])}" + (f". Did you mean '{near[0]}'?" if near else ''))
-        raise ValueError('MT source needs a body section (algorithm, primitive, components, expressions, collections or geometry)')
+        raise ValueError('MT source needs a body section: steps { ... }')
     declarations = [match[1] for statement in statements(row['body'])
                     if (match := re.match(r'\s*frame\s+CoordinateFrame\s+([A-Za-z_]\w*)\s*\{', mask(statement)))]
     if len(declarations) != 1:
@@ -256,7 +271,7 @@ def replace_section(source: str, name: str, body: str) -> str:
     row = next((item for item in sections(source) if item['name'] == name), None)
     if not row:
         end = closing(mask(source), mask(source).find('{'))
-        return source[:end] + f'  {name} {{\n{body}\n  }}\n' + source[end:]
+        return source[:end] + f'  {word(name)} {{\n{body}\n  }}\n' + source[end:]
     return source[:row['open'] + 1] + '\n' + body.rstrip() + '\n  ' + source[row['end'] - 1:]
 
 

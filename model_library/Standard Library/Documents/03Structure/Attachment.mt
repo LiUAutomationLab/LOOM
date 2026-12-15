@@ -1,6 +1,6 @@
 MT Attachment {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; keyword "attachment"; }
-  naturalLanguage {
+  about {
     summary "A file carried with a document or message, named by its hash.";
     concepts {
       Documents.Structure;

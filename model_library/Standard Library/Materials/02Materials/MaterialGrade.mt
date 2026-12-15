@@ -1,13 +1,13 @@
 MT MaterialGrade {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "A material grade as a standard defines it, such as EN 10025 S355 or ASTM A36.";
     concepts {
       Materials.MaterialGrade;
     }
   }
 
-  configuration {
+  parameters {
     parameter String standard default "EN 10025-2";
     parameter String designation default "S355JR";
   }

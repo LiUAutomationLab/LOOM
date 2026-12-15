@@ -1,20 +1,19 @@
 MT SpiritLevel {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A 400 mm box-section spirit level lying on its side on the plane z = 0, in the corner x >= 0, y >= 0, 50 mm wide and 22 mm thick: a rounded aluminium body with a window for the level vial (open to the top edge), two round windows for the plumb vial and the 45 degree vial, three vials (round bars across their windows, their ends held in the body) and a rubber cap on each end. Six bodies: body, two caps, three vials."; }
-  methodSignature {
-    values configuration;
-    output Solid body source algorithm.bodyTagged.solid;
-    output Solid capA source algorithm.capATagged.solid;
-    output Solid capB source algorithm.capBTagged.solid;
-    output Solid levelVial source algorithm.levelVialTagged.solid;
-    output Solid plumbVial source algorithm.plumbVialTagged.solid;
-    output Solid angleVial source algorithm.angleVialTagged.solid;
+  about { summary "A 400 mm box-section spirit level lying on its side on the plane z = 0, in the corner x >= 0, y >= 0, 50 mm wide and 22 mm thick: a rounded aluminium body with a window for the level vial (open to the top edge), two round windows for the plumb vial and the 45 degree vial, three vials (round bars across their windows, their ends held in the body) and a rubber cap on each end. Six bodies: body, two caps, three vials."; }
+  outputs {
+    output Solid body source steps.bodyTagged.solid;
+    output Solid capA source steps.capATagged.solid;
+    output Solid capB source steps.capBTagged.solid;
+    output Solid levelVial source steps.levelVialTagged.solid;
+    output Solid plumbVial source steps.plumbVialTagged.solid;
+    output Solid angleVial source steps.angleVialTagged.solid;
   }
-  configuration {
+  parameters {
     parameter Length length domain [300 mm,1200 mm] default 400 mm;
     parameter String bodyMaterial default "Aluminium 6061 #f2c318";
   }
-  algorithm {
+  steps {
     let Length len = inputs.length;
     let Length mid = len / 2;
     let Length zc = 11 mm;

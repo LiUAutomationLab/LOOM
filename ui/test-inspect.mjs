@@ -6,7 +6,7 @@ const events = [];
 const storage = new Map();
 globalThis.window = { dispatchEvent: event => { events.push(event); return true; }, localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k) } };
 
-const { propertyNotes, propertyRows, interferenceRows, parseCsv } = await import('./src/inspectReport.js');
+const { propertyNotes, propertyRows, parseCsv } = await import('./src/inspectReport.js');
 const { runAction, exportUrl, isViewAction } = await import('./src/actions.js');
 const { getSetting, setValues, defaultValues } = await import('./src/settings.js');
 
@@ -27,15 +27,6 @@ test('properties use the display units and only mention mass when parts have a m
   assert.deepEqual(propertyRows(null), []);
   assert.equal(propertyNotes(report).length, 2);
   assert.match(propertyNotes(report)[0], /1 part\(s\) have no material/); assert.match(propertyNotes(report)[1], /spring/);
-});
-
-test('interference rows list overlaps and near misses with a one-line summary', () => {
-  const { rows, summary } = interferenceRows(report, 'mm', 1);
-  assert.deepEqual(rows.map(row => [row.a, row.b, row.kind, row.amount]), [['plate', 'post', 'Overlap', '2,000.0 mm³'], ['post', 'rod', 'Too close', '0.4 mm']]);
-  assert.match(summary, /2 problem\(s\) found; 1 of 3 candidate pair\(s\) checked\./);
-  const clean = interferenceRows({ interference: { pairs_checked: 0, candidate_pairs: 0, interferences: [], truncated: true } });
-  assert.match(clean.summary, /No interference; 0 of 0.*stopped early/);
-  assert.deepEqual(interferenceRows({}), { rows: [], summary: '' });
 });
 
 test('the bill of materials CSV reader handles quotes, empty cells and note lines', () => {

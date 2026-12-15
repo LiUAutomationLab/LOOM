@@ -1,0 +1,29 @@
+knowledge Geometry.Joints.GeneralJoint {
+  source "written with the class, gap audit AS-063, 2026-12-14";
+  input solid "the part that is moved by the joint";
+  input solids "all bodies of a multi-body part, moved together instead of solid";
+  input fromPoint "the centre of the joint on the part, in its own coordinates";
+  input toPoint "the centre of the joint on the parent";
+  input freeX "whether the part can slide along X of the joint (Z is the axis)";
+  input freeY "whether the part can slide along Y of the joint (Z is the axis)";
+  input freeZ "whether the part can slide along Z of the joint (Z is the axis)";
+  input turnX "whether the part can turn about X of the joint";
+  input turnY "whether the part can turn about Y of the joint";
+  input turnZ "whether the part can turn about Z of the joint";
+  input offsetX "how far it slides along X now";
+  input offsetY "how far it slides along Y now";
+  input offsetZ "how far it slides along Z now";
+  input angleX "how far it turns about X now";
+  input angleY "how far it turns about Y now";
+  input angleZ "how far it turns about Z now";
+  input slideMax "the largest slide either way, 0 for no stop";
+  input turnMax "the largest turn either way, 0 for no stop";
+  input parent "the solid the part is jointed to";
+  input fromFrame "whether fromPoint is in the part's own coordinates ('part', as a click writes it) or where the part stands ('world')";
+  input toFrame "whether toPoint is in the parent's own coordinates ('parent', as a click writes it, so the mate goes with the parent) or where the parent stands ('world')";
+  aliases { "general joint"; "6 dof joint"; "bearing joint"; "ball and slider"; "gimbal"; "bushing joint"; }
+  works "the part is free only in the ways you tick; a value on a locked way is refused";
+  leaves "one motion for each tick: slides along X, Y, Z and turns about X, Y, Z of the joint";
+  frames "point frames: fromPoint (+ axis) on the part in its own coordinates onto toPoint (+ axis) on the parent; or picks: fromEntity / toEntity face or edge snap onto what was picked";
+  returns "new";
+}

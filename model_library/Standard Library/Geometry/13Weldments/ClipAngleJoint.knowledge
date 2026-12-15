@@ -1,0 +1,16 @@
+knowledge Geometry.Weldments.ClipAngleJoint {
+  source "written by Claude with the class, gap audit 2026-12-13 (TR-029); not reviewed by a person";
+  works "an I beam or a channel cut square that ends on a flat face";
+  notFor "tubes: use EndPlateJoint";
+  input member "the beam; the click fills it";
+  input endAt "a click on the end of the beam";
+  input support "the part it is bolted to";
+  input angle "an L size of the profile table";
+  input rows "bolts one above the other";
+  input pitch "between the rows; 0 is 3 hole diameters";
+  input gap "between the end of the beam and the support";
+  input bolt "the size of the bolts";
+  input grade "the strength class of the bolts";
+  input material "of the plates; empty takes the beam's";
+  aliases { "clip angle"; "web cleat"; "angle cleat"; "shear connection"; "beam to column angles"; }
+}

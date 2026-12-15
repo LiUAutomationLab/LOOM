@@ -1,15 +1,14 @@
 MT ScCockpit {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "The scooter's cockpit at the top of the stem (topX, topZ), in world coordinates: the handlebar tube with a stem-top clamp and its four face-plate screws, two rubber grips with bar-end caps, a brake lever on the left (clamp, pivot pin, blade, cable barrel, clamp screws), a thumb throttle on the right (housing, pivot pin, thumb lever, return spring), the display (shell, screen, three buttons, two screws), a bell with its clamp screw, and the brake and throttle cables running to the hinge along the stem."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
-    output Solid brakeEnd source algorithm.brakeEndPort.solid;
-    output Solid brakeClipPart source algorithm.brakeClipPort.solid;
-    output Solid throttleEnd source algorithm.throttleEndPort.solid;
-    output Solid throttleClipPart source algorithm.throttleClipPort.solid;
+  about { summary "The scooter's cockpit at the top of the stem (topX, topZ), in world coordinates: the handlebar tube with a stem-top clamp and its four face-plate screws, two rubber grips with bar-end caps, a brake lever on the left (clamp, pivot pin, blade, cable barrel, clamp screws), a thumb throttle on the right (housing, pivot pin, thumb lever, return spring), the display (shell, screen, three buttons, two screws), a bell with its clamp screw, and the brake and throttle cables running to the hinge along the stem."; }
+  outputs {
+    output List<Solid> parts source steps.parts;
+    output Solid brakeEnd source steps.brakeEndPort.solid;
+    output Solid brakeClipPart source steps.brakeClipPort.solid;
+    output Solid throttleEnd source steps.throttleEndPort.solid;
+    output Solid throttleClipPart source steps.throttleClipPort.solid;
   }
-  configuration {
+  parameters {
     parameter Length topX domain [0.1 m,2 m] default 0.646 m;
     parameter Length topZ domain [0.3 m,1.6 m] default 1.024 m;
     parameter Length width domain [0.3 m,0.6 m] default 0.44 m;
@@ -17,7 +16,7 @@ MT ScCockpit {
     parameter Length hz domain [0.1 m,1 m] default 0.30 m;
     parameter Angle tilt domain [0 deg,30 deg] default 12 deg;
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     let Length half = inputs.width / 2;
     // The handlebar is a bent tube: straight across the middle, swept back 20 mm over the length of each grip.

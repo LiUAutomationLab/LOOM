@@ -4,7 +4,7 @@
 cadquery-ocp==8.0.1.1.0
 # Numerical work: optimisation, surrogate models and the forming study.
 numpy==2.5.4
-# The Chats tab and the model supervisor.
+# The Chat and its model supervisor.
 langgraph==1.2.15
 langchain-openai==1.7.1
 # The Chat's Ollama models, through Ollama's own API (it takes the context size; the OpenAI-style /v1 does not).
@@ -13,7 +13,16 @@ langchain-ollama==1.2.0
 # Imported directly by the chat agent. The two packages above would bring it in anyway, but in whatever
 # version is newest that day; pinning it keeps every installation on the tested one.
 langchain-core==1.7.6
-# Not a Python package: the GitLab page in the Learn panel runs the `git` command, which setup already needs for cloning.
+# Imported directly, though the packages above bring them in; pinned for the same reason as langchain-core.
+# Fast JSON for large workspace replies and the build cache.
+orjson==3.13.0
+# Pictures: drawings the agents read, the overlay of a part on its sheet, agent screenshots.
+pillow==13.0.0
+# Web pages the agents read.
+httpx==0.28.1
+# Tells whether another Studio process is still running.
+psutil==7.2.2
+# Not a Python package: the GitHub page in the Learn panel runs the `git` command, which setup already needs for cloning.
 
 # ---------------------------------------------------------------------------------------------------------------------------
 # Optional extras. pip reads none of the lines below (they are comments), so `pip install -r requirements.txt` installs only
@@ -37,18 +46,31 @@ langchain-core==1.7.6
 #     fine to install and use, but a product that ships Studio together with it must follow the AGPL. Without it the Chat
 #     still reads PNG, JPEG and WebP drawings.
 # optional: kokoro-onnx>=0.6.1,<1
-#     Oscar's Kokoro voice (MIT; the Kokoro-82M model is Apache 2.0). It also needs two voice files, about 120 MB, which setup
-#     downloads (or run:  python -m mtstudio.studio.studio_voice --install-kokoro ). Without it Oscar uses the Phonon voice
+#     The helper's Kokoro voice (MIT; the Kokoro-82M model is Apache 2.0). It also needs two voice files, about 120 MB, which setup
+#     downloads (or run:  python -m mtstudio.studio.studio_voice --install-kokoro ). Without it the helper uses the Phonon voice
 #     (Apple Silicon) or this computer's own voice.
 #
 # extra: langchain-anthropic==1.7.10
-#     Claude (Anthropic) as the chat model, chosen in Preferences > Assistant with your own API key. Unlike Ollama it sends the
+#     Claude (Anthropic) as the Studio assistant's model, chosen in Preferences > Assistant with your own API key (the Claude Agent
+#     below is something else and does not need it). Unlike Ollama it sends the
 #     chat, including the open model's structure, to Anthropic over the internet. Without it the chat uses Ollama or library tools.
 # extra: pytest==9.0.2
 #     For developers: runs the test suite (.venv\Scripts\python -m pytest tests). The tests are unittest classes, so
 #     .venv\Scripts\python -m unittest works without it. Run them with the project's Python: the system one has no Open CASCADE.
 #
 # ollama: phonon
-#     Oscar's Phonon voice (text to speech, about 113 MB). Needs Ollama 0.40.9 or later and, for now, Apple Silicon: on Windows
-#     and Linux Ollama answers "this model requires MLX support" and Oscar uses this computer's voice instead. Other tags:
+#     The helper's Phonon voice (text to speech, about 113 MB). Needs Ollama 0.40.9 or later and, for now, Apple Silicon: on Windows
+#     and Linux Ollama answers "this model requires MLX support" and the helper uses this computer's voice instead. Other tags:
 #     phonon:fr, phonon:de, phonon:es, phonon:pt, phonon:multilingual (the 40M models are non-commercial).
+#
+# ---------------------------------------------------------------------------------------------------------------------------
+# Programs that some features use. Setup does not install these; without one, only its feature is missing.
+#
+# Node.js 24 (macOS: 22.12 or newer)   needed: builds the interface. Its packages are in ui/package.json, installed by `npm ci`.
+# Ollama (ollama.com)                  local models for the Chat, the agents and the helper.
+# OpenCode (opencode.ai)               its models in the Chat's model menu; found on PATH.
+# Claude Agent                         npm install -g @agentclientprotocol/claude-agent-acp ; then an Anthropic API key in Preferences > Assistant.
+# Chrome or Chromium                   web pages the agents open (CHROME_PATH names another one), and the browser tests.
+#
+# Scripts in tools/ that only developers run need more, installed by hand: openpyxl (feature_gaps), fonttools and brotli (subset_fonts.py),
+# mcp (mcp_client_check.py).

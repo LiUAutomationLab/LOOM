@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import InfoTip from './InfoTip.jsx';
 import { api } from './model.js';
 
 // Save on a file a script writes (descriptor generatedBy): carry the edit into the script, save this file only, or cancel. The server asks the
@@ -27,11 +28,10 @@ export default function GeneratedCarry({ script, sourcePath, text, onSaveHere, o
     {phase === 'ask' && <>
       <p>This file is written by <code>{script}</code>. The next run of the script writes it again, so an edit saved only here is lost.</p>
       <div className="generated-carry-actions">
-        <button type="button" className="primary" onClick={propose}>Change the script too</button>
+        <button type="button" className="primary" onClick={propose}>Change the script too</button> <InfoTip about="changing the script">The chat model proposes a change to {scriptName}. It is run on a scratch copy, and you see the change and whether it writes your edit before anything is kept.</InfoTip>
         <button type="button" onClick={onSaveHere}>Save this file only</button>
         <button type="button" onClick={onClose}>Cancel</button>
       </div>
-      <p className="generated-carry-note">Change the script too: the chat model proposes a change to {scriptName}, it is run on a scratch copy, and you see the change and whether it writes your edit before anything is kept.</p>
     </>}
     {(phase === 'working' || phase === 'keeping') && <p role="status">{phase === 'working' ? `Asking the chat model how to change ${scriptName}, then running it on a scratch copy...` : `Changing ${scriptName} and running it...`}</p>}
     {phase === 'error' && <>

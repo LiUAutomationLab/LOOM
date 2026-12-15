@@ -46,7 +46,7 @@ test('the place rows sit in an optional Place group, ticked when one is written'
 test('placeAngle has Place\'s rotate handle, about the vertical axis through the origin, on any class', () => {
   for (const cls of ['Kitchen.Cup', 'Geometry.Solids.Box', 'Geometry.Solids.Extrude', 'Geometry.Solids.Sweep']) assert.equal(valueHandleFor(cls, 'placeAngle'), PLACE_ANGLE_HANDLE, cls);
   assert.deepEqual({ ...PLACE_ANGLE_HANDLE }, { field: 'placeAngle', anchor: 'hinge', hinge: 'origin', unit: 'deg', min: -360, max: 360, activeOnly: true });
-  assert.equal(valueHandleFor('Kitchen.Cup', 'placeDx'), null, 'the shift rows are typed');
+  assert.equal(valueHandleFor('Kitchen.Cup', 'placeDx').along, 'fixed', 'the shift rows have arrows too (test-place-handles-insert.mjs)');
   assert.equal(valueHandleFor('Kitchen.Cup', ''), null);
   assert.equal(valueHandleFor('Geometry.Operations.PlaceSolid', 'angle').hinge, undefined, 'PlaceSolid reads its hinge from the build and the clicks');
   assert.deepEqual(fixedHinge(PLACE_ANGLE_HANDLE), [[0, 0, 0], [0, 0, 1]]);
@@ -64,7 +64,7 @@ test('placeAngle has Place\'s rotate handle, about the vertical axis through the
 
 test('the panels are wired: Edit and the Inspector add the place rows, the handle takes the fixed hinge and writes the row it names', () => {
   const form = source('ModuleForm.jsx');
-  assert.match(form, /setInfo\(withPlaceRows\(withExtraChoices\(module\.class, result\), \{ inserting, bindings: module\.bindings \}\)\)/);
+  assert.match(form, /setInfo\(withPlaceRows\(withMateTarget\(module\.class, withExtraChoices\(module\.class, result\)\), \{ inserting, bindings: module\.bindings, wanted: module\.openGroup === 'place' \}\)\)/);
   assert.match(form, /const fixed = fixedHinge\(sizeHandle\), clicked = fixed \? null : lastPick\(values\.axisAt\);/);
   assert.match(form, /const hinge = fixed \|\| hingeFrom\(/);
   assert.match(form, /\[sizeHandle\.field\]: event\.detail\.text !== undefined/, 'a drag writes the handle\'s own field: placeAngle');

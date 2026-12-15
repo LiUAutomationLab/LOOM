@@ -1,14 +1,14 @@
 MT BrakeDisc {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A brake disc with its carrier, built along z from z = 0: a stainless ring with eight drilled holes (each one a HoleSolid, chained), a steel carrier hub, and six socket screws on a bolt circle. Place it on a wheel with MateSolids."; }
-  methodSignature {
-    value Length radius source configuration.radius;
-    output List<Solid> parts source algorithm.parts;
+  about { summary "A brake disc with its carrier, built along z from z = 0: a stainless ring with eight drilled holes (each one a HoleSolid, chained), a steel carrier hub, and six socket screws on a bolt circle. Place it on a wheel with MateSolids."; }
+  outputs {
+    value Length radius source parameters.radius;
+    output List<Solid> parts source steps.parts;
   }
-  configuration {
+  parameters {
     parameter Length radius domain [0.03 m,0.2 m] default 0.05 m;
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     module FoldingScooter.library.ScStrut ringBody;
     ringBody.x1 = 0 m;

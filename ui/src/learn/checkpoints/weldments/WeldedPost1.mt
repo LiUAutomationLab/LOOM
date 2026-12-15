@@ -1,15 +1,15 @@
 MT WeldedPost {
   descriptor { usage Template; }
-  naturalLanguage { summary "A square post stood on a base plate, not yet welded."; }
-  methodSignature {
-    value Length plateThickness source configuration.plateThickness;
-    output Solid plate source algorithm.slab.solid;
-    output List<Solid> post source algorithm.post.members;
+  about { summary "A square post stood on a base plate, not yet welded."; }
+  outputs {
+    value Length plateThickness source parameters.plateThickness;
+    output Solid plate source steps.slab.solid;
+    output List<Solid> post source steps.post.members;
   }
-  configuration {
+  parameters {
     parameter Length plateThickness domain [6 mm,20 mm] default 6 mm;
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ floor;
     floor.x = 0 m;
     floor.y = 0 m;

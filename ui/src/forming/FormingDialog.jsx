@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import SaveStudyButton from '../SaveStudyButton.jsx';
 import { X } from 'lucide-react';
+import InfoTip from '../InfoTip.jsx';
 import './forming.css';
 
 // The dieless folding case study (after Kheirandish, Jonsson and Tarkian, Production Engineering 20:37, 2026): sample cone speeds, run the
@@ -107,12 +108,11 @@ export default function FormingDialog({ startTab = 'study', study = null, onClos
         <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{label}</button>)}</div>
       <div className="modal-body forming-body">
         {error && <p role="alert" className="three-group-error">{error}</p>}
-        {saved && <p className="dialog-hint">Showing the saved study <b>{saved.title}</b>.{tab === 'predict' ? ' Predict shape uses the model trained last on this computer, not the saved study.' : ''} Run study trains a new model.</p>}
+        {saved && <p className="dialog-hint">Saved study <b>{saved.title}</b>.{tab === 'predict' ? ' Predict shape uses the newest model.' : ''} <InfoTip about="the saved study">Predict shape uses the model trained last on this computer, not the saved study. Run study trains a new model.</InfoTip></p>}
         {needsResult && <p className="dialog-hint">Nothing trained yet. Open the Train tab and press Run study; it takes a few seconds.</p>}
 
         {tab === 'study' && <>
-          <p className="dialog-hint">Spreads cases over the cone speeds (Latin hypercube, left −40 to −30 and right +30 to +40 deg/s as in the paper), simulates the sheet at five times (0, 0.1, 1, 2, 3 s),
-            trains a random forest on 80 % of the cases and checks it on the other 20 %. The simulator here is a <b>stand-in hinge model, not finite elements</b>: swap in real LS-DYNA results and the rest stays.</p>
+          <p className="dialog-hint">Simulates cases and trains a model on them. <InfoTip about="the study">Spreads cases over the cone speeds (Latin hypercube, left −40 to −30 and right +30 to +40 deg/s as in the paper), simulates the sheet at five times (0, 0.1, 1, 2, 3 s), trains a random forest on 80 % of the cases and checks it on the other 20 %. The simulator here is a <b>stand-in hinge model, not finite elements</b>: swap in real LS-DYNA results and the rest stays.</InfoTip></p>
           <div className="forming-fields">
             <label>Cases<input type="number" min="10" max="400" value={cases} onChange={event => setCases(+event.target.value)} /></label>
             <label>Trees<input type="number" min="5" max="300" value={trees} onChange={event => setTrees(+event.target.value)} /></label>
@@ -130,18 +130,18 @@ export default function FormingDialog({ startTab = 'study', study = null, onClos
         </>}
 
         {tab === 'accuracy' && result && <>
-          <p className="dialog-hint">NRMSE is the root-mean-square error divided by the range of that displacement, averaged over the held-out cases ({result.cases.filter(c => c.role === 'validation').length} of {result.cases.length}).</p>
+          <p className="dialog-hint">NRMSE on unseen cases <InfoTip about="NRMSE">The root-mean-square error divided by the range of that displacement, averaged over the held-out cases ({result.cases.filter(c => c.role === 'validation').length} of {result.cases.length}).</InfoTip></p>
           <table className="parameter-table"><thead><tr><th>Time (s)</th>{DIRS.map(d => <th key={d}>{d}</th>)}</tr></thead><tbody>
             {result.nrmseByTime.map(row => <tr key={row.time}><td>{row.time}</td>{DIRS.map(d => <td key={d}><code>{pct(row[d])}</code></td>)}</tr>)}
             <tr className="forming-total"><td>All times</td>{DIRS.map(d => <td key={d}><code>{pct(result.nrmse[d])}</code></td>)}</tr></tbody></table>
           <h3 className="forming-h">What the forest relies on</h3>
           <div className="forming-bars">{Object.entries(result.importance).sort((a, b) => b[1] - a[1]).map(([name, value]) =>
             <div key={name}><span>{name}</span><i><b style={{ width: `${Math.max(1, value * 100)}%` }} /></i><code>{(value * 100).toFixed(0)} %</code></div>)}</div>
-          <p className="dialog-hint">Measured by shuffling each input and seeing how much worse the prediction gets. Time and position dominate; the speeds matter little here because only a narrow band of speeds is sampled.</p>
+          <p className="dialog-hint">How much each input matters <InfoTip about="the bars">Measured by shuffling each input and seeing how much worse the prediction gets. Time and position dominate; the speeds matter little here because only a narrow band of speeds is sampled.</InfoTip></p>
         </>}
 
         {tab === 'compare' && result && <>
-          <p className="dialog-hint">Held-out points: the simulated value on one axis, the forest&apos;s prediction on the other. A perfect surrogate lies on the diagonal.</p>
+          <p className="dialog-hint">Simulated against predicted <InfoTip about="the plots">Held-out points: the simulated value on one axis, the forest&apos;s prediction on the other. A perfect surrogate lies on the diagonal.</InfoTip></p>
           <div className="forming-scatters">{DIRS.map(d => <Scatter key={d} label={d} points={result.scatter[d]} />)}</div>
           <h3 className="forming-h">A held-out case in profile</h3>
           <div className="forming-row">{['best', 'median', 'worst'].map(k => <button key={k} type="button" className={`forming-chip ${shown === k ? 'active' : ''}`} onClick={() => setShown(k)}>{k} ({pct(result.showcase[k].nrmse)})</button>)}
@@ -150,7 +150,7 @@ export default function FormingDialog({ startTab = 'study', study = null, onClos
         </>}
 
         {tab === 'predict' && result && <>
-          <p className="dialog-hint">Move the cone speeds; the forest predicts the whole sheet at once. The dashed line is the surrogate, the solid line what the stand-in simulator gives for the same speeds.</p>
+          <p className="dialog-hint">Dashed: model. Solid: simulator. <InfoTip about="the prediction">Move the cone speeds: the forest predicts the whole sheet at once. The solid line is what the stand-in simulator gives for the same speeds.</InfoTip></p>
           <div className="forming-fields">
             <label>Left cone {left.toFixed(1)} deg/s<input type="range" min="-45" max="-25" step="0.5" value={left} onChange={event => setLeft(+event.target.value)} /></label>
             <label>Right cone {right.toFixed(1)} deg/s<input type="range" min="25" max="45" step="0.5" value={right} onChange={event => setRight(+event.target.value)} /></label>
@@ -159,7 +159,7 @@ export default function FormingDialog({ startTab = 'study', study = null, onClos
             {result.times.map(t => <button key={t} type="button" className={`forming-chip ${!loop && time === t ? 'active' : ''}`} onClick={() => { setLoop(false); setTime(t); }}>{t} s</button>)}
             <span className="forming-clock">{time.toFixed(2)} s</span></div>
           {guess && <><Section title={`Sheet profile at ${time.toFixed(2)} s`} times={guess.times} time={time} tone="var(--sc-accent)" />
-            <p className="dialog-hint">Predicted in {guess.predictMs} ms. Frames between the five trained snapshots are blended. Speeds outside −40 to −30 and +30 to +40 deg/s are outside what it was trained on, so expect it to flatten out there.</p></>}
+            <p className="dialog-hint">Predicted in {guess.predictMs} ms <InfoTip about="the prediction">Frames between the five trained snapshots are blended. Speeds outside −40 to −30 and +30 to +40 deg/s are outside what it was trained on, so expect it to flatten out there.</InfoTip></p></>}
         </>}
       </div>
     </div>

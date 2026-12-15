@@ -1,6 +1,6 @@
 MT PointSetInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries an ordered variable-length collection of points as one geometric connection.";
     concepts {
       Interfaces.GeometryInterface;

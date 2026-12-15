@@ -6,7 +6,9 @@ Values are SI (a Length is metres, an Angle is radians), exactly as Datum holds 
 
   sin cos tan                      Angle -> number          asin acos atan   number -> Angle        atan2(y, x)  two like values -> Angle
   sinh cosh tanh asinh acosh atanh number -> number          exp ln log log10 sqrt  number -> number  sign  any value -> number
-  abs floor ceil round trunc       any value -> the same unit (a Length rounds in metres, so use floor/ceil/round on bare numbers)
+  abs                              any value -> the same unit
+  floor ceil round trunc           number -> whole number (Integer). A Length or an Angle is refused: it would round in metres or radians, so say the
+                                   step: ceil(x / 1 mm) * 1 mm. A number within 1e-9 of a whole one counts as it: floor(300 mm / 100 mm) is 3
   min max hypot                    two or more like values -> the same unit        mod(a, b)  two like values -> the same unit
   pow(base, exponent)              two numbers -> number
   degrees(x)   an Angle -> its number of degrees; a plain number is read as radians (degrees(pi) is 180)
@@ -18,11 +20,32 @@ import math
 ANGLE_IN = {'sin', 'cos', 'tan'}
 ANGLE_OUT = {'asin', 'acos', 'atan'}
 NUMBER = {'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh', 'exp', 'ln', 'log', 'log10', 'sqrt'}
-SAME = {'abs', 'floor', 'ceil', 'round', 'trunc'}
+SAME = {'abs'}
+WHOLE = {'floor', 'ceil', 'round', 'trunc'}
 LIKE = {'min', 'max', 'hypot'}
 CONVERT = {'degrees', 'radians'}
-NAMES = ANGLE_IN | ANGLE_OUT | NUMBER | SAME | LIKE | CONVERT | {'atan2', 'sign', 'mod', 'pow'}
+NAMES = ANGLE_IN | ANGLE_OUT | NUMBER | SAME | WHOLE | LIKE | CONVERT | {'atan2', 'sign', 'mod', 'pow'}
 CONSTANTS = {'pi': math.pi, 'tau': math.tau, 'e': math.e}   # the same three the expression hints offer (ui/src/expressionHints.js)
+
+
+_SMALLEST = {'area': 1e-15, 'volume': 1e-18}      # in m2 and m3; 1e-12 for a length (m), an angle (rad) and a plain number
+
+
+def equal(a, b, dimension='scalar'):
+    """Whether two numbers are the same for ==, !=, <, <=, > and >= and for a domain's limits. Sizes are held as binary fractions of a metre, so
+    100 mm + 200 mm is not bit for bit 300 mm: values that agree to one part in 1e9 are equal (MT review A5, 2026-12-13)."""
+    return a == b or math.isclose(a, b, rel_tol=1e-9, abs_tol=_SMALLEST.get(dimension, 1e-12))
+
+
+def compare(operator, a, b, dimension='scalar'):
+    same = equal(a, b, dimension)
+    return {'==': same, '!=': not same, '<': a < b and not same, '<=': a < b or same, '>': a > b and not same, '>=': a > b or same}[operator]
+
+
+def result_type(name, dimension):
+    """The MT type of a call whose result has this dimension: a whole number is an Integer."""
+    from mtstudio.language.mt_port_types import TYPE_OF
+    return 'Integer' if name in WHOLE else TYPE_OF[dimension]
 
 
 def result_dimension(name, dimensions):
@@ -33,6 +56,7 @@ def result_dimension(name, dimensions):
     if name in ANGLE_OUT | NUMBER: return ('angle' if name in ANGLE_OUT else 'scalar') if count == 1 and dimensions[0] == 'scalar' else None
     if name == 'sign': return 'scalar' if count == 1 and dimensions[0] else None
     if name in SAME: return dimensions[0] if count == 1 and dimensions[0] else None
+    if name in WHOLE: return 'scalar' if count == 1 and dimensions[0] == 'scalar' else None
     if name in LIKE: return dimensions[0] if count >= 2 and dimensions[0] and len(set(dimensions)) == 1 else None
     if name in {'atan2', 'mod'}:
         if count != 2 or not dimensions[0] or dimensions[0] != dimensions[1]: return None
@@ -47,6 +71,10 @@ def explain(name, dimensions):
     if name in ANGLE_IN: return f'{name} takes one Angle (write 30 deg)'
     if name in ANGLE_OUT | NUMBER: return f'{name} takes one plain number'
     if name in SAME | {'sign'}: return f'{name} takes one number with or without a unit'
+    if name in WHOLE:
+        unit = {'length': '1 mm', 'angle': '1 deg'}.get(dimensions[0]) if len(dimensions) == 1 else None
+        if unit: return f"{name} takes one plain number, and this is {'a Length' if unit == '1 mm' else 'an Angle'}: say the step to round to, {name}(x / {unit}) * {unit}"
+        return f'{name} takes one plain number'
     if name in LIKE: return f'{name} takes two or more values with the same unit'
     if name in {'atan2', 'mod'}: return f'{name} takes two values with the same unit'
     if name == 'pow': return 'pow takes two plain numbers (base, exponent)'
@@ -71,8 +99,11 @@ def apply(name, values):
         if name == 'log10': return math.log10(values[0])
         if name == 'sign': return float((values[0] > 0) - (values[0] < 0))
         if name == 'abs': return abs(values[0])
-        if name in {'floor', 'ceil', 'trunc'}: return float(getattr(math, name)(values[0]))
-        if name == 'round': return float(math.floor(values[0] + 0.5))     # halves go up, the same in every language of the program
+        if name in WHOLE:
+            nearest = math.floor(values[0] + 0.5)
+            if abs(values[0] - nearest) <= 1e-9 * max(1.0, abs(values[0])): return nearest       # 0.3 / 0.1 is 2.9999999999999996: it is 3
+        if name in {'floor', 'ceil', 'trunc'}: return getattr(math, name)(values[0])
+        if name == 'round': return math.floor(values[0] + 0.5)     # halves go up, the same in every language of the program
         if name == 'min': return min(values)
         if name == 'max': return max(values)
         if name == 'hypot': return math.hypot(*values)

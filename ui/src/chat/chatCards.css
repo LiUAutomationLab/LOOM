@@ -2,6 +2,27 @@
    header bar, value pills and chips, an accent tone, soft rules between things; no blur, no glass. The header and the composer are docked
    bars, the conversation scrolls between them. Colours come from the app's own theme tokens, so light and dark follow the theme toggle. */
 
+/* One type scale (Chat UI audit TY-01, 2026-12-11): four sizes, all from Preferences > Chat text size. On :root so menus the Chat
+   puts on the page body get them too. */
+:root {
+  --mtc-body: var(--mtc-text, 14px);                    /* answers and messages */
+  --mtc-small: calc(var(--mtc-text, 14px) * 0.857);     /* card text, list rows (12 px at 14) */
+  --mtc-caption: calc(var(--mtc-text, 14px) * 0.786);   /* facts, captions, foot lines (11 px at 14) */
+  --mtc-title: calc(var(--mtc-text, 14px) * 1.071);     /* card and section titles (15 px at 14) */
+  /* status colours, one set for to-dos, tool rows, progress and cards (Chat look review E, 2026-12-11): done green, working the accent,
+     waiting a quiet grey, failed red, a warning amber; as Claude Desktop marks its to-dos */
+  --mtc-ok: light-dark(#1a7f37, #3fb950);
+  --mtc-run: var(--k-accent, #d97757);
+  --mtc-wait: light-dark(#8c959f, #6e7681);
+  --mtc-bad: light-dark(#cf222e, #ff7b72);
+  --mtc-warn: light-dark(#9a6700, #d29922);
+  --mtc-leading: 1.6;                                   /* prose: answers and card text */
+  --mtc-leading-rows: 1.35;                             /* dense rows: lists, tool rows, chips */
+  --mtc-mono: ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+  --mtc-radius: 10px;                                   /* cards */
+  --mtc-radius-small: 6px;                              /* controls, chips, inputs */
+}
+
 .mt-chat, .mtc-side {
   --k-tone: #a98bf0;                                   /* the assistant's tone (violet), as inputs are green and results orange elsewhere */
   --k-panel: var(--sc-panel);
@@ -27,16 +48,16 @@
 .mt-chat.compact .chat-heading { display: flex; grid-template-columns: none; padding: 8px 10px; }
 .mt-chat .chat-heading > svg { flex: 0 0 auto; box-sizing: content-box; width: 15px; height: 15px; padding: 5px; border-radius: 8px; color: var(--k-tone); background: color-mix(in srgb, var(--k-tone) 18%, transparent); }
 .mt-chat .chat-heading > div { flex: 1; min-width: 0; }
-.mt-chat .chat-heading h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--k-text); }
+.mt-chat .chat-heading h2 { margin: 0; font-size: var(--mtc-small); font-weight: 600; color: var(--k-text); }
 .mt-chat .chat-heading p { display: flex; align-items: center; gap: 5px; margin: 3px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: fit-content; max-width: 100%; padding: 1px 8px; border-radius: 6px;
-  font: 10.5px/1.5 var(--code-font); color: var(--k-dim); background: var(--k-chip); }
+  font: var(--mtc-caption)/1.5 var(--code-font); color: var(--k-dim); background: var(--k-chip); }
 .chat-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--k-dim); }
 .chat-dot[data-on='model'] { background: #25b886; box-shadow: 0 0 0 3px color-mix(in srgb, #25b886 24%, transparent); }
 .chat-dot[data-on='cold'] { background: transparent; box-shadow: inset 0 0 0 1.5px #25b886; }   /* set, not in memory yet */
 .mt-chat .chat-heading { flex-wrap: wrap; }
 .mt-chat .chat-heading > div { flex: 1 1 calc(100% - 150px); }
 .mt-chat .chat-heading select, .mt-chat.compact .chat-heading select { order: 10; flex: 1 1 120px; width: auto; min-width: 0; max-width: none; height: 28px; padding: 0 8px; border: 1px solid var(--k-line); border-radius: 8px;
-  background: var(--k-bar); color: var(--k-text); font-size: 11px; text-overflow: ellipsis; }
+  background: var(--k-bar); color: var(--k-text); font-size: var(--mtc-caption); text-overflow: ellipsis; }
 .mt-chat .chat-heading .icon-button, .mt-chat.compact .chat-heading .icon-button { flex: 0 0 auto; width: 28px; height: 28px; padding: 0; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-bar); color: var(--k-text); transition: border-color .15s, color .15s; }
 .mt-chat .chat-heading .icon-button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--k-tone) 65%, transparent); color: var(--k-tone); }
 
@@ -46,12 +67,12 @@
 /* empty state: one card with a header band, then the starters as rows */
 .mt-chat .chat-empty, .mt-chat.compact .chat-empty { max-width: 420px; margin: 4px auto; padding: 0 0 12px; text-align: center; color: var(--k-dim); overflow: hidden; }
 .mt-chat .chat-empty > svg { box-sizing: content-box; width: 22px; height: 22px; padding: 12px; margin: 16px auto 4px; display: block; border-radius: 12px; color: var(--k-tone); background: color-mix(in srgb, var(--k-tone) 16%, transparent); border: 1px solid color-mix(in srgb, var(--k-tone) 30%, transparent); }
-.mt-chat .chat-empty h3, .mt-chat.compact .chat-empty h3 { margin: 8px 14px 8px; font-size: 14.5px; font-weight: 600; color: var(--k-text); }
-.mt-chat .chat-empty p, .mt-chat.compact .chat-empty p { font-size: 12px; line-height: 1.55; margin: 0 16px 8px; }
+.mt-chat .chat-empty h3, .mt-chat.compact .chat-empty h3 { margin: 8px 14px 8px; font-size: var(--mtc-title); font-weight: 600; color: var(--k-text); }
+.mt-chat .chat-empty p, .mt-chat.compact .chat-empty p { font-size: var(--mtc-small); line-height: 1.55; margin: 0 16px 8px; }
 .chat-starters { display: grid; gap: 6px; margin: 14px 12px 0; }
 .chat-starter { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; border: 1px solid var(--k-line); border-radius: 8px; text-align: left;
-  background: var(--k-bar); color: var(--k-text); font: inherit; font-size: 12px; cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
-.chat-starter::after { content: '›'; color: var(--k-tone); font-size: 16px; line-height: 1; }
+  background: var(--k-bar); color: var(--k-text); font: inherit; font-size: var(--mtc-small); cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
+.chat-starter::after { content: '›'; color: var(--k-tone); font-size: var(--mtc-title); line-height: 1; }
 .chat-starter:hover:not(:disabled) { border-color: color-mix(in srgb, var(--k-tone) 65%, transparent); background: color-mix(in srgb, var(--k-tone) 10%, var(--k-bar)); transform: translateY(-1px); }
 .chat-starter:active:not(:disabled) { transform: none; }
 .chat-starter:focus-visible { outline: 2px solid var(--k-tone); outline-offset: 2px; }
@@ -60,33 +81,33 @@
 /* turns: the question is a tinted card on the right, the answer a card with its own header strip */
 .mt-chat .chat-turn, .mt-chat.compact .chat-turn { margin: 0 auto 14px; }
 .mt-chat .chat-question, .mt-chat.compact .chat-question { margin: 0 0 8px 14%; padding: 8px 12px 10px; background: color-mix(in srgb, var(--k-accent) 11%, var(--k-panel)); border-color: color-mix(in srgb, var(--k-accent) 28%, var(--k-line)); }
-.mt-chat .chat-question > span { display: inline-block; margin-bottom: 4px; padding: 1px 7px; border-radius: 6px; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: color-mix(in srgb, var(--k-accent) 75%, var(--k-text)); background: color-mix(in srgb, var(--k-accent) 16%, transparent); }
-.mt-chat .chat-question > p { margin: 3px 0 0; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
-.mt-chat.compact .chat-question > p { font-size: 12px; }
+.mt-chat .chat-question > span { display: inline-block; margin-bottom: 4px; padding: 1px 7px; border-radius: 6px; font-size: var(--mtc-caption); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: color-mix(in srgb, var(--k-accent) 75%, var(--k-text)); background: color-mix(in srgb, var(--k-accent) 16%, transparent); }
+.mt-chat .chat-question > p { margin: 3px 0 0; font-size: var(--mtc-small); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mt-chat.compact .chat-question > p { font-size: var(--mtc-small); }
 .mt-chat .chat-answer, .mt-chat.compact .chat-answer { display: flex; flex-direction: column; margin-top: 0; padding: 0 0 12px; overflow: hidden; }
-.mt-chat .chat-answer > span { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; padding: 6px 12px; font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--k-dim);
+.mt-chat .chat-answer > span { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; padding: 6px 12px; font-size: var(--mtc-caption); font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--k-dim);
   background: var(--k-head); border-bottom: 1px solid color-mix(in srgb, var(--k-tone) 24%, var(--k-line)); }
 .mt-chat .chat-answer > span::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--k-tone); }
 .mt-chat .chat-answer > :not(span) { margin-left: 12px; margin-right: 12px; }
 
 /* formatted reply */
-.chat-md { margin-top: 2px; font-size: 13px; line-height: 1.62; overflow-wrap: anywhere; }
-.mt-chat.compact .chat-md { font-size: 12px; line-height: 1.58; }
+.chat-md { margin-top: 2px; font-size: var(--mtc-small); line-height: 1.62; overflow-wrap: anywhere; }
+.mt-chat.compact .chat-md { font-size: var(--mtc-small); line-height: 1.58; }
 .chat-md > :first-child { margin-top: 0; } .chat-md > :last-child { margin-bottom: 0; }
 .chat-md p { margin: 0 0 9px; }
 .chat-md ul, .chat-md ol { margin: 0 0 9px; padding-left: 20px; }
 .chat-md li { margin: 3px 0; padding-left: 2px; } .chat-md li::marker { color: var(--k-tone); font-weight: 600; }
 .chat-md strong { font-weight: 600; }
-.chat-md h4 { margin: 12px 0 5px; font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--k-dim); }
+.chat-md h4 { margin: 12px 0 5px; font-size: var(--mtc-caption); font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--k-dim); }
 .chat-md code { padding: 1px 6px; border-radius: 6px; background: var(--k-chip); font: 0.92em/1.4 var(--code-font); color: var(--k-text); }
 .chat-md pre { margin: 0 0 9px; padding: 10px 12px; overflow-x: auto; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-bar); }
-.chat-md pre code { padding: 0; background: none; font-size: 11.5px; }
+.chat-md pre code { padding: 0; background: none; font-size: var(--mtc-caption); }
 
 /* tables the model writes */
 .chat-table { margin: 2px 12px 10px; overflow-x: auto; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-bar); }
 .chat-table:focus-visible { outline: 2px solid var(--k-tone); outline-offset: 2px; }
-.chat-table table { width: 100%; border-collapse: collapse; font-size: 11.5px; line-height: 1.45; }
-.chat-table th { padding: 6px 10px; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--k-dim); white-space: nowrap; text-align: left; background: var(--k-head); border-bottom: 1px solid var(--k-line); }
+.chat-table table { width: 100%; border-collapse: collapse; font-size: var(--mtc-caption); line-height: 1.45; }
+.chat-table th { padding: 6px 10px; font-size: var(--mtc-caption); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--k-dim); white-space: nowrap; text-align: left; background: var(--k-head); border-bottom: 1px solid var(--k-line); }
 .chat-table td { padding: 6px 10px; border-top: 1px solid var(--k-rule); vertical-align: top; }
 .chat-table tbody tr:first-child td { border-top: 0; }
 .chat-table td:not(:last-child) { white-space: nowrap; }   /* short values stay on one line; the long description column wraps and the table scrolls sideways */
@@ -94,14 +115,14 @@
 
 /* the tools the answer used, as chips */
 .mt-chat .chat-trace { gap: 5px; margin: 10px 12px 2px; }
-.mt-chat .chat-trace span { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 6px; background: var(--k-chip); color: var(--k-dim); font: 10.5px/1.5 var(--code-font); }
+.mt-chat .chat-trace span { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 6px; background: var(--k-chip); color: var(--k-dim); font: var(--mtc-caption)/1.5 var(--code-font); }
 .mt-chat .chat-trace span::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: #25b886; }
-.mt-chat .chat-trace .failed { color: var(--ca33a35); } .mt-chat .chat-trace .failed::before { background: var(--ca33a35); }
+.mt-chat .chat-trace .failed { color: var(--mtc-bad); } .mt-chat .chat-trace .failed::before { background: var(--mtc-bad); }
 
 /* waiting for the model */
-.chat-thinking { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 auto 14px; padding: 9px 14px; width: fit-content; max-width: 100%; font-size: 12px; }
+.chat-thinking { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 auto 14px; padding: 9px 14px; width: fit-content; max-width: 100%; font-size: var(--mtc-small); }
 .chat-thinking b { font-variant-numeric: tabular-nums; font-weight: 600; }
-.chat-thinking small { flex-basis: 100%; color: var(--k-dim); font-size: 10.5px; }
+.chat-thinking small { flex-basis: 100%; color: var(--k-dim); font-size: var(--mtc-caption); }
 .chat-thinking-dots { display: inline-flex; gap: 4px; } .chat-thinking-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--k-tone); animation: chat-bounce 1.2s ease-in-out infinite; }
 .chat-thinking-dots i:nth-child(2) { animation-delay: .15s; } .chat-thinking-dots i:nth-child(3) { animation-delay: .3s; }
 @keyframes chat-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-4px); opacity: 1; } }
@@ -113,19 +134,19 @@
 .mt-chat .chat-actions, .mt-chat.compact .chat-actions { display: flex; flex-wrap: wrap; gap: 6px; overflow: visible; padding: 1px 0 2px; scrollbar-width: none; }
 .mt-chat .chat-actions::-webkit-scrollbar { display: none; }
 .mt-chat .chat-actions .button, .mt-chat.compact .chat-actions .button { flex: 0 0 auto; min-height: 24px; padding: 0 10px; border: 1px solid var(--k-line); border-radius: 6px; background: var(--k-chip); color: var(--k-text);
-  font-size: 11px; font-weight: 500; white-space: nowrap; transition: border-color .15s, background .15s; }
+  font-size: var(--mtc-caption); font-weight: 500; white-space: nowrap; transition: border-color .15s, background .15s; }
 .mt-chat .chat-actions .button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--k-tone) 65%, transparent); background: color-mix(in srgb, var(--k-tone) 12%, transparent); }
 .mt-chat .chat-composer form { display: flex; align-items: flex-end; gap: 8px; }
 .mt-chat .chat-composer textarea, .mt-chat.compact .chat-composer textarea { flex: 1; min-width: 0; min-height: 24px; max-height: 128px; width: auto; padding: 6px 2px; border: 0; outline: 0; resize: none; background: transparent; color: var(--k-text);
-  font: inherit; font-size: 13px; line-height: 1.45; field-sizing: content; }
-.mt-chat.compact .chat-composer textarea { font-size: 12px; }
+  font: inherit; font-size: var(--mtc-small); line-height: 1.45; field-sizing: content; }
+.mt-chat.compact .chat-composer textarea { font-size: var(--mtc-small); }
 .mt-chat .chat-composer textarea::placeholder { color: var(--k-dim); }
 .mt-chat .chat-composer form .button.primary { flex: 0 0 auto; display: grid; place-items: center; width: 34px; height: 34px; min-height: 34px; padding: 0; border: 1px solid color-mix(in srgb, var(--k-accent) 70%, #000); border-radius: 8px;
   background: var(--k-accent); color: var(--cffffff); transition: filter .15s, transform .15s; }
 .mt-chat .chat-composer form .button.primary:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
 .mt-chat .chat-composer form .button.primary:active:not(:disabled) { transform: none; }
 .mt-chat .chat-composer form .button.primary:disabled { opacity: .4; }
-.mt-chat .chat-composer .chat-error, .mt-chat .chat-composer .chat-hint { margin: 0; font-size: 11px; }
+.mt-chat .chat-composer .chat-error, .mt-chat .chat-composer .chat-hint { margin: 0; font-size: var(--mtc-caption); }
 
 /* a plan or an undo notice takes a row of its own above the composer */
 .mt-chat .chat-plan-dock { margin: 0 10px 8px; }
@@ -138,3 +159,113 @@
 
 .chat-doc { margin-top: 8px; }
 .chat-doc-plan { border: 1px solid var(--chat-border, #8884); border-radius: 6px; padding: 8px; margin-top: 6px; }
+/* The answer to a / command (chat/SlashCard.jsx): rows of what, value and verdict */
+.mt-chat.mtc .mtc-slash.failed { border-color: color-mix(in srgb, #d9534f 45%, var(--k-line)); }
+.mt-chat.mtc .mtc-slash.failed .mtc-proposal-head svg { color: #d9534f; }
+.mtc-slash-rows { width: 100%; border-collapse: collapse; margin: 4px 0; font-size: var(--mtc-small); }
+.mtc-slash-rows th, .mtc-slash-rows td { text-align: left; padding: 2px 6px 2px 0; vertical-align: top; font-weight: 400; }
+.mtc-slash-rows th { color: var(--k-dim); }
+.mtc-slash-rows td:nth-child(2) { font-variant-numeric: tabular-nums; }
+.mtc-slash-rows.help code { font: var(--mtc-caption) var(--code-font); white-space: nowrap; }
+/* /find, /class: a row name that runs its / line; /class shows an example from the library as code */
+.mtc-slash-link { background: none; border: 0; padding: 0; color: var(--k-accent); cursor: pointer; text-align: left; }
+.mtc-slash-link:hover code, .mtc-slash-link:focus-visible code { text-decoration: underline; }
+.mtc-slash-example { margin: 4px 0; padding: 6px 8px; border-radius: 6px; background: var(--k-chip, rgba(127,127,127,.1)); overflow-x: auto; font: var(--mtc-caption) var(--code-font); white-space: pre; }
+.mtc-verdict { border-radius: 4px; padding: 0 5px; font-size: var(--mtc-caption); background: color-mix(in srgb, var(--k-dim) 14%, transparent); }
+.mtc-verdict.pass { color: #2e8b57; background: color-mix(in srgb, #2e8b57 14%, transparent); }
+.mtc-verdict.fail, .mtc-verdict.error, .mtc-verdict.removed { color: #c9413c; background: color-mix(in srgb, #c9413c 14%, transparent); }
+.mtc-verdict.added { color: #2e8b57; background: color-mix(in srgb, #2e8b57 14%, transparent); }
+
+/* /live (LiveBuildCard.jsx): the build's steps as they come into the draft */
+.chat-live-build { display: grid; gap: 6px; }
+.chat-live-head { display: flex; align-items: center; gap: 6px; margin: 0; }
+.chat-live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent, #2f7d5b); animation: chat-live-pulse 1.2s ease-in-out infinite; }
+@keyframes chat-live-pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { :root:not(.pref-chat-motion) .chat-live-dot { animation: none; } }
+
+/* the agent's own to-do list on a live build (loop_aids.todo_write) */
+.chat-live-todos { list-style: none; margin: 4px 0; padding: 0; font-size: var(--mtc-small); }
+.chat-live-todos li { padding: 1px 0; }
+.chat-live-todos li.is-done, .chat-live-todos li.is-dropped { color: var(--muted, #8a8f98); }
+.chat-live-todos li.is-dropped { text-decoration: line-through; }
+.chat-live-todos li.is-in_progress { font-weight: 600; }
+.chat-live-helper { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: var(--mtc-small); }
+.chat-live-tell { display: flex; gap: 4px; align-items: center; margin: 6px 0 2px; }
+.chat-live-tell input { flex: 1; min-width: 0; font: inherit; font-size: var(--mtc-small); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border, #3a3f47); background: transparent; color: inherit; }
+.chat-live-picks { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0; font-size: var(--mtc-small); }
+
+/* ---- live card option A (2026-12-11): a one-line header, a facts line, then steps; sizes from the Chat type scale ---- */
+.chat-live-build { gap: 4px; padding: 8px 10px; border: 1px solid var(--k-line, #3a3f47); border-radius: 10px; }
+.chat-live-head { min-width: 0; font-size: var(--mtc-body, 14px); line-height: 1.35; }
+.chat-live-head strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.chat-live-time { color: var(--k-dim, #8a8f98); font-size: var(--mtc-caption, 11px); font-variant-numeric: tabular-nums; }
+.chat-live-stop { width: 26px; height: 26px; }
+.chat-live-ok { color: var(--mtc-name, #56d364); flex: none; }
+.chat-live-warn { color: var(--mtc-head, #f0883e); flex: none; }
+.chat-live-facts { display: flex; flex-wrap: wrap; gap: 2px 0; margin: 0; color: var(--k-dim, #8a8f98); font-size: var(--mtc-caption, 11px); line-height: 1.35; }
+.chat-live-facts > span + span::before { content: '·'; margin: 0 6px; }
+.chat-live-count { color: var(--k-text); font-variant-numeric: tabular-nums; }
+.chat-live-model { color: var(--mtc-look); font-weight: 600; }
+.chat-live-model > svg { margin-right: 3px; vertical-align: -1px; }
+.chat-live-measured { align-items: center; margin-top: 2px; }
+.chat-live-measured > svg { flex: none; margin-right: 5px; color: var(--mtc-read); }
+.chat-live-measured b { color: var(--mtc-read); font-weight: 600; font-variant-numeric: tabular-nums; }
+:root.pref-chat-plain .chat-live-build :is(.chat-live-model, .chat-live-measured b, .chat-live-measured > svg) { color: inherit; }
+.chat-live-lock { display: inline-flex; align-items: center; gap: 3px; }
+.chat-live-now { display: flex; align-items: center; gap: 7px; margin: 2px 0 0; color: var(--k-dim, #8a8f98); font-size: var(--mtc-small, 12px); line-height: 1.35; }
+.chat-live-now.is-spinning { color: var(--mtc-head, #f0883e); font-style: normal; }
+.chat-live-todos, .chat-live-helper { font-size: var(--mtc-small, 12px); }
+.chat-live-report { font-size: var(--mtc-small, 12px); line-height: 1.5; }
+.chat-live-report .chat-md { font-size: inherit; }
+.chat-live-report .chat-md p { margin: 0 0 6px; }
+.chat-live-tell { margin: 4px 0 0; }
+.chat-live-tell input { font-size: var(--mtc-small, 12px); padding: 3px 8px; }
+.chat-live-build .chat-actions:empty { display: none; }
+/* a web page read for a build (chat/WebPageCard.jsx) */
+.mtc-web { display: grid; gap: 8px; }
+.mtc-web-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; }
+.mtc-web-open { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; font-size: var(--mtc-caption); }
+.mtc-web-sizes { margin: 0; padding: 6px 8px; border: 1px solid var(--k-line); border-radius: 8px; display: grid; gap: 3px; min-width: 0; }
+.mtc-web-sizes legend { padding: 0 4px; font-size: var(--mtc-caption); color: var(--k-dim); }
+.mtc-web-sizes label { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
+.mtc-web-pictures { display: flex; gap: 6px; overflow-x: auto; }
+.mtc-web-pictures img { height: 84px; border-radius: 6px; background: #fff; object-fit: contain; flex: none; }
+.mtc-web-results { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.mtc-web .button { justify-self: start; display: inline-flex; align-items: center; gap: 6px; }
+.mtc-link-button { margin-left: 6px; padding: 0; border: 0; background: none; color: var(--k-accent, #d97757); cursor: pointer; font-size: var(--mtc-caption); }
+.mt-chat.mtc .chat-live-asking { margin: 6px 0; }
+.mt-chat.mtc .chat-live-overlay { display: block; width: 100%; max-height: 360px; object-fit: contain; margin-bottom: 6px; border-radius: 6px; background: #fff; }
+.mt-chat.mtc .mtc-proposal-built > summary { cursor: pointer; font-size: var(--mtc-small); color: var(--k-dim); }
+.mt-chat.mtc .mtc-warn-text { color: var(--mtc-warn); }
+
+/* What the agent thought and did, in order (BuildTimeline.jsx). A sign and a colour for each sort of call, so reading, looking and building are
+   told apart at a glance; "Answer colours: Plain" (pref-chat-plain) leaves the signs and takes the colours away. */
+.mt-chat, .mtc-side { --mtc-look: light-dark(#8250df, #bc8cff); --mtc-read: light-dark(#0969da, #79c0ff); }
+.mtc-timeline { display: grid; gap: 5px; max-height: 280px; margin: 4px 0 0; padding: 0 4px 0 0; overflow: auto; list-style: none; font-size: var(--mtc-small); line-height: 1.45; }
+.mtc-timeline > li { display: flex; gap: 7px; align-items: flex-start; min-width: 0; }
+.mtc-timeline > li > svg { flex: none; margin-top: 2px; color: var(--mtc-sort, var(--k-dim)); }
+.mtc-timeline > li > span { display: -webkit-box; min-width: 0; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.mtc-timeline > li[data-state="failed"] > span { -webkit-line-clamp: 5; }
+.mtc-tl-call b { font-weight: 600; color: var(--mtc-sort, inherit); }
+.mtc-tl-call small, .mtc-tl-target { color: var(--k-dim); }
+.mtc-tl-call small { font-size: var(--mtc-caption); font-variant-numeric: tabular-nums; }
+.mtc-tl-call.is-build .mtc-tl-target { color: var(--k-text); }
+:root:not(.pref-chat-plain) .mtc-tl-call.is-read { --mtc-sort: var(--mtc-read); }
+:root:not(.pref-chat-plain) .mtc-tl-call.is-look { --mtc-sort: var(--mtc-look); }
+:root:not(.pref-chat-plain) .mtc-tl-call.is-build { --mtc-sort: var(--mtc-name); }
+:root:not(.pref-chat-plain) .mtc-tl-call.is-check { --mtc-sort: var(--mtc-warn); }
+:root:not(.pref-chat-plain) .mtc-tl-call.is-ask { --mtc-sort: var(--mtc-head); }
+.mtc-timeline > .mtc-tl-call[data-state="failed"] { --mtc-sort: var(--mtc-bad); }
+.mtc-tl-call .mtc-tl-why { color: var(--mtc-bad); }
+.mt-chat.mtc .mtc-tl-thought { display: -webkit-box; min-width: 0; padding: 0; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; border: 0; background: none; color: var(--k-dim);
+  font: inherit; font-style: italic; font-synthesis: style; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; }
+.mt-chat.mtc .mtc-tl-thought.is-open { display: block; }
+.mt-chat.mtc .mtc-tl-thought:hover { color: var(--k-text); }
+.mtc-tl-note { padding-left: 20px; color: var(--k-text); }
+.mtc-tl-note .chat-md, .mtc-tl-note .chat-md p { margin: 0; font-size: inherit; line-height: inherit; }
+/* the model menu's Thinking row (ModelMenu.jsx) */
+.mt-chat.mtc .mtc-think-row { display: flex; align-items: center; gap: 4px; padding: 8px 10px; font-size: var(--mtc-small); }
+.mtc-think-row > span { margin-right: auto; color: var(--k-dim); }
+.mt-chat.mtc .mtc-think-row button { padding: 3px 8px; border: 1px solid var(--k-line); border-radius: 6px; background: transparent; color: var(--k-text); font: inherit; cursor: pointer; }
+.mt-chat.mtc .mtc-think-row button:hover { background: var(--mtc-hover); }
+.mt-chat.mtc .mtc-think-row button[aria-pressed="true"] { border-color: var(--k-accent); color: var(--k-accent); }

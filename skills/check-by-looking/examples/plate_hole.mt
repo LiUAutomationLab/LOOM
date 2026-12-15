@@ -3,12 +3,12 @@
 // 24000 mm3 less pi x 3.3^2 x 10 = 342.1 mm3. Look: view_look side top, view_pick on the hole's rim says the plate, face of the bore.
 MT LookCheckPlate {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (check-by-looking): a plate with one hole, to check from the top that the hole is where it was meant and goes through."; }
-  methodSignature {
-    output Solid solid source algorithm.hole.solid;
+  about { summary "Skill example (check-by-looking): a plate with one hole, to check from the top that the hole is where it was meant and goes through."; }
+  outputs {
+    output Solid solid source steps.hole.solid;
   }
-  configuration { }
-  algorithm {
+  parameters { }
+  steps {
     module Geometry.Planes.StandardPlane ground;
     ground.orientation = "XY";
     module Geometry.Sketches.Sketch outline;

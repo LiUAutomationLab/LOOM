@@ -1,6 +1,6 @@
 MT Fuselage {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Represents the primary aircraft body and exposes structural attachment locations for major first-level assemblies.";
     aliases {
       "aircraft body";
@@ -12,7 +12,7 @@ MT Fuselage {
     }
   }
 
-  configuration {
+  parameters {
     parameter Length length domain [2 m, 100 m] default 25 m;
     parameter Length diameter domain [0.5 m, 15 m] default 3 m;
     derived Real finenessRatio domain [2, 30];

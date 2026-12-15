@@ -1,0 +1,11 @@
+knowledge Geometry.Joints.GearRatio {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "reads the number of teeth of two parts and gives the ratio between them";
+  input driver "the gear that drives: a part that carries its number of teeth";
+  input follower "the gear that follows";
+  input kind "external turns it the other way; internal or belt the same way";
+  aliases { "gear ratio from parts"; "ratio from teeth"; }
+  shows { section mate; why "couples the motion of two parts"; }
+  leaves "not a mate: a number for a motion link";
+  frames "none: the two parts only give their teeth, a motion link uses the ratio";
+}

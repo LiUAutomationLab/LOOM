@@ -23,6 +23,11 @@ def read(root: Path, path: str) -> dict:
     return library.read(root, path)
 
 
+def figure(root: Path, path: str, anchor: str) -> dict:
+    from mtstudio.documents import figures
+    return figures.show(root, path or '', anchor or '')
+
+
 def find(root: Path, query: str, project: str | None, kind: str | None) -> dict:
     return search.search(root, query, project=project or None, kind=kind or None)
 
@@ -34,6 +39,13 @@ def links_of(root: Path, path: str, anchor: str | None) -> dict:
     anchor = anchor or None
     return {'path': path, 'anchor': anchor, 'outgoing': [doc_tools._brief_link(row) for row in index.outgoing(path, anchor)],
             'backlinks': [doc_tools._brief_link(row) for row in index.backlinks(path, anchor)], 'issues': index.issues(path)}
+
+
+def cells_of(root: Path, path: str) -> dict:
+    """Where the names in the cells of a document's tables lead, for the page."""
+    from mtstudio.documents import cell_links
+    library.safe_path(root, path)
+    return {'path': path, 'cells': cell_links.of_document(links.index_for(root, library.project_of(path)), path)}
 
 
 def conflicts(root: Path, path: str | None, project: str | None) -> dict:
@@ -154,8 +166,39 @@ def import_file(root: Path, payload: dict) -> dict:
     return importer.import_file(root, payload.get('filename') or '', data, project=project, origin=payload.get('origin') or 'external')
 
 
+def trial(root: Path, payload: dict) -> dict:
+    """Try a file in the Agentic workspace: its MT file, counted against the original. Nothing is written, and the library is not read. With `claude` (a model
+    name) the words of the file go to Anthropic, and Claude finds the statements: only the button in the page sends it."""
+    from mtstudio.documents import statement_agent, trial as trial_module   # reads PDFs, so it is loaded only when someone tries a file
+    try:
+        data = base64.b64decode(payload.get('content_base64') or '', validate=True)
+    except (binascii.Error, ValueError) as error:
+        raise ValueError('The file content is not valid base64.') from error
+    source = payload.get('source')
+    if source is not None and (not isinstance(source, str) or len(source) > 1_900_000):
+        raise ValueError('A document source is text of at most 1.9 MB.')
+    model = payload.get('claude')
+    if model is not None and (not isinstance(model, str) or source is not None):
+        raise ValueError('Claude reads the file itself, not a corrected text.')
+    result = trial_module.run(payload.get('filename') or '', data, source, statement_agent.claude(root, model) if model else None, model or '')
+    return {**result, 'claude': statement_agent.ready(root)}
+
+
 def save(root: Path, payload: dict) -> dict:
+    from mtstudio.studio.studio_drawings import is_drawing, save_drawing
+    if isinstance(payload.get('source'), str) and is_drawing(payload['source']):      # a drawing has its own rules for a release (studio_drawing_release.py)
+        library.safe_path(root, payload.get('path'))
+        save_drawing(root, payload['path'], payload['source'], payload.get('content_hash'))
+        return library.read(root, payload['path'])
     return library.write_source(root, payload.get('path'), payload.get('source'), expected_hash=payload.get('content_hash'))
+
+
+def preview(root: Path, payload: dict) -> dict:
+    """The document as unsaved text reads, for the page beside the code. Nothing is written."""
+    source = payload.get('source')
+    if not isinstance(source, str) or len(source) > 1_900_000:
+        raise ValueError('A document source is text of at most 1.9 MB.')
+    return library.read(root, payload.get('path'), source)
 
 
 def review(root: Path, payload: dict) -> dict:
@@ -168,7 +211,10 @@ def review(root: Path, payload: dict) -> dict:
 
 def new_document(root: Path, payload: dict) -> dict:
     """A new document in `<project>/Documents/`: the specification template, or with `source` that text (File > New MT file > Document,
-    whose starter the person may have edited in the dialog)."""
+    whose starter the person may have edited in the dialog), or with `kind` the first text of that type (documents/starters.py)."""
+    if payload.get('kind') is not None:
+        from mtstudio.documents import starters
+        return starters.start(root, payload.get('project'), payload['kind'], payload.get('title'), payload.get('about') or None)
     if payload.get('source') is not None:
         return library.new_document_from_source(root, payload.get('project'), payload.get('name'), payload['source'])
     return library.new_specification(root, payload.get('project'), payload.get('name'), subject=payload.get('subject') or None)
@@ -198,5 +244,5 @@ def cite_file(root: Path, payload: dict) -> dict:
     return cite_file_module.cite(root, payload.get('path'), payload.get('page'), payload.get('quote'), kind=payload.get('kind') or 'paragraph', expected_hash=payload.get('content_hash'))
 
 
-POST = {'/api/docs/cite-file': cite_file, '/api/docs/import': import_file, '/api/docs/save': save, '/api/docs/review': review, '/api/docs/new': new_document,
+POST = {'/api/docs/cite-file': cite_file, '/api/docs/import': import_file, '/api/docs/trial': trial, '/api/docs/save': save, '/api/docs/preview': preview, '/api/docs/review': review, '/api/docs/new': new_document,
         '/api/docs/check': check, '/api/docs/to-brief': to_brief, '/api/docs/publish': publish, '/api/docs/attach': attach, '/api/docs/bind': bind_value, '/api/docs/applies-answer': answer_applies, '/api/docs/compile-pack': compile_pack, '/api/docs/countersign': countersign}

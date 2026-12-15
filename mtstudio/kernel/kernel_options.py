@@ -4,7 +4,7 @@ import os
 SERIAL = os.environ.get('MT_KERNEL_SERIAL', '') not in ('', '0')
 MESH_PARALLEL = not SERIAL        # BRepMesh_IncrementalMesh isInParallel
 BOOLEAN_PARALLEL = not SERIAL     # BOPAlgo_Options.SetRunParallel
-BOOLEAN_OBB = not SERIAL          # SetUseOBB: oriented boxes for the candidate pairs, quicker for tilted or long parts
+BOOLEAN_OBB = False               # SetUseOBB stays off (2026-12-14): on shapes that carry display triangles the oriented boxes left out pairs that touch, and a pin standing 3 mm in a block shared nothing with it. No slower on RoadBike, ToolBox or Bicycle
 HISTORY_NAMING = os.environ.get('MT_HISTORY_NAMING', '1') not in ('', '0')   # booleans and fillets name their faces from OCC history (history_naming)
 
 
@@ -45,9 +45,10 @@ PREVIEW = (0.015, 0.15)       # the quick preview of a solid or face (a bigger p
 EXPORT = (0.0005, 0.2)        # files written for other programs: fine on curves, a little looser on the angle
 
 
-def triangulate(shape, deflection, angular, *, min_size=None, surface_check=True):
+def triangulate(shape, deflection, angular, *, interior=None, min_size=None, surface_check=True):
     """Triangulate `shape` in place (BRepMesh_IncrementalMesh through IMeshTools_Parameters, which the six call sites used to spell out by hand with
     five positional numbers). `min_size` stops the mesher cutting triangles smaller than that many metres, for parts with many tiny faces.
+    `interior` is the angle allowed inside a face; without it Open CASCADE takes twice `angular`, the one for the edges.
     `surface_check=False` turns off Open CASCADE's check of each triangle's middle against the surface (ControlSurfaceDeflection): the edges are
     still cut to the deflection, but a face is not refined inside them. Used for small bodies (geometry_kernel.SMALL_BODY): a lofted weld bead
     of 8 mm (362 ruled B-spline faces, nearly flat) went from 75,820 triangles to 722 with no difference at any zoom that shows the frame."""
@@ -58,6 +59,8 @@ def triangulate(shape, deflection, angular, *, min_size=None, surface_check=True
     parameters = IMeshTools_Parameters()
     parameters.Deflection = deflection
     parameters.Angle = angular
+    if interior:
+        parameters.AngleInterior = interior
     parameters.Relative = False
     parameters.InParallel = MESH_PARALLEL
     if min_size:
@@ -80,7 +83,7 @@ class _Built:
 
 
 def tuned_boolean(kind, argument, tool, glue=None):
-    """BRepAlgoAPI_Cut / Fuse / Common of two shapes with the speed options (parallel, oriented boxes): the same result as kind(argument, tool),
+    """BRepAlgoAPI_Cut / Fuse / Common of two shapes with the speed options (parallel): the same result as kind(argument, tool),
     about 30% faster on heavy shapes (modelled threads in a plate: 0.71 s -> 0.50 s), no slower on small ones."""
     from mtstudio.kernel.occ_compat import list_of_shape
     operation = kind()

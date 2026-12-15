@@ -2,15 +2,15 @@ MT AngleInput {
   descriptor {
     version "0.8"; usage Template; role ParameterInput;
   }
-  methodSignature {
-    value Angle value source configuration.value;
-    output Angle value source algorithm.bound;
+  outputs {
+    value Angle value source parameters.value;
+    output Angle value source steps.bound;
   }
-  configuration { parameter Angle value default 0 deg; }
-  algorithm {
+  parameters { parameter Angle value default 0 deg; }
+  steps {
     let Angle bound = inputs.value;
   }
-  naturalLanguage {
+  about {
     summary "Expose a configurable angle value to a composition."; useWhen "Use it when you need to expose a configurable angle value to a composition.";
   }
 }

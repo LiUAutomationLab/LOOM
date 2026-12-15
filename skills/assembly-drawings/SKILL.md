@@ -1,9 +1,10 @@
 ---
 name: assembly-drawings
-description: Make an assembly drawing in MT: views that show how the parts fit, a parts list from the components, balloons by item number, and only the overall and assembly sizes. Use when a drawing of an assembly is asked for (general arrangement, parts list, balloons, exploded view), not a part drawing.
+description: Make an assembly drawing in MT: views that show how the parts fit, a parts list from the components, balloons by item number, and only the overall and assembly sizes. Use when a drawing of an assembly is asked for (general arrangement, parts list, balloons, exploded view), not a part drawing, and not for reading a drawing to build a part (drawing-to-part).
 when: [assembly drawing, general assembly drawing, general arrangement drawing, balloon, item number, exploded view, exploded drawing, assembly sequence, interface dimensions, section through the joints]
 tools: [mt.describe_class, mt.find_class, draft.insert, draft.state, draft.measure, draft.verify, drawing.features, drawing.try_edit, skill.read]
 checks: [model.builds, geometry.mass.volume, geometry.interference, drawing.redraw, drawing.layout]
+kinds: [drawing]
 uses: [assembly-structure]
 ---
 # Assembly drawings
@@ -43,10 +44,6 @@ assembly model (skill assembly-structure).
 
 What each thing an assembly drawing needs (views, exploded view, parts list, balloons, interfaces table, sequence, overall dimensions) is written as in an MT drawing file, and what is not there yet, is in the reference file syntax (`skill_read assembly-drawings` with `reference=syntax`).
 
-## Worked assembly: the CokeBottle
-
-The CokeBottle assembly drawing, its source and what it renders, is in the reference file cokebottle (`skill_read assembly-drawings` with `reference=cokebottle`).
-
 ## Worked example: a shaft support
 
 `examples/shaft_support.mt`: a plate (SS-01, steel) with a bore, a shaft (SS-02) down the bore 25 mm under the plate, and one collar
@@ -58,7 +55,7 @@ the same model lists the collars as two lines (1 and 4), numbered lowerCollar, p
 
 ## Faults
 
-- **Part sizes on the assembly**: `dimensions auto` on an assembly dimensions every part's features (the CokeBottle's flutes, every
+- **Part sizes on the assembly**: `dimensions auto` on an assembly dimensions every part's features (a glass bottle's flutes, every
   bore); the redraw test then counts Ø12, Ø24 ... as missing. Use `dimensions overall`.
 - **Two pictorials**: `iso` and `exploded` on one sheet is a problem ("a sheet has one pictorial view").
 - **`bom on` for an assembly**: lines per body, alphabetical numbering, the same part twice. Use `bom components`.
@@ -70,7 +67,9 @@ the same model lists the collars as two lines (1 and 4), numbered lowerCollar, p
 
 What the drawing engine cannot do for assemblies yet is listed in the reference file gaps (`skill_read assembly-drawings` with `reference=gaps`).
 
-## Checks before finishing
+## Check before you finish
+
+Run each with `draft_measure` (design agent) or `measure` (Chat); a person can rerun any with `/check <id>`.
 
 - The assembly model builds, its volume is the sum of the parts (`geometry.mass`), and `geometry.interference` shows no overlap.
 - The drawing renders with no problems and no overlap warning; the BOM has one line per component with QTY, material and part number.

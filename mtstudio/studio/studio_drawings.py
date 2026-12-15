@@ -6,6 +6,8 @@ enter the class catalog.
 """
 import functools
 import hashlib
+import json
+import re
 from pathlib import Path
 
 from mtstudio.language.mt_drawing import DrawingError, is_drawing, new_drawing_source, parse_drawing, resolve_subject
@@ -13,7 +15,7 @@ from mtstudio.language.mt_drawing import DrawingError, is_drawing, new_drawing_s
 FIELD_MAP = {'id': 'drawing.id', 'title': 'drawing.title', 'subtitle': 'drawing.subtitle', 'revision': 'drawing.revision',
              'status': 'drawing.status', 'drawnBy': 'drawing.drawnBy', 'approvedBy': 'drawing.approvedBy', 'date': 'drawing.date',
              'owner': 'drawing.owner', 'documentType': 'drawing.documentType', 'reference': 'drawing.reference',
-             'language': 'drawing.language'}
+             'language': 'drawing.language', 'cageCode': 'drawing.cageCode'}
 
 
 def _inside(root, relative):
@@ -51,7 +53,7 @@ def drawing_header(path):
 
 def list_drawings(root):
     root = Path(root).resolve()
-    rows = []
+    rows, files = [], None      # the library's files, read once for all the drawings
     for path in sorted(root.rglob('*.mt')):
         header = drawing_header(path)
         if header is None:
@@ -61,20 +63,37 @@ def list_drawings(root):
             subject_path = resolve_subject(root, header['subject'], relative) if header['subject'] else None
         except DrawingError:
             subject_path = None
-        rows.append({'source_path': relative, **header, 'subject_path': subject_path, **_freshness(root, path, subject_path)})
+        if files is None and subject_path:
+            from mtstudio.studio.workspace_cache import library_files
+            files = library_files(root)
+        rows.append({'source_path': relative, **header, 'subject_path': subject_path, **_freshness(root, path, subject_path, files)})
     return rows
 
 
-def _freshness(root, drawing, subject_path):
-    """Is the drawing out of date: has its model's file been saved since the drawing was? Only the model file itself is
-    watched (not the modules it uses), and saving the drawing again, which a person does after looking, clears it."""
+def _freshness(root, drawing, subject_path, files=None):
+    """Is the drawing out of date: has its model, or a part of your own that the model is built from, been saved since the drawing was (audit DM-160)? The parts are
+    followed through each file (workspace_cache.dependencies); the Standard Library is left out, since an update of the app would mark every drawing. Saving the
+    drawing again, which a person does after looking, clears it."""
+    from mtstudio.studio import studio_drawing_release as releases
+    kept = releases.record(root, drawing.relative_to(root).as_posix())
+    if kept is not None:      # a released drawing is not saved again, so it is judged by what the model was, not by when
+        changed = releases.changed_files(root, kept)
+        return {'out_of_date': bool(changed), 'model_changed_at': None, 'released': True, 'changed_parts': [Path(path).stem for path in changed][:6]}
+    from mtstudio.studio.workspace_cache import _terms, dependencies, library_files
     try:
-        subject = (root / subject_path) if subject_path else None
-        drawn, changed = drawing.stat().st_mtime, subject.stat().st_mtime if subject is not None and subject.exists() else None
+        drawn = drawing.stat().st_mtime
+        if not subject_path or not (root / subject_path).exists():
+            return {'out_of_date': False, 'model_changed_at': None, 'changed_parts': []}
+        files = library_files(root) if files is None else files
+        times = {row[0]: row for row in files}
+        own = times.get(subject_path)
+        open_ended = own is None or _terms(str(root / subject_path), own[1], own[2])[2]      # a Method<...> parameter counts every file as used: watch the model alone
+        used = [subject_path] if open_ended else [path for path in dependencies(root, subject_path, files) if path == subject_path or path.startswith('User Library/')]
+        saved = {path: times[path][2] / 1e9 if path in times else (root / path).stat().st_mtime for path in used}
     except OSError:
-        return {'out_of_date': False, 'model_changed_at': None}
-    stale = changed is not None and changed > drawn + 1.0
-    return {'out_of_date': stale, 'model_changed_at': changed}
+        return {'out_of_date': False, 'model_changed_at': None, 'changed_parts': []}
+    later = sorted((path for path, when in saved.items() if when > drawn + 1.0), key=lambda path: -saved[path])
+    return {'out_of_date': bool(later), 'model_changed_at': max(saved.values()), 'changed_parts': [Path(path).stem for path in later][:6]}
 
 
 def _hand(parsed):
@@ -83,7 +102,7 @@ def _hand(parsed):
     hand = parsed['hand']
     return {'breaks': parsed.get('breaks', 'auto') == 'auto', 'auxiliary': parsed.get('auxiliary', 'auto') == 'auto',
             'flat': parsed.get('flat', 'auto') == 'auto', 'bom': parsed.get('bom', True) if parsed.get('bom') == 'components' else bool(parsed.get('bom', True)),
-            'welds': bool(parsed.get('welds', True)), 'geometry': parsed.get('geometry', 'auto'), 'sequence': bool(parsed.get('sequence', False)),
+            'welds': bool(parsed.get('welds', True)), 'geometry': parsed.get('geometry', 'auto'), 'sequence': bool(parsed.get('sequence', False)), 'inspection': bool(parsed.get('inspection', False)), 'placed': parsed.get('placed', ()),
             'interfaces': bool(parsed.get('interfaces', True)),
             'sections': [{'letter': s['letter'], 'parent': s['parent'], 'axis': s['axis'], 'value': s['value'] * mm} for s in hand['sections']],
             'details': [{'letter': d['letter'], 'parent': d['parent'], 'centre': tuple(c * mm for c in d['centre']),
@@ -92,7 +111,7 @@ def _hand(parsed):
             'broken': [{'axis': b['axis'], 'lo': b['lo'] * mm, 'hi': b['hi'] * mm} for b in hand['broken']]}
 
 
-def _sheet_inputs(parsed):
+def _sheet_inputs(parsed, lines=()):
     sheet = parsed['sheet']
     from mtstudio.language.mt_drawing import STATUS_LABELS
     fields = {FIELD_MAP[key]: value for key, value in parsed['descriptor'].items() if key in FIELD_MAP}
@@ -109,14 +128,18 @@ def _sheet_inputs(parsed):
         notes.insert(0, f'Surface finish: {part["finish"]}.')
     if isinstance(part.get('edges'), str) and part['edges']:
         notes.append(part['edges'])
+    notes += [row['text'] for row in lines]      # the lines of its document block, after the general notes
+    if sheet.get('standard') == 'ASME' and not any('Y14.5' in note for note in notes):      # names the rules the sizes and frames are read by (DM-148)
+        notes.insert(0, 'Dimensioning and tolerancing per ASME Y14.5-2018.')
+    from mtstudio.kernel.drawing_standards import title_block
     orientation = sheet.get('orientation')
     options = {'size': sheet.get('size', 'auto'), 'orientation': None if orientation in (None, 'auto') else orientation,
                'projection': sheet.get('projection', 'first'), 'scale': sheet.get('scale', 'auto'),
                'hidden': sheet.get('hidden', True), 'iso': sheet.get('iso', True), 'fields': fields, 'notes': notes,
-               'spacing': sheet.get('spacing'),
+               'spacing': sheet.get('spacing'), 'template': title_block(sheet.get('standard', 'ISO'), sheet.get('template')),
                'dimensions': parsed.get('dimensions', 'auto'), 'sections': parsed.get('sections', 'auto') == 'auto',
                'details': parsed.get('details', 'auto') == 'auto',
-               'hand': _hand(parsed), 'ordinate': bool(parsed.get('ordinates')),
+               'hand': {**(_hand(parsed) or {}), 'standard': sheet.get('standard', 'ISO')}, 'ordinate': bool(parsed.get('ordinates')),
                'references': [{'id': r['id'], 'a': r['a'], 'b': r['b']} for r in parsed.get('references', ())]}
     if parsed['views']:
         options['views'] = [{key: view[key] for key in ('id', 'direction', 'scale', 'at', 'hidden', 'label') if key in view}
@@ -128,12 +151,20 @@ def _sheet_inputs(parsed):
     return options
 
 
+def _asme_remarks(parsed, meshes):
+    """What on an ASME sheet is not as Y14.5-2018 has it."""
+    gone = sorted({row['characteristic'] for mesh in meshes for row in mesh.get('face_marks') or [] if row.get('characteristic') in ('concentricity', 'symmetry')})
+    return [f'ASME Y14.5-2018 has no {name} tolerance. Use position, runout or a profile instead' for name in gone]
+
+
 _RENDERED = {}
 
 
-def render_drawing(root, source_path=None, source=None, fmt='json'):
+def render_drawing(root, source_path=None, source=None, fmt='json', use_kept=True):
     """Render a drawing from its file or from unsaved `source`. fmt 'json' returns {svg, sheet, problems, warnings,
-    subject_path, content_hash}; 'svg' and 'pdf' return (bytes, filename, content type)."""
+    subject_path, content_hash}; 'svg' and 'pdf' return (bytes, filename, content type). A released drawing is answered from the
+    sheet kept at its release (studio_drawing_release.py), unless `use_kept` is off."""
+    from mtstudio.studio import studio_drawing_release as releases
     root = Path(root).resolve()
     if source is None:
         if not source_path:
@@ -142,7 +173,12 @@ def render_drawing(root, source_path=None, source=None, fmt='json'):
         source = path.read_text(encoding='utf-8-sig')
     elif source_path:
         _inside(root, source_path)
+    kept = releases.kept_sheet(root, source_path, source, fmt) if use_kept else None
+    if kept is not None:
+        return kept
     parsed = parse_drawing(source)
+    parsed['warnings'] = [said for said in parsed['warnings'] if "block 'document' is not part of a drawing" not in said]      # its lines are printed below
+    lines = releases.stated_lines(source)
     reply = {'name': parsed['name'], 'problems': list(parsed['problems']), 'warnings': list(parsed['warnings']), 'svg': None,
              'sheet': None, 'subject_path': None, 'content_hash': _hash(source), 'descriptor': parsed['descriptor']}
     if not parsed['problems']:
@@ -156,12 +192,20 @@ def render_drawing(root, source_path=None, source=None, fmt='json'):
             return reply
         raise ValueError('; '.join(reply['problems']))
     subject_file = root / reply['subject_path']
-    key = (reply['content_hash'], reply['subject_path'], subject_file.stat().st_mtime_ns)
+    revisions = releases.history(root, source_path, source, parsed['descriptor'])
+    key = (reply['content_hash'], reply['subject_path'], subject_file.stat().st_mtime_ns, json.dumps(revisions))
     sheet = _RENDERED.get(key)
     if sheet is None:
         from mtstudio.kernel.drawing_sheet import compose_sheet
-        from mtstudio.kernel.geometry_export import _compound, _shapes, evaluated_meshes
-        meshes, evaluation_warnings = evaluated_meshes(root, reply['subject_path'])
+        from mtstudio.kernel.geometry_export import _compound, _shapes
+        from mtstudio.studio.drawing_stage import subject_meshes
+        try:
+            meshes, evaluation_warnings = subject_meshes(root, reply['subject_path'], parsed)
+        except ValueError as exc:      # the step the drawing is drawn after is gone (TR-043)
+            reply['problems'].append(str(exc))
+            if fmt == 'json':
+                return reply
+            raise
         if not meshes:
             reply['problems'].append('The subject model produced no solids to draw' + (f': {evaluation_warnings[0]}' if evaluation_warnings else ''))
             if fmt == 'json':
@@ -174,8 +218,35 @@ def render_drawing(root, source_path=None, source=None, fmt='json'):
                 return reply
             raise ValueError(reply['problems'][0])
         try:
-            sheet = compose_sheet(_compound(shapes), parsed['descriptor'].get('title') or Path(reply['subject_path']).stem,
-                                  meshes, **_sheet_inputs(parsed))
+            inputs, said, table = _sheet_inputs(parsed, lines), [], releases.revision_table(revisions)
+            if inputs['dimensions'] not in ('overall', 'none', False) or any(row['kind'] in ('hole', 'diameter') for row in inputs['hand'].get('placed') or ()):
+                from mtstudio.studio.size_tolerances import for_drawing
+                inputs['toleranced'], said = for_drawing(root, reply['subject_path'], subject_file.read_text(encoding='utf-8-sig'))
+            its = {'standard': inputs['hand']['standard'], 'projection': inputs['projection'], 'template': inputs['template']}      # the paper, the title block and the way its sizes read
+            if parsed.get('harness'):
+                from mtstudio.kernel.harness_sheet import compose_harness_sheet
+                sheet = compose_harness_sheet(meshes, parsed['descriptor'].get('title') or Path(reply['subject_path']).stem, size=inputs['size'],
+                                              orientation=inputs['orientation'], scale=inputs['scale'], fields=inputs['fields'], notes=inputs['notes'], **its)
+            elif parsed.get('piping') is not None:
+                from mtstudio.kernel.geometry_pipe_iso import compose_piping_sheet
+                sheet = compose_piping_sheet(meshes, parsed['descriptor'].get('title') or Path(reply['subject_path']).stem, parsed['piping'] or None, size=inputs['size'],
+                                             orientation=inputs['orientation'], scale=inputs['scale'], fields=inputs['fields'], notes=inputs['notes'], **its)
+                if sheet['other_lines'] and not parsed['piping']:
+                    sheet['warnings'] = [*sheet['warnings'], f"The model has more lines: {', '.join(sheet['other_lines'])}. Write piping \"{sheet['other_lines'][0]}\"; in another drawing"]
+            else:
+                compound, title = _compound(shapes), parsed['descriptor'].get('title') or Path(reply['subject_path']).stem
+                try:
+                    sheet = compose_sheet(compound, title, meshes, **inputs, tables=[table] if table else ())
+                except ValueError:
+                    if not table:
+                        raise
+                    sheet = compose_sheet(compound, title, meshes, **inputs)
+                    said.append('The revision table did not fit this sheet and was left out: choose a larger sheet to see it')
+            if table and (parsed.get('harness') or parsed.get('piping') is not None):
+                said.append('This kind of sheet has no revision table')
+            if parsed['sheet'].get('standard') == 'ASME':
+                said += _asme_remarks(parsed, meshes)
+            sheet['warnings'] = [*sheet['warnings'], *said]
         except ValueError as exc:
             reply['problems'].append(str(exc))
             if fmt == 'json':
@@ -192,6 +263,9 @@ def render_drawing(root, source_path=None, source=None, fmt='json'):
         return render_pdf(sheet), f'{stem}.pdf', 'application/pdf'
     if fmt == 'svg':
         return render_svg(sheet), f'{stem}.svg', 'image/svg+xml'
+    if fmt == 'inspection':
+        from mtstudio.kernel.drawing_inspection import named_table
+        return named_table((sheet.get('redraw') or {}).get('inspection'), stem)
     if fmt == 'dxf':
         from mtstudio.kernel.drawing_render import render_dxf
         return render_dxf(sheet), f'{stem}.dxf', 'application/dxf'
@@ -202,6 +276,12 @@ def render_drawing(root, source_path=None, source=None, fmt='json'):
     reply['sheet']['iso_scale'] = str(sheet['iso_scale']) if sheet['iso_scale'] else None
     reply['redraw'] = sheet.get('redraw')
     reply['layout'] = sheet.get('layout')
+    notes = _sheet_inputs(parsed, lines)['notes']      # what the program says itself (the rules of ASME, the surface finish), then the general notes, then the document block's lines
+    above, printed = notes.index(parsed['notes'][0]) if parsed['notes'] else 0, len(notes) - len(lines)
+    reply['lines'] = {**{f'note-{n}': f'note:{above + n}' for n in range(1, len(parsed['notes']) + 1)},
+                      **{row['anchor']: f'note:{printed + n}' for n, row in enumerate(lines, 1)}}      # which printed note is which line of the document
+    reply['revisions'] = revisions
+    reply['changes'] = releases.since_last_revision(root, source_path, source, parsed['descriptor'], reply)
     return reply
 
 
@@ -213,8 +293,45 @@ def drawing_folder(subject_path):
     return Path('User Library', 'Drawings')
 
 
-def new_drawing(root, subject_path, name=None):
-    """Create a drawing of `subject_path` with the standard views; returns {source_path, source, content_hash}."""
+def new_piping_drawings(root, subject_path):
+    """A piping isometric of every pipe line of `subject_path` that has none yet; returns the first one as new_drawing does, with `made`: all of them."""
+    from mtstudio.kernel.geometry_export import evaluated_meshes
+    from mtstudio.kernel.geometry_pipe_iso import lines_of
+    from mtstudio.language.mt_drawing import piping_drawing_source
+    from mtstudio.language.mt_names import free_name
+    from mtstudio.language.mt_written import check_written
+    root = Path(root).resolve()
+    subject = resolve_subject(root, subject_path)
+    lines, folder = list(lines_of(evaluated_meshes(root, subject)[0])), root / drawing_folder(subject)
+    have = set()
+    for row in list_drawings(root):
+        if row['subject_path'] == subject:
+            line = parse_drawing((root / row['source_path']).read_text(encoding='utf-8-sig')).get('piping')
+            if line is not None:
+                have.add(line or lines[0])
+    missing = [line for line in lines if line not in have]
+    if not missing:
+        raise ValueError('Every pipe line of this model has its isometric already')
+    from mtstudio.studio.studio_document import document_properties
+    settings = document_properties((root / subject).read_text(encoding='utf-8-sig'))
+    folder.mkdir(parents=True, exist_ok=True)
+    made = []
+    for line in missing:
+        stem = f"{Path(subject).stem}Iso{re.sub(r'[^A-Za-z0-9]+', '', line)}"
+        path = folder / f"{free_name(folder, stem, '.mt')}.mt"
+        source = piping_drawing_source(subject, line, path.stem, projection=settings.get('projection'), standard=settings.get('drawing_standard'))
+        path.write_text(source, encoding='utf-8', newline='\n')
+        try:
+            check_written([path], root)
+        except ValueError:
+            path.unlink()
+            raise
+        made.append({'source_path': path.relative_to(root).as_posix(), 'source': source, 'content_hash': _hash(source)})
+    return {**made[0], 'made': [row['source_path'] for row in made]}
+
+
+def new_drawing(root, subject_path, name=None, after=None):
+    """Create a drawing of `subject_path` with the standard views; returns {source_path, source, content_hash}. `after`: a step; the model is drawn as it stood after it."""
     root = Path(root).resolve()
     subject = resolve_subject(root, subject_path)
     folder = root / drawing_folder(subject)
@@ -225,11 +342,19 @@ def new_drawing(root, subject_path, name=None):
     if name:
         check_path_case(root, (folder / f'{name}.mt').relative_to(root))
     folder.mkdir(parents=True, exist_ok=True)
-    stem = name or f'{Path(subject).stem}Drawing'
+    from mtstudio.studio.drawing_stage import stage_source, staged_drawing
+    if after:
+        stage_source(root, subject, after)      # refused before a file is made
+    stem = name or f'{Path(subject).stem}Drawing' + (f'_{after}' if after else '')
     path = folder / f'{free_name(folder, stem, ".mt")}.mt'
     subject_text = (root / subject).read_text(encoding='utf-8-sig') if (root / subject).is_file() else ''
     assembly = 'role Assembly' in ' '.join(subject_text.split())      # an assembly gets a general assembly drawing
-    source = new_drawing_source(subject, name=path.stem, assembly=assembly)
+    from mtstudio.studio.studio_document import document_properties
+    settings = document_properties(subject_text) if subject_text else {}      # the file's own choices: the general tolerance (DM-099) and the projection
+    source = new_drawing_source(subject, name=path.stem, assembly=assembly, general=settings.get('general_tolerance'), projection=settings.get('projection'),
+                                standard=settings.get('drawing_standard'))
+    if after:
+        source = staged_drawing(source, Path(subject).stem, after)
     path.write_text(source, encoding='utf-8', newline='\n')
     from mtstudio.language.mt_written import check_written
     try:
@@ -249,7 +374,9 @@ def save_drawing(root, source_path, source, expected_hash=None):
     before = path.read_text(encoding='utf-8-sig') if path.exists() else None
     if expected_hash and before is not None and _hash(before) != expected_hash:
         raise ValueError('The drawing changed on disk since it was opened; reload it before saving')
+    from mtstudio.studio import studio_drawing_release as releases
     parsed = parse_drawing(source)
+    releases.refuse_change(root, source_path, source, parsed['descriptor'].get('status'))
     was_released = before is not None and parse_drawing(before)['descriptor'].get('status') == 'released'
     if parsed['descriptor'].get('status') == 'released' and not was_released:
         # release is the promise that the part can be made from this drawing alone: the redraw test must pass
@@ -258,9 +385,12 @@ def save_drawing(root, source_path, source, expected_hash=None):
         if reply['problems'] or not redraw or not redraw['passed']:
             reason = reply['problems'][0] if reply['problems'] else (redraw['summary'] if redraw else 'the sheet has no dimensions to test')
             raise ValueError(f'Not released: {reason} A released drawing must let someone make the part from it alone.')
+        releases.keep(root, source_path, source, reply, {ending: render_drawing(root, source_path, source=source, fmt=ending)[0] for ending in releases.KEPT})
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(source, encoding='utf-8', newline='\n')
     reply = {'source_path': source_path, 'content_hash': _hash(source), 'problems': parsed['problems'], 'warnings': parsed['warnings']}
+    if parsed['descriptor'].get('status') == 'released' and not was_released:
+        reply['superseded'] = releases.supersede(root, source_path, parsed['descriptor'])
     try:
         from mtstudio.studio.studio_versions import checkpoint_after_save
         version = checkpoint_after_save(root, source_path)
@@ -366,7 +496,7 @@ def subject_faces(root, source_path=None, source=None):
     """The named faces of the drawing's model, for writing `dimension D1 between Part.bottom and Part.top;`:
     [{'name', 'kind', 'point' (mm), 'area' (mm2), 'axis'?, 'radius'?}] (MT_DRAWINGS.md 5.3)."""
     from mtstudio.kernel import face_names as fn
-    from mtstudio.kernel.geometry_export import evaluated_meshes
+    from mtstudio.studio.drawing_stage import subject_meshes
     from mtstudio.kernel.geometry_kernel import build_shape
     root = Path(root).resolve()
     if source is None:
@@ -376,7 +506,7 @@ def subject_faces(root, source_path=None, source=None):
     if not parsed['subject']:
         raise ValueError('The drawing names no model')
     subject_path = resolve_subject(root, parsed['subject'], source_path)
-    meshes, _ = evaluated_meshes(root, subject_path)
+    meshes, _ = subject_meshes(root, subject_path, parsed)
     rows = []
     for mesh in meshes:
         if not mesh.get('build'):
@@ -392,13 +522,32 @@ def subject_faces(root, source_path=None, source=None):
 
 def _sheet_of(root, source_path, source):
     """Draw the drawing and return (reply, composed sheet): the sheet comes from the render cache."""
-    reply = render_drawing(root, source_path, source=source)
+    reply = render_drawing(root, source_path, source=source, use_kept=False)      # the sheet of the model as it is now, also for a released drawing
     if reply['problems'] or reply['svg'] is None:
         raise ValueError('; '.join(reply['problems']) or 'The drawing has no sheet to look at')
-    for (digest, subject, _), sheet in reversed(list(_RENDERED.items())):
+    for (digest, subject, *_), sheet in reversed(list(_RENDERED.items())):
         if digest == reply['content_hash'] and subject == reply['subject_path']:
             return reply, sheet
     raise ValueError('The sheet is no longer cached; draw it again')
+
+
+def compose_subject(root, source, source_path, model):
+    """The sheet a drawing would have if its model were the text `model` (model_sizes.behind tries a size with it). Nothing is kept."""
+    from mtstudio.kernel.drawing_sheet import compose_sheet
+    from mtstudio.kernel.geometry_export import _compound, _shapes, evaluated_meshes
+    parsed = parse_drawing(source)
+    if parsed.get('harness') or parsed.get('piping') is not None:
+        raise ValueError('The sizes of this sheet are changed in the model')
+    subject = resolve_subject(root, parsed['subject'], source_path)
+    meshes = evaluated_meshes(root, subject, model)[0]
+    shapes, _ = _shapes(meshes)
+    if not shapes:
+        raise ValueError('The model does not build with that size')
+    inputs = _sheet_inputs(parsed)
+    if inputs['dimensions'] not in ('overall', 'none', False):      # the marked and toleranced sizes have dimensions of their own
+        from mtstudio.studio.size_tolerances import for_drawing
+        inputs['toleranced'], _ = for_drawing(root, subject, model)
+    return compose_sheet(_compound(shapes), parsed['descriptor'].get('title') or Path(subject).stem, meshes, **inputs)
 
 
 def critique_drawing(root, source_path=None, source=None, model=None, url=None):

@@ -1,32 +1,31 @@
 MT YuMi {
   descriptor { version "0.1"; usage Instance; }
-  naturalLanguage { summary "ABB YuMi (IRB 14000) dual-arm collaborative robot, 7 joints per arm and a two-finger gripper on each arm. Every joint origin, orientation and limit is taken from the published YuMi URDF, so the zero pose and the reach are the real robot's. Housings, links, torso and gripper are simple solids with approximate sizes, and the right arm is assumed to have the same joint chain as the left. The arms are chained J1, J2, J7, J3, J4, J5, J6 as in ABB's numbering, so Q1 to Q7 of an arm are J1, J2, J7, J3, J4, J5, J6. Forward is +X, the robot stands on its base plate at the origin. Set the joint angles to pose it, and the grip openings (0 to 25 mm each finger)." ; }
-  methodSignature {
-    values configuration;
-    output Solid body source algorithm.body.solid;
-    output Solid basePlate source algorithm.basePlate.solid;
-    output Solid leftLink1 source algorithm.leftLink_1.solid;
-    output Solid leftLink2 source algorithm.leftLink_2.solid;
-    output Solid leftLink3 source algorithm.leftLink_3.solid;
-    output Solid leftLink4 source algorithm.leftLink_4.solid;
-    output Solid leftLink5 source algorithm.leftLink_5.solid;
-    output Solid leftLink6 source algorithm.leftLink_6.solid;
-    output Solid leftLink7 source algorithm.leftLink_7.solid;
-    output Solid leftGripperBase source algorithm.leftGripperBase.solid;
-    output Solid leftFingerA source algorithm.leftFingerA.solid;
-    output Solid leftFingerB source algorithm.leftFingerB.solid;
-    output Solid rightLink1 source algorithm.rightLink_1.solid;
-    output Solid rightLink2 source algorithm.rightLink_2.solid;
-    output Solid rightLink3 source algorithm.rightLink_3.solid;
-    output Solid rightLink4 source algorithm.rightLink_4.solid;
-    output Solid rightLink5 source algorithm.rightLink_5.solid;
-    output Solid rightLink6 source algorithm.rightLink_6.solid;
-    output Solid rightLink7 source algorithm.rightLink_7.solid;
-    output Solid rightGripperBase source algorithm.rightGripperBase.solid;
-    output Solid rightFingerA source algorithm.rightFingerA.solid;
-    output Solid rightFingerB source algorithm.rightFingerB.solid;
+  about { summary "ABB YuMi (IRB 14000) dual-arm collaborative robot, 7 joints per arm and a two-finger gripper on each arm. Every joint origin, orientation and limit is taken from the published YuMi URDF, so the zero pose and the reach are the real robot's. Housings, links, torso and gripper are simple solids with approximate sizes, and the right arm is assumed to have the same joint chain as the left. The arms are chained J1, J2, J7, J3, J4, J5, J6 as in ABB's numbering, so Q1 to Q7 of an arm are J1, J2, J7, J3, J4, J5, J6. Forward is +X, the robot stands on its base plate at the origin. Set the joint angles to pose it, and the grip openings (0 to 25 mm each finger)." ; }
+  outputs {
+    output Solid body source steps.body.solid;
+    output Solid basePlate source steps.basePlate.solid;
+    output Solid leftLink1 source steps.leftLink_1.solid;
+    output Solid leftLink2 source steps.leftLink_2.solid;
+    output Solid leftLink3 source steps.leftLink_3.solid;
+    output Solid leftLink4 source steps.leftLink_4.solid;
+    output Solid leftLink5 source steps.leftLink_5.solid;
+    output Solid leftLink6 source steps.leftLink_6.solid;
+    output Solid leftLink7 source steps.leftLink_7.solid;
+    output Solid leftGripperBase source steps.leftGripperBase.solid;
+    output Solid leftFingerA source steps.leftFingerA.solid;
+    output Solid leftFingerB source steps.leftFingerB.solid;
+    output Solid rightLink1 source steps.rightLink_1.solid;
+    output Solid rightLink2 source steps.rightLink_2.solid;
+    output Solid rightLink3 source steps.rightLink_3.solid;
+    output Solid rightLink4 source steps.rightLink_4.solid;
+    output Solid rightLink5 source steps.rightLink_5.solid;
+    output Solid rightLink6 source steps.rightLink_6.solid;
+    output Solid rightLink7 source steps.rightLink_7.solid;
+    output Solid rightGripperBase source steps.rightGripperBase.solid;
+    output Solid rightFingerA source steps.rightFingerA.solid;
+    output Solid rightFingerB source steps.rightFingerB.solid;
   }
-  configuration {
+  parameters {
     // Joint angles in degrees, zero is the YuMi's home pose in the URDF. Limits are the robot's.
     parameter Angle leftQ1 domain [-168.5 deg,168.5 deg] default 40 deg;   // J1
     parameter Angle leftQ2 domain [-143.5 deg,43.5 deg] default 0 deg;   // J2
@@ -47,7 +46,7 @@ MT YuMi {
     parameter String bodyColour default "Polycarbonate #eef0f2";
     parameter String gripperColour default "Polycarbonate #4b4f55";
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ basePlateC;
     basePlateC.x = -0.22000 m; basePlateC.y = -0.26000 m; basePlateC.z = 0.00000 m;
     module Geometry.Solids.Box basePlateRaw;

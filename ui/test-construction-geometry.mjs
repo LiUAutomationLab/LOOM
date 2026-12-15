@@ -55,6 +55,33 @@ test('the wireframe gains construction curves and points; a hidden kind of decla
 });
 
 test('the file settings are read safely', () => {
-  assert.deepEqual(displayOf({ display: { hide_construction: ['planes', 'bodies'], hidden: ['a'] } }), { hide_construction: ['planes'], hidden: ['a'], shown: [], explicit: false });
-  assert.deepEqual(displayOf(null), { hide_construction: ['sketches', 'profiles', 'curves', 'lines', 'planes', 'points'], hidden: [], shown: [], explicit: false }, 'nothing known: all hidden');
+  assert.deepEqual(displayOf({ display: { hide_construction: ['planes', 'bodies'], hidden: ['a'] } }), { hide_construction: ['planes'], hidden: ['a'], shown: [], explicit: false, hidden_bodies: [] });
+  assert.deepEqual(displayOf({ display: { hidden_bodies: ['body2'] } }).hidden_bodies, ['body2'], 'bodies hidden in 3D are kept in the file (64aae154)');
+  assert.deepEqual(displayOf(null), { hide_construction: ['sketches', 'profiles', 'curves', 'lines', 'planes', 'points'], hidden: [], shown: [], explicit: false, hidden_bodies: [] }, 'nothing known: all hidden');
+});
+
+test('an unused plane left behind is put away once the model has a body, unless it was just made or its eye is on', () => {
+  const plane = { origin: [0, 0, 0], normal: [0, 0, 1] }, solid = { volume: 1e-6, area: 1e-3 };
+  const trace = [{ instance_path: 'make_output.P1', outputs: { plane } }, { instance_path: 'make_output.block', outputs: { solid } }, { instance_path: 'make_output.P2', outputs: { plane } }];
+  const modules = [{ name: 'P1', class: 'Geometry.Planes.OffsetPlane', bindings: {} }, { name: 'block', class: 'Geometry.Solids.Box', bindings: {}, outputs: [{ name: 'solid', type: 'Solid' }] }, { name: 'P2', class: 'Geometry.Planes.OffsetPlane', bindings: {} }];
+  const none = { hide_construction: ['planes'], hidden: [], shown: [], explicit: false }, drawn = (fresh, display = none) =>
+    constructionItems(trace, modules, new Set(), new Set(['P1', 'P2']), { fresh }).filter(row => isShown(row, display)).map(row => row.module);
+  assert.deepEqual(drawn(false), [], 'a saved file: no stray plane');
+  assert.deepEqual(drawn(true), ['P2'], 'the plane just made is there to sketch on');
+  assert.deepEqual(drawn(false, { ...none, shown: ['P1'] }), ['P1'], 'its eye shows it');
+});
+
+test('an unused plane is drawn once, has no output row of its own, and its step\'s eye hides it', async () => {
+  const { datumModules, previewOutputGroups } = await import('./src/previewOutputs.js');
+  const provenance = name => ({ producer_method_instance_id: 'make_output', instance_path: `make_output.${name}`, output_port: 'plane', element_type: 'Plane', datum: true });
+  const wire = { points: [], curves: ['plane_a', 'plane_b'].map(name => ({ id: `out.${name}`, label: name, points: [[0, 0, 0], [1, 0, 0]], provenance: provenance(name) })) };
+  assert.deepEqual(previewOutputGroups(wire), [], 'no row called plane for the two of them');
+  const plane = { origin: [0, 0, 0], normal: [0, 0, 1] };
+  const trace = ['plane_a', 'plane_b'].map(name => ({ instance_path: `make_output.${name}`, outputs: { plane } }));
+  const rows = constructionItems(trace, ['plane_a', 'plane_b'].map(name => ({ name, class: 'Geometry.Planes.PlaneFromFace', bindings: {} })), new Set(['plane_b']), datumModules(wire));
+  assert.deepEqual(rows.map(row => [row.module, row.datum]), [['plane_a', true], ['plane_b', true]], 'also a plane given out by name: its eye is on its row');
+  const nothingChosen = { hide_construction: ['sketches', 'profiles', 'curves', 'lines', 'planes', 'points'], hidden: [], shown: [], explicit: false };
+  assert.equal(withConstruction(wire, rows, nothingChosen), wire, 'drawn as before, and only once');
+  assert.deepEqual(withConstruction(wire, rows, { ...nothingChosen, hidden: ['plane_a'] }).curves.map(row => row.id), ['out.plane_b']);
+  assert.deepEqual(withConstruction(wire, rows, { ...nothingChosen, explicit: true }).curves, [], 'the Planes switch of the toolbar takes both');
 });

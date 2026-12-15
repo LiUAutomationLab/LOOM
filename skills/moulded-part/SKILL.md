@@ -1,9 +1,10 @@
 ---
 name: moulded-part
-description: Model a cast, injection-moulded or 3D-printed part (housing, enclosure, cover, bracket): the outer shape, draft for the mould, a shell to one wall thickness, bosses and ribs, fillets on every edge. Use when the part is injection-moulded, cast or 3D printed: housings, enclosures, covers, anything with walls, draft, bosses or ribs.
-when: [moulded, molded, injection moulded, injection molded, cast, casting, die cast, 3d printed, printed part, enclosure, housing, draft, draft angle, screw boss, wall thickness]
+description: Model a cast, injection-moulded or 3D-printed part (housing, enclosure, cover, bracket): the outer shape, draft for the mould, a shell to one wall thickness, bosses and ribs, fillets on every edge. Use when the part is injection-moulded, cast or 3D printed: housings, enclosures, covers, anything with walls, draft, bosses or ribs. Not for a box folded from sheet (sheet-metal-part) or a block machined from solid (machined-part).
+when: [moulded, molded, injection moulded, injection molded, cast, casting, die cast, 3d printed, printed part, enclosure, housing, draft, draft angle, screw boss, wall thickness, shell, shelled, open top box, injection moulding, injection molding, plastic case]
 tools: [mt.describe_class, mt.find_class, sketch.solve, draft.insert, draft.verify, draft.measure, skill.read]
 checks: [model.builds, geometry.mass.volume, model.tree_style, sketch.validity]
+kinds: [part]
 uses: [part-modelling, sketch-language]
 ---
 # A moulded, cast or printed part: shape, draft, shell, bosses and ribs
@@ -34,11 +35,15 @@ every wall that slides out of the mould, bosses and ribs instead of thick solid,
 walls, shelled open at the top to 2 mm, four drafted screw bosses on the floor at sketched centres. Volume 16978.4 mm3 (measured; a
 hand estimate from the features gives about 17060).
 
-## Checks before finishing
+## Check before you finish
+
+Run each with `draft_measure` (design agent) or `measure` (Chat); a person can rerun any with `/check <id>`.
 
 - `model.builds`: one body, no warnings. A shell that fails usually means a fillet or draft larger than the wall: shell first, or
   reduce the radius.
 - `geometry.mass`: the volume is the outer shape minus the cavity (outer minus walls and floor), plus the bosses and ribs; draft
   changes it by a percent or two.
 - `model.tree_style`: 0 issues (a shell, not a box minus a box).
+- 3D printed: `print.check` (`up`, `wall` in metres): support area, contact with the bed, walls under the minimum; it names a better
+  side to put up. Moulded or cast: `geometry.wall` is the thinnest wall.
 - Look at it cut open (skill check-by-looking, `section_axis`): one wall thickness all round, bosses joined to the floor.

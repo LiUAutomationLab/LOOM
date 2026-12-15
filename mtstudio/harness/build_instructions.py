@@ -278,7 +278,7 @@ def to_document(data: dict, name: str, source: str = '') -> str:
     summary = f'How to build {title}, step by step. A draft read from {source or "a drawing"}: check every step against the drawing before building from it.'
     ident = _q(name.upper().replace('_', '-'))
     text = (f'MT {name} {{\n  descriptor {{ role Document; id {ident}; title {_q("Build instructions: " + title)}; revision A; status draft; '
-            f'profile proc; genre "{GENRE}"; origin internal; }}\n  naturalLanguage {{ summary {_q(summary)}; }}\n  document {{\n    '
+            f'profile proc; genre "{GENRE}"; origin internal; }}\n  about {{ summary {_q(summary)}; }}\n  document {{\n    '
             + '\n    '.join(blocks) + '\n  }\n}\n')
     read(text)   # it must read back as build instructions
     return text

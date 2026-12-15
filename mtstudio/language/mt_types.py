@@ -60,7 +60,9 @@ def callable_type(definition):
     signature = definition['method_signature']
     inputs = [*signature['value_inputs'], *signature['geometry_inputs']]
     outputs = signature['outputs']
-    by_name={p['name']:p['type'] for p in inputs}
+    # a setting of the class itself (the material of AssignMaterialItem) keeps its default over the list; only item and context are handed in
+    defaults={p['name'] for p in definition.get('parameters', []) if p.get('default') is not None}
+    by_name={p['name']:p['type'] for p in inputs if p['name'] in ('item','context') or p['name'] not in defaults}
     if set(by_name) not in ({'item'},{'item','context'}) or len(outputs) != 1 or outputs[0]['name'] != 'result':
         raise ValueError('A typed method requires input item, optional context, and exactly output result; use an MT adapter')
     types=[by_name['item']]+([by_name['context']] if 'context' in by_name else [])+[outputs[0]['type']]

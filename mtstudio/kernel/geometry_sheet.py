@@ -475,9 +475,14 @@ def flanges(raw, *, angle=None, radius=None, what='Edge flange', max_angle=math.
         raise ValueError(f'lengths gives {len(own_lengths)} lengths for {len(points)} edges: one per point in at, in the same order')
     if own_lengths and up_to:
         raise ValueError('Give lengths or upTo, not both')
+    from mtstudio.kernel.geometry_flange_reach import face_reach
+    from mtstudio.kernel.geometry_sheet_curved import curved_flange, split_picks
+    to_face = face_reach(raw)      # or up to a face of another part (audit TR-049)
+    if to_face:
+        if own_lengths or up_to or outline or split_picks(shape_of(solid), points, facings, t)[1]:
+            raise ValueError('A flange that runs up to a face has straight edges and no lengths, upTo or outline of its own')
     if (own_lengths or up_to) and outline:
         raise ValueError('A flange with an outline takes its length from the outline: leave lengths and upTo empty')
-    from mtstudio.kernel.geometry_sheet_curved import curved_flange, split_picks
     straight, curved = split_picks(shape_of(solid), points, facings, t)
     if curved and (own_lengths or up_to):
         raise ValueError('lengths and upTo work on straight edges: a flange along a curved edge has one length')
@@ -528,6 +533,12 @@ def flanges(raw, *, angle=None, radius=None, what='Edge flange', max_angle=math.
             if reach <= TOLERANCE:
                 raise ValueError(f'The upTo point is not beyond the bend of edge {number}: pick a vertex the flange runs up to')
             edge_lengths.append(reach)
+    if to_face:
+        edge_lengths = []
+        for number, (start, end, d, o, n) in enumerate(frames, 1):
+            _, f, *feet = _bend_points({'start': start, 'd': d, 'o': o, 'n': n, 'radius': radius, 'thickness': t, 'angle': angle})
+            ends = [_mul(insets['start'], d), _add(_sub(end, start), _mul(-insets['end'], d))]
+            edge_lengths.append(to_face(f, [_add(foot, along) for foot in feet for along in ends], number))
     for index, ((start, end, d, o, n), corners) in enumerate(zip(frames, closed)):
         length = edge_lengths[index]
         if outline:      # the outline's foot sets where along the edge the flange starts and ends
@@ -811,8 +822,13 @@ def _unfold_swept(solid, sheet):
 
 def unfold(raw, kept=()):
     """The flat pattern (see _unfold), with any corner trims (geometry_sheet_extras.corner_trim) cut out of it."""
-    result = _unfold(raw, kept)
+    from mtstudio.kernel.geometry_kernel import shape_of
+    from mtstudio.kernel.geometry_sheet_joined import check_flat, check_one_sheet
     sheet = sheet_of(raw['sheet'])
+    check_one_sheet(sheet)
+    result = _unfold(raw, kept)
+    if not (kept or sheet.get('curved') or sheet.get('swept') or sheet.get('flat')):
+        check_flat(sheet, shape_of(result))
     if sheet.get('flat_trims') and not sheet.get('flat') and not kept:
         from mtstudio.kernel.geometry_sheet_extras import apply_flat_trims
         result = {**apply_flat_trims(result, sheet), 'sheet': result['sheet']}
@@ -872,7 +888,7 @@ def _unfold(raw, kept=()):
         from mtstudio.kernel.geometry_sheet_gusset import restored
         folded = restored(folded, sheet)
     spec = swept[0]['before'] if swept else folded
-    if sheet['bends'] or sheet.get('forms'):   # keep only the base slab of the folded part (forms pressed out of it are trimmed off); each flange comes back flat
+    if sheet['bends'] or sheet.get('forms') or sheet.get('beads'):   # keep only the base slab of the folded part (forms pressed out of it are trimmed off); each flange comes back flat
         spec = {'op': 'trim', 'solid': spec, 'origin': _add(origin, _mul(t, normal)), 'normal': normal, 'keep': 'below'}
         spec = {'op': 'trim', 'solid': spec, 'origin': origin, 'normal': normal, 'keep': 'above'}
         if sheet.get('base_clip'):   # a shelled solid converted to sheet metal: its base is the inside face of the floor, through the thickness (ops/sheet_convert.py)
@@ -886,12 +902,23 @@ def _unfold(raw, kept=()):
     for form in sheet.get('forms') or []:   # a form (dimple, bead, louver) is not part of the blank: the sheet is put back where it was pressed out
         for fill in form['fill']:
             spec = {'op': 'boolean', 'kind': 'union', 'a': spec, 'b': fill}
+    tabs = {}      # what stands out of a flange in its plane (a tab, a piece joined on): laid out with it, with the cuts made in it since
+    for tab in sheet.get('tabs') or []:
+        tabs.setdefault(tab['panel'], []).append({'op': 'boolean', 'kind': 'intersection', 'a': folded, 'b': tab['piece']})
+
+    def with_its_tabs(spec, item):
+        for piece in tabs.get(item['index'], []):
+            if item['matrix'] != IDENTITY:
+                piece = {'op': 'transform', 'kind': 'frame', 'matrix': item['matrix'], 'base': piece}
+            spec = {'op': 'boolean', 'kind': 'union', 'a': spec, 'b': piece}
+        return spec
+
     for item in flat_layout(sheet, kept):
         if item.get('kept'):
             part = _kept_piece(item['bend'], folded)
             if item['matrix'] != IDENTITY:
                 part = {'op': 'transform', 'kind': 'frame', 'matrix': item['matrix'], 'base': part}
-            spec = {'op': 'boolean', 'kind': 'union', 'a': spec, 'b': part}
+            spec = with_its_tabs({'op': 'boolean', 'kind': 'union', 'a': spec, 'b': part}, item)
             continue
         zone = _box(*item['zone'])
         for origin, normal in item['zone_cuts']:
@@ -911,6 +938,7 @@ def _unfold(raw, kept=()):
             box = {'op': 'trim', 'solid': box, 'origin': origin, 'normal': normal, 'keep': 'above'}
         panel = {'op': 'boolean', 'kind': 'intersection', 'a': folded, 'b': box}
         spec = {'op': 'boolean', 'kind': 'union', 'a': spec, 'b': {'op': 'transform', 'kind': 'frame', 'matrix': item['matrix'], 'base': panel}}
+        spec = with_its_tabs(spec, item)
     from mtstudio.kernel.geometry_sheet_swept import strip_spec
     for flange in swept:      # each swept flange as the strip it lies in when flat (geometry_sheet_swept)
         spec = {'op': 'boolean', 'kind': 'union', 'a': spec, 'b': strip_spec(flange['flat'])}
@@ -1286,7 +1314,7 @@ def _flat_drawing(mesh, keep_samples=False):
     from OCP.GeomAbs import GeomAbs_Circle, GeomAbs_Line
     from mtstudio.kernel.sketch import plane_basis
     sheet = mesh['sheet']
-    u, v, _ = plane_basis(sheet['normal'])
+    u, v, _ = plane_basis(sheet['normal'], sheet.get('along'))      # along: the fibres of a flat ply (geometry_ply_drape)
     origin = sheet['origin']
 
     def flat(p):
@@ -1406,6 +1434,8 @@ def moved(sheet, trsf, fields=None):
         q = gp_Vec(*v).Transformed(trsf)
         return [q.X(), q.Y(), q.Z()]
     out = {**sheet, 'origin': point(sheet['origin']), 'normal': vector(sheet['normal'])}
+    if sheet.get('along'):
+        out['along'] = vector(sheet['along'])
     out['bends'] = [{**b, 'start': point(b['start']), 'd': vector(b['d']), 'o': vector(b['o']), 'n': vector(b['n'])} for b in sheet['bends']]
     out['cuts'] = [{**c, 'tool': {'op': 'transform', 'base': c['tool'], **fields}} if 'tool' in c and fields is not None
                    else c if 'tool' in c else {**c, 'start': point(c['start']), 'end': point(c['end'])} for c in sheet.get('cuts') or []]
@@ -1416,6 +1446,8 @@ def moved(sheet, trsf, fields=None):
         if sheet.get('base_clip'):
             out['base_clip'] = {**sheet['base_clip'], 'shape': {'op': 'transform', 'base': sheet['base_clip']['shape'], **fields},
                                 'point': point(sheet['base_clip']['point']), 'normal': vector(sheet['base_clip']['normal'])}
+        if sheet.get('tabs'):
+            out['tabs'] = [{**tab, 'piece': {'op': 'transform', 'base': tab['piece'], **fields}} for tab in sheet['tabs']]
         if sheet.get('flat_cuts'):
             out['flat_cuts'] = [{'op': 'transform', 'base': cut, **fields} for cut in sheet['flat_cuts']]
     return out

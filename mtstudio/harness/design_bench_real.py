@@ -31,11 +31,11 @@ from mtstudio.harness import design_agent, loadcases, runs, tools  # noqa: F401 
 REPO = Path(__file__).resolve().parents[2]
 FRAME = '''MT Frame {
   descriptor { usage Template; }
-  methodSignature {
-    output List<Solid> body source algorithm.frame.members;
+  outputs {
+    output List<Solid> body source steps.frame.members;
   }
-  configuration { }
-  algorithm {
+  parameters { }
+  steps {
     module Geometry.Points.PointXYZ p0;
     p0.x = 0 mm;
     p0.y = 0 mm;
@@ -63,15 +63,15 @@ FRAME = '''MT Frame {
 LIFT = {'supports': [{'at': [0, 0, 0], 'fixity': 'fixed'}], 'loads': [{'at': [0.4, 0.3, 0], 'force': [0, 0, -4000]}], 'gravity': True}
 PLATE = '''MT Plate {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A plate with a clearance hole."; }
-  methodSignature {
-    value Length holeD source configuration.holeD;
-    output Solid solid source algorithm.base.solid;
+  about { summary "A plate with a clearance hole."; }
+  outputs {
+    value Length holeD source parameters.holeD;
+    output Solid solid source steps.base.solid;
   }
-  configuration {
+  parameters {
     parameter Length holeD domain [3 mm, 30 mm] default 8 mm;
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ origin;
     module Geometry.Solids.Box base;
     base.corner = origin.point;

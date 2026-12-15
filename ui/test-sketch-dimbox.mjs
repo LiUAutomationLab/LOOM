@@ -76,7 +76,7 @@ test('SK-024: the header says what is measured, and a name field names the value
   assert.equal(dimBoxTitle(m, { index: 0, kind: 'distance' }), `Length · ${l}`, 'the edit box too');
   assert.equal(dimBoxTitle(m, { pattern: true }), null);
   assert.deepEqual(splitName('w = 20 mm'), { name: 'w', body: '20 mm' });
-  assert.equal(withName('20 mm', 'D1'), 'D1 = 20 mm'); assert.equal(withName('w = 20 mm', ''), '20 mm'); assert.equal(withName('20', '2x'), null);
+  assert.equal(withName('20 mm', 'D1'), 'D1 := 20 mm', 'the name of the size in the sketch'); assert.equal(withName('w = 20 mm', 'D1'), 'D1 = 20 mm', 'a typed model parameter stays one'); assert.equal(withName('w = 20 mm', ''), '20 mm'); assert.equal(withName('20', '2x'), null);
   const named = { ...m, dims: ['D1 = 50 mm'] };
   assert.equal(freshDimName(named, [{ name: 'D2' }]), 'D3');
   const params = sketchParameters([], named);
@@ -91,8 +91,9 @@ test('SK-024: the header says what is measured, and a name field names the value
 test('SK-025: a dimension clicked while a box is open puts its name at the caret', () => {
   const { m, dim } = slanted();
   const done = dimensionReference(m, dim, [], false);
-  assert.equal(done.reference, 'inputs.D1'); assert.equal(done.model.dims[0], 'D1 = 50 mm'); assert.equal(done.named, 'D1');
-  assert.equal(dimensionReference(done.model, dim, [], false).reference, 'inputs.D1', 'named once');
+  assert.equal(done.reference, 'D1'); assert.equal(done.model.dims[0], 'D1 := 50 mm'); assert.equal(done.named, 'D1');
+  assert.equal(dimensionReference(done.model, dim, [], false).reference, 'D1', 'named once');
+  assert.equal(evalDimension('D1 / 2', sketchParameters([], done.model)), 0.025, 'and it reads in another size');
   assert.ok(dimensionReference(m, dim, [], true).problem, 'a length is not put in an angle box');
   assert.ok(dimensionReference(toDriven(m, dim), m.items.length - 1).problem, 'a driven one has no value');
   assert.deepEqual(insertAtCaret('2 * ', 4, 4, 'inputs.D1'), { text: '2 * inputs.D1', caret: 13 });
@@ -121,17 +122,18 @@ test('SK-027: the edit box switches kind; dragging the value across switches H, 
   const turned = rekind(m, dim, 'dy');
   assert.equal(turned.items[dim].kind, 'dy');
   assert.equal(settleBox(m, { index: 0, text: '50 mm' }), null, 'a plain edit goes the editor\'s own way (it rekinds there)');
-  assert.match(source('./src/sketch/sketchSubmitPrompt.js'), /rekind\(live\.current\.model, at, prompt\.kind\)/);      // moved out of the editor (audit SK-046)
+  assert.match(source('./src/sketch/sketchSubmitPrompt.js'), /rekind\(held, at, prompt\.kind\)/);      // moved out of the editor (audit SK-046)
   assert.match(editor, /const editPair = prompt && \(prompt\.index !== undefined \|\| prompt\.drivenEdit !== undefined\) \? editedPair/);
   // dragged to beside the points (x past both, y between): vertical, measured again; to above them (x between): horizontal
   const side = dragPlaced(m, dim, [0.05, 0], mm);
   assert.equal(side.items[dim].kind, 'dy'); assert.equal(side.dims[0], '30 mm');
+  assert.equal(dragPlaced(m, dim, [0.05, 0], mm, false).items[dim].kind, 'distance', 'without Shift the kind stays (DM-087)');
   const above = dragPlaced(m, dim, [0, 0.04], mm);
   assert.equal(above.items[dim].kind, 'dx'); assert.equal(above.dims[0], '40 mm');
   const held = dragPlaced({ ...m, dims: ['inputs.len'] }, dim, [0.05, 0], mm);
   assert.equal(held.items[dim].kind, 'distance', 'a value held by a parameter keeps its kind');
   assert.deepEqual(held.items[dim].at, [0.05, 0]);
-  assert.match(source('./src/sketch/sketchPointer.js'), /setModel\(old => dragPlaced\(old, row\.index, at, shownLength\)\)/);      // moved out of the editor (audit SK-046)
+  assert.match(source('./src/sketch/sketchPointer.js'), /turn = event\.shiftKey; setModel\(old => dragPlaced\(old, row\.index, at, shownLength, turn\)\)/);      // moved out of the editor (audit SK-046)
 });
 
 test('SK-028: plain text with a halo, sized in Preferences, driven grey in brackets', () => {

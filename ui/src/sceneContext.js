@@ -10,7 +10,10 @@
 //   { type: 'entity', action }            pick the clicked face or edge, then grow the pick as the pick bar does: 'loop' (Select Loop), 'tangent' (Tangent Chain / Faces)
 // The menu of a face, edge or corner keeps to about ten rows, the commonest first; the rest are under More (Audit PF-018, 2026-12-08: the flat-face menu had ~30 rows
 // and ran off the window).
+import { flatPartItems } from './partWork.js';
 import { pickToken } from './moduleCommands.js';
+import { tintAskItem, tintItem } from './displayStates.js';
+import { uncutItem } from './uncutParts.js';
 
 // The modules of the open file that made a body, newest first: the call chain's entries one level below the file itself
 // (`make_output.topWood` -> topWood). Entries deeper down (`make_output.top.plate`) are inside one of those modules.
@@ -26,11 +29,18 @@ export function bodyModules(callChain = [], openPath = '') {
   return names.reverse();
 }
 
-// `module.port` of the solid a new feature on this body should read: the newest module's output.
+// `module.port` of the solid a new feature on this body should read: the newest module's output. A member of a frame is one of a list, so it is
+// named by its number (`frame.members[0]`): the whole list does not fit a tool that takes one body (audit TR-009, 2026-12-13).
+const FRAME = /\/(Custom)?StructuralMember\.mt$/;
 export function solidOf(callChain = [], openPath = '') {
   for (const entry of [...(callChain || [])].reverse()) {
     const parts = String(entry?.instance_path || '').split('.');
-    if (parts.length === 2 && parts[1] && (!openPath || callChain[callChain.length - 1]?.source_path === openPath)) return `${parts[1]}.${entry.output_port || 'solid'}`;
+    if (parts.length === 2 && parts[1] && (!openPath || callChain[callChain.length - 1]?.source_path === openPath)) {
+      const number = FRAME.test(entry.source_path || '') && callChain.map(inner => String(inner?.instance_path || '').slice(entry.instance_path.length).match(/^\.each_\w+\[(\d+)\]\.\w+$/)).find(Boolean)?.[1];
+      // a joint gives its part as `solid` and again in the list `solids`: the one body is meant
+      const one = entry.output_port === 'solids' && callChain.some(item => item?.instance_path === entry.instance_path && item.output_port === 'solid');
+      return `${parts[1]}.${one ? 'solid' : entry.output_port || 'solid'}${number ? `[${number}]` : ''}`;
+    }
   }
   return '';
 }
@@ -90,6 +100,8 @@ export function sceneMenu(target = { kind: 'empty' }, state = {}) {
     rule();
     add({ id: 'measure', label: 'Measure', icon: 'Ruler', run: { type: 'action', action: 'inspect:measure', target: actionTarget(target, true) } });
     add({ id: 'appearance', label: 'Appearance', icon: 'Palette', key: 'A', run: { type: 'action', action: 'manage:appearance', target: actionTarget(target, target.kind === 'face') } });
+    if (target.id) { later(tintAskItem([target.id])); later(uncutItem([target.id])); }
+    if (state.part) add({ id: 'part', label: `Part ${state.part.name}`, icon: 'Link2', children: flatPartItems(state.part.name, state.part) });      // in an assembly: replace, copy with mates, sub-assembly
     rule();
     add({ id: 'hide', label: 'Hide', icon: 'EyeOff', key: 'V', run: { type: 'local', name: 'hide' } });
     if (newest) add({ id: 'delete', label: 'Delete', icon: 'Trash2', key: 'Del', danger: true, run: { type: 'module', action: 'delete', name: newest } });
@@ -210,20 +222,55 @@ function tidy(items) {
 // `bodyId` is a shown body the component makes (null: nothing of it is shown, so there is nothing to isolate).
 // Round 3 (2026-12-09): a plain part module (`module Bottle.Cup cup;`) has the same row commands. It has no `grounded` input, so the file keeps
 // it in its `fixed` list (`fixedParts`, from the document); the server's component.fix writes either. Isolate keeps every body the part makes.
-export function componentRowItems(module = {}, { bodyId = null, fixedParts = [] } = {}) {
+export function componentRowItems(module = {}, { bodyId = null, fixedParts = [], marks = null, names = [] } = {}) {
   const fixed = String(module.bindings?.grounded ?? '').trim() === 'true' || (fixedParts || []).includes(module.name);
   return [
     { id: fixed ? 'float' : 'fix', label: fixed ? 'Float (free to move)' : 'Fix in place', icon: fixed ? 'Move3d' : 'Anchor',
       run: { type: 'command', command: 'component.fix', params: { name: module.name, fixed: !fixed } } },
     { id: 'isolate', label: 'Isolate', icon: 'ScanEye', disabled: !bodyId, run: { type: 'local', name: 'isolate' } },
     { id: 'place', label: 'Place (where it is)…', icon: 'Move', run: { type: 'local', name: 'place' } },   // one component node: its transform (AS-014 round 3)
+    ...(marks ? markItems(module.name, marks, names.includes(module.name) ? names : [module.name]) : []),
+    ...(marks ? loadItems(module.name, marks, names.includes(module.name) ? names : [module.name]) : []),
     { rule: true },
   ];
+}
+// Reference only (AS-016), Not in parts list (AS-155) and One line in parts list (TR-146): ticks on the part, or on every part selected with it. `marks` is the file's document.
+function markItems(name, marks, names) {
+  const reference = (marks.reference_only || []).includes(name), unlisted = (marks.not_in_parts_list || []).includes(name);
+  const tick = (id, label, on, title, command, key) => ({ id, label, icon: on ? 'Check' : undefined, checked: on, title, run: { type: 'command', command, params: { names, [key]: !on } } });
+  return [tick('reference', 'Reference only', reference, 'Shown, but not counted in mass, clash checks or the parts list', 'component.reference', 'reference'),
+    tick('unlisted', 'Not in parts list', unlisted, 'Leave it out of the parts list. Its mass still counts.', 'component.unlisted', 'unlisted'),
+    ...(reference || unlisted ? [] : [tick('one-line', 'One line in parts list', (marks.one_line_in_parts_list || []).includes(name), 'List it as one item, not as its parts. For a unit that is not taken apart.', 'component.one_line', 'oneLine')])];
+}
+// Large assemblies (AS-150, AS-151): a light stand-in for the part, or the part left out of what the window builds. Checks and exports use it whole.
+export const STAND_INS = [['box', 'Box'], ['outline', 'Outline'], ['outer', 'Outer faces'], ['full', 'Full']];
+function loadItems(name, marks, names) {
+  const now = marks.simplified?.[name] || 'full', closed = (marks.notOpen || []).includes(name);
+  return [{ id: 'simplify', label: 'Show as', icon: 'Box', children: STAND_INS.map(([kind, label]) => ({ id: `simplify:${kind}`, label: kind === now ? `${label} ✓` : label, run: { type: 'command', command: 'component.simplify', params: { names, as: kind } } })) },
+    { id: 'open-part', label: closed ? 'Open in this assembly' : 'Do not open', title: closed ? 'Build and show it again' : 'Leave it out of what the window builds. Checks and exports still use it.', run: { type: 'command', command: 'component.open', params: { names, open: closed } } }];
 }
 // The module a component is made of (its first solid read from another module), for Open part on the component's row.
 export function componentPartModule(module = {}, modules = []) {
   const names = String(module.bindings?.solids ?? '').match(/\b[A-Za-z_]\w*(?=\.)/g) || [];
   return names.map(name => modules.find(row => row.name === name)).find(Boolean) || null;
+}
+
+// The menu of a result that is no body (a plane, a point, a curve the file gives out): its row stood under Reference with the body menu, where none
+// of the first ten rows fitted it, and Del did nothing (the user, 2026-12-13: "why can't I delete this plane"). The row is a line of the file's
+// results; the step that makes it has a row of its own, so taking the line away keeps the step.
+// The step an output reads, from the line of the file itself (`output Plane plane source steps.plane_face.plane;`); '' when it reads none by name.
+export function outputMaker(source = '', name = '') {
+  return new RegExp(`\\boutput\\s+[^;]*?\\b${String(name).replace(/\W/g, '')}\\s+source\\s+(?:steps|algorithm)\\.(\\w+)\\.`).exec(String(source || ''))?.[1] || '';
+}
+export function shapeRowMenu(target = {}) {
+  const newest = target.maker, hidden = target.visible === false;
+  return tidy([
+    { id: 'show', label: hidden ? 'Show' : 'Hide', key: 'V', icon: hidden ? 'Eye' : 'EyeOff', run: { type: 'local', name: hidden ? 'show' : 'hide' } },
+    ...(target.id ? [{ id: 'zoom-body', label: 'Zoom to Selection', icon: 'Expand', run: { type: 'view', detail: { action: 'view:zoomSelection', ids: [target.id] } } }] : []),
+    ...(newest ? [{ rule: true }, { id: 'edit-feature', label: `Edit ${newest}`, icon: 'PencilLine', run: { type: 'module', action: 'edit', name: newest } }] : []),
+    { rule: true },
+    { id: 'remove', label: 'Delete from the results', key: 'Del', icon: 'Trash2', danger: true, run: { type: 'module', action: 'remove-output', name: target.output || target.label } },
+  ]);
 }
 
 // The menu of a body row in the Browser: the same body commands as a right-click on it in the 3D view, plus the row's own (rename, lock,
@@ -237,6 +284,7 @@ export function bodyRowMenu(target = {}, state = {}) {
   rule();
   add({ id: 'material', label: 'Physical Material', icon: 'Weight', run: { type: 'action', action: 'manage:material', target: { kind: 'body', id: target.id, module: newest } } });
   add({ id: 'appearance', label: 'Appearance', icon: 'Palette', key: 'A', run: { type: 'action', action: 'manage:appearance', target: { kind: 'body', id: target.id, module: newest } } });
+  if (target.id) { add(tintItem([target.id])); add(uncutItem([target.id])); }
   add({ id: 'properties', label: 'Properties', icon: 'Info', run: { type: 'action', action: 'inspect:properties', target: { kind: 'body', id: target.id, module: newest } } });
   rule();
   add({ id: 'save-mesh', label: 'Save As Mesh (STL)', icon: 'Download', run: { type: 'local', name: 'save-mesh' } });
@@ -265,7 +313,7 @@ export function bodyRowMenu(target = {}, state = {}) {
 // 3D view shows of it (CM052): the sketch itself, its shaded profile, its dimension values. `display` = { shown, profile, dims } (sketchProfiles.displayOf).
 // A 3D sketch (Sketch3D) has only Show/Hide of the display rows.
 // Audit SK-035: `planes` (sketchPlaneChoices) adds Change Sketch Plane: the sketch's plane binding set to another plane.
-export function sketchRowItems(module, otherSketches = [], display = null, planes = []) {
+export function sketchRowItems(module, otherSketches = [], display = null, planes = [], assembly = false) {
   const three = module.class === 'Geometry.Sketches.Sketch3D', show = (what, value) => ({ type: 'sketch-display', module: module.name, what, value });
   const shown = display ? [
     { id: 'sketch-show', label: display.shown ? 'Hide' : 'Show', icon: display.shown ? 'EyeOff' : 'Eye', key: 'V', run: show('shown', !display.shown) },
@@ -281,8 +329,14 @@ export function sketchRowItems(module, otherSketches = [], display = null, plane
     zoom,
     { id: 'look-at', label: 'Normal To', icon: 'ScanEye', run: { type: 'module', action: 'look', name: module.name } },   // straight at the sketch's plane; again, from behind (PF-019)
     { id: 'export-dxf', label: 'Export DXF…', icon: 'Download', run: { type: 'local', name: 'export', format: 'sketchdxf', module: module.name } },
-    ...(planes.length > 1 ? [{ id: 'change-plane', label: 'Change Sketch Plane', icon: 'Layers2', children: planes.map(plane => ({ id: `plane:${plane.text}`, label: plane.current ? `${plane.label} ✓` : plane.label, disabled: plane.current,
-      run: { type: 'command', command: 'module.edit', params: { name: module.name, bindings: { plane: plane.text } } } })) }] : []),
+    ...(assembly && /"\s*block\s/.test(String(module.bindings?.entities || '')) ? [{ id: 'block-parts', label: 'Make parts from its blocks…', icon: 'PackagePlus', title: 'A part file for a block, with an instance on every copy that follows the sketch', run: { type: 'part-work', detail: { mode: 'block', sketch: module.name } } }] : []),      // SK-137
+    { id: 'share-sketch', label: 'Use in other parts', icon: 'Link2', run: { type: 'command', command: 'sketch.share', params: { name: module.name } } },      // SK-115: an output the sketches of an assembly can follow
+    ...(planes.length > 1 ? [{ id: 'change-plane', label: 'Change Sketch Plane', icon: 'Layers2', children: [{ id: 'plane:face', label: 'Pick a face…', run: { type: 'sketch', command: 'to-face', name: module.name } }, ...planes.map(plane => ({ id: `plane:${plane.text}`, label: plane.current ? `${plane.label} ✓` : plane.label, disabled: plane.current,
+      run: { type: 'command', command: 'module.edit', params: { name: module.name, bindings: { plane: plane.text } } } }))] }] : []),
+    ...(/\.Sketch$/.test(module.class || '') ? [{ id: 'sketch-frame', label: 'Origin and Horizontal', icon: 'Move3d', children: [      // SK-004
+      { id: 'frame:origin', label: 'Origin on a corner or a round edge…', run: { type: 'sketch', command: 'set-origin', name: module.name } },
+      { id: 'frame:along', label: 'Horizontal along an edge…', run: { type: 'sketch', command: 'set-along', name: module.name } },
+      { id: 'frame:off', label: 'As the plane gives them', disabled: !module.bindings?.origin && !module.bindings?.horizontal, run: { type: 'command', command: 'sketch.set_frame', params: { name: module.name, origin: null, along: null } } }] }] : []),
     ...(otherSketches.length ? [{ id: 'replace', label: 'Replace Sketch', icon: 'Layers', children: otherSketches.map(name => ({ id: `replace:${name}`, label: name,
       run: { type: 'module', action: 'replace', name: module.name, with: name } })) }] : []),
     { id: 'find-timeline', label: 'Find in Timeline', icon: 'History', run: { type: 'module', action: 'timeline', name: module.name } },

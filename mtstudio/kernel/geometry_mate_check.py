@@ -9,6 +9,8 @@ and after the build every shown part's records are measured against where the pa
       target_at, target_axis   the same point and axis on the parent, as the parent stood then (it does not move with the part)
       parent                   the parent's own build with its last rigid moves taken off (a short hash), to find the parent among the shown bodies
       pose                     those moves, as a 3 x 4 matrix: the parent's later moves are what its pose now adds to them
+      open                     'line' or 'plane': a Mate of two round or two flat faces; a later mate may slide the part along the axis or over the
+                               face, as long as the parent has not moved since (a parent moved out from under its part is still told)
       slides                   a slider or cylindrical joint: the part may slide along the axis, so only the distance from the axis line counts
 
 A record whose parent is not among the shown bodies, or is shown more than once in different places (copies of one part), is not judged: a mate is
@@ -65,7 +67,7 @@ def stamp(result, raw, to_origin, to_axis, offset):
         return result
     at = [to_origin[i] + offset * to_axis[i] for i in range(3)]
     record = {'at': at, 'axis': list(to_axis), 'target_at': list(at), 'target_axis': list(to_axis), 'parent': key, 'pose': _rows(pose),
-              'slides': bool(raw.get('mateSlides'))}
+              'slides': bool(raw.get('mateSlides')), **({'open': raw['mateFree']} if raw.get('mateFree') else {})}
     record['id'] = hashlib.sha1(repr((key, [round(v, 9) for v in at], [round(v, 9) for v in to_axis], len(result.get('mated') or []))).encode()).hexdigest()[:12]
     result['mated'] = [*(result.get('mated') or []), record]
     return result
@@ -100,6 +102,25 @@ def stamp_constrain(result, parent, part_side, target, kind, flip=False, distanc
     return result
 
 
+def stamp_turn(result, parent, target):
+    """Lock rotation on a concentric mate: the part may slide along the axis, and a later mate that turns it about the axis is told. The record holds a
+    direction square to the axis, as it stands on the part and on the parent now."""
+    if target.get('d') is None:
+        return result
+    from mtstudio.kernel.geometry_mechanism import _perpendicular, _unit
+    try:
+        base, pose = _rigid_base(parent)
+        key = _key(base)
+    except (ValueError, KeyError, TypeError):
+        return result
+    side = _unit(_perpendicular(target['d']))
+    record = {'at': list(target['p']), 'axis': list(side), 'target_at': list(target['p']), 'target_axis': list(side), 'parent': key, 'pose': _rows(pose),
+              'slides': True, 'free': 'turn'}
+    record['id'] = hashlib.sha1(repr((key, 'turn', [round(v, 9) for v in side], len(result.get('mated') or []))).encode()).hexdigest()[:12]
+    result['mated'] = [*(result.get('mated') or []), record]
+    return result
+
+
 def moved(records, trsf):
     """The records after the part is moved: its side (at, axis) moves, the parent's side stays."""
     from OCP.gp import gp_Pnt, gp_Vec
@@ -115,12 +136,27 @@ def _residual(record, target_at, target_axis):
     axis = record['axis']
     dot = max(-1.0, min(1.0, sum(a * b for a, b in zip(axis, target_axis)) / max(math.hypot(*axis) * math.hypot(*target_axis), 1e-15)))
     gap = [a - b for a, b in zip(record['at'], target_at)]
+    if record.get('free') == 'turn':       # Lock rotation: only the way round counts
+        return 0.0, math.acos(dot)
     if record.get('free') == 'plane':      # a Constrain face on a face: it may slide over the face, so only the gap along the normal counts
         return abs(sum(g * t for g, t in zip(gap, target_axis))) / max(math.hypot(*target_axis), 1e-15), math.acos(dot)
     if record.get('slides'):      # along the axis is the joint's own motion
         along = sum(g * t for g, t in zip(gap, target_axis)) / max(math.hypot(*target_axis), 1e-15)
         gap = [g - along * t / max(math.hypot(*target_axis), 1e-15) for g, t in zip(gap, target_axis)]
     return math.hypot(*gap), math.acos(dot)
+
+
+def _still(trsf):
+    """Whether a move is none at all."""
+    return all(abs(value - (1.0 if row == col else 0.0)) < 1e-9 for row, values in enumerate(_rows(trsf)) for col, value in enumerate(values))
+
+
+def _holds(record, since) -> bool:
+    """Whether the mate holds on a parent moved by `since` from where it stood."""
+    from OCP.gp import gp_Pnt, gp_Vec
+    p, v = gp_Pnt(*record['target_at']).Transformed(since), gp_Vec(*record['target_axis']).Transformed(since)
+    distance, angle = _residual(record, [p.X(), p.Y(), p.Z()], [v.X(), v.Y(), v.Z()])
+    return distance <= POINT_TOLERANCE and angle <= ANGLE_TOLERANCE
 
 
 def broken(meshes):
@@ -131,9 +167,9 @@ def broken(meshes):
         return []
     shown = {}
     for index, mesh in enumerate(meshes):
-        if not isinstance(mesh, dict) or 'build' not in mesh:
+        if not isinstance(mesh, dict):
             continue
-        try:
+        try:      # a body drawn from another's mesh may have no `build` of its own
             base, pose = _rigid_base(mesh)
             shown.setdefault(_key(base), []).append((index, pose))
         except (ValueError, KeyError, TypeError):
@@ -145,11 +181,19 @@ def broken(meshes):
             places = [pose for index, pose in shown.get(record['parent'], []) if index != own]
             if not places:
                 continue
+            same = _trsf(record['pose'])
+            if len(places) > 1 and any(_holds(record, pose.Multiplied(same.Inverted())) for pose in places):
+                continue      # a part alike the parent stands where the mate holds (a sub-assembly moved onto a part like its own): not certainly broken
+            stood = [pose for pose in places if _still(pose.Multiplied(same.Inverted()))]
+            if stood:      # one of several alike parts stands where the mate's parent stood: that is the one it is about
+                places = stood
             poses = {tuple(round(value, 9) for row in _rows(pose) for value in row) for pose in places}
             if len(poses) != 1:
                 continue      # the parent is shown in more than one place: which one the mate meant cannot be told
             since = places[0].Multiplied(_trsf(record['pose']).Inverted())
             p, v = gp_Pnt(*record['target_at']).Transformed(since), gp_Vec(*record['target_axis']).Transformed(since)
+            if record.get('open') and _still(since):      # the parent stands where it stood: the part was moved by a later mate, in a way this one leaves open
+                record = {**record, 'free': record['open'], 'slides': record['open'] == 'line'}
             distance, angle = _residual(record, [p.X(), p.Y(), p.Z()], [v.X(), v.Y(), v.Z()])
             if distance > POINT_TOLERANCE or angle > ANGLE_TOLERANCE:
                 found.append((record['id'], distance, angle))
@@ -171,6 +215,8 @@ def broken_mate_warnings(meshes, trace):
                 records = solid.get('mated') if isinstance(solid, dict) else None
                 if records and isinstance(records[-1], dict):
                     path = str(row.get('instance_path') or '')
+                    if '.' not in path:      # the file's own output: it names no step
+                        continue
                     known = owners.get(records[-1].get('id'))
                     if known is None or path.count('.') < known.count('.'):
                         owners[records[-1].get('id')] = path
@@ -185,6 +231,22 @@ def broken_mate_warnings(meshes, trace):
         if text not in out:
             out.append(text)
     return out
+
+
+def is_fixed(solid) -> bool:
+    return isinstance(solid, dict) and str((solid.get('properties') or {}).get('Grounded', '')).lower() in ('yes', 'true')
+
+
+def held_where_fixed(part, moved_part):
+    """A fixed part (a Component grounded) stays where it is: the part itself with a warning when a mate would have moved it, else None. It was
+    marked fixed and moved all the same, and nothing was said."""
+    if not is_fixed(part):
+        return None
+    from mtstudio.kernel.geometry_mechanism import moves_of
+    before, after = moves_of(part)[0], moves_of(moved_part)[0]
+    if all(abs(after.Value(i, j) - before.Value(i, j)) < 1e-9 for i in range(1, 4) for j in range(1, 5)):
+        return None
+    return {**part, 'warnings': [*(part.get('warnings') or []), 'this part is fixed, so the mate did not move it: free it, or mate the other part onto it']}
 
 
 # ---------------------------------------------------------------- a mate that leaves the part inside its parent (hands-on HA-15, 2026-12-08)
@@ -213,7 +275,7 @@ def overlap_volume(part, parent):
     return volume if volume > max(OVERLAP_FLOOR, OVERLAP_SHARE * smaller) else 0.0
 
 
-def overlap_note(result, parent):
+def overlap_note(result, parent, why=None):
     """`result` (the part a mate moved) with a warning when it overlaps `parent`; the warning stays on the mate's own output (it is not carried on)."""
     if not isinstance(result, dict) or not isinstance(parent, dict):
         return result
@@ -222,7 +284,7 @@ def overlap_note(result, parent):
     except Exception:      # noqa: BLE001 - a check never costs the mate its result
         return result
     if volume > 0.0:
-        text = (f'the part overlaps its parent by {volume * 1e9:,.0f} mm3 after this mate: check the faces picked, or turn Faces against each other '
-                '(flip) over')
+        text = f'the part overlaps its parent by {volume * 1e9:,.0f} mm3 after this mate: ' + (
+            why or 'check the faces picked, or turn Faces against each other (flip) over')
         result['warnings'] = [*(result.get('warnings') or []), text]
     return result

@@ -1,6 +1,6 @@
 MT Recommendation {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L2"; }
-  naturalLanguage {
+  about {
     summary "What should be so: a statement that advises and does not bind.";
     concepts {
       Documents.Statement;

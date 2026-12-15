@@ -19,7 +19,8 @@ from pathlib import Path
 
 from mtstudio.harness import evaluators
 
-NOT_DRAFTABLE = {'module.extract'}   # writes a new class file into the library: a draft lives only in memory
+NOT_DRAFTABLE = {'module.extract', 'component.make_subassembly', 'component.move_level', 'component.new_part', 'component.from_block', 'component.pose', 'component.save_out', 'component.link', 'links.keep', 'component.reach', 'component.tab_slot'}   # writes a new class file into the library: not offered as a plain draft command
+FILE_STEPS = {'module.extract', 'component.make_subassembly'}      # ...but file_extract_part and assembly_group take them (harness/file_tools.py, assembly_tools.py), and a proposal with it replays (the class is then there, same text)
 READ_ONLY = {'commands.list', 'module.describe', 'module.catalog', 'module.symbols', 'module.list', 'parameter.list', 'document.get', 'inspect.sweep', 'pick.words'}
 
 
@@ -60,7 +61,7 @@ class Draft:
 
     def apply(self, command: str, params: dict | None = None) -> dict:
         """Run one editing command on the draft. Raises ValueError (with the compiler's reason) if the result would not be valid."""
-        if command not in editing_commands():
+        if command not in editing_commands() and command not in FILE_STEPS:
             raise ValueError(f'{command!r} is not an editing command. Editing commands: {", ".join(sorted(editing_commands()))}.')
         from mtstudio.studio.studio_commands import run_command
         result = run_command(self.root, {'command': command, 'params': params or {}, 'source': self.source, 'source_path': self.source_path})

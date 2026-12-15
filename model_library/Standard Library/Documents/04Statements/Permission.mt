@@ -1,6 +1,6 @@
 MT Permission {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L2"; }
-  naturalLanguage {
+  about {
     summary "What may be so: a statement that allows.";
     concepts {
       Documents.Statement;

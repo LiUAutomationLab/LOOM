@@ -3,6 +3,7 @@ import { Box, Check, ChevronDown, CircleDot, FileCode2, Pause, PenLine, Play, Sk
 import Logo from './Logo.jsx';
 import HeroFilm from './HeroFilm.jsx';
 import PackFilm from './PackFilm.jsx';
+import { away } from './stillness.js';
 import { CHAPTERS, PACK, PACK_SECONDS, chapterAt, loopRange } from './packFilm.js';
 import { FILM_SECONDS, assembleStart, filmCode } from './homeFilm.js';
 import { FRAME_SECONDS, LOOP, STEPS, clamp01, iso, isoCircle, polygon, progressOf, sceneAt, showcaseLength, showcaseState } from './homeHero.js';
@@ -164,7 +165,7 @@ export default function HomeHero({ onNewFile }) {
     const tick = now => {
       const state = clock.current, dt = state.last ? Math.min(0.1, (now - state.last) / 1000) : 0;
       state.last = now;
-      if (state.playing && state.visible && !document.hidden) {
+      if (state.playing && state.visible && !document.hidden && !away()) {
         state.t += dt;
         const [from, to] = rangeOf(state.entry, state.choice);
         if (state.t >= to) {

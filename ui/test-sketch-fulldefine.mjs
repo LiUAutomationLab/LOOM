@@ -52,13 +52,13 @@ test('a dimension that repeats what is held, or breaks the sketch, is taken back
   assert.equal(broken.model, sketch);
 });
 
-test('a loose circle gets its radius', async () => {
+test('a loose circle gets its diameter', async () => {
   const sketch = readSketch(['point c 0 0', 'circle k c 0.05']);
   let rounds = 0;
   const solver = async model => { rounds++; const has = model.items.some(i => i.t === 'dim'); return { solved: true, dof: has ? 0 : 1, loose_points: [], loose_edges: has ? [] : ['k'], redundant: [], failed: [], points: {}, radii: {} }; };
   const out = await fullyDefine(sketch, solver);
   assert.equal(out.added, 1);
-  assert.equal(out.model.dims[0], '50 mm');
+  assert.equal(out.model.dims[0], '100 mm');
   assert.ok(rounds >= 2);
 });
 

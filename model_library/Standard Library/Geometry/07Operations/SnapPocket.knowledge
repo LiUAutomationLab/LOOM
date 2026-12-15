@@ -1,0 +1,9 @@
+knowledge Geometry.Operations.SnapPocket {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "The groove a snap hook latches into";
+  input solid "the part that gets the pocket";
+  input hook "the part with the snap hook, in its latched place";
+  input clearance "the room round the catch";
+  aliases { "snap groove"; "snap fit pocket"; "latch pocket"; "hook pocket"; }
+  shows { kind cut; why "takes material out of a part"; }
+}

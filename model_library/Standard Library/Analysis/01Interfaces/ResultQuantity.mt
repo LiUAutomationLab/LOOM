@@ -1,6 +1,6 @@
 MT ResultQuantity {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries one result quantity: its name, value, unit and where on the model it applies.";
     concepts {
       Interfaces.AnalysisInterface;

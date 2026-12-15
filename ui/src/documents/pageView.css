@@ -1,0 +1,101 @@
+/* Page view (PageView.jsx): the document on the paper it belongs on. Paper stays white and ink stays dark in both themes, as a PDF does. */
+.dc-desk { flex: 1; min-height: 0; overflow: auto; padding: 14px 22px 48px; background: light-dark(#e9edf0, #15181b); container-type: inline-size; }
+.pg { --pg-ink: #1d2126; --pg-dim: #626975; --pg-rule: #d3d7dd; position: relative; box-sizing: border-box; width: 100%; max-width: 760px; margin: 0 auto; background: #fff; color: var(--pg-ink); color-scheme: light;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .22), 0 8px 24px rgba(0, 0, 0, .08); font: 14px/1.55 "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; overflow-wrap: anywhere; }
+.pg h1 { margin: 0; font-size: 1.65em; line-height: 1.2; text-wrap: balance; }
+.pg h2 { margin: 1.5em 0 .35em; font-size: 1.14em; line-height: 1.3; }
+.pg h3 { margin: 1.1em 0 .3em; font-size: 1.04em; }
+.pg :is(h4, h5, h6) { margin: .9em 0 .25em; font-size: 1em; }
+.pg p, .pg ol { margin: 0 0 .6em; }
+.pg ol { padding-left: 1.6em; }
+.pg dl, .pg dd { margin: 0; }
+.pg dt { color: var(--pg-dim); font-size: .8em; }
+.pg-holds, .pg-act { color: #474e58; font-size: .94em; }
+.pg-step { display: grid; grid-template-columns: 2.2em minmax(0, 1fr); }
+.pg-file svg { vertical-align: -2px; }
+.pg :is(.pg-caution, .pg-warning) { padding: .5em .8em; border: 1.5px solid var(--pg-ink); }
+.pg figure { margin: 1em 0; }
+.pg figcaption { margin-bottom: .35em; font-weight: 600; }
+.pg-table { overflow-x: auto; }
+.pg-link { display: inline; padding: 0; border: 0; background: none; color: #1d4ed8; font: inherit; text-align: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; white-space: nowrap; cursor: pointer; }
+.pg-link:hover { text-decoration-thickness: 2px; }
+.pg-link.broken { color: #b42318; text-decoration-style: wavy; cursor: help; }
+.pg table { border-collapse: collapse; min-width: 70%; font-size: .95em; font-variant-numeric: tabular-nums; }
+.pg :is(th, td) { padding: .32em .7em; border: 0; border-bottom: 1px solid var(--pg-rule); text-align: left; vertical-align: top; }
+.pg thead th { border-top: 1.5px solid var(--pg-ink); border-bottom: 1.5px solid var(--pg-ink); font-weight: 600; }
+.pg tbody tr:last-child td { border-bottom-color: var(--pg-ink); }
+.pg .num { text-align: right; }
+.pg-table :is(th, td) { overflow-wrap: normal; }
+.pg-table .whole { white-space: nowrap; }   /* P-101-2 stays on one line */
+.pg .dc-swap { display: none; }
+.pg-figure > div { display: grid; place-items: center; border: 1px solid var(--pg-rule); color: var(--pg-dim); }
+.pg-figure .pg-nofigure { min-height: 60px; padding: 8px; font-size: .9em; }
+.pg-figure .pg-drawn { border: 0; }
+.pg-drawn svg { overflow: visible; }
+.pg-drawn :is(svg, img) { max-width: 100%; max-height: 380px; height: auto; }
+.pg-drawn .fig-edge { fill: none; stroke: var(--pg-ink); stroke-width: 1.8; stroke-linejoin: round; }
+.pg-drawn .fig-thin { fill: none; stroke: var(--pg-dim); stroke-width: .7; }
+.pg-drawn polyline.fig-thin { stroke-dasharray: 7 3 1.5 3; }
+.pg-drawn .fig-line { stroke: var(--pg-ink); stroke-width: .8; }
+.pg-drawn :is(.fig-tip, .fig-dot) { fill: var(--pg-ink); }
+.pg-drawn .fig-back { fill: var(--pg-paper, #fff); }
+.pg-drawn text { font: 600 13px/1 system-ui, sans-serif; text-anchor: middle; fill: var(--pg-ink); }
+.pg-drawn g > circle:not(.fig-dot) { fill: var(--pg-paper, #fff); stroke: var(--pg-ink); }
+.pg-drawn [data-letter].pg-lit { --pg-ink: #b45309; }
+.pg-drawn [data-letter].pg-lit .fig-back { fill: #fde9c8; }
+.pg :is(th, td).pg-lit { background: #fde9c8; }
+.pg .dc-lang { position: absolute; right: 12px; top: 10px; }
+.pg .dc-lang button.on { background: var(--pg-ink); color: #fff; }
+/* a table drawn by its axes: whole words, its footnotes under it, and none of the notes that only say how to ask it */
+.pg .dc-tbl-body { display: block; padding: 0; border: 0; background: none; }
+.pg .dc-tbl-body.dc-look table :is(th, td) { padding: .2em .6em; overflow-wrap: normal; word-break: normal; white-space: nowrap; }
+.pg .dc-tbl-notes { display: block; padding: .3em 0; }
+.pg .dc-tbl-notes > span { display: block; }
+.pg .dc-tbl-notes :is(.dc-note-key, .dc-note-between) { display: none; }
+
+/* A4, 210 x 297: the sheet keeps its shape and grows when the text is longer than one page */
+.pg-a4 { aspect-ratio: 210 / 297; height: auto; padding: 46px 52px 68px; }
+.pg-a4 > footer { position: absolute; left: 52px; right: 52px; bottom: 24px; padding-top: 6px; border-top: 1px solid var(--pg-rule); color: var(--pg-dim); font-size: .82em; }
+.pg-head { display: grid; gap: 10px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1.5px solid var(--pg-ink); }
+.pg-head small { color: var(--pg-dim); }
+.pg-head dl { display: flex; flex-wrap: wrap; gap: 6px 28px; }
+.pg-head dd { font-weight: 600; }
+.pg-standard { font-family: Cambria, "IBM Plex Serif", Georgia, "Times New Roman", serif; font-size: 14.5px; }
+.pg-running { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 26px; padding-bottom: 5px; border-bottom: 1px solid var(--pg-ink); font-size: .85em; }
+.pg-issue { color: var(--pg-dim); margin-top: .3em !important; }
+
+/* A3 on its side, 420 x 297: frame, notes at the lower left, title block at the lower right */
+.pg-sheet { max-width: 1180px; aspect-ratio: 420 / 297; height: auto; padding: 2.4% 1.8% 2.4% 4.6%; display: grid; font: clamp(8px, 1.5cqw, 15px)/1.45 Bahnschrift, "DIN Alternate", "IBM Plex Sans", sans-serif; }
+.pg-frame { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 42%); align-items: end; gap: 4%; border: 1.5px solid var(--pg-ink); }
+.pg-notes { padding: 3% 0 6% 4%; }
+.pg-notes h2 { margin: 0 0 .4em; font-size: 1.1em; }
+.pg-notes p { margin: 0 0 .25em; }
+.pg-titleblock { display: grid; grid-template-columns: 1fr 1fr; border-top: 1.5px solid var(--pg-ink); border-left: 1.5px solid var(--pg-ink); }
+.pg-titleblock > div { padding: .35em .7em; border-bottom: 1px solid var(--pg-ink); border-right: 1px solid var(--pg-ink); margin: 0 -1px -1px 0; }
+.pg-titleblock .wide { grid-column: 1 / -1; }
+.pg-titleblock dd { font-size: 1.15em; font-weight: 600; }
+
+/* email: the letters and the round badge of a mail program */
+.pg-mail { max-width: 720px; padding: 26px 30px 18px; border-radius: 10px; font: 15px/1.6 "Segoe UI", Aptos, system-ui, sans-serif; }
+.pg-mail h1 { margin-bottom: 18px; font-size: 1.4em; font-weight: 600; }
+.pg-message { padding-bottom: 12px; }
+.pg-message + .pg-message { padding-top: 18px; border-top: 1px solid var(--pg-rule); }
+.pg-message > header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; font-size: .9em; line-height: 1.4; }
+.pg-message > header div { min-width: 0; flex: 1; }
+.pg-message > header small { display: block; font-size: 1em; }
+.pg-message > header :is(span, small, time) { color: var(--pg-dim); }
+.pg-message > header i { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #14705a; color: #fff; font-style: normal; font-weight: 600; }
+.pg-message:nth-of-type(even) > header i { background: #4a5f9e; }
+
+/* notebook: every line of writing sits on a rule */
+.pg-notebook { --rule: 34px; max-width: 640px; min-height: calc(var(--rule) * 25); padding: var(--rule) 28px var(--rule) 92px; color: #223a7a; font: 19px/var(--rule) "Segoe Print", "Ink Free", "Bradley Hand", cursive;
+  background: linear-gradient(90deg, transparent 70px, #e08a8a 70px 71.5px, transparent 71.5px), repeating-linear-gradient(#fffef8 0 calc(var(--rule) - 1px), #bcd0e6 calc(var(--rule) - 1px) var(--rule)); }
+.pg-notebook :is(h1, h2, h3, h4) { margin: 0; font: inherit; font-size: 1.15em; line-height: var(--rule); text-decoration: underline; text-underline-offset: 5px; }
+.pg-notebook :is(p, ol) { margin: 0; }
+.pg-notebook section { margin-top: var(--rule); }
+
+@container (max-width: 560px) { .pg-a4 { padding: 28px 24px 60px; aspect-ratio: auto; } .pg-a4 > footer { left: 24px; right: 24px; } .pg-notebook { padding-left: 60px; background-position-x: -32px, 0; } }
+@media print { .dc-desk { overflow: visible; padding: 0; background: none; } .pg { max-width: none; box-shadow: none; } }
+/* the line shown in Inspect */
+.pg [aria-current=true] { background: rgba(255, 214, 64, .28); box-shadow: 0 0 0 4px rgba(255, 214, 64, .28); border-radius: 2px; }
+@media print { .pg [aria-current=true] { background: none; box-shadow: none; } }

@@ -1,0 +1,12 @@
+knowledge Geometry.Operations.SurfaceFinish {
+  input solid "the part";
+  input at "a click on each face that has this finish";
+  input roughness "Ra, Rz or an N grade with its value";
+  input process "how it is made, such as ground; empty for any way";
+  input removal "whether material must be removed, or must not be";
+  aliases { "surface finish"; "roughness"; "surface texture"; "Ra"; "machined finish"; }
+  works "writes the surface finish of a face on the part, for the model view and the drawing";
+  returns "changed";
+  effects "volume same, bodies same";
+  shows { kind output; why "says what the face must be like: no change of shape"; }
+}

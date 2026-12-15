@@ -1,12 +1,11 @@
 MT HumanArm {
   descriptor { version "0.1"; usage Instance; }
-  naturalLanguage { summary "An adult's right arm on a torso, for Simulation > Motion: seven joints with the normal ranges of motion (shoulder flexion, abduction and rotation, elbow flexion, forearm pronation, wrist flexion and deviation). Segments are tapered solids sized so their masses are de Leva's (1996) for a 75 kg man at 1100 kg/m3: upper arm 2.03 kg, forearm 1.22 kg, hand 0.46 kg. Metres; x forward, y to the left, z up; the arm hangs at the side with the palm facing the body when every angle is zero. The torso, head and left arm are the fixed base."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> body source algorithm.body;
-    output List<Solid> rightArm source algorithm.sf.posed;
+  about { summary "An adult's right arm on a torso, for Simulation > Motion: seven joints with the normal ranges of motion (shoulder flexion, abduction and rotation, elbow flexion, forearm pronation, wrist flexion and deviation). Segments are tapered solids sized so their masses are de Leva's (1996) for a 75 kg man at 1100 kg/m3: upper arm 2.03 kg, forearm 1.22 kg, hand 0.46 kg. Metres; x forward, y to the left, z up; the arm hangs at the side with the palm facing the body when every angle is zero. The torso, head and left arm are the fixed base."; }
+  outputs {
+    output List<Solid> body source steps.body;
+    output List<Solid> rightArm source steps.sf.posed;
   }
-  configuration {
+  parameters {
     // Joint angles, declared from the shoulder outwards: the three shoulder angles act in this order (flexion, then abduction, then rotation).
     parameter Angle shoulderFlexion domain [-50 deg,180 deg] default 0 deg;     // raise forwards; negative is extension, backwards
     parameter Angle shoulderAbduction domain [-30 deg,180 deg] default 0 deg;   // raise out to the side; negative crosses in front of the body
@@ -16,7 +15,7 @@ MT HumanArm {
     parameter Angle wristFlexion domain [-70 deg,80 deg] default 0 deg;         // + bends the palm towards the forearm, - extension
     parameter Angle wristDeviation domain [-20 deg,30 deg] default 0 deg;       // + towards the little finger (ulnar), - towards the thumb (radial)
   }
-  algorithm {
+  steps {
     // Joint centres of the right arm: shoulder, elbow and wrist (de Leva segment lengths 0.282 m and 0.269 m).
     module Geometry.Points.PointXYZ sh;
     sh.x = 0 m;

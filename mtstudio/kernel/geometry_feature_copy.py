@@ -85,7 +85,7 @@ def steps_of(feature):
         if after.get('slotLength'):
             from mtstudio.kernel.geometry_frame import _end_face
             from mtstudio.kernel.geometry_holes import slot_axis
-            _, face_normal = _end_face(build_shape(after['solid']), after['at'])
+            _, face_normal = _end_face(build_shape(after['solid']), after['at'], after.get('facing'))
             step['run'] = list(slot_axis(face_normal, after.get('slotAngle', 0.0)))
         return [step]
     if after.get('op') == 'boolean' and after.get('kind') == 'difference':
@@ -147,6 +147,7 @@ def _hole_again(body, step):
         at = move_point(at, move)
         run = move_vector(run, move) if run else None
     spec = {**step['spec'], 'solid': spec_of(body), 'at': at}
+    spec.pop('facing', None)      # the copy's face points its own way (a mirrored or turned hole)
     record = dict(step['record'])
     if run:
         _, new_normal = _end_face(build_shape(spec_of(body)), at)

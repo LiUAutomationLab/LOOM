@@ -6,7 +6,8 @@ the geometry is in mtstudio.kernel.geometry_joint_options. Material and appearan
 def _jo(name):
     def wrap(impl):
         from mtstudio.kernel import geometry_joint_options
-        apply = getattr(geometry_joint_options, name)(impl)
+        from mtstudio.kernel.mate_notes import told
+        apply = told(getattr(geometry_joint_options, name)(impl))
         if name not in ('frame_wrap', 'origin_joint_wrap', 'as_built_wrap', 'gear_wrap', 'cam_wrap'):
             return apply
         def joint(raw):
@@ -40,7 +41,8 @@ def _call(module, name):
 
 
 S, P, STR, B, R, L, A, I = 'Solid', 'Point', 'String', 'Boolean', 'Real', 'Length', 'Angle', 'Integer'
-FRAME_OPTIONS = {'parent': S, 'fromEntity': STR, 'toEntity': STR, 'relation': STR, 'flip': B, 'axisEnds': STR, 'toFrame': STR}
+FRAME_OPTIONS = {'parent': S, 'fromEntity': STR, 'toEntity': STR, 'relation': STR, 'flip': B, 'axisEnds': STR, 'toFrame': STR, 'fromFrame': STR}
+LINE_OPTIONS = {'parents': 'List<Solid>'}      # the joints a mate line writes (fix, hinge, slide): the bodies of a parent made of several
 FRAME_JOINTS = ('rigidJoint', 'revoluteJoint', 'sliderJoint', 'cylindricalJoint', 'ballJoint', 'planarJoint', 'pinSlotJoint', 'universalJoint')
 BALL = {'tilt': A, 'heading': A, 'spin': A, 'coneAngle': A, 'spinMin': A, 'spinMax': A}
 PLANAR = {'offsetX': L, 'offsetY': L, 'offsetXMin': L, 'offsetXMax': L, 'offsetYMin': L, 'offsetYMax': L}
@@ -51,9 +53,11 @@ EXTENDS = {
     # solids: a part made of several bodies (a welded frame and its beads, a wheel and its tyre, each with its own material) moved as one by the
     # joint; the output solids is every body as the joint placed it (solid is the first). RoadBike build, finding F2.
     **{name: ({**FRAME_OPTIONS, 'solids': 'List<Solid>'}, _jo('frame_wrap'), {'solids': 'List<Solid>'}) for name in FRAME_JOINTS},
+    **{name: ({**FRAME_OPTIONS, **LINE_OPTIONS, 'solids': 'List<Solid>'}, _jo('frame_wrap'), {'solids': 'List<Solid>'}) for name in ('rigidJoint', 'revoluteJoint')},
+    'sliderJoint': ({**FRAME_OPTIONS, **LINE_OPTIONS, 'solids': 'List<Solid>', 'along': P}, _jo('frame_wrap'), {'solids': 'List<Solid>'}),      # along: two flat faces, slid along an edge of them
     # Mate (MateSolid) takes the same face / edge picks as the joints (tool audit 2026-11-21: click a face or hole on each part); fromSolid is the part
     # the part-side pick lies on when that is not `solid` itself (Mate many: one frame for the whole list). No grounded guard: a component is placed by it
-    'mateSolid': ({**FRAME_OPTIONS, 'fromSolid': S}, _jo('mate_frame_wrap')),
+    'mateSolid': ({**FRAME_OPTIONS, 'fromSolid': S, 'solids': 'List<Solid>'}, _jo('mate_frame_wrap'), {'solids': 'List<Solid>'}),
     'originJoint': ({'relation': STR, **BALL, **PLANAR, **PIN_SLOT}, _jo('origin_joint_wrap')),
     'jointOrigin': ({'snap': STR, 'xx': R, 'xy': R, 'xz': R}, _jo('joint_origin_wrap')),
     'asBuiltJoint': ({'parent': S, 'parentRest': S}, _jo('as_built_wrap')),

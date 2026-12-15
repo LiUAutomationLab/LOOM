@@ -1,0 +1,19 @@
+{
+  "skill": "turned-part",
+  "pick": [
+    "A stepped shaft 120 mm long with 20 and 15 mm diameters.",
+    "A bush with a 10 mm bore and a 16 mm outside diameter.",
+    "A turned knob with a groove.",
+    "A lathe-turned pin with a collar."
+  ],
+  "skip": [
+    "A plate with a round hole.",
+    "Turn the part 90 degrees.",
+    "A milled block with a bore.",
+    "Turn off the grid.",
+    "Rotate the bracket about z."
+  ],
+  "known_misses": [
+    "pick: A round pin 8 mm diameter with a groove for a circlip."
+  ]
+}

@@ -1,3 +1,4 @@
+import { typedSize } from '../typedSizes.js';
 // Configuration rules, the configuration table and the parameter graph (Manage > Parameters and Configurations). Pure helpers: the dialogs
 // in ParametersDialog.jsx use them and test-p6.mjs tests them.
 const RULES_KEY = 'mt-studio.config-rules.v1:';
@@ -110,12 +111,18 @@ export function tableColumns(configurations, parameters = []) {
   return [...parameters.filter(row => used.has(row.name)).map(row => row.name), ...parameters.filter(row => row.default && !used.has(row.name)).map(row => row.name)];
 }
 
+// The same columns with those that tell the configurations apart first: a table of eleven that agree hides the two that do not.
+export function variedFirst(configurations, columns) {
+  const varies = name => new Set(configurations.map(row => String(row.values?.[name] ?? '').trim())).size > 1;
+  return [...columns.filter(varies), ...columns.filter(name => !varies(name))];
+}
+
 // One cell changed: an empty cell leaves that parameter out of the configuration (it keeps the model's value), as SolidWorks' "not configured".
 export function setCell(configurations, name, parameter, text) {
   return configurations.map(row => {
     if (row.name !== name) return row;
     const values = { ...row.values };
-    if (String(text ?? '').trim()) values[parameter] = String(text).trim(); else delete values[parameter];
+    if (String(text ?? '').trim()) values[parameter] = typedSize(String(text).trim()); else delete values[parameter];
     return { ...row, values };
   });
 }
@@ -162,20 +169,47 @@ export function columnModules(kind, modules = []) {
   if (kind === 'appearances') return live.filter(row => APPEARANCE_CLASSES.test(row.class || '')).map(row => row.name);
   return live.map(row => row.name);
 }
-// What applying a configuration would change now, as short phrases: parameter values, suppression, and material or appearance inputs.
-export function configurationDiff(configuration, parameters = [], modules = []) {
+// Mates have no column of their own kind: a value of a mate becomes a parameter the mate reads (size.parameter), and every parameter is a column (DM-136).
+const MATE = /^Geometry\.(?:Joints\.|Assembly\.(?:Mate|Constrain|.*Joint))/, MATE_VALUES = /^(?:angle|offset|offsetX|offsetY|spin|tilt|distance)(?:Min|Max)?$/;
+export const mateModules = (modules = []) => modules.filter(row => row.name && !row.suppressed && MATE.test(row.class || ''));
+// `classes`: { class name: its inputs }. [{ module, field, text }], leaving out a value that a parameter gives already
+export function mateValues(modules = [], classes = {}) {
+  return mateModules(modules).flatMap(row => (classes[row.class] || []).filter(input => (input.type === 'Length' || input.type === 'Angle') && MATE_VALUES.test(input.name))
+    .map(input => ({ module: row.name, field: input.name, text: String(row.bindings?.[input.name] ?? input.default ?? '').trim() })).filter(value => value.text && !/inputs\./.test(value.text)));
+}
+// What applying a configuration would change now, one row each: { name, from, to } for a value, and `kind` for a feature, material or appearance.
+export function configurationChangeRows(configuration, parameters = [], modules = []) {
   const now = new Map(parameters.map(row => [row.name, String(row.default ?? '').trim()]));
   const byName = new Map(modules.map(row => [row.name, row]));
-  const out = Object.entries(configuration.values || {}).filter(([name, value]) => now.has(name) && now.get(name) !== String(value).trim()).map(([name, value]) => `${name} → ${value}`);
+  const out = Object.entries(configuration.values || {}).filter(([name, value]) => now.has(name) && now.get(name) !== String(value).trim()).map(([name, value]) => ({ kind: 'values', name, from: now.get(name), to: String(value).trim() }));
   for (const [module, suppressed] of Object.entries(configuration.features || {}))
-    if (byName.has(module) && Boolean(byName.get(module).suppressed) !== suppressed) out.push(`${suppressed ? 'suppress' : 'build'} ${module}`);
+    if (byName.has(module) && Boolean(byName.get(module).suppressed) !== suppressed) out.push({ kind: 'features', name: module, from: suppressed ? 'built' : 'suppressed', to: suppressed ? 'suppressed' : 'built' });
   for (const [kind, port] of [['materials', 'material'], ['appearances', 'colour']]) {
     for (const [module, value] of Object.entries(configuration[kind] || {})) {
       const bindings = byName.get(module)?.bindings || {}, bound = String(bindings[port] ?? bindings.color ?? '').trim();
-      if (byName.has(module) && bound !== JSON.stringify(value)) out.push(`${module} ${port} → ${value}`);
+      if (byName.has(module) && bound !== JSON.stringify(value)) out.push({ kind, name: `${module} ${port}`, from: bound.replace(/^"|"$/g, ''), to: String(value) });
     }
   }
   return out;
+}
+// The same as short phrases.
+export const configurationDiff = (configuration, parameters = [], modules = []) => configurationChangeRows(configuration, parameters, modules)
+  .map(row => row.kind === 'features' ? `${row.to === 'suppressed' ? 'suppress' : 'build'} ${row.name}` : `${row.name} → ${row.to}`);
+
+// An earlier configuration that holds exactly the same things, by name: two such rows are one variant twice, which the window says.
+const held = row => JSON.stringify(['values', ...Object.keys(EXTRA_KINDS)].map(kind => Object.entries(row[kind] || {}).map(([name, value]) => [name, String(value).trim()]).sort()));
+export function sameAsEarlier(configurations, name) {
+  const at = configurations.findIndex(row => row.name === name);
+  return at < 1 ? '' : configurations.slice(0, at).find(row => held(row) === held(configurations[at]))?.name || '';
+}
+// A configuration set to new values in its own place (what it says about features, materials and appearances stays).
+export const updatedRow = (rows, name, values) => rows.map(row => (row.name === name ? { ...row, values } : row));
+// A configuration renamed, or an { error } in words.
+export function renamedRows(rows, name, next) {
+  const clean = String(next || '').trim().slice(0, 40);
+  if (!clean) return { error: 'A configuration needs a name.' };
+  if (clean !== name && rows.some(row => row.name === clean)) return { error: `There is already a configuration called ${clean}.` };
+  return { rows: rows.map(row => (row.name === name ? { ...row, name: clean } : row)) };
 }
 
 // The rows to show and where they live: the file's own table when it has one, else rows kept in this browser by an older LOOM
@@ -245,6 +279,7 @@ export function filterParameters(parameters = [], filter = 'all', text = '', mod
 // The parameters as CSV (name, type, expression, used by) or JSON, to keep or to share.
 export function parametersCsv(parameters = []) {
   const cell = text => (/[",\n]/.test(String(text)) ? `"${String(text).replace(/"/g, '""')}"` : String(text));
-  return [['name', 'type', 'expression', 'used by'], ...parameters.map(row => [row.name, row.type || '', row.default || '', (row.users || []).join(' ')])].map(line => line.map(cell).join(',')).join('\n') + '\n';
+  const extra = ['tolerance', 'note'].filter(key => parameters.some(row => row[key]));      // read back by Read (parameter_tools.py table_rows)
+  return [['name', 'type', 'expression', ...extra, 'used by'], ...parameters.map(row => [row.name, row.type || '', row.default || '', ...extra.map(key => row[key] || ''), (row.users || []).join(' ')])].map(line => line.map(cell).join(',')).join('\n') + '\n';
 }
-export const parametersJson = (parameters = []) => JSON.stringify(parameters.map(row => ({ name: row.name, type: row.type || '', expression: row.default || '', usedBy: row.users || [] })), null, 2) + '\n';
+export const parametersJson = (parameters = []) => JSON.stringify(parameters.map(row => ({ name: row.name, type: row.type || '', expression: row.default || '', ...(row.tolerance ? { tolerance: row.tolerance } : {}), ...(row.note ? { note: row.note } : {}), usedBy: row.users || [] })), null, 2) + '\n';

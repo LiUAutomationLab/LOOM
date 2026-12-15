@@ -1,13 +1,12 @@
 MT GamingSetup {
-  descriptor { version "0.1"; usage Instance; }
-  naturalLanguage { summary "The IKEA gaming set as one scene: the UTESPELARE desk (805.076.27), the STYRSPEL chair (805.220.34) pulled up to it and the UPPSPEL drawer unit (805.076.32) under the desk top. It places the three models of this folder (GamingDesk, GamingChair, GamingCabinet), which keep their own sizes. The chair and the drawer unit take their accent colour from here. Positions are set from the front edge and the left end of the desk."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> desk source algorithm.deskPlaced.placed;
-    output List<Solid> chair source algorithm.chairPlaced.placed;
-    output List<Solid> cabinet source algorithm.cabinetPlaced.placed;
+  descriptor { role Assembly; version "0.1"; usage Instance; }
+  about { summary "The IKEA gaming set as an assembly: the UTESPELARE desk (805.076.27) standing on the floor as the fixed base, the STYRSPEL chair (805.220.34) turned to face it and set in front of it, and the UPPSPEL drawer unit (805.076.32) under the desk top. It places the three models of this folder (GamingDesk, GamingChair, GamingCabinet), which keep their own sizes, by rigid joints on the desk. The chair and the drawer unit take their accent colour from here. Positions are set from the front edge and the left end of the desk."; }
+  outputs {
+    output List<Solid> desk source steps.deskOnFloor.solids;
+    output List<Solid> chair source steps.chairAtDesk.solids;
+    output List<Solid> cabinet source steps.cabinetUnderDesk.solids;
   }
-  configuration {
+  parameters {
     parameter Length deskLength domain [0.8 m,2.5 m] default 1.6 m;   // width of the desk (IKEA UTESPELARE: 160 cm)
     parameter Length deskHeight domain [0.68 m,0.78 m] default 0.73 m;   // height of the desk top (IKEA: adjustable 68-78 cm)
     parameter Length chairSeatHeight domain [0.48 m,0.59 m] default 0.52 m;   // seat height of the chair (IKEA STYRSPEL: 48-59 cm)
@@ -19,85 +18,57 @@ MT GamingSetup {
     parameter String accentColour default "ABS Plastic #c8102e";   // chair headrest and armrest pads and the drawer fronts: IKEA Accent Red, Blue, Purple, Green, Orange, Yellow or Light Grey
   }
 
-  algorithm {
-    // The three IKEA models, each built where it was designed: the desk with its front edge on y = 0 and its left end on x = 0,
+  steps {
+    // The three models, each built where it was designed: the desk with its front edge on y = 0 and its left end on x = 0,
     // the chair (facing +X) with its base centred on the origin, the drawer unit (front facing -Y) with a corner on the origin.
     module GamingSet.GamingDesk desk;
+    desk.deskLength = inputs.deskLength;
+    desk.deskHeight = inputs.deskHeight;
+    desk.topColour = inputs.deskTopColour;
     module GamingSet.GamingChair chair;
+    chair.seatHeight = inputs.chairSeatHeight;
+    chair.accentColour = inputs.accentColour;
     module GamingSet.GamingCabinet cabinet;
-    desk.deskLength = inputs.deskLength; desk.deskHeight = inputs.deskHeight; desk.topColour = inputs.deskTopColour;
-    chair.seatHeight = inputs.chairSeatHeight; chair.accentColour = inputs.accentColour;
     cabinet.frontColour = inputs.accentColour;
 
-    let List<Solid> deskParts = [];
-    append desk.topFront to deskParts;
-    append desk.topBack to deskParts;
-    append desk.leftBar to deskParts;
-    append desk.leftLegFront to deskParts;
-    append desk.leftLegBack to deskParts;
-    append desk.rightBar to deskParts;
-    append desk.rightLegFront to deskParts;
-    append desk.rightLegBack to deskParts;
-    append desk.trayFloor to deskParts;
-    append desk.trayFrontLip to deskParts;
-    append desk.trayBackLip to deskParts;
-    let List<Solid> chairParts = [];
-    append chair.seat to chairParts;
-    append chair.mechanism to chairParts;
-    append chair.column to chairParts;
-    append chair.hub to chairParts;
-    append chair.baseArm0 to chairParts;
-    append chair.castor0 to chairParts;
-    append chair.baseArm1 to chairParts;
-    append chair.castor1 to chairParts;
-    append chair.baseArm2 to chairParts;
-    append chair.castor2 to chairParts;
-    append chair.baseArm3 to chairParts;
-    append chair.castor3 to chairParts;
-    append chair.baseArm4 to chairParts;
-    append chair.castor4 to chairParts;
-    append chair.backMesh to chairParts;
-    append chair.backRailLeft to chairParts;
-    append chair.backRailRight to chairParts;
-    append chair.headPost to chairParts;
-    append chair.headPad to chairParts;
-    append chair.armLeftLink to chairParts;
-    append chair.armLeftPost to chairParts;
-    append chair.armLeftPad to chairParts;
-    append chair.armRightLink to chairParts;
-    append chair.armRightPost to chairParts;
-    append chair.armRightPad to chairParts;
-    let List<Solid> cabinetParts = [];
-    append cabinet.carcass to cabinetParts;
-    append cabinet.largeFront to cabinetParts;
-    append cabinet.smallFront to cabinetParts;
-    append cabinet.largeHandle to cabinetParts;
-    append cabinet.smallHandle to cabinetParts;
-    append cabinet.hook to cabinetParts;
-    append cabinet.castor0 to cabinetParts;
-    append cabinet.castor1 to cabinetParts;
-    append cabinet.castor2 to cabinetParts;
-    append cabinet.castor3 to cabinetParts;
+    // The bodies of each model, to place as one: the desk's one by one, the chair's and the drawer unit's by group.
+    let List<Solid> deskParts = [desk.topFront, desk.topBack, desk.leftBar, desk.leftLegFront, desk.leftLegBack, desk.rightBar,
+                                 desk.rightLegFront, desk.rightLegBack, desk.trayFloor, desk.trayFrontLip, desk.trayBackLip];
+    let List<Solid> chairParts = [chair.seat, chair.mechanism, chair.column, chair.hub, chair.backMesh, chair.headPost, chair.headPad];
+    for each group in [chair.baseArms, chair.castors, chair.backRails, chair.armLinks, chair.armPosts, chair.armPads] {
+      for each piece in group { append piece to chairParts; }
+    }
+    let List<Solid> cabinetParts = [cabinet.carcass, cabinet.largeFront, cabinet.smallFront, cabinet.largeHandle, cabinet.smallHandle, cabinet.hook];
+    for each piece in cabinet.castors { append piece to cabinetParts; }
 
-    // Place them: the desk stays where it is; the chair is turned a quarter turn to face the desk and set in front of it;
-    // the drawer unit slides in under the desk top, front to the front.
-    module Geometry.Operations.PlaceSolids deskPlaced;
-    deskPlaced.solids = deskParts;
-    deskPlaced.angle = 0 deg;
-    deskPlaced.dx = 0 m;
-    deskPlaced.dy = 0 m;
-    deskPlaced.dz = 0 m;
-    module Geometry.Operations.PlaceSolids chairPlaced;
-    chairPlaced.solids = chairParts;
-    chairPlaced.angle = 90 deg;
-    chairPlaced.dx = inputs.deskLength / 2 + inputs.chairShift;
-    chairPlaced.dy = 0 m - inputs.chairDistance;
-    chairPlaced.dz = 0 m;
-    module Geometry.Operations.PlaceSolids cabinetPlaced;
-    cabinetPlaced.solids = cabinetParts;
-    cabinetPlaced.angle = 0 deg;
-    cabinetPlaced.dx = inputs.cabinetX;
-    cabinetPlaced.dy = inputs.cabinetY;
-    cabinetPlaced.dz = 0 m;
+    // Frames: each model's own origin, and the places on the floor in front of and under the desk.
+    module Geometry.Points.PointXYZ partOrigin;
+    partOrigin.x = 0 m; partOrigin.y = 0 m; partOrigin.z = 0 m;
+    module Geometry.Points.PointXYZ chairPlace;
+    chairPlace.x = inputs.deskLength / 2 + inputs.chairShift; chairPlace.y = 0 m - inputs.chairDistance; chairPlace.z = 0 m;
+    module Geometry.Points.PointXYZ cabinetPlace;
+    cabinetPlace.x = inputs.cabinetX; cabinetPlace.y = inputs.cabinetY; cabinetPlace.z = 0 m;
+
+    // The desk is the fixed base: it stands where it was designed, on the floor.
+    module Geometry.Joints.RigidJoint deskOnFloor;
+    deskOnFloor.solids = deskParts;
+    deskOnFloor.fromPoint = partOrigin.point;
+    deskOnFloor.toPoint = partOrigin.point;
+    let Solid deskTop = deskOnFloor.solids[0];
+
+    // The chair, turned a quarter turn about the vertical to face the desk, in front of it.
+    module Geometry.Joints.RigidJoint chairAtDesk;
+    chairAtDesk.solids = chairParts;
+    chairAtDesk.parent = deskTop;
+    chairAtDesk.fromPoint = partOrigin.point;
+    chairAtDesk.toPoint = chairPlace.point;
+    chairAtDesk.angle = 90 deg;
+
+    // The drawer unit under the desk top, front to the front.
+    module Geometry.Joints.RigidJoint cabinetUnderDesk;
+    cabinetUnderDesk.solids = cabinetParts;
+    cabinetUnderDesk.parent = deskTop;
+    cabinetUnderDesk.fromPoint = partOrigin.point;
+    cabinetUnderDesk.toPoint = cabinetPlace.point;
   }
 }

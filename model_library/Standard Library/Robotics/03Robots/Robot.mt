@@ -1,13 +1,13 @@
 MT Robot {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Represents a configurable industrial robot as one production-system assembly.";
     concepts {
       PhysicalArchitecture.Assembly;
     }
   }
 
-  configuration {
+  parameters {
     parameter Integer axisCount domain [1, 12] default 6;
     parameter Length reach domain [0.1 m, 10 m] default 1.5 m;
     parameter Mass payloadCapacity domain [0 kg, 5000 kg] default 20 kg;

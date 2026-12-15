@@ -42,8 +42,8 @@ test('status prompts are short and name what to pick', () => {
 });
 
 test('end controls are read from the class inputs', () => {
-  const extrude = [{ name: 'reverse', type: 'Boolean' }, { name: 'operation', type: 'String', domain: { options: ['new', 'join', 'cut', 'intersect'] } }, { name: 'startOffset', type: 'Length' }];
-  assert.deepEqual(endControls(extrude), { reverse: 'reverse', merge: 'operation', direction: null, from: 'startOffset' });
+  const extrude = [{ name: 'flip', type: 'Boolean' }, { name: 'operation', type: 'String', domain: { options: ['new', 'join', 'cut', 'intersect'] } }, { name: 'startOffset', type: 'Length' }];
+  assert.deepEqual(endControls(extrude), { reverse: 'flip', merge: 'operation', direction: null, from: 'startOffset' });
   assert.deepEqual(endControls([{ name: 'direction', type: 'String', domain: { options: ['forward', 'backward', 'both'] } }]).direction, 'direction');
   assert.equal(hasEndControls(endControls([{ name: 'distance', type: 'Length' }])), false);
   assert.equal(isMerged('"join"'), true); assert.equal(isMerged('"new"'), false);
@@ -92,7 +92,8 @@ test('the hole wizard keeps to its steps and explains the typed diameter', () =>
   assert.match(wizardPrompt('diameter', { size: '"M8"' }), /Type another diameter to use it/);
   assert.match(wizardPrompt('diameter', { diameter: '7 mm', size: '"M8"' }), /7 mm is used instead of M8/);
   assert.match(wizardPrompt('size', { diameter: '0 mm' }), /standard size M6 sets the diameter/);
-  assert.match(wizardPrompt('depth', {}), /0 goes through/);
+  assert.match(wizardPrompt('depth', {}), /^Goes through/);
+  assert.match(wizardPrompt('depth', { depth: '8 mm' }), /0 goes through/);
 });
 
 test('a click on a sketch fills a list of profiles with its closed profile (Loft, sketch pass 5)', async () => {
@@ -126,6 +127,6 @@ test('panel rows say references in words, an empty plane list as the sketch plan
   assert.deepEqual(planeRowsWithSketch(rows, { profile: 'sketch_2.profile', plane: 'sketch_1.plane' }), []);   // another sketch's plane: shown, so it can be seen
   const { readFileSync } = await import('node:fs');
   const form = readFileSync(new URL('./src/ModuleForm.jsx', import.meta.url), 'utf8');
-  assert.match(form, /const text = valueWords\(values\[row\.name\]\);/);
+  assert.match(form, /const text = bodyWords\(values\[row\.name\], suggestions\) \|\| valueWords\(values\[row\.name\]\);/);
   assert.match(form, /isPrimary = row => \(withSketch\.includes\(row\.name\)[^)]*\)[^?]*&& active !== row\.name \? false/);   // with the rows a click fills (TG re-check batch C)
 });

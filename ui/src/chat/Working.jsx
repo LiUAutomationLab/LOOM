@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Check, ChevronRight, Circle, Loader2, X } from 'lucide-react';
+import InfoTip from '../InfoTip.jsx';
 import Mark, { markFor } from './Marks.jsx';
+import ChatMarkdown from './ChatMarkdown.jsx';
 
 /* How an answer worked, as Claude shows it. While it runs: the to-dos (the turn's plan, ticked off, kept in view while the chat
    scrolls), one rolling line that says what it is doing now, the model's latest thought, and a row per tool. When done: one folded
@@ -13,9 +15,14 @@ export function Seconds({ since }) {
   return <>{Math.max(0, Math.floor((now - since) / 1000))} s</>;
 }
 
+/** The rows that say what a long step is doing inside (chat/drawing.py, chat/agent.py): listed under Steps, not folded into a to-do,
+ *  so the person sees the reader's rounds and the check's stages while they run (the human test, 2026-12-11). */
+const DETAIL_ROWS = new Set(['drawing_read', 'check_stage']);
+
 /** Which stage of the turn's plan a tool belongs to (as the server places it, chat/agent.py _stage_of). */
 function stageOf(skill, ids) {
-  const wanted = { inspect_model: 'read', understand_request: 'request', plan_part: 'plan', propose_edit: 'check' }[skill]
+  if (DETAIL_ROWS.has(skill)) return null;   // what the reader and the check are doing, stage by stage: always rows of their own
+  const wanted = { inspect_model: 'read', understand_request: 'request', plan_part: 'plan', propose_edit: 'check', look_after: 'check' }[skill]
     || (skill.startsWith('doc_') ? 'search' : skill.startsWith('view_') ? 'look' : null);
   return ids.has(wanted) ? wanted : ids.has('tools') && !['read', 'request'].includes(wanted) ? 'tools' : null;
 }
@@ -30,7 +37,7 @@ function stepsBeyond(plan, steps) {
   return steps.filter(step => !stageOf(step.skill || '', ids) && !labels.has(sameWords(step.label)));
 }
 
-const stateIcon = state => state === 'running' ? <Loader2 size={12} className="mtc-spin" aria-hidden="true" />
+export const stateIcon = state => state === 'running' ? <Loader2 size={12} className="mtc-spin" aria-hidden="true" />
   : state === 'error' ? <X size={12} aria-hidden="true" />
     : state === 'done' ? <Check size={12} aria-hidden="true" /> : <Circle size={9} aria-hidden="true" />;
 
@@ -53,7 +60,7 @@ function ToolRows({ steps }) {
     else rows.push({ ...step, count: 1 });
   }
   return <ol className="mtc-tool-rows">{rows.map((row, i) => <li key={i} data-status={row.status}>
-    {stateIcon(row.status === 'complete' ? 'done' : row.status)}<span>{row.label}{row.count > 1 && <small className="mtc-dim"> × {row.count}</small>}</span></li>)}</ol>;
+    {stateIcon(row.status === 'complete' ? 'done' : row.status)}<span>{row.label}{row.count > 1 && <small className="mtc-dim"> × {row.count}</small>}{row.seconds > 0 && <small className="mtc-dim"> · {row.seconds} s</small>}</span></li>)}</ol>;
 }
 
 /** While an answer is on its way: one bar, as in Claude. It says what it is doing now and for how long, and shows the turn's to-dos as a
@@ -66,28 +73,38 @@ function LiveWork({ steps, live, started, thoughts, plan }) {
   const kind = live.startsWith('Writing') ? 'think' : markFor(running?.skill || '');   // what it is doing now: think, look, a tool, or build
   const shown = plan.filter(row => row.state !== 'skipped'), done = shown.filter(row => row.state === 'done').length;
   const extra = stepsBeyond(plan, steps);
-  return <div className="mtc-work live" role="status" aria-live="polite">
-    <button type="button" className="mtc-thinking-bar" aria-expanded={open} title={open ? 'Fold the details' : 'Show the to-dos, its thinking and the steps'} onClick={() => setOpen(value => !value)}>
+  return <div className="mtc-work live">   {/* not a live region: the panel speaks "Working on the answer" once; this one ticks every second (CU-025) */}
+    <button type="button" className="mtc-thinking-bar" aria-expanded={open} title={open ? 'Fold the details' : 'Show its thinking and the steps'} onClick={() => setOpen(value => !value)}>
       <Mark kind={kind} size={15} /><span className="mtc-shimmer" key={live}>{live}</span><span className="mtc-dim">· <Seconds since={started} /></span>
       {shown.length > 1 && <span className="mtc-progress" aria-label={`${done} of ${shown.length} to-dos done`}>
         <span className="mtc-progress-bars" aria-hidden="true">{shown.map(row => <i key={row.id} data-state={row.state} />)}</span>{done} of {shown.length}</span>}
       <ChevronRight size={13} aria-hidden="true" className="mtc-chev" /></button>
     {open ? <div className="mtc-livedrop">
       {shown.length > 1 && <section><h4>To-dos</h4><PlanList plan={plan} steps={steps} /></section>}
-      <section><h4>Thinking</h4>{thoughts.length > 0 ? <div className="mtc-thoughts">{thoughts.map((row, i) => <p key={i}>{row.text}</p>)}</div>
+      <section><h4>Thinking</h4>{thoughts.length > 0 ? <div className="mtc-thoughts">{thoughts.map((row, i) => <ChatMarkdown key={i} text={row.text} />)}</div>
         : <p className="mtc-dim">No notes from the model yet.</p>}</section>
       {extra.length > 0 && <section><h4>Steps</h4><ToolRows steps={extra} /></section>}
-    </div> : latest && <p className="mtc-thought-now">{latest}</p>}
+    </div> : <>
+      {/* the to-dos stay in view while the turn runs, as Claude keeps its list (Chat look review 6); the bar opens onto the thinking too */}
+      {shown.length > 1 && <PlanList plan={plan} steps={steps} />}
+      {/* the model's notes are markdown: shown as text they read "**Readable dimensions:**" (Problem 1.13, 2026-12-11) */}
+      {latest && <div className="mtc-thought-now"><ChatMarkdown text={latest} /></div>}
+    </>}
     {!open && !live.startsWith('Writing') && !running && <SlowNote since={started} />}
   </div>;
 }
 
-/** After 20 s with only the model at work: one line on why (a local model reads its whole prompt before its first word, slower while
- *  the GPUs run other jobs) and how to stop it. */
+/** Once ever, after 45 s with only the model at work: one line on why (a local model reads its whole prompt before its first word, slower
+ *  while the GPUs run other jobs) and how to stop it. It showed on every slow answer and the user found it annoying (2026-12-11). */
+const SLOW_SEEN = 'mt.chat.slowNoteSeen';
 function SlowNote({ since }) {
   const [slow, setSlow] = useState(false);
-  useEffect(() => { const timer = setTimeout(() => setSlow(true), Math.max(0, 20_000 - (Date.now() - since))); return () => clearTimeout(timer); }, [since]);
-  return slow ? <p className="mtc-slow">A local model reads the whole prompt before its first word; that is slower while the GPUs run other jobs. The square button stops it.</p> : null;
+  useEffect(() => {
+    if (window.localStorage?.getItem(SLOW_SEEN)) return undefined;
+    const timer = setTimeout(() => { setSlow(true); window.localStorage?.setItem(SLOW_SEEN, '1'); }, Math.max(0, 45_000 - (Date.now() - since)));
+    return () => clearTimeout(timer);
+  }, [since]);
+  return slow ? <p className="mtc-slow">Reading the prompt… <InfoTip about="the wait">A local model reads the whole prompt before its first word. That is slower while the GPUs run other jobs. The square button stops it.</InfoTip></p> : null;
 }
 
 export function Working({ steps = [], seconds, metrics, live, started, plan = [], thoughts = [], children }) {
@@ -105,7 +122,7 @@ export function Working({ steps = [], seconds, metrics, live, started, plan = []
     <summary><ChevronRight size={13} aria-hidden="true" className="mtc-chev" />{head}</summary>
     <div className="mtc-work-body">
       {todos}
-      {thoughts.length > 0 && <div className="mtc-thoughts">{thoughts.map((row, i) => <p key={i}>{row.text}</p>)}</div>}
+      {thoughts.length > 0 && <div className="mtc-thoughts">{thoughts.map((row, i) => <ChatMarkdown key={i} text={row.text} />)}</div>}
       {stepsBeyond(plan, steps).length > 0 && <ToolRows steps={stepsBeyond(plan, steps)} />}
       {metrics?.model_calls > 0 && <p className="mtc-metrics">{[metrics.first_word_s != null && `First word ${metrics.first_word_s} s`, `${metrics.model_calls} model call${metrics.model_calls === 1 ? '' : 's'}`,
         metrics.input_tokens > 0 && `${metrics.input_tokens.toLocaleString()} tokens in${metrics.cached_tokens > 0 ? ` (${metrics.cached_tokens.toLocaleString()} cached)` : ''}, ${metrics.output_tokens.toLocaleString()} out`].filter(Boolean).join(' · ')}</p>}

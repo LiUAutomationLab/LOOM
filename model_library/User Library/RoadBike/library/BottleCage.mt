@@ -3,16 +3,15 @@ MT BottleCage {
   // the head tube, +z out of the tube (away from its axis). The bottle lies with its axis along +x, 42 mm above the origin, its base at x = -45 mm.
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "An aluminium bottle cage for a 74 mm bottle: a 3 mm mounting strap sketched with two 5.5 mm slots 64 mm apart (the standard bottle-boss spacing), two 5 mm rod hoops bent round the bottle, each on a short post welded to the strap (the bottle stands 5.5 mm off the strap, clear of the screw heads), and a bent foot that holds the bottle's base."; }
+  about { summary "An aluminium bottle cage for a 74 mm bottle: a 3 mm mounting strap sketched with two 5.5 mm slots 64 mm apart (the standard bottle-boss spacing), two 5 mm rod hoops bent round the bottle, each on a short post welded to the strap (the bottle stands 5.5 mm off the strap, clear of the screw heads), and a bent foot that holds the bottle's base."; }
 
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.cage.solid;
+  outputs {
+    output Solid solid source steps.cage.solid;
   }
 
-  configuration { }
+  parameters { }
 
-  algorithm {
+  steps {
     let Length axisZ = 0.0455 m;   // the bottle 5.5 mm over the strap: clear of the M5 screw heads (5 mm) on it
     let Length hoopR = 0.0395 m;
     // a bent rod follows a circle when its bend points stand at R / cos(half the turn) and it bends at (about) R

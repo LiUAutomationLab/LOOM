@@ -1,20 +1,20 @@
 MT MyFuselageStructure {
   descriptor { usage Template; }
-  naturalLanguage { summary "My fuselage with hollow ring frames from the nose to the tail and stringers around it, in two for each loops. Both follow the fuselage's section lists. The frames next to the wing are twice as thick."; }
-  methodSignature {
-    value Length length source configuration.length;
-    value Length radius source configuration.radius;
-    value Length noseLength source configuration.noseLength;
-    value Length tailLength source configuration.tailLength;
-    value Length tailRadius source configuration.tailRadius;
-    value Length tailUpsweep source configuration.tailUpsweep;
-    value Integer frameCount source configuration.frameCount;
-    value Integer stringerCount source configuration.stringerCount;
-    output Solid fuselage source algorithm.fuselage.solid;
-    output List<Solid> frames source algorithm.frames;
-    output List<Solid> stringers source algorithm.stringers;
+  about { summary "My fuselage with hollow ring frames from the nose to the tail and stringers around it, in two for each loops. Both follow the fuselage's section lists. The frames next to the wing are twice as thick."; }
+  outputs {
+    value Length length source parameters.length;
+    value Length radius source parameters.radius;
+    value Length noseLength source parameters.noseLength;
+    value Length tailLength source parameters.tailLength;
+    value Length tailRadius source parameters.tailRadius;
+    value Length tailUpsweep source parameters.tailUpsweep;
+    value Integer frameCount source parameters.frameCount;
+    value Integer stringerCount source parameters.stringerCount;
+    output Solid fuselage source steps.fuselage.solid;
+    output List<Solid> frames source steps.frames;
+    output List<Solid> stringers source steps.stringers;
   }
-  configuration {
+  parameters {
     parameter Length length domain [1 m, 100 m] default 12 m;
     parameter Length radius domain [0.1 m, 10 m] default 1 m;
     parameter Length noseLength domain [0.1 m, 50 m] default 2.5 m;
@@ -24,7 +24,7 @@ MT MyFuselageStructure {
     parameter Integer frameCount domain [1, 60] default 15;
     parameter Integer stringerCount domain [1, 64] default 12;
   }
-  algorithm {
+  steps {
     module FuselageTutorial.MyFuselage fuselage;
     fuselage.length = inputs.length;
     fuselage.radius = inputs.radius;

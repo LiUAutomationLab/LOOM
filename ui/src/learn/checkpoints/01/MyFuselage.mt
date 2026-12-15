@@ -1,15 +1,15 @@
 MT MyFuselage {
   descriptor { usage Template; }
-  naturalLanguage { summary "My fuselage, built step by step in the LOOM fuselage tutorials."; }
-  methodSignature {
-    value Length radius source configuration.radius;
-    output Point centrePoint source algorithm.centre.point;
-    output Profile section source algorithm.ring.profile;
+  about { summary "My fuselage, built step by step in the LOOM fuselage tutorials."; }
+  outputs {
+    value Length radius source parameters.radius;
+    output Point centrePoint source steps.centre.point;
+    output Profile section source steps.ring.profile;
   }
-  configuration {
+  parameters {
     parameter Length radius domain [0.1 m, 10 m] default 1 m;
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ centre;
     centre.x = 0 m;
     centre.y = 0 m;

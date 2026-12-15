@@ -4,7 +4,7 @@
 const MM = 'mm';
 const unitFrom = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return l < 1e-12 ? [1, 0] : [dx / l, dy / l]; };
 
-import { arcThrough } from './sketchModel.js';
+import { arcThrough, turnOf } from './sketchModel.js';
 import { tangentArcFrom } from './sketchInput.js';
 import { relativeDegrees } from './sketchRelAngle.js';
 import { angleShown, displayUnit, lengthValue } from '../format.js';
@@ -86,8 +86,8 @@ export function liveReadout(tool, variants = {}, draft = null, world = null, dis
     const [a] = [draft.start.at], dx = world[0] - a[0], dy = world[1] - a[1], length = Math.hypot(dx, dy);
     if (length < 1e-9) return null;
     if (draft.relativeTo) return `${fmt(length)}  ∠ ${deg(relativeDegrees(draft.relativeTo, [dx, dy]))} from the last line`;      // audit SK-068
-    const angle = ((Math.atan2(dy, dx) * 180 / Math.PI) + 360) % 360;
-    return `${fmt(length)}  ∠ ${deg(angle)}`;
+    const shown = deg(turnOf(dx, dy));
+    return `${fmt(length)}  ∠ ${shown === deg(360) ? deg(0) : shown}`;      // a hair below level reads 0, not 360 (GAP-024)
   }
   if (tool === 'rect' && draft?.corner) {
     const w = Math.abs(world[0] - draft.corner[0]), h = Math.abs(world[1] - draft.corner[1]), centred = variants.rect === 'centre';

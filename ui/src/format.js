@@ -1,5 +1,6 @@
 // Display formatting for sizes. The model keeps SI inside (metres, cubic metres, degrees as written); these helpers
 // only choose how a number is shown, from the Design settings (display units and decimals).
+import { degreesMinutes, typedSize } from './typedSizes.js';
 const LENGTH = { mm: 0.001, cm: 0.01, m: 1, in: 0.0254, ft: 0.3048 };
 export const LENGTH_UNITS = Object.keys(LENGTH);
 
@@ -69,11 +70,12 @@ export const angleNumber = (degrees, display) => Number.isFinite(degrees) ? tidy
 export const angleValue = (degrees, display) => Number.isFinite(degrees) ? `${tidy(degrees, placesOf(display))} deg` : '';
 // A label honours the document's angle unit (Document Settings > Angles: radians shows "0.524 rad"; audit X-001, round 3); a box keeps deg.
 export const angleShown = (degrees, display) => !Number.isFinite(degrees) ? ''
-  : display?.angles === 'rad' ? angleIn(degrees, 'rad', placesOf(display)) : `${tidy(degrees, placesOf(display))}°`;
+  : display?.angles === 'rad' || display?.angles === 'dms' ? angleIn(degrees, display.angles, placesOf(display)) : `${tidy(degrees, placesOf(display))}°`;
 
 // An angle given in degrees, in an angle unit ("deg" or "rad"), for readouts (moved here from documentSettings.formatAngleIn, audit X-001).
 // Radians keep at least three decimals, so 1 degree does not show as "0 rad".
 export const angleIn = (degrees, unit = 'deg', decimals = 1) => !Number.isFinite(degrees) ? ''
+  : unit === 'dms' ? degreesMinutes(degrees)
   : unit === 'rad' ? `${Number((degrees * Math.PI / 180).toFixed(Math.max(decimals, 3)))} rad` : `${Number(degrees.toFixed(decimals))}°`;
 
 // ---------------------------------------------------------------- MT writers (audit X-001, round 3)
@@ -87,7 +89,7 @@ export const mtAngle = (degrees, places = 6) => `${Number(Number(degrees).toFixe
 // The other half: a plain number typed in a box, with or without a unit, in metres. A bare number is in the document's unit (as SolidWorks reads
 // it); "12 mm", "0.5 in" keep their own. NaN for anything else (expressions go through the sketch's own reading, which takes the same unit).
 export function parseLength(text, display) {
-  const match = /^\s*(-?\d*\.?\d+(?:[eE][-+]?\d+)?)\s*(mm|cm|m|in|ft)?\s*$/.exec(fractionLength(text, displayUnit(display)) ?? String(text ?? ''));   // 1 3/8 in typed (Round 3 PF-062)
+  const match = /^\s*(-?\d*\.?\d+(?:[eE][-+]?\d+)?)\s*(mm|cm|m|in|ft)?\s*$/.exec(fractionLength(text, displayUnit(display)) ?? typedSize(text));   // 1 3/8 in typed (Round 3 PF-062)
   return match ? Number(match[1]) * LENGTH[match[2] || displayUnit(display)] : NaN;
 }
 
@@ -102,7 +104,15 @@ export function inchFraction(inches, denominator) {
   while (top % 2 === 0 && bottom % 2 === 0) { top /= 2; bottom /= 2; }
   return `${sign}${whole ? `${whole} ` : ''}${top}/${bottom}`;
 }
-const oneUnit = (metres, unit, display) => (unit === 'in' && display?.fractions > 1 ? `${inchFraction(metres / LENGTH.in, display.fractions)} in` : lengthValue(metres, { ...display, units: unit }));
+// Feet with inches, as buildings are measured (DM-092): 5' 6 1/2". Inches as fractions when Preferences asks for them, else decimals.
+export function feetInches(metres, display) {
+  const sign = metres < 0 ? '-' : '', inches = Math.abs(metres) / LENGTH.in, denominator = display?.fractions > 1 ? display.fractions : 0;
+  const rounded = denominator ? Math.round(inches * denominator) / denominator : Number(inches.toFixed(placesOf(display)));
+  if (!rounded) return '0"';
+  const feet = Math.floor(rounded / 12), left = rounded - feet * 12;
+  return `${sign}${feet ? `${feet}' ` : ''}${denominator ? inchFraction(left, denominator) : tidy(left, placesOf(display))}"`;
+}
+const oneUnit = (metres, unit, display) => (unit === 'ft' && display?.feetInches ? feetInches(metres, display) : unit === 'in' && display?.fractions > 1 ? `${inchFraction(metres / LENGTH.in, display.fractions)} in` : lengthValue(metres, { ...display, units: unit }));
 export function lengthShown(metres, display) {
   if (!Number.isFinite(metres)) return '';
   const unit = displayUnit(display), main = oneUnit(metres, unit, display);
@@ -134,7 +144,7 @@ export function lengthEcho(text, display) {
 // A length for Inspect (inspectReport.js): formatLength's text in `unit`, inches as fractions when asked, and the second unit in brackets.
 export function lengthLabel(metres, unit = 'mm', decimals = 2, display = null) {
   if (!Number.isFinite(metres)) return '';
-  const main = unit === 'in' && display?.fractions > 1 ? `${inchFraction(metres / LENGTH.in, display.fractions)} in` : formatLength(metres, unit, decimals);
+  const main = unit === 'ft' && display?.feetInches ? feetInches(metres, { ...display, decimals }) : unit === 'in' && display?.fractions > 1 ? `${inchFraction(metres / LENGTH.in, display.fractions)} in` : formatLength(metres, unit, decimals);
   return LENGTH[display?.dual] && display.dual !== unit ? `${main} [${oneUnit(metres, display.dual, { decimals, fractions: display.fractions })}]` : main;
 }
 // A size (x × y × z) or a point (x, y, z) for Inspect, with the same in the second unit after it.

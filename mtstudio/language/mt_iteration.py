@@ -5,7 +5,7 @@ output-port synthesis. Repeated methods retain their actual MT signatures.
 """
 from mtstudio.language.mt_descriptor import DescriptorError
 from mtstudio.language.mt_port_types import compatible, dimension
-from mtstudio.language.mt_math import NAMES as MATH_NAMES, result_dimension, explain as explain_call
+from mtstudio.language.mt_math import NAMES as MATH_NAMES, result_dimension, result_type as math_type, explain as explain_call
 
 
 def list_of(element):
@@ -55,6 +55,18 @@ def _unit_hint(actual, expected):
     return ''
 
 
+def _list_hint(expression, actual, expected):
+    """One value where a list is taken: how to write it (a model got this wrong five times running with the types alone, 2026-12-14)."""
+    if not isinstance(actual, str) or expected != f'List<{actual}>': return ''
+    path = expression.get('path') if isinstance(expression, dict) and expression.get('kind') == 'ref' else None
+    written = '.'.join(path[1:] if path[0] == 'algorithm' else path) if path else '...'
+    return f'; it takes a list, so write [{written}]'
+
+
+def _whole_hint(actual, expected):
+    return '; make a whole number of it with floor(...), ceil(...) or round(...)' if actual == 'Real' and expected == 'Integer' else ''
+
+
 def _field_hint(expression, actual, expected):
     """A module's result is a record. When one of its fields fits, say which, instead of leaving the user to guess."""
     if not isinstance(actual, dict) or expression.get('kind') != 'ref':
@@ -65,6 +77,43 @@ def _field_hint(expression, actual, expected):
     return f"; {name} is a whole module result, use {' or '.join(f'{name}.{key}' for key in fields)}" if fields else ''
 
 
+def said(kind):
+    """A type in a message: a module's result or a record is a table of its fields, which no reader needs to see."""
+    return 'A whole module result' if isinstance(kind, dict) else f'{kind[0]}<...>' if isinstance(kind, tuple) else kind
+
+
+FUNCTIONS = {'range': 'whole numbers (Integer): for a number worked out from sizes write range(floor(a / b)), or ceil or round', 'count': 'one list', 'contains': 'a list and a value', 'distinct': 'one list', 'zipStrict': 'two or more lists',
+             'enumerate': 'one list', 'sortBy': 'a list and a field name in quotes', 'greaterOrEqual': 'two values with the same unit', 'bind': 'a method and its context',
+             'invoke': 'a method and its item', 'specNames': 'the name of a spec pack in quotes', 'Pick': 'three lengths, then optionally three direction numbers and the name of a face or edge in quotes',
+             'Face': 'the name of a face of the part in quotes, then optionally three lengths: a point near it'}
+OTHER_WORDS = {'len': 'count', 'length': 'count', 'size': 'count', 'int': 'trunc', 'ceiling': 'ceil', 'power': 'pow', 'sum': None}
+
+
+def _call_problem(name, args):
+    if name in FUNCTIONS:
+        return f"{name} takes {FUNCTIONS[name]}; it was given {', '.join(str(said(arg)) for arg in args) or 'nothing'}"
+    import difflib
+    known = sorted(set(FUNCTIONS) | set(MATH_NAMES))
+    near = OTHER_WORDS.get(name) or next(iter(difflib.get_close_matches(name, known, 1, 0.75)), None)
+    return f"There is no function called {name}." + (f" Did you mean {near}?" if near else f" The functions are {', '.join(known)}")
+
+
+def _is_folder(name, catalog):
+    """Whether a class name can begin with this word: a folder of the library, or of a file that could not be read."""
+    return any((method.get('qualified_class') or '').startswith(name + '.') for method in catalog.get('methods', [])) or any(
+        f'/{name}/' in str(problem).split(':')[0] for problem in catalog.get('problems') or [])
+
+
+def _unknown_name(path, env):
+    """`b.solid` where nothing is called b. It was read as a class name: "Unavailable or ambiguous method class b.solid" (MT review E2)."""
+    import difflib
+    names = {name for scope in ('algorithm', 'geometry') for name in env.get(scope) or {}} | {name for name in env if not name.startswith('@')} - {
+        'algorithm', 'geometry', 'geometryObjects', 'collections', 'components', 'expressions', 'configuration'}
+    near = difflib.get_close_matches(path[0], sorted(names), 1)
+    if path[0] in (env.get('inputs') or {}): near = ['inputs.' + path[0]]
+    return 'Unknown MT symbol ' + '.'.join(path) + (f': there is no module or value called {path[0]}' if len(path) > 1 else '') + (f". Did you mean {'.'.join([near[0], *path[1:]])}?" if near else '')
+
+
 def infer(node, env):
     kind = node['kind']
     if kind == 'ref':
@@ -73,11 +122,12 @@ def infer(node, env):
             if len(path)>1 and '@catalog' in env:
                 from mtstudio.language.mt_composites import method_class
                 from mtstudio.language.mt_types import callable_type
+                if not _is_folder(path[0],env['@catalog']):raise DescriptorError(_unknown_name(path,env))
                 try: return callable_type(method_class(env['@catalog'],'.'.join(path)))
                 except ValueError as exc: raise DescriptorError(str(exc)) from exc
             from mtstudio.language.mt_math import CONSTANTS
             if len(path) == 1 and path[0] in CONSTANTS: return 'Real'   # pi, tau, e (mt_math): a name the model defines wins
-            raise DescriptorError('Unknown MT symbol ' + '.'.join(path))
+            raise DescriptorError(_unknown_name(path, env))
         result = env[path[0]]
         for field in path[1:]: result = field_of(result, field)
         return result
@@ -106,8 +156,13 @@ def infer(node, env):
         return element_of(source)
     if kind == 'list':
         types = [infer(item, env) for item in node['items']]
+        if len(types) > 1 and any(isinstance(item, dict) for item in types):      # [a.solid, b]: b is the module, not its solid
+            for item, actual in zip(node['items'], types):
+                simple = next((other for other in types if isinstance(other, str)), None)
+                if isinstance(actual, dict) and simple and item.get('kind') == 'ref':
+                    raise DescriptorError(f"List elements require the same declared type{_field_hint(item, actual, simple) or ': ' + '.'.join(item['path']) + ' is a whole module result'}")
         if types and any(item != types[0] for item in types):
-            common = next((t for t in types if all(compatible(item, t) for item in types)), None)   # a Port among Points: the list is of Points
+            common = next((t for t in types if isinstance(t, str) and all(isinstance(item, str) and compatible(item, t) for item in types)), None)   # a Port among Points: the list is of Points
             if common is None: raise DescriptorError('List elements require the same declared type')
             return list_of(common)
         return list_of(types[0] if types else 'Unknown')
@@ -150,6 +205,13 @@ def infer(node, env):
         raise DescriptorError('Incompatible units in MT arithmetic')
     if kind == 'call':
         args = [infer(arg, env) for arg in node['arguments']]
+        if node['name'] == 'fromSketch':      # layout.points.pivot: mt_sketch_names
+            from mtstudio.language.mt_sketch_names import kind_of as sketch_kind
+            return sketch_kind(node)
+        if node['name'] == 'namedSize':      # [width = 80 mm]: mt_named_sizes
+            from mtstudio.language.mt_named_sizes import kind_of
+            try: return kind_of(args[1], node['arguments'][0]['value'])
+            except ValueError as exc: raise DescriptorError(str(exc)) from exc
         if node['name']=='bind' and len(args)==2 and isinstance(args[0],str) and args[0].startswith('Method<'):
             from mtstudio.language.mt_types import split_type
             _,contract=split_type(args[0])
@@ -185,10 +247,14 @@ def infer(node, env):
             kinds = [dimension(arg) if isinstance(arg, str) else None for arg in args]
             result = result_dimension(node['name'], kinds)
             if result is None: raise DescriptorError(explain_call(node['name'], kinds))
-            from mtstudio.language.mt_port_types import TYPE_OF
-            return TYPE_OF[result]
+            return math_type(node['name'], result)
+        if node['name'] == 'Face' and args and args[0] == 'String':      # a face of a part by its name; the last word is a mate line's own (mt_mate_lines)
+            near = args[1:-1] if len(args) in (2, 5) and args[-1] == 'String' else args[1:]
+            if len(near) in (0, 3) and all(arg in {'Length', 'Real', 'Integer'} for arg in near): return 'Point'
         if node['name'] == 'Pick' and len(args) in (3, 6) and all(arg in {'Length', 'Real', 'Integer'} for arg in args[:3]) and all(arg in {'Real', 'Integer'} for arg in args[3:]): return 'Point'   # a point clicked in the 3D view, written in place
         if node['name'] == 'Pick' and len(args) == 7 and all(arg in {'Length', 'Real', 'Integer'} for arg in args[:3]) and all(arg in {'Real', 'Integer'} for arg in args[3:6]) and args[6] == 'String': return 'Point'   # with the face's name (AS-010)
+        if node['name'] == 'Pick' and len(args) == 4 and all(arg in {'Length', 'Real', 'Integer'} for arg in args[:3]) and args[3] == 'String': return 'Point'   # an edge with its name (its two faces)
+        raise DescriptorError(_call_problem(node['name'], args))
     raise DescriptorError('Unsupported expression in typed ordered-map contract: ' + kind)
 
 
@@ -212,11 +278,12 @@ def validate_iterations(definition, catalog):
             scope = statement.get('scope', current_scope or 'geometry')
             bindings=scopes[scope] if local is None else local
             env = {**base, **scopes[scope], **bindings}
+            line = statement['line']
             try:
                 if statement['kind'] == 'let':
                     if statement['id'] in RESERVED:raise DescriptorError('Reserved MT namespace')
                     actual = infer(statement['expression'], env)
-                    if not accepts(actual, statement['type']): raise DescriptorError(f"{actual} cannot produce {statement['type']}")
+                    if not accepts(actual, statement['type']): raise DescriptorError(f"{said(actual)} cannot produce {statement['type']}{_field_hint(statement['expression'], actual, statement['type'])}{_unit_hint(actual, statement['type'])}{_whole_hint(actual, statement['type'])}")
                     bindings[statement['id']] = statement['type']
                     if statement['type'].startswith('List<'):owned.add(statement['id'])
                 elif statement['kind']=='append':
@@ -224,7 +291,7 @@ def validate_iterations(definition, catalog):
                     if len(target)!=1 or target[0] not in owned:raise DescriptorError('Append requires a locally declared list; inputs and configuration are read-only')
                     expected=element_of(infer(statement['target'],env))
                     actual=infer(statement['expression'],env)
-                    if not accepts(actual,expected):raise DescriptorError(f'{actual} cannot append to List<{expected}>')
+                    if not accepts(actual,expected):raise DescriptorError(f"{said(actual)} cannot append to List<{expected}>{_field_hint(statement['expression'], actual, expected)}")
                 elif statement['kind']=='forEach':
                     if statement['variable'] in RESERVED:raise DescriptorError('Reserved MT loop variable')
                     sequence_type=infer(statement['sequence'],env);item_type=element_of(sequence_type)
@@ -239,8 +306,10 @@ def validate_iterations(definition, catalog):
                 else:
                     if statement['id'] in RESERVED:raise DescriptorError('Reserved MT namespace')
                     called = method_class(catalog, statement['class'],definition.get('type_parameters',[]))
+                    if called['id'] == definition['id']: raise DescriptorError(f"{statement['class']} is this class itself: a class cannot have a module of its own class")
                     if called.get('generic') or not collection_callable(called, catalog):
-                        raise DescriptorError('Unavailable typed MT callable: ' + statement['class'])
+                        from mtstudio.language.mt_collection_components import unavailable_because
+                        raise DescriptorError('Unavailable typed MT callable: ' + statement['class'] + unavailable_because(called, catalog))
                     contract = called['method_signature']
                     geometric = {'Point','Plane','Profile','ClosedProfile','Surface','Line','Curve','Solid','Geometry','GeometricAssembly'}
                     if scope=='collections' and called.get('definition_domain') in {'geometry','primitive'} and any(p['type'].removeprefix('List<').removesuffix('>') in geometric for p in contract['outputs']):
@@ -267,13 +336,14 @@ def validate_iterations(definition, catalog):
                         env = {**env, statement['variable']: item_type}
                         iterations[scope, statement['id']] = {'sequence_type': sequence_type, 'item_type': item_type}
                     for port, expression in statement['bindings'].items():
+                        line = (statement.get('binding_lines') or {}).get(port) or statement['line']      # the line of the wrong input, not of its module (MT review E5)
                         actual = infer(expression, env)
-                        if not accepts(actual, specs[port]): raise DescriptorError(f"{actual} cannot bind to {specs[port]} input {port}{_field_hint(expression, actual, specs[port])}{_unit_hint(actual, specs[port])}")
+                        if not accepts(actual, specs[port]): raise DescriptorError(f"{said(actual)} cannot bind to {specs[port]} input {port}{_field_hint(expression, actual, specs[port])}{_unit_hint(actual, specs[port])}{_whole_hint(actual, specs[port])}{_list_hint(expression, actual, specs[port])}")
                     from mtstudio.language.mt_assembly_parts import call_outputs   # with a sub-assembly's `parts` port (HA-07)
                     outputs = {p['name']: p['type'] for p in call_outputs(contract)}
                     bindings[statement['id']] = list_of(outputs) if statement['kind'] == 'map' else outputs
             except (ValueError, TypeError) as exc:
-                raise DescriptorError(f"{definition['source_path']}:{statement['line']}: {exc}") from exc
+                raise DescriptorError(f"{definition['source_path']}:{line}: {exc}") from exc
     from mtstudio.language.mt_dataflow import ordered_body
     walk(ordered_body(definition))
     for port in signature['outputs']:

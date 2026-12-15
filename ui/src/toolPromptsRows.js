@@ -92,7 +92,7 @@ export const PROMPTS = {
     diameter: 'Above 0: size the coil by its diameter (measured as Place says) instead of Radius, e.g. 20 mm.',
     section: 'round or square wire.', hand: 'Which way it winds: right as a normal thread, left the other way.',
   },
-  CutUpToNext: { reverse: 'On: cut the other way from the sketch.' },
+  CutUpToNext: { flip: 'On: cut the other way from the sketch.' },
   ExtrudeDrafted: {
     distance: 'Height of the solid, e.g. 20 mm; a negative value grows the other way.',
     angle: 'Draft angle of the side walls, e.g. 3 deg: positive narrows the solid as it grows, negative widens it.',
@@ -176,7 +176,7 @@ export const PROMPTS = {
     offset: 'How far in from the end of the face the thread starts, e.g. 2 mm.',
     upToAt: 'Optional: click a flat face, such as a shoulder, the thread runs up to instead of Length.',
     easeOut: 'Modeled threads: the last turns fade into the face over this length, e.g. 2 mm. 0 ends square.',
-    reverse: 'On: start the thread from the other end of the face.',
+    flip: 'On: start the thread from the other end of the face.',
   },
   TrimByPlane: {
     plane: 'Click the plane or flat face to cut with.',

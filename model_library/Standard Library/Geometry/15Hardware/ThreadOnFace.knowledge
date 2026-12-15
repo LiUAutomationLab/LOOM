@@ -8,7 +8,7 @@ knowledge Geometry.Hardware.ThreadOnFace {
   input starts "number of thread starts; above 1 makes a multi-start thread";
   input length "thread length; 0 threads the whole face from its end";
   input offset "how far in from the face end the thread starts";
-  input reverse "starts the thread from the other end";
+  input flip "starts the thread from the other end";
   input hand "thread hand: right, left or both";
   input detail "cosmetic records the thread only; modeled cuts the real helix";
   input upToAt "a pick on a flat face; the thread runs until it reaches that face";

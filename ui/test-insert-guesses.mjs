@@ -242,3 +242,31 @@ test('batch H: Reference sketch writes its reference statements from the bodies 
   const form = readFileSync(new URL('./src/ModuleForm.jsx', import.meta.url), 'utf8');
   assert.ok(form.includes('<ReferenceEntities values={values}') && /row\.name === 'entities' && \/\(\?:\^\|\\.\)ReferenceSketch\$\//.test(form), 'the entities row of Reference sketch has the builder');
 });
+
+// Audit TR-064 (2026-12-13): the grip of a new Fastener stack is measured from the bodies it goes through, not typed once and left behind
+test('a new Fastener stack starts with the bodies of the model as the parts it clamps, without the fasteners', () => {
+  const stack = entry('Geometry.Hardware.IsoFastenerStack', [['axis', 'Line'], ['axisSolid', 'Solid'], ['clamped', 'List<Solid>']]);
+  const model = [...MODEL, S('screw1.solid', 'Solid', { from: 'Geometry.Hardware.IsoScrew' }), S('old.solid', 'Solid', { consumed: true })];
+  assert.deepEqual(prefillBindings(stack, model), { clamped: '[a.solid, b.solid]' });
+  assert.deepEqual(prefillBindings(stack, []), {}, 'an empty model: the typed grip');
+  const older = entry('Geometry.Hardware.IsoFastenerStack', [['axis', 'Line']]);
+  assert.deepEqual(prefillBindings(older, model), {});
+  const seen = suggestionsFor([{ name: 'plate', class: 'P', bindings: {} }, { name: 'screw', class: 'Geometry.Hardware.FastenerInHole', bindings: { solid: 'plate.solid' } }],
+    [{ class: 'P', outputs: [{ name: 'solid', type: 'Solid' }] }, { class: 'Geometry.Hardware.FastenerInHole', outputs: [{ name: 'solid', type: 'Solid' }, { name: 'axis', type: 'Line' }] }]);
+  assert.equal(prefillBindings(stack, seen).clamped, '[plate.solid]', 'a plate with a screw in it is still a part to clamp');
+});
+
+test('a piping tool starts on the route that carries the class of the line, not on the curve under it', () => {
+  const valve = entry('Geometry.Pipes.PipeValve', [['route', 'Curve', 1]]), plain = [S('way.curve', 'Curve', { consumed: true })];
+  const model = [...plain, S('cls.route', 'Route', { consumed: true, from: 'Geometry.Pipes.PipeSpec' }), S('other.curve', 'Curve')];
+  assert.deepEqual(prefillBindings(valve, model), { route: 'cls.route' });
+  assert.deepEqual(prefillBindings(entry('Geometry.Pipes.PipeSpec', [['route', 'Curve', 1]]), plain), { route: 'way.curve' });
+  assert.deepEqual(prefillBindings(valve, [...plain, S('r.route', 'Route', { from: 'Geometry.Pipes.PipeRoute' })]), { route: 'way.curve' });
+});
+
+test('a strength check waits for the welds, bolts or bond to be clicked', () => {
+  for (const name of ['Weld', 'Bolt', 'Rivet', 'Bond', 'Point']) {
+    const joint = { name: 'joint', type: 'List<Solid>', required: true };
+    assert.equal(mayGuess({ class: `Geometry.Weldments.${name}Strength`, inputs: [joint] }, joint), false, name);
+  }
+});

@@ -3,6 +3,8 @@
 // Named views of a model whose file is open live in that file (`views` in its descriptor, one per line, so they travel with it);
 // views saved earlier in browser storage still show, and are the only kind for a model with no file. The file keeps the camera in
 // model coordinates (Z up), so it does not depend on how the 3D view orients its scene.
+import { displayRow } from './displayStates.js';
+
 const KEY = 'mt-studio.views.v1:';
 export const MAX_VIEWS = 12;
 
@@ -54,6 +56,7 @@ export function registerFileViews(path, views, actions) {
   listeners.forEach(listener => listener());
 }
 
+const look = pose => (pose.display ? { display: displayRow(pose.display) } : {});   // hidden, faded and coloured bodies (AS-146)
 const valid = pose => pose && [pose.position, pose.target].every(v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite));
 
 export function readStoredViews(path, storage = defaultStorage()) {
@@ -65,7 +68,7 @@ export function readStoredViews(path, storage = defaultStorage()) {
 
 // The file's views (marked `inFile`) first, then any in browser storage under other names.
 export function readViews(path, storage = defaultStorage()) {
-  const inFile = fileStore?.path === path ? fileStore.views.map(row => ({ name: row.name, position: toScene(row.position), target: toScene(row.target), ...(row.section !== undefined ? { section: sectionAxes(row.section, toScene) } : {}), inFile: true })) : [];
+  const inFile = fileStore?.path === path ? fileStore.views.map(row => ({ name: row.name, position: toScene(row.position), target: toScene(row.target), ...(row.section !== undefined ? { section: sectionAxes(row.section, toScene) } : {}), ...look(row), inFile: true })) : [];
   const names = new Set(inFile.map(row => row.name));
   return [...inFile, ...readStoredViews(path, storage).filter(row => !names.has(row.name))];
 }
@@ -82,11 +85,11 @@ export function saveView(path, name, pose, storage = defaultStorage()) {
   const clean = String(name || '').trim().slice(0, 40);
   if (!path || !clean || !valid(pose)) return readViews(path, storage);
   if (fileStore?.path === path && fileStore.save) {   // the file holds it: a command on the draft, so undo and Save work as for any edit
-    fileStore.save({ name: clean, position: toModel(pose.position), target: toModel(pose.target), ...(pose.section !== undefined ? { section: sectionAxes(pose.section, toModel) } : {}) });
+    fileStore.save({ name: clean, position: toModel(pose.position), target: toModel(pose.target), ...(pose.section !== undefined ? { section: sectionAxes(pose.section, toModel) } : {}), ...look(pose) });
     return readViews(path, storage);
   }
   // audit PF-060: the section cuts on screen are kept with the view (scene axes, as the section view holds them)
-  const rows = [...readStoredViews(path, storage).filter(row => row.name !== clean), { name: clean, position: [...pose.position], target: [...pose.target], ...(pose.section !== undefined ? { section: pose.section } : {}) }].slice(-MAX_VIEWS);
+  const rows = [...readStoredViews(path, storage).filter(row => row.name !== clean), { name: clean, position: [...pose.position], target: [...pose.target], ...(pose.section !== undefined ? { section: pose.section } : {}), ...look(pose) }].slice(-MAX_VIEWS);
   guard(() => storage.setItem(KEY + path, JSON.stringify(rows)));
   return rows;
 }
@@ -105,6 +108,6 @@ export function deleteView(path, name, storage = defaultStorage()) {
 export function renameView(path, name, next, storage = defaultStorage()) {
   const clean = String(next || '').trim().slice(0, 40), rows = readViews(path, storage), view = rows.find(row => row.name === name);
   if (!view || !clean || clean === name || rows.some(row => row.name === clean)) return rows;
-  saveView(path, clean, { position: view.position, target: view.target, section: view.section }, storage);   // the cuts go with it (PF-060)
+  saveView(path, clean, { position: view.position, target: view.target, section: view.section, display: view.display }, storage);   // the cuts go with it (PF-060)
   return deleteView(path, name, storage);
 }

@@ -1,17 +1,18 @@
 MT PowerPack {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "The scooter's electrics under the deck, in world coordinates. Battery: thirty cylindrical cells in three layers of ten (each row one LinearPattern), two end blocks and two side walls, a bottom cover plate on six screws, a battery-management board with its leads. Controller: a rounded housing with a lid on four screws and three connector sockets. A charge port in the deck's left side with a rubber cap, and the wiring harness from the battery through the controller to the front-axle cable gland. x0 is the pack's rear end and z0 the underside of its cover."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
+  about { summary "The scooter's electrics under the deck, in world coordinates. Battery: thirty cylindrical cells in three layers of ten (each row one LinearPattern), two end blocks and two side walls, a bottom cover plate on six screws, a battery-management board with its leads. Controller: a rounded housing with a lid on four screws and three connector sockets. A charge port in the deck's left side flange with a rubber cap, and the wiring harness from the port to the controller and from the controller to the hub motor at the front axle. x0 is the pack's rear end and z0 the underside of its cover; the port stands 70 mm behind the pack and 46 mm above the cover, in the side of a deck deckWidth wide, and the harness runs follow the pack, so all of it moves with x0, z0, deckWidth and the axle (axleX, axleZ). portHole is the cutter for the port's hole in the deck flange, for the deck to subtract."; }
+  outputs {
+    output List<Solid> parts source steps.parts;
+    output Solid portHole source steps.portHole.solid;
   }
-  configuration {
+  parameters {
     parameter Length x0 domain [0.1 m,1 m] default 0.27 m;
     parameter Length z0 domain [0.01 m,0.3 m] default 0.036 m;
     parameter Length axleX domain [0.3 m,2 m] default 0.86 m;
     parameter Length axleZ domain [0.03 m,0.4 m] default 0.108 m;
+    parameter Length deckWidth domain [0.08 m,0.3 m] default 0.15 m;
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     // ---- cells: three layers of ten, each a row of cylinders lying along y
     module FoldingScooter.library.ScRoundRod cellLow;
@@ -231,44 +232,55 @@ MT PowerPack {
     sockets.dz = 0 m;
     sockets.count = 3;
     for each piece in sockets.solids { append piece to parts; }
-    // ---- charge port in the deck's left side, with a rubber cap
+    // ---- charge port in the deck's left side flange (its outer face at sideY), with a rubber cap, and the hole the deck cuts for it
+    let Length portX = inputs.x0 - 0.07 m;
+    let Length portZ = inputs.z0 + 0.046 m;
+    let Length sideY = 0 m - inputs.deckWidth / 2;
     module FoldingScooter.library.ScStrut port;
-    port.x1 = 0.2 m;
-    port.y1 = 0 m - 0.079 m;
-    port.z1 = 0.082 m;
-    port.x2 = 0.2 m;
-    port.y2 = 0 m - 0.073 m;
-    port.z2 = 0.082 m;
+    port.x1 = portX;
+    port.y1 = sideY - 0.004 m;
+    port.z1 = portZ;
+    port.x2 = portX;
+    port.y2 = sideY + 0.002 m;
+    port.z2 = portZ;
     port.radius = 0.0075 m;
     port.material = "Nylon";
     module FoldingScooter.library.ScRoundRod portCap;
-    portCap.x1 = 0.2 m;
-    portCap.y1 = 0 m - 0.085 m;
-    portCap.z1 = 0.082 m;
-    portCap.x2 = 0.2 m;
-    portCap.y2 = 0 m - 0.079 m;
-    portCap.z2 = 0.082 m;
+    portCap.x1 = portX;
+    portCap.y1 = sideY - 0.01 m;
+    portCap.z1 = portZ;
+    portCap.x2 = portX;
+    portCap.y2 = sideY - 0.004 m;
+    portCap.z2 = portZ;
     portCap.radius = 0.0085 m;
     portCap.edge = 0.0008 m;
     portCap.material = "Rubber";
     append port.solid to parts; append portCap.solid to parts;
+    module FoldingScooter.library.ScStrut portHole;
+    portHole.x1 = portX;
+    portHole.y1 = sideY - 0.008 m;
+    portHole.z1 = portZ;
+    portHole.x2 = portX;
+    portHole.y2 = sideY + 0.003 m;
+    portHole.z2 = portZ;
+    portHole.radius = 0.0085 m;
     // ---- harness: the charge lead from the port to the controller, and the motor lead from the controller to the front axle, each a harness of nodes, segments and wires
     module Geometry.Points.PointXYZ chargeP;
-    chargeP.x = 0.2 m;
-    chargeP.y = 0 m - 0.069 m;
-    chargeP.z = 0.082 m;
+    chargeP.x = portX;
+    chargeP.y = sideY + 0.006 m;
+    chargeP.z = portZ;
     module Geometry.Points.PointXYZ chargeJ1;
-    chargeJ1.x = 0.55 m;
-    chargeJ1.y = 0 m - 0.069 m;
-    chargeJ1.z = 0.076 m;
+    chargeJ1.x = kx + 0.02 m;
+    chargeJ1.y = sideY + 0.006 m;
+    chargeJ1.z = inputs.z0 + 0.04 m;
     module Geometry.Points.PointXYZ chargeJ2;
-    chargeJ2.x = 0.55 m;
-    chargeJ2.y = 0 m - 0.069 m;
-    chargeJ2.z = 0.06 m;
+    chargeJ2.x = kx + 0.02 m;
+    chargeJ2.y = sideY + 0.006 m;
+    chargeJ2.z = inputs.z0 + 0.024 m;
     module Geometry.Points.PointXYZ chargeK;
-    chargeK.x = 0.55 m;
+    chargeK.x = kx + 0.02 m;
     chargeK.y = 0 m - 0.03 m;
-    chargeK.z = 0.06 m;
+    chargeK.z = inputs.z0 + 0.024 m;
     module Geometry.Cables.Harness chargeLoom;
     chargeLoom.nodes = [chargeP.point, chargeJ1.point, chargeJ2.point, chargeK.point];
     chargeLoom.nodeNames = ["PORT", "J1", "J2", "CTRL"];
@@ -281,9 +293,9 @@ MT PowerPack {
     motorS.y = 0 m - 0.016 m;
     motorS.z = inputs.z0 + 0.032 m;
     module Geometry.Points.PointXYZ motorJ;
-    motorJ.x = 0.73 m;
+    motorJ.x = kx + 0.2 m;
     motorJ.y = 0 m;
-    motorJ.z = 0.058 m;
+    motorJ.z = inputs.z0 + 0.022 m;
     module Geometry.Points.PointXYZ motorM;
     motorM.x = inputs.axleX;
     motorM.y = 0.1105 m;

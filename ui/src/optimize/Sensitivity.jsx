@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import InfoTip from '../InfoTip.jsx';
 import { extent, formatNumber, sensitivity, trendText } from './optimizeModel.js';
 
 const W = 220, H = 150, M = { l: 46, r: 10, t: 10, b: 30 };
@@ -39,7 +40,7 @@ export default function Sensitivity({ study, designs }) {
   const top = Math.max(...result.rows.map(r => r.share), 0.01);
   return <div className="opt-chart opt-sens">
     {controls}
-    <p className="opt-hint">The bar is the share of the variation in {response} that one variable explains by itself. What is left over is interaction between variables, or noise.</p>
+    <p className="opt-hint">Share of the change each variable explains. <InfoTip about="the bars">The bar is the share of the variation in {response} that one variable explains by itself. What is left over is interaction between variables, or noise.</InfoTip></p>
     {flat && <p className="opt-empty">No variable has a clear effect on {response} in these designs: it is constant, or the sample is too small.</p>}
     <table className="opt-table opt-rank" aria-label={`Variables ranked by their effect on ${response}`}><thead><tr><th>Variable</th><th>Share of variation</th><th></th><th>As it rises, {response}</th></tr></thead>
       <tbody>{result.rows.map(r => <tr key={r.name}>

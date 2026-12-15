@@ -43,5 +43,5 @@ model_library/Standard Library/Plugins/
 # macOS
 .DS_Store
 
-# Testing/practice-problems: the SOLIDWORKS practice-problem PDFs are tracked; their page renders (the bench makes them from the PDF) are not
-Testing/practice-problems/**/*_p*.png
+# When each automation last ran on this machine
+.automations-clock.json

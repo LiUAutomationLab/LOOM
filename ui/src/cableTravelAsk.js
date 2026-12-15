@@ -2,7 +2,7 @@
 // cable, and type the joint and its two values. The engine command cable.travel (mtstudio/studio/cable_travel.py) copies the route at each pose
 // and adds the Cable travel. Pure, so node tests read it.
 
-const JOINT = /\.(RevoluteJoint|SliderJoint|CylindricalJoint|RotateJoint|PinSlotJoint|ScrewJoint|UniversalJoint|BallJoint|PlanarJoint)$/;
+const JOINT = /\.(RevoluteJoint|SliderJoint|CylindricalJoint|RotateJoint|PinSlotJoint|ScrewJoint|UniversalJoint|GeneralJoint|BallJoint|PlanarJoint)$/;
 
 /** The joint a cable most likely crosses: the last joint step of the model (its name), or ''. */
 export const guessJoint = modules => [...(modules || [])].reverse().find(row => JOINT.test(String(row?.class || '')))?.name || '';

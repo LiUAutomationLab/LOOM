@@ -1,8 +1,9 @@
 ---
 name: drawing-to-part
-description: Read a part from an engineering drawing (views, third-angle, axes, origin) and build it, checking the volume by hand first. Use when the task comes with an engineering drawing (an image or PDF of views) and the part must be modelled from it.
+description: Read a part from an engineering drawing (views, third-angle, axes, origin) and build it, checking the volume by hand first. Use when the task comes with an engineering drawing (an image or PDF of views) and the part must be modelled from it. Not for making a drawing of a model (assembly-drawings for an assembly).
 when: [drawing, engineering drawing, attached drawing, drawing views, front view, top view, side view, third angle, first angle, pictorial view, read every size, blueprint]
-tools: [mt.grammar, mt.describe_class, sketch.solve, drawing.features, draft.insert, draft.state, draft.measure, draft.verify]
+unless: [make a drawing, create a drawing, draw a drawing, drawing of this, drawing of the, a drawing with, drawing sheet]
+tools: [mt.grammar, mt.describe_class, sketch.solve, drawing.features, draft.insert, draft.state, draft.measure, draft.verify, draft.validate]
 checks: [model.builds, geometry.mass.volume, model.tree_style]
 uses: [part-modelling, sketch-language]
 ---
@@ -35,6 +36,9 @@ does not match, re-read the drawing (most misses are one misread dimension or a 
   only a part with neither gets it at the front view's bottom-left corner.
   Sketch the front view on the XZ plane (u = x, v = z); a positive XZ extrude goes toward -y, the viewer.
 - Sizes are millimetres unless the title block says inches; a diameter is marked with a circle-slash (radius = half of it).
+- Repeats: a dashed or chain circle through hole centres is a pitch (bolt) circle, not material; TYP or nX means the feature
+  repeats: draw one, then part_pattern it. A sheet HINT names a feature. Write every size with mm (`4mm`): bare numbers are metres.
+  Volume off by over 20 %: re-read, do not ask. More in reference repeats.
 
 ## Check the volume by hand before finishing
 
@@ -43,12 +47,15 @@ pockets. This split is arithmetic, not the tree: build the part from its feature
 as the boxes you added up. Do this before building, and compare the model's measured volume (`draft_measure geometry.mass`) after each feature. When the totals
 differ, find the feature whose share is off rather than nudging numbers until they match.
 
+## Validate against the drawing before finishing
+
+List every dimension the drawing states; validate (`draft_validate`: it measures the part against the spec, or against the dimensions
+you list as name, value, a point inside the feature and the axis); fix the mismatches it names and validate again. Do not finish while
+one is open: say which, if you cannot fix it.
+
 ## Worked example: a guide block read from three views
 
 `examples/guide_block.mt`: a T-shaped block 70 wide, 40 deep and 40 high with a groove along its bottom and a 12 mm hole down through
 the stem, shown hidden in the front view. The comments at its top show the reading (which view gives which sizes, the origin, the depth
 direction) and the volume worked by hand: 1700 mm2 x 40 - pi x 6^2 x 35 = 64041.6 mm3, which the built model matches. The whole front
 view is one outline (the groove is a notch in it), extruded once; the hole is a circle on XY cut through all.
-
-The examples here are not parts of the practice bench (`mtstudio/harness/practice_tasks.json`): a worked example that is a benchmark's
-answer would make the benchmark measure copying.

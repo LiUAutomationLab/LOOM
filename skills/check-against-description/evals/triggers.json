@@ -1,0 +1,16 @@
+{
+  "skill": "check-against-description",
+  "pick": [
+    "Check the part against the description feature by feature.",
+    "Is any hole, step or slot missing from what I asked for?",
+    "Verify the finished part matches what was asked.",
+    "Did you build everything I asked for?",
+    "Go through my description and confirm each feature is there."
+  ],
+  "skip": [
+    "Add a slot to the plate.",
+    "Check this summary against its sources.",
+    "Make the hole 8 mm.",
+    "The customer asked for a bracket with two holes."
+  ]
+}

@@ -1,6 +1,6 @@
 MT Section {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; keyword "section"; }
-  naturalLanguage {
+  about {
     summary "A titled part of a document that holds other blocks.";
     concepts {
       Documents.Structure;

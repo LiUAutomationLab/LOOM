@@ -31,7 +31,7 @@
   <h3><span class="tag look">Look</span>Around the body</h3>
   <p>Change <code>angle</code> in <b class="ui">Inspect</b>: <code>0</code> puts the stringer on the side (+Y), <code>180</code> on the other side, <code>270</code> underneath. Look from the front (the view cube, or <b class="ui">Views</b> under the model) to see it travel round.</p>
   <p>At 270° the bar is slightly longer than at 90°. The tail sweeps up, so the bottom of the skin has further to go than the top. Set the angle back to 90.</p>
-  <p><span class="tag break">Break it</span>Set <code>size</code> to <code>0.12</code>. Under the field: <em>SkinStringer.mt:27: SkinStringer.mt:28: MT compute check failed: condition</em>. Line 28 is <code>check 2 * inset &lt; inputs.radii[i];</code>: a bar that thick does not fit inside the nose, which is only 0.25 m in radius. Type 0.02 back and save.</p>
+  <p><span class="tag break">Break it</span>Set <code>size</code> to <code>0.12</code>. Under the field: <em>SkinStringer.mt:27: SkinStringer.mt:28: MT compute check failed: 2 * inset &lt; inputs.radii[i]</em>. Line 28 is <code>check 2 * inset &lt; inputs.radii[i];</code>: a bar that thick does not fit inside the nose, which is only 0.25 m in radius. Type 0.02 back and save.</p>
 </div></li>
 </ol>
 
@@ -55,9 +55,9 @@
 <li id="stringers"><div>
   <h3><span class="tag build">Build</span>Add the stringers</h3>
   <p><button type="button" data-act="view" data-view="split">Show Split</button></p>
-  <p>Second stage. In <code>methodSignature</code>, click at the end of the <code>output List&lt;Solid&gt; frames …</code> line and paste:</p>
+  <p>Second stage. In <code>outputs</code>, click at the end of the <code>output List&lt;Solid&gt; frames …</code> line and paste:</p>
 <pre><code>
-    output List&lt;Solid&gt; stringers source algorithm.stringers;</code></pre>
+    output List&lt;Solid&gt; stringers source steps.stringers;</code></pre>
   <p>LOOM now reports <em>Missing source producer for stringers</em>: the output is promised but not made yet. Click at the end of the line with the closing <code>}</code> of the frame loop and paste the second loop:</p>
 <pre><code>
 
@@ -108,7 +108,7 @@
   <h3><span class="tag build">Build</span>Your own configuration changes</h3>
   <p>Pick one or more. Each one changes what a user of your model can configure.</p>
   <ul>
-    <li><strong>Expose a fixed value.</strong> Make <code>frameThickness</code> a parameter of MyFuselageStructure. Hint: delete its <code>let</code> line, add <code>parameter Length frameThickness domain [0.01 m, 0.2 m] default 0.04 m;</code> to <code>configuration</code> and <code>value Length frameThickness source configuration.frameThickness;</code> to <code>methodSignature</code>, and write <code>inputs.frameThickness</code> where the old name was used (four places). It appears in Inspect at once.</li>
+    <li><strong>Expose a fixed value.</strong> Make <code>frameThickness</code> a parameter of MyFuselageStructure. Hint: delete its <code>let</code> line, add <code>parameter Length frameThickness domain [0.01 m, 0.2 m] default 0.04 m;</code> to <code>parameters</code> and <code>value Length frameThickness source parameters.frameThickness;</code> to <code>outputs</code>, and write <code>inputs.frameThickness</code> where the old name was used (four places). It appears in Inspect at once.</li>
     <li><strong>Move the wing.</strong> The wing station is fixed at 45 % of the length. Turn the <code>0.45</code> into a parameter <code>wingPosition</code> (a <code>Real</code>, domain <code>[0.2, 0.8]</code>) and watch the thick frames follow it in 3D.</li>
     <li><strong>A keel beam.</strong> Add one more <code>SkinStringer</code> at 270° (the bottom), with <code>size</code> 0.05 m, as its own output <code>keel</code>. Copy one pass of the stringer loop as a starting point, outside the loop.</li>
   </ul>
@@ -137,4 +137,4 @@
 <p>The finished project: eleven classes, from one round section to the full structure.</p>
 <p><button type="button" data-act="checkpoint" data-id="t6">Load the tutorial 6 checkpoint</button></p>
 <p>Where next: the fuselage is built from surfaces and loops, so it is written as code. <strong>Tutorial 7</strong> builds a different kind of part, a plate, with the sketch and dialog tools, and then shows the code those tools write. <button type="button" data-act="tutorial" data-id="t7">Open tutorial 7</button></p>
-<p>Before you log out: <button type="button" data-act="git">Keep your work on GitLab</button></p>
+<p>Before you log out: <button type="button" data-act="git">Keep your work on GitHub</button></p>

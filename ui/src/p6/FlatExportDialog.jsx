@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { escCloses } from '../dialogEscape.js';
 import { X } from 'lucide-react';
 import { FLAT_EXPORT_CHOICES, FLAT_EXPORT_DEFAULTS, flatExportRequest } from '../flatExportModel.js';
 
@@ -15,10 +16,10 @@ export default function FlatExportDialog({ onClose }) {
   const choice = (key, label) => <label className="field"><span>{label}</span>
     <select aria-label={label} value={form[key]} onChange={event => set(key, event.target.value)}>{FLAT_EXPORT_CHOICES[key].map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select></label>;
   const tick = (key, label) => <label className="check-row"><input type="checkbox" checked={form[key]} onChange={event => set(key, event.target.checked)} /> {label}</label>;
-  return <div className="modal-backdrop"><form className="modal export-dialog" role="dialog" aria-modal="true" aria-labelledby="flat-export-title" onSubmit={submit}>
+  return <div className="modal-backdrop" onKeyDown={escCloses}><form className="modal export-dialog" role="dialog" aria-modal="true" aria-labelledby="flat-export-title" onSubmit={submit}>
     <div className="modal-heading"><h2 id="flat-export-title">Export flat pattern</h2><button type="button" className="icon-button" title="Close" onClick={onClose}><X size={16} /></button></div>
     <div className="modal-body">
-      <p className="dialog-hint">Every sheet-metal part flat, in millimetres: the cut outline and holes, and the bend lines.</p>
+      <p className="dialog-hint">Flat patterns with bend lines, in mm.</p>
       {choice('layers', 'Layers')}
       {choice('splines', 'Curves')}
       {choice('labels', 'Part names')}

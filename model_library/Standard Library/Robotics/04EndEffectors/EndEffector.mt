@@ -1,13 +1,13 @@
 MT EndEffector {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "What a robot holds at its tool flange: gripper, torch, spindle, and its tool centre point.";
     concepts {
       Robotics.EndEffector;
     }
   }
 
-  configuration {
+  parameters {
     parameter String kind domain ["gripper", "vacuum", "welding torch", "spindle", "tool changer"] default "gripper";
     parameter Mass mass domain [0 kg, 1000 kg] default 1 kg;
   }

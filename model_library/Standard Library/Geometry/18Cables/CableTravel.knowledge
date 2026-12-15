@@ -7,10 +7,9 @@ knowledge Geometry.Cables.CableTravel {
   input outsideDiameter "the cable's outside diameter; 0 uses the diameter of the cable type";
   input slack "extra cable length for strain relief and movement";
   input label "the wire's signal name";
-  input color "colour that overrides the cable type's colour";
+  input colour "the colour, over the cable type's own; empty keeps that";
   input material "the material given to the cable solid";
   aliases { "cable travel"; "cable slack"; "cable over joint"; }
   works "computes the cable length needed over a moving joint with slack";
-  input colour "display colour of the part; empty uses the default";
   shows { kind layout; why "places other features: layout"; }
 }

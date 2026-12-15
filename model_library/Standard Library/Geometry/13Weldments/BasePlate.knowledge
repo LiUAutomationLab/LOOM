@@ -4,6 +4,8 @@ knowledge Geometry.Weldments.BasePlate {
   input holeDiameter "diameter of a bolt hole in each corner; 0 leaves it plain";
   input holeInset "how far the holes sit in from the plate edges; 0 means 1.5 hole diameters";
   input overhang "how far the plate extends past the end outline on every side";
+  input separate "keeps the plate a body of its own with its own line in the lists; off joins it to the member";
+  input plateMaterial "material of the plate; empty uses the member's";
   input solid "the member the plate is joined to";
   input thickness "plate thickness";
   aliases { "base plate"; "column foot plate"; "foot plate"; "anchor plate"; }

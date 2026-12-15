@@ -1,0 +1,22 @@
+name: Something is wrong
+description: A bug, a crash, or a model that does not build as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: {label: What happened, and what did you expect?, description: The steps, one per line, help most. Drop a picture in if it is something you see.}
+    validations: {required: true}
+  - type: textarea
+    id: model
+    attributes: {label: The model, description: "A small MT file that shows it, or the name of the example model. Leave private work out.", render: text}
+  - type: textarea
+    id: error
+    attributes: {label: The error, description: From the window where LOOM runs, or from the browser console (F12)., render: text}
+  - type: input
+    id: version
+    attributes: {label: Version, description: "File → About LOOM, or: git rev-parse --short HEAD"}
+    validations: {required: true}
+  - type: dropdown
+    id: os
+    attributes: {label: Where does it run?, options: [Windows, macOS (Apple Silicon), macOS (Intel), Linux]}
+    validations: {required: true}

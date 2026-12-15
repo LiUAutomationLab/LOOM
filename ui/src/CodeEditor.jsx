@@ -1,5 +1,5 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
-import { Annotation, Compartment, EditorState } from '@codemirror/state';
+import { Annotation, Compartment, EditorState, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, crosshairCursor, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, rectangularSelection } from '@codemirror/view';
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { bracketMatching, codeFolding, foldGutter, foldKeymap, foldService, indentOnInput } from '@codemirror/language';
@@ -15,8 +15,10 @@ import { editorGuides } from './editorGuides.js';
 import { mtMinimap } from './mtMinimap.js';
 import { formatMt, intelligentCompletions, mtIntelligence, openSymbolPicker, renameSymbol } from './mtIntelligence.js';
 import { refreshDefaults } from './mtValues.js';
+import { SPEEDS, endOfWork, lineEnd, setWaiting, typedCode, typedPieces, typist, waiting, writtenPieces } from './typedCode.js';
 import { useSetting } from './useSettings.js';
 import { getValues, updateSetting } from './settings.js';
+import { PAUSE_MS, changedRange, newestAt } from './followChanges.js';
 
 // The fold arrow in the gutter: a chevron that points down when the block is open and right when it is folded.
 // CSS shows the open ones only while the pointer is over the gutter, as VS Code does; a folded block always shows.
@@ -47,7 +49,31 @@ const theme = EditorView.theme({
   '.cm-tooltip': { border: '1px solid var(--ccfd6d9)', borderRadius: '8px', backgroundColor: 'var(--cffffff)', color: 'var(--c20282c)' },
   '.cm-panels': { backgroundColor: 'var(--cf8fafb)', color: 'var(--c20282c)', borderColor: 'var(--cdce3e5)' },
   '.cm-searchMatch': { backgroundColor: 'var(--code-match)' },
+  '.cm-typing-cursor.waiting': { animation: 'cm-blink 1.1s steps(1) infinite' },   // CodeMirror's own caret blink
+  '.cm-typing-cursor': { display: 'inline-block', width: '2px', height: '1.1em', marginRight: '-2px', verticalAlign: 'text-bottom', backgroundColor: 'var(--c18765c)' },
+  '.cm-step-mark': { backgroundColor: 'color-mix(in srgb, var(--c18765c) 17%, transparent)' },   // no edge bar: a wrapped line's hanging indent starts at the edge, and a bar covered its first letter
 }, {});
+
+// The selected step's block (selectedStep.js): the lines of the step picked in the Browser or the 3D view, marked as a peek result is.
+// It moves with edits above it, and goes when another step is marked, the mark is cleared, or the person clicks or types in the code.
+const setStepMark = StateEffect.define();
+const stepMark = StateField.define({
+  create: () => Decoration.none,
+  update(marks, tr) {
+    for (const effect of tr.effects) if (effect.is(setStepMark)) {
+      if (!effect.value) return Decoration.none;
+      const doc = tr.state.doc, starts = new Set();
+      for (const { from, to } of effect.value.ranges || [effect.value]) {   // the module line, and its binding lines wherever they are
+        if (!(from >= 0 && from <= doc.length)) continue;
+        for (let number = doc.lineAt(from).number, end = doc.lineAt(Math.min(to, doc.length)).number; number <= end; number++) starts.add(doc.line(number).from);
+      }
+      return Decoration.set([...starts].sort((a, b) => a - b).map(at => Decoration.line({ class: 'cm-step-mark' }).range(at)));
+    }
+    if (marks.size && (tr.isUserEvent('select.pointer') || tr.isUserEvent('input') || tr.isUserEvent('delete'))) return Decoration.none;
+    return marks.map(tr.changes);
+  },
+  provide: field => EditorView.decorations.from(field),
+});
 
 // Ctrl+. : the first fix of the problem at the caret (or on its line). Hovering the squiggle lists every fix.
 function quickFix(view) {
@@ -78,7 +104,7 @@ const moduleFold = foldService.of((state, from) => {
   return last ? { from: line.to, to: last.to } : null;
 });
 
-// A line that ends in `[` or `{` folds to the line holding its closing bracket (which stays visible): a sketch's entities list, a section, the algorithm.
+// A line that ends in `[` or `{` folds to the line holding its closing bracket (which stays visible): a sketch's entities list, a section, the steps.
 // Brackets inside "strings" and after // are not counted.
 const bracketFold = foldService.of((state, from) => {
   const line = state.doc.lineAt(from), code = line.text.replace(/\/\/.*$/, '').trimEnd();
@@ -133,7 +159,7 @@ const hanging = ViewPlugin.fromClass(class {
 }, { decorations: instance => instance.decorations });
 const wrapLines = [EditorView.lineWrapping, hanging];
 
-const CodeEditor = forwardRef(function CodeEditor({ value, onChange, onCaret, onUndo, onRedo, readOnly = false, diagnostics = [], classes, onOpenFile, baseline, buildStatus = null, dockProblems = false, label = 'MT editor' }, ref) {
+const CodeEditor = forwardRef(function CodeEditor({ value, onChange, onCaret, onUndo, onRedo, readOnly = false, diagnostics = [], classes, onOpenFile, baseline, buildStatus = null, dockProblems = false, following = false, label = 'MT editor' }, ref) {
   const host = useRef(null), view = useRef(null), latest = useRef({}), pendingScrub = useRef(null);
   latest.current = { onChange, onCaret, onUndo, onRedo, classes, onOpenFile, value, dockProblems };
   const defaultsOn = useSetting('appearance.codeDefaults');
@@ -145,9 +171,17 @@ const CodeEditor = forwardRef(function CodeEditor({ value, onChange, onCaret, on
     focus: () => view.current?.focus(),
     select(from, to) {
       const v = view.current; if (!v) return;
+      typing.current?.finish();
       const max = v.state.doc.length;
       v.dispatch({ selection: { anchor: Math.min(from, max), head: Math.min(to, max) }, effects: EditorView.scrollIntoView(Math.min(from, max), { y: 'center' }) });
       v.focus();
+    },
+    // mark a step's block and bring it into view, without moving the caret or taking the focus from the tree or the 3D view; null clears it
+    mark(range, { scroll = true } = {}) {
+      const v = view.current; if (!v) return;
+      if (!range) { if (v.state.field(stepMark).size) v.dispatch({ effects: setStepMark.of(null) }); return; }
+      const from = Math.min(range.from, v.state.doc.length);
+      v.dispatch({ effects: [setStepMark.of(range), ...(scroll ? [EditorView.scrollIntoView(from, { y: 'center' })] : [])] });
     },
     lineAt: line => { const v = view.current; return v && line >= 1 && line <= v.state.doc.lines ? v.state.doc.line(line) : null; },
     openSymbols: () => view.current && openSymbolPicker(view.current),
@@ -163,7 +197,7 @@ const CodeEditor = forwardRef(function CodeEditor({ value, onChange, onCaret, on
       extensions: [
         lintGutter(), lineNumbers(), diffGutter(), highlightActiveLineGutter(), highlightActiveLine(), drawSelection(), foldGutter({ markerDOM: foldMarker }),   // problems and build dots left of the numbers (VS Code's glyph margin); the fold arrow next to the code
         EditorState.allowMultipleSelections.of(true), EditorView.clickAddsSelectionRange.of(event => (event.altKey || event.ctrlKey || event.metaKey) && !(event.altKey && (event.ctrlKey || event.metaKey))), moduleFold, bracketFold, foldNotes, rectangularSelection(), crosshairCursor(), bracketMatching(), closeBrackets(), indentOnInput(),   // Alt+click adds a cursor (Ctrl+click too); Ctrl+Alt+click is Peek
-        highlightSelectionMatches(), search({ top: true }), autocompletion({ override: [intelligentCompletions(context)] }), mtIntelligence(context), ...mtLanguage, editorGuides(), mtMinimap(), theme, numberScrub, scrubHint,
+        highlightSelectionMatches(), stepMark, typedCode, search({ top: true }), autocompletion({ override: [intelligentCompletions(context)] }), mtIntelligence(context), ...mtLanguage, editorGuides(), mtMinimap(), theme, numberScrub, scrubHint,
         keymap.of([
           { key: 'Alt-z', run: () => { updateSetting('appearance.codeWrap', getValues()['appearance.codeWrap'] === false); return true; } },
           { key: 'Mod-.', run: quickFix, preventDefault: true },
@@ -202,13 +236,62 @@ const CodeEditor = forwardRef(function CodeEditor({ value, onChange, onCaret, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const typing = useRef(null);   // typedCode.js: what an agent writes appears as it would be typed
+  const writer = () => typing.current || (typing.current = typist(view.current, {
+    onLine: (from, at) => view.current.dispatch({ effects: [setStepMark.of({ from, to: at }),
+      ...(Date.now() - leftAlone.current > PAUSE_MS ? [EditorView.scrollIntoView(at, { y: 'center' })] : [])] }),
+    onEnd: () => { if (!follow.current && view.current?.state.field(stepMark).size) window.setTimeout(() => view.current?.dispatch({ effects: setStepMark.of(null) }), 900); },
+  }));
+  useEffect(() => () => { typing.current = null; }, []);
+  const follow = useRef(false), leftAlone = useRef(0), newest = useRef(null);   // following: an agent is building, so each edit it makes is brought into view and marked
+  useEffect(() => {
+    if (following) { follow.current = true; leftAlone.current = 0; newest.current = null; return undefined; }
+    if (!follow.current) return undefined;
+    const timer = setTimeout(() => {   // the last edit and the end of the build come together: it is shown before the following stops
+      follow.current = false;
+      if (!typing.current?.typing() && view.current?.state.field(stepMark).size) view.current.dispatch({ effects: setStepMark.of(null) });   // still typing: the mark goes when it is done
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [following]);
+  useEffect(() => {   // the person scrolls or clicks in the code: it stays where they are for a while
+    const box = host.current, touched = event => { leftAlone.current = Date.now(); if (event.type !== 'wheel') typing.current?.finish(); };   // a click or a key wants the code, not the show
+    for (const name of ['wheel', 'pointerdown', 'keydown']) box.addEventListener(name, touched, { passive: true, capture: true });
+    return () => { for (const name of ['wheel', 'pointerdown', 'keydown']) box.removeEventListener(name, touched, { capture: true }); };
+  }, []);
+
   useEffect(() => {   // text changed outside the editor: undo, a form, the node modeller, a reload
     const v = view.current;
     if (!v || v.state.doc.toString() === value) return;
-    const opening = v.state.doc.length === 0;
+    const opening = v.state.doc.length === 0, changed = !opening && follow.current ? changedRange(v.state.doc.toString(), value) : null;
+    if (changed && value.length) {   // only what changed is replaced, so folds and the place on screen hold when the person is reading
+      const at = newestAt(value, changed); newest.current = lineEnd(value, at);
+      const change = { from: changed.from, to: changed.toOld, insert: value.slice(changed.from, changed.toNew) };
+      const speed = SPEEDS[getValues()['appearance.codeTyping']];   // letters that appear, nothing that moves: the setting decides, not the system's reduced motion
+      typing.current?.finish();   // the next step is here: the one before it is shown whole
+      const pieces = speed && !document.hidden ? typedPieces(writtenPieces(v.state.doc.toString(), value), value) : [];
+      if (pieces.length) {
+        const hand = writer();
+        v.dispatch({ changes: change, annotations: external.of(true), effects: hand.ready(value, pieces, speed) });
+        hand.go();
+        return;
+      }
+      v.dispatch({ changes: change, annotations: external.of(true),
+        effects: [setStepMark.of(changed.toNew > changed.from ? { from: value.lastIndexOf('\n', at) + 1, to: at } : null),
+          ...(Date.now() - leftAlone.current > PAUSE_MS ? [EditorView.scrollIntoView(at, { y: 'center' })] : [])] });
+      return;
+    }
     v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: value }, annotations: external.of(true), selection: { anchor: Math.min(v.state.selection.main.head, value.length) } });
     if (opening) foldLongStrings(v);   // the file's text arrived after the editor opened
   }, [value]);
+
+  useEffect(() => {   // an agent is at work: a blinking cursor waits after the newest line, also while nothing is being written
+    const v = view.current;
+    if (!v) return;
+    const at = following && value ? Math.min(newest.current ?? endOfWork(value), v.state.doc.length) : null;
+    if (v.state.field(waiting) === at) return;
+    const first = at !== null && newest.current === null && Date.now() - leftAlone.current > PAUSE_MS;
+    v.dispatch({ effects: [setWaiting.of(at), ...(first ? [EditorView.scrollIntoView(at, { y: 'nearest', yMargin: 60 })] : [])] });
+  }, [following, value]);
 
   useEffect(() => {   // the saved text the change bars compare against
     view.current?.dispatch({ effects: setBaseline.of(baseline ?? null) });

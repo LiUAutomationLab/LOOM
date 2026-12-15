@@ -1,24 +1,23 @@
 MT TableAssembly {
-  // This file's kind (role) and whether it is reusable (Template).
+  // What this file is: an assembly others can use with their own sizes.
   descriptor { role Assembly; version "0.1"; usage Template; }
 
-  // One plain sentence for the library.
-  naturalLanguage { summary "The parametric table as an assembly: an oak top lifted to leg height, four round legs fixed under its corners, and a storage box and a glass cup standing on it. Each part is its own file in library/."; }
+  // What the assembly is and what it is for, as the library shows it.
+  about { summary "The parametric table as an assembly: an oak top lifted to leg height, four round legs fixed under its corners, and a storage box and a glass cup standing on it. Each part is its own file in library/."; }
 
   // What comes out: each part, as the joints placed it.
-  methodSignature {
-    values configuration;
-    output Solid top source algorithm.topOnLegs.solid;
-    output Solid leg1 source algorithm.leg1Under.solid;
-    output Solid leg2 source algorithm.leg2Under.solid;
-    output Solid leg3 source algorithm.leg3Under.solid;
-    output Solid leg4 source algorithm.leg4Under.solid;
-    output Solid box source algorithm.boxOnTop.solid;
-    output Solid cup source algorithm.cupOnTop.solid;
+  outputs {
+    output Solid top source steps.topOnLegs.solid;
+    output Solid leg1 source steps.leg1Under.solid;
+    output Solid leg2 source steps.leg2Under.solid;
+    output Solid leg3 source steps.leg3Under.solid;
+    output Solid leg4 source steps.leg4Under.solid;
+    output Solid box source steps.boxOnTop.solid;
+    output Solid cup source steps.cupOnTop.solid;
   }
 
   // Changeable inputs: the same names as Table.mt, so a study can move between them.
-  configuration {
+  parameters {
     parameter Length tableLength domain [0.1 m,10 m] default 1.6 m;
     parameter Length tableWidth domain [0.1 m,10 m] default 0.9 m;
     parameter Length legHeight domain [0.1 m,3 m] default 0.72 m;
@@ -28,7 +27,7 @@ MT TableAssembly {
   }
 
   // Steps: bring in the parts, lift the top to leg height, then fix the legs under it and the box and cup on it.
-  algorithm {
+  steps {
     // parts, each from its own file in library/
     module Table.library.OakTableTop topPart;
     topPart.length = inputs.tableLength;

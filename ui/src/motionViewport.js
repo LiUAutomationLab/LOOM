@@ -4,7 +4,7 @@
 //
 // Events (window), all in model metres and model axes (the scene's axes are (x, z, -y) of the model's):
 //   mt-motion-overlay  detail: { contacts?, trace?, target? } | null   draw or replace those layers (a key set to null clears that layer; null clears all)
-//                      contacts: contact rows ({a, b, state, at}); trace: [[x, y, z]...]; target: [x, y, z]
+//                      contacts: contact rows ({a, b, state, at}); trace: [[x, y, z]...]; target: [x, y, z]; trails: [[[x, y, z]...]...] (exploded views)
 //   mt-joint-drag      detail: { handles } | null                       turn dragging on for these joint handles (motion.handles), or off
 //   mt-joint-dragging  detail: { parameter, value, unit, text }         sent by this module while a part is dragged
 //   mt-joint-dragged   detail: { parameter, value, unit, text }         sent when the drag ends: the value to write
@@ -135,7 +135,7 @@ export function attachMotionViewport({ scene, getCamera, renderer, controls, wak
   const group = new THREE.Group();
   group.name = 'motion-overlay';
   scene.add(group);
-  const layers = { contacts: null, trace: null, target: null };
+  const layers = { contacts: null, trace: null, target: null, trails: null };
   const disposeObject = object => object.traverse(child => { child.geometry?.dispose(); child.material?.dispose(); });
   const size = () => {
     const box = new THREE.Box3();
@@ -151,6 +151,11 @@ export function attachMotionViewport({ scene, getCamera, renderer, controls, wak
     if (key === 'trace' && value?.length) {
       const line = onTop(new THREE.Line(new THREE.BufferGeometry().setFromPoints(value.map(p => new THREE.Vector3(...toScene(p)))), new THREE.LineBasicMaterial({ color: 0xe8710a })));
       layer.add(line, dot3(value[0], 0x2e9e5b, r), dot3(value[value.length - 1], 0xe8710a, r));
+    }
+    if (key === 'trails') for (const points of value) {      // the way each part of an exploded view went: a dashed line behind the parts in front of it
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points.map(p => new THREE.Vector3(...toScene(p)))), new THREE.LineDashedMaterial({ color: 0x6b7a88, dashSize: r * 1.2, gapSize: r * 0.8 }));
+      line.computeLineDistances(); line.raycast = () => {};
+      layer.add(line);
     }
     if (key === 'target' && value) {
       layer.add(dot3(value, 0x3d86dc, r * 1.4));

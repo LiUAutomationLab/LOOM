@@ -95,19 +95,19 @@ def op_groove_weld(raw):
     if angle == 0 and gap == 0:
         raise ValueError('A square groove (angle 0) needs a root gap to fill')
     across = _unit(_cross(direction, up))
-    bottom, top = gap / 2, gap / 2 + depth * math.tan(angle / 2)
-    points = [_add(start, _mul(-depth, up), _mul(-bottom, across)), _add(start, _mul(-depth, up), _mul(bottom, across)),
-              _add(start, _mul(top, across))]
-    if cap > 0:
-        points.append(_add(start, _mul(cap, up)))
-    points.append(_add(start, _mul(-top, across)))
-    if bottom == 0:
-        points = points[1:]
-    loop = [{'kind': 'line', 'a': points[i], 'b': points[(i + 1) % len(points)]} for i in range(len(points))]
+    shape = str(raw.get('shape') or 'V').strip()
+    if shape != 'V' and angle >= math.radians(75) and shape in ('bevel', 'J'):
+        raise ValueError(f'angle: one side of a {shape} groove leans less than 75 degrees')
+    from mtstudio.kernel.geometry_groove_shapes import section
+    root = _add(start, _mul(-depth, up))
+    radius = _num(raw.get('rootRadius', 0.0), 'rootRadius', nonnegative=True)
+    place = lambda point: _add(root, _mul(point[0], across), _mul(point[1], up))
+    loop = [{'kind': 'line', 'a': place(piece[0]), 'b': place(piece[1])} if len(piece) == 2 else {'kind': 'arc', 'a': place(piece[0]), 'm': place(piece[1]), 'b': place(piece[2])}
+            for piece in section(shape, depth, angle, gap, radius, cap, _dot(_sub(click, start), across))]
     solid = native_solid({'op': 'sketch_extrude', 'loops': [loop], 'normal': direction, 'vector': _sub(end, start)})
-    kind = f'groove {round(math.degrees(angle), 3):g} deg V' if angle > 0 else 'groove square'
+    kind = f'groove {round(math.degrees(angle), 3):g} deg {shape}' if angle > 0 or shape in ('U', 'J') else 'groove square'
     solid = _finish(solid, raw, kind, depth, math.dist(start, end))
-    solid['properties']['Groove'] = f'{round(math.degrees(angle), 3):g} deg, root gap {_mm(gap)} mm' + (f', cap {_mm(cap)} mm' if cap else '')
+    solid['properties']['Groove'] = f'{round(math.degrees(angle), 3):g} deg, root gap {_mm(gap)} mm' + (f', root radius {_mm(radius)} mm' if shape in ('U', 'J') else '') + (f', cap {_mm(cap)} mm' if cap else '')
     return solid
 
 
@@ -118,8 +118,27 @@ def op_plug_weld(raw):
     centre = _add(click, _mul(_dot(_sub(on_plane, click), up), up))      # on the face's plane
     diameter = _num(raw.get('diameter', 0.012), 'diameter', positive=True)
     depth = _num(raw.get('depth', 0.0), 'depth', nonnegative=True) or _thickness_below(raw['solid'], centre, up, 'at')
+    if raw.get('slotEnd') is not None:      # a slot from the first click to the second (audit TR-037)
+        return _slot_weld(raw, centre, up, diameter, depth)
     solid = native_solid({'op': 'cylinder', 'start': _add(centre, _mul(-depth, up)), 'end': centre, 'radius': diameter / 2})
     return _finish(solid, raw, 'plug', diameter, depth)
+
+
+def _slot_weld(raw, centre, up, width, depth):
+    from mtstudio.kernel.geometry_kernel import _point, native_solid
+    far = list(_point(raw['slotEnd'], 'slotEnd'))
+    far = _add(far, _mul(_dot(_sub(centre, far), up), up))      # on the same face
+    run = math.dist(centre, far)
+    if run < 1e-5:
+        raise ValueError('slotEnd: the second click is on the first one: click where the slot ends')
+    along = _mul(1 / run, _sub(far, centre))
+    side = _mul(width / 2, _cross(up, along))
+    arc = lambda at, way: [_add(at, _mul(math.cos(turn), side), _mul(way * math.sin(turn) * width / 2, along)) for turn in (math.pi * k / 2 for k in range(3))]
+    a, b = arc(far, 1), arc(centre, -1)
+    loop = [{'kind': 'arc', 'a': a[0], 'm': a[1], 'b': a[2]}, {'kind': 'line', 'a': a[2], 'b': b[2]}, {'kind': 'arc', 'a': b[2], 'm': b[1], 'b': b[0]}, {'kind': 'line', 'a': b[0], 'b': a[0]}]
+    solid = _finish(native_solid({'op': 'sketch_extrude', 'loops': [loop], 'normal': up, 'vector': _mul(-depth, up)}), raw, 'slot', width, run + width)
+    solid['properties']['Weld depth'] = f'{depth * 1000:.1f} mm'
+    return solid
 
 
 KERNEL_OPS = {
@@ -130,4 +149,17 @@ KERNEL_OPS = {
     'plugWeld': ({'solid': 'Solid', 'at': 'Point', 'diameter': 'Length', 'depth': 'Length', 'process': 'String', 'material': 'String'}, {'solid': 'Solid'},
                  _routing('solid', 'at', 'diameter', 'depth', 'process', 'material'), op_plug_weld,
                  'Plug weld: a round hole through the top plate filled with weld metal, at a click on its face'),
+}
+
+
+def _wrapped(name):
+    def wrap(impl):
+        from mtstudio.kernel import geometry_groove_shapes
+        return getattr(geometry_groove_shapes, name)(impl)
+    return wrap
+
+
+EXTENDS = {
+    'grooveWeld': ({'shape': 'String', 'rootRadius': 'Length', 'cut': 'Boolean', 'other': 'Solid'}, _wrapped('groove_wrap'), {'plate': 'Solid', 'otherPlate': 'Solid'}),
+    'plugWeld': ({'slotEnd': 'Point', 'cut': 'Boolean'}, _wrapped('plug_wrap'), {'plate': 'Solid'}),
 }

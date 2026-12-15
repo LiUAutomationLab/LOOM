@@ -18,7 +18,7 @@ saveProgress(store, progress);
 assert.deepEqual(readProgress(store).done.t1, ['project', 'file']);
 assert.deepEqual(resetTutorial(progress, 't1').done.t1, []);
 assert.deepEqual(readProgress({ getItem() { return '{not json'; } }).done, {});
-assert.deepEqual(readProgress({ getItem() { throw new Error('blocked'); } }).git.host, 'gitlab.liu.se');
+assert.deepEqual(readProgress({ getItem() { throw new Error('blocked'); } }).git.host, 'github.com');
 assert.doesNotThrow(() => saveProgress({ setItem() { throw new Error('full'); } }, progress));
 
 // steps come from the page; nested lists inside a step are not steps
@@ -43,7 +43,7 @@ for (const name of ['00-tour', '01-first-project', '02-sections-from-lists', '03
   }
   for (const [, file] of html.matchAll(/<!--file:(\w+)\.mt-->/g)) assert.ok(readFileSync(checkpointFile(file), 'utf8').startsWith(`MT ${file === 'MyFuselageStructureFrames' ? 'MyFuselageStructure' : file} {`), `${name}: ${file}.mt`);   // the first stage of the structure is shown under the class's own name
   assert.ok(!/coming soon|will appear/i.test(html), `${name}: nothing is promised for later`);
-  assert.ok(!/LOOM|Holistic view|MT source<\/b>/.test(html), `${name}: no names from the old handouts`);
+  assert.ok(!/MT\sStudio|Holistic view|MT source<\/b>/.test(html), `${name}: no names from the old handouts`);
   // The interface wording the tutorials must not slip back to: All modules is a button beside Search that opens a drawer (it was a ribbon tab),
   // and the Browser starts open with its sections closed, so clicking the word Browser would fold the whole panel away.
   assert.ok(!/All modules<\/b>\s+tab/i.test(html) && !/\ball modules tab\b/i.test(html), `${name}: All modules is not a tab any more`);
@@ -57,24 +57,25 @@ assert.equal(nextTutorial({ done: {}, last: 't1' }, list).id, 't1');
 assert.equal(nextTutorial({ done: { t0: ['a'] }, last: 't0' }, list).id, 't1');
 assert.equal(nextTutorial({ done: { t0: ['a'], t1: ['a', 'b'] }, last: 't1' }, list), null);
 
-// GitLab page
-const form = { user: 'abcde123', project: 'my-MT', host: 'gitlab.liu.se' };
+// GitHub page
+const form = { user: 'abcde123', project: 'my-MT', host: 'gitlab.example.org' };
 assert.deepEqual(gitProblems(form), []);
-assert.equal(remoteUrl(form), 'https://gitlab.liu.se/abcde123/my-MT.git');
+assert.equal(remoteUrl(form), 'https://gitlab.example.org/abcde123/my-MT.git');
 assert.equal(projectSlug('  my first MT '), 'my-first-MT');
-assert.equal(newProjectUrl('gitlab.liu.se'), 'https://gitlab.liu.se/projects/new#blank_project');
+assert.equal(newProjectUrl('gitlab.example.org'), 'https://gitlab.example.org/projects/new#blank_project');
+assert.equal(newProjectUrl('github.com'), 'https://github.com/new');
 assert.ok(gitProblems({ ...form, user: '' }).length);
 assert.ok(gitProblems({ ...form, user: 'a b; rm -rf' }).length);
 assert.ok(gitProblems({ ...form, project: 'x/../y' }).length);
 const commands = gitCommands(form, 'Tutorial "2" done $(whoami) `x`').map(row => row.command);
-assert.deepEqual(commands, ['git remote -v', 'git remote set-url origin https://gitlab.liu.se/abcde123/my-MT.git', 'git add .', 'git commit -m "Tutorial 2 done (whoami) x"', 'git branch -M main', 'git push -u origin main']);
+assert.deepEqual(commands, ['git remote -v', 'git remote set-url origin https://gitlab.example.org/abcde123/my-MT.git', 'git add .', 'git commit -m "Tutorial 2 done (whoami) x"', 'git branch -M main', 'git push -u origin main']);
 assert.equal(gitCommands(form, '   ')[3].command, 'git commit -m "My modifications"');
-assert.equal(remoteIsOwn('https://gitlab.liu.se/abcde123/my-MT.git', form), true);
-assert.equal(remoteIsOwn('https://gitlab.liu.se/ABCDE123/other', form), true);
-assert.equal(remoteIsOwn('https://gitlab.liu.se/mehta77/cadagent.git', form), false);
-assert.equal(remoteIsOwn('https://gitlab.liu.se/abcde1234/my-MT.git', form), false);
+assert.equal(remoteIsOwn('https://gitlab.example.org/abcde123/my-MT.git', form), true);
+assert.equal(remoteIsOwn('https://gitlab.example.org/ABCDE123/other', form), true);
+assert.equal(remoteIsOwn('https://github.com/LiUAutomationLab/LOOM', form), false);
+assert.equal(remoteIsOwn('https://gitlab.example.org/abcde1234/my-MT.git', form), false);
 assert.equal(remoteIsOwn('', form), false);
-assert.equal(remoteIsOwn('https://gitlab.liu.se/mehta77/cadagent.git', { ...form, user: '' }), false);
+assert.equal(remoteIsOwn('https://github.com/LiUAutomationLab/LOOM', { ...form, user: '' }), false);
 
 // the Learn ribbon offers the panel
 const learn = COMMAND_TABS.find(tab => tab.id === 'learn').panels.flatMap(panel => panel.commands).map(command => command.action);
@@ -95,7 +96,7 @@ console.log('learn: ok');
   const list = [{ id: 't0', shelf: 'course', steps: ['a'] }, { id: 't7', shelf: 'workshop', steps: ['a'] }, { id: 't9', shelf: 'workshop', steps: ['a'] }, { id: 't12', shelf: 'workshop', steps: ['a', 'b'] }];
   assert.deepEqual(shelves(list).map(shelf => [shelf.id, shelf.items.map(item => item.id)]), [['course', ['t0']], ['workshop', ['t7', 't9', 't12']]]);
   const fresh = readProgress({ getItem() { return null; } });
-  const sheet = 'MT Bracket {\n  algorithm {\n    module Geometry.Sketches.Sketch s;\n    module Geometry.SheetMetal.SheetMetalFlange flange;\n  }\n}';
+  const sheet = 'MT Bracket {\n  steps {\n    module Geometry.Sketches.Sketch s;\n    module Geometry.SheetMetal.SheetMetalFlange flange;\n  }\n}';
   assert.equal(suggestTutorial(sheet, list, fresh)?.id, 't12');   // sheet metal wins over the sketch in it
   assert.equal(suggestTutorial('    module Geometry.Hardware.HoleWizard holes;', list, fresh)?.id, 't9');
   assert.equal(suggestTutorial('    module Geometry.Solids.Box box;', list, fresh), null);

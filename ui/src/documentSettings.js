@@ -8,8 +8,11 @@ export const UNIT_CHOICES = ['mm', 'cm', 'm', 'in', 'ft'];
 export const PRECISION_CHOICES = [0, 1, 2, 3, 4, 5, 6];
 // The other document properties (studio_document.py checks the same lists): angles and masses are shown in, the drawing
 // projection, and the label of each choice.
-export const ANGLE_CHOICES = [['deg', 'Degrees'], ['rad', 'Radians']];
+export const ANGLE_CHOICES = [['deg', 'Degrees'], ['rad', 'Radians'], ['dms', 'Degrees, minutes, seconds']];
 export const MASS_CHOICES = [['g', 'g'], ['kg', 'kg'], ['lb', 'lb']];
+// ISO 2768-1: what a size without a tolerance of its own may be off by. Drawings, stack-ups and the Parameters window read it (DM-099).
+export const GENERAL_TOLERANCE_CHOICES = [['f', 'ISO 2768 fine'], ['m', 'ISO 2768 medium'], ['c', 'ISO 2768 coarse'], ['v', 'ISO 2768 very coarse']];
+export const DRAWING_STANDARD_CHOICES = [['ISO', 'ISO GPS'], ['ASME', 'ASME Y14.5']];
 export const PROJECTION_CHOICES = [['first', 'First angle (ISO, Europe)'], ['third', 'Third angle (ANSI, US)']];
 
 let current = { units: null, precision: null, angles: null, mass: null };
@@ -34,7 +37,7 @@ export const displayFor = (document, settings) => ({
   angles: pick(document?.angles ?? document?.angle_units, ANGLE_CHOICES) || 'deg',
   mass: pick(document?.mass ?? document?.mass_units, MASS_CHOICES) || 'kg',
   dual: UNIT_CHOICES.includes(settings['design.dualUnits']) ? settings['design.dualUnits'] : '',   // PF-062: labels only (format.lengthShown)
-  fractions: Number(settings['design.inchFractions']) || 0,
+  fractions: Number(settings['design.inchFractions']) || 0, ...(settings['design.feetInches'] ? { feetInches: true } : {}),
 });
 
 const MASS_FACTORS = { g: 1000, kg: 1, lb: 1 / 0.45359237 };

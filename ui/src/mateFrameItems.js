@@ -7,7 +7,7 @@ const reads = text => /^\s*[A-Za-z_]\w*\.[A-Za-z_]\w*\s*$/.test(String(text ?? '
 // The menu rows for a module: one per side whose point is a pick on a part (its target on the parent, its own point on the part it moves).
 export function mateFrameItems(module = {}) {
   const own = module.bindings || {}, items = [];
-  if (picked(own.toPoint) && reads(own.parent) && String(own.toFrame ?? '').replace(/"/g, '').trim() !== 'parent')
+  if (picked(own.toPoint) && reads(own.parent))     // on a part that joints move the server says why not (pick_names.pick_frame)
     items.push({ id: 'frame-to', label: `Save target pick as a frame on ${String(own.parent).split('.')[0]}`, icon: 'Crosshair', run: { type: 'command', command: 'joint.pick_frame', params: { name: module.name, side: 'to' } } });
   if (picked(own.fromPoint) && reads(own.solid))
     items.push({ id: 'frame-from', label: `Save part pick as a frame on ${String(own.solid).split('.')[0]}`, icon: 'Crosshair', run: { type: 'command', command: 'joint.pick_frame', params: { name: module.name, side: 'from' } } });

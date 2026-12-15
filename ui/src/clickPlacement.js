@@ -46,6 +46,7 @@ const LENGTH_TRIPLES = {
   TranslateSolid: [{ fields: ['dx', 'dy', 'dz'], label: 'Move', distance: 'Distance' }],
   PlaceSolid: [{ fields: ['dx', 'dy', 'dz'], label: 'Shift', distance: 'Distance' }],
   PlaceSolids: [{ fields: ['dx', 'dy', 'dz'], label: 'Shift', distance: 'Distance' }],
+  ComponentPattern: [{ fields: ['dx', 'dy', 'dz'], label: 'Direction', distance: 'Spacing' }],
   LinearPattern: [{ fields: ['dx', 'dy', 'dz'], label: 'Direction', distance: 'Spacing' }],
   RectangularPattern: [{ fields: ['dxA', 'dyA', 'dzA'], label: 'Direction 1', distance: 'Spacing 1' }, { fields: ['dxB', 'dyB', 'dzB'], label: 'Direction 2', distance: 'Spacing 2' }],
   // TG-037: a way only (three plain numbers, no distance): +X ... -Z, or a click on an edge or a face (a pipe's end face for the header, its side

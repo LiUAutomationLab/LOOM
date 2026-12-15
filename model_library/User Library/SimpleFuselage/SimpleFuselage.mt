@@ -1,16 +1,15 @@
 MT SimpleFuselage {
   descriptor { usage Template; }
-  naturalLanguage { summary "A simple fuselage made of four round sections (nose, cabin front, cabin aft, tail), all defined in this file. Three lists say where each section is, how big it is and how high it sits; a loop makes the circles; LoftSurface joins them into a skin and LoftSolid into one solid."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.volume.solid;
-    output Surface skin source algorithm.skin.surface;
-    output List<Profile> sections source algorithm.sections;
-    output List<Length> positions source algorithm.positions;
-    output List<Length> radii source algorithm.radii;
-    output List<Length> heights source algorithm.heights;
+  about { summary "A simple fuselage made of four round sections (nose, cabin front, cabin aft, tail), all defined in this file. Three lists say where each section is, how big it is and how high it sits; a loop makes the circles; LoftSurface joins them into a skin and LoftSolid into one solid."; }
+  outputs {
+    output Solid solid source steps.volume.solid;
+    output Surface skin source steps.skin.surface;
+    output List<Profile> sections source steps.sections;
+    output List<Length> positions source steps.positions;
+    output List<Length> radii source steps.radii;
+    output List<Length> heights source steps.heights;
   }
-  configuration {
+  parameters {
     parameter Length length domain [1 m, 100 m] default 12 m;
     parameter Length radius domain [0.1 m, 10 m] default 1 m;
     parameter Length noseLength domain [0.1 m, 50 m] default 2.5 m;
@@ -18,7 +17,7 @@ MT SimpleFuselage {
     parameter Length tailRadius domain [0.01 m, 10 m] default 0.2 m;
     parameter Length tailUpsweep domain [-5 m, 5 m] default 0.6 m;
   }
-  algorithm {
+  steps {
     // The cabin needs some length left between the nose and the tail.
     check inputs.noseLength + inputs.tailLength < inputs.length;
     let Length noseRadius = 0.25 * inputs.radius;

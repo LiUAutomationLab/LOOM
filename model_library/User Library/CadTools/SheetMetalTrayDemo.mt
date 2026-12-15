@@ -1,12 +1,11 @@
 MT SheetMetalTrayDemo {
   descriptor { version "0.1"; usage Instance; }
-  naturalLanguage { summary "Sheet-metal tray: a base flange (the sheet rules: thickness, bend radius, K-factor) with an upright edge flange on each of its four edges, a hole drilled through the base, and its flat pattern laid beside it. Each flange edge is named by a point that follows the parameters, so the tray resizes without redrawing. Sheet Metal > Export flat pattern downloads the flat pattern; Bend table lists the four bends."; }
-  methodSignature {
-    values configuration;
-    output Solid tray source algorithm.tray.solid;
-    output Solid blank source algorithm.blank.solid;
+  about { summary "Sheet-metal tray: a base flange (the sheet rules: thickness, bend radius, K-factor) with an upright edge flange on each of its four edges, a hole drilled through the base, and its flat pattern laid beside it. Each flange edge is named by a point that follows the parameters, so the tray resizes without redrawing. Sheet Metal > Export flat pattern downloads the flat pattern; Bend table lists the four bends."; }
+  outputs {
+    output Solid tray source steps.tray.solid;
+    output Solid blank source steps.blank.solid;
   }
-  configuration {
+  parameters {
     parameter Length length domain [0.02 m,1 m] default 0.12 m;
     parameter Length depth domain [0.02 m,1 m] default 0.08 m;
     parameter Length height domain [0.005 m,0.5 m] default 0.025 m;
@@ -14,7 +13,7 @@ MT SheetMetalTrayDemo {
     parameter Length bendRadius domain [0.0005 m,0.05 m] default 0.002 m;
     parameter Length holeDiameter domain [0.001 m,0.05 m] default 0.012 m;
   }
-  algorithm {
+  steps {
     module Geometry.Planes.StandardPlane ground; ground.orientation = "XY";
     module Geometry.Points.PointXYZ a;
     a.x = 0 m;

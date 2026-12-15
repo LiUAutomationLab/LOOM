@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { breadcrumbTrail, projectOf } from './src/breadcrumbs.js';
@@ -29,6 +30,12 @@ test('a feature that is a model of the library adds a step that opens that model
   const trail = breadcrumbTrail({ sourcePath: 'User Library/Table/SimpleTable.mt', libraryPaths: paths, modules, selectedFeature: 'legs', classes });
   const last = trail.at(-1);
   assert.equal(last.kind, 'class'); assert.equal(last.label, 'TableTop'); assert.equal(last.open, 'User Library/Table/TableTop.mt');
+});
+
+test('the pick bars take the row of the trail when no trail is shown', () => {
+  const css = name => readFileSync(new URL(`./src/${name}`, import.meta.url), 'utf8');
+  assert.match(css('viewBars.css'), /\.three-viewport:not\(:has\(> \.model-crumbs\)\), \.app-shell\.zen \.three-viewport \{ --no-trail: 36px; \}/);
+  for (const top of ['46px', '80px', '116px']) assert.ok(css('styles.css').includes(`top: calc(${top} - var(--no-trail, 0px))`), top);   // pick modes, what is picked, Quick mates: all move together
 });
 
 test('nothing open is an empty trail; a feature that no longer exists adds no step', () => {

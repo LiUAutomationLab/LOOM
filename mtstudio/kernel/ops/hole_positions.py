@@ -17,14 +17,14 @@ def positions_wrap(impl):
         points = list(raw.get('positions') or [])
         if not points:
             return impl(raw)
-        from mtstudio.kernel.geometry_kernel import KERNEL, _num, _point, shape_of
+        from mtstudio.kernel.geometry_kernel import KERNEL, _num, _point, picked_point, shape_of
         from mtstudio.kernel.geometry_model_options import _pts
         from mtstudio.kernel.geometry_placed_features import point_from_edges
         first = raw['at']
         edges = _pts(raw, 'edgeAt')
         if edges:   # the first hole dimensioned from two edges; the other positions are where they are
             distances = [_num(d, 'edgeDistances') for d in raw.get('edgeDistances') or []]
-            placed, _ = point_from_edges(shape_of(raw['solid']), list(_point(first, 'at')), edges, distances)
+            placed, _ = point_from_edges(shape_of(raw['solid']), picked_point(first), edges, distances)
             first = {'coordinates': placed}
         kept, seen = [first], [list(_point(first, 'at'))]
         for point in points:

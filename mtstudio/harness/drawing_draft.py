@@ -19,7 +19,7 @@ from pathlib import Path
 
 from mtstudio.harness import evaluators
 
-FORMS = ('view V5 back', 'section A of V1 at x 30 mm', 'detail B of V1 at (30 mm, 12 mm, 5 mm) radius 6 mm scale 5:1', 'auxiliary C of V1 normal (0, 1, 1)', 'broken x from 40 mm to 160 mm')   # the forms the drawing language reads
+from mtstudio.language.document_grammar import HAND_FORMS as FORMS   # the forms the drawing language reads (one table: document_grammar.py)
 COMMANDS = {'sheet.set': {'summary': 'Set one layout setting of the sheet', 'params': 'key: size|orientation|projection|scale|spacing|hidden|iso; value'},
             'views.add': {'summary': 'Add a view, section, detail, auxiliary or broken view', 'params': 'statement, one of the forms: ' + '; '.join(FORMS)},
             'views.remove': {'summary': 'Remove a view by its id', 'params': 'id: for example V4 or A'}}

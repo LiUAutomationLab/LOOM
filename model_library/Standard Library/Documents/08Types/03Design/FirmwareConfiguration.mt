@@ -1,6 +1,6 @@
 MT FirmwareConfiguration extends Documents.Profiles.ModelProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "model"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "The settings a piece of firmware is released with: parameter values, versions and the hardware they belong to, as one controlled document.";
     concepts {
       Documents.Type;

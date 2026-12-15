@@ -1,4 +1,5 @@
 import React from 'react';
+import InfoTip from './InfoTip.jsx';
 import { ACTIONS, ACTION_LABELS, BUTTONS, MODIFIERS, cleanOverrides, effectiveMap, gestureKey, gestureLabel, presetAction } from './mouseMapping.js';
 
 // The mouse gestures of the 3D view as a table: a row per modifier, a column per button. The preset's own action is the one shown plain; one the person
@@ -19,7 +20,7 @@ export default function GestureTable({ preset, overrides, onChange, lit = null }
               {ACTIONS.map(action => <option key={action} value={action}>{ACTION_LABELS[action]}</option>)}</select></td>; })}
       </tr>)}</tbody>
     </table>
-    <p className="gesture-note">Drag with the button while holding the key. “Nothing” leaves the button to the app: left selects, right opens the menu. The wheel zooms. Command counts as Ctrl. The sketch follows the same table for the middle and right buttons (a flat drawing has nothing to orbit, so orbit pans it there; the MT preset keeps the middle button as pan in a sketch), and for Alt + left where it is set.
+    <p className="gesture-note">Drag with the button while holding the key. <InfoTip about="the table">“Nothing” leaves the button to the app: left selects, right opens the menu. The wheel zooms. Command counts as Ctrl. The sketch follows the same table for the middle and right buttons (a flat drawing has nothing to orbit, so orbit pans it there; the MT preset keeps the middle button as pan in a sketch), and for Alt + left where it is set.</InfoTip>
       {changed > 0 && <> {changed} changed from the preset. <button type="button" className="link-button" onClick={() => onChange({})}>Restore the preset</button></>}</p>
   </div>;
 }

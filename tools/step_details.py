@@ -14,7 +14,16 @@ from pathlib import Path
 
 def read_details(path):
     data = Path(path).read_bytes()
-    text = lambda b: b.decode('latin-1').replace("''", "'")
+
+    def text(raw):
+        """A string of the file as it reads: UTF-8 or Western European bytes, and the codes \\X2\\00E4\\X0\\ and \\X\\E4 for other letters."""
+        try:
+            said = raw.decode('utf-8')
+        except UnicodeDecodeError:
+            said = raw.decode('latin-1')
+        said = re.sub(r'\\X2\\((?:[0-9A-Fa-f]{4})+)\\X0\\', lambda m: bytes.fromhex(m.group(1)).decode('utf-16-be', 'replace'), said)
+        said = re.sub(r'\\X\\([0-9A-Fa-f]{2})', lambda m: chr(int(m.group(1), 16)), said)
+        return said.replace("''", "'")
 
     def field(pattern, group=1):
         m = re.search(pattern, data[:20000], flags=re.S)
@@ -44,8 +53,13 @@ def note_for(details, name):
         return ''
     if len(rows) == 1:
         p = rows[0]
-        return f"Part {p['number']}, {p['name']}: {p['description']}."
-    return f"{name} (one of the parts {', '.join(p['number'] for p in rows)}; {rows[0]['description']})."
+        if not p['description'] and p['number'] in ('', p['name']):
+            return ''      # nothing the name does not say already
+        return f"Part {p['number']}, {p['name']}" + (f": {p['description']}." if p['description'] else '.')
+    numbers = [p['number'] for p in rows if p['number'] not in ('', name)]
+    if not numbers:
+        return ''
+    return f"{name} (one of the parts {', '.join(numbers)}{'; ' + rows[0]['description'] if rows[0]['description'] else ''})."
 
 
 def main(source, project_folder, patch=False):
@@ -57,7 +71,7 @@ def main(source, project_folder, patch=False):
     (folder / 'reference' / 'details.json').write_text(json.dumps(details, indent=1, ensure_ascii=False), encoding='utf-8')
     if patch:
         parts = json.loads((folder / 'reference' / 'parts.json').read_text(encoding='utf-8'))['parts'] if (folder / 'reference' / 'parts.json').is_file() else {}
-        for path in sorted((folder / 'stepparts').glob('*.mt')):
+        for path in sorted([*(folder / 'stepparts').glob('*.mt'), *folder.glob('*.mt')]):
             text = path.read_text(encoding='utf-8')
             m = re.search(r'body\.path = "[^"]*/reference/([^"/]+)\.step"', text)
             if not m or m.group(1) not in parts or 'Part ' in text.split('summary', 1)[1][:200] or 'one of the parts' in text:

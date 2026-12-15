@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { builtHere } from './src/faceMakers.js';
 
-const full = 'MT Part {\n  methodSignature {\n    output Point origin source algorithm.origin.point;\n    output Solid extrude1 source algorithm.fillet1.solid;\n  }\n}';
-const rolled = full.replace('output Solid extrude1 source algorithm.fillet1.solid;', 'output Solid hole2 source algorithm.hole2.solid;');
+const full = 'MT Part {\n  outputs {\n    output Point origin source steps.origin.point;\n    output Solid extrude1 source steps.fillet1.solid;\n  }\n}';
+const rolled = full.replace('output Solid extrude1 source steps.fillet1.solid;', 'output Solid hole2 source steps.hole2.solid;');
 
 test('a body is asked about only with the text that names its output', () => {
   assert.equal(builtHere('geometry_mt_outputs.extrude1', full), true);

@@ -4,6 +4,9 @@ knowledge Geometry.Weldments.TrimExtendMember {
   input member "the structural member whose end is trimmed or extended";
   input plane "the plane the member end is taken to";
   aliases { "trim extend member"; "trim member to plane"; "extend member"; }
+  input body "another member or body the end is taken to, instead of plane";
+  needs "always: plane | body | faceAt";
+  needs "faceAt: faceSolid";
   works "cuts back or runs on a member end to a plane, square or at the plane angle";
   returns "changed";
 }

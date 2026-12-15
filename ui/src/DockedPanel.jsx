@@ -11,7 +11,15 @@ export function findFeatureSlot() {
 
 // A docked panel is dragged by its title bar: the slot moves, so a panel can be put beside the model or the Browser. Double-click the bar to put it back.
 const SLOT_KEY = 'mt-feature-slot';
-function placeSlot(slot, offset) { slot.style.translate = offset ? `${offset.x}px ${offset.y}px` : ''; }
+// The slot keeps to the room left under it, so OK and Cancel stay on screen wherever the panel is put.
+function placeSlot(slot, offset) {
+  slot.style.translate = offset ? `${offset.x}px ${offset.y}px` : '';
+  slot.style.maxHeight = ''; slot.style.removeProperty('--slot-room');
+  const area = slot.parentElement?.getBoundingClientRect?.(), own = slot.getBoundingClientRect?.();
+  if (!offset || !area || !own || !area.height) return;
+  const room = `${Math.max(200, Math.round(area.bottom - own.top - 12))}px`;
+  slot.style.maxHeight = room; slot.style.setProperty('--slot-room', room);
+}
 function useSlotDrag(slot) {
   useEffect(() => {
     if (!slot) return undefined;

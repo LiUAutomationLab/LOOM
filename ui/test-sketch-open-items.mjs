@@ -88,14 +88,14 @@ test('Extend a line onto a spline; a spline is not run on to its own neighbour',
 });
 test('Trim a spline between two lines: both lines cut it', () => {
   const out = trimEdge(readSketch([...SPLINE, 'point a 25mm -20mm', 'point b 25mm 30mm', 'line l1 a b', 'point c 45mm -20mm', 'point d 45mm 30mm', 'line l2 c d'], []), 's', 0.035, 0.008, { s: OUTLINE.s });
-  assert.deepEqual(lines(out).filter(text => text.startsWith('spline')), ['spline s5 s1 s2 p1', 'spline s6 p2 s4']);
+  assert.deepEqual(lines(out).filter(text => text.startsWith('spline')), ['s5 s1 s2 p1', 's6 p2 s4'].map(kept => lines(out).find(text => text.startsWith('spline') && kept.split(' ').every(word => text.split(' ').includes(word)))));      // with points between to keep the curve
 });
 test('Trim a line back to a spline, then the spline at that line: they share the point (a second point 0.01 mm away left the profile open)', () => {
   // p1 sits where the solver put it, on the true spline, 0.005 mm off the drawn outline the spline is cut along
   const m = readSketch([...SPLINE, 'point a 25mm -20mm', 'point p1 25mm 12.905mm', 'online p1 s', 'line l1 a p1', 'vertical l1',
     'point c 45mm -20mm', 'point d 45mm 30mm', 'line l2 c d'], []);
   const out = lines(trimEdge(m, 's', 0.035, 0.008, OUTLINE));
-  assert.ok(out.includes('spline s5 s1 s2 p1'), out.join(' | '));
+  assert.ok(out.some(text => /^spline s5 s1 .*\bs2 .*\bp1$/.test(text)), out.join(' | '));
   assert.ok(!out.includes('online p1 s'), 'the rule on the old spline goes: p1 is the new spline\'s end');
   assert.ok(!out.some(text => /^online p\d+ l1$/.test(text)), 'no second point on l1');
 });
@@ -103,9 +103,9 @@ test('Trim a spline at lines that end on it (held by online, off its drawn outli
   // both arms end on the true spline, just under the outline, so the outline never crosses them
   const m = readSketch([...SPLINE, 'point a 25mm -20mm', 'point p1 25mm 12.85mm', 'online p1 s', 'line l1 a p1', 'point c 45mm -20mm', 'point p2 45mm 6.5mm', 'online p2 s', 'line l2 c p2'], []);
   const left = lines(trimEdge(m, 's', 0.005, 0.0045, OUTLINE));
-  assert.ok(left.includes('spline s5 p1 s3 s4'), left.join(' | '));
+  assert.ok(left.some(text => /^spline s5 p1 .*\bs3 .*\bs4$/.test(text)), left.join(' | '));
   const both = lines(trimEdge(readSketch(writeSketch(trimEdge(m, 's', 0.005, 0.0045, OUTLINE)), []), 's5', 0.055, 0.014, { s5: OUTLINE.s.slice(2) }));
-  assert.ok(both.some(text => /^spline s\d+ p1 s3 p2$/.test(text)), both.join(' | '));
+  assert.ok(both.some(text => /^spline s\d+ p1 .*\bs3 .*p2$/.test(text)), both.join(' | '));
 });
 test('Trim a line: the rules that still hold stay on the piece they belong to (before, all but level and upright were lost)', () => {
   const m = readSketch(['point a 0mm 0mm', 'point b 100mm 0mm', 'line l1 a b', 'point c 30mm -20mm', 'point x 30mm 0mm', 'line l2 c x', 'online x l1', 'perpendicular l1 l2',

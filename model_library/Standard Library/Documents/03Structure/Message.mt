@@ -1,6 +1,6 @@
 MT Message {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; keyword "message"; }
-  naturalLanguage {
+  about {
     summary "One message of a conversation, with its sender, recipients, date and the text it quotes.";
     concepts {
       Documents.Structure;

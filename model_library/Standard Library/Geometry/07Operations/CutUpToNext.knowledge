@@ -3,7 +3,7 @@ knowledge Geometry.Operations.CutUpToNext {
   input solid "the solid that is cut";
   input profile "the closed outline that is cut into the solid";
   input plane "the plane the profile lies in, where the cut starts; it cuts along its normal";
-  input reverse "true cuts the other way";
+  input flip "true cuts the other way";
   input scopeAt "a point on each body the cut acts on; empty cuts all bodies";
   aliases { "cut up to next"; "up to next"; }
   works "cuts from the profile plane through the next run of material, then stops";

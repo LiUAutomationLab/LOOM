@@ -1,6 +1,6 @@
 MT Attestation extends Documents.Acts.Act {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L3"; family "13"; }
-  naturalLanguage {
+  about {
     summary "An act by which someone states that something is so.";
     concepts {
       Documents.Act;

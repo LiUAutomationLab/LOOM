@@ -1,13 +1,13 @@
 MT ProcessStep {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Operations done together at one place, in one setup.";
     concepts {
       Production.ProcessStep;
     }
   }
 
-  configuration {
+  parameters {
     parameter Integer number domain [0, 100000] default 10;
   }
 

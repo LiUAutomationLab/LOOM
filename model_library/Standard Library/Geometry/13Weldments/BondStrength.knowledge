@@ -1,0 +1,16 @@
+knowledge Geometry.Weldments.BondStrength {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person; where each formula was read stands in mtstudio/physics/hand_checks.py";
+  works "lap joints loaded in their plane, by the mean stress";
+  notFor "peeling, the higher stress at the ends of the lap, heat, damp and age: not checked";
+  input joint "the bond layer, or the layers that share the load";
+  input shear "the whole force along the joint, in kN, with your load factors in it";
+  input tension "the whole force that pulls the parts apart, in kN, with your load factors in it";
+  input shearStrength "in MPa, from the data sheet (lap shear strength)";
+  input tensionStrength "in MPa, from the data sheet; needed when tension is given";
+  input safetyFactor "3 is a value to start from; heat, damp and age ask for more";
+  input area "of the bond, in mm2; 0 reads it from the layer";
+  returns "changed";
+  effects "volume same, bodies same";
+  shows { kind output; why "a check: the joint stays as it was"; }
+  aliases { "glue strength"; "adhesive strength"; "lap shear"; "bonded joint check"; "solder strength"; "braze strength"; }
+}

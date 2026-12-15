@@ -87,7 +87,7 @@ def digest(source: str) -> str | None:
         elif row['name'] == 'algorithm':
             lines, found = digest_algorithm(row['body'])
             classes.update(found)
-            parts.append('algorithm {\n' + '\n'.join(lines) + '\n  }')
+            parts.append('steps {\n' + '\n'.join(lines) + '\n  }')
         else:
             parts.append(_squash(source[row['start']:row['end']]))
     pieces = [source[:rows[0]['start']].rstrip()]

@@ -11,5 +11,6 @@ knowledge Geometry.SheetMetal.BaseFlange {
   input rule "the name of a shop rule that gives thickness, bend radius and K-factor";
   input bendMethod "how bend allowance is worked out: k-factor, allowance or deduction";
   input bendValue "the allowance or deduction value, used for those bend methods";
+  input material "what the sheet is made of, for the mass and the nest; empty: give it later with Assign material";
   aliases { "base flange"; "sheet metal plate"; "start sheet metal"; "base tab"; }
 }

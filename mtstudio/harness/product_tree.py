@@ -31,7 +31,7 @@ from mtstudio.harness import vocabulary as vocab
 from mtstudio.harness.request_record import parse
 
 # Projects never offered as a start: the bench's gold models (an answer key) and the step agent's scratch builds.
-EXCLUDED_PROJECTS = ('PracticeProblems', '_StepBuild')
+EXCLUDED_PROJECTS = ('Practice', '_StepBuild')
 STOP = set('a an the of for with and or to in on at by from into like make me my our some this that it its new build create design model '
            'please can could would you i we want need one two three four five six kg mm cm m'.split())
 MAX_CANDIDATES = 6

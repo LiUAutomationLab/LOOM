@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import InfoTip from '../InfoTip.jsx';
+import { PageActions } from './PageHead.jsx';
 import { api } from '../model.js';
 import { runAction } from '../actions.js';
 import ProjectNotes from '../chat/ProjectNotes.jsx';
+import SuggestedFacts, { FactUpkeep } from './SuggestedFacts.jsx';
 import { limitText } from './BriefTab.jsx';
 
 // The Project page: what every assistant knows about this project, in one place (harness/project_memory.py). The standing instructions and
@@ -9,6 +12,8 @@ import { limitText } from './BriefTab.jsx';
 // The Chat and the design agent both read all of it before they propose; harness/guards.py refuses a change that breaks a rule.
 export default function ProjectPage({ projects, project, setProject, Picker, setProblems }) {
   const [data, setData] = useState(null);
+  const [notesVersion, setNotesVersion] = useState(0);   // an accepted suggestion, a merge or a forget changes the remembered facts: read again
+  const onError = useCallback(message => setProblems([message]), [setProblems]);   // one function for the page's life: an inline one re-ran the children's loads and wiped a PROJECT.md edit (audit AW-004)
   useEffect(() => {
     if (!project) { setData(null); return undefined; }
     let live = true;
@@ -17,13 +22,17 @@ export default function ProjectPage({ projects, project, setProject, Picker, set
     return () => { live = false; };
   }, [project, setProblems]);
   const openBrief = () => runAction('agentic:brief');
-  if (!project) return <div className="ag-pane"><Picker projects={projects} project={project} onChange={setProject} /><p className="ag-muted">Open a model from a User Library project, or choose a project.</p></div>;
-  return <div className="ag-pane ag-project">
-    <header className="ag-bar"><Picker projects={projects} project={project} onChange={setProject} /></header>
-    <p className="ag-muted">Everything here is read by the Chat and by agent runs before they propose a change in {project}. The rules are also enforced: a change that touches a protected value is refused, whichever assistant made it.</p>
+  if (!project) return <div className="ag-pane"><PageActions><Picker projects={projects} project={project} onChange={setProject} /></PageActions><p className="ag-muted">Open a model from a User Library project, or choose a project.</p></div>;
+  return <div className="ag-pane ag-project-page">
+    <PageActions><Picker projects={projects} project={project} onChange={setProject} /></PageActions>
     <section>
-      <ProjectNotes project={project} onError={message => setProblems([message])} />
+      <ProjectFile project={project} onError={onError} />
     </section>
+    <section>
+      <ProjectNotes project={project} version={notesVersion} onError={onError} />
+      <FactUpkeep project={project} version={notesVersion} onChanged={() => setNotesVersion(version => version + 1)} onError={onError} />
+    </section>
+    <SuggestedFacts project={project} onAccepted={() => setNotesVersion(version => version + 1)} onError={onError} />
     {!data ? <p className="ag-muted">Reading the Brief and the rules…</p> : <>
       {data.problems?.length > 0 && <p className="ag-warning">{data.problems.join(' ')}</p>}
       <section>
@@ -45,4 +54,42 @@ export default function ProjectPage({ projects, project, setProject, Picker, set
       </section>
     </>}
   </div>;
+}
+
+// The project's PROJECT.md (harness/project_file.py): standing rules in a plain file beside the model, read by the Chat, agent runs and
+// the drawing reader on every turn. Only a person writes it, here; no agent tool does. It sits beside the Chat's standing instructions.
+export function ProjectFile({ project, onError }) {
+  const [file, setFile] = useState(null);
+  const [draft, setDraft] = useState(null);   // the text being edited, or null when only shown
+  const [saving, setSaving] = useState(false);
+  const report = useRef(onError);
+  report.current = onError;
+  useEffect(() => {   // read on a project change only: the draft being edited survives a re-render of the page
+    let live = true;
+    setFile(null); setDraft(null);
+    api(`/api/harness/project-file?project=${encodeURIComponent(project)}`).then(value => live && setFile(value)).catch(failure => live && report.current(failure.message));
+    return () => { live = false; };
+  }, [project]);
+  const save = async () => {
+    setSaving(true);
+    try { setFile(await api('/api/harness/project-file/save', { method: 'POST', body: JSON.stringify({ project, text: draft }) })); setDraft(null); }
+    catch (failure) { onError(failure.message); }
+    finally { setSaving(false); }
+  };
+  if (!file) return <><h3>PROJECT.md</h3><p className="ag-muted">Reading PROJECT.md…</p></>;
+  return <>
+    <h3>PROJECT.md <small className="ag-muted">harness/PROJECT.md</small>{draft === null && file.exists && <button type="button" className="pr-link" onClick={() => setDraft(file.text)}>Edit</button>}</h3>
+    {draft !== null ? <>
+      <textarea aria-label={`PROJECT.md for ${project}`} className="ag-project-file" rows={14} value={draft} onChange={event => setDraft(event.target.value)} spellCheck />
+      <p className="ag-muted">{draft.length} characters; assistants read the first {file.limit}.</p>
+      <button type="button" className="button" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save PROJECT.md'}</button>{' '}
+      <button type="button" className="pr-link" disabled={saving} onClick={() => setDraft(null)}>Cancel</button>
+    </> : file.exists ? <>
+      <pre className="ag-project-file">{file.text}</pre>
+      {file.cut && <p className="ag-warning">Longer than {file.limit} characters: assistants read only the first {file.limit}.</p>}
+    </> : <>
+      <p className="ag-muted">No PROJECT.md yet. <InfoTip about="PROJECT.md">It holds standing rules for this project in a plain file (like AGENTS.md for coding agents), read by every assistant on every turn and kept in Versions with the project.</InfoTip></p>
+      <button type="button" className="pr-link" onClick={() => setDraft(file.template)}>Create PROJECT.md</button>
+    </>}
+  </>;
 }

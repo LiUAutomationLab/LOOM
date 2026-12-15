@@ -13,6 +13,7 @@ test('a new file is added to the list in its place, with its project and folders
   const next = withAddedFile(list, { entry: row('User Library/Cup/Cup.mt'), folders: ['User Library/Cup'], project: 'Cup' });
   assert.deepEqual(next.entries.map(item => item.source_path), ['Standard Library/A.mt', 'User Library/Cup/Cup.mt', 'User Library/Pen/Pen.mt']);
   assert.deepEqual(next.projects, ['Cup', 'Pen']);
+  assert.equal(withAddedFile(list, { entry: row('User Library/Cup/Cup.mt'), project: 'Cup', draft: true }).tags.Cup, 'draft', 'a new draft is listed as one at once');
   assert.deepEqual(next.folders, ['User Library/Cup', 'User Library/Pen']);
   assert.ok(next.modified.Cup > 1);
   assert.equal(list.entries.length, 2, 'the list given is shared by its readers and stays as it was');

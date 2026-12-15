@@ -134,6 +134,10 @@ def run(client, root, question: str, history: list, chat_context: dict, emit=lam
         for index, row in enumerate(previous['questions']):
             if index in answers:
                 by_stage[row['stage']][row['at']] = answers[index]
+        if by_stage['change'] and previous.get('change') and previous_assembly([{'observations': [{'skill': SKILL, 'result': previous}]}]):
+            # the answers to a stage-7 question ("Which piece changes size?"): put into the change that asked, applied and solved again;
+            # they used to fall through and re-place the old assembly with a reply that it was placed (audit CS-015)
+            return {**answer_change(root, previous, by_stage['change'], chat_context), 'seconds': round(time.monotonic() - started, 1)}
         record = request_record.answer(previous['record'], by_stage['record'])
         tree = _answer_tree(previous['tree'], by_stage['tree']) if previous.get('tree') else None
         joins = previous.get('interfaces')
@@ -216,6 +220,8 @@ def assemble(root, record: dict, tree: dict, joins: dict, chat_context: dict) ->
     one part at a time); the card says which."""
     from mtstudio.harness import assembly_stage
     found = joins['pieces']
+    if not found:   # nothing to place (a one-part plan asked as "the assembly"): writing it gave an assembly with no output, a parse error (pen, 2026-12-09)
+        return {'built': False, 'waiting': [], 'problems': ['no pieces to place yet: say which parts the assembly has, or build the part'], 'questions': []}
     named = {node['id']: node['name'] for node in tree.get('nodes') or []}
     waiting = [named.get(piece['node'], piece['name']) for piece in found if piece['source'] not in ('library', 'variant') or not piece['library']]
     if waiting:
@@ -252,6 +258,8 @@ def _finish(root, plan: dict, subject: str, chat_context: dict) -> dict:
         checked = assembly_stage.check(root, scratch, source, plan['solved'])
     finally:
         target.unlink(missing_ok=True)
+        from mtstudio.studio.studio_library import clear_scratch
+        clear_scratch(target.parent)
     return {'built': True, 'name': name, 'source': source, 'check': checked, 'plan': plan, 'questions': [],
             'holes': len(made['holes']), 'bolts': [f"{row['size']} x {row['length']:g}" for row in made['bolts']], 'welds': len(made['welds']),
             'issues': plan['solved']['issues']}
@@ -323,7 +331,7 @@ def part_request(result: dict, part: dict, planned: dict) -> str:
     return '\n'.join(lines)
 
 
-def draft_parts(ask, root, result: dict, emit=lambda event: None) -> list[dict]:
+def draft_parts(ask, root, result: dict, emit=lambda event: None, notes=None) -> list[dict]:
     """A part spec for each new part, in build order (studio_chat_guided.draft: model, then the harness checks), for one card the
     person approves before anything is built. [{'node', 'name', 'pieces', 'request', 'plan'}]"""
     from mtstudio.studio.chat import guided as studio_chat_guided
@@ -332,7 +340,7 @@ def draft_parts(ask, root, result: dict, emit=lambda event: None) -> list[dict]:
     for number, part in enumerate(parts, 1):
         emit({'type': 'status', 'text': f"Planning {part['name']} ({number} of {len(parts)})"})
         words = part_request(result, part, planned)
-        plan = studio_chat_guided.draft(ask, root, words, None, lambda event: None)
+        plan = studio_chat_guided.draft(ask, root, words, None, lambda event: None, notes=notes(words) if notes else '')   # notes(words): sight.build_notes
         planned[part['node']] = plan
         out.append({**part, 'request': words, 'plan': plan})
     return out
@@ -411,8 +419,59 @@ def change(client, root, question: str, history: list, chat_context: dict) -> di
     plan = previous['assembly']['plan']
     asked = tree_change.read(client, plan, question)
     done = tree_change.apply(plan, asked)
-    result = {**previous, 'questions': [{'topic': 'reference', 'about': row['about'], 'words': row['words'], 'options': row['options'], 'other': '',
-                                         'stage': 'change', 'at': at} for at, row in enumerate(done['questions'])],
+    result = {**previous, 'questions': _change_questions(done),
+              'change': {'read': asked, 'changed': done['changed'], 'moved': done['moved'], 'stayed': done['stayed'], 'issues': done['issues']}}
+    if not done['questions']:
+        result['assembly'] = _finish(root, done['plan'], previous['record'].get('subject') or 'assembly', chat_context)
+    return result
+
+
+def _change_questions(done: dict) -> list[dict]:
+    """A stage-7 change's questions as card rows. Each keeps what kind of answer it takes (audit CS-015): a question the solve asked
+    ("what does it stand on?") is answered by a piece, a joint's size question by a size; answer_change reads them back by it."""
+    return [{'topic': 'reference', 'about': row['about'], 'words': row['words'], 'options': row['options'], 'other': '', 'stage': 'change', 'at': at,
+             **({'solve': True} if row.get('solve') else {}), **({'kind': row['kind']} if row.get('kind') else {})}
+            for at, row in enumerate(done['questions'])]
+
+
+def answer_change(root, previous: dict, answers: dict, chat_context: dict) -> dict:
+    """The person's answers to the questions of a stage-7 change, put into the change it read, which is applied again (tree_change.apply):
+    the piece, the kind, the joint, a size or a gap. A question still open is asked again."""
+    from mtstudio.harness import tree_change
+    from mtstudio.harness import vocabulary as vocab
+    plan = previous['assembly']['plan']
+    asked = dict((previous.get('change') or {}).get('read') or {})
+    ids = [piece['id'] for piece in plan['pieces']]
+    rows = {row['at']: row for row in previous['questions'] if row.get('stage') == 'change'}
+    from mtstudio.harness import interfaces as joints
+    for at, choice in answers.items():
+        row, choice = rows.get(at) or {}, str(choice).strip()
+        about = str(row.get('about') or '')
+        try:
+            number = float(re.sub(r'\s*mm$', '', choice))
+        except ValueError:
+            number = None
+        if row.get('solve') and choice in ids:   # the solve asked where a piece stands: it stands on the chosen piece (audit CS-015)
+            asked['attach'] = {**(asked.get('attach') or {}), about: choice}
+        elif (row.get('kind') == 'size' or '|' in about) and choice in joints.SIZES:   # a bolt or pin with no size yet
+            asked['size'] = choice
+        elif about == 'kind' and choice in tree_change.KINDS:
+            asked['kind'] = choice
+        elif about == 'piece' and choice in ids:
+            asked['piece'] = choice
+        elif about == 'interface':
+            if choice in vocab.JOINT_KINDS:
+                asked['joint'] = choice
+            else:
+                index = next((i for i, joint in enumerate(plan['interfaces']) if f"{joint['a']}-{joint['b']}" == choice), None)
+                if index is not None:
+                    asked['interface'] = index
+        elif about in ids and number is not None:
+            asked['piece'], asked['value'] = about, number
+        elif about.isdigit() and number is not None:
+            asked['interface'], asked['value'] = int(about), number
+    done = tree_change.apply(plan, asked)
+    result = {**previous, 'questions': _change_questions(done),
               'change': {'read': asked, 'changed': done['changed'], 'moved': done['moved'], 'stayed': done['stayed'], 'issues': done['issues']}}
     if not done['questions']:
         result['assembly'] = _finish(root, done['plan'], previous['record'].get('subject') or 'assembly', chat_context)
@@ -483,6 +542,10 @@ def reply_text(result: dict) -> str:
                     f"{'it' if len(failed) == 1 else 'them'} again with more detail."
             return head + ' The product tree:\n' + tree + f"\n\nHow they meet is worked out, and I planned the {count} (below). Check the " \
                 "plans, then **Build all and place**: the parts are saved in this project's library and the assembly is placed and checked."
+        if result.get('parts_error'):   # planning the new parts failed (a timeout, an answer that was not JSON): said so (audit CS-014)
+            return head + ' The product tree:\n' + tree + '\n\nHow they meet is worked out (below), but I could not plan the new parts ' \
+                f"({', '.join(built.get('waiting') or []) or 'the new pieces'}): {result['parts_error']}. Nothing was built: ask again, " \
+                'or ask for each part on its own.'
         if built.get('waiting'):
             return head + ' The product tree:\n' + tree + '\n\nHow they meet is worked out (below). These pieces are new and are built one at a time ' \
                 f"before they can be placed: {', '.join(built['waiting'])}. Building them from here is not wired yet: ask for each part on its own."

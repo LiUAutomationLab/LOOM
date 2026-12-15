@@ -1,6 +1,6 @@
 MT StructuralAttachmentInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries a functional structural attachment contract without prescribing its geometric realization.";
     aliases {
       "structural mount";

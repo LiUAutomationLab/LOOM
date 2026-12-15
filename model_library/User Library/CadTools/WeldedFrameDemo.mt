@@ -1,10 +1,10 @@
 MT WeldedFrameDemo {
   descriptor { version "0.1"; usage Instance; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.frame.solid;
+  about { summary "A welded rectangular frame fused into one body: four posts of square tube standing at the corners of length x width, carrying a top ring of four rails at full height. The two long rails run the full outside length over the posts; the two short rails butt between them; the posts stop under the rails. Every tube is a square tube, section wide with walls wall thick (wall 0 makes solid bars). For separate members with mitres and a cut list, see WeldedTableFrameDemo."; }
+  outputs {
+    output Solid solid source steps.frame.solid;
   }
-  configuration {
+  parameters {
     parameter Length length domain [0.2 m,5 m] default 1.2 m;
     parameter Length width domain [0.2 m,5 m] default 0.6 m;
     parameter Length height domain [0.2 m,5 m] default 0.8 m;
@@ -12,110 +12,61 @@ MT WeldedFrameDemo {
     parameter Length wall domain [0 m,0.05 m] default 0.003 m;
     parameter String material default "Steel";
   }
-  algorithm {
-    module Geometry.Points.PointXYZ a0;
-    a0.x = 0 m;
-    a0.y = 0 m;
-    a0.z = 0 m;
-    module Geometry.Points.PointXYZ a1;
-    a1.x = 0 m;
-    a1.y = 0 m;
-    a1.z = inputs.height;
-    module Geometry.Points.PointXYZ ar;
-    ar.x = 0 m;
-    ar.y = 0 m;
-    ar.z = inputs.height - inputs.section / 2;
-    module Geometry.Points.PointXYZ b0;
-    b0.x = inputs.length;
-    b0.y = 0 m;
-    b0.z = 0 m;
-    module Geometry.Points.PointXYZ b1;
-    b1.x = inputs.length;
-    b1.y = 0 m;
-    b1.z = inputs.height;
-    module Geometry.Points.PointXYZ br;
-    br.x = inputs.length;
-    br.y = 0 m;
-    br.z = inputs.height - inputs.section / 2;
-    module Geometry.Points.PointXYZ c0;
-    c0.x = inputs.length;
-    c0.y = inputs.width;
-    c0.z = 0 m;
-    module Geometry.Points.PointXYZ c1;
-    c1.x = inputs.length;
-    c1.y = inputs.width;
-    c1.z = inputs.height;
-    module Geometry.Points.PointXYZ cr;
-    cr.x = inputs.length;
-    cr.y = inputs.width;
-    cr.z = inputs.height - inputs.section / 2;
-    module Geometry.Points.PointXYZ d0;
-    d0.x = 0 m;
-    d0.y = inputs.width;
-    d0.z = 0 m;
-    module Geometry.Points.PointXYZ d1;
-    d1.x = 0 m;
-    d1.y = inputs.width;
-    d1.z = inputs.height;
-    module Geometry.Points.PointXYZ dr;
-    dr.x = 0 m;
-    dr.y = inputs.width;
-    dr.z = inputs.height - inputs.section / 2;
-    module Geometry.Curves.TwoPointLine aLeg; aLeg.startPoint = a0.point; aLeg.endPoint = a1.point;
-    module Geometry.Solids.RectBeam aPost;
-    aPost.axis = aLeg.line;
-    aPost.width = inputs.section;
-    aPost.height = inputs.section;
-    aPost.wall = inputs.wall;
-    module Geometry.Curves.TwoPointLine bLeg; bLeg.startPoint = b0.point; bLeg.endPoint = b1.point;
-    module Geometry.Solids.RectBeam bPost;
-    bPost.axis = bLeg.line;
-    bPost.width = inputs.section;
-    bPost.height = inputs.section;
-    bPost.wall = inputs.wall;
-    module Geometry.Curves.TwoPointLine cLeg; cLeg.startPoint = c0.point; cLeg.endPoint = c1.point;
-    module Geometry.Solids.RectBeam cPost;
-    cPost.axis = cLeg.line;
-    cPost.width = inputs.section;
-    cPost.height = inputs.section;
-    cPost.wall = inputs.wall;
-    module Geometry.Curves.TwoPointLine dLeg; dLeg.startPoint = d0.point; dLeg.endPoint = d1.point;
-    module Geometry.Solids.RectBeam dPost;
-    dPost.axis = dLeg.line;
-    dPost.width = inputs.section;
-    dPost.height = inputs.section;
-    dPost.wall = inputs.wall;
-    module Geometry.Curves.TwoPointLine abLine; abLine.startPoint = ar.point; abLine.endPoint = br.point;
-    module Geometry.Solids.RectBeam abRail;
-    abRail.axis = abLine.line;
-    abRail.width = inputs.section;
-    abRail.height = inputs.section;
-    abRail.wall = inputs.wall;
-    module Geometry.Curves.TwoPointLine bcLine; bcLine.startPoint = br.point; bcLine.endPoint = cr.point;
-    module Geometry.Solids.RectBeam bcRail;
-    bcRail.axis = bcLine.line;
-    bcRail.width = inputs.section;
-    bcRail.height = inputs.section;
-    bcRail.wall = inputs.wall;
-    module Geometry.Curves.TwoPointLine cdLine; cdLine.startPoint = cr.point; cdLine.endPoint = dr.point;
-    module Geometry.Solids.RectBeam cdRail;
-    cdRail.axis = cdLine.line;
-    cdRail.width = inputs.section;
-    cdRail.height = inputs.section;
-    cdRail.wall = inputs.wall;
-    module Geometry.Curves.TwoPointLine daLine; daLine.startPoint = dr.point; daLine.endPoint = ar.point;
-    module Geometry.Solids.RectBeam daRail;
-    daRail.axis = daLine.line;
-    daRail.width = inputs.section;
-    daRail.height = inputs.section;
-    daRail.wall = inputs.wall;
-    module Geometry.Boolean.BooleanUnion u1; u1.target = aPost.solid; u1.tool = abRail.solid;
-    module Geometry.Boolean.BooleanUnion u2; u2.target = u1.solid; u2.tool = bPost.solid;
-    module Geometry.Boolean.BooleanUnion u3; u3.target = u2.solid; u3.tool = bcRail.solid;
-    module Geometry.Boolean.BooleanUnion u4; u4.target = u3.solid; u4.tool = cPost.solid;
-    module Geometry.Boolean.BooleanUnion u5; u5.target = u4.solid; u5.tool = cdRail.solid;
-    module Geometry.Boolean.BooleanUnion u6; u6.target = u5.solid; u6.tool = dPost.solid;
-    module Geometry.Boolean.BooleanUnion u7; u7.target = u6.solid; u7.tool = daRail.solid;
-    module Geometry.Operations.AssignMaterial frame; frame.solid = u7.solid; frame.material = inputs.material;
+  steps {
+    check inputs.wall * 2 < inputs.section;
+
+    // Posts: one at each corner, from the floor to the underside of the rails.
+    let List<Solid> posts = [];
+    for each fx in [0, 1] {
+      for each fy in [0, 1] {
+        module Geometry.Points.PointXYZ postFoot;
+        postFoot.x = fx * inputs.length; postFoot.y = fy * inputs.width; postFoot.z = 0 m;
+        module Geometry.Points.PointXYZ postHead;
+        postHead.x = fx * inputs.length; postHead.y = fy * inputs.width; postHead.z = inputs.height - inputs.section;
+        module Geometry.Curves.TwoPointLine postAxis;
+        postAxis.startPoint = postFoot.point; postAxis.endPoint = postHead.point;
+        module Geometry.Solids.RectBeam post;
+        post.axis = postAxis.line;
+        post.width = inputs.section; post.height = inputs.section; post.wall = inputs.wall;
+        append post.solid to posts;
+      }
+    }
+
+    // Long rails along length, at the front and back, over the full outside length of the frame.
+    let List<Solid> rails = [];
+    for each fy in [0, 1] {
+      module Geometry.Points.PointXYZ longStart;
+      longStart.x = 0 m - inputs.section / 2; longStart.y = fy * inputs.width; longStart.z = inputs.height - inputs.section / 2;
+      module Geometry.Points.PointXYZ longEnd;
+      longEnd.x = inputs.length + inputs.section / 2; longEnd.y = fy * inputs.width; longEnd.z = inputs.height - inputs.section / 2;
+      module Geometry.Curves.TwoPointLine longAxis;
+      longAxis.startPoint = longStart.point; longAxis.endPoint = longEnd.point;
+      module Geometry.Solids.RectBeam longRail;
+      longRail.axis = longAxis.line;
+      longRail.width = inputs.section; longRail.height = inputs.section; longRail.wall = inputs.wall;
+      append longRail.solid to rails;
+    }
+
+    // Short rails along width, at each end, butting between the long rails.
+    for each fx in [0, 1] {
+      module Geometry.Points.PointXYZ shortStart;
+      shortStart.x = fx * inputs.length; shortStart.y = inputs.section / 2; shortStart.z = inputs.height - inputs.section / 2;
+      module Geometry.Points.PointXYZ shortEnd;
+      shortEnd.x = fx * inputs.length; shortEnd.y = inputs.width - inputs.section / 2; shortEnd.z = inputs.height - inputs.section / 2;
+      module Geometry.Curves.TwoPointLine shortAxis;
+      shortAxis.startPoint = shortStart.point; shortAxis.endPoint = shortEnd.point;
+      module Geometry.Solids.RectBeam shortRail;
+      shortRail.axis = shortAxis.line;
+      shortRail.width = inputs.section; shortRail.height = inputs.section; shortRail.wall = inputs.wall;
+      append shortRail.solid to rails;
+    }
+
+    // Weld: fuse posts and rails into one body and give it its material.
+    module Geometry.Boolean.BooleanUnion welded;
+    welded.target = rails[0];
+    welded.tool = rails[1];
+    welded.tools = [rails[2], rails[3], posts[0], posts[1], posts[2], posts[3]];
+    module Geometry.Operations.AssignMaterial frame;
+    frame.solid = welded.solid; frame.material = inputs.material;
   }
 }

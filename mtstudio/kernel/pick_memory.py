@@ -33,10 +33,19 @@ _lock = threading.Lock()
 _memory: dict = {}
 MAX_ENTRIES = 5000
 REANCHORED = contextvars.ContextVar('mt_reanchored_picks', default=None)
+NAMES = contextvars.ContextVar('mt_pick_names', default=None)      # the names of the picks of the operation that runs, or of the spec that is built
+SCOPE = contextvars.ContextVar('mt_pick_file', default=None)     # the file being built (held): the same numbers in another file are another pick
+PART = contextvars.ContextVar('mt_pick_part', default='')      # the part a mate's click is on: the two clicks of a hinge lie at one point, on two parts
+MAX_MAKERS = 4       # what one pick has named, oldest first: one entry per step
 
 
 def _key(what, point, facing):
-    return (what, tuple(round(c, 7) for c in point), tuple(round(c, 3) for c in facing) if facing else None)
+    return (f'{what}@{PART.get()}' if PART.get() else what, tuple(round(c, 7) for c in point), tuple(round(c, 3) for c in facing) if facing else None, SCOPE.get())
+
+
+def _entries(row):
+    """What a key holds, as a list of rows oldest first (a row held by an older version is one row, whose first item is a number)."""
+    return [] if not row else [row] if not isinstance(row[0], tuple) else list(row)
 
 
 def signature(shape, what):
@@ -74,25 +83,78 @@ def remember(what, point, facing, chosen, shape=None):
         return
     from mtstudio.kernel import history_naming
     row = (*row, history_naming.name_of(chosen[0]) if what == 'face' else None, _maker(shape, chosen[0], what))
+    key = _key(what, point, facing)
     with _lock:
-        if len(_memory) >= MAX_ENTRIES:
+        # What another step made is kept beside it, not written over: a hole taken away for a while (or by a trial that is refused) leaves the
+        # pick on the flat face, and when the hole is back the pick must find it again.
+        rows = [other for other in _entries(_memory.get(key)) if len(other) > 5 and other[5]]
+        at = next((i for i, other in enumerate(rows) if other[5] == row[5]), None)
+        rows = [*rows, row] if at is None else [*rows[:at], row, *rows[at + 1:]]
+        if key not in _memory and len(_memory) >= MAX_ENTRIES:
             _memory.pop(next(iter(_memory)))
-        _memory[_key(what, point, facing)] = row
+        _memory[key] = tuple(rows[:1] + rows[1:][-(MAX_MAKERS - 1):])
 
 
 def face_maker(text):
-    """A face name written in the MT pick (Pick(..., "lid.pad#l2"), audit AS-010) as a maker: (path, entity)."""
+    """A face name written in the MT pick (Pick(..., "lid.pad#l2"), audit AS-010) as a maker: (path, entity). An edge is named by the two faces
+    it lies between, "plate.box+plate.hole": their makers, sorted, as face_provenance.maker_of gives an edge's."""
     name = str(text or '').strip()
     if not name:
         return None
-    path, _, entity = name.partition('#')
+    if '+' in name:
+        return tuple(sorted(face_maker(part) for part in name.split('+') if part.strip())) or None
+    path, _, entity = name.partition(':')[0].partition('#')
     return (path if path.startswith('make_output') else 'make_output.' + path, entity)
+
+
+def note_name(point, facing, name):
+    """The name a feature's pick carries in the file (Pick(..., "pad#l2+pad#l3")), for `named` when the pick is looked up on the solid (audit SK-125)."""
+    here = NAMES.get()
+    if here is not None:
+        here.append([[float(c) for c in point], [float(c) for c in facing] if facing else None, str(name)])
+
+
+def signed(spec):
+    """A build spec with the names of its own picks, {'pick_names': [[point, facing, name]]}: the solid is then made from them wherever and whenever it is
+    built again, and a pick at the same place in another file has no part in it."""
+    here = NAMES.get()
+    if not here or not isinstance(spec, dict) or 'pick_names' in spec:
+        return spec
+    values = [value for value in spec.values() if isinstance(value, list)]
+    own = [row for row in here if any(value == row[0] or row[0] in value for value in values)]
+    return {**spec, 'pick_names': own} if own else spec
+
+
+def named(what, point, facing, shape, candidates):
+    """(the candidates a pick's written name fits, the name): the faces or edges of the step and sketch line it was made by, on the side it faces, however far
+    they moved. ([], '') for a pick without a name or a name that cannot be read here; ([], name) when no such face is left."""
+    asked = _key('', point, facing)
+    name = next((row[2] for row in reversed(NAMES.get() or []) if _key('', row[0], row[1]) == asked), None)
+    if not name or shape is None or {'face': 1, 'edge': 2}.get(what, 3) != min(name.count('+') + 1, 3):      # the name of another kind of thing says nothing here
+        return [], ''
+    from mtstudio.kernel.face_provenance import fit_all, sides_of
+    wanted = [_with_side(part) for part in name.split('+') if part.strip()]
+    told, found = False, []
+    for candidate in candidates:
+        sides = sides_of(shape, candidate, what)
+        told = told or bool(sides)
+        if len(sides) == len(wanted) and fit_all(sorted(wanted, key=lambda part: not part[1]), sides):      # the parts with a side first: they fit fewer
+            found.append(candidate)
+    return found, name if told else ''
+
+
+def _with_side(text):
+    """'box:top' as (maker, 'top'): the side a flat face of the part looks to, when the step alone makes several."""
+    step, _, side = text.strip().partition(':')
+    return face_maker(step), side
 
 
 def maker_text(maker):
     """A maker (path, entity) as the face name written in the MT: the path below the model, and the sketch entity after #."""
     if not maker or not isinstance(maker, tuple) or not maker[0]:
         return ''
+    if isinstance(maker[0], tuple):      # an edge: the makers of the faces either side of it
+        return '+'.join(maker_text(one) for one in maker)
     path = maker[0][len('make_output.'):] if maker[0].startswith('make_output.') else maker[0]
     return path + (f'#{maker[1]}' if len(maker) > 1 and maker[1] else '')
 
@@ -105,24 +167,38 @@ def prefer(what, point, facing, picked, rows, shape, maker=None):
     if len(picked) != 1 or shape is None:
         return picked
     with _lock:
-        known = _memory.get(_key(what, point, facing))
-    maker = (known[5] if known and len(known) > 5 else None) or maker     # the memory, else the face name written in the pick (AS-010)
-    if not maker or _maker(shape, picked[0], what) == maker:
-        return picked
-    same = _made_by(maker, rows() if callable(rows) else rows, shape, what, facing)
-    if not same:
-        return picked             # the step no longer makes such a face here: the nearest stands
-    if len(same) > 1:             # the step made several (a counterbore, a pattern): the one most like what was picked
-        chosen = _by_signature(what, known, same, None) or same[0][1]
-    else:
-        chosen = same[0][1]
-    return [_found(what, point, chosen, 'maker')]
+        known = {row[5]: row for row in _entries(_memory.get(_key(what, point, facing))) if len(row) > 5 and row[5]}
+    from mtstudio.kernel.face_provenance import same_step
+    now, found = _maker(shape, picked[0], what), None
+    # the name written in the pick first (it is in the file, so it is the same on every PC, AS-010), then what the pick has named before, oldest first
+    for wanted in [_as_made(maker, what)] * bool(maker) + [row for row in known if row != maker]:
+        if same_step(now, wanted):
+            return picked
+        if found is None:
+            found = rows() if callable(rows) else rows
+        same = _made_by(wanted, found, shape, what, facing)
+        if not same:
+            continue              # the step no longer makes such a face here
+        if len(same) > 1 and wanted in known:      # the step made several (a counterbore, a pattern): the one most like what was picked
+            chosen = _by_signature(what, known[wanted], same, None) or same[0][1]
+        else:
+            chosen = same[0][1]
+            if len(same) == 1 and maker and wanted == _as_made(maker, what):
+                return [chosen]      # the name in the file says this face and the step makes only this one: nothing to check (gap audit AS-096)
+        return [_found(what, point, chosen, 'maker')]
+    return picked                 # none of them makes a face here: the nearest stands
+
+
+def _as_made(maker, what):
+    """A written name as maker_of gives it: an edge named by one step only (both its faces are that step's) is a tuple of one."""
+    return (maker,) if what == 'edge' and maker and not isinstance(maker[0], tuple) else maker
 
 
 def _made_by(maker, rows, shape, what, facing):
     """The candidates the step made, nearest first; those pointing the remembered way when there are any (the way a far curved face
     points at its nearest spot says little, so a face the step made is not refused for it, but a flat face facing back is not taken)."""
-    made = sorted((row for row in rows if _maker(shape, row[1], what) == maker), key=lambda row: row[0])
+    from mtstudio.kernel.face_provenance import same_step
+    made = sorted((row for row in rows if same_step(_maker(shape, row[1], what), maker)), key=lambda row: row[0])
     aligned = [row for row in made if row[3]]
     return aligned if facing and aligned else made
 
@@ -133,29 +209,47 @@ def recall(what, point, facing, rows, diagonal):
     return recall_on(what, point, facing, rows, diagonal, None)
 
 
-def recall_on(what, point, facing, rows, diagonal, shape):
-    with _lock:
-        known = _memory.get(_key(what, point, facing))
-    if not known or not rows:
+def recall_on(what, point, facing, rows, diagonal, shape, certain=None):
+    """The face or edge remembered for this pick, found again. `certain`: the one face the pick still lies straight above or below; when memory
+    says the same there is nothing to check, so no notice is left (a plate made thicker asked for a check of every hole on it)."""
+    found = _recall_on(what, point, facing, rows, diagonal, shape)
+    if found is None:
         return None
+    candidate, how = found
+    return candidate if certain is not None and candidate.IsSame(certain) else _found(what, point, candidate, how)
+
+
+def _recall_on(what, point, facing, rows, diagonal, shape):
+    with _lock:
+        entries = _entries(_memory.get(_key(what, point, facing)))
+    if not rows:
+        return None
+    for known in entries:
+        found = _recall_row(known, what, facing, rows, diagonal, shape)
+        if found is not None:
+            return found
+    return None
+
+
+def _recall_row(known, what, facing, rows, diagonal, shape):
     name = known[4] if len(known) > 4 else None
     maker = known[5] if len(known) > 5 else None
     how = 'signature'
     if maker and shape is not None:   # the step that made it first: the face that step made, however far it moved
         made = _made_by(maker, rows, shape, what, facing)
         if len(made) == 1:
-            return _found(what, point, made[0][1], 'maker')
+            return made[0][1], 'maker'
         if made:
             rows, how, facing = made, 'maker and signature', None    # already narrowed to the step's faces, the right way round where it can be told
     if name:     # the history name first: the face that came from the one picked, however far it moved
         from mtstudio.kernel import history_naming
         named = [row for row in rows if (not facing or row[3]) and history_naming.name_of(row[1]) == name]
         if len(named) == 1:
-            return _found(what, point, named[0][1], 'history')
+            return named[0][1], 'history'
         if named:          # a cut split it: the signature chooses among its pieces
             rows, how = named, 'history and signature'
     found = _by_signature(what, known, rows, facing, diagonal)
-    return _found(what, point, found, how) if found is not None else None
+    return (found, how) if found is not None else None
 
 
 def _by_signature(what, known, rows, facing, diagonal=None):
@@ -227,7 +321,14 @@ def held(relative):
     """Inside, a build of the library file `relative` (studio_library_workspace): what its picks remembered before (held in its project,
     read once per process) is known again, and what they remember now is held after. Nothing is held outside a project or with MT_HELD=0."""
     from mtstudio.language import held_results
-    store = held_results.picks_store()
+    token = SCOPE.set(str(relative))
+    try:
+        yield from _held(relative, held_results.picks_store())
+    finally:
+        SCOPE.reset(token)
+
+
+def _held(relative, store):
     if store is None:
         yield
         return
@@ -242,6 +343,7 @@ def held(relative):
             kept = {}
         if not isinstance(kept, dict):
             kept = {}
+        kept = {entry if len(entry) > 3 else (*entry, str(relative)): row for entry, row in kept.items()}     # held by an older version: without the file
         with _lock:
             _held_rows[place] = kept
     with _lock:

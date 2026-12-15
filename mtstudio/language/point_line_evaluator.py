@@ -728,9 +728,14 @@ def _evaluate_point_line_recipe(geometry, recipe, catalog, overrides=None):
     measurements = [{"id": item["id"], "label": item["label"], "unit": item.get("unit", "m"),
                      "value": evaluate_expression(item["expression"], parameters, coordinate)}
                     for item in geometry.get("measurements", [])]
-    return {"wireframe": wireframe, **({'evaluation_stats':typed.evaluation_stats} if typed.evaluation_stats else {}),
-            **({'module_timings':{name:round(seconds*1000,1) for name,seconds in typed.module_timings.items()}} if typed.module_timings else {}), "planes": [{"id": identifier, "origin": origin, "normal": normal}
+    result = {"wireframe": wireframe, **({'evaluation_stats':typed.evaluation_stats} if typed.evaluation_stats else {}),
+            **({'module_timings':{name:round(seconds*1000,1) for name,seconds in typed.module_timings.items()}} if typed.module_timings else {}),
+            **({'module_reused':typed.module_reused} if typed.module_reused else {}), "planes": [{"id": identifier, "origin": origin, "normal": normal}
             for identifier, (origin, normal) in resolved_planes.items()],
             "warnings": warnings, "represented_profiles": sorted(represented_profiles), "measurements": measurements,
             "parameter_values": {item["id"]: (overrides or {}).get(item["id"], item["default_value"])
                                  for item in geometry.get("parameters", [])}}
+    if typed.partial_failure is not None:      # still a failed build: what could be shown goes with the error
+        typed.partial_failure.partial_build = result
+        raise typed.partial_failure
+    return result

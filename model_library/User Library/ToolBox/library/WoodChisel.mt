@@ -1,17 +1,16 @@
 MT WoodChisel {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A 20 mm bevel-edge wood chisel lying along +X, resting on the belly of its handle on the plane z = 0, flat side down: a turned beech handle (Revolve of a spline section), a brass ferrule, and one steel part made of the tang, a shoulder, a tapered neck and the blade. The blade has its two long edges bevelled (Chamfer at points) and the cutting edge ground at 25 degrees (Trim by an inclined plane). Three bodies: handle, ferrule and blade. 225 mm long."; }
-  methodSignature {
-    values configuration;
-    output Solid handle source algorithm.handleTagged.solid;
-    output Solid ferrule source algorithm.ferruleTagged.solid;
-    output Solid blade source algorithm.bladeTagged.solid;
+  about { summary "A 20 mm bevel-edge wood chisel lying along +X, resting on the belly of its handle on the plane z = 0, flat side down: a turned beech handle (Revolve of a spline section), a brass ferrule, and one steel part made of the tang, a shoulder, a tapered neck and the blade. The blade has its two long edges bevelled (Chamfer at points) and the cutting edge ground at 25 degrees (Trim by an inclined plane). Three bodies: handle, ferrule and blade. 225 mm long."; }
+  outputs {
+    output Solid handle source steps.handleTagged.solid;
+    output Solid ferrule source steps.ferruleTagged.solid;
+    output Solid blade source steps.bladeTagged.solid;
   }
-  configuration {
+  parameters {
     parameter Length width domain [8 mm,26 mm] default 20 mm;
     parameter String handleMaterial default "Beech";
   }
-  algorithm {
+  steps {
     // the axis of the tool is the line y = 0, z = zc
     let Length zc = 15.05 mm;
     let Length half = inputs.width / 2;

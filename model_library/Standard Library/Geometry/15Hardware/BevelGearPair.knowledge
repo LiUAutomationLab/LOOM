@@ -1,0 +1,22 @@
+knowledge Geometry.Hardware.BevelGearPair {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "Two straight bevel gears that mesh, their cones worked out from the teeth and the angle between the shafts";
+  input gearModule "the module at the outer end of the teeth: pitch diameter over teeth (ISO 54: 1, 1.25, 1.5, 2, 2.5, 3 ...)";
+  input teeth1 "teeth of the first gear";
+  input teeth2 "teeth of the second gear";
+  input shaftAngle "the angle between the two shafts";
+  input width "the face width, along the teeth; a third of the cone distance at most is usual";
+  input bore1 "the hole in the first gear; 0 for none";
+  input bore2 "the hole in the second gear; 0 for none";
+  input pressureAngle "the pressure angle; 20 degrees is usual";
+  input toward "the side of the first gear the second shaft goes to";
+  input backlash "play: how much thinner each pair of teeth is on the pitch cone";
+  input angle "how far the first gear is turned";
+  input material "the material, for the weight";
+  input axis "the first gear's axis line: starts where the two axes meet and runs the way the gear stands out";
+  input axisSolid "the body whose round face, rim or edge is clicked for the axis";
+  input axisAt "a click on that round face, rim or edge";
+  aliases { "bevel gears"; "bevel gear pair"; "mitre gears"; "right angle gears"; }
+  notFor "shafts side by side: GearPair; shafts that pass each other without meeting: WormGearPair";
+  shows { section component; kind add; why "machine parts of their own"; }
+}

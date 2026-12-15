@@ -34,17 +34,22 @@ NUDGE = {'Angle': 3.0, 'Length': 0.005}   # degrees, metres: small enough to sta
 MOVED = 1e-7                              # m: a vertex that moved less than this has not moved
 RIGID = 1e-5                              # m, the worst vertex misfit of a rigid motion
 SAME = 1e-4                               # how close two parts' motions must be to count as one group (radians and metres)
-CACHE_VERSION = 5
+CACHE_VERSION = 6
+SI = {'Angle': 'deg', 'Length': 'm'}        # what every joint value, range and nudge is in, whatever unit the model writes
 
 
 def build(root, source_path, values=None):
-    """The model's meshes {id: mesh} built with these parameter values ({parameter id: value in the model's units})."""
+    """The model's meshes {id: mesh} built with these parameter values ({parameter id: value in metres or degrees})."""
     return build_with_trace(root, source_path, values)[0]
 
 
 def build_with_trace(root, source_path, values=None):
     """The meshes and the program trace (a row for every step, with what it was given and what it made)."""
     from mtstudio.studio.studio_library_workspace import evaluate_library_workspace
+    if values:      # back into the unit the model writes: 0.064 sent to a size written `0 mm` moved a slider 0.064 mm, and its clashes were missed (2026-12-13)
+        from mtstudio.studio.studio_parameter_controls import in_unit
+        own = {p['id']: p for p in parameters(root, source_path)}
+        values = {key: in_unit(value, own[key]['unit'], own[key]['written_unit']) if key in own else value for key, value in values.items()}
     result = evaluate_library_workspace(Path(root), {'source_path': source_path, 'parameter_values': values or {}})
     wire = result.get('wireframe') or {}
     meshes = wire.get('meshes') or []
@@ -56,7 +61,21 @@ def build_with_trace(root, source_path, values=None):
 def parameters(root, source_path):
     from mtstudio.studio.studio_library_workspace import library_workspace
     workspace = library_workspace(Path(root), source_path)
-    return [p for p in workspace['geometry'].get('parameters', []) if p.get('type') in NUDGE]
+    return in_si([p for p in workspace['geometry'].get('parameters', []) if p.get('type') in NUDGE])
+
+
+def in_si(params):
+    """The parameters with their value and limits in metres or degrees; `written_unit` keeps the unit the model writes."""
+    from mtstudio.studio.studio_parameter_controls import in_unit
+    out = []
+    for p in params:
+        unit = SI[p['type']]
+        written = p.get('written_unit') or p.get('unit') or unit
+        if 'written_unit' not in p:
+            p = {**p, 'unit': unit, 'written_unit': written,
+                 **{key: in_unit(float(p[key]), written, unit) for key in ('default_value', 'minimum', 'maximum') if p.get(key) is not None}}
+        out.append(p)
+    return out
 
 
 JOINT_OPERATIONS = ('RotateJoint', 'RotateSolid', 'MateSolid', 'MateSolids', 'RevoluteJoint', 'SliderJoint', 'CylindricalJoint', 'RigidJoint', 'AsBuiltJoint')
@@ -286,7 +305,7 @@ def from_build(meshes, trace, source, params):
     """The joints read from the joint steps of one build, with no nudging: { joints, base, fixed, held, steps }. For an evaluator measuring a draft
     (its text, built once) as well as for `discover`. `steps` is 0 for a model with no joint step; nudging is then the only way to find its joints."""
     from mtstudio.motion import steps as joint_steps
-    read = joint_steps.read(meshes, trace, source, params)
+    read = joint_steps.read(meshes, trace, source, in_si(params))
     joints = joint_steps.attach_fixed(read['joints'], read['fixed'])
     return {'joints': nest(joints, meshes), 'base': sorted(set(meshes) - {k for j in joints for k in j['parts']}), 'fixed': read['fixed'],
             'held': read['held'], 'steps': read['steps'], 'bound': sorted(read['bound']), 'meshes': {k: {'label': m.get('label') or k} for k, m in meshes.items()}}

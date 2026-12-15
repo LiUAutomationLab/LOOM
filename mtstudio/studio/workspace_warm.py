@@ -105,7 +105,8 @@ def warm(root: Path, models: list[str] | None = None, log=print, alive=lambda: T
         stamp = cache.stamp(relative)
         t = time.monotonic()
         try:
-            with reuse_calls(True):
+            from mtstudio.studio.open_parts import window
+            with reuse_calls(True), window():
                 result = authored_workspace(root, relative)
             cache.put(relative, VARIANT, encode_json(HEADERS, result), stamp)
             report['built'].append(relative)

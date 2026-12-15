@@ -22,7 +22,7 @@ from __future__ import annotations
 import re
 
 GROUPING = 'Geometry.Assembly.Component'
-FASTENERS = re.compile(r'^Geometry\.Hardware\.(FastenerPart|FastenerInHole|IsoScrew|IsoHexBolt|IsoNut|IsoWasher|IsoFastenerStack|IsoFastenerSeries|'
+FASTENERS = re.compile(r'^Geometry\.Hardware\.(FastenerPart|FastenerInHole|FastenersInHoles|IsoScrew|IsoHexBolt|IsoNut|IsoWasher|IsoFastenerStack|IsoFastenerSeries|'
                        r'IsoThreadedRod|StandardPart|TurnedFastener|TurnedFasteners|TurnedFastenersAt)$')
 WELDS = re.compile(r'Weld(?!ment)|WeldAtContact|Bead')
 MATE = re.compile(r'^Geometry\.(?:Assembly\.MateSolids?|Joints\.(?!JointOrigin$|JointPosition$|OriginPoint$|ContactSet$|MotionTrace$|MotionLink$)\w+)$')
@@ -41,6 +41,45 @@ def reads_from(text) -> str | None:
     """`name.port` -> name."""
     found = READS.match(str(text or ''))
     return found.group(1) if found else None
+
+
+def part_name(cls: str) -> str:
+    """A part's name in a list: its file, and the configuration put in (`Cfg.Variant_4c6f6e67` is "Cfg · Long"), as moduleCommands.shortClass in the app."""
+    base, _, code = str(cls or '').partition('.Variant_')
+    name = base.rsplit('.', 1)[-1]
+    try:
+        return f"{name} · {bytes.fromhex(code).decode('utf-8')}" if code else name
+    except ValueError:
+        return name
+
+
+def list_key(module: dict) -> tuple[str, str]:
+    """(class, name) of a part's line in the parts list. A part grouped from bodies (Component) has no file: its line is the name it was given,
+    so a base and a cover are two lines and not 'Component x2'. The same rule as assemblyTree.js listName."""
+    cls = module['class']
+    if cls != GROUPING:
+        return cls, part_name(cls)
+    given = re.fullmatch(r'\s*"([^"]+)"\s*', str((module.get('bindings') or {}).get('name') or ''))
+    return cls, given.group(1) if given else module['name']
+
+
+COPIES = re.compile(r'^Geometry\.Assembly\.Component(?:Pattern|Mirror)$')
+
+
+def copies_made(module: dict) -> tuple[int, bool]:
+    """(how many copies of its part a Component pattern or mirror makes, whether there may be more): the holes a pattern fills are counted in the
+    build, not in the text."""
+    if not module['class'].endswith('Pattern'):
+        return 1, False
+    bindings = {port: str(text or '').strip().strip('"') for port, text in (module.get('bindings') or {}).items()}
+    entries = lambda port: len(re.findall(r'[^,\s]', re.sub(r'\w*\([^()]*\)|[\w.]+', 'x', bindings.get(port, '').strip('[]'))))
+    kind = bindings.get('kind') or 'row'
+    if kind == 'holes':
+        return 0, True
+    if kind == 'points':
+        return max(entries('points') - (0 if bindings.get('from') else 1) - entries('skip'), 0), not bindings.get('points', '').startswith('[')
+    count = bindings.get('count', '3')
+    return (int(count) - 1 - entries('skip'), False) if count.isdigit() else (0, True)
 
 
 def is_component(module: dict) -> bool:
@@ -84,6 +123,53 @@ def loop_counts(source: str) -> dict:
     return counts
 
 
+class _Loops:
+    """The `for each piece in hinge.foldingParts { ... }` loops of a source, each with a variable of its own: a file that calls three loops'
+    variable `piece` means three lists, and `piece` read as the last of them gave the bicycle's chain to its cable housings (2026-12-13)."""
+    HEAD = re.compile(r'\bfor\s+each\s+(\w+)\s+in\s+([^{]+)\{')
+
+    def __init__(self, source: str):
+        blank = lambda match: re.sub(r'[^\n]', ' ', match.group(0))
+        self.text = re.sub(r'//[^\n]*', blank, str(source or ''))        # same length: places in it are places in the source
+        bare = re.sub(r'"(?:[^"\\\n]|\\.)*"', blank, self.text)
+        self.spans, self.items = [], {}        # spans: (start of the body, its end, the variable, its own name), outer loops first
+        for number, head in enumerate(self.HEAD.finditer(bare)):
+            depth, end = 1, head.end()
+            while end < len(bare) and depth:
+                depth += {'{': 1, '}': -1}.get(bare[end], 0)
+                end += 1
+            own = f'{head.group(1)}__loop{number}'
+            self.items[own] = self.scoped(self.text[head.start(2):head.end(2)], head.start())
+            self.spans.append((head.end(), end, head.group(1), own))
+        self.lines = [0, *(match.end() for match in re.finditer(r'\n', self.text))]
+
+    def scoped(self, text, at: int) -> str:
+        """`text`, written at place `at`, with each loop variable it reads under its own name."""
+        text = str(text or '')
+        for start, end, name, own in reversed(self.spans):      # the innermost loop first: it hides an outer one of the same name
+            if start <= at < end:
+                text = re.sub(rf'(?<![.\w"]){name}\b(?!\s*=)', own, text)
+        return text
+
+    def place(self, module: dict) -> int:
+        """Where a module is written: its name on its line (a loop may open on the same line)."""
+        line = module.get('line') or 0
+        if not 0 < line <= len(self.lines):
+            return -1
+        start = self.lines[line - 1]
+        found = re.compile(rf'\b{re.escape(module["name"])}\b').search(self.text, start)
+        return found.start() if found else start
+
+    def statements(self) -> list[str]:
+        """The source's statements, each with its loop variables under their own names."""
+        out, at = [], 0
+        for text in self.text.split(';'):
+            own = re.sub(r'^[\s\S]*[{}]', '', text)
+            out.append(self.scoped(own, at + len(text) - len(own)).strip())
+            at += len(text) + 1
+        return out
+
+
 def record(modules: list[dict], source: str = '', facts=None) -> dict:
     """The assembly's components and mates (see the module docstring). `facts(class) -> dict` gives a class's facts (class_facts.of) for
     the motion a mate leaves; without it the motion is left out."""
@@ -91,8 +177,10 @@ def record(modules: list[dict], source: str = '', facts=None) -> dict:
     by_name = {module['name']: module for module in live}
     runs = loop_counts(source)
     repeat = lambda module: runs.get(module.get('line') or 0, 1)
-    statements = [re.sub(r'^[\s\S]*[{}]', '', text).strip() for text in re.sub(r'//[^\n]*', '', str(source or '')).split(';')]
-    loop_items = dict(re.findall(r'\bfor\s+each\s+(\w+)\s+in\s+([^{]+)\{', re.sub(r'//[^\n]*', '', str(source or ''))))   # piece -> hinge.foldingParts
+    loops = _Loops(source)
+    statements, loop_items = loops.statements(), loops.items       # piece__loop0 -> hinge.foldingParts
+    scoped = {module['name']: {port: loops.scoped(text, loops.place(module)) for port, text in (module.get('bindings') or {}).items()
+                               if port in ('solid', 'solids', 'target', 'parent', 'parts', 'ground')} for module in live}
 
     # a part made in context: a project class that makes a solid from another part's output (the cola from glass.inside)
     def in_context(module):
@@ -132,7 +220,7 @@ def record(modules: list[dict], source: str = '', facts=None) -> dict:
             seen.add(name)
             module = by_name.get(name)
             if module:
-                bindings = module.get('bindings') or {}
+                bindings = scoped[name]
                 if module['class'] == GROUPING and stop_at_groups:
                     found.append(module)
                 elif is_part(module) and module['class'] != GROUPING:
@@ -152,7 +240,7 @@ def record(modules: list[dict], source: str = '', facts=None) -> dict:
                     found += held(added.group(1), seen, stop_at_groups)
         return found
 
-    holds = {module['name']: held((module.get('bindings') or {}).get('solids') or (module.get('bindings') or {}).get('solid'), set())
+    holds = {module['name']: held(scoped[module['name']].get('solids') or scoped[module['name']].get('solid'), set())
              for module in live if module['class'] == GROUPING}
     holder = {part['name']: name for name, parts in holds.items() for part in parts}
     inside = set(holder)
@@ -174,7 +262,9 @@ def record(modules: list[dict], source: str = '', facts=None) -> dict:
             placed[module['name']] = module['name']
     for module in live:
         bindings = module.get('bindings') or {}
-        moved = reached(bindings.get('solid') or bindings.get('solids'))
+        joined = scoped[module['name']]
+        together = module['class'].endswith('.MateSet')      # a Mate set names its own: `parts` move, `ground` stays (AS-087)
+        moved = reached(joined.get('parts') if together else joined.get('solid') or joined.get('solids'))
         if PLACEMENT.match(module['class']):
             for part in moved:
                 placed.setdefault(part, module['name'])
@@ -184,7 +274,7 @@ def record(modules: list[dict], source: str = '', facts=None) -> dict:
         if GROUND.match(module['class']):
             grounded.update(moved)
             continue
-        parent = (reached(bindings.get('parent')) or [None])[0]
+        parent = (reached(joined.get('ground') if together else joined.get('parent')) or [None])[0]
         target, ref = _target(module, by_name, components)
         leaves = ((facts(module['class']) or {}).get('mate') or {}).get('leaves', '') if facts else ''
         mates.append({'name': module['name'], 'class': module['class'], 'part': moved[0] if moved else None, 'parts': moved, 'parent': parent,
@@ -219,19 +309,37 @@ def record(modules: list[dict], source: str = '', facts=None) -> dict:
             return 'placed'
         return 'free'
 
+    from mtstudio.studio.component_marks import unlisted_names
+    unlisted = unlisted_names(source or '')      # Reference only, Not in parts list
     rows, counts = [], {}
+    line = lambda part: counts.setdefault(list_key(part), {'part': list_key(part)[1], 'class': part['class'], 'count': 0, 'by': {}})      # by: what each module adds
     for module in components:
         within = holds.get(module['name']) or []
         rows.append({'name': module['name'], 'class': module['class'], 'state': state(module), 'count': repeat(module),
-                     'holds': sorted({part['class'].rsplit('.', 1)[-1] for part in within}),
+                     'holds': sorted({part_name(part['class']) for part in within}),
                      'placed_by': placed.get(module['name']) or ('at' if module['class'] == GROUPING and (module.get('bindings') or {}).get('at') else ''),
                      'transform': mt_place.texts(module.get('bindings')) if placed.get(module['name']) == module['name'] else
                                   _transform(by_name.get(placed.get(module['name']) or ''))})   # one component node: the part and where it is (AS-014)
-        for part in within or [module]:
-            row = counts.setdefault(part['class'], {'part': part['class'].rsplit('.', 1)[-1], 'class': part['class'], 'count': 0})
+        for part in () if module['name'] in unlisted else within or [module]:
+            if part['name'] in unlisted:
+                continue
+            row = line(part)
             row['count'] += repeat(module)
+            row['by'][part['name']] = row['by'].get(part['name'], 0) + repeat(module)
+    for module in live:      # the copies a pattern or a mirror makes are parts too
+        if COPIES.match(module['class']):
+            more, open_ended = copies_made(module)
+            for part in [one for found in held(module['bindings'].get('solids'), set(), stop_at_groups=True) for one in holds.get(found['name']) or [found]]:
+                if part['name'] in unlisted:
+                    continue
+                row = line(part)
+                row['count'] += more * repeat(module)
+                row['by'][part['name']] = row['by'].get(part['name'], 0) + more * repeat(module)
+                if open_ended:
+                    row['more'] = True
     return {'components': rows, 'mates': mates, 'parts_list': sorted(counts.values(), key=lambda row: row['part']),
-            'base': [row['name'] for row in rows if row['state'] == 'fixed']}
+            'base': [row['name'] for row in rows if row['state'] == 'fixed'],
+            'said_fixed': sorted(fixed_here | {row['name'] for row in live if str((row.get('bindings') or {}).get('grounded', '')).strip() == 'true'})}
 
 
 def _transform(module: dict | None) -> dict:
@@ -267,7 +375,7 @@ def findings(found: dict) -> list[dict]:
     if len(found['components']) < 2:
         return out
     if not found['base'] and not any(row['state'] == 'on layout' for row in found['components']):   # a layout-driven assembly's datum is its layout
-        out.append({'kind': 'no base', 'item': 'assembly', 'detail': 'no part is fixed: ground the base part (Component grounded, or Ground) '
+        out.append({'kind': 'no base', 'item': 'assembly', 'detail': 'no part is fixed: choose Fix in place on the base part '
                                                                        'and mate the others onto it'})
     for row in found['components']:
         if row['state'] == 'free':
@@ -277,6 +385,10 @@ def findings(found: dict) -> list[dict]:
             out.append({'kind': 'placed', 'item': row['name'], 'detail': f"{row['name']} is put in place by coordinates ({how}), not mated: "
                                                                           'mate it onto a frame of the part it sits on'})
     for row in found['mates']:
+        for part in set(row['parts']) & set(found.get('said_fixed') or []):
+            if row['parent']:
+                out.append({'kind': 'fixed part moved', 'item': row['name'],
+                            'detail': f"{part} is fixed in place, yet {row['name']} moves it onto {row['parent']}: Float {part}, or mate {row['parent']} onto {part}"})
         if row['target'] == 'typed' and row['parent']:      # a mate with no parent puts the base in the world: it has no parent to give a frame
             out.append({'kind': 'typed target', 'item': row['name'],
                         'detail': f"{row['name']} mates onto coordinates written in the assembly ({row['target_ref']}): give the parent a frame "
@@ -286,53 +398,84 @@ def findings(found: dict) -> list[dict]:
     return out
 
 
+def _wireframe(root, path: str, source: str) -> dict:
+    """The bodies of this text's build: the one the window already made (kept), so this costs nothing new. {} for a text that does not build."""
+    if not path:
+        return {}
+    try:
+        from mtstudio.studio.studio_source_editing import authored_workspace
+        workspace = authored_workspace(root, path, source)
+    except Exception:       # noqa: BLE001 - the text reading stands without the build
+        return {}
+    return (workspace.get('geometry') or {}).get('wireframe') or workspace.get('wireframe') or {}
+
+
+def bought_name(number: str, description: str, standard: str) -> str:
+    """'Hex head bolt M6x30' from 'ISO 4017 M6x30', 'Hex head bolt' and 'ISO 4017': what it is, then its size (and class)."""
+    size = number[len(standard):].strip() if standard and number.startswith(standard) else number
+    said = re.split(r',|:', description)[0].strip()
+    return said if not size or size in said else f'{said} {size}'.strip()
+
+
+EACH = re.compile(r'\.each_\w+\[\d+\]')      # a turn of a `for each` loop in a body's path
+
+
+def with_bought_parts(found: dict, meshes) -> dict:
+    """The record with the screws, washers, nuts, rivets, keys ... the build made on lines of their own, counted: the text only knows that a set of
+    screws is there, and the list said 'FastenersInHoles x1' (2026-12-14). One that was not drawn, or has no number, keeps the line of its class."""
+    from mtstudio.kernel.mesh_origin import COMPONENT_FILE, chain_of, is_fastener, listed
+    drawn, lines = set(), {}
+    for mesh in listed(meshes):
+        properties = mesh.get('properties') or {}
+        number, description, standard = (str(properties.get(key) or '').strip() for key in ('Part number', 'Description', 'Standard'))
+        if not number:
+            continue
+        step = lambda link: EACH.sub('', str(link.get('instance_path') or ''))
+        own = [link for link in chain_of(mesh)[:-1] if step(link).count('.') == 1]      # the steps of this file it came out of
+        if any(not str(link.get('source_path') or '').startswith('Standard Library/') for link in own):
+            continue                     # inside a part or sub-assembly put in: that is the line
+        maker = next((link for link in own if is_fastener(link.get('source_path'))), None)
+        if maker is None and (not own or any(link.get('source_path') == COMPONENT_FILE for link in own)):
+            continue                     # a pipe bend grouped in a Component: the Component is the line
+        if maker is not None:
+            drawn.add(re.sub(r'\[\d+\]$', '', step(maker).split('.', 1)[1]))
+        material = str(mesh.get('material') or '')
+        row = lines.setdefault((number, description, material), {'part': bought_name(number, description, standard), 'class': '', 'number': number, 'material': material, 'count': 0})
+        row['count'] += 1
+    if not lines:
+        return found
+    kept = []
+    for row in found['parts_list']:
+        left = {name: count for name, count in row.get('by', {}).items() if name not in drawn}
+        if not FASTENERS.match(row['class']) or left == row.get('by'):
+            kept.append(row)
+        elif left:
+            kept.append({**row, 'count': sum(left.values()), 'by': left})
+    made = list(lines.values())
+    for row in made:      # the same screw in two materials: say which
+        if sum(other['part'] == row['part'] for other in made) > 1 and row['material']:
+            row['said'] = f"{row['part']}, {row['material']}"
+    made = [{**{key: value for key, value in row.items() if key != 'said'}, 'part': row.get('said') or row['part']} for row in made]
+    return {**found, 'parts_list': sorted(kept + made, key=lambda row: row['part'])}
+
+
+def built_record(root, path: str, source: str, found: dict) -> dict:
+    """The record with what only the build knows: the bought parts it made."""
+    return with_bought_parts(found, _wireframe(root, path, source).get('meshes') or [])
+
+
 def build_findings(root, path: str, source: str) -> list[dict]:
     """The mates the build found undone (audit AS-002 round 3): each Mate, frame joint and Constrain leaves a record on its part, measured again after
     the build (kernel/geometry_mate_check); one a later mate or move undid is a finding of the assembly check too, not only a build warning. The
     build is the one the window already made of this text (kept), so this costs nothing new; a text that does not build has none."""
-    if not path:
-        return []
-    try:
-        from mtstudio.studio.studio_source_editing import authored_workspace
-        workspace = authored_workspace(root, path, source)
-    except Exception:       # noqa: BLE001 - the text check stands without the build
-        return []
-    wireframe = (workspace.get('geometry') or {}).get('wireframe') or workspace.get('wireframe') or {}
-    out = []
+    wireframe, out = _wireframe(root, path, source), []
     for row in wireframe.get('mate_warnings') or []:
         name, _, text = str(row).partition(': ')
         if name and text:
             out.append({'kind': 'mate undone', 'item': name, 'detail': f'{name} {text}'})
+    from mtstudio.studio.studio_library_workspace import output_warnings
+    for row in output_warnings(wireframe):      # two joint origins of one name on a part (MT review B6)
+        name, _, text = str(row).partition(': ')
+        if text.startswith('The part already has a joint origin called'):
+            out.append({'kind': 'joint origin twice', 'item': name, 'detail': f'{name}: {text}'})
     return out
-
-
-# ---------------------------------------------------------------- the part file of each output (bill of materials, audit AS-023)
-OUTPUT = re.compile(r'\boutput\s+Solid\s+([A-Za-z_]\w*)\s+source\s+algorithm\.([A-Za-z_]\w*)\.[A-Za-z_]\w*\s*;')
-
-
-def part_files(source: str) -> dict:
-    """{output name: (part file class, configuration)} for each Solid output of an assembly that comes from an inserted part: the output's module
-    is followed back through its `solid` binding (mates, joints, placements) to the component it moves. The configuration is that component's
-    own inputs other than where it is drawn (POSITION), as `name=value` lines, so two legs of one file and one size are one line of the bill of
-    materials, and a bolt and a pin that happen to be the same size are two (SolidWorks lists by part file and configuration)."""
-    from mtstudio.studio.studio_commands import list_modules
-    try:
-        modules = list_modules(source)
-    except Exception:       # a text that does not read: the bill of materials groups by geometry as before
-        return {}
-    by_name = {module['name']: module for module in modules}
-
-    def component(name, seen=()):
-        module = by_name.get(name)
-        if not module or name in seen:
-            return None
-        if is_component(module) and module.get('class') != GROUPING:
-            return module
-        return component(reads_from((module.get('bindings') or {}).get('solid')), (*seen, name))
-    found = {}
-    for output, module_name in OUTPUT.findall(source or ''):
-        part = component(module_name)
-        if part:
-            config = ';'.join(f'{key}={value}' for key, value in sorted((part.get('bindings') or {}).items()) if not POSITION.match(key))
-            found[output] = (part['class'], config)
-    return found

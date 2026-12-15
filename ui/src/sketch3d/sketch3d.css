@@ -1,5 +1,5 @@
 /* The 3D sketch editor's panel (Sketch3DEditor.jsx), at the top right of the 3D view under the view cube. */
-.sketch3d-panel { position: absolute; top: 172px; right: 12px; z-index: 5; width: 280px; display: flex; flex-direction: column; gap: 7px; padding: 8px 10px 10px; border: 1px solid var(--sc-border, #ccd6d9); border-radius: 10px; background: var(--sc-bar, #fff); color: var(--sc-text, #1d2a30); font-size: 12px; box-shadow: 0 4px 14px rgba(0, 0, 0, .22); }
+.sketch3d-panel { position: absolute; top: 172px; right: 12px; z-index: 5; width: 280px; max-height: calc(100% - 184px); overflow: auto; display: flex; flex-direction: column; gap: 7px; padding: 8px 10px 10px; border: 1px solid var(--sc-border, #ccd6d9); border-radius: 10px; background: var(--sc-bar, #fff); color: var(--sc-text, #1d2a30); font-size: 12px; box-shadow: 0 4px 14px rgba(0, 0, 0, .22); }
 .sketch3d-head { display: flex; align-items: center; gap: 6px; }
 .sketch3d-head b { flex: 1; }
 .sketch3d-tools { display: flex; gap: 3px; flex-wrap: wrap; }
@@ -17,7 +17,36 @@
 .sketch3d-point label { display: flex; align-items: center; gap: 2px; }
 .sketch3d-point input { width: 56px; height: 22px; font-size: 12px; border: 1px solid var(--sc-border, #ccd6d9); border-radius: 4px; background: transparent; color: inherit; }
 .sketch3d-problems { margin: 0; padding-left: 16px; color: #b45309; }
-.sketch3d-actions { display: flex; gap: 6px; align-items: center; }
+.sketch3d-panel > * { flex: none; }
+/* What is wrong and the buttons stay in sight however long the panel is */
+.sketch3d-foot { position: sticky; bottom: -10px; display: grid; gap: 6px; background: var(--sc-bar, #fff); }
+.sketch3d-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; align-items: center; padding-bottom: 2px; background: var(--sc-bar, #fff); }
 .sketch3d-actions span { flex: 1; }
+.sketch3d-actions .button { white-space: nowrap; }
 .sketch3d-actions .button { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; font-size: 12px; }
+/* Sizes and relations (audit SK-108 to SK-111): what fits the selection, the list, the value box and the freedom left */
+.sketch3d-offers { display: grid; gap: 5px; }
+.sketch3d-offers .sketch3d-tools button { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; color: var(--sc-text, #1d2a30); }
+.sketch3d-with { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.sketch3d-with b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sketch3d-with span { color: var(--sc-dim, #5d6b70); margin: 0 3px; }
+.sketch3d-with button { min-width: 24px; height: 24px; padding: 0 4px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--sc-dim, #5d6b70); font-size: 11px; cursor: pointer; }
+.sketch3d-with button:hover, .sketch3d-with button.on { border-color: var(--sc-accent, #2f7f8f); color: var(--sc-text, #1d2a30); }
+.sketch3d-box.value-box { position: static; width: auto; box-shadow: none; }
+.sketch3d-box.value-box.at-mark { position: fixed; z-index: 40; width: 232px; box-shadow: 0 4px 14px rgba(0, 0, 0, .22); }
+.sketch3d-measure { display: flex; align-items: center; gap: 5px; color: var(--sc-dim, #5d6b70); font-size: 12px; }
+.sketch3d-held { margin: 0; color: var(--sc-dim, #5d6b70); }
+.sketch3d-held::before { content: ''; display: inline-block; width: 5px; height: 5px; margin-right: 6px; border: 2px solid #e8710a; border-radius: 50%; }
+.sketch3d-held.on::before { border-color: #16a34a; background: #16a34a; }
+.sketch3d-wrong { color: var(--sk-bad, #d0352f); }
+.sketch3d-free.good { color: var(--sk-good, #1f8f5f); } .sketch3d-free.bad { color: var(--sk-bad, #d0352f); } .sketch3d-free.open { color: var(--sk-free, #2f6fd6); }
+.sketch3d-rules summary { color: var(--sc-dim, #5d6b70); cursor: pointer; }
+.sketch3d-rules ul { max-height: 132px; margin: 4px 0 0; padding: 0; overflow: auto; list-style: none; }
+.sketch3d-rules li { display: flex; align-items: center; gap: 2px; border-radius: 5px; }
+.sketch3d-rules li:hover, .sketch3d-rules li.on { background: color-mix(in srgb, var(--sc-accent, #2f7f8f) 12%, transparent); }
+.sketch3d-said { flex: 1; min-width: 0; min-height: 24px; display: flex; align-items: center; gap: 4px; padding: 1px 5px; border: 0; background: transparent; color: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.sketch3d-note { margin: 0; color: var(--sc-dim, #5d6b70); }
+.sketch3d-measure input[type="text"] { flex: 1; min-width: 0; }
+.sketch3d-note.warn { padding: 4px 7px; border-radius: 5px; background: color-mix(in srgb, #e8710a 14%, transparent); color: var(--sc-text, #1d2a30); }
+@media (max-width: 1000px) { .sketch3d-panel { top: auto; bottom: 8px; max-height: 46%; } .sketch3d-hint { display: none; } }
 @media (max-width: 680px) { .sketch3d-panel { top: auto; bottom: 56px; left: 8px; right: 8px; width: auto; } }

@@ -16,6 +16,13 @@ from typing import Callable
 
 STATES = ('queued', 'running', 'done', 'failed', 'cancelled')
 FINAL = {'done', 'failed', 'cancelled'}
+# Jobs that hold a model for minutes queue in their own lane, so a Brief check after a save or a skill's evals never waits behind two agent
+# runs (audit AW-023). Each lane runs `workers` jobs at once; a waiting job names what it waits for.
+MODEL_KINDS = {'agent-run', 'agent-variants', 'spec-read', 'spec-build', 'instructions-draft', 'skill-draft'}
+
+
+def lane(kind: str) -> str:
+    return 'model' if kind in MODEL_KINDS else 'checks'
 
 
 class Job:
@@ -43,7 +50,8 @@ class Job:
         with self._lock:
             return {'id': self.id, 'kind': self.kind, 'label': self.label, 'status': self.status, 'progress': round(self.progress, 3), 'message': self.message, 'error': self.error,
                     'created': self.created, 'started': self.started, 'finished': self.finished, 'cancel_requested': self.cancelled,
-                    'seconds': round((self.finished or time.time()) - self.started, 1) if self.started else 0.0}
+                    'seconds': round((self.finished or time.time()) - self.started, 1) if self.started else 0.0,
+                    **({'waiting_for': list(self.waiting_for)} if self.status == 'queued' and getattr(self, 'waiting_for', None) else {})}
 
 
 class JobManager:
@@ -52,7 +60,7 @@ class JobManager:
         self._jobs: dict[str, Job] = {}
         self._order: list[str] = []
         self._pending: list[tuple[Job, Callable]] = []
-        self._running = 0
+        self._running: dict[str, int] = {}   # per lane
         self._lock = threading.Lock()
 
     def submit(self, kind: str, label: str, work: Callable[[Job], object], *, exclusive_key: str | None = None) -> Job:
@@ -76,16 +84,24 @@ class JobManager:
 
     def _start_next(self) -> None:
         with self._lock:
-            while self._running < self.workers and self._pending:
-                job, work = self._pending.pop(0)
+            waiting = []
+            for job, work in self._pending:
                 if job.cancelled:
                     job.status, job.finished = 'cancelled', time.time()
                     continue
-                self._running += 1
-                threading.Thread(target=self._run, args=(job, work), daemon=True, name=f'job-{job.id}').start()
+                where = lane(job.kind)
+                if self._running.get(where, 0) < self.workers:
+                    self._running[where] = self._running.get(where, 0) + 1
+                    job.waiting_for = ()
+                    job.status, job.started = 'running', time.time()   # before the thread starts, so a job queued now sees what it waits for
+                    threading.Thread(target=self._run, args=(job, work), daemon=True, name=f'job-{job.id}').start()
+                else:
+                    waiting.append((job, work))
+            self._pending = waiting
+            for job, _ in waiting:   # what each waits for: the jobs running in its lane now
+                job.waiting_for = tuple(other.label for other in self._jobs.values() if other.status == 'running' and lane(other.kind) == lane(job.kind))
 
     def _run(self, job: Job, work: Callable) -> None:
-        job.status, job.started = 'running', time.time()
         try:
             job.result = work(job)
             job.status = 'cancelled' if job.cancelled else 'done'
@@ -94,7 +110,7 @@ class JobManager:
         finally:
             job.finished = time.time()
             with self._lock:
-                self._running -= 1
+                self._running[lane(job.kind)] -= 1
             self._start_next()
 
     def get(self, job_id: str) -> Job:

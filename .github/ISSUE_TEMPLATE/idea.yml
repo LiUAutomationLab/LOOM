@@ -1,0 +1,11 @@
+name: An idea
+description: Something LOOM should do
+labels: [idea]
+body:
+  - type: textarea
+    id: goal
+    attributes: {label: What are you trying to make or do?, description: The goal helps more than the button.}
+    validations: {required: true}
+  - type: textarea
+    id: today
+    attributes: {label: How do you do it today?}

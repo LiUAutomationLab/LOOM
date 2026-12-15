@@ -1,0 +1,19 @@
+knowledge Geometry.Weldments.SpliceJoint {
+  source "written by Claude with the class, gap audit 2026-12-13 (TR-029); not reviewed by a person";
+  works "two I beams or channels of one section, end to end, with a gap or without";
+  notFor "tubes: use EndPlateJoint at the end of one, with the other as support";
+  input member "the first beam";
+  input other "the beam that runs on from it";
+  input plates "on the flanges, the web or both";
+  input flangePlate "thickness of the flange plates; 0 fits it";
+  input flangeBolts "along the beam, each side of the joint";
+  input gauge "between the two rows of a flange, in a channel from the back of the web; 0 fits it";
+  input webPlate "thickness of the web plates; 0 fits it";
+  input webBolts "along the beam, each side of the joint";
+  input webRows "one above the other in the web";
+  input pitch "between bolts along the beam; 0 is 3 hole diameters";
+  input bolt "the size of the bolts";
+  input grade "the strength class of the bolts";
+  input material "of the plates; empty takes the beam's";
+  aliases { "splice"; "beam splice"; "bolted splice"; "splice plate"; "fish plate"; }
+}

@@ -1,6 +1,6 @@
 MT MeetingMinutes extends Documents.Profiles.ConversationProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "conv"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "What a meeting said and decided, and who will do what.";
     concepts {
       Documents.Type;

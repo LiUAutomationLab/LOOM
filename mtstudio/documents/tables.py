@@ -5,9 +5,10 @@ A column heading may end in a unit, `"Torque [Nm]"` or `"Torque (Nm)"`. The unit
     quantity   5.5, 5,5 mm            a number, with the column's unit unless it writes its own
     range      3.4 - 4.8, 3,4 to 4,8  low and high, in one unit
     bound      <= 25 mm, min 3        one side of an interval
+    tolerance  18 ± 2, 18 +/- 2 Nm, 12 +0.4 -0.2   a range that also keeps the value in the middle of it (`nominal`)
 
 and anything else (M5, steel, STD 3066) stays text: a key. A decimal comma is read as a decimal point. Nothing is guessed: a cell that does not
-read as one of these three is text, and a column unit that is not a unit the harness knows is not applied.
+read as one of these is text, and a column unit that is not a unit the harness knows is not applied.
 """
 from __future__ import annotations
 
@@ -22,6 +23,9 @@ BOUND_WORDS = {'≤': '<=', '<=': '<=', '≥': '>=', '>=': '>=', '<': '<', '>': 
 QUANTITY = re.compile(rf'^\s*({NUMBER})\s*({UNIT})?\s*$')
 RANGE = re.compile(rf'^\s*({NUMBER})\s*({UNIT})?\s*(?:-|–|—|\.\.\.?|to)\s*({NUMBER})\s*({UNIT})?\s*$', re.I)
 BOUND = re.compile(rf'^\s*(≤|<=|≥|>=|<|>|=|max\.?|min\.?)\s*({NUMBER})\s*({UNIT})?\s*$', re.I)
+
+PLUS_MINUS = re.compile(rf'^\s*({NUMBER})\s*({UNIT})?\s*(?:±|\+/-|\+-)\s*(\d+(?:[.,]\d+)?)\s*({UNIT})?\s*$')
+UNEVEN = re.compile(rf'^\s*({NUMBER})\s+([-+]\d+(?:[.,]\d+)?)\s*(?:/\s*|\s)([-+]\d+(?:[.,]\d+)?)\s*({UNIT})?\s*$')   # 12 +0.4 -0.2, 12 +0.2 +0.4
 
 
 def number(text: str) -> float:
@@ -58,6 +62,17 @@ def parse_value(text: str, default_unit: str | None = None) -> dict | None:
             return None
         low, high = number(match.group(1)), number(match.group(3))
         return {'kind': 'range', 'low': min(low, high), 'high': max(low, high), 'unit': unit}
+    match = PLUS_MINUS.match(text)
+    if match:
+        first_unit, second_unit = match.group(2), match.group(4)
+        unit = _unit(second_unit or first_unit, default_unit)
+        if unit is None or (first_unit and second_unit and units.normal(first_unit) != units.normal(second_unit)):
+            return None
+        return _around(number(match.group(1)), -number(match.group(3)), number(match.group(3)), unit)
+    match = UNEVEN.match(text)
+    if match:
+        unit = _unit(match.group(4), default_unit)
+        return None if unit is None else _around(number(match.group(1)), number(match.group(2)), number(match.group(3)), unit)
     match = BOUND.match(text)
     if match:
         unit = _unit(match.group(3), default_unit)
@@ -67,6 +82,11 @@ def parse_value(text: str, default_unit: str | None = None) -> dict | None:
         unit = _unit(match.group(2), default_unit)
         return None if unit is None else {'kind': 'quantity', 'value': number(match.group(1)), 'unit': unit}
     return None
+
+
+def _around(nominal: float, one: float, other: float, unit: str) -> dict:
+    low, high = sorted((round(nominal + one, 12), round(nominal + other, 12)))
+    return {'kind': 'range', 'low': low, 'high': high, 'nominal': nominal, 'unit': unit}
 
 
 def expand_axes(table: dict, fail) -> dict:
@@ -220,7 +240,8 @@ def to_si(typed: dict) -> dict | None:
     base = next(iter(units.FAMILIES[family]))
     scale = lambda value: units.convert(value, typed['unit'], base)   # noqa: E731
     if typed['kind'] == 'range':
-        return {**typed, 'low': scale(typed['low']), 'high': scale(typed['high']), 'unit': base, 'family': family}
+        middle = {'nominal': scale(typed['nominal'])} if 'nominal' in typed else {}
+        return {**typed, **middle, 'low': scale(typed['low']), 'high': scale(typed['high']), 'unit': base, 'family': family}
     return {**typed, 'value': scale(typed['value']), 'unit': base, 'family': family}
 
 

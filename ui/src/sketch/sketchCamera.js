@@ -9,7 +9,7 @@ const along = (p, d, k) => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k];
 
 // The plane's frame as the editor draws it: u to the right, v up, n toward the viewer (u x v = n).
 export function sketchFrame(plane) {
-  const n = unit(plane.normal), { u, v } = planeAxes({ normal: n });
+  const n = unit(plane.normal), { u, v } = planeAxes({ normal: n, xDirection: plane.xDirection });
   return { origin: plane.origin || [0, 0, 0], u, v: unit(v), n };
 }
 

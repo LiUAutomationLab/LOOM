@@ -1,6 +1,6 @@
 MT ProfilePlaneInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries one closed profile and its reference plane as a composite connection.";
     concepts {
       Interfaces.GeometryInterface;

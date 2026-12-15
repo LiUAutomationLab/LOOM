@@ -1,0 +1,15 @@
+{
+  "skill": "change-and-revision",
+  "pick": [
+    "This part is released: how do I change it?",
+    "Make a new revision of the bracket.",
+    "What else is affected downstream if I change this width?",
+    "We already sent revision A to the shop, now the hole must move.",
+    "The bracket is in production, what happens if I change it?"
+  ],
+  "skip": [
+    "Make the bracket 5 mm wider.",
+    "The model does not build after my change.",
+    "Model a spacer with a 6 mm bore."
+  ]
+}

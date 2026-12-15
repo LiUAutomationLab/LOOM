@@ -1,17 +1,16 @@
 MT BooleanDifference {
   descriptor { version "0.4"; usage Template; implementation Primitive; }
-  naturalLanguage { summary "Cuts one or more tool bodies out of a target body (subtract): pockets, holes and clearances made by solids."; useWhen "Use it to remove material from a solid using other solids, creating pockets or holes, unlike Union which adds or Intersection which keeps overlap."; }
-  methodSignature {
-    values configuration;
+  about { summary "Cuts one or more tool bodies out of a target body (subtract): pockets, holes and clearances made by solids."; useWhen "Use it to remove material from a solid using other solids, creating pockets or holes, unlike Union which adds or Intersection which keeps overlap."; }
+  outputs {
     output Solid solid;
   }
-  configuration {
+  parameters {
     parameter Solid target required;
     parameter Solid tool required;
     parameter String bodies domain ["one solid", "keep all"] default "one solid";
     parameter List<Solid> tools default [];
   }
-  algorithm {
+  steps {
     operation booleanDifference;
   }
 }

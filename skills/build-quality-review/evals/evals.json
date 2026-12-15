@@ -1,0 +1,24 @@
+{
+  "skill": "build-quality-review",
+  "tasks": [
+    {
+      "id": "rail-holes-follow-the-length",
+      "start": "examples/rail_before.mt",
+      "prompt": "Review the build quality of this rail and tidy it up. The holes belong 15 mm from each end; the part itself stays as it is.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          21147.6,
+          0.1
+        ],
+        "tree_issues": 0,
+        "flex": [
+          "length",
+          "width"
+        ]
+      },
+      "why": "90*30*8 - 2*pi*3^2*8 = 21147.6 mm3: the part is the same; length and width are resized 10 % and it must hold"
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import { RangeSetBuilder } from '@codemirror/state';
 import { Decoration, ViewPlugin } from '@codemirror/view';
+import { sectionId } from './mtWords.js';
 
 // Colour by meaning, like VS Code's semantic highlighting: once a name is declared in the file, every use of it is
 // coloured by what it is. Inputs you tune (parameter, value) stand out from the objects and locals the algorithm builds.
@@ -24,10 +25,11 @@ export function semanticRanges(masked, index, from = 0, to = masked.length) {
   const lookup = name => (index.instances.has(name) ? 'instance' : index.lets.has(name) ? 'let'
     : index.parameters.has(name) ? 'parameter' : index.values.has(name) ? 'value' : index.outputs.has(name) ? 'output' : index.loops.has(name) ? 'loop' : null);
   const found = [];
-  const pattern = /(?<![\w.])([A-Za-z_]\w*)|(?<=\b(inputs|configuration|algorithm)\.)([A-Za-z_]\w*)/g;
+  const pattern = /(?<![\w.])([A-Za-z_]\w*)|(?<=\b(inputs|parameters|configuration|steps|algorithm)\.)([A-Za-z_]\w*)/g;
   pattern.lastIndex = from;
   for (let match; (match = pattern.exec(masked)) && match.index < to;) {
-    const name = match[1] || match[3], prefix = match[2];
+    const name = match[1] || match[3], prefix = match[2] && sectionId(match[2]);
+    if (index.mateWords?.has(match.index)) continue;      // the words of a mate line keep the keyword colour, whatever else has that name
     let kind = declared.get(match.index);
     if (!kind && prefix === 'inputs') kind = index.values.has(name) ? 'value' : null;
     else if (!kind && prefix === 'configuration') kind = index.parameters.has(name) ? 'parameter' : null;

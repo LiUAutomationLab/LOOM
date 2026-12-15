@@ -1,6 +1,6 @@
 MT PowerInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries the power one element supplies to another: voltage, current, kind.";
     concepts {
       Interfaces.MechatronicsInterface;

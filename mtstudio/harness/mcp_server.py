@@ -49,9 +49,7 @@ STANDARDS_ONLY = ''   # the empty project name: the Standards alone (`None` woul
 def _schema(tool: tools.Tool) -> dict:
     properties = {}
     for param in tool.params:
-        spec = {'type': param.type, 'description': param.description}
-        if param.enum:
-            spec['enum'] = list(param.enum)
+        spec = tools.param_schema(param)
         if not param.required and param.default is not None:
             spec['default'] = param.default
         properties[param.name] = spec
@@ -108,7 +106,7 @@ class DocumentServer:
                 asked = params.get('protocolVersion') if isinstance(params, dict) else None
                 return self._result(identifier, {'protocolVersion': asked if asked in SUPPORTED else PROTOCOL, 'capabilities': {'tools': {'listChanged': False}},
                                                  'serverInfo': {'name': 'mt-studio-documents', 'version': VERSION},
-                                                 'instructions': 'The documents of an LOOM project: standards, specifications, tables and mail, each unit with a reference you can cite. '
+                                                 'instructions': 'The documents of a LOOM project: standards, specifications, tables and mail, each unit with a reference you can cite. '
                                                                  'Start with doc_overview or doc_find; read a table with doc_lookup (it refuses rather than guess between rows).'})
             if method == 'ping':
                 return self._result(identifier, {})
@@ -165,11 +163,23 @@ class DocumentServer:
                 sink.flush()
 
 
-STUDIO_INSTRUCTIONS = ('LOOM, a parametric CAD app whose models are written in the MT language. Find a model with studio_projects, read it with studio_read_mt, '
-                       'see it with studio_build and studio_screenshot. To change it: draft_open the model, then draft_state, draft_set_parameter, draft_set_input, '
-                       'draft_insert or draft_apply (the commands the Studio buttons run; the compiler checks every step and nothing is saved), check with studio_build, '
-                       'studio_screenshot or draft_verify, and hand it in with studio_submit. A person then reviews it in Studio (Agents > Proposals) and decides. '
-                       'Look library classes up with mt_find_class and mt_describe_class, and Studio features with app_feature.')
+STUDIO_INSTRUCTIONS = ('LOOM, a parametric CAD app whose models are written in the MT language. '
+                       'START with studio_task (the model and your task in a sentence): it gives what Studio\'s own agents are handed before they start, '
+                       'the brief your hand-in is measured against, the skill for the task with a worked example that builds, how to build (the tools in order) '
+                       'and the project\'s drawing as a picture. Follow that skill: it decides how the part is built. '
+                       'Find models with studio_projects, read one with studio_read_mt, see it with studio_build and studio_screenshot. '
+                       'To change one: draft_open it (its answer says whether the file is a part, an assembly or a document and names the skills for that: read those first), then for a part from nothing the one-step part tools (part_sketch, part_extrude, part_cut, part_join, part_pattern, '
+                       'part_mirror, and part_component to make bodies a part of an assembly), for an assembly the one-step assembly tools (assembly_attach moves a part onto a face of another and '
+                       'holds it, assembly_place, assembly_repeat, assembly_fasten, assembly_group, assembly_explode, part_material, and assembly_state to see how each part is held); for other changes draft_insert, draft_set_input, draft_set_parameter or draft_apply (the commands the Studio buttons run; '
+                       'the compiler checks every step and nothing is saved). Not sure of a name? mt_reference(topic) gives the exact sketch statement forms, the '
+                       'classes, tools and skills for a topic in a line each, never guess one. A part from a drawing: part_sources first (where each size '
+                       'comes from; never the volume). Sketch statements: mt_grammar (such as "sketch linear pattern"); other skills: '
+                       'skill_list and skill_read; class inputs: mt_describe_class and mt_find_usage (a real use to copy). Check with draft_verify, '
+                       'draft_validate (a part from a drawing) and studio_screenshot, and hand in with studio_submit (with the name of your model, so a person can tell proposals from several agents apart). A person then reviews it in Studio '
+                       '(Orchestrate > Proposals) and decides. The person can watch your work live there: give a tool call a short `note` when you '
+                       'start something new, so they can follow why.')
+NOTE_HELP = ('Optional: one short line on what you are doing and why ("reading the Sketch inputs before the base outline"). '
+             'It is shown live to the person watching in Studio, between your tool calls.')
 RESOURCES = {   # read-only text an outside assistant may read as context: the feature registry's map and what it still lacks
     'registry://map': ('Capability map', 'What LOOM can do, grouped (the feature registry).', 'docs/feature_registry/CAPABILITY_MAP.md'),
     'registry://coverage': ('Registry coverage', 'What the feature records still lack.', 'docs/feature_registry/COVERAGE.md'),
@@ -185,7 +195,7 @@ class StudioServer(DocumentServer):
     `allow` and `project` are what the person passed on the command line."""
 
     def __init__(self, root, *, allow: tuple = ('read',), project: str | None = None, settings_root=None, groups: tuple | None = None):
-        from mtstudio.harness import design_agent, outside_agent, studio_tools, view_tools  # noqa: F401  (importing registers every agent tool)
+        from mtstudio.harness import design_agent, outside_agent, plugin_from_words, skill_from_words, studio_tools, view_tools  # noqa: F401  (importing registers every agent tool)
         self.settings_root = Path(settings_root) if settings_root else None
         self.fixed_project = project or ''
         super().__init__(root, project=project or STANDARDS_ONLY, groups=groups or (), allow=allow)
@@ -213,6 +223,29 @@ class StudioServer(DocumentServer):
     def offered(self) -> list[tools.Tool]:
         return [tools.REGISTRY[key] for key in sorted(tools.REGISTRY)
                 if tools.REGISTRY[key].access in self.allow and tools.REGISTRY[key].access in OFFERABLE and (self.all_groups or key.partition('.')[0] in self.groups)]
+
+    def listing(self) -> list[dict]:
+        """Every tool also takes an optional `note`: one line on what the agent is doing and why, shown live to the person in Studio
+        (Orchestrate > Proposals). Studio never sees an outside model's thinking; this is what it chooses to say."""
+        rows = super().listing()
+        for row in rows:
+            properties = row['inputSchema'].setdefault('properties', {})
+            properties.setdefault('note', {'type': 'string', 'description': NOTE_HELP})
+        return rows
+
+    def log(self):
+        """This session's live activity log (run_activity.OutsideLog), made on first use; its key is kept with the session across a restart."""
+        from mtstudio.harness import run_activity
+        found = getattr(self, '_log', None)
+        if found is None:
+            found = self._log = run_activity.OutsideLog(self.root, self.context.state.get('live_key') or '', self.context.state.get('client_name') or '')
+            self.context.state['live_key'] = found.key
+        found.client = self.context.state.get('client_name') or found.client
+        draft = self.context.state.get('draft')
+        if draft is not None and not found.project:   # a session restored after a restart, its draft already open
+            from mtstudio.harness import outside_agent
+            found.located(outside_agent.project_of(draft.source_path), draft.source_path)
+        return found
 
     def handle(self, message) -> dict | None:
         if isinstance(message, dict) and message.get('method') == 'initialize' and 'id' in message:
@@ -250,6 +283,27 @@ class StudioServer(DocumentServer):
         if tool is None:
             return super()._call(identifier, params)   # the refusal names what is offered
         arguments = params.get('arguments') if isinstance(params.get('arguments'), dict) else {}
+        note = ''
+        if 'note' in arguments and not any(param.name == 'note' for param in tool.params):   # a line for the person watching, not an input of the tool
+            arguments = dict(arguments)
+            note = ' '.join(str(arguments.pop('note') or '').split())[:600]
+        log = self.log()
+        named = str(arguments.get('source_path') or '').replace('\\', '/')
+        if outside_agent.project_of(named):   # a call about a model of a project goes in that project's log (one MCP session may serve many runs)
+            log.located(outside_agent.project_of(named), named)
+        index = log.call(tool.id, arguments, note)
+        envelope = self._call_tool(tool, arguments)
+        if tool.id == 'draft.open' and envelope['ok']:
+            draft = self.context.state.get('draft')
+            if draft is not None:
+                log.located(outside_agent.project_of(draft.source_path), draft.source_path)
+        log.done(index, envelope)
+        if tool.id == 'studio.submit' and envelope['ok'] and isinstance(envelope.get('data'), dict) and envelope['data'].get('run'):
+            log.hand_in({'project': envelope['data'].get('project'), 'id': envelope['data']['run']})
+        return self._reply(identifier, envelope)
+
+    def _call_tool(self, tool, arguments: dict) -> dict:
+        from mtstudio.harness import outside_agent
         if tool.id == 'draft.open':   # a draft is opened only inside a User Library project, and inside the pinned one when a person pinned one
             path = str(arguments.get('source_path') or '').replace('\\', '/')
             refusal = '' if outside_agent.project_of(path) else 'An outside agent can open a draft only of a model in a User Library project (User Library/<Project>/<Model>.mt).'
@@ -259,7 +313,7 @@ class StudioServer(DocumentServer):
                 except tools.ToolError as error:
                     refusal = f'{error} {error.hint}'
             if refusal:
-                return self._text(identifier, {'tool': tool.id, 'ok': False, 'data': None, 'sources': [], 'error': refusal}, error=True)
+                return {'tool': tool.id, 'ok': False, 'data': None, 'sources': [], 'error': refusal, 'refused_here': True}
         with contextlib.redirect_stdout(sys.stderr):
             envelope = tools.call(tool.id, self.context, arguments)
         if tool.id == 'draft.open' and envelope['ok']:
@@ -269,6 +323,11 @@ class StudioServer(DocumentServer):
                 self.context.state.pop('draft', None)
                 envelope.update(ok=False, data=None, error=f'The project\'s rules could not be read, so no draft was opened: {error}')
         outside_agent.note_call(self.context, envelope)
+        return envelope
+
+    def _reply(self, identifier, envelope: dict) -> dict:
+        if envelope.pop('refused_here', False):
+            return self._text(identifier, envelope, error=True)   # a refusal made here, before the tool ran: sent as it always was
         content = []
         data = envelope.get('data')
         if envelope['ok'] and isinstance(data, dict) and isinstance(data.get('image'), dict) and data['image'].get('base64'):
@@ -318,11 +377,68 @@ class HttpSessions:
         with self.guard:
             entry = self.sessions.get(identifier or '')
             if entry is None:
-                return None
+                entry = self._restore(identifier)   # the Studio restarted (an update) while an agent worked: its draft comes back
+                if entry is None:
+                    return None
             self.sessions[identifier] = (entry[0], entry[1], time.monotonic())
             return entry[0], entry[1]
 
+    # A session's draft is kept on disk after every call, so a Studio restart does not lose an outside agent's work (2026-12-10: two
+    # cloud models lost their drafts when 3031 was updated mid-run and thought another session had taken them).
+    KEPT = ('client_name', 'trace', 'seen', 'size_sources', 'drawing_task', 'validated', 'bindings', 'live_key')
+
+    def _kept(self, identifier) -> Path | None:
+        import re as _re
+        if not identifier or not _re.fullmatch(r'[A-Za-z0-9_-]{8,64}', identifier):
+            return None
+        return self.root / '.mcp-sessions' / f'{identifier}.json'
+
+    def keep(self, identifier, server) -> None:
+        path = self._kept(identifier)
+        if path is None:
+            return
+        state = server.context.state
+        draft = state.get('draft')
+        record = {'state': {key: state[key] for key in self.KEPT if key in state},
+                  'draft': {'kind': getattr(draft, 'kind', 'model'), 'source_path': draft.source_path, 'base': draft.base,
+                            'script': [{key: step[key] for key in ('command', 'params', 'summary') if key in step} for step in draft.script]} if draft is not None else None}
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temporary = path.with_suffix('.tmp')
+            temporary.write_text(json.dumps(record, default=str), encoding='utf-8')
+            temporary.replace(path)
+        except OSError:
+            pass   # keeping is a convenience: a full disk never fails the agent's call
+
+    def _restore(self, identifier):
+        import threading
+        import time
+        path = self._kept(identifier)
+        if path is None or not path.is_file() or time.time() - path.stat().st_mtime > self.IDLE:
+            return None
+        try:
+            record = json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            return None
+        server = StudioServer(self.root, allow=('read', 'propose'), settings_root=self.root)
+        server.context.state.update(record.get('state') or {})
+        kept = record.get('draft')
+        if kept:
+            from mtstudio.harness.draft import Draft
+            from mtstudio.harness.drawing_draft import DrawingDraft
+            cls = DrawingDraft if kept.get('kind') == 'drawing' else Draft
+            try:
+                draft, failed = cls.replay(self.root, kept['source_path'], kept['base'], kept['script'])
+            except (OSError, ValueError, KeyError):
+                draft, failed = None, True
+            if draft is not None and not failed:
+                server.context.state['draft'] = draft
+        return server, threading.Lock(), time.monotonic()
+
     def close(self, identifier) -> bool:
+        path = self._kept(identifier)
+        if path is not None:
+            path.unlink(missing_ok=True)
         with self.guard:
             return self.sessions.pop(identifier or '', None) is not None
 
@@ -349,13 +465,15 @@ class HttpSessions:
             server, lock = found
         with lock:
             replies = [reply for reply in (server.handle(item) for item in batch) if reply is not None]
+            if any(isinstance(item, dict) and item.get('method') == 'tools/call' for item in batch):
+                self.keep(headers.get('Mcp-Session-Id') or session_id, server)
         if not replies:
             return 202, headers, None
         return 200, headers, (replies if isinstance(message, list) else replies[0])
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description='Serve the documents of an LOOM project over the Model Context Protocol (standard input and output).')
+    parser = argparse.ArgumentParser(description='Serve the documents of a LOOM project over the Model Context Protocol (standard input and output).')
     parser.add_argument('--library-root', type=Path, default=Path(__file__).resolve().parents[2] / 'model_library')
     parser.add_argument('--project', default=None, help='the project whose documents are served (default: the shared Standards only)')
     parser.add_argument('--project-file', type=Path, default=None, help='a file holding the project name, read before every request, so a person can switch project without restarting the client')

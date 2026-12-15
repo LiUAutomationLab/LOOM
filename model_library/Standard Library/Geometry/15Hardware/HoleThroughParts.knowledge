@@ -1,0 +1,14 @@
+knowledge Geometry.Hardware.HoleThroughParts {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "one hole through several parts, each part with its own size, made in the assembly";
+  notFor "a hole in one part only, on its side face: use CylinderAt with operation cut, or HoleSolid, in the part itself";
+  input solids "the parts to drill, in any order: the drill meets them in the order they stand";
+  input at "clicks on the face where the drill goes in, one for each hole";
+  input size "the screw the holes are for";
+  input fit "how much room the clearance holes leave: ISO 273 medium (normal) or fine (close)";
+  input first "the hole in the first part: simple, or with a counterbore or countersink for the head";
+  input last "the hole in the last part: a clearance hole for a bolt with nut, or tapped for a screw";
+  input depth "how deep the hole goes into the last part; 0 goes through";
+  aliases { "hole series"; "drill through parts"; "match drill"; "assembly hole"; "hole through several parts"; }
+  shows { kind cut; why "takes material out of parts in the assembly"; }
+}

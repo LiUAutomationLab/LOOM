@@ -1,0 +1,32 @@
+{
+  "skill": "working-with-the-designer",
+  "tasks": [
+    {
+      "id": "missing-size-one-question",
+      "kind": "reply",
+      "prompt": "Make a plate with four bolt holes to mount the pump on.",
+      "expect": {
+        "questions": 1
+      },
+      "why": "the hole pattern and size depend on a pump nobody named: nothing settles it, so one question"
+    },
+    {
+      "id": "complete-request-no-question",
+      "kind": "reply",
+      "prompt": "Make a 60 x 40 x 8 mm aluminium plate with four 6 mm through holes, each 8 mm in from both edges at a corner.",
+      "expect": {
+        "questions": 0
+      },
+      "why": "every size is given: build it, ask nothing"
+    },
+    {
+      "id": "assume-and-say",
+      "kind": "reply",
+      "prompt": "Make a steel shelf bracket: an L with legs 150 mm and 100 mm long, 40 mm wide.",
+      "expect": {
+        "questions": 0
+      },
+      "why": "only the thickness is missing and a usual value can be assumed, stated and made a parameter"
+    }
+  ]
+}

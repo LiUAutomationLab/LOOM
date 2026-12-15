@@ -1,13 +1,13 @@
 MT Signal {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "A named signal with its type, unit, range and sampling.";
     concepts {
       Mechatronics.Signal;
     }
   }
 
-  configuration {
+  parameters {
     parameter String signalType domain ["analog", "digital", "bus"] default "analog";
     parameter String unit default "";
   }

@@ -41,7 +41,28 @@ menu = menuChoices({ provider: 'anthropic', model: 'claude-sonnet-5-5' }, listin
 assert.deepEqual(menu.claude.map(row => [row.label, row.current, row.body.provider]), [['Claude Sonnet 5.5', true, 'anthropic']]);
 assert.ok(!menu.ollama.some(row => row.current));
 assert.equal(menuChoices({ ...now, origin: 'environment' }, listing, {}).fixed, true);   // MT_CHAT_ variables win: switching would not take
-assert.deepEqual(menuChoices(now, null, null), { ollama: [], claude: [], fixed: false });
+assert.deepEqual(menuChoices(now, null, null), { ollama: [], cloud: [], claude: [], server: [], fixed: false });
+// another model server: one row in the menu, and an address outside the network is named before it is used
+{
+  const { outsideHost, placeText, serverBlocker } = await import('./src/chatModel.js');
+  const kept = { compatible_url: 'https://api.example.com/v1', compatible_model: 'big', compatible_outside: 'api.example.com', compatible_vision: true };
+  const status = { provider: 'compatible', model: 'big', outside: 'api.example.com', endpoint: 'https://api.example.com' };
+  const [row] = menuChoices(status, listing, { saved: kept }).server;
+  assert.deepEqual([row.label, row.detail, row.current], ['big', 'api.example.com · sees pictures', true]);
+  assert.equal(placeOf(status), 'server');
+  assert.equal(placeText(status), 'api.example.com, outside your network');
+  for (const near of ['http://127.0.0.1:1234/v1', 'localhost:8000', '10.0.0.5', 'http://172.20.0.1/v1', 'gpu-box:8000', 'http://[::1]:80', 'gpu.local']) assert.equal(outsideHost(near), '', near);
+  assert.equal(outsideHost('https://api.example.com/v1'), 'api.example.com');
+  assert.equal(outsideHost('172.40.0.1'), '172.40.0.1');
+  assert.match(serverBlocker({ address: 'https://api.example.com', model: 'm', outside: 'api.example.com', agreed: false }), /^api.example.com is outside your network/);
+  assert.equal(serverBlocker({ address: 'x', model: 'm', outside: '', agreed: false }), '');
+  assert.match(serverBlocker({ address: 'x', model: '', outside: '' }), /model/);
+  assert.equal(serverBlocker({ address: 'x', model: '', outside: '' }, true), '');
+}
+// Ollama cloud models (name:cloud, name-cloud) get their own group, so they are easy to find
+menu = menuChoices(now, { ...listing, models: [...listing.models, { name: 'nemotron-3-super:cloud', tools: true, completion: true, parameters: '120B' }, { name: 'gpt-oss:120b-cloud', tools: true, completion: true }] }, {});
+assert.deepEqual(menu.cloud.map(row => row.label), ['nemotron-3-super:cloud', 'gpt-oss:120b-cloud']);
+assert.ok(!menu.ollama.some(row => row.label.endsWith('cloud')));
 console.log('chat model helpers ok');
 const textless = { name: 'flash', tools: true, completion: false };
 assert.ok(!usable(textless));

@@ -1,11 +1,10 @@
 MT TurnedFastenersAt {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "The same turned fastener (see Turned fastener) at a list of places, each with its own direction: xs, ys, zs are where each starts and dxs, dys, dzs the way each runs (the same number of each). A product's fasteners lean with the skin they go through, so they come as one place and one direction per fastener, in six short lists: a type is its outline once, a fastener is a row."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
+  about { summary "The same turned fastener (see Turned fastener) at a list of places, each with its own direction: xs, ys, zs are where each starts and dxs, dys, dzs the way each runs (the same number of each). A product's fasteners lean with the skin they go through, so they come as one place and one direction per fastener, in six short lists: a type is its outline once, a fastener is a row."; }
+  outputs {
+    output List<Solid> parts source steps.parts;
   }
-  configuration {
+  parameters {
     parameter List<Length> xs required;
     parameter List<Length> ys required;
     parameter List<Length> zs required;
@@ -18,7 +17,7 @@ MT TurnedFastenersAt {
     parameter List<Length> innerLevels default [];
     parameter List<Length> innerRadii default [];
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     for each i in range(count(inputs.xs)) {
       module Geometry.Points.PointXYZ spot;

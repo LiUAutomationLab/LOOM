@@ -82,6 +82,11 @@
 
 /* ---- breadcrumbs over the 3D view ---- */
 .model-crumbs { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 1px; max-width: calc(100% - 540px); min-width: 0; padding: 2px 6px; border: 1px solid var(--sc-border); border-radius: 16px; background: color-mix(in srgb, var(--sc-panel) 92%, transparent); color: var(--sc-text); font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+/* beside a Browser at the left the trail and the pick bar keep clear of it: in the middle of the view while there is room, else moved right (a
+   360 px Browser had its header under them, 2026-12-13) */
+.three-viewport:has(> .browser-tree:not(.browser-right):not(.browser-free)) > :is(.model-crumbs, .entity-modes) { --beside: calc(var(--browser-width, 230px) + 20px);
+  left: var(--beside); right: min(var(--beside), max(140px, 100% - var(--beside) - 320px)); transform: none; width: fit-content; max-width: none; margin-inline: auto; }
+.three-viewport > .entity-modes { min-width: max-content; }
 .model-crumbs:has(.crumb.open) { z-index: 8; }   /* an open menu drops over the pick bar below (entity-modes, z 7) */
 .model-crumbs .crumb-sep { color: var(--sc-faint); flex: 0 0 12px; }
 .crumb { position: relative; min-width: 0; display: flex; }
@@ -140,3 +145,15 @@
 .ribbon-space-menu button .space-current svg { color: #fff; flex: 0 0 10px; width: 10px; height: 10px; }
 :root[data-theme="dark"] .ribbon-space-menu button .space-current svg { color: #10231e; }
 .ribbon-space-menu button.chosen { box-shadow: inset 4px 0 0 var(--sc-accent); }
+
+/* Build times: the status bar's "Built in 1.2 s" and its list of the slowest steps (BuildTimes.jsx) */
+.status-build { border: 0; background: none; padding: 0 2px; color: inherit; font: inherit; cursor: pointer; }
+.status-build:hover { color: var(--sc-text); }
+.build-times { width: min(320px, 92vw); }
+.build-times ul { list-style: none; margin: 8px 0; padding: 0; }
+.build-times li button { display: grid; grid-template-columns: minmax(0, 1fr) 70px 56px; gap: 8px; align-items: center; width: 100%; border: 0; border-radius: 4px; background: none; padding: 4px; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.build-times li button:hover { background: var(--sc-bar); }
+.build-times li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.build-times li i { height: 4px; border-radius: 2px; background: var(--sc-border); overflow: hidden; }
+.build-times li i b { display: block; height: 100%; background: var(--sc-accent); }
+.build-times li em { font-style: normal; text-align: right; color: var(--sc-dim); font-variant-numeric: tabular-nums; }

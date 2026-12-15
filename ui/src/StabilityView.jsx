@@ -1,4 +1,5 @@
 import React from 'react';
+import InfoTip from './InfoTip.jsx';
 import { stabilityDrawing, stabilityRows, stabilityVerdict } from './inspectReport.js';
 import './stability.css';
 
@@ -19,6 +20,6 @@ export default function StabilityView({ report, units, decimals, angles = 'deg',
       <table className="parameter-table"><tbody>{stabilityRows(report, units, decimals, angles, mass, display).map(([label, value]) => <tr key={label}><td>{label}</td><td><code>{value}</code></td></tr>)}</tbody></table>
     </div>
     {report.notes?.map(note => <p key={note} className="dialog-hint">{note}</p>)}
-    <p className="dialog-hint">Statics only: a rigid body on a flat floor, with no friction, sliding or flexing. The centre of mass counts every part that has a material.</p>
+    <p className="dialog-hint">Statics only <InfoTip about="the check">A rigid body on a flat floor, with no friction, sliding or flexing. The centre of mass counts every part that has a material.</InfoTip></p>
   </div>;
 }

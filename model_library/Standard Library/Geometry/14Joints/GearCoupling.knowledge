@@ -6,9 +6,12 @@ knowledge Geometry.Joints.GearCoupling {
   input ratio "driver teeth over follower teeth, so 20 driving 40 is 0.5";
   input kind "external turns it the other way; internal or belt the same way";
   input phase "a fixed turn added to mesh the teeth";
+  input driverTeeth "teeth of the driver; with followerTeeth they set the ratio, 0 for none";
+  input followerTeeth "teeth of the follower; 0 for none";
+  input driverSolid "the driving gear, to read the ratio from the teeth of both parts";
   input driverRadius "pitch circle radius of the driver gear; 0 for none";
   input followerRadius "pitch circle radius of the follower gear; 0 for none";
-  input reverse "turns the follower the other way";
+  input flip "turns the follower the other way";
   input axisSolid "the solid you click to take the axis from; the follower when not given";
   input axisAt "clicks that give the axis: a round face, circular edge or straight edge";
   aliases { "gear coupling"; "gear mate"; "gear ratio"; "belt coupling"; }

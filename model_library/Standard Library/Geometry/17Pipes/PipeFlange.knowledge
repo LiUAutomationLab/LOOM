@@ -6,8 +6,10 @@ knowledge Geometry.Pipes.PipeFlange {
   input outsideDiameter "the pipe outside diameter for the neck, used instead of standard and size";
   input wall "the pipe wall thickness for the neck";
   input material "the flange material";
-  input flangeSize "the nominal size of the flange disc; bolt circle and holes come from it";
-  aliases { "pipe flange"; "weld neck flange"; "flange"; }
-  works "a weld-neck flange on a pipe end, along the direction the pipe runs into it";
+  input flangeStandard "the flange standard and pressure class";
+  input flangeType "weld neck or slip-on";
+  input flangeSize "the nominal size of the flange; empty takes that of the pipe";
+  aliases { "pipe flange"; "weld neck flange"; "slip-on flange"; "flange"; }
+  works "a weld-neck or slip-on flange on a pipe end, along the direction the pipe runs into it";
   input colour "display colour of the part; empty uses the default";
 }

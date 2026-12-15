@@ -48,6 +48,8 @@ def labels(units: list[dict], parsed: dict | None = None) -> list[dict]:
             add(unit.get('text'), 'text')
         elif kind == 'requirement':
             add(unit.get('title'), 'requirement')
+        elif kind == 'figure':
+            add(unit.get('title'), 'figure caption')
         elif kind == 'table':
             add(unit.get('title'), 'table title')
             for axis in unit.get('axes') or []:

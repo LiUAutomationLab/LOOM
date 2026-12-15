@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
+import { equationText } from './src/sketch/sketchP3Commands.js';
 
-// Pass 10: the equation curve box asks in the document's units. (A source check: the box lives in the editor component.)
-const source = readFileSync(new URL('./src/sketch/sketchP3Commands.js', import.meta.url), 'utf8');      // moved out of the editor (audit SK-046)
+// Pass 10: the equation curve box asks in the document's units. 
 test('the equation curve scales what is typed into metres by the file\'s unit', () => {
-  assert.match(source, /Equation curve \(\$\{unit\}, t from start to end\)/);
-  assert.match(source, /`\(\$\{String\(text\)\.replace\(\/"\/g, ''\)\}\)\*\$\{scale\}`/);
+  const answers = { x: '1*cos(t)', y: 't', t0: '0', t1: '1', n: '10' };
+  assert.equal(equationText('e', answers, 'in'), 'equation e 0 1 10 "(1*cos(t))*0.0254" "(t)*0.0254"');
+  assert.equal(equationText('e', answers, 'm'), 'equation e 0 1 10 "1*cos(t)" "t"');
 });

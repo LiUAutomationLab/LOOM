@@ -113,6 +113,7 @@ def make_evaluator(root, study):
         raise ValueError('Variables not bound to a model parameter: ' + ', '.join(missing))
 
     wanted = responses_needed(study)
+    from mtstudio.kernel.mesh_origin import mark_parts
 
     def evaluate(inputs):
         values = {targets[name]: (int(round(v)) if next(x for x in study['variables'] if x['name'] == name)['kind'] == 'int' else v)
@@ -121,5 +122,5 @@ def make_evaluator(root, study):
         meshes = result.get('wireframe', {}).get('meshes', [])
         if not meshes:
             raise ValueError('; '.join(result.get('warnings') or ['model produced no geometry']))
-        return {**model_outputs(result['wireframe']), **responses_from_meshes(meshes, wanted)}
+        return {**model_outputs(result['wireframe']), **responses_from_meshes(mark_parts(meshes, root), wanted)}
     return evaluate

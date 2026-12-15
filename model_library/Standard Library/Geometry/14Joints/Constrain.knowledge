@@ -6,11 +6,19 @@ knowledge Geometry.Joints.Constrain {
   input parent "the solid the part is mated to";
   input toPoint "a point picked on a face or edge of the parent";
   input toEntity "whether toPoint is on a face or an edge of the parent";
+  input toPlane "a plane to mate to instead of a part: an origin plane (Origin.XY) or the plane of a step";
+  input toLine "a line to mate to instead of a part: an origin axis (Origin.Z) or a line of a step";
+  input about "the edge an angle mate turns the part about, picked on either part";
+  input lockTurn "on a concentric mate: also hold the turn about the axis, so the part may only slide";
   input kind "mate type: coincident, distance, angle, parallel, perpendicular, tangent or concentric";
   input distance "the gap for a distance mate";
   input angle "the angle between the faces or axes for an angle mate";
   input flip "puts coincident faces flush instead of against each other";
   input axisEnds "picks that choose the way round when both picks are round, instead of flip";
+  input fromFrame "whether fromPoint is in the part's own coordinates ('part', as a click writes it) or where the part stands ('world')";
+  input toFrame "whether toPoint is in the parent's own coordinates ('parent', as a click writes it, so the mate goes with the parent) or where the parent stands ('world')";
+  input parents "every body of the other part, when it has several: the named face says which one (a mate line writes it)";
+  input solids "every body that moves with the part, when it is one of a sub-assembly";
   aliases { "mate"; "constraint"; "constrain"; "assembly mate"; }
   works "applies one mate between a picked face or edge on the part and one on the parent by the smallest move of the part";
   returns "changed";

@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 TAGS = ('product', 'benchmark', 'demo', 'study', 'tool', 'scratch')   # study: finished showcase work, with its runs saved in Studies/
+LISTED = (*TAGS, 'draft')   # draft: a new file with no project yet (studio_drafts.py), set by making or moving one, not picked from the list
 FILE = 'project.json'
 
 
@@ -34,7 +35,7 @@ def project_tags(root: Path) -> dict[str, str]:
     found = {}
     for folder in sorted(path for path in user.iterdir() if path.is_dir()):
         tag = _read(folder).get('tag')
-        if tag in TAGS:
+        if tag in LISTED:
             found[folder.name] = tag
     return found
 

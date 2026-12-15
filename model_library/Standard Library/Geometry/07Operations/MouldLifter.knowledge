@@ -1,0 +1,11 @@
+knowledge Geometry.Operations.MouldLifter {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "A slanted bar that lets go of an undercut on the inside of a moulded part";
+  input half "the mould half inside the part";
+  input part "the moulded part";
+  input plane "the parting plane; its normal is the way the mould opens";
+  input at "a click on the undercut that holds the part, on any face of it";
+  input thickness "steel of the lifter in front of the undercut";
+  input angle "how much the lifter leans; more angle, less stroke";
+  aliases { "lifter"; "angled lifter"; "undercut"; "loose core"; }
+}

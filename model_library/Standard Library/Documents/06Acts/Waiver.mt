@@ -1,6 +1,6 @@
 MT Waiver extends Documents.Acts.Act {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L3"; family "13"; }
-  naturalLanguage {
+  about {
     summary "An act that accepts a departure from a requirement after the work is done.";
     concepts {
       Documents.Act;

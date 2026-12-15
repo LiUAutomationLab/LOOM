@@ -73,8 +73,8 @@ def _shared_volume(first, second):
 
 def _gap(first, second, where=False):
     """The distance between two shapes, and with where=True also the point midway between their nearest points (where they touch)."""
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-    measure = BRepExtrema_DistShapeShape(first, second)
+    from mtstudio.kernel.true_distance import distance as true_distance
+    measure = true_distance(first, second)
     if not where:
         return measure.Value() if measure.IsDone() else None
     if not measure.IsDone() or measure.NbSolution() < 1:
@@ -196,7 +196,7 @@ def label_of(solid, index):
 
 
 def contact_set(raw):
-    """ContactSet: solid and the parts of solids may not run into each other. enabled true: an overlap is an error naming the two parts (so a drive stops there);
+    """ContactSet: solid and the parts of solids may not run into each other. enabled true: an overlap is a warning naming the two parts (a drive stops there);
     false: nothing is checked. Outputs the smallest gap between the parts and how many pairs touch or overlap."""
     from mtstudio.kernel.geometry_kernel import _num, shape_of
     # tool guide TG-107 (2026-12-09): the parts are one list (solids); solid is optional and joins it when given (the older two-input form).
@@ -224,6 +224,7 @@ def contact_set(raw):
     if overlaps:
         row = overlaps[0]
         more = f' (and {len(overlaps) - 1} more pair{"s" if len(overlaps) > 2 else ""})' if len(overlaps) > 1 else ''
-        raise ValueError(f"Contact set {name!r}: {row['a']} runs into {row['b']} ({row['volume'] * 1e9:.3g} mm3 overlap){more}. "
-                         'The parts of a contact set stop each other: move the joint back, or disable the set')
+        # told, and the parts stay on the screen so the place can be seen (gap audit AS-068); a drive or a study stops at the warning as it did
+        first = {**first, 'warnings': [*(first.get('warnings') or []), f"Contact set {name!r}: {row['a']} runs into {row['b']} ({row['volume'] * 1e9:.3g} mm3 overlap){more}. "
+                                       'The parts of a contact set stop each other: move the joint back, or disable the set']}
     return {'solid': first, 'gap': smallest or 0.0, 'contacts': len(found)}

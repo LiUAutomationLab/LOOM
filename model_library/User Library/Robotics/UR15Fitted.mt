@@ -1,14 +1,13 @@
 MT UR15Fitted {
   descriptor { version "0.1"; usage Instance; }
-  naturalLanguage { summary "UR15 six-axis collaborative robot arm. The shapes are fitted to the reference meshes of Universal Robots' ROS description: every part is one or more bodies of revolution placed where the real part is, including the sideways offsets of the shoulder and elbow. The links move with the DH lengths d1, a2, a3, d4, d5, d6 and stay rigid. Set the six joint angles q1..q6 to move it (UR sign convention). Zero is the arm stretched out along -X; the base stands on the floor at the origin." ; }
-  methodSignature {
-    values configuration;
-    output Solid baseP1 source algorithm.baseP1.solid;
-    output Solid baseP2 source algorithm.baseP2.solid;
-    output Solid baseP3 source algorithm.baseP3.solid;
-    output List<Solid> arm source algorithm.joint_1.posed;
+  about { summary "UR15 six-axis collaborative robot arm. The shapes are fitted to the reference meshes of Universal Robots' ROS description: every part is one or more bodies of revolution placed where the real part is, including the sideways offsets of the shoulder and elbow. The links move with the DH lengths d1, a2, a3, d4, d5, d6 and stay rigid. Set the six joint angles q1..q6 to move it (UR sign convention). Zero is the arm stretched out along -X; the base stands on the floor at the origin." ; }
+  outputs {
+    output Solid baseP1 source steps.baseP1.solid;
+    output Solid baseP2 source steps.baseP2.solid;
+    output Solid baseP3 source steps.baseP3.solid;
+    output List<Solid> arm source steps.joint_1.posed;
   }
-  configuration {
+  parameters {
     // The Universal Robots DH lengths: the links move with them (their shapes stay rigid).
     parameter Length d1 domain [0 m, 2 m] default 0.2186 m;
     parameter Length a2 domain [-2 m, 2 m] default -0.6475 m;
@@ -28,7 +27,7 @@ MT UR15Fitted {
     parameter String blueColour default "Aluminium 6061 #7dadcc";
     parameter String blackColour default "Aluminium 6061 #080808";
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ axis1S;
     axis1S.x = 0 m; axis1S.y = 0 m; axis1S.z = 0 m;
     module Geometry.Points.PointXYZ axis1E;

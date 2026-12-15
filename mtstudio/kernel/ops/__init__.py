@@ -26,8 +26,9 @@ ORDER = (
     'model_options', 'tool_options', 'assemble_options', 'model_options_more', 'insert_options', 'sheet_options', 'sketch_options',
     'surface_options', 'surface_fillet', 'up_to_body_fillets', 'wrap_profile', 'construct', 'model_tools', 'axis_picks', 'direction_from',
     'sheet_more', 'turned_fasteners', 'colour', 'flex', 'shaped_tube', 'junction_blend', 'subd', 'exchange', 'surfaces', 'finish',
-    'mesh_tools', 'spiral', 'part_tools', 'knurl_indent', 'radiate_mid', 'tab_slot', 'topology', 'subd_outline', 'move_to_touch', 'sketch',
+    'mesh_tools', 'spiral', 'part_tools', 'knurl_indent', 'radiate_mid', 'tab_slot', 'topology', 'subd_outline', 'move_to_touch', 'component_copies', 'sketch',
     'joints_motion', 'repair', 'make', 'sheet_convert', 'menu_operations', 'kernel_gaps', 'mate_set', 'extrude_unified',
     'hole_positions', 'part_feature_options', 'weld_types', 'coordinate_system', 'sheet_closed_corner', 'round3_features', 'construction_inputs',
-    'picked_frames',
+    'picked_frames', 'trade_parts', 'frame_tools', 'sheet_joints', 'trade_joints', 'measured_value', 'face_marks', 'face_distance', 'wiring', 'plastics', 'piping',
+    'region_picks', 'part_link', 'mate_inside', 'on_layout', 'joint_strength',
 )

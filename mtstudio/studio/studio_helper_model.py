@@ -10,6 +10,7 @@ Only Ollama on this computer or the address the Chat model already uses is asked
 from __future__ import annotations
 
 import json
+import os
 import time
 import urllib.request
 from pathlib import Path
@@ -25,7 +26,7 @@ def _base_url(root) -> str:
         config = ModelConfig.load(root)
         if config.provider == 'ollama' and config.base_url:
             return config.base_url.rstrip('/').removesuffix('/v1')
-        if config.provider == 'anthropic':   # the chat uses Claude; the help bot stays on the Ollama machine chosen before
+        if config.provider in ('anthropic', 'compatible'):   # the chat uses Claude or another server; the help bot stays on the Ollama machine chosen before
             from mtstudio.studio.chat.model import load_saved
             saved = (load_saved(root) or {}).get('base_url', '')
             if saved:
@@ -59,7 +60,25 @@ def smallest(models: list[dict]) -> str | None:
            and 'tools' in row['capabilities'] and 'completion' in row['capabilities']]
     if not fit:
         return None
-    return min(fit, key=lambda row: ('thinking' in row['capabilities'], 'vision' in row['capabilities'], row['size']))['name']
+    small = [row for row in fit if row['size'] <= HELPER_SMALL_BYTES] or fit   # size first: a 30B coder that answers at once is not the small model (2026-12-09)
+    return min(small, key=lambda row: ('thinking' in row['capabilities'], 'vision' in row['capabilities'], row['size']))['name']
+
+
+HELPER_SMALL_BYTES = 8_000_000_000   # the helper's model is a small one: look among models up to about 8 GB before any bigger one
+
+
+def env_model(name: str) -> str:
+    """A default model named in the environment or cadagent/.env (MT_AGENT_MODEL, MT_HELPER_MODEL): used when the person chose none in the app."""
+    value = os.environ.get(name, '').strip()
+    if not value:
+        try:
+            for line in (Path(__file__).resolve().parents[2] / '.env').read_text(encoding='utf-8').splitlines():
+                key, _, rest = line.partition('=')
+                if key.strip() == name and not line.lstrip().startswith('#'):
+                    value = rest.strip().strip('"').strip("'")
+        except OSError:
+            pass
+    return value[:80]
 
 
 AGENT_MIN_BYTES = 12_000_000_000   # a model that works a design through tools is a big one: below about 12 GB (8B and under) it loses the thread on real tasks
@@ -123,8 +142,10 @@ def resolve_reader(root, preferred: str = '', agent_preferred: str = '') -> dict
 
 
 def resolve_agent(root, preferred: str = '') -> dict | None:
-    """The model an agent run works with: a named one; else the installed model that did best on the agent benchmarks (harness/agents.py);
-    else the Chat model if one is set; else the largest suitable model installed.
+    """The model an agent run works with: a named one (Preferences > Assistant > Agent model); else the Chat model, so the Chat and the
+    builds it starts share one loaded model (user, 2026-12-11: two large models did not fit the GPUs together and Ollama hung loading the
+    second); else the computer's MT_AGENT_MODEL (.env); else the largest suitable model installed. The best-measured model is no longer
+    picked by itself: Agentic > Agents still shows the scores.
 
     The helper bot and the design agent are different jobs. The bot answers a short question from passages it was given, so it wants a small, quick
     model (resolve). An agent edits a model over many tool calls and has to keep requirements, guards and results in mind, so it wants a large one."""
@@ -138,18 +159,17 @@ def resolve_agent(root, preferred: str = '') -> dict | None:
             if any(row['name'] == name for row in installed(url)):
                 return {'provider': 'ollama', 'base_url': url, 'model': name, 'auto': False, 'source': 'preferences'}
         return {'provider': 'ollama', 'base_url': base, 'model': name, 'auto': False, 'source': 'preferences'}
-    from mtstudio.harness import agents   # first the installed model that did best on the agent benchmarks: the Chat model may be a small one nobody measured
-    for url in bases:
-        best = agents.best_measured([row['name'] for row in installed(url)])
-        if best:
-            return {'provider': 'ollama', 'base_url': url, 'model': best, 'auto': True, 'source': 'best installed on the agent benchmarks'}
     try:
         from mtstudio.studio.chat.service import ModelConfig
         config = ModelConfig.load(root)
         if not config.problem() and config.model and config.provider == 'ollama':
-            return {'provider': 'ollama', 'base_url': base, 'model': config.model, 'auto': False, 'source': 'chat model'}
+            return {'provider': 'ollama', 'base_url': config.base_url or base, 'model': config.model, 'auto': False, 'source': 'chat model'}
     except Exception:
         pass
+    default = env_model('MT_AGENT_MODEL')   # the computer's default agent model (.env), when installed
+    for url in bases if default else []:
+        if any(row['name'] == default for row in installed(url)):
+            return {'provider': 'ollama', 'base_url': url, 'model': default, 'auto': False, 'source': 'MT_AGENT_MODEL in .env'}
     for url in bases:
         chosen = largest(installed(url))
         if chosen:
@@ -170,6 +190,10 @@ def resolve(root, preferred: str = '') -> dict | None:
             if any(row['name'] == name for row in installed(url)):
                 return {'provider': 'ollama', 'base_url': url, 'model': name, 'auto': False}
         return {'provider': 'ollama', 'base_url': base, 'model': name, 'auto': False}   # not listed (or Ollama did not answer): try it anyway, the caller falls back
+    default = env_model('MT_HELPER_MODEL')   # the computer's default helper model (.env), when installed
+    for url in bases if default else []:
+        if any(row['name'] == default for row in installed(url)):
+            return {'provider': 'ollama', 'base_url': url, 'model': default, 'auto': False, 'source': 'MT_HELPER_MODEL in .env'}
     for url in bases:
         chosen = smallest(installed(url))
         if chosen:

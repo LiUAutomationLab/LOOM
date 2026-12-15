@@ -11,7 +11,7 @@ those into a plain dict and reports problems with line numbers; `mtstudio.studio
         drawnBy "Oscar"; approvedBy "";
       }
       about { object CadTools.SheetMetalBracketDemo; level type; }   // the subject: the model the sheet draws
-      naturalLanguage { summary "Production drawing of the bent bracket."; }
+      about { summary "Production drawing of the bent bracket."; }
       sheet { size A4; orientation portrait; standard ISO; projection first; scale auto;
               template TitleBlock.ISO7200; units mm; generalTolerance "ISO 2768-m"; hidden on; }
       part { material from subject; mass from subject; finish "Zinc plated Fe/Zn 8"; }
@@ -20,33 +20,40 @@ those into a plain dict and reports problems with line numbers; `mtstudio.studio
     }
 
 `views standard;` (or no views block) asks for the standard views of the sheet's projection plus an isometric.
+`views { harness; }` draws the wiring harness of the model as a board instead: laid flat, with its wire list and pin tables.
+`views { piping; }` draws a pipe line of the model as a piping isometric with its parts list and cut lengths; `piping "CW-001";` chooses the line.
 Blocks for later phases (`annotations`, sections and details inside `views`) are accepted and reported as planned,
 so a drawing written for a later phase still opens.
 """
+import json
 import re
 from pathlib import Path
 
 from mtstudio.language.mt_descriptor import class_parts
-from mtstudio.language.mt_source_document import mask, sections, statements
+from mtstudio.language.mt_source_document import mask, quoted_text, sections, statements
 
 DIRECTIONS = ('front', 'top', 'bottom', 'left', 'right', 'back', 'iso', 'exploded')   # exploded: an isometric view with the components moved apart
-SIZES = ('A0', 'A1', 'A2', 'A3', 'A4')
+SIZES = ('A0', 'A1', 'A2', 'A3', 'A4', 'A', 'B', 'C', 'D', 'E')      # A to E: the inch papers of ASME Y14.1
+TEMPLATES = ('TitleBlock.ISO7200', 'TitleBlock.ASME')
 DESCRIPTOR_FIELDS = {'id', 'title', 'subtitle', 'revision', 'status', 'drawnBy', 'checkedBy', 'approvedBy', 'date', 'owner',
-                     'documentType', 'reference', 'language'}
+                     'documentType', 'reference', 'language', 'cageCode'}
 # container fields of every MT document (MT_DOCUMENTS.md 4.1) that a drawing may carry and does not draw
 CONTAINER_FIELDS = {'genre', 'phase', 'origin', 'issuer', 'informationKind', 'supersedes', 'contentAuthority', 'version'}
 STATUSES = ('draft', 'in-review', 'released', 'superseded', 'withdrawn', 'as-received', 'archived', 'live')   # as MT_DOCUMENTS
 STATUS_LABELS = {'draft': 'Draft', 'in-review': 'In review', 'released': 'Released', 'superseded': 'Superseded',
                  'withdrawn': 'Withdrawn', 'as-received': 'As received', 'archived': 'Archived', 'live': 'Live'}
 SHEET_FIELDS = {'size', 'orientation', 'standard', 'projection', 'scale', 'template', 'units', 'generalTolerance', 'hidden', 'iso', 'spacing'}
-PART_FIELDS = {'number', 'material', 'mass', 'finish', 'stock', 'edges'}
+PART_FIELDS = {'number', 'material', 'mass', 'finish', 'stock', 'edges', 'after'}      # after: the step the model is drawn after (drawing_stage.py)
 PLANNED_BLOCKS = {'tables': 'phase 7 (tables)'}
 DIMENSION_MODES = ('auto', 'overall', 'none')
-PLANNED_ANNOTATIONS = {'dim', 'hole', 'radius', 'diameter', 'chamfer', 'datum', 'gdt', 'finish', 'edge', 'balloon', 'leader'}
+PLANNED_ANNOTATIONS = set()      # what a person places by hand: mt_drawing_hand.py
 PLANNED_VIEWS = {'breakout': 'phase 4, next slice', 'crop': 'later', 'flat': 'phase 7', 'overlay': 'later'}
 AUTO_OPTIONS = ('sections', 'details', 'breaks', 'auxiliary', 'flat')      # views { sections auto; details none; breaks auto; auxiliary auto; }
 
 _TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|//[^\n]*|/\*.*?\*/|\([^()]*\)|\d+(?:\.\d+)?\s*:\s*\d+(?:\.\d+)?|-?\d+(?:\.\d+)?(?:\s*(?:mm|cm|m)\b)?|[A-Za-z_][\w.\-]*|\S', re.S)
+
+
+from mtstudio.language.mt_drawing_hand import KINDS as HAND_KINDS, read as read_hand      # noqa: E402
 
 
 class DrawingError(ValueError):
@@ -77,7 +84,7 @@ def _tokens(statement):
 
 def _unquote(token):
     if len(token) >= 2 and token[0] == token[-1] == '"':
-        return bytes(token[1:-1], 'utf-8').decode('unicode_escape') if '\\' in token else token[1:-1]
+        return quoted_text(token[1:-1])
     return token
 
 
@@ -218,7 +225,7 @@ def parse_drawing(source):
     if 'descriptor' not in names:
         problems.append('line 1: a drawing needs a descriptor block with role Document; profile draw;')
     for block in blocks:
-        name = block['name']
+        name = 'about' if block['word'] == 'about' else block['name']      # `about` and the older `naturalLanguage` have one id; here they say different things
         if name == 'descriptor':
             for line, row in each(block):
                 tokens = _tokens(row)
@@ -256,11 +263,13 @@ def parse_drawing(source):
                         if tokens[1].startswith('"'):
                             raise DrawingError('a drawing is about a model class, written without quotes: object CadTools.Bracket;')
                         result['subject'] = tokens[1]
+                    elif tokens[:1] == ['summary'] and len(tokens) > 1:
+                        result['summary'] = _unquote(tokens[1])
                     elif tokens[:1] == ['level'] and len(tokens) == 2:
                         if tokens[1] != 'type':
                             raise DrawingError('a drawing is about a model type: level type;')
                     else:
-                        raise DrawingError('about names the model the drawing draws: about { object Project.Model; level type; }')
+                        raise DrawingError('about says what the drawing shows and names the model it draws: about { summary "..."; object Project.Model; level type; }')
                 except DrawingError as exc:
                     problems.append(f'line {line}: {exc}')
         elif name == 'naturalLanguage':
@@ -288,12 +297,10 @@ def parse_drawing(source):
                         raise DrawingError('projection must be first or third')
                     if key == 'standard' and value not in ('ISO', 'ASME'):
                         raise DrawingError('standard must be ISO or ASME')
-                    if key == 'standard' and value == 'ASME':
-                        warnings.append(f'line {line}: ASME sheets are planned; the sheet is drawn to ISO for now')
                     if key == 'scale' and value != 'auto':
                         value = _scale(value)
-                    if key == 'template' and value != 'TitleBlock.ISO7200':
-                        raise DrawingError('the only title block template so far is TitleBlock.ISO7200')
+                    if key == 'template' and value not in TEMPLATES:
+                        raise DrawingError(f'template must be one of {", ".join(TEMPLATES)}')
                     if key == 'units' and value != 'mm':
                         raise DrawingError('drawings are in millimetres (units mm)')
                     if key in ('hidden', 'iso'):
@@ -317,7 +324,7 @@ def parse_drawing(source):
                 if key not in PART_FIELDS:
                     problems.append(f'line {line}: unknown part field {key!r} (known: {", ".join(sorted(PART_FIELDS))})')
                     continue
-                if values == ['from', 'subject']:
+                if values == ['from', 'subject'] and key != 'after':
                     result['part'][key] = {'from': 'subject'}
                 elif len(values) == 1:
                     result['part'][key] = _unquote(values[0])
@@ -329,6 +336,17 @@ def parse_drawing(source):
                 tokens = _tokens(row)
                 if tokens == ['standard'] or tokens == ['auto']:
                     result['views'] = None
+                    continue
+                if tokens == ['harness']:          # the sheet of a wiring harness: the board, the wires and the pins (kernel/harness_sheet.py)
+                    result['harness'] = True
+                    continue
+                if tokens[0] == 'piping':          # the isometric of a pipe line (kernel/geometry_pipe_iso.py)
+                    if len(tokens) > 2:
+                        problems.append(f'line {line}: write piping; or piping "the line tag"; for one line. Make a second drawing for another')
+                    elif result.get('piping') is not None:
+                        problems.append(f'line {line}: a sheet has one piping isometric: make a second drawing for another line')
+                    else:
+                        result['piping'] = _unquote(tokens[1]) if len(tokens) == 2 else ''
                     continue
                 if tokens[:1] and tokens[0] in AUTO_OPTIONS and (tokens[0] != 'auxiliary' or len(tokens) <= 2):
                     if len(tokens) != 2 or tokens[1] not in ('auto', 'none'):
@@ -444,6 +462,11 @@ def parse_drawing(source):
                         problems.append(f'line {line}: sequence is on or off')
                     else:
                         result['sequence'] = tokens[1] == 'on'
+                elif tokens[:1] == ['inspection']:      # a number beside every size, for the measuring room (drawing_inspection.py)
+                    if len(tokens) != 2 or tokens[1] not in ('on', 'off'):
+                        problems.append(f'line {line}: inspection is on or off')
+                    else:
+                        result['inspection'] = tokens[1] == 'on'
                 elif tokens[:1] == ['welds']:
                     if len(tokens) != 2 or tokens[1] not in ('on', 'off'):
                         problems.append(f'line {line}: welds is on or off')
@@ -459,6 +482,14 @@ def parse_drawing(source):
                         problems.append(f'line {line}: ordinates is on or off')
                     else:
                         result['ordinates'] = tokens[1] == 'on'
+                elif tokens[:1] and tokens[0] in HAND_KINDS:
+                    try:
+                        result.setdefault('placed', []).append({**read_hand(tokens, _length3, _length_mm), 'line': line})
+                    except ValueError as exc:
+                        if 'on' in tokens[1:3]:      # the older planned form (dim D1 on V1 subject.width): accepted and not drawn, as it always was
+                            warnings.append(f'line {line}: hand-placed {tokens[0]} annotations are planned in this form and not drawn; {exc}')
+                        else:
+                            problems.append(f'line {line}: {exc}')
                 elif tokens[:1] and tokens[0] in PLANNED_ANNOTATIONS:
                     warnings.append(f'line {line}: hand-placed {tokens[0]} annotations are planned (with Bake); '
                                     'the sheet is dimensioned automatically for now')
@@ -505,11 +536,25 @@ def resolve_subject(root, subject, drawing_path=None):
     raise DrawingError(f'The subject {subject!r} was not found in the library')
 
 
-def new_drawing_source(subject_path, name=None, today=None, assembly=False):
+def piping_drawing_source(subject_path, line, name, today=None, projection=None, standard=None):
+    """The source of a drawing of one pipe line of `subject_path`: its piping isometric."""
+    quote_text = lambda text: json.dumps(str(text), ensure_ascii=False)
+    source = new_drawing_source(subject_path, name=name, today=today, assembly=True, projection=projection, standard=standard)
+    ident = re.sub(r'[^A-Za-z0-9]+', '-', f'{Path(subject_path).stem} {line}').strip('-').upper()
+    source = re.sub(r'id "[^"]*"; title "[^"]*";', lambda _: f'id {quote_text(ident)}; title {quote_text(line)};', source, count=1)
+    source = source.replace(' documentType "Assembly drawing";', ' documentType "Piping isometric";')
+    source = re.sub(r'summary "[^"]*";', lambda _: f'summary {quote_text(f"Piping isometric of line {line} of {Path(subject_path).stem}.")};', source, count=1)
+    source = re.sub(r'  views \{.*?\}\n  annotations \{.*?\}\n', lambda _: f'  views {{ piping {quote_text(line)}; }}\n', source, flags=re.S)
+    return re.sub(r'  notes \{.*?\}\n', '', source, flags=re.S)
+
+
+def new_drawing_source(subject_path, name=None, today=None, assembly=False, general=None, projection=None, standard=None):
     """The source of a new drawing of `subject_path` (a library-relative path), with the standard views. An assembly gets a general
     assembly drawing instead: its document type says so, the views are the side elevation and an isometric without hidden lines, and
     the sizes are the overall ones (the bill of materials and its balloons carry the rest; RoadBike drawings)."""
     import datetime
+    standard = standard or 'ISO'
+    projection = projection or ('third' if standard == 'ASME' else 'first')
     stem = Path(subject_path).stem
     name = name or f'{stem}Drawing'
     ident = re.sub(r'[^A-Za-z0-9]+', '-', stem).strip('-').upper()
@@ -523,10 +568,9 @@ def new_drawing_source(subject_path, name=None, today=None, assembly=False):
             f'    id "{ident}"; title "{stem}"; revision A; status draft; date "{today}";\n'
             f'    drawnBy ""; approvedBy "";' + (' documentType "Assembly drawing";' if assembly else '') + '\n'
             f'  }}\n'
-            f'  about {{ object {class_name(subject_path)}; level type; }}\n'
-            f'  naturalLanguage {{ summary "{kind} drawing of {stem}."; }}\n'
-            f'  sheet {{ size auto; standard ISO; projection first; scale auto; template TitleBlock.ISO7200; units mm; '
-            f'generalTolerance "ISO 2768-m"; hidden {"off" if assembly else "on"}; }}\n'
+            f'  about {{ summary "{kind} drawing of {stem}."; object {class_name(subject_path)}; level type; }}\n'
+            f'  sheet {{ size auto; standard {standard}; projection {projection}; scale auto; template TitleBlock.{"ASME" if standard == "ASME" else "ISO7200"}; units mm; '
+            f'generalTolerance "ISO 2768-{general or "m"}"; hidden {"off" if assembly else "on"}; }}\n'
             f'  part {{ material from subject; mass from subject; }}\n'
             + views +
             f'  notes {{ note "Remove all burrs and break sharp edges."; }}\n'

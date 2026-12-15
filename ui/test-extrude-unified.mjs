@@ -20,15 +20,15 @@ const shown = (values, ticked) => shownAll(values, ticked).filter(name => !ALWAY
 test('every row of the class is in a group or is one of the loose rows', () => {
   const grouped = panelGroupsFor(EXTRUDE).flatMap(group => group.rows);
   const loose = params.map(row => row.name).filter(name => !grouped.includes(name));
-  assert.deepEqual(loose.sort(), ['operation', 'plane', 'profile', 'reverse', 'targets', 'thin'].sort());   // Reverse and Merge are the panel's own controls; thin is Thin's tick box
+  assert.deepEqual(loose.sort(), ['operation', 'flip', 'plane', 'profile', 'targets', 'thin'].sort());   // Reverse and Merge are the panel's own controls; thin is Thin's tick box
   assert.deepEqual(panelGroupsFor(EXTRUDE).map(group => group.label), ['From', 'Direction 1', 'Direction 2', 'Draft', 'Thin feature', 'Selected contours']);
   assert.deepEqual(toggleRows(EXTRUDE), ['thin']);
   assert.equal(panelGroupsFor('Geometry.Solids.ExtrudeClosedProfile'), null);      // other panels keep their plain list
 });
 
 test('a new Extrude shows a blind Direction 1 only; the end condition picks the rows it uses', () => {
-  assert.deepEqual(shown({}), ['profile', 'plane', 'operation', 'targets', 'from', 'reverse', 'end', 'distance']);
-  assert.deepEqual(shown({ end: '"up to face"' }).filter(name => !['profile', 'plane', 'operation', 'targets', 'from', 'reverse', 'end'].includes(name)), ['upTo', 'at', 'offset']);
+  assert.deepEqual(shown({}), ['profile', 'plane', 'operation', 'targets', 'from', 'flip', 'end', 'distance']);
+  assert.deepEqual(shown({ end: '"up to face"' }).filter(name => !['profile', 'plane', 'operation', 'targets', 'from', 'flip', 'end'].includes(name)), ['upTo', 'at', 'offset']);
   assert.deepEqual(shown({ end: '"through all"' }).slice(-2), ['end', 'upTo']);     // Audit PF-002: through all, no depth to type
   assert.ok(shown({ end: '"up to plane"' }).includes('toPlane'));
   assert.ok(shown({ end: '"up to vertex"' }).includes('vertex'));
@@ -59,7 +59,7 @@ test('the panel lays the rows out: loose rows first, then each group in order', 
   const rows = params.filter(row => row.name !== 'alongAt' && rowShown(EXTRUDE, row.name, valueOf({}))).map(row => ({ name: row.name }));
   const laid = layoutRows(EXTRUDE, rows);
   assert.deepEqual(laid.map(part => part.group?.id ?? null), [null, 'from', 'direction1', 'direction2', 'draft', 'thin', 'contours']);
-  assert.deepEqual(laid[0].rows.map(row => row.name), ['profile', 'plane', 'operation', 'targets', 'reverse']);
+  assert.deepEqual(laid[0].rows.map(row => row.name), ['profile', 'plane', 'operation', 'targets', 'flip']);
   assert.deepEqual(laid[2].rows.map(row => row.name), ['end', 'distance']);
 });
 
@@ -100,7 +100,7 @@ test('the faces and vertices each direction goes up to are picked as faces and v
   assert.equal(pickOnlyFor(EXTRUDE, 'at2'), 'face');
   assert.equal(pickOnlyFor(EXTRUDE, 'vertex'), 'vertex');
   assert.equal(pickOnlyFor(EXTRUDE, 'vertex2'), 'vertex');
-  assert.deepEqual(directionHintFor(EXTRUDE), { plane: 'plane', length: 'distance', signed: true, reverse: 'reverse', end: 'end', length2: 'distance2', end2: 'end2' });   // end, length2, end2: the second arrow (PF-032)
+  assert.deepEqual(directionHintFor(EXTRUDE), { plane: 'plane', length: 'distance', signed: true, reverse: 'flip', end: 'end', length2: 'distance2', end2: 'end2' });   // end, length2, end2: the second arrow (PF-032)
 });
 
 test('the panel, the ribbon and the context menus are wired to it', () => {

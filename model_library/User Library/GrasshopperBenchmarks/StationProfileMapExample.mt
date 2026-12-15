@@ -2,13 +2,13 @@ MT StationProfileMapExample {
   descriptor {
     version "0.7"; usage Template;
   }
-  naturalLanguage { summary "Small executable typed-map proof: three MT-authored stations become three ordered circular profiles."; }
-  methodSignature {
-    value List<Station> stations source configuration.stations;
-    static Method<Station, Profile> method source configuration.method;
-    output List<Profile> profiles source algorithm.profilesOutput.value;
+  about { summary "Small executable typed-map proof: three MT-authored stations become three ordered circular profiles."; }
+  outputs {
+    value List<Station> stations source parameters.stations;
+    static Method<Station, Profile> method source parameters.method;
+    output List<Profile> profiles source steps.profilesOutput.value;
   }
-  configuration {
+  parameters {
     parameter List<Station> stations default [
       {index: 10, position: 0 m, radius: 1 m, normal: [1, 0, 0]},
       {index: 20, position: 2 m, radius: 1.5 m, normal: [1, 0, 0]},
@@ -17,14 +17,14 @@ MT StationProfileMapExample {
     parameter Method<Station, Profile> method default Geometry.Profiles.StationToProfile;
   }
 
-  algorithm {
+  steps {
     module Collections.Inputs.StationListInput stationsInput;
     module Collections.Maps.MapStationsToProfiles mapped;
     module Collections.Outputs.ProfileListOutput profilesOutput;
 
     stationsInput.value = inputs.stations;
-    mapped.items = algorithm.stationsInput.value;
+    mapped.items = steps.stationsInput.value;
     mapped.method = inputs.method;
-    profilesOutput.value = algorithm.mapped.results;
+    profilesOutput.value = steps.mapped.results;
   }
 }

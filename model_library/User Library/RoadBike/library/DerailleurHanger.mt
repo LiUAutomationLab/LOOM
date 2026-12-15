@@ -2,16 +2,15 @@ MT DerailleurHanger {
   // A part of the RoadBike: drawn with the rear axle on the origin, x forward, y to the drive side, z up (the frame's own coordinates).
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A replaceable aluminium derailleur hanger: a 4 mm plate sketched round the axle and hanging down behind it, set on the outside of the right dropout (y = 77 to 81 mm), drilled for the 12 mm thru-axle, tapped M10x1 for the rear derailleur's mounting bolt 30 mm below and 12 mm behind the axle, and drilled for two M4 screws into the dropout."; }
+  about { summary "A replaceable aluminium derailleur hanger: a 4 mm plate sketched round the axle and hanging down behind it, set on the outside of the right dropout (y = 77 to 81 mm), drilled for the 12 mm thru-axle, tapped M10x1 for the rear derailleur's mounting bolt 30 mm below and 12 mm behind the axle, and drilled for two M4 screws into the dropout."; }
 
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.hanger.solid;
+  outputs {
+    output Solid solid source steps.hanger.solid;
   }
 
-  configuration { }
+  parameters { }
 
-  algorithm {
+  steps {
     // ---- the plate: an outline round the axle, down to the derailleur boss, 4 mm thick on the dropout's outer face
     module Geometry.Planes.StandardPlane front;
     front.orientation = "XZ";

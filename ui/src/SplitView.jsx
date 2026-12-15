@@ -11,10 +11,11 @@ export default function SplitView({ left, right, leftLabel = 'Left pane', rightL
   const keep = value => { const next = clamp(value); setRatio(next); try { localStorage.setItem(storageKey, String(next)); } catch { /* the share just is not remembered */ } };
   const drag = event => {
     const box = host.current.getBoundingClientRect();
-    event.currentTarget.setPointerCapture(event.pointerId);
+    const handle = event.currentTarget;   // React clears currentTarget when this handler ends: the pointer-up handler then threw and the divider kept following
+    handle.setPointerCapture(event.pointerId);
     const move = moveEvent => keep((moveEvent.clientX - box.left) / box.width);
-    const stop = () => { event.currentTarget.removeEventListener('pointermove', move); event.currentTarget.removeEventListener('pointerup', stop); };
-    event.currentTarget.addEventListener('pointermove', move); event.currentTarget.addEventListener('pointerup', stop);
+    const stop = () => { for (const name of ['pointerup', 'pointercancel']) handle.removeEventListener(name, stop); handle.removeEventListener('pointermove', move); };
+    handle.addEventListener('pointermove', move); for (const name of ['pointerup', 'pointercancel']) handle.addEventListener(name, stop);
     event.preventDefault();
   };
   const key = event => {

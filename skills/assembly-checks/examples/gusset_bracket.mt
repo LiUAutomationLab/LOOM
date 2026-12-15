@@ -9,14 +9,13 @@
 // each part has two neighbours (assembly.connected: 1 group, 0 floating, 0 held by one neighbour) and geometry.interference finds 0.
 MT GussetBracket {
   descriptor { role Assembly; usage Template; }
-  naturalLanguage { summary "Skill example (assembly-checks): a base plate (grounded), an upright wall and a triangular gusset, each drawn at its own origin and mated onto named frames of the plate. Passes assembly.mates, assembly.connected and geometry.interference."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> base source algorithm.base.parts;
-    output Solid wall source algorithm.wallOnBase.solid;
-    output Solid gusset source algorithm.gussetOnBase.solid;
+  about { summary "Skill example (assembly-checks): a base plate (grounded), an upright wall and a triangular gusset, each drawn at its own origin and mated onto named frames of the plate. Passes assembly.mates, assembly.connected and geometry.interference."; }
+  outputs {
+    output List<Solid> base source steps.base.parts;
+    output Solid wall source steps.wallOnBase.solid;
+    output Solid gusset source steps.gussetOnBase.solid;
   }
-  configuration {
+  parameters {
     parameter Length plateThickness domain [2 mm,40 mm] default 10 mm;
     parameter Length wallThickness domain [2 mm,40 mm] default 10 mm;
     parameter Length wallHeight domain [10 mm,300 mm] default 60 mm;
@@ -24,7 +23,7 @@ MT GussetBracket {
     parameter Length gussetLeg domain [5 mm,100 mm] default 30 mm;
     parameter Length gussetThickness domain [2 mm,40 mm] default 8 mm;
   }
-  algorithm {
+  steps {
     // ---- base plate, drawn where it stays: 100 x 60 mm centred on the origin, two bolt holes, top face at z = plateThickness
     module Geometry.Planes.StandardPlane top;
     top.orientation = "XY";

@@ -14,7 +14,7 @@ The checks are deterministic and each is reported apart, so a failure says where
                 volume. A solid block the size of an L-bracket has the bracket's box; this does not pass it. When the agent chose the
                 frame (a loose description, a drawing), the part is first turned and moved onto the gold one the best of 24 ways.
 
-    python -m mtstudio.harness.part_grade "User Library/PracticeProblems/Level01_BasicSketch/PP1_01.mt"
+    python -m mtstudio.harness.part_grade "User Library/Practice/Level01_BasicSketch/PP1_01.mt"
 """
 from __future__ import annotations
 
@@ -246,7 +246,7 @@ def nearest(fixed: list, moving: list) -> dict | None:
     has boxes that overlap and still does not touch it): {'gap_mm', 'move_mm': the (x, y, z) that takes the moving nearest point onto
     the fixed one}. None when it cannot be measured."""
     from OCP.BRep import BRep_Builder
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from mtstudio.kernel.true_distance import distance as true_distance
     from OCP.TopoDS import TopoDS_Compound
 
     def compound(solids):
@@ -257,7 +257,7 @@ def nearest(fixed: list, moving: list) -> dict | None:
         return out
     if not fixed or not moving:
         return None
-    distance = BRepExtrema_DistShapeShape(compound(fixed), compound(moving))
+    distance = true_distance(compound(fixed), compound(moving))
     if not distance.IsDone() or distance.NbSolution() < 1:
         return None
     to, start = distance.PointOnShape1(1), distance.PointOnShape2(1)

@@ -2,22 +2,21 @@ MT SinusoidalFactorItem {
   descriptor {
     version "0.8"; usage Template;
   }
-  methodSignature {
-    values configuration;
-    output Real result source algorithm.operation.factor;
+  outputs {
+    output Real result source steps.operation.factor;
   }
-  configuration {
+  parameters {
     parameter Real item required;
     parameter Ratio context required;
   }
 
-  algorithm {
+  steps {
     module Collections.Math.SinusoidalFactor operation;
 
     operation.fraction = inputs.item;
     operation.variation = inputs.context;
   }
-  naturalLanguage {
+  about {
     summary "Evaluate the shared sinusoidal factor for one fractional item.";
   }
 }

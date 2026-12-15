@@ -14,14 +14,16 @@ STATES = {
     'queued': 'Waiting for a model or a free slot',
     'running': 'Reading the model and calling tools on its own branch',
     'waiting': 'Paused until a person answers a question',
+    'planned': 'Plan first: the plan is ready and waits for a person to build it (perhaps edited) or discard it',
     'checking': 'Compiling and running the checks on the proposed change',
     'proposed': 'A diff with evidence and check results, ready for review',
     'merged': 'A person merged the proposal into their branch',
     'rejected': 'A person declined the proposal; the branch is kept for reference',
     'failed': 'Stopped by an error or a failed check it could not fix',
     'cancelled': 'Stopped by a person or by its budget',
+    'answered': 'A helper answered the agent that asked it: there is nothing to apply',
 }
-FINAL = {'merged', 'rejected', 'failed', 'cancelled'}
+FINAL = {'merged', 'rejected', 'failed', 'cancelled', 'answered'}
 
 # (from, event) -> to. Who may send each event is noted for the permission ladder: merge is a person's alone.
 TRANSITIONS = {
@@ -32,6 +34,10 @@ TRANSITIONS = {
     ('running', 'error'): 'failed',
     ('running', 'cancel'): 'cancelled',
     ('running', 'budget'): 'cancelled',
+    ('running', 'report'): 'answered',
+    ('running', 'plan'): 'planned',   # a plan-first run stops after its plan, before any edit
+    ('planned', 'build'): 'queued',   # a person approves the plan (perhaps edited): the same run is queued again and builds with it
+    ('planned', 'discard'): 'cancelled',
     ('waiting', 'answer'): 'running',
     ('waiting', 'cancel'): 'cancelled',
     ('checking', 'pass'): 'proposed',
@@ -41,10 +47,11 @@ TRANSITIONS = {
     ('proposed', 'reject'): 'rejected',
     ('proposed', 'revise'): 'running',
 }
-PEOPLE_ONLY = {'merge', 'reject', 'answer'}
+PEOPLE_ONLY = {'merge', 'reject', 'answer', 'build', 'discard'}
 EVENT_LABELS = {'start': 'start', 'cancel': 'cancel', 'ask': 'asks a question', 'propose': 'proposes a change', 'error': 'error',
-                'budget': 'out of budget', 'answer': 'person answers', 'pass': 'checks pass', 'fail': 'checks fail, retry',
-                'give_up': 'retries used up', 'merge': 'person merges', 'reject': 'person rejects', 'revise': 'person asks for changes'}
+                'budget': 'out of budget', 'report': 'a helper answers', 'answer': 'person answers', 'pass': 'checks pass', 'fail': 'checks fail, retry',
+                'give_up': 'retries used up', 'merge': 'person merges', 'reject': 'person rejects', 'revise': 'person asks for changes',
+                'plan': 'plan ready', 'build': 'person builds the plan', 'discard': 'person discards the plan'}
 
 
 def transition(state: str, event: str, *, by_person: bool = False) -> str:
@@ -97,7 +104,7 @@ def model_mermaid(root, relative: str, source: str, limit: int = 60) -> dict:
             top[path] = row
     keep = dict(list(top.items())[:limit])
 
-    # `inputs.x` in a body is the method input x, which methodSignature wires to a configuration parameter
+    # `inputs.x` in a body is the method input x, which outputs wires to a parameter
     input_source = {row['target_path'].split('.', 1)[1]: row['rhs'] for row in bindings
                     if row['target_path'].startswith('methodSignature.') and row['target_slot'] == 'source'}
 

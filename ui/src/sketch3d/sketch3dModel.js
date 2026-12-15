@@ -3,34 +3,39 @@
 //   line NAME P Q         straight from P to Q
 //   arc NAME P M Q        the circular arc from P through M to Q
 //   spline NAME P1 ... Pn a smooth curve through the points
+// Sizes, relations, rounded corners and places on a part: sketch3dRules.js.
 // Statements the editor cannot read are kept as they were (`raw`), so nothing typed by hand is lost. Positions are model metres.
-import { lengthOf } from '../sketch/sketchModel.js';
+import { evalDimension, lengthOf } from '../sketch/sketchModel.js';
+import { joined3D, placeOfPick, placed, readRule, withoutRules, writeRule } from './sketch3dRules.js';
 import { mtLength } from '../format.js';
 
 export const EDGE_KINDS = ['line', 'arc', 'spline'];
 
-export function readSketch3D(entities = []) {
-  const items = [];
+// `lists`: what the module holds beside the statements, as text: { dims, angles, references, picks } and the model's parameters (for #0 in a point).
+export function readSketch3D(entities = [], { parameters = [], ...lists } = {}) {
+  const items = [], place = word => /^#\d+$/.test(word) ? evalDimension((lists.dims || [])[Number(word.slice(1))], parameters) : word.startsWith('#') ? 0 : lengthOf(word);      // #0*0.5: the solver says where
   for (const text of Array.isArray(entities) ? entities : []) {
     const t = String(text ?? '').trim().split(/\s+/);
     if (!t[0]) continue;
     let item = null;
-    if (t[0] === 'point' && (t.length === 5 || (t.length === 7 && ['X', 'Y', 'Z', 'XY', 'XZ', 'YZ'].includes(t[5])))) {
-      const at = t.slice(2, 5).map(lengthOf);
-      if (at.every(Number.isFinite)) item = { t: 'point', name: t[1], at, ...(t.length === 7 ? { direction: t[5], anchor: t[6] } : {}) };
+    if (t[0] === 'point' && (t.length === 5 || (t.length === 6 && t[5] === 'fixed') || (t.length === 7 && ['X', 'Y', 'Z', 'XY', 'XZ', 'YZ'].includes(t[5])))) {
+      const at = t.slice(2, 5).map(place), words = t.slice(2, 5).map(word => word.includes('#') ? word : null);
+      if (at.every(Number.isFinite)) item = { t: 'point', name: t[1], at, ...(words.some(Boolean) ? { words } : {}), ...(t.length === 6 ? { fixed: true } : {}), ...(t.length === 7 ? { direction: t[5], anchor: t[6] } : {}) };
     }
     else if (t[0] === 'line' && t.length === 4) item = { t: 'line', name: t[1], refs: t.slice(2) };
     else if (t[0] === 'arc' && t.length === 5) item = { t: 'arc', name: t[1], refs: t.slice(2) };
     else if (t[0] === 'spline' && t.length >= 4) item = { t: 'spline', name: t[1], refs: t.slice(2) };
+    else item = readRule(t);
+    if (item?.corner) item.at = placeOfPick((lists.picks || [])[item.corner.pick]) || item.at;      // until the solver says where that corner is now
     items.push(item || { t: 'raw', text: String(text).trim() });
   }
-  return resolvePoints({ items });
+  return resolvePoints({ ...lists, items });
 }
 
 // A rule inherits the coordinates normal to its axis or plane from an earlier point.
 // Re-evaluate in declaration order so moving one anchor also moves its dependents.
 function resolvePoints(model) {
-  const known = new Map([['@origin', [0, 0, 0]]]);
+  const known = new Map([['@origin', [0, 0, 0]], ['O', [0, 0, 0]]]);
   const items = model.items.map(item => {
     if (item.t !== 'point') return item;
     const anchor = known.get(item.anchor);
@@ -47,18 +52,19 @@ export function setPointRule(model, name, direction, anchor) {
 // Millimetres with the unit, at most four decimals: what the editor writes (the kernel reads `12.5mm`).
 export const mmText = metres => mtLength(metres, 4);      // the one MT writer (format.js, audit X-001)
 export function writeItem3D(item) {
-  if (item.t === 'point') return `point ${item.name} ${item.at.map(mmText).join(' ')}${item.direction ? ` ${item.direction} ${item.anchor}` : ''}`;
+  if (item.t === 'point' && !placed(item)) return `point ${item.name} ${item.at.map((value, axis) => item.words?.[axis] || mmText(value)).join(' ')}${item.fixed ? ' fixed' : ''}${item.direction ? ` ${item.direction} ${item.anchor}` : ''}`;
   if (EDGE_KINDS.includes(item.t)) return `${item.t} ${item.name} ${item.refs.join(' ')}`;
-  return item.text;
+  return item.t === 'raw' ? item.text : writeRule(item);
 }
 export const writeSketch3D = model => model.items.map(writeItem3D);
 
 export const points3D = model => model.items.filter(item => item.t === 'point');
 export const edges3D = model => model.items.filter(item => EDGE_KINDS.includes(item.t));
-export const pointNamed = (model, name) => model.items.find(item => item.t === 'point' && item.name === name) || null;
+const ORIGIN = { t: 'origin', name: 'O', at: [0, 0, 0] };      // a line may start at O, as in a 2D sketch
+export const pointNamed = (model, name) => model.items.find(item => item.t === 'point' && item.name === name) || (name === 'O' || name === '@origin' ? ORIGIN : null);
 
 export function freshName3D(model, prefix) {
-  const taken = new Set(model.items.map(item => item.name).filter(Boolean));
+  const taken = new Set([...model.items.map(item => item.name || (item.t === 'raw' && item.text.split(/\s+/)[1])), 'O', 'X', 'Y', 'Z', 'XY', 'XZ', 'YZ'].filter(Boolean));
   let n = 1;
   while (taken.has(`${prefix}${n}`)) n += 1;
   return `${prefix}${n}`;
@@ -76,7 +82,8 @@ export const movePoint3D = (model, name, at) => resolvePoints({ ...model, items:
 // Remove points and edges by name. An edge that loses one of its points goes too; a point no edge uses any more stays (it may be wanted).
 export function remove3D(model, names) {
   const gone = new Set(names);
-  return { ...model, items: model.items.filter(item => !gone.has(item.name) && !(EDGE_KINDS.includes(item.t) && item.refs.some(ref => gone.has(ref))))
+  for (const item of model.items) if (EDGE_KINDS.includes(item.t) && item.refs.some(ref => gone.has(ref))) gone.add(item.name);
+  return { ...model, items: withoutRules(model.items.filter(item => !gone.has(item.name)), gone)
     .map(item => item.direction && gone.has(item.anchor) ? { ...item, direction: null, anchor: null } : item) };
 }
 
@@ -88,9 +95,9 @@ export function pathEnd(model) {
 
 // What the kernel will refuse, in words, before OK is pressed: unknown points, a path that breaks, no edge at all.
 export function sketch3DProblems(model) {
-  const problems = [], known = new Set(points3D(model).map(item => item.name)), edges = edges3D(model);
+  const problems = [], known = new Set([...points3D(model).map(item => item.name), 'O', '@origin']), edges = edges3D(model), joined = joined3D(model);
   const raw = model.items.filter(item => item.t === 'raw');
-  const anchors = new Set(['@origin']);
+  const anchors = new Set(['@origin', 'O']);
   for (const point of points3D(model)) {
     if (point.direction && !anchors.has(point.anchor)) problems.push(`${point.name} needs an earlier reference point for its relationship.`);
     anchors.add(point.name);
@@ -103,7 +110,7 @@ export function sketch3DProblems(model) {
   if (!edges.length) problems.push('Draw at least one line, arc or spline.');
   const ends = new Map();   // the path must join end to end: each new edge starts or ends at a point the path so far already has an end at
   edges.forEach((edge, index) => {
-    const first = edge.refs[0], last = edge.refs.at(-1);
+    const first = joined(edge.refs[0]), last = joined(edge.refs.at(-1));
     if (index > 0 && !ends.has(first) && !ends.has(last) && !sameSpot(model, ends, first) && !sameSpot(model, ends, last)) problems.push(`${edge.name} does not join the path drawn before it`);
     ends.set(first, true); ends.set(last, true);
   });
@@ -178,9 +185,18 @@ export function rayOnPlane(rayOrigin, direction, origin, normal) {
 }
 export const AXES = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
 export const WORK_PLANES = { XY: [0, 0, 1], XZ: [0, 1, 0], YZ: [1, 0, 0] };
-// The best snap among the candidates in screen pixels: a sketch point, then a body corner, then a point on an edge, then a face, then the work plane.
-const RANK = { point: 0, vertex: 1, midpoint: 2, edge: 3, face: 4, plane: 5 };
-export function bestSnap(candidates = [], reach = 10) {
-  const near = candidates.filter(row => row && row.at && (row.kind === 'face' || row.kind === 'plane' || row.px <= reach));
-  return near.sort((a, b) => RANK[a.kind] - RANK[b.kind] || (a.px ?? 0) - (b.px ?? 0))[0] || null;
+// The best snap among the candidates in screen pixels: a sketch point, then a joint origin, a body corner, a point on an edge, a face, the work plane.
+// `seen(row)`: whether a part is not in front of it (what is hidden is never taken). `far(row)`: how far from the eye; of several of one kind the one
+// nearest the eye is taken, and among those about as near (`step`) the one nearest the mouse.
+const RANK = { point: 0, origin: 1, vertex: 2, midpoint: 3, edge: 4, face: 5, plane: 6 }, TRIED = 24;
+export function bestSnap(candidates = [], reach = 10, { seen = () => true, far = null, step = 0 } = {}) {
+  const near = candidates.filter(row => row && row.at && (row.kind === 'face' || row.kind === 'plane' || row.px <= reach)).sort((a, b) => RANK[a.kind] - RANK[b.kind] || (a.px ?? 0) - (b.px ?? 0));
+  for (const kind of Object.keys(RANK)) {
+    const own = near.filter(row => row.kind === kind), open = kind === 'face' || kind === 'plane' ? own : own.slice(0, TRIED).filter(seen);
+    if (!open.length) continue;
+    if (!far || open.length < 2) return open[0];
+    const eye = open.map(far), least = Math.min(...eye);
+    return open.find((_, index) => eye[index] <= least + step);
+  }
+  return null;
 }

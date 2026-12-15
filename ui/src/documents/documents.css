@@ -1,27 +1,38 @@
-/* The Documents workspace (layout L2): icon rail, collection and outline, the page, one tabbed column on the right.
+/* The Documents workspace: the Documents panel (kinds, list, outline), the page, and the Details column when it is open.
    The paper (P1, green script) keeps every line on one grid: the font size and the rule pitch are set together in
    Preferences > Documents (--doc-size, --doc-line), and every block is a whole number of lines high. */
-.workspace.documents-workspace > .documents-workspace-body { grid-row: 2; grid-column: 1; }
+.workspace.documents-workspace > .dc-host { grid-row: 2; grid-column: 1; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; container: docs / inline-size; }
 
-.documents-workspace-body { --dc-paper: light-dark(rgba(28, 120, 72, .06), rgba(96, 170, 128, .07)); --dc-rule: light-dark(rgba(0, 0, 0, .07), rgba(255, 255, 255, .05));
+.documents-workspace-body, .dc-inspect-place { --dc-paper: light-dark(rgba(28, 120, 72, .06), rgba(96, 170, 128, .07)); --dc-rule: light-dark(rgba(0, 0, 0, .07), rgba(255, 255, 255, .05));
   --dc-margin: light-dark(rgba(28, 120, 72, .38), rgba(130, 200, 160, .30)); --dc-ink: light-dark(#1c2420, #e4ebe6); --dc-ink-dim: light-dark(#556159, #8fa399);
   --dc-expr: light-dark(#1f6a44, #b6d9c4); --dc-val-bg: light-dark(rgba(30, 140, 80, .14), rgba(110, 210, 150, .18)); --dc-val: light-dark(#0f6a3a, #a9e8bf);
   --dc-pass: light-dark(#1e8a4a, #6fcf97); --dc-fail: light-dark(#c2382d, #f0877e); --dc-warn: light-dark(#a87a00, #e6c25a);
-  display: grid; grid-template-columns: 46px 236px minmax(0, 1fr) 320px; min-height: 0; min-width: 0; background: var(--sc-panel); color: var(--sc-text); }
+}
+.documents-workspace-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-height: 0; min-width: 0; background: var(--sc-panel); color: var(--sc-text); }
 
-/* rail of kinds (from L1) */
-.dc-rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; background: var(--sc-bar); border-right: 1px solid var(--sc-rule); }
-.dc-rail button { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 8px; background: none; color: var(--sc-dim); cursor: pointer; }
+.documents-workspace-body.with-list { grid-template-columns: var(--dc-list, 246px) minmax(0, 1fr); }
+
+/* the kinds, a row of icons under the panel's name, as in the Browser */
+.dc-rail { display: flex; justify-content: space-between; margin: 0 -2px; }
+.dc-rail button { position: relative; display: grid; place-items: center; width: 29px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--sc-dim); cursor: pointer; }
 .dc-rail button:hover { background: var(--sc-hover); color: var(--sc-text); }
-/* What a button is, shown at once (the browser's own tooltip waits about a second). */
-.dc-rail button[data-tip]::after { content: attr(data-tip); position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%); z-index: 40; width: max-content; max-width: 220px; padding: 5px 8px; border-radius: 6px; background: var(--sc-header, #222); border: 1px solid var(--sc-rule); color: var(--sc-text); font-size: 12px; line-height: 1.35; text-align: left; white-space: normal; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .08s linear 0s, visibility 0s linear .08s; }
-.dc-rail button[data-tip]:hover::after, .dc-rail button[data-tip]:focus-visible::after { opacity: 1; visibility: visible; transition-delay: .05s; }
 .dc-rail button.active { background: var(--ws-soft, var(--sc-accent-soft)); color: var(--ws-ink, var(--sc-text)); }
-.dc-rail-count { position: absolute; top: 1px; right: 0; min-width: 14px; padding: 0 3px; border-radius: 99px; background: var(--sc-header); color: var(--sc-dim); font-size: 9px; line-height: 14px; text-align: center; }
+.dc-rail-count { position: absolute; top: -2px; right: -2px; min-width: 13px; padding: 0 3px; border-radius: 99px; background: var(--sc-header); color: var(--sc-dim); font-size: 9px; line-height: 13px; text-align: center; }
 .dc-rail-count.warn { background: light-dark(#fff1c2, #4a3c12); color: light-dark(#7a5a00, #f1d67a); }
 
+/* the Documents panel: a card like the Browser, which folds to its name */
+.dc-panel-head, .dc-panel-chip { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.dc-panel-head { margin: -10px -8px 0; padding: 6px 6px 6px 12px; border-bottom: 1px solid var(--sc-rule); background: var(--sc-header); }
+.dc-panel-head > i, .dc-panel-chip > i { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--ws-accent, #b98a14); }
+.dc-panel-head > span, .dc-panel-chip > span { color: var(--sc-dim); font-size: 12px; }
+.dc-panel-head > span { margin-left: auto; }
+.dc-panel-chip { position: absolute; z-index: 4; left: 12px; top: 10px; padding: 6px 12px; border: 1px solid var(--sc-border); border-radius: 8px; background: var(--sc-panel); color: var(--sc-text); font-family: inherit; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); cursor: pointer; }
+.dc-panel-chip:hover { background: var(--sc-hover); }
+.dc-unsaved { flex: none; align-self: center; width: 7px; height: 7px; border-radius: 50%; background: var(--dc-warn); }
+
 /* collection and outline */
-.dc-collection { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 10px 8px; border-right: 1px solid var(--sc-rule); background: var(--sc-bar); }
+.dc-collection { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; margin: 10px 0 10px 10px; padding: 10px 8px; box-sizing: border-box; border: 1px solid var(--sc-border); border-radius: 8px; overflow: hidden; background: var(--sc-panel); box-shadow: 0 4px 16px rgba(0, 0, 0, .1); }
+.dc-collection:has(> .panel-handle:hover), .dc-collection:has(> .panel-handle:focus-visible), body.panel-resizing .dc-collection:has(> .panel-handle) { border-right-color: var(--sc-accent); }
 .dc-collection-list { flex: 1 1 auto; min-height: 80px; overflow-y: auto; }
 .dc-collection h4, .dc-outline h4, .dc-unitpanel h4 { display: flex; align-items: center; gap: 5px; margin: 8px 4px 4px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--sc-dim); }
 .dc-collection ul, .dc-outline ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
@@ -42,10 +53,17 @@
 .dc-field { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sc-dim); }
 
 /* the page column */
-.dc-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; }
-.dc-pagehead { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--sc-rule); min-height: 40px; box-sizing: border-box; }
-.dc-pagehead h2 { margin: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
-.dc-pagehead p { flex: 1; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dc-main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; }
+/* over the page: how the document is shown, and Details */
+.dc-tools { display: flex; align-items: center; justify-content: center; min-height: 46px; padding: 8px 12px 0; box-sizing: border-box; position: relative; }
+.dc-main > .dc-again { left: 12px; bottom: 10px; z-index: 3; }   /* lower left, as Rebuild in Design (.view-rebuild in styles.css) */
+.dc-tools h2 { margin: 0; font-size: 14px; }
+.dc-tools-end { position: absolute; right: 12px; display: flex; align-items: center; gap: 4px; }
+.dc-look { display: flex; overflow: hidden; border: 1px solid var(--sc-border); border-radius: 8px; background: var(--sc-panel); box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
+.dc-look button { display: flex; align-items: center; gap: 6px; padding: 6px 14px; border: 0; background: none; color: var(--sc-dim); font: inherit; font-size: 12.5px; cursor: pointer; }
+.dc-look button + button { border-left: 1px solid var(--sc-border); }
+.dc-look button:hover { background: var(--sc-hover); }
+.dc-look button[aria-pressed=true] { background: var(--sc-accent-soft); color: var(--sc-selected-ink, var(--sc-text)); font-weight: 600; }
 .dc-icon { border: 0; background: none; color: var(--sc-dim); cursor: pointer; padding: 4px; border-radius: 6px; }
 .dc-icon:hover { background: var(--sc-hover); color: var(--sc-text); }
 .dc-pane { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; overflow: auto; min-height: 0; flex: 1; box-sizing: border-box; }
@@ -173,20 +191,42 @@
 .dc-fig { display: grid; place-items: center; height: calc(var(--lh) * 4); margin: 0; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--dc-rule); color: var(--dc-ink-dim); }
 .dc-msg { margin-top: var(--lh); }
 
-/* the right column: Unit, Verdicts, Assistant */
-.dc-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--sc-rule); background: var(--sc-bar); }
-.dc-side-tabs { display: flex; gap: 2px; padding: 6px 6px 0; border-bottom: 1px solid var(--sc-rule); overflow-x: auto; scrollbar-width: none; }   /* a narrow window scrolls the tabs sideways rather than cutting the last one off */
-.dc-side-tabs button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; padding: 6px 8px; border: 0; border-radius: 7px 7px 0 0; background: none; color: var(--sc-dim); font: inherit; font-size: 12px; cursor: pointer; }
-.dc-side-tabs button:hover { color: var(--sc-text); }
-.dc-side-tabs button.active { background: var(--sc-panel); color: var(--sc-text); font-weight: 600; }
-.dc-side-body { flex: 1; min-height: 0; overflow-y: auto; background: var(--sc-panel); }
-.dc-side-body[hidden] { display: none; }
 .dc-assistant { display: flex; flex-direction: column; }
 .dc-assistant > .inspector { flex: 1; min-height: 0; border: 0; }
-.dc-unitpanel { padding: 12px; font-size: 12px; }
-.dc-unitpanel dl { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 4px 8px; margin: 0 0 12px; }
-.dc-unitpanel dt { color: var(--sc-dim); }
-.dc-unitpanel dd { margin: 0; overflow-wrap: anywhere; }
+/* the Inspect tab (right panel): the chosen line, then the whole document */
+.dc-inspect-place { color: var(--sc-text); font-size: 12.5px; }
+.dc-inspect { display: flex; flex-direction: column; gap: 10px; padding: 10px; }
+.dc-inspect > h4 { margin: 6px 2px 0; color: var(--sc-dim); font-size: 12px; font-weight: 600; }
+.dc-inspect > p { margin: 0 2px; }
+.dc-inspect-head { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--sc-accent) 45%, transparent); border-radius: 8px; background: var(--sc-accent-soft); }
+.dc-inspect-head > svg { flex: none; margin-top: 1px; }
+.dc-inspect-head > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dc-inspect-head b, .dc-inspect-head span { display: block; }
+.dc-inspect-head span { margin-top: 2px; color: var(--sc-dim); }
+.dc-fold { border: 1px solid var(--sc-border); border-radius: 8px; background: var(--sc-panel); overflow: hidden; }
+.dc-fold > summary { display: flex; align-items: center; gap: 7px; padding: 8px 12px; background: var(--sc-header); font-weight: 600; list-style: none; cursor: pointer; }
+.dc-fold > summary::-webkit-details-marker { display: none; }
+.dc-fold > summary:hover { background: var(--sc-hover); }
+.dc-fold > summary:focus-visible { outline: 2px solid var(--sc-accent); outline-offset: -2px; border-radius: 8px; }
+.dc-fold:not([open]) > summary > svg { transform: rotate(-90deg); }
+.dc-fold[open] > summary { border-bottom: 1px solid var(--sc-rule); }
+.dc-fold > div { padding: 10px 12px; }
+.dc-fold > div > :last-child { margin-bottom: 0; }
+.dc-fold > div > p { margin-top: 0; }
+.dc-fold dl { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: baseline; gap: 7px 10px; margin: 0; }
+.dc-fold dt { color: var(--sc-dim); }
+.dc-fold dd { margin: 0; overflow-wrap: anywhere; }
+.dc-fold dl + .dc-bar { margin-top: 10px; }
+.dc-fold .dc-verdicts { padding: 0; }
+.dc-fold h4 { margin: 10px 0 5px; font-size: 12px; }
+.dc-fold-count { margin-left: auto; color: var(--sc-dim); font-weight: 500; }
+.dc-fold-count.warn, .dc-fold-count.pass, .dc-fold-count.fail { padding: 1px 8px; border-radius: 99px; background: light-dark(#fff1c2, #4a3c12); color: light-dark(#7a5a00, #f1d67a); font-size: 11px; font-weight: 600; }
+.dc-fold-count.pass { background: light-dark(#d6f0e2, #173d2a); color: light-dark(#0d6b43, #8fe0b4); }
+.dc-fold-count.fail { background: light-dark(#fbe0dd, #4a1f1b); color: light-dark(#9b2a20, #f4aca4); }
+.dc-fold .dc-receipts .dc-bar { margin-top: 6px; }
+.dc-inspect-head b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.dc-inspect-place:empty::before { content: "Open a document in Read to see its lines here."; display: block; padding: 14px; color: var(--sc-dim); }
+.dc-flagged { display: flex; align-items: center; gap: 5px; color: light-dark(#7a5a00, #f1d67a); font: inherit; font-size: 12px; white-space: nowrap; }
 .dc-receipts { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .dc-verdicts { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
 .dc-verdicts ul { list-style: none; margin: 0; padding: 0; }
@@ -196,31 +236,23 @@
 .dc-v-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dc-v-value { color: var(--sc-dim); font-family: var(--code-font); font-size: 11px; }
 
-.dc-write textarea { flex: 1; min-height: 360px; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--sc-border); border-radius: 8px; background: var(--tc-field, var(--sc-panel)); color: var(--sc-text);
-  font-family: var(--code-font, ui-monospace, Consolas, monospace); font-size: 12.5px; line-height: 1.5; resize: none; tab-size: 2; }
+/* Nodes and Graph: a template of the view until it is designed (ViewSketch.jsx) */
+.dc-sketch { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 24px; overflow: auto; text-align: center; background: radial-gradient(var(--sc-rule) 1px, transparent 1px) 0 0 / 22px 22px; }
+.dc-sketch svg { width: min(550px, 100%); flex: none; margin-bottom: 14px; }
+.dc-sketch svg path, .dc-sketch svg rect, .dc-sketch svg circle { fill: var(--sc-panel); stroke: var(--sc-border); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.dc-sketch svg path { fill: none; }
+.dc-sketch svg text { fill: var(--sc-dim); font-size: 12.5px; text-anchor: middle; }
+.dc-sketch h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; }
+.dc-sketch h3 span { padding: 2px 8px; border-radius: 99px; background: var(--ws-soft, var(--sc-accent-soft)); color: var(--ws-ink, var(--sc-text)); font-size: 11px; font-weight: 600; }
+.dc-sketch p { max-width: 52ch; margin: 0; color: var(--sc-dim); font-size: 13px; line-height: 1.5; }
 
-@media (max-width: 1250px) { .documents-workspace-body { grid-template-columns: 46px 210px minmax(0, 1fr) 280px; } }
-/* the list toggle only matters when the list can fold away */
-.dc-rail-list { display: none !important; }
-.dc-scrim { display: none; }
-@media (max-width: 1020px) {
-  .documents-workspace-body { position: relative; grid-template-columns: 46px minmax(0, 1fr) 260px; }
-  .dc-rail-list { display: grid !important; margin-bottom: 6px; }
-  /* the document list folds into a drawer that slides over the page from the rail */
-  .dc-collection { position: absolute; z-index: 6; top: 0; bottom: 0; left: 46px; width: min(280px, calc(100% - 60px)); box-shadow: 4px 0 18px rgba(0, 0, 0, .28);
-    transform: translateX(-110%); visibility: hidden; transition: transform .18s ease, visibility 0s linear .18s; }
-  .drawer-open .dc-collection { transform: none; visibility: visible; transition: transform .18s ease; }
-  .drawer-open .dc-scrim { display: block; position: absolute; z-index: 5; inset: 0 0 0 46px; border: 0; padding: 0; background: rgba(0, 0, 0, .25); cursor: default; }
-}
-@media (prefers-reduced-motion: reduce) { .dc-collection { transition: none !important; } }
-@media (max-width: 760px) {
-  .documents-workspace-body { grid-template-columns: 46px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(200px, 38vh); }
-  .dc-rail { grid-row: 1 / -1; }
-  .dc-side { grid-column: 2; border-left: 0; border-top: 1px solid var(--sc-rule); }
+/* a narrow pane (Split on a small window): the list lies over the page instead of squeezing it */
+@container docs (max-width: 640px) {
+  .dc-collection { position: absolute; z-index: 5; left: 0; top: 0; bottom: 0; width: min(var(--dc-list, 246px), 88%); }
 }
 @container (max-width: 560px) { .dc-scroll { --gut: 52px; } .dc-paper { padding-right: 16px; } }
 @media print {
-  .dc-rail, .dc-collection, .dc-side, .dc-pagehead { display: none; }
+  .dc-panel-chip, .dc-collection, .dc-tools, .dc-again { display: none; }
   .dc-scroll { mask-image: none; -webkit-mask-image: none; overflow: visible; }
   .dc-paper { background: none; color: #000; padding-bottom: 0; }
   .dc-sec { break-inside: avoid; }
@@ -242,6 +274,9 @@
 .dc-link-kind { flex: none; min-width: 74px; font-size: 10px; font-weight: 600; letter-spacing: .04em; color: var(--sc-dim); }
 .dc-link-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .dc-link-status { flex: none; padding: 0 6px; border-radius: 99px; font-size: 10px; background: light-dark(#fff1c2, #4a3c12); color: light-dark(#7a5a00, #f1d67a); }
+.dc-link-standing { flex: none; padding: 0 6px; border-radius: 99px; font-size: 10px; background: light-dark(#e8edf3, #2b3440); color: light-dark(#3d4a5c, #c3cfdd); }
+.dc-link-standing.rejected { background: light-dark(#fde2e1, #4a1f1d); color: light-dark(#a3221a, #f3a39d); }
+.dc-link-standing.accepted { background: light-dark(#dcf3e4, #173d28); color: light-dark(#17633a, #93dcb1); }
 .dc-link-status.dangling, .dc-link-status.stale { background: light-dark(#fde2e1, #4a1f1d); color: light-dark(#a3221a, #f3a39d); }
 
 /* look up in a table, and use the value for a parameter */
@@ -284,3 +319,19 @@
 .pr-caption { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: 12px; min-width: 0; }
 .pr-caption b { white-space: nowrap; }
 .pr-caption .dc-muted { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* New document (NewDocument.jsx) and the model a document is about (Inspect) */
+.dc-new-dialog { width: min(460px, 94vw); }
+.dc-new-dialog > label { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 4px 12px; padding: 14px 18px 0; font-size: 13px; }
+.dc-new-dialog > label > span { color: var(--sc-dim); }
+.dc-new-dialog > label select, .dc-new-dialog > label input { min-width: 0; height: 34px; }
+.dc-new-dialog > label small { grid-column: 2; color: var(--sc-dim); font-size: 12px; line-height: 1.45; }
+.dc-new-dialog > .dc-bad { margin: 14px 18px 0; }
+.dc-new-dialog .modal-actions { margin-top: 18px; justify-content: space-between; }
+.dc-about select { width: 100%; height: 32px; }
+@container docs (max-width: 420px) { .dc-panel-chip strong { display: none; } }
+
+/* the heading of Presentations, the one page that still has its own */
+.dc-pagehead { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--sc-rule); min-height: 40px; box-sizing: border-box; }
+.dc-pagehead h2 { margin: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.dc-pagehead p { flex: 1; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

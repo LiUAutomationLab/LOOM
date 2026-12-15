@@ -2,7 +2,7 @@
 project's library folder: each part is built once, and each instance is that part turned (RotateSolid about an axis through the
 origin, from the instance matrix) and moved (TranslateSolid).
 
-    python tools/step_assembly_mt.py "model_library/User Library/WingBeamAssy" WingBeamAssy
+    python tools/step_assembly_mt.py "model_library/User Library/ExampleBeam" ExampleBeam
 """
 import json
 import math
@@ -68,12 +68,12 @@ def main(project, name):
         if any(abs(value) >= 5e-7 for value in shift):   # a part the file leaves where it is needs no move
             body.append(f'    module Geometry.Operations.TranslateSolid {label}(solid: {current}, dx: {_mm(shift[0])}, dy: {_mm(shift[1])}, dz: {_mm(shift[2])});')
             current = f'{label}.solid'
-        outputs.append(f'    output Solid {label} source algorithm.{current};')
+        outputs.append(f'    output Solid {label} source steps.{current};')
     summary = (f"{len(index['instances'])} parts of the {index['source']} wing beam assembly, each placed where the STEP file places it. "
                f"The {len(used)} distinct parts are rebuilt as extruded and lofted sketches in {package}/library. "
                f"{index.get('skipped_non_solid_instances', 0)} surface-only bodies (fasteners) are not included.")
-    text = '\n'.join([f'MT {name} {{', '  descriptor { usage Template; }', f'  naturalLanguage {{ summary "{summary}"; }}',
-                      '  methodSignature {'] + outputs + ['  }', '  configuration { }', '  algorithm {'] + body + ['  }', '}', ''])
+    text = '\n'.join([f'MT {name} {{', '  descriptor { usage Template; }', f'  about {{ summary "{summary}"; }}',
+                      '  outputs {'] + outputs + ['  }', '  parameters { }', '  steps {'] + body + ['  }', '}', ''])
     (project / f'{name}.mt').write_text(text, encoding='utf-8')
     check_written([project / f'{name}.mt'])
     print(f'{len(index["instances"])} instances of {len(used)} parts written to {project / (name + ".mt")}')

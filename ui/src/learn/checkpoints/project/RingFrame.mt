@@ -1,16 +1,16 @@
 MT RingFrame {
   descriptor { usage Template; }
-  naturalLanguage { summary "A hollow ring frame at a station of the fuselage. Its outside is the skin between the frame's front and back face; a bore, depth smaller and twice as long, is cut out of it. SkinAt reads the skin, RoundSection makes the circles, LoftSolid the two bodies and BooleanDifference the cut."; }
-  methodSignature {
-    value List<Length> positions source configuration.positions;
-    value List<Length> radii source configuration.radii;
-    value List<Length> heights source configuration.heights;
-    value Length station source configuration.station;
-    value Length thickness source configuration.thickness;
-    value Length depth source configuration.depth;
-    output Solid solid source algorithm.ring.solid;
+  about { summary "A hollow ring frame at a station of the fuselage. Its outside is the skin between the frame's front and back face; a bore, depth smaller and twice as long, is cut out of it. SkinAt reads the skin, RoundSection makes the circles, LoftSolid the two bodies and BooleanDifference the cut."; }
+  outputs {
+    value List<Length> positions source parameters.positions;
+    value List<Length> radii source parameters.radii;
+    value List<Length> heights source parameters.heights;
+    value Length station source parameters.station;
+    value Length thickness source parameters.thickness;
+    value Length depth source parameters.depth;
+    output Solid solid source steps.ring.solid;
   }
-  configuration {
+  parameters {
     parameter List<Length> positions default [0 m, 2.5 m, 8 m, 12 m];
     parameter List<Length> radii default [0.25 m, 1 m, 1 m, 0.2 m];
     parameter List<Length> heights default [0 m, 0 m, 0 m, 0.6 m];
@@ -18,7 +18,7 @@ MT RingFrame {
     parameter Length thickness domain [0.001 m, 1 m] default 0.04 m;
     parameter Length depth domain [0.001 m, 1 m] default 0.08 m;
   }
-  algorithm {
+  steps {
     let List<Profile> outside = [];
     let List<Profile> inside = [];
 

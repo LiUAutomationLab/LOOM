@@ -1,6 +1,6 @@
 MT NonconformanceReport extends Documents.Profiles.FormProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "form"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "A record that something does not meet its requirement.";
     concepts {
       Documents.Type;

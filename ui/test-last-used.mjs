@@ -10,7 +10,7 @@ const FILLET = 'Geometry.Operations.FilletEdges';
 const ROWS = [
   { name: 'solid', type: 'Solid' }, { name: 'radius', type: 'Length' }, { name: 'selector', type: 'String' },
   { name: 'corner', type: 'String', domain: { options: ['automatic', 'rolling ball', 'miter'] } }, { name: 'tangentChain', type: 'Boolean' },
-  { name: 'at', type: 'List<Point>' }, { name: 'label', type: 'String' }, { name: 'reverse', type: 'Boolean' }, { name: 'count', type: 'Integer' },
+  { name: 'at', type: 'List<Point>' }, { name: 'label', type: 'String' }, { name: 'flip', type: 'Boolean' }, { name: 'count', type: 'Integer' },
 ];
 const picks = name => name === 'at';
 

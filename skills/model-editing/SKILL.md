@@ -1,7 +1,8 @@
 ---
 name: model-editing
-description: Change a model that already exists without breaking it: read it first, change the value that drives the shape rather than patching the result, keep the names other files hold, and check before and after. Use when the task changes an existing model or part: thinner, thicker, wider, longer, move or resize a hole, add, remove or replace a feature, change a material, or fix what a check found.
-when: [thinner, thicker, wider, narrower, longer, shorter, taller, enlarge, resize, make it smaller, make it bigger, existing model, existing part, edit the model, change the model, modify the part, move the hole, move the holes, holes apart, change the hole, add a fillet, remove the, delete the, replace the, save mass, save weight, lighter, change the material, fix the model]
+description: Change a model that already exists without breaking it: read it first, change the value that drives the shape rather than patching the result, keep the names other files hold, and check before and after. Use when the task changes an existing model or part: thinner, thicker, wider, longer, move or resize a hole, add, remove or replace a feature, change a material, or fix what a check found. Not for a new part from nothing (part-modelling) and not for edges alone (solid-fillet-edges leads, this skill follows).
+when: [thinner, thicker, wider, narrower, longer, shorter, taller, enlarge, resize, make it smaller, make it bigger, existing model, existing part, edit the model, change the model, modify the part, move the hole, move the holes, holes apart, change the hole, remove the, delete the, replace the, save mass, save weight, lighter, change the material, fix the model, add another, another hole, instead, opposite end, other side, mirror the hole]
+says: [change the hole from]
 tools: [draft.state, draft.try_parameter, draft.try_input, draft.set_parameter, draft.set_input, draft.apply, draft.insert, draft.undo, draft.measure, draft.verify, mt.describe_class, skill.read]
 checks: [model.builds, geometry.mass.volume, model.tree_style, assembly.mates]
 uses: [part-modelling]
@@ -31,8 +32,12 @@ time. Most bad edits get the new size right and break one of those.
 6. **Adding a feature**: where an engineer would add it in the tree, after the feature it sits on and before the fillets; a corner seen
    in the plan goes in the sketch (fillet statements), an edge made by the extrude takes a fillet step (skill solid-fillet-edges). New
    features follow part-modelling: sketch it, name it, mirror or pattern repeats.
-7. **Removing a feature**: `module.suppress` it first and build: the warnings name what read it. Point those at the feature before it
-   (`module.edit`), then `module.delete`. Never delete modules to make a measurement pass.
+7. **Removing a feature**: a feature in the middle of the tree (a cut, a hole, a fillet the next step works on) goes on its own with
+   `module.delete` and `bridge: true`, as in a CAD tree: the next feature then works on the solid it worked on (`module.delete_plan`
+   says first whether that is possible and why not). When it is not (a later step reads a face or sketch it made), `module.suppress` it
+   and build: the warnings name what read it. Point those at the feature before it (`module.edit`), then `module.delete`. Never delete
+   modules to make a measurement pass.
+   Add `absorbed: true` to delete what only that feature used too (its sketch, a union's tool body; `module.delete_plan` lists them).
 8. **Keep the names others hold.** Module names, outputs (`output Solid solid`, `output Point lip`), parameter names and JointOrigin
    frame names are read by assemblies, mates, drawings and other files. Keep them; rename only when asked, with `module.rename` (it
    updates the references), never delete-and-insert.
@@ -40,6 +45,17 @@ time. Most bad edits get the new size right and break one of those.
    no more issues than before; every requirement that passed still passes; for a part in an assembly, `assembly.mates` still 0 issues
    and the mated parts still sit where they did (or moved with the face, as meant).
 10. **Say what changed**: each value old -> new, what else moved with it, what you checked. A person reviews the draft.
+
+## The project's rules: Brief, hooks, memory, plan
+
+- **The Brief**: the requirements in the opening message are the project's; every must that passed still passes (`draft_verify`
+  runs them all; a person sees them with `/check brief`). A requirement the task breaks: stop and say so, never change it.
+- **Hooks**: a project hook may check a change when it is applied (`before_apply`): a warning is shown with the change, a block
+  stops it and names the check that failed. Fix the model so the check passes; do not route round it.
+- **Project memory**: facts in the opening message (units, materials, names, suppliers) are decisions already made: follow them.
+- **Plan first**: when a person approved your plan, follow it in order and say where you had to depart from it.
+- A narrow side question (which step makes this face, what it weighs now): ask the helper sub-agent (`agent_delegate` in a run,
+  `ask_helper` in the Chat) rather than guessing.
 
 ## The traps
 
@@ -62,7 +78,9 @@ to 5 mm." Three changes, each where the value is decided: `thickness` 10 -> 8 mm
 statements in the plate's sketch, not a fillet step. Every name and the output stay. Volume 39434.5 -> 31375.9 mm3, down 8058.6 as
 worked out by hand.
 
-## Checks before finishing
+## Check before you finish
+
+Run each with `draft_measure` (design agent) or `measure` (Chat); a person can compare with `/diff` and rerun with `/check`.
 
 - `model.builds`: no warning the model did not have before.
 - `geometry.mass`: the volume changed by what you worked out (or not at all, for a move).

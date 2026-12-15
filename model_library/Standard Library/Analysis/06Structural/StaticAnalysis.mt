@@ -1,13 +1,13 @@
 MT StaticAnalysis {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Predicts the deformation and stress of a design under steady loads.";
     concepts {
       Analysis.StaticAnalysis;
     }
   }
 
-  configuration {
+  parameters {
     parameter String method domain ["beam", "frame", "finite element", "hand calculation"] default "finite element";
     parameter Boolean nonlinear default false;
   }

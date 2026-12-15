@@ -3,6 +3,8 @@
 // fix that removes it), a call that repeats another one exactly is pointed out, and the build time of each module comes
 // from the evaluator (module_timings) so the slow lines stand out.
 
+import { sectionId } from './mtWords.js';
+
 // The statement around `offset` in masked text: from the start of the statement to its `;` (or the `}` closing a
 // `module X name { ... }` block). [from, to]
 export function statementAt(masked, offset) {
@@ -46,15 +48,15 @@ export function usesByDeclaration(index) {
   const kindOf = name => index.instances.has(name) ? 'instance' : index.lets.has(name) ? 'let' : index.parameters.has(name) ? 'parameter' : index.values.has(name) ? 'value' : null;
   for (const match of masked.matchAll(/(?<![\w.])[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*/g)) {
     const parts = match[0].split('.'), at = match.index;
-    const second = at + parts[0].length + 1;
+    const second = at + parts[0].length + 1, head = index.instances.has(parts[0]) ? parts[0] : sectionId(parts[0]);
     if (parts[0] === 'inputs' && parts[1]) {
       if (index.values.has(parts[1])) add(`value:${parts[1]}`, second, second + parts[1].length);
-      // with `values configuration;` the value IS its parameter: reading inputs.x reads parameter x (or every parameter showed as unused)
+      // where every parameter is an input the value IS its parameter: reading inputs.x reads parameter x (or every parameter showed as unused)
       if (index.values.get(parts[1])?.implied) add(`parameter:${parts[1]}`, second, second + parts[1].length);
       continue;
     }
-    if (parts[0] === 'configuration' && parts[1]) { if (index.parameters.has(parts[1])) add(`parameter:${parts[1]}`, second, second + parts[1].length); continue; }
-    if (parts[0] === 'algorithm' && parts[1]) {
+    if (head === 'configuration' && parts[1]) { if (index.parameters.has(parts[1])) add(`parameter:${parts[1]}`, second, second + parts[1].length); continue; }
+    if (head === 'algorithm' && parts[1]) {
       const kind = index.instances.has(parts[1]) ? 'instance' : index.lets.has(parts[1]) ? 'let' : null;
       if (kind) add(`${kind}:${parts[1]}`, second, second + parts[1].length);
       continue;
@@ -67,16 +69,16 @@ export function usesByDeclaration(index) {
 }
 
 // Declarations nothing reads: [{ symbol, kind, statement: [from, to], also: [[from, to]] (statements that only set its
-// inputs, removed with it) }]. Only what computes counts: modules and lets inside `algorithm`, and the parameters of a
+// inputs, removed with it) }]. Only what computes counts: modules and lets inside `steps`, and the parameters of a
 // file that has one (a declaration file's parameters are facts about the part, not inputs). Outputs and `value`s are
 // the class's interface (what a caller sets and reads), never unused; loop variables are left alone.
 export function unusedDeclarations(index) {
   const found = [], masked = index.masked, all = usesByDeclaration(index), duplicates = new Set(index.duplicates || []);
-  const at = index.sections.findIndex(section => section.name === 'algorithm');
+  const at = index.sections.findIndex(section => section.id === 'algorithm');
   if (at < 0) return found;
   const algorithm = [index.sections[at].line, at + 1 < index.sections.length ? index.sections[at + 1].line : Infinity];
   for (const symbol of index.symbols) {
-    if (!['let', 'instance', 'parameter'].includes(symbol.kind) || duplicates.has(symbol)) continue;
+    if (!['let', 'instance', 'parameter'].includes(symbol.kind) || duplicates.has(symbol) || symbol.mateLine) continue;      // a mate line moves its part: it is never unused
     if (symbol.kind !== 'parameter' && (symbol.line < algorithm[0] || symbol.line >= algorithm[1])) continue;
     const uses = all.get(`${symbol.kind}:${symbol.name}`) || [];
     const reads = symbol.kind === 'instance' ? uses.filter(([, to]) => !setsInput(masked, to)) : uses;

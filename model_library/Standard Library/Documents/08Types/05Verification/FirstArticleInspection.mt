@@ -1,6 +1,6 @@
 MT FirstArticleInspection extends Documents.Profiles.FormProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "form"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "The full check of the first parts made, against the drawing.";
     concepts {
       Documents.Type;

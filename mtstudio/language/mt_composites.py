@@ -139,10 +139,24 @@ def method_class(catalog, class_name, type_parameters=(), index=None):
             if found:
                 raise DescriptorError(f'{class_name}: {message}' if message else problem)
     if len(matches) != 1:
-        raise DescriptorError(f"Unavailable or ambiguous method class {class_name}")
+        if matches:
+            raise DescriptorError(f"Unavailable or ambiguous method class {class_name}: {len(matches)} files give a class of this name")
+        raise DescriptorError(f"Unavailable or ambiguous method class {class_name}{near_class(catalog, class_name)}")
     if matches[0].get('type_parameters') and not arguments and not type_parameters:
         raise DescriptorError(f'{class_name} requires explicit type arguments')
     return matches[0]
+
+
+def near_class(catalog, class_name) -> str:
+    """' . Did you mean ...?' for a class that is not there: the same short name in another folder first, else the closest name."""
+    import difflib
+    names = sorted({m['qualified_class'] for m in catalog.get('methods', []) if m.get('qualified_class')})
+    short = str(class_name).split('<')[0].rsplit('.', 1)[-1]
+    near = [name for name in names if name.rsplit('.', 1)[-1] == short][:3] or difflib.get_close_matches(str(class_name), names, 1, 0.8)
+    if not near:
+        close = difflib.get_close_matches(short, sorted({name.rsplit('.', 1)[-1] for name in names}), 1, 0.8)
+        near = [name for name in names if close and name.rsplit('.', 1)[-1] == close[0]][:3]
+    return f". Did you mean {' or '.join(near)}?" if near else ''
 
 
 def validate_public_access(descriptor, catalog):
@@ -271,7 +285,7 @@ def expand_composites(descriptor, catalog):
                         parameter_name = path.removeprefix("configuration.")
                         port = next((key for key, spec in ports.items() if spec.get("source") == path), None)
                         if port is None:
-                            raise DescriptorError(f"Composite configuration {parameter_name} is not a declared input")
+                            raise DescriptorError(f"Composite parameters {parameter_name} is not a declared input")
                         return {"kind": "method_value", "method": module["id"], "port": port, "type": ports[port]["type"]}
                     path = path.removeprefix("geometryObjects.")
                     for symbol in sorted(symbols, key=len, reverse=True):

@@ -1,18 +1,18 @@
 MT GeometryAssembly {
   descriptor { implementation Primitive; }
-  naturalLanguage {
+  about {
     summary "Groups a supplied collection of solids into one named geometric assembly without changing member geometry."; useWhen "Group a supplied collection of solids into one named geometric assembly without changing member geometry.";
     concepts {
       Geometry.GeometryCollection;
     }
   }
 
-  methodSignature {
+  outputs {
     input Solid members cardinality [1, *];
     output GeometricAssembly assembly;
   }
 
-  algorithm {
+  steps {
     operation collectGeometry;
     arguments {
       solids = inputs.members;

@@ -6,18 +6,17 @@
 // Volume = section area x path length (the section stays small against the bend): pi*6^2 * 167.124 = 18901.4 mm3.
 MT HandleSweep {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (part-modelling): a U grab handle, a round section swept along one rounded path."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.handle.solid;
+  about { summary "Skill example (part-modelling): a U grab handle, a round section swept along one rounded path."; }
+  outputs {
+    output Solid solid source steps.handle.solid;
   }
-  configuration {
+  parameters {
     parameter Length span domain [0.02 m,0.5 m] default 60 mm;
     parameter Length height domain [0.02 m,0.5 m] default 60 mm;
     parameter Length bendRadius domain [0.005 m,0.2 m] default 15 mm;
     parameter Length barDiameter domain [0.003 m,0.05 m] default 12 mm;
   }
-  algorithm {
+  steps {
     // The path: up a leg, across the top, down the other leg, its corners rounded (front plane: x across, z up)
     module Geometry.Points.PointXYZ leftFoot;
     leftFoot.x = -inputs.span / 2; leftFoot.y = 0 m; leftFoot.z = 0 m;

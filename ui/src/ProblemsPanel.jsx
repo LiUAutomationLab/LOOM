@@ -15,13 +15,13 @@ const SOURCE = { syntax: 'MT', check: 'Check', build: 'Build', efficiency: 'Tidy
 export default function ProblemsPanel({ problems = [], onGo, onFix }) {
   const [show, setShow] = useState({ error: true, warning: true, info: false });
   const counts = useMemo(() => countProblems(problems), [problems]);
-  const rows = problems.filter(item => show[item.severity === 'hint' ? 'info' : item.severity]);
+  const rows = problems.filter(item => item.kind === 'not mated' || show[item.severity === 'hint' ? 'info' : item.severity]);      // the one quiet line always shows
   const [open, setOpen] = useState('');
   const toggle = key => setShow(previous => ({ ...previous, [key]: !previous[key] }));
   return <div className="problems-panel" aria-label="Problems">
     <div className="problems-filters" role="group" aria-label="Show">
-      <button type="button" className={show.error ? 'on error' : 'error'} aria-pressed={show.error} onClick={() => toggle('error')}><CircleX size={13} />{counts.errors} {counts.errors === 1 ? 'error' : 'errors'}</button>
-      <button type="button" className={show.warning ? 'on warning' : 'warning'} aria-pressed={show.warning} onClick={() => toggle('warning')}><TriangleAlert size={13} />{counts.warnings} {counts.warnings === 1 ? 'warning' : 'warnings'}</button>
+      <button type="button" className={show.error ? 'on error' : 'error'} aria-pressed={show.error} onClick={() => toggle('error')} title="Problems that stop the build" aria-label={`${counts.errors} problems that stop the build`}><CircleX size={13} />{counts.errors} to fix</button>
+      <button type="button" className={show.warning ? 'on warning' : 'warning'} aria-pressed={show.warning} onClick={() => toggle('warning')} title="Problems in a model that builds" aria-label={`${counts.warnings} problems to check`}><TriangleAlert size={13} />{counts.warnings} to check</button>
       <button type="button" className={show.info ? 'on info' : 'info'} aria-pressed={show.info} onClick={() => toggle('info')} title="Notes: unused code, repeated calls, modules not built"><Info size={13} />{counts.infos}</button>
     </div>
     {!rows.length && <p className="problems-empty">{problems.length ? 'Nothing at this level. The filters above show the rest.' : 'No problems in this model.'}</p>}

@@ -1,11 +1,10 @@
 MT IsoTappedHoleSeries {
   descriptor { version "0.1"; usage Template; implementation Primitive; }
-  naturalLanguage { summary "The same ISO threaded hole at every point of at, in one module. size, pitch (coarse, fine or a number in mm), depth (0 is through), tolerance (6H or 6G), hand and detail (cosmetic or modeled) work as in Tapped hole. Modeled threads in many holes are slow to build: use cosmetic for layout and modeled for the final model. point is flat, 118 or 135: the drill point on the bottom of a blind hole. spot is none, 90 or 120: a spot drill of that point angle first, so the drill does not wander."; useWhen "Use it to cut the same ISO threaded hole at multiple points in one solid, for a single hole use IsoTappedHole."; }
-  methodSignature {
-    values configuration;
+  about { summary "The same ISO threaded hole at every point of at, in one module. size, pitch (coarse, fine or a number in mm), depth (0 is through), tolerance (6H or 6G), hand and detail (cosmetic or modeled) work as in Tapped hole. Modeled threads in many holes are slow to build: use cosmetic for layout and modeled for the final model. point is flat, 118 or 135: the drill point on the bottom of a blind hole. spot is none, 90 or 120: a spot drill of that point angle first, so the drill does not wander."; useWhen "Use it to cut the same ISO threaded hole at multiple points in one solid, for a single hole use IsoTappedHole."; }
+  outputs {
     output Solid solid;
   }
-  configuration {
+  parameters {
     parameter Solid solid required;
     parameter List<Point> at required;
     parameter String size default "M6";
@@ -17,7 +16,7 @@ MT IsoTappedHoleSeries {
     parameter String hand domain ["right", "left"] default "right";
     parameter String detail domain ["cosmetic", "modeled"] default "cosmetic";
   }
-  algorithm {
+  steps {
     operation tappedHoleSeries;
   }
 }

@@ -2,21 +2,20 @@ MT Fork {
   // A part of the RoadBike: drawn with the crown race on the origin, z up the steering axis, x forward (the rake side).
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A carbon road fork: a hollow 1-1/8 in steerer, a sketched crown, two bent hollow blades raked forward and two sketched dropouts drilled for a 12 mm thru-axle, 100 mm apart, each with a mudguard eyelet tab, a brake post mount on the left drilled for two M5 screws, and an M5 hole under the crown for the mudguard. axleToCrown is measured along the steering axis, rake square to it."; }
+  about { summary "A carbon road fork: a hollow 1-1/8 in steerer, a sketched crown, two bent hollow blades raked forward and two sketched dropouts drilled for a 12 mm thru-axle, 100 mm apart, each with a mudguard eyelet tab, a brake post mount on the left drilled for two M5 screws, and an M5 hole under the crown for the mudguard. axleToCrown is measured along the steering axis, rake square to it."; }
 
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.fork.solid;
+  outputs {
+    output Solid solid source steps.fork.solid;
   }
 
-  configuration {
+  parameters {
     parameter Length axleToCrown domain [0.34 m,0.42 m] default 0.395 m;
     parameter Length rake domain [0.03 m,0.06 m] default 0.045 m;
     parameter Length steererLength domain [0.15 m,0.32 m] default 0.25 m;
     parameter Length frontSpacing domain [0.09 m,0.11 m] default 0.1 m;
   }
 
-  algorithm {
+  steps {
     let Length dropY = inputs.frontSpacing * 0.5 + 0.003 m;
     let Length axleZ = 0 m - inputs.axleToCrown;
 

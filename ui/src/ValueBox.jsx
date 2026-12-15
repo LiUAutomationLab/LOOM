@@ -72,7 +72,7 @@ export function ValueField({ value, onChange, label, inputRef, autoFocus = false
 // The box. With `value` it holds one field (the usual case); without, the caller puts its fields in `children`. `before` goes between the
 // header and the field (a kind switch), `children` after it. Enter or ✓ calls onAccept, Esc or ✗ onCancel. `compact` puts the field and the
 // ✓ ✗ on one row with no header (the 3D handle pill, which sits on the model where a header would cover it).
-// `headExtra` goes in the header between the name and ✓ ✗ (the dimension box's name field and Driven toggle, audit SK-022 / SK-024);
+// `headExtra` is a quiet row under the field (it stood in the header, where it left no room for the name of what is measured, 2026-12-13) (the dimension box's name field and Driven toggle, audit SK-022 / SK-024);
 // `onBoxKeyDown` sees every key in the box first (the dimension box's Tab and Enter, SK-026); `readOnly` greys the field (ValueField).
 export function ValueBox({ title, value, onChange, onAccept, onCancel, label, inputRef, formRef, autoFocus = true, step = true, onKeyDown, onStep, onBlur, placeholder, before, children,
   acceptLabel = 'OK', compact = false, className = '', style, onPointerDown, onPointerMove, ariaLabel, headExtra, onBoxKeyDown, readOnly = false, titleHint }) {
@@ -82,7 +82,7 @@ export function ValueBox({ title, value, onChange, onAccept, onCancel, label, in
     onKeyDown={event => { onBoxKeyDown?.(event); if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); event.stopPropagation(); onCancel?.(); } }}
     onPointerDown={onPointerDown || (event => event.stopPropagation())} onPointerMove={onPointerMove}>
     {compact ? <div className="vb-row">{field}<ValueBoxActions acceptLabel={acceptLabel} onCancel={onCancel} /></div>
-      : <><div className="vb-head">{title && <span className="vb-title" title={titleHint}>{title}</span>}{headExtra}<ValueBoxActions acceptLabel={acceptLabel} onCancel={onCancel} /></div>{before}{field}</>}
+      : <><div className="vb-head">{title && <span className="vb-title" title={titleHint}>{title}</span>}<ValueBoxActions acceptLabel={acceptLabel} onCancel={onCancel} /></div>{before}{field}{headExtra}</>}
     {children}
   </form>;
 }

@@ -161,6 +161,8 @@ def line_wrap(fallback=None, key='axis'):
     Feature revolve, Revolved rib and the joints (As-built, Gear, Screw, Rack and pinion; Cam's camAxis)."""
     def wrap(impl):
         def run(raw):
+            if raw.get('kind') == 'rigid':      # As-built joint held fast: it turns and slides about nothing, so it needs no axis
+                return impl(raw)
             return impl({**raw, key: axis_line(raw, fallback, key)})
         return run
     return wrap

@@ -1,0 +1,17 @@
+knowledge Geometry.Assembly.PartLink {
+  source "drafted by Claude with the class, 2026-12-14; not reviewed by a person";
+  input part "the part that follows, where its mates put it";
+  input neighbour "the part it follows, where that one stands";
+  input take "corner, edge, face or axis of the neighbour";
+  input faces "the names of the neighbour's faces: two for an edge, two or more for a corner, one for a face or an axis";
+  input near "a point in the neighbour's own coordinates, when several edges fit the names";
+  input point "a point of a layout part, instead of a neighbour";
+  input line "a line of a layout part, instead of a neighbour";
+  input plane "a plane of a layout part, instead of a neighbour";
+  input given "written by the build to check the link: leave it out";
+  input label "the link's name in messages, filled in by the build";
+  aliases { "link to a neighbour"; "external reference"; "in-context reference"; }
+  works "gives an edge, corner, face or axis of a neighbour to an input of a part, and follows it";
+  notFor "holding a part in place: use a mate";
+  returns "new";
+}

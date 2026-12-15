@@ -1,4 +1,4 @@
-"""The Learn panel's GitLab page: see where this folder pushes to, point it at your own repository, save and push.
+"""The Learn panel's GitHub page: see where this folder pushes to, point it at your own repository, save and push.
 
 Only the fixed git commands below are ever run, always in the Studio folder itself, never through a shell. Passwords and
 tokens are not handled here: git's own credential manager asks for them in its own window the first time you push.
@@ -43,7 +43,7 @@ def redact(text: str) -> str:
 
 def valid_remote(url) -> str:
     if not isinstance(url, str) or not REMOTE_URL.fullmatch(url.strip()) or '..' in url:
-        raise ValueError('Use the https address of your repository, for example https://gitlab.liu.se/your-id/my-MT.git')
+        raise ValueError('Use the https address of your repository, for example https://github.com/your-name/my-MT.git')
     return url.strip()
 
 
@@ -87,7 +87,7 @@ def commit(root: Path, message) -> dict:
         detail = (result.stderr or '') + (result.stdout or '')
         if 'user.email' in detail or 'user.name' in detail or 'Please tell me who you are' in detail:
             raise ValueError('Git does not know your name yet. Run these two commands once in a terminal, then try again:\n'
-                             'git config --global user.name "Your Name"\ngit config --global user.email "your-id@student.liu.se"')
+                             'git config --global user.name "Your Name"\ngit config --global user.email "you@example.com"')
         raise _fail(result, 'commit')
     return {**status(root), 'done': f'Saved as a commit: {message}'}
 
@@ -110,6 +110,6 @@ def push(root: Path) -> dict:
         elif re.search(r'rejected|fetch first|non-fast-forward', detail):
             hint = '\nYour repository already has commits this folder does not have. Was it created with a README? Create an empty project instead.'
         elif re.search(r'not found|could not be found|does not exist|does not appear to be a git repository|Could not resolve', detail):
-            hint = '\nCheck the address: does the project exist on GitLab, and is your user name spelt correctly?'
+            hint = '\nCheck the address: does the repository exist on GitHub, and is your user name spelt correctly?'
         raise ValueError('The push did not go through.' + hint + (f'\n{detail[-500:]}' if detail else ''))
     return {**status(root), 'done': f'Pushed to {redact(_text(remote))}'}

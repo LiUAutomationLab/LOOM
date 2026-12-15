@@ -1,4 +1,5 @@
 import React from 'react';
+import InfoTip from './InfoTip.jsx';
 
 // The timeline editor of a motion study (Audit AS-027 round 3): one track per joint, its keys as "step: value" pairs; jointTimeline.js reads them.
 export default function JointTimeline({ joints = [], rows, setRows, steps }) {
@@ -14,6 +15,6 @@ export default function JointTimeline({ joints = [], rows, setRows, steps }) {
       <button type="button" className="button" onClick={() => setRows(rows.filter((_, i) => i !== index))}>Remove track</button>
     </div>)}
     <button type="button" className="button" disabled={!free.length} onClick={() => setRows([...rows, { parameter: free[0]?.name || '', text: `1: ${free[0]?.value ?? 0}, ${steps}: ${free[0]?.value ?? 0}` }])}>Add track</button>
-    {rows.length > 0 && <small> With tracks the study runs them (Range and keys above are left out); joints without a track hold.</small>}
+    {rows.length > 0 && <small> Tracks replace Range and keys. <InfoTip about="tracks">The study runs the tracks and leaves out Range and keys above. A joint without a track holds still.</InfoTip></small>}
   </fieldset>;
 }

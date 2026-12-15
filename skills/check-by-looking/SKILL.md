@@ -1,7 +1,9 @@
 ---
 name: check-by-looking
-description: Look at what you built before calling it done: turn, zoom and cut the model with the view tools, check paths run where meant, name what you see. Use before calling any model done, and whenever a path, a direction or an inside face must be seen to be believed.
-when: [check by looking, look at the model, look inside, orbit, zoom in, which way round, wrong side, path direction, route direction]
+description: Look at what you built before calling it done: turn, zoom and cut the model with the view tools, check paths run where meant, name what you see. Use before calling any model done, and whenever a path, a direction or an inside face must be seen to be believed, or the person says "this" or "here". Not a replacement for the numbers: measure with the evaluators too (check-against-description, assembly-checks).
+when: [check by looking, look at the model, look inside, orbit, zoom in, which way round, wrong side, path direction, route direction, take picture, rotate model, screenshot]
+says: [the right way, take a picture, see whether, look at it]
+unless: [take a picture of the drawing]
 tools: [view.look, view.move, view.pick, view.from_window]
 checks: [model.builds]
 ---

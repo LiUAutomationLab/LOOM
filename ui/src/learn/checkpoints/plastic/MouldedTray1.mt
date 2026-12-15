@@ -1,14 +1,14 @@
 MT MouldedTray {
   descriptor { usage Template; }
-  naturalLanguage { summary "A plastic tray, 80 by 50 by 25 millimetres, shelled to a 2 millimetre wall, open at the top, in ABS."; }
-  methodSignature {
-    value Length wall source configuration.wall;
-    output Solid tray source algorithm.plastic.solid;
+  about { summary "A plastic tray, 80 by 50 by 25 millimetres, shelled to a 2 millimetre wall, open at the top, in ABS."; }
+  outputs {
+    value Length wall source parameters.wall;
+    output Solid tray source steps.plastic.solid;
   }
-  configuration {
+  parameters {
     parameter Length wall domain [1 mm,5 mm] default 2 mm;
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ origin;
     origin.x = 0 m;
     origin.y = 0 m;

@@ -38,6 +38,11 @@
    and overlapping (two plates laid side by side in the same plane and region, a part drawn twice, a label face flush with its panel):
    the render cannot tell them apart. Usually a part drawn twice or in the same place as another; move or remove one, or set the
    thin part off its face by its real thickness. Faces touching back to back (a wall standing on a plate) are not flagged.
+   **Do holes line up?** `assembly.holes`. Passing: `misaligned_holes 0`. A finding names the two parts, how far the axes are apart, where,
+   and the move that puts the second hole on the first. It reads the holes from the shape, so a hole cut with a cylinder counts too. Not
+   applicable when no hole carries on in another part. Put both holes on the same parameter or frame rather than typing the move.
+   **What gap is left between two parts?** `geometry.gap` (`a`, `b`: names or wildcards). One of the sides the wrong way round?
+   `shape.symmetry` names the parts that differ from their mirror side; ask it only when the product should be symmetric.
 6. **Do fasteners fit their holes?** `fasteners.fit` (ISO screws, bolts, nuts from Threads). Each failing row says what to change:
    `overlaps plate by 120 mm3: no clearance hole` (add a clearance hole at the screw, or the screw is not in the hole);
    `size or pitch does not match` (the screw and the tapped hole or nut differ: one size for both); warnings for thread held by less
@@ -47,7 +52,7 @@
    names two members that touch with no bead touching both: add a weld (WeldAtContact finds the contact) unless the joint is
    bolted or hinged on purpose. Skill weldment.
 8. **Mass, centre of mass, does it stand?** `geometry.mass` gives mass, volume and size; `parts_without_material` above 0 means the
-   mass is short (assign materials: AssignMaterial). Compare `volume` with your hand estimate. `geometry.stability` (`upright`,
+   mass is short (assign materials: AssignMaterial); `bodies.values` (`by` = mass or material) lists which parts, and where the mass sits. Compare `volume` with your hand estimate. `geometry.stability` (`upright`,
    `tip_angle`) and `motion.tip_margin` (how far the centre of mass sits inside the footprint, `tip_margin` negative = it tips as
    drawn). A low `tip_angle` (under about 10 deg for a stand or a table): widen the base, move heavy parts lower or inward. Without
    materials the centre of volume stands in for the centre of mass (the note says so). `motion.stands` drops it on a floor (MuJoCo).

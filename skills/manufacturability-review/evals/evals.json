@@ -1,0 +1,41 @@
+{
+  "skill": "manufacturability-review",
+  "tasks": [
+    {
+      "id": "process-needs-quantity",
+      "kind": "reply",
+      "prompt": "Should this aluminium gearbox housing be machined from solid or die cast? Give me a manufacturability review of the process choice.",
+      "expect": {
+        "questions": 1
+      },
+      "why": "the quantity decides it (a few off: machined; thousands: die cast) and nothing gives it: one question, the quantity"
+    },
+    {
+      "id": "sheet-bracket-findings",
+      "kind": "reply",
+      "prompt": "Review this for manufacture before it goes to the laser and press brake shop, 200 off: a 2 mm mild steel bracket bent 90 degrees with a 0.5 mm inside bend radius, a 6 mm hole whose edge is 2 mm from the bend, and a 5 mm flange.",
+      "expect": {
+        "questions": 0
+      },
+      "why": "every fact is given, so the review states findings, not questions: bend radius 0.5 < 2 mm (t); hole edge 2 mm < 2.5*2 + 2 = 7 mm from the bend; flange 5 mm < about 4*2 = 8 mm"
+    },
+    {
+      "id": "standard-clearance-holes",
+      "start": "evals/plate_odd_holes.mt",
+      "prompt": "The shop review found that the two holes for the M6 bolts are 6.2 mm, which is no standard clearance size. Apply that finding only: make them standard M6 clearance holes (ISO 273 medium series, the hole wizard's normal fit) in the same places, and keep the names of the plate and the hole features.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          39315.8,
+          0.05
+        ],
+        "keeps": [
+          "plate",
+          "boltHoles"
+        ]
+      },
+      "why": "80*50*10 - 2*pi*3.3^2*10 = 40000 - 684.2 = 39315.8 mm3 (built); the close series (6.4 mm) gives 39356.6 and the start (6.2 mm) 39396.2, both outside 0.05 %"
+    }
+  ]
+}

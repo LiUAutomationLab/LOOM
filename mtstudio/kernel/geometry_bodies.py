@@ -61,9 +61,9 @@ def _inside(solid, point):
 
 def _distance(shape, point):
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from mtstudio.kernel.true_distance import distance as true_distance
     from OCP.gp import gp_Pnt
-    measure = BRepExtrema_DistShapeShape(BRepBuilderAPI_MakeVertex(gp_Pnt(*point)).Vertex(), shape)
+    measure = true_distance(BRepBuilderAPI_MakeVertex(gp_Pnt(*point)).Vertex(), shape)
     return measure.Value() if measure.IsDone() else math.inf
 
 

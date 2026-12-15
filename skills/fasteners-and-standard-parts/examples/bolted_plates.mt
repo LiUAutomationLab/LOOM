@@ -4,17 +4,16 @@
 // Bolt length: grip 10 + 6 = 16, + two washers 3.2 + nut 5.2 + at least one pitch 1.0 beyond the nut = 25.4 -> next standard length 30.
 MT BoltedPlates {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (fasteners-and-standard-parts): a cover plate bolted to a base plate with four M6 hex bolts, washers on both sides and nuts. Each plate is drawn at its own origin; the four bolt centres are one sketch of points, and one M6 clearance hole series (ISO 273 normal, 6.6 mm) drills both plates at them. The cover is placed on the base by a rigid joint. The fasteners are one series per kind (bolt, head washer, nut washer, nut) on the same points, so the holes place them: no mates, no copies. Bolt length worked out from the grip and rounded up to the standard length."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> base source algorithm.basePart.parts;
-    output Solid cover source algorithm.coverOnBase.solid;
-    output List<Solid> bolts source algorithm.bolts.parts;
-    output List<Solid> headWashers source algorithm.headWashers.parts;
-    output List<Solid> nutWashers source algorithm.nutWashers.parts;
-    output List<Solid> nuts source algorithm.nuts.parts;
+  about { summary "Skill example (fasteners-and-standard-parts): a cover plate bolted to a base plate with four M6 hex bolts, washers on both sides and nuts. Each plate is drawn at its own origin; the four bolt centres are one sketch of points, and one M6 clearance hole series (ISO 273 normal, 6.6 mm) drills both plates at them. The cover is placed on the base by a rigid joint. The fasteners are one series per kind (bolt, head washer, nut washer, nut) on the same points, so the holes place them: no mates, no copies. Bolt length worked out from the grip and rounded up to the standard length."; }
+  outputs {
+    output List<Solid> base source steps.basePart.parts;
+    output Solid cover source steps.coverOnBase.solid;
+    output List<Solid> bolts source steps.bolts.parts;
+    output List<Solid> headWashers source steps.headWashers.parts;
+    output List<Solid> nutWashers source steps.nutWashers.parts;
+    output List<Solid> nuts source steps.nuts.parts;
   }
-  configuration {
+  parameters {
     parameter Length baseLength domain [0.04 m,1 m] default 100 mm;
     parameter Length coverLength domain [0.04 m,1 m] default 80 mm;
     parameter Length width domain [0.02 m,1 m] default 50 mm;
@@ -24,7 +23,7 @@ MT BoltedPlates {
     parameter Length boltSpacingY domain [0.01 m,1 m] default 30 mm;
     parameter Length boltLength domain [0.006 m,0.2 m] default 30 mm;
   }
-  algorithm {
+  steps {
     // The joint face is the XY plane of both plates' own frames: each plate stands on its own origin, symmetric about XZ and YZ.
     module Geometry.Planes.StandardPlane footprint;
     footprint.orientation = "XY";

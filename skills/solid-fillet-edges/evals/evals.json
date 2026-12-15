@@ -13,6 +13,20 @@
         ]
       },
       "why": "48000 - (1 - pi/4)*16 * (2*52 + 2*32) for the straight runs - the four corner blends (about 61) = 47361 mm3, within 1 %"
+    },
+    {
+      "id": "block-chamfer-top",
+      "prompt": "A 60 x 40 x 20 mm block with a 2 mm x 45 degree chamfer on the four edges round its top face.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          47610.7,
+          0.5
+        ],
+        "tree_issues": 0
+      },
+      "why": "48000 minus the chamfer: triangle 2*2/2 = 2 mm2 swept round the top along its centroid line (2 mm/3 in from each edge, mitred corners) 2*(60-4/3) + 2*(40-4/3) = 194.67 mm -> 389.3 mm3; 47610.7 mm3 (ChamferEdges selector \"top\" distance 2 mm, built and measured 2026-12-09)"
     }
   ]
 }

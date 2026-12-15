@@ -1,0 +1,18 @@
+knowledge Geometry.Pipes.PipeSpec {
+  source "input meanings written by Claude with the class, 2026-12-14; not reviewed by a person";
+  input route "the route the pipe is laid on";
+  input lineClass "a ready class from the list; what is typed here wins over it";
+  input line "the line tag, for example 50-CW-001";
+  input size "the nominal size of the line";
+  input standard "the pipe standard; empty takes it from the class";
+  input wall "the pipe wall; 0 takes it from the standard and size";
+  input elbow "the kind of elbow, which sets the bend radius; empty takes it from the class";
+  input material "the pipe material; empty takes it from the class";
+  input flangeStandard "the flange standard and pressure class; empty takes it from the class";
+  input flangeType "weld neck or slip-on; empty takes it from the class";
+  input gasket "the gasket material; empty takes it from the class";
+  input longest "the longest piece of pipe you buy; 0 takes it from the class";
+  input join "how two lengths are joined: butt weld or coupling";
+  aliases { "line class"; "pipe class"; "piping specification"; "pipe spec"; }
+  works "the size, material, elbow and flange class of a whole pipe line, set on its route";
+}

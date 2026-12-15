@@ -1,0 +1,10 @@
+knowledge Geometry.Operations.DatumFeature {
+  input solid "the part";
+  input at "a click on the face";
+  input letter "the letter of the datum, not I, O or Q";
+  aliases { "datum"; "datum feature"; "datum symbol"; "reference face"; }
+  works "names a face of the part as a datum, for geometric tolerances to measure from";
+  returns "changed";
+  effects "volume same, bodies same";
+  shows { kind output; why "says what the face must be like: no change of shape"; }
+}

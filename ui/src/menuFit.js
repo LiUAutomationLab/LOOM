@@ -9,6 +9,13 @@ export function submenuFit(box, win, gap = 4) {
   return { dy: Math.max(0, dy), flip: box.right > win.w - gap, maxHeight: room };
 }
 
+// The same for a sub-menu of a menu that scrolls: its place on the window, beside `menu` at the height of its row.
+export function submenuOnWindow(box, row, menu, win, gap = 4) {
+  const width = box.right - box.left, height = Math.min(box.bottom - box.top, Math.max(60, win.h - 2 * gap));
+  const beside = menu.right + 2 + width > win.w - gap ? menu.left - 2 - width : menu.right + 2;
+  return { left: Math.max(gap, beside), top: Math.max(gap, Math.min(row.top - 4, win.h - gap - height)) };
+}
+
 // Where a right-click menu goes so that all of it is on the screen (Audit PF-018, 2026-12-08: the face menu ran off the top and bottom of the window).
 // `box` is the menu's rectangle as first drawn at the pointer, `win` the window's size. Returns the top and left to move it to (null: it stays) and,
 // for a menu taller than the window, the tallest it may be (it scrolls inside that; null: no cap).

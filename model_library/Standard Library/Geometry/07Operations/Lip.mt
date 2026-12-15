@@ -1,15 +1,14 @@
 MT Lip {
   descriptor { version "0.2"; usage Template; }
-  naturalLanguage { summary "A lip: a thin rectangular wall standing up (+Z) from a flat face around a rectangle, the tongue of a tongue-and-groove joint between a lid and a case, or a raised rim. x, y, z is the lower-left corner of the outer rectangle on the face; sizeX and sizeY are its outer size; wall is the wall thickness and height how far it stands. The wall starts 1% of its height inside the part so no coplanar faces remain. The mating part gets a Groove of the same rectangle, a little wider. side inside (the default) keeps the wall inside the rectangle; outside puts it outside, so the rectangle is the inside of the lip (the rim of a shelled case: the lip stands on the inner edge of the wall). at (a click on any face of the solid) stands the lip on that face instead, the click the middle of the rectangle, along the face's outward normal (spin turns the rectangle about the normal); x, y, z are then not used."; useWhen "Add a raised rectangular rim to a flat face to mate with a Groove on a lid or case."; }
-  methodSignature {
-    value Solid solid source configuration.solid;
-    value Length x source configuration.x;
-    value Length y source configuration.y;
-    value Length z source configuration.z;
-    values configuration;
-    output Solid solid source algorithm.placed.solid;
+  about { summary "A lip: a thin rectangular wall standing up (+Z) from a flat face around a rectangle, the tongue of a tongue-and-groove joint between a lid and a case, or a raised rim. x, y, z is the lower-left corner of the outer rectangle on the face; sizeX and sizeY are its outer size; wall is the wall thickness and height how far it stands. The wall starts 1% of its height inside the part so no coplanar faces remain. The mating part gets a Groove of the same rectangle, a little wider. side inside (the default) keeps the wall inside the rectangle; outside puts it outside, so the rectangle is the inside of the lip (the rim of a shelled case: the lip stands on the inner edge of the wall). at (a click on any face of the solid) stands the lip on that face instead, the click the middle of the rectangle, along the face's outward normal (spin turns the rectangle about the normal); x, y, z are then not used."; useWhen "Add a raised rectangular rim to a flat face to mate with a Groove on a lid or case."; }
+  outputs {
+    value Solid solid source parameters.solid;
+    value Length x source parameters.x;
+    value Length y source parameters.y;
+    value Length z source parameters.z;
+    output Solid solid source steps.placed.solid;
   }
-  configuration {
+  parameters {
     parameter Solid solid required;
     parameter Length x default 0 m; parameter Length y default 0 m; parameter Length z default 0 m;
     parameter Length sizeX domain [0.0001 m,100 m] default 30 mm;
@@ -20,7 +19,7 @@ MT Lip {
     parameter List<Point> at default [];
     parameter Angle spin domain [-360 deg,360 deg] default 0 deg;
   }
-  algorithm {
+  steps {
     // Tool guide TG-151/152 (2026-12-09): a click on a face places it there, as Boss and Snap hook do: the part is brought into a frame where the
     // face is +Z with the rectangle's middle at the click, the ring is made as on a +Z face, and the result is carried back. No click: unchanged.
     module Geometry.Operations.FaceFrame local;

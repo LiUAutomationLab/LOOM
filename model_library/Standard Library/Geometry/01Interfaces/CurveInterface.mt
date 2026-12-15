@@ -1,6 +1,6 @@
 MT CurveInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries one line or curve as a geometric connection contract.";
     concepts {
       Interfaces.GeometryInterface;

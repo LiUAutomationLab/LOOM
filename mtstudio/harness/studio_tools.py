@@ -103,13 +103,127 @@ def _screenshot(context: ToolContext, source_path='', view='iso', width=800, hei
     return result(data, [source('model', path)])
 
 
-def _submit(context: ToolContext, task, summary):
-    run = outside_agent.submit(context, task, summary, context.state.get('client_name', ''))
-    failed = [row for row in run.get('guards', []) if row['level'] == 'fail']
-    return result({'run': run['id'], 'project': run['project'], 'status': run['status'], 'message': run.get('message', ''),
+def agent_guards(context: ToolContext, run: dict) -> list[dict]:
+    """The hand-in's guards as the agent may see them: none that names a hidden requirement (a practice volume) or reports what newly passes."""
+    try:
+        hidden = briefs_module().hidden_ids(briefs_module().read(context.root, run['project'])['brief'])
+    except (ValueError, KeyError, OSError):
+        hidden = set()
+    if not hidden:
+        return run.get('guards', [])
+    return [row for row in run.get('guards', []) if row.get('requirement') not in hidden and row.get('code') not in ('improved', 'not-met')]
+
+
+def briefs_module():
+    from mtstudio.harness import brief
+    return brief
+
+
+def _submit(context: ToolContext, task, summary, model=''):
+    """Hand in the open draft, or every open file with changes (file tools: a new assembly and its parts), one proposal each."""
+    from mtstudio.harness import file_tools
+    held = file_tools.drafts(context)
+    current = context.state.get('draft')
+    pending = [draft for path, draft in sorted(held.items()) if draft.script and draft is not current] + ([current] if current is not None else [])
+    if len(pending) <= 1:
+        return _submit_one(context, task, summary, model)
+    said = []
+    for draft in pending:      # every file is looked at before any is handed in: a notice about the second left the first one in, unsaid
+        context.state['draft'] = draft
+        try:
+            if draft.script:
+                _look_at_build(context)
+        except ToolError as error:
+            said.append((str(error), error.hint))
+    if said:
+        raise ToolError('\n\n'.join(text for text, _ in said), hint=said[0][1])
+    handed = []
+    for draft in pending:
+        context.state['draft'] = draft
+        if not draft.script:
+            continue
+        one = _submit_one(context, task, summary, model)
+        handed.append(one['data'])
+        if one['data']['status'] == 'proposed':
+            held.pop(draft.source_path, None)
+    context.state['draft'] = None
+    last = handed[-1]
+    return result({**last, 'runs': handed, 'next': f'{len(handed)} proposals, one per file. A person reviews each in Studio: Orchestrate > Proposals.'},
+                  [source('model', row.get('source_path', '')) for row in handed if row.get('source_path')])
+
+
+def _look_at_build(context: ToolContext) -> None:
+    """The round Studio's own agents get (design_agent._quality_round), for an outside one: its first hand-in comes back once with what makes
+    the model hard to change. Handing in again goes through, mended or not."""
+    from mtstudio.harness import build_quality
+    draft = context.state.get('draft')
+    told = context.state.setdefault('quality_told', {})
+    if draft is None or draft.source_path in told:
+        return
+    card = build_quality.of_draft(draft, edits=len(draft.script), created=not draft.base.strip())
+    told[draft.source_path] = build_quality.new_faults(card)
+    text = build_quality.round_text(card, build_quality.HAND_IN_AGAIN) if card else ''
+    if text:
+        raise ToolError(text, hint='Mend with the draft tools, check with draft_measure model.quality, then studio_submit again.')
+
+
+def _submit_one(context: ToolContext, task, summary, model=''):
+    _look_at_build(context)
+    run = outside_agent.submit(context, task, summary, context.state.get('client_name', ''), model)
+    run = {**run, 'guards': agent_guards(context, run)}   # the verdicts of an answer key go to the person, not back to the agent
+    failed = [row for row in run['guards'] if row['level'] == 'fail'] or ([{}] if run.get('status') == 'failed' else [])
+    return result({'run': run['id'], 'project': run['project'], 'source_path': run['source_path'], 'status': run['status'], 'message': run.get('message', ''),
                    'guards': [{key: row[key] for key in ('level', 'code', 'message')} for row in run.get('guards', [])],
-                   'next': 'A person reviews it in Studio: Agents > Proposals, then Apply or Reject.' if not failed else 'Not proposed. Fix what the failing guard says and hand in again (the draft is still open).'},
+                   'next': 'A person reviews it in Studio: Orchestrate > Proposals, then Apply, Reject or open it as a copy to compare.' if not failed else 'Not proposed. Fix what the failing guard says and hand in again (the draft is still open).'},
                   [source('model', run['source_path'])])
+
+
+IMAGE_SUFFIXES = ('.png', '.jpg', '.jpeg')
+MAX_DRAWING_BYTES = 6_000_000
+
+
+def _task(context: ToolContext, source_path='', task=''):
+    """What Studio's own agent is handed at the start of a run, for an outside agent (2026-12-10: an outside agent over MCP had the same tools
+    and skills but was told of neither, and worked cold): the brief, the skill that fits the task with its worked example, the way to build,
+    the part spec if there is one, and the project's drawing as a picture."""
+    from mtstudio.harness import brief as briefs, design_agent, part_spec
+    if not source_path and context.state.get('draft') is None:
+        raise ToolError('Name the model (source_path), or open it with draft_open first.', hint='studio_projects lists the models of each project.')
+    path, draft = _target(context, source_path)
+    project = outside_agent.project_of(path)
+    if not project:
+        raise ToolError(f'{path} is not in a User Library project, so it has no brief.', hint='Open a model under User Library/<Project>/.')
+    root = Path(context.root)
+    brief = briefs.for_agent(briefs.read(root, project)['brief'])   # an answer key stays hidden
+    title = str(brief.get('title') or '')
+    wanted = str(task or '').strip() or title
+    folder = briefs.project_folder(root, project)
+    drawings = sorted(item.name for item in folder.iterdir() if item.is_file() and item.suffix.lower() in IMAGE_SUFFIXES) if folder.is_dir() else []
+    from mtstudio.harness.draft import Draft
+    model = draft if draft is not None else Draft(root, path)
+    modules = [row['name'] for row in getattr(model, 'modules', [])]
+    from mtstudio.harness import file_kind
+    kind = file_kind.kind_of(model)
+    empty = len(modules) <= 1    # only the origin: a part from nothing, built as the create runs build it
+    skill_text, led = design_agent.skills_for_task(root, project, ' '.join(part for part in (wanted, title) if part), create=empty, draft=model)
+    route = (design_agent.CREATE_SYSTEM + (design_agent.CREATE_SKILL_RULE if led else '')) if empty else design_agent.SYSTEM
+    if drawings:
+        context.state['drawing_task'] = True    # the hand-in then asks where the sizes came from (reference_tools.source_guards)
+        route += design_agent.SOURCES_RULE + ('\n\nThe drawing is the source of every size: read each one from it (an undimensioned size from what the views show, such as '
+                  'two edges that are tangent), never from the volume. The brief\'s volume only checks the finished part.' + design_agent.VALIDATE_RULE)
+    stored = part_spec.read(root, project)
+    spec = part_spec.as_text(stored, (stored.get('check') or {}).get('geometry')) if stored else ''
+    requirements = [{key: row.get(key) for key in ('id', 'title', 'priority', 'status', 'quantity', 'check')} for row in brief.get('requirements', [])]
+    data = {'project': project, 'source_path': path, 'task': wanted, 'empty_part': empty, 'modules': modules[:60], 'requirements': requirements,
+            'drawings': drawings, 'part_spec': spec, 'how_to_build': route, 'skills': skill_text.strip(), 'skill_led': led,
+            **({'file_kind': kind, 'skills_for_kind': file_kind.skills_of(root, project, kind)} if kind else {}),
+            'next': ('draft_open this model first, then ' if draft is None else '') + 'follow how_to_build and the skill; check with draft_verify'
+                    + (', draft_validate' if drawings else '') + ' and studio_screenshot; hand in with studio_submit.'}
+    picture = folder / drawings[0] if drawings else None
+    if picture is not None and picture.stat().st_size <= MAX_DRAWING_BYTES:
+        data['image'] = {'mime': 'image/jpeg' if picture.suffix.lower() in ('.jpg', '.jpeg') else 'image/png', 'base64': base64.b64encode(picture.read_bytes()).decode('ascii')}
+        data['image_is'] = drawings[0]
+    return result(data, [source('model', path)])
 
 
 def _feature_record(context: ToolContext, id):
@@ -135,10 +249,19 @@ def register_all() -> None:
                    Param('width', 'integer', 'Picture width in pixels (64 to 1600)', False, default=800), Param('height', 'integer', 'Picture height in pixels (64 to 1600)', False, default=600)),
                   _screenshot, returns='{image, view, size_m, bodies}'))
     register(Tool('studio.submit', 'Hand the draft in', 'Hand the changed draft in for a person to review: it is measured against the project brief and checked by the same guards as Studio\'s own agents, then shows in Studio under Agents > Proposals, where only a person can Apply or Reject it. Nothing is saved before that.',
-                  (Param('task', 'string', 'What the change is for, in a sentence (the person reads this first)'), Param('summary', 'string', 'What you changed and why, briefly. Numbers you quote must be ones the tools showed you.')),
+                  (Param('task', 'string', 'What the change is for, in a sentence (the person reads this first)'), Param('summary', 'string', 'What you changed and why, briefly. Numbers you quote must be ones the tools showed you.'),
+                   Param('model', 'string', 'The name of your model, such as "muse-ember-1.1": a person comparing proposals from several agents on one model tells them apart by it', False, default='')),
                   _submit, access='propose', returns='{run, status, guards, next}', example='studio_submit(task="Make the table 900 mm wide", summary="Set width to 900 mm; it builds and the legs still meet the top.")'))
+    register(Tool('studio.task', 'Start here: the task, its skill and its drawing', 'What Studio\'s own agents are handed before they start, for the model you will change: '
+                  'the project brief (the requirements the hand-in is measured against), the skill that fits your task with a worked example that builds, '
+                  'how to build (the tools in order), the part spec if there is one, and the project\'s drawing as a picture. Call it first, with your task in a sentence.',
+                  (Param('source_path', 'string', 'The model, relative to the library (optional when a draft is open)', False),
+                   Param('task', 'string', 'Your task in a sentence, such as "build the gear rack in the drawing" (picks the skill; default: the brief\'s title)', False)),
+                  _task, returns='{requirements, how_to_build, skills, drawings, part_spec, image, next}',
+                  example='studio_task(source_path="User Library/CloudTest/Part.mt", task="build the part in the drawing")'))
     register(Tool('app.feature_record', 'Read a feature record', 'The whole record of one feature from the feature registry (by the id app_feature returned): what it does, its inputs, where it is in the ribbon, examples.',
                   (Param('id', 'string', 'The record id, from app_feature'),), _feature_record, returns='{id, kind, name, where, ...}'))
 
 
 register_all()
+from mtstudio.harness import reference_tools  # noqa: E402,F401  (mt_reference, part_sources: offered over MCP with these)

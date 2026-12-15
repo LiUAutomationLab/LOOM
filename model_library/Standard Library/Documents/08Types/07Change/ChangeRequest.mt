@@ -1,6 +1,6 @@
 MT ChangeRequest extends Documents.Profiles.FormProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "form"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "A request to change a product or document, and why.";
     concepts {
       Documents.Type;

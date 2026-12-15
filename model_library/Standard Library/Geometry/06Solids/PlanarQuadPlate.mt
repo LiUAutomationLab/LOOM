@@ -1,27 +1,26 @@
 MT PlanarQuadPlate {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "Solid plate on four coplanar corner points A, B, C, D given in order. The plate normal follows the right-hand rule A to B to C (counter-clockwise seen from the normal side) and the plate is extruded one thickness along it. The normal is the cross product of the diagonals AC and BD; a check refuses corners that lie further than tolerance from one plane."; useWhen "Use it to create a solid plate from four specific coplanar corner points and a thickness."; }
-  methodSignature {
-    value Length ax source configuration.ax;
-    value Length ay source configuration.ay;
-    value Length az source configuration.az;
-    value Length bx source configuration.bx;
-    value Length by source configuration.by;
-    value Length bz source configuration.bz;
-    value Length cx source configuration.cx;
-    value Length cy source configuration.cy;
-    value Length cz source configuration.cz;
-    value Length dx source configuration.dx;
-    value Length dy source configuration.dy;
-    value Length dz source configuration.dz;
-    values configuration;
-    output Solid solid source algorithm.plate.solid;
-    output List<Point> corners source algorithm.corners;
-    output Real nx source algorithm.nx;
-    output Real ny source algorithm.ny;
-    output Real nz source algorithm.nz;
+  about { summary "Solid plate on four coplanar corner points A, B, C, D given in order. The plate normal follows the right-hand rule A to B to C (counter-clockwise seen from the normal side) and the plate is extruded one thickness along it. The normal is the cross product of the diagonals AC and BD; a check refuses corners that lie further than tolerance from one plane."; useWhen "Use it to create a solid plate from four specific coplanar corner points and a thickness."; }
+  outputs {
+    value Length ax source parameters.ax;
+    value Length ay source parameters.ay;
+    value Length az source parameters.az;
+    value Length bx source parameters.bx;
+    value Length by source parameters.by;
+    value Length bz source parameters.bz;
+    value Length cx source parameters.cx;
+    value Length cy source parameters.cy;
+    value Length cz source parameters.cz;
+    value Length dx source parameters.dx;
+    value Length dy source parameters.dy;
+    value Length dz source parameters.dz;
+    output Solid solid source steps.plate.solid;
+    output List<Point> corners source steps.corners;
+    output Real nx source steps.nx;
+    output Real ny source steps.ny;
+    output Real nz source steps.nz;
   }
-  configuration {
+  parameters {
     parameter Length ax default 0 m; parameter Length ay default 0 m; parameter Length az default 0 m;
     parameter Length bx default 1 m; parameter Length by default 0 m; parameter Length bz default 0 m;
     parameter Length cx default 1 m; parameter Length cy default 1 m; parameter Length cz default 0 m;
@@ -29,7 +28,7 @@ MT PlanarQuadPlate {
     parameter Length thickness domain [0.0001 m,10 m] default 0.02 m;
     parameter Length tolerance domain [0.000001 m,1 m] default 0.0001 m;
   }
-  algorithm {
+  steps {
     // Diagonals AC and BD, as plain numbers in metres.
     let Real px = (inputs.cx - inputs.ax) / 1 m;
     let Real py = (inputs.cy - inputs.ay) / 1 m;

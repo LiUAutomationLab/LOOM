@@ -1,6 +1,6 @@
 MT TestReport extends Documents.Profiles.NarrativeProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "narr"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "What a test found, against what it should have found.";
     concepts {
       Documents.Type;

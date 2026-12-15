@@ -1,6 +1,6 @@
 MT Observation {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L2"; }
-  naturalLanguage {
+  about {
     summary "What was measured or seen, with how and when.";
     concepts {
       Documents.Statement;

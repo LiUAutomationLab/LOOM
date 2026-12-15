@@ -4,7 +4,8 @@ An outside agent gets the same deal as Studio's own design agents (design_agent.
 
 * **A person sets the access**, in `output/mcp/settings.json` beside the library (or the Studio's `--mcp` flag): `off` (the default: the
   Studio answers no outside agent), `read` (look only: find classes, read MT, build, take pictures) or `propose` (also change a draft and
-  hand it in). `act` and `reach` tools are never offered: signing, writing packs, fetching from the web are a person's decisions.
+  hand it in). `act` and `reach` tools are never offered: signing, writing packs, fetching from the web
+  (`web.search`, `web.open`: an outside agent has a browser of its own) are a person's decisions.
   There is no "everything" level on purpose: nothing an outside agent does reaches a file until a person presses Apply.
 * **A person may pin one project** (`project` in the settings). Then the agent can open, read and build only that project's models
   (and the shared Standard Library classes); otherwise any User Library project.
@@ -132,8 +133,9 @@ def note_call(context: tools.ToolContext, envelope: dict) -> None:
             pass
 
 
-def submit(context: tools.ToolContext, task: str, summary: str, client: str = '') -> dict:
-    """File the open draft as an agent run for a person to review. Returns the run (status proposed, or failed with the guard that stopped it)."""
+def submit(context: tools.ToolContext, task: str, summary: str, client: str = '', model: str = '', *, label: str = '', parent: str = '') -> dict:
+    """File the open draft as an agent run for a person to review. Returns the run (status proposed, or failed with the guard that stopped it).
+    With `parent` (a Studio agent run that also changed this file, file tools), the run is that run's sibling: labelled as it is, via 'studio'."""
     from mtstudio.harness import runs, verification
     from mtstudio.harness.design_agent import DesignAgent, _table
     from mtstudio.harness.draft import Draft, fingerprint
@@ -146,23 +148,38 @@ def submit(context: tools.ToolContext, task: str, summary: str, client: str = ''
     if not project:
         raise tools.ToolError('Only a model in a User Library project can be proposed.', hint='Open a model under User Library/<Project>/.')
     name = ''.join(ch for ch in str(client or 'outside agent') if ch.isprintable())[:60] or 'outside agent'
+    model = ''.join(ch for ch in str(model or '') if ch.isprintable()).strip()[:60]
+    if model and model.lower() != name.lower():   # one client (OpenCode) runs many models: the proposals must tell them apart (2026-12-10)
+        name = f'{name} · {model}'
     try:
-        run = runs.create(context.root, project, source_path=draft.source_path, task=task, model=f'outside: {name}', budget={'steps': 60, 'seconds': 3600})
+        run = runs.create(context.root, project, source_path=draft.source_path, task=task, model=label or f'outside: {name}', budget={'steps': 0, 'seconds': 0})   # an outside agent's own loop sets its length
     except ValueError as error:
         raise tools.ToolError(str(error), hint='Say in task what the change is for, in a sentence.') from error
-    run['via'] = 'mcp'
-    agent = DesignAgent(context, None, steps=60, seconds=3600)
+    run['via'] = 'studio' if parent else 'mcp'
+    if parent:
+        run['parent'] = parent
+    agent = DesignAgent(context, None)
     agent.trace, agent.seen = list(context.state.get('trace', [])), list(context.state.get('seen', []))
     save = lambda message, progress: (run.update(message=message, progress=progress), runs.save(context.root, run))
     runs.move(run, 'start')
     base = Draft(context.root, draft.source_path, draft.base) if getattr(draft, 'kind', 'model') == 'model' else None
+    agent.quality_told = (context.state.get('quality_told') or {}).pop(draft.source_path, None)      # what studio_submit sent back once
     agent.brief = briefs.read(context.root, project)['brief']
+    from mtstudio.harness import file_tools
+    if parent or draft.source_path in file_tools.created(context):   # the brief is about the project's model: a new part or a file beside the run's own is not measured against it
+        agent.brief = {**agent.brief, 'requirements': []}
+        run['brief_measured'] = False
     agent.before = verification.verify_brief(agent.brief, base.context()) if agent.brief['requirements'] and base is not None else None
     run['base_revision'], run['base_hash'] = fingerprint(draft.base), DesignAgent._hash(draft.base)
+    run['base_source'] = draft.base if len(draft.base) <= 400_000 else None   # what the steps were made on: a copy to compare is made from it even after another proposal is applied
     run['before'] = {'summary': agent.before['summary'], 'verdicts': _table(agent.before)} if agent.before else None
     run['evidence'] = {'before': DesignAgent._record(context.root, run, agent.before)}
     run['usage'].update(edit_steps=len(draft.script), tool_calls=len(agent.trace))
     agent.check_and_propose(context.root, run, draft, ' '.join(str(summary or '').split())[:4000], save)
+    from mtstudio.harness import file_tools
+    made = file_tools.made_by(context, draft)
+    if made:      # a rejection takes these back if they are still as made and nothing else uses them (runs.drop_created)
+        run['made_files'] = [{'path': path, 'text': text} for path, text in made.items()]
     run = runs.save(context.root, run)
     if run['status'] == 'proposed':
         context.state.pop('draft', None)     # handed in: the next change starts from the file as it is

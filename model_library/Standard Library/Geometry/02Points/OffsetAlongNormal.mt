@@ -1,17 +1,16 @@
 MT OffsetAlongNormal {
   descriptor { usage Template; }
-  naturalLanguage { summary "Move a point by a signed distance along an explicitly supplied unit direction."; useWhen "Use it to move a point by a signed distance along a specific unit direction you supply."; }
-  methodSignature {
-    values configuration;
-    output Point point source algorithm.moved.point;
+  about { summary "Move a point by a signed distance along an explicitly supplied unit direction."; useWhen "Use it to move a point by a signed distance along a specific unit direction you supply."; }
+  outputs {
+    output Point point source steps.moved.point;
   }
-  configuration {
+  parameters {
     parameter Point point required;
     parameter List<Real> normal required;
     parameter Length distance default 0 m;
   }
 
-  algorithm {
+  steps {
     module Geometry.Points.PointOffset moved;
 
     check count(inputs.normal) == 3;

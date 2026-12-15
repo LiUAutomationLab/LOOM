@@ -1,13 +1,13 @@
 MT Station {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "A place in a line where steps are done, with its resources.";
     concepts {
       Production.Station;
     }
   }
 
-  configuration {
+  parameters {
     parameter Integer operators domain [0, 100] default 1;
   }
 

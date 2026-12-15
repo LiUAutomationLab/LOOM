@@ -16,17 +16,17 @@
 <li id="params"><div>
   <h3><span class="tag build">Build</span>Six parameters</h3>
   <p><button type="button" data-act="open" data-path="User Library/FuselageTutorial/MyFuselage.mt" data-view="split">Open MyFuselage in Split</button></p>
-  <p>A fuselage is described by six numbers: its length, the cabin radius, how long the nose and tail tapers are, the tail's radius and how high the tail sits. Replace <code>methodSignature</code> and <code>configuration</code> with:</p>
-<pre><code>  methodSignature {
-    value Length length source configuration.length;
-    value Length radius source configuration.radius;
-    value Length noseLength source configuration.noseLength;
-    value Length tailLength source configuration.tailLength;
-    value Length tailRadius source configuration.tailRadius;
-    value Length tailUpsweep source configuration.tailUpsweep;
-    output List&lt;Profile&gt; sections source algorithm.sections;
+  <p>A fuselage is described by six numbers: its length, the cabin radius, how long the nose and tail tapers are, the tail's radius and how high the tail sits. Replace <code>outputs</code> and <code>parameters</code> with:</p>
+<pre><code>  outputs {
+    value Length length source parameters.length;
+    value Length radius source parameters.radius;
+    value Length noseLength source parameters.noseLength;
+    value Length tailLength source parameters.tailLength;
+    value Length tailRadius source parameters.tailRadius;
+    value Length tailUpsweep source parameters.tailUpsweep;
+    output List&lt;Profile&gt; sections source steps.sections;
   }
-  configuration {
+  parameters {
     parameter Length length domain [1 m, 100 m] default 12 m;
     parameter Length radius domain [0.1 m, 10 m] default 1 m;
     parameter Length noseLength domain [0.1 m, 50 m] default 2.5 m;
@@ -40,7 +40,7 @@
 
 <li id="lists"><div>
   <h3><span class="tag build">Build</span>Three lists</h3>
-  <p>Start the <code>algorithm</code> with one check and three lists: click at the end of the line <code>algorithm {</code> and paste. Each list has one entry per section, nose first: where it is along X, its radius, and the height of its centre.</p>
+  <p>Start the <code>steps</code> with one check and three lists: click at the end of the line <code>steps {</code> and paste. Each list has one entry per section, nose first: where it is along X, its radius, and the height of its centre.</p>
 <pre><code>
     // The cabin needs some length left between the nose and the tail.
     check inputs.noseLength + inputs.tailLength &lt; inputs.length;
@@ -101,8 +101,8 @@
     <thead><tr><th>Mistake</th><th>Message</th><th>Kind</th></tr></thead>
     <tbody>
       <tr><td><code>positions = [0, inputs.noseLength, …]</code> (the first entry without <code>m</code>)</td><td><em>MyFuselage.mt:28: List elements require the same declared type</em></td><td>mixed types: a number among lengths</td></tr>
-      <tr><td>set <code>noseLength</code> to 9 in Inspect</td><td><em>MyFuselage.mt:23: MT compute check failed: condition</em></td><td>your own design rule: 9 + 4 is not less than 12</td></tr>
-      <tr><td><code>for each i in range(5)</code></td><td>a message ending in <em>MyFuselage.mt:35: MT compute index out of range</em></td><td>the fifth pass asks for <code>positions[4]</code>, which does not exist</td></tr>
+      <tr><td>set <code>noseLength</code> to 9 in Inspect</td><td><em>MyFuselage.mt:23: MT compute check failed: inputs.noseLength + inputs.tailLength &lt; inputs.length</em></td><td>your own design rule: 9 + 4 is not less than 12</td></tr>
+      <tr><td><code>for each i in range(5)</code></td><td>a message ending in <em>MyFuselage.mt:36: MT compute index out of range</em></td><td>the fifth pass asks for <code>positions[4]</code>, which does not exist</td></tr>
     </tbody>
   </table></div>
   <p>The second one matters most. Every value 9 is inside the domain of <code>noseLength</code> (0.1 … 50 m), so the field accepts it; it is the <em>combination</em> with the tail and the length that is impossible. A domain guards one parameter; a <code>check</code> guards a relation between several.</p>

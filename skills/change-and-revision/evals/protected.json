@@ -1,0 +1,8 @@
+{
+  "rules": [
+    {"pattern": "length", "reason": "the plate fills the frame opening"},
+    {"pattern": "width", "reason": "the plate fills the frame opening"},
+    {"pattern": "holeDiameter", "reason": "clearance for the M8 bolts"},
+    {"pattern": "holeSpacing", "reason": "the frame's bolt pattern"}
+  ]
+}

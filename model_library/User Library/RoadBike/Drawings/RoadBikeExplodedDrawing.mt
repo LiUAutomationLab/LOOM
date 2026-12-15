@@ -4,8 +4,7 @@ MT RoadBikeExplodedDrawing {
     id "ROADBIKE-EXP"; title "RoadBike - exploded view and assembly sequence"; revision A; status draft; date "2026-11-27";
     drawnBy ""; approvedBy ""; documentType "Assembly drawing";
   }
-  about { object RoadBike.RoadBike; level type; }
-  naturalLanguage { summary "Exploded view of the bike with a balloon for every component and bought item, the component bill of materials and the assembly sequence: each component in the order the assembly places it, the joint that places it and the screws that hold it."; }
+  about { summary "Exploded view of the bike with a balloon for every component and bought item, the component bill of materials and the assembly sequence: each component in the order the assembly places it, the joint that places it and the screws that hold it."; object RoadBike.RoadBike; level type; }
   sheet { size A1; standard ISO; projection first; scale 1:20; template TitleBlock.ISO7200; units mm; generalTolerance "ISO 2768-m"; hidden off; }
   part { material from subject; mass from subject; }
   views { view V1 front; view V5 exploded; sections none; details none; }

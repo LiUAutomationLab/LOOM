@@ -1,81 +1,141 @@
 <h1 align="center">LOOM</h1>
-<p align="center"><b>Parametric CAD written as text.</b><br>
-Edit the MT source, the node graph or the 3D model: every view writes back to the same <code>.mt</code> file.</p>
+<p align="center"><b>Parametric CAD where the model is a text file.</b><br>
+Change the code, the node graph or the 3D view: all of them edit the same <code>.mt</code> file.</p>
 
-<p align="center"><img src="docs/images/toolbox-3d.png" alt="LOOM in dark mode showing the parametric ToolBox: browser tree, 3D model and parameter inspector" width="100%"></p>
+<p align="center"><img src="docs/images/toolbox-film.gif" alt="A number changes in the code of a LOOM model and the 3D model beside it follows" width="100%"></p>
 
-## Overview
+<p align="center">
+<a href="#try-it">Try it</a> ·
+<a href="#models-to-open">Models to open</a> ·
+<a href="docs/USER_GUIDE.md">User guide</a> ·
+<a href="docs/architecture/ARCHITECTURE_AND_MT_GUIDE.md">The MT language</a> ·
+<a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
-LOOM is a local modelling application with an MT source editor, node modeller, interactive 3D preview and
-knowledge-graph viewer. **The `.mt` files are the durable model**; geometry and SQLite indexes are derived data.
+LOOM (Lab for Object-Oriented Modeling) runs on your own computer, in your browser. You do not need CAD experience, an account,
+an API key or an AI subscription.
 
-- **One model, many views.** The text, the node graph, the 3D view and the knowledge graph read and edit the same source.
-- **Real solids.** An Open CASCADE kernel builds booleans, fillets, sweeps, lofts, sheet metal, welds and assemblies, and exports STEP, STL, BOM, DXF and drawings.
-- **Parametric by construction.** A parameter is a line in the file with a domain and a unit; change it and the model rebuilds.
-- **Set up your way.** Preferences (the gear at the top right, or Ctrl+,) holds the look, layout, graphics, lighting, navigation, shortcuts, the assistant, plugins and outside agents. Save a setup as a profile and take it to another computer ([Preferences in the user guide](docs/USER_GUIDE.md#preferences)).
-- **Teaches itself.** A Learn panel (the graduation-cap button) with guided tutorials, each with a checkpoint file you can load.
-- **A Chat beside the model.** Ask about the open model, change it, or attach a drawing (PDF or picture) and say "build this". Every change comes back as a checked, measured proposal you apply or not. It runs on a local Ollama model (switch it from the model chip under the message box) or Claude, once you pick one in Preferences → Assistant.
-- **Agents with a leash.** An optional helper and [design harness](docs/harness/README.md): an agent proposes, a tool verifies, a person decides.
+- **The text is the model.** A parameter is one line with a unit and a range. Diff it, review it, keep it in Git.
+- **It works both ways.** Drag, sketch or pick a face in 3D, and LOOM writes the lines for you.
+- **Real solids.** Open CASCADE does the geometry: booleans, fillets, sweeps, lofts, sheet metal, welds, assemblies and drawings.
+  Export STEP, STL, DXF and a parts list.
+- **It can simulate.** Motion, flight, statics and sheet forming, and optimisation over any parameter.
+- **It teaches itself.** Tutorials inside the app, each with a file you can load if you get stuck.
+- **Agents can use it, if you want.** The Chat, or your own Claude Code or OpenCode over MCP, can build and change models. Every step is
+  rebuilt and measured, and nothing is saved until you save. It also runs with local models through Ollama.
 
-You do not need CAD experience, an AI subscription or an API key to use the modelling application.
+## Try it
 
-<table>
-<tr>
-<td width="50%"><img src="docs/images/truss-split.png" alt="Code and 3D side by side: B2SimpleTruss"><br><sub><b>The text is the model.</b> Select a line and the 3D object follows, and back.</sub></td>
-<td width="50%"><img src="docs/images/truss-nodes.png" alt="Node modeller for B2SimpleTruss"><br><sub><b>The node canvas is a projection of the source</b>, not a second file.</sub></td>
-</tr>
-</table>
-
-## Get started
-
-You need **Git** (with access to this GitHub repository if it is private), **64-bit Python 3.12**, **Node.js 24** with `npm`
-(macOS: 22.12 or newer) and a browser with WebGL.
-
-**Windows**
+**Windows** needs Git. Setup finds Python 3.12 and Node.js, or installs them for your user only.
 
 ```powershell
-git clone --branch main https://github.com/LiUAutomationLab/LOOM.git
+git clone --depth 1 https://github.com/LiUAutomationLab/LOOM.git
 cd LOOM
 powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\studio.ps1 start
 ```
 
-**macOS / Linux**
+**macOS and Linux** need Git, Python 3.12 and Node.js 22.12 or newer. On a bare Ubuntu or Debian, also `sudo apt-get install libgl1 libegl1`.
 
 ```bash
+git clone --depth 1 https://github.com/LiUAutomationLab/LOOM.git
+cd LOOM
 ./setup-mac.sh
 ./studio.sh start
 ```
 
-Setup creates a project-local `.venv`, installs the Python and geometry dependencies and the optional app features (Motion,
-mesh tools, PDF drawings, Oscar's voice), and builds the interface. Add `-Extras` (macOS: `--extras`) for Claude as the chat
-model and pytest; `-SkipModels` (`--skip-models`) leaves the optional features out. Then open
-**http://127.0.0.1:3031/**. Keep the terminal open; **Ctrl+C** stops the Studio. Next time only the start command is needed.
+Then open **http://127.0.0.1:3031/**. Setup downloads the geometry kernel and the other packages: it took under 4 minutes here with some packages already downloaded, so allow longer the first time, and about 2 GB of disk.
+Add `-SkipModels` (`--skip-models`) for a smaller install without motion simulation, PDF drawings and the helper's voice. Next time only the last line is needed. **Ctrl+C** stops it.
 
-To get the latest version: `studio.ps1 update` (macOS: `./studio.sh update`) pulls, rebuilds and restarts, then reload
-the page with Ctrl+F5. The restarted Studio runs without a window; `studio.ps1 stop` stops it. More options, updating by hand and troubleshooting are in the [user guide](docs/USER_GUIDE.md).
+**A web page instead.** `cd ui`, `npm ci` and `npm run build:page` make a page (`ui/dist-page`) with five models to turn, a slider and the text it
+changes. It is plain files for any web host. **One zip for Windows**, for people without Python or Node.js: `tools/build_windows_download.py`.
 
-## Your first modelling exercise
+Development happens on Windows. macOS is used less, and Linux is new here: please [tell us](https://github.com/LiUAutomationLab/LOOM/issues) what breaks.
 
-1. Open **User Library → B2SimpleTruss → B2SimpleTruss.mt** and look at the MT source, Node modeller and 3D result.
-2. The side panel opens on the Chat; click the **Inspect** tab beside it, change a parameter such as height or run count,
-   and watch the source and geometry update. (Or ask the Chat: "make the truss 0.5 m taller".)
-3. Save to keep the change.
-4. For coursework, use **New project** with a unique name such as `Student_Alex`, then **New MT file** in that project.
-   Keep your own work there so updates to the supplied examples never overwrite it, and back it up before updating.
+## Your first five minutes
 
-Other models to open: [Bicycle](<model_library/User Library/Bicycle/Bicycle.mt>),
-[KernelShowcase](<model_library/User Library/KernelShowcase/KernelShowcase.mt>),
-[CokeBottle](<model_library/User Library/CokeBottle/CokeBottle.mt>) and more in the
-[user guide](docs/USER_GUIDE.md#examples-to-explore).
+1. Open **User Library → Table → SimpleTable**. Choose **Split** at the top to see the code beside the model.
+2. Change a number in the code, or in the **Inspect** tab. The model follows.
+3. Press **Ctrl+K** and type what you want to do.
+4. Open the **Learn** panel (the graduation cap) for the guided tutorials.
+5. Make your own with **New project**. Keep your work there, so an update never touches it.
+
+## What a model looks like
+
+```text
+// the middle of FirstPlate.mt: a plate with a row of holes
+  parameters {
+    parameter Length width domain [40 mm, 400 mm] default 120 mm;
+    parameter Length bore domain [2 mm, 20 mm] default 10 mm;
+    parameter Integer count domain [1, 12] default 4;
+  }
+  steps {
+    module Geometry.Points.PointXYZ corner;
+    corner.x = 0 mm; corner.y = 0 mm; corner.z = 0 mm;
+
+    module Geometry.Solids.Box plate;
+    plate.corner = corner.point;
+    plate.sizeX = inputs.width; plate.sizeY = 40 mm; plate.sizeZ = 8 mm;
+
+    module Geometry.Operations.HoleSolid hole;
+    hole.solid = plate.solid;
+    hole.x = inputs.width / inputs.count / 2; hole.y = 20 mm; hole.z = 8 mm;
+    hole.diameter = inputs.bore; hole.depth = 10 mm;
+
+    module Geometry.Operations.LinearFeaturePattern holes;
+    holes.feature = hole.solid;
+    holes.count = inputs.count;
+    holes.spacing = inputs.width / inputs.count;
+  }
+```
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/loom-split.png" alt="The code of a model beside its 3D view"><br><sub><b>Code and 3D side by side.</b> Select a line and the 3D object lights up, and back.</sub></td>
+<td width="50%"><img src="docs/images/loom-nodes.png" alt="The same model as a node graph"><br><sub><b>The same file as a node graph.</b> It is drawn from the text, not a second file.</sub></td>
+</tr>
+</table>
+
+Open it yourself: **User Library → FirstPlate**. Change `count` from 4 to 6, and the holes space themselves.
+
+**Change one number.** `foldAngle` goes from 0 to 45 to 80 degrees, and the scooter folds:
+
+<p align="center"><img src="docs/images/scooter-film.gif" alt="The fold angle is typed in the code of the FoldingScooter and its column folds down to the rear wheel" width="100%"></p>
+
+## Models to open
+
+| Model | What it is |
+|---|---|
+| [Bicycle](<model_library/User Library/Bicycle/Bicycle.mt>) | A road bike with hollow tubes, cassette, chain, wheels and cables. Change the wheelbase and it all follows. |
+| [ToolBox](<model_library/User Library/ToolBox/ToolBox.mt>) | A cantilever tool box with its tools. The trays open on a linkage. |
+| [FoldingScooter](<model_library/User Library/FoldingScooter/FoldingScooter.mt>) | An e-scooter that folds. Drop it or sweep its joints in Simulation → Motion. |
+| [ChessSet](<model_library/User Library/ChessSet/ChessSet.mt>) | A Staunton set with turned and sculpted pieces. |
+| [PaperPlane](<model_library/User Library/PaperPlane/PaperPlane.mt>) | A paper dart folded from one A4 sheet, for Simulation → Flight. |
+| [KernelShowcase](<model_library/User Library/KernelShowcase/KernelShowcase.mt>) | One example of every solid operation. |
+
+More are in the [user guide](docs/USER_GUIDE.md#examples-to-explore).
+
+## How it compares
+
+- **OpenSCAD** also keeps the model as text. LOOM makes exact solids, and the 3D view writes back to the text.
+- **CadQuery and build123d** are Python libraries on the same geometry kernel. LOOM has a language of its own and a full interface around it.
+- **FreeCAD** is far more complete and mature. LOOM is the one to try if you want the model itself to be readable text.
+
+## Where it stands
+
+This is a development release from a research group. The MT language may still change between versions, and large models can be slow to
+build the first time. The [current scope](docs/USER_GUIDE.md#current-scope) says what is not done or not verified. Do not use it alone to check anything that
+must be safe.
 
 ## Documentation
 
-- [User guide](docs/USER_GUIDE.md): running and updating, examples, the interface, AI chat, troubleshooting
-- [Documentation index](docs/README.md): architecture, kernel, benchmarks, harness, history
-- [Architecture and MT guide](docs/architecture/ARCHITECTURE_AND_MT_GUIDE.md): the MT language
-- [CONTRIBUTING](CONTRIBUTING.md): work on a branch, keep the MT files as the source of truth, run the tests
+[User guide](docs/USER_GUIDE.md) · [The MT language](docs/architecture/ARCHITECTURE_AND_MT_GUIDE.md) · [Design harness for agents](docs/harness/README.md) ·
+[Agent skills](skills/README.md) · [All pages](docs/README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-LOOM comes out of research and teaching at Linköping University (Mehdi Tarkian, Oscar Ikechukwu, Aref Aghaee
-Hakkak and Hamideh Pourrasoul Ouzi). This is a development release; see the
-[current scope](docs/USER_GUIDE.md#current-scope) for what is not yet verified.
+## People and licence
+
+LOOM comes out of research and teaching at Linköping University, Sweden: Mehdi Tarkian, Oscar Ikechukwu, Aref Aghaee Hakkak and Hamideh
+Pourrasoul Ouzi. To cite it, use **Cite this repository** on the GitHub page.
+
+[Apache License 2.0](LICENSE). Packages that LOOM installs keep their own licences; **File → About → Licence** lists them. Two optional ones are copyleft:
+PyMuPDF (AGPL-3.0, reads PDF drawings) and eSpeak NG (GPL-3.0, the helper's voice). `-SkipModels` leaves both out.

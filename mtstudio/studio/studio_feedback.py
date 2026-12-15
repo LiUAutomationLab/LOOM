@@ -25,7 +25,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-KINDS = {'bug': 'Bug', 'idea': 'Idea', 'gap': 'Unanswered question', 'question': 'Question'}
+KINDS = {'bug': 'Bug', 'idea': 'Idea', 'gap': 'Unanswered question', 'question': 'Question', 'tool': 'Missing tool'}
+# A missing tool (2026-12-13): something a design needed and no tool of the agents does. Agentic > Skills lists the open ones beside Describe a skill.
 STATUSES = {'open', 'resolved', 'wontfix'}
 MAX_TEXT, MAX_STEPS, MAX_TRAIL, MAX_SOURCE = 4000, 30, 60, 200_000
 MAX_SHOT = 450_000   # a small JPEG data URL (the 3D view as it looked when Report was clicked), well under the request body limit
@@ -77,15 +78,21 @@ def _markdown(report: dict) -> str:
              f"- **Id:** {report['id']}", f"- **When:** {report['created']}", f"- **Status:** {report['status']}",
              f"- **Where:** {report['context'].get('workspace') or '-'} / {report['context'].get('view') or '-'} / {report['context'].get('file') or 'no file'}",
              f"- **Version:** {report['context'].get('commit') or '-'}"]
+    if report['context'].get('picked'):
+        made = report['context'].get('made_by')
+        lines.append(f"- **Picked:** {report['context']['picked']}{f' (made by {made})' if made else ''}")
+    if report.get('same_as'):
+        lines.append(f"- **Same as:** {report['same_as']}")
     if report.get('reporter'):
         lines.append(f"- **Reporter:** {report['reporter']}")
     if report.get('screenshot'):
         lines += ['', f"![the 3D view when this was reported]({report['screenshot']})"]
-    for key, title in (('description', 'What happened'), ('expected', 'Expected'), ('actual', 'Actually')):
+    tool = report['kind'] == 'tool'
+    for key, title in (('description', 'What was needed' if tool else 'What happened'), ('expected', 'What the tool should give' if tool else 'Expected'), ('actual', 'Actually')):
         if report.get(key):
             lines += ['', f'## {title}', '', report[key]]
     if report.get('steps'):
-        lines += ['', '## Steps', ''] + [f'{index}. {step}' for index, step in enumerate(report['steps'], 1)]
+        lines += ['', '## Done without it' if tool else '## Steps', ''] + [f'{index}. {step}' for index, step in enumerate(report['steps'], 1)]
     if report.get('errors'):
         lines += ['', '## Errors', ''] + [f'- `{error}`' for error in report['errors']]
     if report.get('trail'):
@@ -129,11 +136,13 @@ def _report(payload: dict) -> dict:
         'errors': [_clip(error, 300) for error in _list(payload.get('errors'))[:12] if str(error).strip()],
         'trail': [{'t': _clip(row.get('t'), 30), 'kind': _clip(row.get('kind'), 30), 'what': _clip(row.get('what'), 160)}
                   for row in _list(payload.get('trail'))[-MAX_TRAIL:] if isinstance(row, dict)],
-        'context': {key: _clip(context.get(key), 200) for key in ('workspace', 'view', 'file', 'commit', 'browser', 'screen') if context.get(key)},
+        'context': {key: _clip(context.get(key), 500 if key == 'made_by' else 200) for key in ('workspace', 'view', 'file', 'picked', 'made_by', 'commit', 'browser', 'screen') if context.get(key)},
         'reporter': _clip(payload.get('reporter'), 80),
         'fingerprint': fingerprint((_list(payload.get('errors')) or [None])[0] or title),
         'shared': [], 'resolution': '',
     }
+    if isinstance(payload.get('same_as'), str) and ID.fullmatch(payload['same_as']):
+        report['same_as'] = payload['same_as']   # an earlier report about the same thing
     if payload.get('include_source') and isinstance(payload.get('source'), str):
         report['source'] = scrub(payload['source'][:MAX_SOURCE])
     screenshot = payload.get('screenshot')
@@ -147,7 +156,7 @@ def create(root: Path, payload: dict) -> dict:
     report = _report(payload)
     _write(root, report)
     settings = load_config(root)
-    if settings['auto_share'] and settings['destination']['kind'] != 'none':
+    if settings['auto_share'] and settings['destination']['kind'] != 'none' and payload.get('keep_here') is not True:   # a report drafted with an agent never leaves by itself
         try:
             share(root, [report['id']])
             report = read(root, report['id'])
@@ -318,7 +327,7 @@ def import_bundle(root: Path, package) -> dict:
     elif isinstance(package, dict) and package.get('format') == BUNDLE_FORMAT and 'id' in package:
         reports = [package]
     else:
-        raise ValueError('That is not an LOOM feedback file.')
+        raise ValueError('That is not a LOOM feedback file.')
     added = 0
     for report in reports[:5000]:
         if not isinstance(report, dict) or not ID.fullmatch(str(report.get('id', ''))) or report.get('kind') not in KINDS:
@@ -400,7 +409,7 @@ def digest(root: Path) -> dict:
     for group in ranked:
         group['score'] = len(group['reports']) * 5 + group['seen']
     lines = [f'# LOOM feedback digest', '', f'Written {_now()}. Ranked by reports (x5) plus times seen in the app.', '']
-    for title, rows in (('Problems', [g for g in ranked if g['kind'] not in {'gap', 'idea'}]), ('Unanswered help questions', [g for g in ranked if g['kind'] == 'gap']),
+    for title, rows in (('Problems', [g for g in ranked if g['kind'] not in {'gap', 'idea', 'tool'}]), ('Missing tools', [g for g in ranked if g['kind'] == 'tool']), ('Unanswered help questions', [g for g in ranked if g['kind'] == 'gap']),
                         ('Ideas', [g for g in ranked if g['kind'] == 'idea'])):
         lines += [f'## {title}', '']
         lines += [f"{index}. **{row['title']}**: {len(row['reports'])} report(s), seen {row['seen']} time(s), {row['open']} open; "

@@ -6,6 +6,8 @@ knowledge Geometry.Weldments.BentTube {
   input radius "bend radius at each interior point; at least the tube radius";
   input wall "tube wall thickness; 0 makes a solid rod";
   aliases { "bent tube"; "bent pipe"; "tube bender"; "handrail tube"; }
+  input path "the centre line drawn as a sketch, instead of points";
+  needs "always: points | path";
   works "sweeps a round tube along the polyline with one bend radius at every interior point";
   input colour "display colour of the part; empty uses the default";
 }

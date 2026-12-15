@@ -1,0 +1,19 @@
+{
+  "skill": "repair-a-model",
+  "tasks": [
+    {
+      "id": "broken-pawn",
+      "start": "evals/broken_pawn.mt",
+      "prompt": "Part.mt is a copy of the chess pawn from the library and it no longer builds. Repair it so it builds again as the pawn it was: one turned solid, 48 mm tall on a 29 mm base.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          11451.7,
+          0.5
+        ]
+      },
+      "why": "the library Pawn (User Library/ChessSet/library/Pawn.mt) builds to 11451.7 mm3; the copy lost its bottom line (open profile) and one fillet radius lost its unit (1 m)"
+    }
+  ]
+}

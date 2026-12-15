@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pickablesOf, portOnText, parsePortOn, portOnWords, portMarkers, portNamesOf, portClickValues, wantsPortMarkers, alongOf, alongValues, alongFieldFor,
+import { routeInTrace, pickablesOf, portOnText, parsePortOn, portOnWords, portMarkers, portNamesOf, portClickValues, wantsPortMarkers, alongOf, alongValues, alongFieldFor,
   listParts, nearestOnPolyline, harnessNodes, namesWith, withSegment, withoutSegment, segmentsOf, nodeMarkers, leadFor, bindingsAfterLead, moduleOfReference } from './src/routePicks.js';
 import { toolPromptFor } from './src/toolPrompts.js';
 
@@ -99,4 +99,11 @@ test('batch D: the 3D view draws the markers, and every routed row says to click
     ['PipeRun', 'route'], ['PipeFittings', 'route'], ['PipePiece', 'index'], ['PipeBranch', 'distance'], ['RouteStation', 'distance'], ['RouteStations', 'start'], ['Harness', 'segments']])
     assert.match(toolPromptFor(`Geometry.X.${cls}`, row), /[Cc]lick/, `${cls}.${row}`);
   assert.match(toolPromptFor('Geometry.Pipes.PipeRoute', 'radius'), /Bend radius/, 'the rows not rewritten keep their hint');
+});
+
+test('a route that a pipe runs on is read from the trace, so it can still be clicked along', () => {
+  const trace = [{ instance_path: 'make_output.cls', outputs: { route: { points: [{ coordinates: [0, 0, 0] }, { coordinates: [2, 0, 0] }] }, length: 2 } }, { instance_path: 'make_output.sub.way', outputs: { curve: { points: [[0, 0, 0], [1, 0, 0]] } } }];
+  assert.deepEqual(routeInTrace(trace, 'cls.route'), [[0, 0, 0], [2, 0, 0]]);
+  for (const none of ['cls.length', 'way.curve', 'cls', '', null]) assert.equal(routeInTrace(trace, none), null);
+  assert.equal(routeInTrace(null, 'cls.route'), null);
 });

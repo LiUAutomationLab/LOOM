@@ -5,15 +5,17 @@ export const PLACES = [
   { id: 'local', label: 'This PC' },
   { id: 'remote', label: 'Another computer' },
   { id: 'claude', label: 'Claude' },
+  { id: 'server', label: 'Other server' },
   { id: 'off', label: 'Off' },
 ];
 
 const isLocalHost = endpoint => { try { return ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(new URL(endpoint).hostname); } catch { return false; } };
 
-/** Which of the three places the assistant's current setting means. */
+/** Which of the places the assistant's current setting means. */
 export function placeOf(status) {
   if (!status?.provider) return 'off';
   if (status.provider === 'anthropic') return 'claude';
+  if (status.provider === 'compatible') return 'server';
   return !status.endpoint || isLocalHost(status.endpoint) ? 'local' : 'remote';
 }
 
@@ -33,10 +35,27 @@ export const ORIGIN_NOTE = {
 };
 
 /** What the "Now:" line says about where the model runs. */
-export const placeText = status => status.provider === 'anthropic' ? 'Anthropic (Claude)' : placeOf(status) === 'local' ? 'this PC' : status.endpoint;
+export const placeText = status => status.provider === 'anthropic' ? 'Anthropic (Claude)' : status.provider === 'compatible' && status.outside ? `${status.outside}, outside your network` : placeOf(status) === 'local' ? 'this PC' : status.endpoint;
 
 export function addressFor(place, remoteAddress) {
   return place === 'local' ? LOCAL_URL : place === 'remote' ? remoteAddress.trim() : '';
+}
+
+/** The host of a typed server address when it may be outside the network, else ''. The Studio looks the name up and has the last word. */
+export function outsideHost(text) {
+  let host;
+  try { host = new URL(/:\/\//.test(text.trim()) ? text.trim() : `http://${text.trim()}`).hostname; } catch { return ''; }
+  const bare = host.replace(/^\[|\]$/g, '');
+  if (!bare || bare === 'localhost' || /\.(local|localhost|lan|internal)$/.test(bare) || !/[.:]/.test(bare)) return '';
+  if (/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[\d.]+$/.test(bare) || /^(::1$|f[cd])/.test(bare)) return '';
+  return bare;
+}
+
+/** The reason the other server cannot be checked or saved yet, or ''. */
+export function serverBlocker({ address, model, outside, agreed }, listing = false) {
+  if (!address.trim()) return 'Enter the address of the server.';
+  if (outside && !agreed) return `${outside} is outside your network: tick the line above first.`;
+  return listing || model.trim() ? '' : 'Write or choose a model.';
 }
 
 /** The reason Save is not possible yet, or '' when it is. */
@@ -73,5 +92,12 @@ export function menuChoices(status, listing, settings) {
     body: { provider: 'anthropic', model: item.name, include_source: includeSource },
     current: status?.provider === 'anthropic' && status.model === item.name,
   })) : [];
-  return { ollama, claude, fixed: status?.origin === 'environment' };
+  const kept = settings?.saved || {};   // the other server set up in Preferences (chat/compatible.py): one row, confirmed when it was saved
+  const server = kept.compatible_url ? [{
+    key: 'server', label: kept.compatible_model, detail: [kept.compatible_outside || kept.compatible_url.replace(/^https?:\/\//, '').replace(/\/v1$/, ''), kept.compatible_vision ? 'sees pictures' : ''].filter(Boolean).join(' · '),
+    body: { provider: 'compatible', model: kept.compatible_model, base_url: kept.compatible_url, include_source: includeSource },
+    current: status?.provider === 'compatible',
+  }] : [];
+  const isCloud = row => /[:-]cloud$/.test(row.label);   // an Ollama cloud model runs on ollama.com through this PC's signed-in Ollama
+  return { ollama: ollama.filter(row => !isCloud(row)), cloud: ollama.filter(isCloud), claude, server, fixed: status?.origin === 'environment' };
 }

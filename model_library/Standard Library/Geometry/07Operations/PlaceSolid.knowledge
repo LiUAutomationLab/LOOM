@@ -15,4 +15,6 @@ knowledge Geometry.Operations.PlaceSolid {
   returns "new";
   input space "world moves along the world axes, local along the part own axes";
   input moveGrounded "false leaves a grounded part where it is";
+  input onSketch "a sketch that holds copies of a block: the part goes on one of them and follows it";
+  input copy "name of the copy in onSketch, such as k1";
 }

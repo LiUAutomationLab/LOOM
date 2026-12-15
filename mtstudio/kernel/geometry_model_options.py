@@ -54,11 +54,11 @@ def _flag(value):
 
 
 def _pts(raw, key):
-    from mtstudio.kernel.geometry_kernel import _point
+    from mtstudio.kernel.geometry_kernel import picked_point
     values = raw.get(key) or []
     if isinstance(values, dict):
         values = [values]
-    return [list(_point(point, key)) for point in values]
+    return [picked_point(point, key) for point in values]      # each keeps the way its face or edge pointed
 
 
 def _first(values):

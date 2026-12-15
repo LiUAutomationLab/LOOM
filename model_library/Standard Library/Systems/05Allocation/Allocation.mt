@@ -1,13 +1,13 @@
 MT Allocation {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Assigns a function to the system element that does it.";
     concepts {
       Systems.Allocation;
     }
   }
 
-  configuration {
+  parameters {
     parameter String function default "";
     parameter String element default "";
   }

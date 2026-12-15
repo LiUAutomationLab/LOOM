@@ -46,7 +46,7 @@ export function watchFreshness(onReply, { fetcher = defaultFetcher, env = global
   const check = async () => {
     lastAsked = now();
     try {
-      const response = await fetcher('/api/freshness', { cache: 'no-store' });
+      const response = await fetcher('/api/freshness?page=1', { cache: 'no-store' });   // page=1: a Studio page is open here (the launcher opens no second tab)
       if (!response.ok || stopped) return;
       const reply = await response.json(), text = JSON.stringify(reply);
       if (!stopped && text !== last) { last = text; onReply(reply); }
@@ -75,16 +75,19 @@ async function updateLog(fetcher) {
   try { const reply = await fetcher('/api/studio/update-log', { cache: 'no-store' }); return reply.ok ? (await reply.json()).log || '' : ''; } catch { return ''; }
 }
 
-export async function runUpdate({ fetcher = defaultFetcher, sleep = ms => new Promise(done => setTimeout(done, ms)), now = () => Date.now(), pollMs = 2000, noRestartMs = 60_000, giveUpMs = 300_000 } = {}) {
+export async function runUpdate({ force = false, fetcher = defaultFetcher, sleep = ms => new Promise(done => setTimeout(done, ms)), now = () => Date.now(), pollMs = 2000, noRestartMs = 60_000, giveUpMs = 300_000 } = {}) {
   let response;
   try {
-    response = await fetcher('/api/studio/update', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MT-Transport': 'shared-workspace-v1' }, body: '{}' });
+    response = await fetcher('/api/studio/update', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MT-Transport': 'shared-workspace-v1' }, body: JSON.stringify(force ? { force: true } : {}) });
   } catch { return { status: 'refused', message: 'The Studio did not answer.' }; }
   if (!response.ok) {
     let message = 'The Studio refused to update.';
     try { message = (await response.json()).error || message; } catch { /* keep the default */ }
     return { status: 'refused', message };
   }
+  let reply = null;
+  try { reply = await response.json(); } catch { /* an older server: it started */ }
+  if (reply?.started === false) return { status: 'working', message: reply.working || 'An agent is working in this Studio.' };   // it would be stopped with the Studio
   const began = now();
   let down = false;
   for (;;) {

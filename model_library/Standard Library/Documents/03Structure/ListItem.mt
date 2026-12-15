@@ -1,6 +1,6 @@
 MT ListItem {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; keyword "item"; }
-  naturalLanguage {
+  about {
     summary "One item of a list in a document, with its text and its place in the list.";
     concepts {
       Documents.Structure;

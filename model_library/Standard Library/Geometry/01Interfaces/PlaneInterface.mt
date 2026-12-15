@@ -1,6 +1,6 @@
 MT PlaneInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries one reference plane as a geometric connection contract.";
     concepts {
       Interfaces.GeometryInterface;

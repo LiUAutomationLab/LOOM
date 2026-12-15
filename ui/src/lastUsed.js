@@ -10,7 +10,7 @@ const MAX_CLASSES = 200;   // the record stays small: the classes used longest a
 const PLAIN = /^(-?\d+(\.\d+)?([eE][-+]?\d+)?(\s*[A-Za-z°%]+(\^?\d)?)?|true|false|"[^"\\]*")$/;
 const VALUE_TYPES = new Set(['Length', 'Angle', 'Integer', 'Real', 'Number', 'Boolean', 'String']);
 // the edge selector's words, and the way round a feature goes from the face or edge it was put on: both belong to that model's picks
-const SIDE_OF_PICK = new Set(['selector', 'reverse', 'flip', 'axisEnds']);
+const SIDE_OF_PICK = new Set(['selector', 'flip', 'axisEnds']);
 
 // The rows whose value can be remembered: a typed value, not a pick (`isPick(name)`, from moduleCommands.pickOnlyFor) and not the word list of an
 // edge selector. A String only when it is a choice from a list (operation "cut", corner "miter"): free text (a file path, sketch text) belongs to its model.

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Bookmark, Check, ChevronDown, ChevronRight, Pencil, Plus, X } from 'lucide-react';
 import { api } from './model.js';
+import { solidNameOf } from './solidName.js';
 import { targetsOf } from './knowledgeMarks.js';
 export { knowledgeMarks } from './knowledgeMarks.js';
 
@@ -75,7 +76,7 @@ function AddForm({ data, path, source, selection, run, onDone, object = null, fa
       if (!owner) { setPickNote('That body is not tied to a feature of this model. Click the feature in the tree instead.'); return; }
       // the catalog lists the outputs of library classes, not always those of a project's own parts (a part of an assembly): then the server is asked
       // about `part.solid`, the usual name, and if it cannot name a face of that the feature itself is the target
-      const known = facePick.solidOf(owner), solid = known || `${owner}.solid`;
+      const known = facePick.solidOf(owner), solid = known || solidNameOf(source, owner);
       let found = null;
       try { found = mode === 'edge' ? await facePick.edgeWords(solid, [{ point }]) : mode === 'corner' ? await facePick.cornerWords(solid, [{ point }]) : await facePick.words(solid, [{ point, direction }]); } catch { /* the fallback below says so */ }
       if (!known && !found?.words?.length) {

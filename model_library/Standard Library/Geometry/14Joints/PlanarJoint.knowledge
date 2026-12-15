@@ -14,7 +14,7 @@ knowledge Geometry.Joints.PlanarJoint {
   input fromEntity "what fromPoint was picked on: point, face or edge, which snaps the part frame onto it";
   input toEntity "what toPoint was picked on: point, face or edge, which snaps the parent frame onto it";
   input relation "coincident puts origin on origin; others only turn or only place the part";
-  input flip "turns the parent axis round, for faces put against each other";
+  input flip "turns the part over, for faces put against each other";
   input axisEnds "picks that choose the way round when both picks are round, instead of flip";
   input angle "turn about the plane normal";
   input angleMin "lower stop of the angle; a value outside is an error";
@@ -25,6 +25,8 @@ knowledge Geometry.Joints.PlanarJoint {
   input offsetXMax "upper stop of offsetX";
   input offsetYMin "lower stop of offsetY";
   input offsetYMax "upper stop of offsetY";
+  input fromFrame "whether fromPoint is in the part's own coordinates ('part', as a click writes it) or where the part stands ('world')";
+  input toFrame "whether toPoint is in the parent's own coordinates ('parent', as a click writes it, so the mate goes with the parent) or where the parent stands ('world')";
   aliases { "planar joint"; "planar mate"; "slide on plane"; }
   works "lets the part slide in two directions over a parent plane and turn about its normal";
   returns "new";

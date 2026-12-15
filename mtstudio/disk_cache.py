@@ -33,6 +33,28 @@ def enabled() -> bool:
     return os.environ.get('MT_WORKSPACE_CACHE', '1') != '0' and os.environ.get('MT_DISK_CACHE', '1') != '0'
 
 
+JUST_SAVED = 100_000_000      # nanoseconds
+
+
+def just_saved(rows) -> dict:
+    """{path: a fingerprint of its text} for the files of `rows` ((path, st_mtime_ns, ...)) saved so recently that a second save could carry the same time: the
+    clock behind it moves in steps of up to 16 ms. A cache that goes by time and size keeps this beside its result and asks `unchanged` before using it,
+    or an edit of the same length would never be noticed."""
+    now = time.time_ns()
+    return {row[0]: _fingerprint(row[0]) for row in rows if abs(now - row[1]) < JUST_SAVED}
+
+
+def unchanged(held: dict) -> bool:
+    return all(_fingerprint(path) == found for path, found in held.items())
+
+
+def _fingerprint(path) -> str:
+    try:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    except OSError:
+        return ''
+
+
 def code_version(*packages: str) -> str:
     """A fingerprint of the .py files under the named packages of mtstudio (name, size, modified time), the Python and Open CASCADE
     versions. Computed once per process: a code change needs a restart anyway."""

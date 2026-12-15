@@ -1,0 +1,20 @@
+{
+  "skill": "report-a-bug",
+  "pick": [
+    "I want to report a bug in the fillet tool.",
+    "Is this a bug? The preview shows the hole on the other side.",
+    "Report this: the sketch closes by itself when I press Enter.",
+    "I found a bug, the ribbon disappears when I open a drawing.",
+    "Write a bug report about the slow start.",
+    "There is no tool for measuring wall thickness, note it.",
+    "Note the missing tool so we can make a skill for it later."
+  ],
+  "skip": [
+    "The model does not build, can you fix it?",
+    "Make a report of the masses of all parts.",
+    "Write a report about the bracket for the customer.",
+    "There is a problem with the wall thickness, make it 3 mm.",
+    "Round the edges of the bug-shaped handle.",
+    "Which tool do I use for a chamfer?"
+  ]
+}

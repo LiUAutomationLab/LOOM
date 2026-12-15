@@ -3,19 +3,18 @@
 // expected box: -200 -125 -300 200 125 18 mm
 MT Shelf {
   descriptor { role Assembly; usage Template; }
-  naturalLanguage { summary "Skill example (assembly-structure): a shelf as an assembly. Each part is drawn at its own origin and named as a component (Top, Leg); the top is the grounded base and gives one frame per leg; one leg is drawn once and mated onto each frame in a loop, so the parts list says Leg x4 and the legs follow the top."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> top source algorithm.top.parts;
-    output List<Solid> legs source algorithm.legs;
+  about { summary "Skill example (assembly-structure): a shelf as an assembly. Each part is drawn at its own origin and named as a component (Top, Leg); the top is the grounded base and gives one frame per leg; one leg is drawn once and mated onto each frame in a loop, so the parts list says Leg x4 and the legs follow the top."; }
+  outputs {
+    output List<Solid> top source steps.top.parts;
+    output List<Solid> legs source steps.legs;
   }
-  configuration {
+  parameters {
     parameter Length length domain [200 mm,1200 mm] default 400 mm;
     parameter Length depth domain [150 mm,600 mm] default 250 mm;
     parameter Length height domain [100 mm,900 mm] default 300 mm;
     parameter Length legInset domain [10 mm,100 mm] default 30 mm;
   }
-  algorithm {
+  steps {
     // the base part: the top, drawn with its underside at the origin, grounded
     module Geometry.Planes.StandardPlane ground;
     ground.orientation = "XY";
@@ -25,8 +24,10 @@ MT Shelf {
     topOutline.dimensions = [inputs.length, inputs.depth];
     module Geometry.Solids.ExtrudeClosedProfile topBody;
     topBody.profile = topOutline.profile; topBody.plane = topOutline.plane; topBody.distance = 18 mm;
+    module Geometry.Operations.AssignMaterial topWood;
+    topWood.solid = topBody.solid; topWood.material = "Oak";
     module Geometry.Assembly.Component top;
-    top.solids = [topBody.solid]; top.name = "Top"; top.grounded = true;
+    top.solids = [topWood.solid]; top.name = "Top"; top.grounded = true;
 
     // the leg, drawn once at its own origin: its foot at 0, its top (the face that meets the top) at the height, framed there
     module Geometry.Sketches.Sketch legOutline;
@@ -34,10 +35,14 @@ MT Shelf {
     legOutline.entities = ["rectangle edge centre O 30mm 30mm"];
     module Geometry.Solids.ExtrudeClosedProfile legBody;
     legBody.profile = legOutline.profile; legBody.plane = legOutline.plane; legBody.distance = inputs.height;
+    module Geometry.Operations.AssignMaterial legSteel;
+    legSteel.solid = legBody.solid; legSteel.material = "Steel";
+    module Geometry.Operations.BodyAppearance legPaint;   // painted: a colour over the material, once, so all four legs have it
+    legPaint.solid = legSteel.solid; legPaint.colour = "#2b2f33"; legPaint.finish = "satin";
     module Geometry.Points.PointXYZ legTopCentre;
     legTopCentre.x = 0 mm; legTopCentre.y = 0 mm; legTopCentre.z = inputs.height;
     module Geometry.Joints.JointOrigin legShape;
-    legShape.solid = legBody.solid; legShape.at = legTopCentre.point; legShape.name = "top"; legShape.nz = -1;
+    legShape.solid = legPaint.solid; legShape.at = legTopCentre.point; legShape.name = "top"; legShape.nz = -1;
 
     // four legs: the top gives a frame at each corner (inset from its edges), and a leg is mated under each
     let List<Solid> legs = [];

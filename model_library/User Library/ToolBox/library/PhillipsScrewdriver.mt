@@ -1,16 +1,15 @@
 MT PhillipsScrewdriver {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A cross-head (Phillips) screwdriver lying along +X on the plane z = 0. The fluted handle is the one of Screwdriver, in another colour; the shaft is a round rod that ends in a cone, with four flutes ground into the cone to leave the cross (four angled drill cuts). Two bodies: handle and shaft."; }
-  methodSignature {
-    values configuration;
-    output Solid handle source algorithm.driver.handle;
-    output Solid shaft source algorithm.shaftTagged.solid;
+  about { summary "A cross-head (Phillips) screwdriver lying along +X on the plane z = 0. The fluted handle is the one of Screwdriver, in another colour; the shaft is a round rod that ends in a cone, with four flutes ground into the cone to leave the cross (four angled drill cuts). Two bodies: handle and shaft."; }
+  outputs {
+    output Solid handle source steps.driver.handle;
+    output Solid shaft source steps.shaftTagged.solid;
   }
-  configuration {
+  parameters {
     parameter Length shaftLength domain [60 mm,300 mm] default 100 mm;
     parameter String handleMaterial default "Cellulose Acetate #c5271f";
   }
-  algorithm {
+  steps {
     // the handle, bored 6.5 mm from x = 70 mm; its axis is the line y = 0, z = 16.5 mm
     module ToolBox.library.Screwdriver driver;
     driver.shaftLength = inputs.shaftLength;
