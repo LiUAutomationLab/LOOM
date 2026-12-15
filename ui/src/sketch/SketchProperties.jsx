@@ -1,21 +1,27 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import { renameSize, sizeBody, sizeName, sizeRows } from './sketchSizes.js';
+import { keepSizeName } from './sizeName.js';
+import { polygonOf, setSides, sidesOf } from './sketchShapeEdit.js';
+import { wordsValue } from './sketchWords.js';
 import { X } from 'lucide-react';
 import { RelationIcon } from './RelationIcon.jsx';
 import { DIM_WORDS } from './sketchDimBox.js';      // one glossary for the measures (audit SK-054)
+import { withPrefix } from '../expressionHints.js';
 import { angleNumber, displayUnit, lengthNumber, parseLength } from '../format.js';
-import { ORIGIN, curveFixed, heldByCurve, setCurveFixed, addRule, angleOf, dimensionText, evalAngle, dimsOf, edgesOf, equalAll, evalDimension, measure, mergePoints, movePoint, moveTyped, pairDimension, pointAt, pointsOf, readDegrees, removeRule, ruleEach, rulesOf, setAngle, setDimension, setFixed, setSize, isConstruction, setConstruction, setEllipse, profileEdges } from './sketchModel.js';
+import { ORIGIN, curveFixed, heldByCurve, setCurveFixed, addRule, angleOf, dimensionText, evalAngle, evalCount, dimsOf, edgesOf, equalAll, evalDimension, measure, mergePoints, movePoint, moveTyped, pairDimension, pointAt, pointsOf, readDegrees, removeRule, ruleEach, rulesOf, setAngle, setDimension, setFixed, setSize, isConstruction, setConstruction, setEllipse, profileEdges } from './sketchModel.js';
 
 // What is selected in the sketch and its numbers, to read and to type into. Every change goes back through `onChange` as a new sketch
 // model, the same path the drawing tools use, so the solver, undo and the MT statements stay the one mechanism.
 // Audit SK-051 (2026-12-08): every length label carries the document's unit (displayUnit, Document Settings), angles are in degrees (°), and the
 // buttons that add a relation are named as the relation is everywhere else (Horizontal, Vertical; they were Level and Upright for two points).
+const angleOrCount = (list, text) => (list === 'angles' && /^\s*-?[\d.]+\s*$/.test(text) ? `${text.trim()} deg` : text.trim());
 const half = degrees => ((degrees % 180) + 180) % 180;     // a line has no direction, so an angle reads 0 up to 180
 // Sizes in the document's units and decimals (audit SK-007, X-002: format.js); a bare number typed is in that unit too.
 
 // A value box. A new value from outside (another point selected, a solve that moved it) replaces the text only while the box is not being
 // typed in, and before the paint, so it never lands between a Ctrl+A and the typing (hand build item 41: Ctrl+A then 32 gave 3032, the
 // selection lost to a late refresh); a box that had all its text selected keeps it selected. Focus selects the whole value.
-function Field({ label, value, onCommit, hint, readOnly }) {
+function Field({ label, value, onCommit, hint, readOnly, placeholder }) {
   const [text, setText] = useState(value), box = useRef(null), typed = useRef(false);
   useLayoutEffect(() => {
     const input = box.current;
@@ -27,7 +33,7 @@ function Field({ label, value, onCommit, hint, readOnly }) {
   if (readOnly) return <div className="sp-row"><span>{label}</span><output>{value}</output></div>;
   const commit = () => { const wasTyped = typed.current; typed.current = false; if (text !== value || wasTyped) onCommit(text); };      // typing a value that is already shown still commits it: that pins the measured value as a dimension
   return <label className="sp-row"><span>{label}</span>
-    <input ref={box} value={text} spellCheck={false} aria-label={label} title={hint} onChange={event => { typed.current = true; setText(event.target.value); }} onBlur={commit}
+    <input ref={box} value={text} spellCheck={false} aria-label={label} title={hint} placeholder={placeholder} onChange={event => { typed.current = true; setText(event.target.value); }} onBlur={commit}
       onFocus={event => { const input = event.target; typed.current = false; input.select(); requestAnimationFrame(() => { if (document.activeElement === input && !typed.current) input.select(); }); }}
       onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); commit(); event.target.blur(); } if (event.key === 'Escape') { event.stopPropagation(); typed.current = false; setText(value); event.target.blur(); } }} /></label>;
 }
@@ -60,7 +66,7 @@ function PointFields({ name, point, readOnly, onApply, display }) {
 }
 
 function sized2(model, points, kind, text, onChange, onProblem, parameters, unit) {
-  const value = dimensionText(text, unit);
+  const value = dimensionText(withPrefix(text, parameters), unit);
   if (!Number.isFinite(evalDimension(value, parameters))) { onProblem('Use a value like 45 mm, inputs.height, or height = 120 mm.'); return; }
   onProblem(''); onChange(pairDimension(model, points[0], points[1], kind, value));
 }
@@ -77,19 +83,37 @@ export default function SketchProperties({ model, selection, solved, parameters,
   const keys = [...selection];
   const one = keys.length === 1 ? keys[0] : null;
   const sized = (edge, text) => {
-    const value = dimensionText(text, unit);
+    const value = dimensionText(withPrefix(text, parameters), unit);
     if (!Number.isFinite(evalDimension(value, parameters))) { onProblem('Use a value like 45 mm, inputs.height, or height = 120 mm.'); return; }
     onProblem(''); onChange(setSize(model, edge, value));
   };
-  const turned = (edge, from, text) => {
+  const turned = (edge, from, typedAngle) => {
+    const text = withPrefix(typedAngle, parameters);
     if (!Number.isFinite(readDegrees(text)) && !Number.isFinite(evalAngle(text, parameters))) { onProblem('An angle is like 30, -45 deg, 0.5 rad, tilt = 30 deg (makes a parameter) or inputs.tilt.'); return; }
     onProblem(''); onChange(setAngle(model, edge, from, text));
   };
   const changed = (index, text) => {
-    const value = dimensionText(text, unit);
+    const value = dimensionText(withPrefix(text, parameters), unit);
     if (!Number.isFinite(evalDimension(value, parameters))) { onProblem('Use a value like 45 mm, inputs.height, or height = 120 mm.'); return; }
     onProblem(''); onChange(setDimension(model, index, value));
   };
+  const resize = ({ list, index, value, name }, text) => {
+    if (text.trim() === value) return;
+    if (list === 'words') {      // words a text shows
+      const next = withPrefix(text, parameters);
+      if (wordsValue(next, parameters) === null) { onProblem('Use words in quotes, or a parameter that holds words.'); return; }
+      onProblem(''); onChange({ ...model, words: model.words.map((row, at) => (at === index ? keepSizeName(row, next) : row)) }); return;
+    }
+    const read = { dims: evalDimension, angles: evalAngle, counts: evalCount }[list], next = list === 'dims' ? dimensionText(withPrefix(text, parameters), unit) : angleOrCount(list, withPrefix(text, parameters));
+    if (!Number.isFinite(read(next, parameters))) { onProblem({ dims: 'Use a value like 45 mm, width / 2 or inputs.height.', angles: 'Use an angle like 30 deg or inputs.tilt.', counts: 'Use a whole number like 4.' }[list]); return; }
+    onProblem(''); onChange({ ...model, [list]: model[list].map((row, at) => (at === index ? keepSizeName(row, next) : row)) });
+  };
+  const rename = (list, index, name) => {
+    const done = renameSize(model, list, index, name);
+    onProblem(done.problem || '');
+    if (done.model && done.model !== model) onChange(done.model);
+  };
+  const sizeNameField = (list, index) => <Field label="Name" value={sizeName(model[list]?.[index])} onCommit={text => { if (text.trim() || sizeName(model[list]?.[index])) rename(list, index, text); }} hint="One word, such as width: the sketch and its other sizes read it" />;
   const ellipseSize = (edge, key, text) => {
     const value = parseLength(text, display);
     if (!(value > 0)) { onProblem(`A half-axis is a length (a bare number is in ${unit}), more than zero.`); return; }
@@ -120,6 +144,7 @@ export default function SketchProperties({ model, selection, solved, parameters,
       {size.length !== undefined && <><Field label={`Length (${unit})`} value={mm(size.length)} onCommit={text => sized(edge, text)} hint="45 mm, inputs.height, or height = 120 mm" />
         <Field label="Angle (°)" value={deg(half(angleOf(model, edge)))} onCommit={text => turned(edge, null, text)} hint="degrees counter-clockwise from the horizontal, like 30 or -45" /></>}
       {size.radius !== undefined && <Field label={`Radius (${unit})`} value={mm(size.radius)} onCommit={text => sized(edge, text)} hint="45 mm, inputs.height, or height = 120 mm" />}
+      {polygonOf(model, edge.name) && <Field label="Sides" value={sidesOf(model, polygonOf(model, edge.name))} onCommit={text => { const made = setSides(model, edge.name, text, parameters); onProblem(made.error || ''); if (made.model) onChange(made.model); }} hint="3 to 64, or a parameter that holds a whole number" />}
       {edge.t === 'spline' && <div className="sp-row"><span>Points</span><output>{edge.points.length}</output></div>}
       {edge.t === 'ellipse' && <>
         <Field label={`Half-axis (${unit})`} value={mm(edge.rx)} onCommit={text => ellipseSize(edge, 'rx', text)} hint="half the length along the ellipse's turn" />
@@ -134,7 +159,9 @@ export default function SketchProperties({ model, selection, solved, parameters,
     const rawWord = item?.t === 'raw' ? String(item.text || '').trim().split(/\s+/)[0] : '';      // a line the editor keeps as written (offset, include, intersect...): named by its own first word
     title = item?.t === 'dim' ? 'Dimension' : item?.t === 'fillet' ? `Fillet ${item.name}` : rawWord ? rawWord[0].toUpperCase() + rawWord.slice(1) : 'Relation';
     body = (item?.t === 'dim' || item?.t === 'fillet') && String(item.value).startsWith('#')
-      ? <Field label="Value" value={model.dims[Number(item.value.slice(1))]} onCommit={text => changed(Number(item.value.slice(1)), text)} hint="45 mm, inputs.height, or height = 120 mm" />
+      ? <>{sizeNameField('dims', Number(item.value.slice(1)))}
+        <Field label="Value" value={sizeBody(model.dims[Number(item.value.slice(1))])} onCommit={text => changed(Number(item.value.slice(1)), text)} hint="45 mm, inputs.height, or height = 120 mm" /></>
+      : item?.t === 'dim' && String(item.value).startsWith('@') ? sizeNameField('angles', Number(item.value.slice(1)))
       : <p className="sp-none">{item ? (item.t === 'raw' ? item.text : item.t) : ''}</p>;
   } else if (keys.length > 1) {
     const points = keys.filter(key => key.startsWith('p:')).map(key => key.slice(2));
@@ -165,21 +192,23 @@ export default function SketchProperties({ model, selection, solved, parameters,
           ...(edges.length === 2 && !lines && edges.every(edge => ['line', 'axis', 'arc', 'circle'].includes(edge.t)) ? [['Tangent', () => act(addRule(model, 'tangent', names)), 'Make the two touch without crossing, on the side they are drawn']] : []),
           ...(lines && edges.length === 2 ? [['Parallel', () => act(addRule(model, 'parallel', names)), 'Make the two lines run the same way'], ['Perpendicular', () => act(addRule(model, 'perpendicular', names)), 'Make the two lines meet at a right angle']] : []),
           ['Equal', () => act(equalAll(model, names)), lines ? 'Give every line the length of the first' : 'Give every circle or arc the radius of the first'],
-        ]) : <p className="sp-none">Lines and circles cannot be made equal to each other.</p>}
-        <p className="sp-none">Mirror and Pattern copy the selected shapes.</p></>;
-    } else body = <p className="sp-none">Select shapes of one kind, two or more points or two or more lines, to see what can be done to them together.</p>;
+        ]) : <p className="sp-none">Lines and circles cannot be made equal to each other.</p>}</>;
+    } else body = <p className="sp-none">Select shapes of one kind.</p>;
   } else {
     const rules = model.items.filter(item => !['point', 'line', 'axis', 'arc', 'circle', 'spline', 'dim'].includes(item.t)).length;
     body = <>
       <div className="sp-row"><span>Points</span><output>{pointsOf(model).length}</output></div>
       <div className="sp-row"><span>Shapes</span><output>{edgesOf(model).length}</output></div>
       <div className="sp-row"><span>Relations</span><output>{rules}</output></div>
-      <div className="sp-row"><span>Dimensions</span><output>{dimsOf(model).length}</output></div>
+      <div className="sp-row"><span>Dimensions</span><output>{dimsOf(model).filter(item => !item.linkedStatement).length}</output></div>
       <div className="sp-row"><span>Free</span><output>{solved ? (solved.solved ? `${solved.dof} degree${solved.dof === 1 ? '' : 's'}` : 'no solution') : 'solving'}</output></div>
+      {sizeRows(model).length > 0 && <><h4>Sizes</h4>{sizeRows(model).map(row => <div className="sp-size" key={`${row.list}${row.index}`}>
+        <Field label={`Name of ${row.name || row.value}`} placeholder="name" value={row.name} onCommit={text => { if (text.trim() || row.name) rename(row.list, row.index, text); }} hint="Its name in this sketch" />
+        <Field label={`Value of ${row.name || row.value}`} value={row.value} onCommit={text => resize(row, text)} hint="45 mm, width / 2 or inputs.height" /></div>)}</>}
       {/* the rules that repeat others get a line of their own across the panel: in the 84 px value column they made a tall narrow stack */}
       {solved?.solved && solved.redundant?.length > 0 && <p className="sp-open sp-redundant">Over defined: {solved.redundant.join('; ')} {solved.redundant.length === 1 ? 'repeats' : 'repeat'} the others. Delete {solved.redundant.length === 1 ? 'it' : 'one of them'} or make a dimension a reference.</p>}
       {solved && !solved.closed && profileEdges(model).length > 0 && solved.profile_message && <p className="sp-open">{solved.profile_message}</p>}
-      <p className="sp-none">Click a shape or a point to see its numbers and relations.</p></>;
+      <p className="sp-none">Click a shape or a point.</p></>;
   }
   return <aside className={`sk-props${docked ? ' docked' : ''}`} aria-label="Sketch properties" onPointerDown={event => event.stopPropagation()}>
     <h3>{title}</h3>{body}

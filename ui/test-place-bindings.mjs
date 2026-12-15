@@ -40,7 +40,7 @@ test('the code view warns about a place binding only where there is no solid to 
     ['Kitchen.Cup', { class: 'Kitchen.Cup', name: 'Cup', inputs: [{ name: 'height', type: 'Length' }], outputs: [{ name: 'solid', type: 'Solid' }] }],
     ['Geometry.Planes.StandardPlane', { class: 'Geometry.Planes.StandardPlane', name: 'StandardPlane', inputs: [{ name: 'orientation', type: 'String' }], outputs: [{ name: 'plane', type: 'Plane' }] }],
   ]);
-  const text = ['MT A {', '  algorithm {', '    module Kitchen.Cup cup;', '    cup.placeDx = 100 mm;', '    cup.placeAngle = 90 deg;',
+  const text = ['MT A {', '  steps {', '    module Kitchen.Cup cup;', '    cup.placeDx = 100 mm;', '    cup.placeAngle = 90 deg;',
     '    module Geometry.Planes.StandardPlane flat;', '    flat.orientation = "XY";', '    flat.placeDy = 5 mm;', '  }', '}'].join('\n');
   const messages = localDiagnostics(text, indexSource(text), classes).map(item => item.message);
   assert.ok(!messages.some(message => /cup|Cup/.test(message)), messages.join('; '));

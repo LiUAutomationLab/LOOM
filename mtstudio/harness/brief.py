@@ -171,6 +171,8 @@ def clean_requirement(row, *, identifier=None) -> dict:
                 raise ValueError(f'Requirement {rid}: the upper limit is below the lower limit.')
         if operator == '==':
             result['tolerance'] = abs(_number(row.get('tolerance', 0), f'Requirement {rid} tolerance'))
+    if row.get('hidden'):   # an answer key (a test's volume): measured at the hand-in and shown to the person, never shown to an agent (2026-12-10)
+        result['hidden'] = True
     if row.get('applies_when'):   # only when there is one, so a brief without conditions keeps its fingerprint
         result['applies_when'] = clean_conditions(row['applies_when'], rid)
     if result['status'] == 'waived':
@@ -178,6 +180,18 @@ def clean_requirement(row, *, identifier=None) -> dict:
         result['waiver'] = {'reason': _text(waiver.get('reason'), f'Requirement {rid} waiver reason', limit=500, required=True),
                             'by': _text(waiver.get('by'), f'Requirement {rid} waiver by', limit=80, required=True), 'date': waiver.get('date') or now()}
     return result
+
+
+def for_agent(brief: dict) -> dict:
+    """The brief as an agent may see it: without its hidden requirements (an answer key such as a practice problem's volume). The hand-in
+    still measures them; the person sees their verdicts."""
+    if not any(item.get('hidden') for item in brief.get('requirements', [])):
+        return brief
+    return {**brief, 'requirements': [item for item in brief['requirements'] if not item.get('hidden')]}
+
+
+def hidden_ids(brief: dict) -> set[str]:
+    return {item['id'] for item in brief.get('requirements', []) if item.get('hidden')}
 
 
 def _notes(rows, kind) -> list[dict]:

@@ -1,6 +1,7 @@
 """A small MCP client: use tools from Model Context Protocol servers through the same tool contract as everything else.
 
-An MCP server is a program that offers tools over JSON-RPC (here: on its standard input and output, one JSON message per line). The
+An MCP server is a program that offers tools over JSON-RPC: on its standard input and output, one JSON message per line (`command`), or
+over Streamable HTTP (`url`: each message POSTed, the answer as JSON or as a short event stream, the session kept in Mcp-Session-Id). The
 adapter starts it, asks what tools it has, and registers the ones a person allowed as `mcp.<server>.<tool>` tools of the `reach` access
 class, with parameters taken from each tool's own JSON schema. The model sees them like any other tool, and what they return goes
 through the same envelope, with the server named as the source.
@@ -9,16 +10,25 @@ Two rules keep that safe. **A server is arbitrary code**, so it only exists if a
 explicit allow-list of tool names); nothing an agent says can add one, and a tool that is not on the list is never registered even if the
 server offers it. And **what a server returns is untrusted data**: it is marked so, trimmed, and never treated as an instruction.
 
-Deliberately not here: HTTP transports, resources and prompts, sampling, OAuth. Add them when a server needs them.
+`harness/mcp.json` is {"servers": {id: {"command": [...] | "url": "http(s)://...", "allow": [tool names], "label": "...", "enabled": true}}}.
+Only a person's route changes it (add_server, remove_server, set_enabled; the Plugins/MCP page); a plugin may suggest servers, which are only
+shown until a person adds one.
+
+Deliberately not here: the old HTTP+SSE transport, server-initiated requests on a GET stream, resources and prompts, sampling, OAuth and
+header secrets. Add them when a server needs them.
 """
 from __future__ import annotations
 
 import json
 import os
 import queue
+import re
+import shutil
 import subprocess
 import threading
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 from mtstudio.harness import brief as briefs
@@ -51,8 +61,9 @@ class McpServer:
     def start(self) -> None:
         flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) if os.name == 'nt' else 0
         base = {key: value for key, value in os.environ.items() if key.upper() in SAFE_ENVIRONMENT}   # a server gets the basics, not every secret in this process's environment
+        command = resolve_program(self.command, {**base, **(self.env or {})}.get('PATH'))
         try:
-            self.process = subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding='utf-8', bufsize=1,
+            self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding='utf-8', bufsize=1,
                                             env={**base, **(self.env or {})}, cwd=self.cwd, creationflags=flags)
         except OSError as error:
             raise McpError(f'Could not start {self.command[0]}: {error}') from error
@@ -117,6 +128,10 @@ class McpServer:
     def call(self, name: str, arguments: dict) -> dict:
         return self.request('tools/call', {'name': name, 'arguments': arguments})
 
+    @property
+    def alive(self) -> bool:
+        return self.process is not None and self.process.poll() is None
+
     def close(self) -> None:
         process, self.process = self.process, None
         if process and process.poll() is None:
@@ -131,28 +146,193 @@ class McpServer:
                 process.kill()
 
 
-SERVERS: dict[str, McpServer] = {}
+def resolve_program(command: list[str], path: str | None = None) -> list[str]:
+    """The command with its program found the way a shell finds it. On Windows a process is started without a shell, so `npx` (really npx.cmd)
+    is not found by its bare name: look it up on PATH with PATHEXT first (audit AW-029). Windows starts a found .cmd or .bat through cmd itself."""
+    if not command or os.path.dirname(command[0]):
+        return list(command)
+    found = shutil.which(command[0], path=path)
+    return [found, *command[1:]] if found else list(command)
+
+
+class McpHttpServer:
+    """A server reached over Streamable HTTP: each JSON-RPC message is a POST to one URL; the reply is JSON or an event stream whose data
+    lines carry the answer. The session id the server gives on initialize goes with every later request."""
+
+    def __init__(self, url: str, *, timeout: float = TIMEOUT, opener=None):
+        if not isinstance(url, str) or not re.match(r'https?://[^\s/]+', url):
+            raise McpError('A server url starts with http:// or https://.')
+        self.url, self.timeout = url, timeout
+        self.session = ''
+        self.process = None   # the same shape as McpServer for code that looks
+        self.open = opener or urllib.request.urlopen
+        self._next = 0
+        self._lock = threading.Lock()
+        self.running = False
+
+    def start(self) -> None:
+        self.running = True
+        try:
+            reply = self.request('initialize', {'protocolVersion': PROTOCOL, 'capabilities': {}, 'clientInfo': {'name': 'mt-studio', 'version': '1'}})
+            self.info = reply.get('serverInfo', {})
+            self._post({'jsonrpc': '2.0', 'method': 'notifications/initialized'})
+        except BaseException:
+            self.close()
+            raise
+
+    def _post(self, message: dict, number=None) -> dict | None:
+        if not self.running:
+            raise McpError('The server is not connected.')
+        headers = {'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream'}
+        if self.session:
+            headers['Mcp-Session-Id'] = self.session
+        request = urllib.request.Request(self.url, data=json.dumps(message).encode('utf-8'), headers=headers, method='POST')
+        try:
+            with self.open(request, timeout=self.timeout) as response:
+                self.session = response.headers.get('Mcp-Session-Id') or self.session
+                kind = (response.headers.get('Content-Type') or '').lower()
+                body = response.read(2_000_000).decode('utf-8', 'replace')
+        except urllib.error.HTTPError as error:
+            raise McpError(f'The server answered HTTP {error.code}.') from None
+        except (urllib.error.URLError, OSError, ValueError) as error:
+            raise McpError(f'Could not reach {self.url}: {getattr(error, "reason", error)}') from None
+        if number is None or not body.strip():
+            return None
+        messages = []
+        if 'text/event-stream' in kind:
+            for block in body.replace('\r\n', '\n').split('\n\n'):
+                data = '\n'.join(line[5:].lstrip() for line in block.split('\n') if line.startswith('data:'))
+                if data:
+                    messages.append(data)
+        else:
+            messages.append(body)
+        for text in messages:
+            try:
+                found = json.loads(text)
+            except ValueError:
+                continue
+            for item in found if isinstance(found, list) else [found]:
+                if isinstance(item, dict) and item.get('id') == number:
+                    return item
+        raise McpError('The server sent no answer to the request.')
+
+    def request(self, method: str, params: dict | None = None) -> dict:
+        with self._lock:
+            self._next += 1
+            message = self._post({'jsonrpc': '2.0', 'id': self._next, 'method': method, 'params': params or {}}, self._next)
+            if 'error' in message:
+                problem = message['error']
+                raise McpError(str((problem.get('message') or problem) if isinstance(problem, dict) else problem)[:300])
+            return message.get('result') or {}
+
+    list_tools = McpServer.list_tools
+
+    @property
+    def alive(self) -> bool:
+        return self.running
+
+    def call(self, name: str, arguments: dict) -> dict:
+        return self.request('tools/call', {'name': name, 'arguments': arguments})
+
+    def close(self) -> None:
+        if self.running and self.session:   # end the session politely; a server that does not allow it answers 405, which is fine
+            try:
+                self.open(urllib.request.Request(self.url, headers={'Mcp-Session-Id': self.session}, method='DELETE'), timeout=3).close()
+            except (urllib.error.URLError, OSError, ValueError):
+                pass
+        self.running = False
+
+
+SERVERS: dict = {}   # started servers, by key(project, id): two projects with a server of the same id get a process each (audit AW-030)
+REPORTS: dict = {}   # what the last start of each server said, by key(project, id): shown on its card
+
+
+def key(project, identifier: str) -> str:
+    return f'{project}/{identifier}' if project else identifier
 
 
 def path_of(root, project) -> Path:
     return briefs.project_folder(Path(root), project).joinpath(*FILE)
 
 
+def clean_server(identifier, row) -> dict:
+    """One server entry, checked: {command | url, allow, label, enabled}. ValueError names what is wrong."""
+    if not isinstance(identifier, str) or not briefs.IDENTIFIER.fullmatch(identifier) or not isinstance(row, dict):
+        raise ValueError(f'The MCP server {identifier!r} is not valid: it needs an id of letters and digits and a command list or a url.')
+    command, url = row.get('command'), row.get('url')
+    if bool(command) == bool(url) or (command and (not isinstance(command, list) or not all(isinstance(part, str) and part for part in command))) \
+            or (url and (not isinstance(url, str) or not re.match(r'https?://[^\s/]+\S*$', url))):
+        raise ValueError(f'The MCP server {identifier!r} is not valid: it needs a command list (a program and its arguments) or an http(s) url, not both.')
+    allow = row.get('allow') or []
+    if not isinstance(allow, list) or not all(isinstance(item, str) for item in allow):
+        raise ValueError(f'The allow-list of {identifier} is a list of tool names.')
+    out = {'command': list(command)} if command else {'url': url}
+    return {**out, 'allow': allow[:50], 'label': str(row.get('label') or identifier)[:80], 'enabled': row.get('enabled', True) is not False}
+
+
 def read(root, project) -> dict:
-    """The servers a person configured: {id: {command, allow, label}}."""
+    """The servers a person configured: {id: {command | url, allow, label, enabled}}."""
     path = path_of(root, project)
     if not path.is_file():
         return {'servers': {}}
     data = json.loads(path.read_text(encoding='utf-8'))
-    servers = {}
-    for identifier, row in (data.get('servers') or {}).items():
-        if not briefs.IDENTIFIER.fullmatch(identifier) or not isinstance(row, dict) or not isinstance(row.get('command'), list):
-            raise ValueError(f'The MCP server {identifier!r} is not valid: it needs an id of letters and digits and a command list.')
-        allow = row.get('allow') or []
-        if not isinstance(allow, list) or not all(isinstance(item, str) for item in allow):
-            raise ValueError(f'The allow-list of {identifier} is a list of tool names.')
-        servers[identifier] = {'command': row['command'], 'allow': allow, 'label': str(row.get('label') or identifier)[:80]}
-    return {'servers': servers}
+    return {'servers': {identifier: clean_server(identifier, row) for identifier, row in (data.get('servers') or {}).items()}}
+
+
+def _write(root, project, servers: dict) -> dict:
+    path = path_of(root, project)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix('.tmp')
+    temporary.write_text(json.dumps({'servers': servers}, indent=2) + '\n', encoding='utf-8', newline='\n')
+    temporary.replace(path)
+    return read(root, project)
+
+
+# A person's changes (the Plugins/MCP page, a Studio-window-only route). Nothing an agent calls reaches these.
+def add_server(root, project, identifier: str, row: dict) -> dict:
+    servers = read(root, project)['servers']
+    if identifier in servers:
+        raise ValueError(f'There is already an MCP server {identifier} in this project.')
+    servers[identifier] = clean_server(identifier, row)
+    return _write(root, project, servers)
+
+
+def remove_server(root, project, identifier: str) -> dict:
+    servers = read(root, project)['servers']
+    if servers.pop(identifier, None) is None:
+        raise ValueError(f'There is no MCP server {identifier} in this project.')
+    stop(identifier, project)
+    REPORTS.pop(key(project, identifier), None)
+    return _write(root, project, servers)
+
+
+def edit_server(root, project, identifier: str, row: dict) -> dict:
+    """A person changes a server's program or url, label or allow-list (audit AW-031). A running one is stopped: it starts again as changed."""
+    servers = read(root, project)['servers']
+    if identifier not in servers:
+        raise ValueError(f'There is no MCP server {identifier} in this project.')
+    servers[identifier] = clean_server(identifier, {**row, 'enabled': servers[identifier]['enabled'] if 'enabled' not in (row or {}) else row['enabled']})
+    stop(identifier, project)
+    REPORTS.pop(key(project, identifier), None)
+    return _write(root, project, servers)
+
+
+def set_enabled(root, project, identifier: str, enabled: bool) -> dict:
+    servers = read(root, project)['servers']
+    if identifier not in servers:
+        raise ValueError(f'There is no MCP server {identifier} in this project.')
+    servers[identifier]['enabled'] = bool(enabled)
+    if not enabled:
+        stop(identifier, project)
+        REPORTS.pop(key(project, identifier), None)
+    return _write(root, project, servers)
+
+
+def connect(row: dict, root) -> object:
+    """The client for one entry: a process for a command, an HTTP session for a url (not started yet)."""
+    if row.get('url'):
+        return McpHttpServer(row['url'])
+    return McpServer(row['command'], cwd=str(Path(root).resolve().parent))
 
 
 def schema_params(schema: dict) -> tuple:
@@ -172,9 +352,9 @@ def _text(reply: dict) -> str:
     return '\n'.join(part for part in parts if part)
 
 
-def attach(server_id: str, server: McpServer, allow: list[str], label: str = '') -> list[str]:
+def attach(server_id: str, server: McpServer, allow: list[str], label: str = '', project: str = '') -> list[str]:
     """Register the allowed tools a started server offers. Tools it offers that are not on the list are ignored. Returns the tool ids."""
-    SERVERS[server_id] = server
+    SERVERS[key(project, server_id)] = server
     registered = []
     for row in server.list_tools():
         name = row.get('name')
@@ -197,26 +377,78 @@ def attach(server_id: str, server: McpServer, allow: list[str], label: str = '')
     return registered
 
 
-def load(root, project) -> dict:
-    """Start every configured server and register its allowed tools. A server that will not start is reported, and the rest still load."""
+def load(root, project, only: str = '') -> dict:
+    """Start every configured server (or only the one named) and register its allowed tools. A server that will not start is reported, and the
+    rest still load. The Studio calls it when a person adds a server, switches one on or presses Connect, and keeps each report for the card."""
     report = {}
     for identifier, row in read(root, project)['servers'].items():
-        if identifier in SERVERS:
+        if only and identifier != only:
+            continue
+        mine = key(project, identifier)
+        if not row['enabled']:
+            report[identifier] = {'status': 'off'}
+            continue
+        running = SERVERS.get(mine)
+        if running is not None and getattr(running, 'alive', True):
             report[identifier] = {'status': 'already running'}
             continue
-        server = McpServer(row['command'], cwd=str(Path(root).resolve().parent))
+        stop(identifier)   # a server that died since, or another project's server of this id: tool ids are mcp.<id>.<tool>, so one at a time
         try:
+            server = connect(row, root)
             server.start()
-            report[identifier] = {'status': 'ok', 'tools': attach(identifier, server, row['allow'], row['label'])}
+            report[identifier] = {'status': 'ok', 'tools': attach(identifier, server, row['allow'], row['label'], project)}
+            missing = [name for name in row['allow'] if f'mcp.{identifier}.{name}' not in report[identifier]['tools']]
+            if missing:
+                report[identifier]['missing'] = missing   # on the allow-list, but the server does not offer them (a typo?)
         except McpError as error:
-            server.close()
             report[identifier] = {'status': 'failed', 'error': str(error)}
+        REPORTS[mine] = {**report[identifier], 'at': time.strftime('%Y-%m-%d %H:%M:%S')}
     return report
 
 
+def offered(root, project, *, start: bool = True) -> list[str]:
+    """The MCP tool ids a run or Chat turn of this project may use as read tools (audit AW-001): the allow-listed tools of the project's
+    switched-on servers that are running. With start, a configured server that is not running yet is started first, once: one whose last
+    start failed waits for a person's Connect, so a broken server does not hold up every turn. A person put each of these tools on the
+    allow-list, which is why a run with read access gets them (ToolContext.granted); what they return is still marked untrusted."""
+    if not project:
+        return []
+    try:
+        servers = read(root, project)['servers']
+    except (ValueError, OSError):   # a hand-edited file that does not read: no tools, the MCP page says why
+        return []
+    for identifier, row in servers.items():
+        if start and row['enabled'] and not connected(project, identifier) and (REPORTS.get(key(project, identifier)) or {}).get('status') != 'failed':
+            try:
+                load(root, project, only=identifier)
+            except Exception:   # noqa: BLE001  a server never ends a turn; its card shows the report
+                pass
+    ids = []
+    for identifier, row in servers.items():
+        if row['enabled'] and connected(project, identifier):
+            ids += [f'mcp.{identifier}.{name}' for name in row['allow'] if f'mcp.{identifier}.{name}' in REGISTRY]
+    return ids
+
+
+def connected(project, identifier: str) -> bool:
+    server = SERVERS.get(key(project, identifier))
+    return server is not None and bool(getattr(server, 'alive', True))
+
+
+def stop(identifier: str, project=None) -> None:
+    """Stop a server and drop its tools. With a project: only that project's server of the id (another project's keeps running and keeps
+    its tools); without: every server of that id. One server of an id runs at a time, since its tools are named mcp.<id>.<tool>."""
+    names = [name for name in SERVERS if name == key(project, identifier)] if project is not None else \
+        [name for name in SERVERS if name == identifier or name.endswith(f'/{identifier}')]
+    for name in names:
+        server = SERVERS.pop(name, None)
+        if server is not None:
+            server.close()
+    if names or project is None:
+        for tool in [tool for tool in REGISTRY if tool.startswith(f'mcp.{identifier}.')]:
+            del REGISTRY[tool]
+
+
 def shutdown() -> None:
-    for identifier, server in list(SERVERS.items()):
-        server.close()
-        for key in [key for key in REGISTRY if key.startswith(f'mcp.{identifier}.')]:
-            del REGISTRY[key]
-        del SERVERS[identifier]
+    for name in list(SERVERS):
+        stop(name.rsplit('/', 1)[-1])

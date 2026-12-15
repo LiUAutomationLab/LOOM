@@ -14,11 +14,14 @@ knowledge Geometry.Joints.RevoluteJoint {
   input fromEntity "what fromPoint was picked on: point, face or edge, which snaps the part frame onto it";
   input toEntity "what toPoint was picked on: point, face or edge, which snaps the parent frame onto it";
   input relation "coincident puts origin on origin; others only turn or only place the part";
-  input flip "turns the parent axis round, for faces put against each other";
+  input flip "turns the part over, for faces put against each other";
   input axisEnds "picks that choose the way round when both picks are round, instead of flip";
   input angle "the joint's current turn about the shared axis";
   input angleMin "lower stop of the angle; a value outside is an error";
   input angleMax "upper stop of the angle; a value outside is an error";
+  input fromFrame "whether fromPoint is in the part's own coordinates ('part', as a click writes it) or where the part stands ('world')";
+  input toFrame "whether toPoint is in the parent's own coordinates ('parent', as a click writes it, so the mate goes with the parent) or where the parent stands ('world')";
+  input parents "every body of the other part, when it has several: the named face says which one (a mate line writes it)";
   aliases { "revolute joint"; "hinge"; "pin joint"; "rotational joint"; }
   works "puts the part frame on the parent frame and lets it turn about the shared axis within its stops";
   effects "volume same, bodies same";

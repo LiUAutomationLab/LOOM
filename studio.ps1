@@ -19,11 +19,13 @@
           -Restart      stop the running Studio of this checkout first, so the newest code loads;   -Build  rebuild the interface first
           -HostAddress  the address to bind (default 127.0.0.1)
   stop    Stops the Studio on -Port (default 3031).
+          stop, update and start -Restart refuse while an agent run or a Chat build is working there, and say which one.
+          -Force  stop it all the same.
   update  A Studio never updates itself. This pulls (merging origin into a checkout with commits of its own), rebuilds ui/dist and restarts,
           for every Studio of this checkout or just -Port N. It never touches another checkout's Studio and never pushes; it stops, changing
           nothing, when a file the pull would change has uncommitted edits here, or undoes a merge that conflicts.
           -Check  only say what is out of date;   -DryRun  say what it would do;   -NoPull, -NoBuild, -NoRestart  skip that step
-          -NoMerge  stop instead of merging origin in;   -Force  rebuild the interface even when it looks current
+          -NoMerge  stop instead of merging origin in;   -Force  rebuild the interface even when it looks current, and restart even when an agent is working
   stable  -Port N: make the stable checkout (<this folder>-stable, following origin/main) and move that Studio into it. -Path DIR, -Ref REF.
 #>
 param(
@@ -54,7 +56,9 @@ try {
             if ($Open) { $a += '--open' } elseif ($NoOpen) { $a += '--no-open' }
             if ($Restart) { $a += '--restart' }
             if ($Build) { $a += '--build' }
+            if ($Force) { $a += '--force' }
         }
+        'stop' { if ($Force) { $a += '--force' } }
         'update' {
             if ($Check) { $a += '--check' }
             if ($DryRun) { $a += '--dry-run' }

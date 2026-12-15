@@ -1,0 +1,15 @@
+knowledge Geometry.Hardware.ExtensionSpring {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "An extension spring wound close, with a hook at each end";
+  input wire "the wire diameter";
+  input diameter "the mean coil diameter, from wire middle to wire middle";
+  input turns "the turns";
+  input length "the length inside the hooks as fitted; 0 for the free length";
+  input leftHand "wound left-handed";
+  input material "the material, for the weight";
+  input axis "the axis line: starts where the part begins and runs the way it goes";
+  input axisSolid "the body whose round face, rim or edge is clicked for the axis";
+  input axisAt "a click on that round face, rim or edge";
+  aliases { "tension spring"; "pull spring"; "spring with hooks"; }
+  shows { section component; kind add; why "a machine part of its own"; }
+}

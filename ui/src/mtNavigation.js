@@ -3,7 +3,7 @@ import { foldEffect } from '@codemirror/language';
 import { highlightMt } from './mtHighlight.js';
 
 // Finding your way in a long MT file, as in VS Code: the blocks you are inside stay pinned at the top while you scroll
-// (sticky scroll), and very long strings (a naturalLanguage summary of 2,000 characters) open folded to their start.
+// (sticky scroll), and very long strings (an about summary of 2,000 characters) open folded to their start.
 
 // The `{ … }` blocks of a masked text (strings and comments blanked, as indexSource makes it) that span more than one
 // line: [{ openLine, closeLine, from }], lines 1-based, outer blocks before the blocks inside them.

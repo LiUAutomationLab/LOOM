@@ -1,6 +1,6 @@
 MT Deviation extends Documents.Acts.Act {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L3"; family "13"; }
-  naturalLanguage {
+  about {
     summary "An act that allows a departure from a requirement before the work is done.";
     concepts {
       Documents.Act;

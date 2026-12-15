@@ -152,8 +152,8 @@ def _clarification_reply(result):
             'This is selection evidence, not a verified replacement plan. No MT file was changed.')
 
 
-def format_observations(observations):
-    """Prefer the most specific successful skill; fall back to a short summary."""
+def format_observations(observations, fallback=True):
+    """Prefer the most specific successful skill; fall back to a short summary (and, with `fallback`, to the no-model hint)."""
     for item in reversed(observations):
         if item['skill'] == 'trace_geometry_completion' and 'error' not in item['result']:
             result = item['result']
@@ -213,7 +213,7 @@ def format_observations(observations):
             lines.append(f'Found {result["method_count"]} methods producing {result["output_type"]}. '
                          'Required geometry input types are traced one level further in the method cards. '
                          'Runtime support is shown for each method; this is not yet an executable plan.')
-    return '\n\n'.join(lines) or (
-        'Use Inspect model, Find methods, or Find similar groups. '
-        'Connect a model in local configuration for open-ended conversation.'
-    )
+    if lines or not fallback:   # a model is set: no findings is '', never "connect a model" (audit CS-007)
+        return '\n\n'.join(lines)
+    return ('Use Inspect model, Find methods, or Find similar groups. '
+            'Connect a model in local configuration for open-ended conversation.')

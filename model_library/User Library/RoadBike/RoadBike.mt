@@ -1,49 +1,48 @@
 MT RoadBike {
-  // This file's kind (role) and whether it is reusable (Template).
+  // What this file is: an assembly others can use with their own sizes.
   descriptor { role Assembly; version "0.2"; usage Template; }
 
-  // One plain sentence for the library.
-  naturalLanguage { summary "A disc-brake road bike as a manufacturable assembly of its real parts, each its own file in library/ drawn at its own origin: a TIG-welded aluminium frame (coped tubes, welds, bosses, dropouts), a carbon fork in an integrated headset, a stem with its faceplate and screws, a drop bar with bar tape, two wheels with their tyres and thru-axles, a bottom bracket, a compact crankset with pedals, a chain of individual links round the ring, the cog and the rear derailleur, a front derailleur, a seatpost with its clamp and saddle, two brake calipers, a bottle cage with its bottle on the down tube, a mini U-lock in its bracket on the seat-tube bosses, and two mudguards. Bolted joints carry their screws in real holes; the brake hoses and gear cables run from the hoods' ports to the calipers' and derailleurs' ports. The wheels, steering, cranks and pedals turn on revolute joints and the seatpost slides, so Simulation > Motion can drive them. Metres; x rear to front, y to the drive side, z up, the ground at z = 0."; }
+  // What the assembly is and what it is for, as the library shows it.
+  about { summary "A disc-brake road bike as a manufacturable assembly of its real parts, each its own file in library/ drawn at its own origin: a TIG-welded aluminium frame (coped tubes, welds, bosses, dropouts), a carbon fork in an integrated headset, a stem with its faceplate and screws, a drop bar with bar tape, two wheels with their tyres and thru-axles, a bottom bracket, a compact crankset with pedals, a chain of individual links round the ring, the cog and the rear derailleur, a front derailleur, a seatpost with its clamp and saddle, two brake calipers, a bottle cage with its bottle on the down tube, a mini U-lock in its bracket on the seat-tube bosses, and two mudguards. Bolted joints carry their screws in real holes; the brake hoses and gear cables run from the hoods' ports to the calipers' and derailleurs' ports. The wheels, steering, cranks and pedals turn on revolute joints and the seatpost slides, so Simulation > Motion can drive them. Metres; x rear to front, y to the drive side, z up, the ground at z = 0."; }
 
   // What comes out: each part, as the joints placed it.
-  methodSignature {
-    values configuration;
-    output List<Solid> frame source algorithm.frameOnAxle.solids;
-    output List<Solid> headset source algorithm.headsetInHead.solids;
-    output Solid fork source algorithm.forkInHead.solid;
-    output List<Solid> stem source algorithm.stemOnSteerer.solids;
-    output Solid handlebar source algorithm.barSteered.solid;
-    output List<Solid> barTape source algorithm.tapeSteered.solids;
-    output Solid rearWheel source algorithm.rearWheelOnAxle.solid;
-    output Solid rearTyre source algorithm.rearTyreOnRim.solid;
-    output Solid rearAxle source algorithm.rearAxleInDropouts.solid;
-    output Solid frontWheel source algorithm.frontWheelSteered.solid;
-    output Solid frontTyre source algorithm.frontTyreSteered.solid;
-    output Solid frontAxle source algorithm.frontAxleSteered.solid;
-    output Solid bottomBracket source algorithm.bracketInShell.solid;
-    output Solid cranks source algorithm.cranksOnBracket.solid;
-    output Solid rightPedal source algorithm.rightPedalOnCrank.solid;
-    output Solid leftPedal source algorithm.leftPedalOnCrank.solid;
-    output List<Solid> chain source algorithm.chainOnSprockets.solids;
-    output Solid hanger source algorithm.hangerOnDropout.solid;
-    output List<Solid> rearDerailleur source algorithm.rearDerailleurOnHanger.solids;
-    output List<Solid> frontDerailleur source algorithm.frontDerailleurOnSeatTube.solids;
-    output Solid seatpost source algorithm.postInSeatTube.solid;
-    output List<Solid> seatClamp source algorithm.clampOnSeatTube.solids;
-    output Solid saddle source algorithm.saddleOnPost.solid;
-    output Solid rearCaliper source algorithm.rearCaliperOnStay.solid;
-    output Solid frontCaliper source algorithm.frontCaliperSteered.solid;
-    output Solid downTubeCage source algorithm.downCageOnBosses.solid;
-    output List<Solid> downTubeBottle source algorithm.downBottleInCage.solids;
-    output List<Solid> lock source algorithm.lockOnBosses.solids;
-    output List<Solid> rearMudguard source algorithm.rearGuardOnEyelets.solids;
-    output List<Solid> frontMudguard source algorithm.frontGuardSteered.solids;
-    output List<Solid> fasteners source algorithm.fasteners;
-    output List<Solid> hosesAndCables source algorithm.lines;
+  outputs {
+    output List<Solid> frame source steps.frameOnAxle.solids;
+    output List<Solid> headset source steps.headsetInHead.solids;
+    output Solid fork source steps.forkInHead.solid;
+    output List<Solid> stem source steps.stemOnSteerer.solids;
+    output Solid handlebar source steps.barSteered.solid;
+    output List<Solid> barTape source steps.tapeSteered.solids;
+    output Solid rearWheel source steps.rearWheelOnAxle.solid;
+    output Solid rearTyre source steps.rearTyreOnRim.solid;
+    output Solid rearAxle source steps.rearAxleInDropouts.solid;
+    output Solid frontWheel source steps.frontWheelSteered.solid;
+    output Solid frontTyre source steps.frontTyreSteered.solid;
+    output Solid frontAxle source steps.frontAxleSteered.solid;
+    output Solid bottomBracket source steps.bracketInShell.solid;
+    output Solid cranks source steps.cranksOnBracket.solid;
+    output Solid rightPedal source steps.rightPedalOnCrank.solid;
+    output Solid leftPedal source steps.leftPedalOnCrank.solid;
+    output List<Solid> chain source steps.chainOnSprockets.solids;
+    output Solid hanger source steps.hangerOnDropout.solid;
+    output List<Solid> rearDerailleur source steps.rearDerailleurOnHanger.solids;
+    output List<Solid> frontDerailleur source steps.frontDerailleurOnSeatTube.solids;
+    output Solid seatpost source steps.postInSeatTube.solid;
+    output List<Solid> seatClamp source steps.clampOnSeatTube.solids;
+    output Solid saddle source steps.saddleOnPost.solid;
+    output Solid rearCaliper source steps.rearCaliperOnStay.solid;
+    output Solid frontCaliper source steps.frontCaliperSteered.solid;
+    output Solid downTubeCage source steps.downCageOnBosses.solid;
+    output List<Solid> downTubeBottle source steps.downBottleInCage.solids;
+    output List<Solid> lock source steps.lockOnBosses.solids;
+    output List<Solid> rearMudguard source steps.rearGuardOnEyelets.solids;
+    output List<Solid> frontMudguard source steps.frontGuardSteered.solids;
+    output List<Solid> fasteners source steps.fasteners;
+    output List<Solid> hosesAndCables source steps.lines;
   }
 
   // Changeable inputs: the frame's geometry, the fit, and the positions the joints can be driven through.
-  configuration {
+  parameters {
     parameter Length wheelRadius domain [0.3 m,0.37 m] default 0.34 m;
     parameter Length chainstay domain [0.38 m,0.46 m] default 0.41 m;
     parameter Length bbDrop domain [0.05 m,0.09 m] default 0.07 m;
@@ -56,8 +55,9 @@ MT RoadBike {
     parameter Length axleToCrown domain [0.36 m,0.42 m] default 0.395 m;
     parameter Length rake domain [0.03 m,0.06 m] default 0.045 m;
     parameter Length crankLength domain [0.155 m,0.185 m] default 0.1725 m;
+    parameter Integer bigRing domain [44,56] default 50;
     parameter Length stemReach domain [0.07 m,0.13 m] default 0.1 m;
-    parameter Length spacers domain [0 m,0.04 m] default 0.02 m;
+    parameter Length spacers domain [0.005 m,0.04 m] default 0.02 m;
     parameter Length postExposed domain [0.08 m,0.3 m] default 0.16 m;
     parameter Angle steerAngle domain [-60 deg,60 deg] default 0 deg;
     parameter Angle crankAngle domain [-180 deg,180 deg] default -25 deg;
@@ -68,7 +68,7 @@ MT RoadBike {
 
   // Steps: bring in the parts, mark where they meet on the frame, join each one with the joint that lets it move as it does on a bike,
   // screw the bolted joints, then run the hoses and cables between the parts' ports.
-  algorithm {
+  steps {
     // ---- where things are, in the bike: axles, bottom bracket, seat tube top, head tube ends, and the axes parts turn about
     let Length axleZ = inputs.wheelRadius;
     let Length bbx = inputs.chainstay;
@@ -104,6 +104,23 @@ MT RoadBike {
     let Real ndz = tdx;
     let Real fsx = sin(inputs.seatAngle);
     let Real fsz = cos(inputs.seatAngle);
+    // the seatstays as Frame draws them (from the rear axle): from 15 % down the seat tube to their bend at 45 % of the seat tube top's
+    // place; the seatstay bridge 45 % of the way between, the rear mudguard bolted to it along the radius from the axle
+    let Length stayTopX = stx + (bbx - stx) * 0.15;
+    let Length stayTopZ = stz - axleZ + (bbz - stz) * 0.15;
+    let Length stayBendX = stx * 0.45;
+    let Length stayBendZ = (stz - axleZ) * 0.45;
+    let Length bridgeX = stayTopX + (stayBendX - stayTopX) * 0.45;
+    let Length bridgeZ = stayTopZ + (stayBendZ - stayTopZ) * 0.45;
+    let Angle bridgePhi = atan2(bridgeZ, bridgeX);
+    // the guard's boss stands from its outside (12 mm clear of the tyre, 1.5 mm wall) to just under the 12 mm bridge rod (0.05 mm clear),
+    // at least the 3 mm MudguardRear allows (a slack seat tube with long stays brings the bridge down onto the guard)
+    let Length guardBossHeight = max(hypot(bridgeX, bridgeZ) - 0.006 m - (inputs.wheelRadius + 0.0135 m) - 0.00005 m, 0.003 m);
+    // the fork's crown hole for the front mudguard (Fork drills it 0.3 mm ahead of and 32 mm under the crown race, in fork coordinates):
+    // the guard's mount line runs from the front axle (rake ahead, axleToCrown down) through it
+    let Length crownHoleX = 0.0003 m;
+    let Length crownHoleZ = -0.032 m;
+    let Angle crownLine = atan2(crownHoleZ + inputs.axleToCrown, crownHoleX - inputs.rake);
 
     // ---- parts, each from its own file in library/
     module RoadBike.library.Frame framePart;
@@ -135,14 +152,17 @@ MT RoadBike {
     frontAxlePart.length = 0.123 m;
     module RoadBike.library.BottomBracket bracketPart;
     module RoadBike.library.Cranks cranksPart;
-    cranksPart.crankLength = inputs.crankLength;
+    cranksPart.crankLength = inputs.crankLength; cranksPart.bigRing = inputs.bigRing;
     module RoadBike.library.Pedal pedalPart;
     module RoadBike.library.Pedal leftPedalPart;
     leftPedalPart.hand = "left";
+    // the chain round the big ring and the 19 tooth cog (the cassette's fourth, ChainLinks' default), sized from the frame
     module RoadBike.library.ChainLinks chainPart;
+    chainPart.chainstay = inputs.chainstay; chainPart.bbDrop = inputs.bbDrop; chainPart.ring = inputs.bigRing;
     module RoadBike.library.DerailleurHanger hangerPart;
     module RoadBike.library.RearDerailleur rearDerailleurPart;
     module RoadBike.library.FrontDerailleur frontDerailleurPart;
+    frontDerailleurPart.seatAngle = inputs.seatAngle; frontDerailleurPart.bigRing = inputs.bigRing;
     module RoadBike.library.Seatpost postPart;
     postPart.exposed = inputs.postExposed;
     module RoadBike.library.SeatClamp clampPart;
@@ -155,9 +175,11 @@ MT RoadBike {
     module RoadBike.library.Bottle bottlePart;
     module RoadBike.library.ULock lockPart;
     module RoadBike.library.MudguardRear rearGuardPart;
-    rearGuardPart.tyreRadius = inputs.wheelRadius; rearGuardPart.mountPhi = 56.6 deg; rearGuardPart.eyeletX = 0.052 m; rearGuardPart.eyeletZ = 0.058 m; rearGuardPart.eyeletY = 0.077 m;
+    rearGuardPart.tyreRadius = inputs.wheelRadius; rearGuardPart.mountPhi = bridgePhi; rearGuardPart.mountHeight = guardBossHeight;
+    rearGuardPart.eyeletX = 0.052 m; rearGuardPart.eyeletZ = 0.058 m; rearGuardPart.eyeletY = 0.077 m;
     module RoadBike.library.MudguardFront frontGuardPart;
     frontGuardPart.tyreRadius = inputs.wheelRadius; frontGuardPart.eyeletY = 0.056 m; frontGuardPart.mountHeight = 0.011 m;
+    frontGuardPart.mountPhi = crownLine + 90 deg - inputs.headAngle;   // the crown line, turned from fork into bike coordinates
 
     // ---- frames on the parts: every part is drawn on its own origin
     module Geometry.Points.PointXYZ partOrigin;
@@ -209,12 +231,14 @@ MT RoadBike {
     frameOnAxle.solids = framePart.solids;
     frameOnAxle.fromPoint = partOrigin.point; frameOnAxle.fromNx = 0; frameOnAxle.fromNy = 0; frameOnAxle.fromNz = 1;
     frameOnAxle.toPoint = rearAxle.point; frameOnAxle.toNx = 0; frameOnAxle.toNy = 0; frameOnAxle.toNz = 1;
-    let Solid headTube = frameOnAxle.solids[0];
-    let Solid seatTube = frameOnAxle.solids[1];
-    let Solid bbShell = frameOnAxle.solids[2];
-    let Solid downTube = frameOnAxle.solids[4];
-    let Solid leftDropout = frameOnAxle.solids[5];
-    let Solid rightDropout = frameOnAxle.solids[6];
+    // the frame's members, picked out of the placed frame by the places Frame gives for them
+    let Solid headTube = frameOnAxle.solids[framePart.headTubeIndex];
+    let Solid seatTube = frameOnAxle.solids[framePart.seatTubeIndex];
+    let Solid bbShell = frameOnAxle.solids[framePart.bbShellIndex];
+    let Solid downTube = frameOnAxle.solids[framePart.downTubeIndex];
+    let Solid leftDropout = frameOnAxle.solids[framePart.leftDropoutIndex];
+    let Solid rightDropout = frameOnAxle.solids[framePart.rightDropoutIndex];
+    let Solid seatstayBridge = frameOnAxle.solids[framePart.seatstayBridgeIndex];
 
     // ---- rear wheel and tyre spin on the thru-axle in the dropouts
     module Geometry.Joints.JointOrigin rearAxleInDropoutsSeat;   // the frame rightDropout gives this mate (moves with it)
@@ -250,12 +274,12 @@ MT RoadBike {
     headsetInHead.fromPoint = partOrigin.point; headsetInHead.fromNx = 0; headsetInHead.fromNy = 0; headsetInHead.fromNz = 1;
     headsetInHead.toPoint = headsetInHeadSeat.point; headsetInHead.toNx = steerX; headsetInHead.toNy = 0; headsetInHead.toNz = steerZ;
     // the fork's own screws, seated in its holes before it is placed (fork coordinates), so they turn with it: the front mudguard's
-    // bolt into the crown (along the guard's 114 deg mount line) and an M5 through each stay's tab into the dropout eyelets
+    // bolt into the crown (along the guard's mount line, crownLine) and an M5 through each stay's tab into the dropout eyelets
     let Length forkAxleZ = 0 m - inputs.axleToCrown;
     module Geometry.Points.PointXYZ crownHoleWall;
-    crownHoleWall.x = 0.0003 m - 0.006 m * 0.122; crownHoleWall.y = 0.0021 m; crownHoleWall.z = -0.032 m + 0.006 m * 0.992;
+    crownHoleWall.x = crownHoleX + 0.006 m * cos(crownLine); crownHoleWall.y = 0.0021 m; crownHoleWall.z = crownHoleZ + 0.006 m * sin(crownLine);
     module Geometry.Points.PointXYZ guardUnderCrown;
-    guardUnderCrown.x = 0.0003 m + 0.014 m * 0.122; guardUnderCrown.y = 0 m; guardUnderCrown.z = -0.032 m - 0.014 m * 0.992;
+    guardUnderCrown.x = crownHoleX - 0.014 m * cos(crownLine); guardUnderCrown.y = 0 m; guardUnderCrown.z = crownHoleZ - 0.014 m * sin(crownLine);
     module Geometry.Hardware.FastenerInHole crownScrew;
     crownScrew.solid = forkPart.solid; crownScrew.at = [crownHoleWall.point]; crownScrew.opening = guardUnderCrown.point;
     // the head on the front guard's boss, 13.7 mm out of the crown
@@ -340,11 +364,8 @@ MT RoadBike {
     tapeSteered.angle = inputs.steerAngle;
 
     module Geometry.Joints.JointOrigin frontAxleInForkSeat;   // the frame forkInHead.solid gives this mate (moves with it)
-
     frontAxleInForkSeat.solid = forkInHead.solid; frontAxleInForkSeat.at = frontAxle.point; frontAxleInForkSeat.name = "frontAxle";
-
     frontAxleInForkSeat.nx = 0; frontAxleInForkSeat.ny = 1; frontAxleInForkSeat.nz = 0;
-
     module Geometry.Joints.RigidJoint frontAxleInFork;
     frontAxleInFork.solid = frontAxlePart.solid; frontAxleInFork.parent = frontAxleInForkSeat.solid;
     frontAxleInFork.fromPoint = partOrigin.point; frontAxleInFork.fromNx = 0; frontAxleInFork.fromNy = 1; frontAxleInFork.fromNz = 0;
@@ -391,11 +412,8 @@ MT RoadBike {
     frontTyreSteered.angle = inputs.steerAngle;
 
     module Geometry.Joints.JointOrigin frontCaliperOnForkSeat;   // the frame forkInHead.solid gives this mate (moves with it)
-
     frontCaliperOnForkSeat.solid = forkInHead.solid; frontCaliperOnForkSeat.at = frontPads.point; frontCaliperOnForkSeat.name = "frontPads";
-
     frontCaliperOnForkSeat.nx = cos(144 deg); frontCaliperOnForkSeat.ny = 0; frontCaliperOnForkSeat.nz = sin(144 deg);
-
     module Geometry.Joints.RigidJoint frontCaliperOnFork;
     frontCaliperOnFork.solid = frontCaliperPart.solid; frontCaliperOnFork.parent = frontCaliperOnForkSeat.solid;
     frontCaliperOnFork.fromPoint = partOrigin.point; frontCaliperOnFork.fromNx = 0; frontCaliperOnFork.fromNy = 0; frontCaliperOnFork.fromNz = 1;
@@ -411,11 +429,8 @@ MT RoadBike {
     frontCaliperSteered.angle = inputs.steerAngle;
 
     module Geometry.Joints.JointOrigin frontGuardOnForkSeat;   // the frame forkInHead.solid gives this mate (moves with it)
-
     frontGuardOnForkSeat.solid = forkInHead.solid; frontGuardOnForkSeat.at = frontAxle.point; frontGuardOnForkSeat.name = "frontAxle";
-
     frontGuardOnForkSeat.nx = 0; frontGuardOnForkSeat.ny = 0; frontGuardOnForkSeat.nz = 1;
-
     module Geometry.Joints.RigidJoint frontGuardOnFork;
     frontGuardOnFork.solids = frontGuardPart.solids; frontGuardOnFork.parent = frontGuardOnForkSeat.solid;
     frontGuardOnFork.fromPoint = partOrigin.point; frontGuardOnFork.fromNx = 0; frontGuardOnFork.fromNy = 0; frontGuardOnFork.fromNz = 1;
@@ -573,7 +588,7 @@ MT RoadBike {
       strapTop.x = bbx + bossAlong[k] * bossDx[k] + (bossReach[k] + 0.003 m) * bossNx[k]; strapTop.y = 0 m;
       strapTop.z = bbz + bossAlong[k] * bossDz[k] + (bossReach[k] + 0.003 m) * bossNz[k];
       module Geometry.Hardware.FastenerInHole cageScrew;
-      cageScrew.solid = frameOnAxle.solids[11 + k]; cageScrew.at = [holeWall.point]; cageScrew.opening = strapTop.point;
+      cageScrew.solid = frameOnAxle.solids[framePart.firstBottleBossIndex + k]; cageScrew.at = [holeWall.point]; cageScrew.opening = strapTop.point;
       // the head on the 3 mm strap
       cageScrew.size = "M5"; cageScrew.length = 0.012 m; cageScrew.standOff = 0.003 m; cageScrew.material = "Stainless Steel 304"; cageScrew.torque = "3 Nm";
       module Geometry.Operations.SetProperty cageScrewName;
@@ -604,7 +619,7 @@ MT RoadBike {
       module Geometry.Points.PointXYZ tabFace;
       tabFace.x = 0.052 m; tabFace.y = sides[k] * 0.079 m; tabFace.z = axleZ + 0.058 m;
       module Geometry.Hardware.FastenerInHole eyeletScrew;
-      eyeletScrew.solid = frameOnAxle.solids[5 + k]; eyeletScrew.at = [eyeletWall.point]; eyeletScrew.opening = tabFace.point;
+      eyeletScrew.solid = if k == 0 then leftDropout else rightDropout; eyeletScrew.at = [eyeletWall.point]; eyeletScrew.opening = tabFace.point;
       // the head on the 2 mm stay
       eyeletScrew.size = "M5"; eyeletScrew.length = 0.01 m; eyeletScrew.standOff = 0.002 m; eyeletScrew.material = "Stainless Steel 304"; eyeletScrew.torque = "4 Nm";
       module Geometry.Operations.SetProperty eyeletScrewName;
@@ -628,15 +643,16 @@ MT RoadBike {
       caliperScrewName.solid = caliperScrew.solid; caliperScrewName.name = "Name"; caliperScrewName.value = "Caliper mount screw M5x14";
       append caliperScrewName.solid to fasteners;
     }
-    // rear mudguard to the seatstay bridge: an M5 x 16 up through the guard's boss into the bridge (radial at 56.6 deg, 367.5 mm out)
+    // rear mudguard to the seatstay bridge: an M5 x 16 up through the guard's boss into the bridge (radial at bridgePhi, from the guard's
+    // inside, 12 mm clear of the tyre, to the bridge's centre)
     module Geometry.Points.PointXYZ bridgeHoleWall;
-    bridgeHoleWall.x = 0.3675 m * cos(56.6 deg); bridgeHoleWall.y = 0.00275 m; bridgeHoleWall.z = axleZ + 0.3675 m * sin(56.6 deg);
+    bridgeHoleWall.x = bridgeX; bridgeHoleWall.y = 0.00275 m; bridgeHoleWall.z = axleZ + bridgeZ;
     module Geometry.Points.PointXYZ guardInside;
-    guardInside.x = 0.352 m * cos(56.6 deg); guardInside.y = 0 m; guardInside.z = axleZ + 0.352 m * sin(56.6 deg);
+    guardInside.x = (inputs.wheelRadius + 0.012 m) * cos(bridgePhi); guardInside.y = 0 m; guardInside.z = axleZ + (inputs.wheelRadius + 0.012 m) * sin(bridgePhi);
     module Geometry.Hardware.FastenerInHole guardBolt;
-    guardBolt.solid = frameOnAxle.solids[15]; guardBolt.at = [bridgeHoleWall.point]; guardBolt.opening = guardInside.point;
-    // through 9.8 mm of guard and boss
-    guardBolt.size = "M5"; guardBolt.length = 0.016 m; guardBolt.standOff = 0.0098 m; guardBolt.material = "Stainless Steel 304"; guardBolt.torque = "4 Nm";
+    guardBolt.solid = seatstayBridge; guardBolt.at = [bridgeHoleWall.point]; guardBolt.opening = guardInside.point;
+    // through the guard and its boss (1.8 mm more than the boss's height)
+    guardBolt.size = "M5"; guardBolt.length = 0.016 m; guardBolt.standOff = guardBossHeight + 0.0018 m; guardBolt.material = "Stainless Steel 304"; guardBolt.torque = "4 Nm";
     module Geometry.Operations.SetProperty guardBoltName;
     guardBoltName.solid = guardBolt.solid; guardBoltName.name = "Name"; guardBoltName.value = "Mudguard bridge screw M5x16";
     append guardBoltName.solid to fasteners;
@@ -671,7 +687,8 @@ MT RoadBike {
     module Geometry.Points.PointXYZ headLeft;
     headLeft.x = hbx + 0.03 m; headLeft.y = -0.045 m; headLeft.z = hbz + 0.09 m;
     // the rear lines run under the top tube, each on its own side and wide of the seat-tube bottle's cap, round behind the seat tube
-    // under the top tube's joint (clear of the bottle in front of it), then down the outside of its seatstay: the hose to the caliper on the
+    // under the top tube's joint (clear of the bottle in front of it), then down the outside of its seatstay (past the bridge, then the
+    // stay's bend): the hose to the caliper on the
     // left, the gear cable to the derailleur on the right (round the shell, the cable tool's bend radius cut the corner through the cranks)
     let Length ttx = bbx + (stx - bbx) * 0.93;
     let Length ttz = bbz + (stz - bbz) * 0.93;
@@ -691,9 +708,9 @@ MT RoadBike {
       module Geometry.Points.PointXYZ cluster;
       cluster.x = bbx + 0.47 m * seatX - 0.03 m * fsx; cluster.y = lineSides[k] * 0.03 m; cluster.z = bbz + 0.47 m * seatZ - 0.03 m * fsz;
       module Geometry.Points.PointXYZ upperStay;
-      upperStay.x = 0.2 m; upperStay.y = lineSides[k] * 0.046 m; upperStay.z = axleZ + 0.31 m;
+      upperStay.x = bridgeX - 0.002 m; upperStay.y = lineSides[k] * 0.046 m; upperStay.z = axleZ + bridgeZ + 0.003 m;
       module Geometry.Points.PointXYZ lowerStay;
-      lowerStay.x = 0.12 m; lowerStay.y = lineSides[k] * 0.072 m; lowerStay.z = axleZ + 0.2 m;
+      lowerStay.x = stayBendX + 0.007 m; lowerStay.y = lineSides[k] * 0.072 m; lowerStay.z = axleZ + stayBendZ - 0.01 m;
       append topFront.point to underTopFront;
       append topRear.point to underTopRear;
       append cluster.point to seatCluster;

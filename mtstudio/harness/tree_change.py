@@ -134,6 +134,11 @@ def apply(plan: dict, change: dict) -> dict:
             questions += asked
     else:
         questions.append({'about': 'kind', 'words': 'Is that a size, a gap or a joint change?', 'options': list(KINDS)})
+    for piece, under in (change.get('attach') or {}).items():   # an answer to "what does it stand on?" after the change (audit CS-015)
+        if piece in ids and under in ids and piece != under:
+            out['interfaces'] += [{'a': piece, 'a_face': 'bottom', 'relation': 'against', 'b': under, 'b_face': 'top', 'mm': 0.0, 'joint': 'contact', 'size': ''},
+                                  {'a': piece, 'a_face': 'x', 'relation': 'centred', 'b': under, 'b_face': '', 'mm': 0.0, 'joint': 'contact', 'size': ''},
+                                  {'a': piece, 'a_face': 'y', 'relation': 'centred', 'b': under, 'b_face': '', 'mm': 0.0, 'joint': 'contact', 'size': ''}]
     if questions:
         return {'plan': plan, 'changed': [], 'moved': [], 'stayed': [], 'issues': issues, 'questions': questions}
     before = {piece: where['box'] for piece, where in plan['solved']['placed'].items()}
@@ -143,4 +148,5 @@ def apply(plan: dict, change: dict) -> dict:
     moved = [piece for piece, where in out['solved']['placed'].items() if piece in before and piece not in changed
              and max(abs(a - b) for a, b in zip(where['box'], before[piece])) > 1e-6]
     stayed = [piece for piece in out['solved']['placed'] if piece not in moved and piece not in changed]
-    return {'plan': out, 'changed': changed, 'moved': moved, 'stayed': stayed, 'issues': issues, 'questions': out['solved']['questions']}
+    return {'plan': out, 'changed': changed, 'moved': moved, 'stayed': stayed, 'issues': issues,
+            'questions': [{**row, 'solve': True} for row in out['solved']['questions']]}   # asked by the solve: answered by where it stands (attach)

@@ -1,0 +1,22 @@
+knowledge Geometry.Weldments.StairFlight {
+  source "written by Claude with the class, gap audit 2026-12-13 (TR-030); not reviewed by a person";
+  works "one straight flight, or two with a landing, with plate stringers";
+  notFor "spiral stairs and turned steps: not made; a third flight is another stair on the landing";
+  input at "the middle of the foot on the floor, under the first nose; empty is the origin";
+  input direction "the way up; 0 is along X";
+  input height "from the floor to the landing";
+  input width "clear, between the stringers";
+  input riser "the most one step climbs";
+  input going "from nose to nose; 0 makes two risers and a going 630 mm";
+  input stringerDepth "square to the slope; 0 fits the treads";
+  input stringerThickness "of the two side plates";
+  input treadThickness "of the steps and the landing";
+  input flights "1, or 2 with a landing half way";
+  input turn "which way the second flight runs";
+  input landing "its length; 0 makes it as long as the stair is wide, 800 mm at least";
+  input material "for the mass and the cut list";
+  input yieldStrength "in MPa; 0 takes the yield strength of the material";
+  input safetyFactor "against yield; 1.5 is a value to start from, the rule names none";
+  input colour "colour of the part (a name, #rrggbb or a material); empty keeps its own";
+  aliases { "stair"; "stairs"; "staircase"; "steps"; "stringer"; "treads"; "landing"; "two flights"; }
+}

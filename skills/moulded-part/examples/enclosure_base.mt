@@ -3,12 +3,11 @@
 // plus four bosses about 4*(pi*3^2*10 - pi*1.25^2*8) = 760: about 17060, within 0.5 %.
 MT EnclosureBase {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (moulded-part): the base of an injection-moulded enclosure. The outer shape is one rounded-rectangle sketch extruded; its side walls are drafted from the parting plane so it releases from the mould; it is shelled open at the top to one wall thickness; four screw bosses stand on the floor at sketched centres."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.cover.solid;
+  about { summary "Skill example (moulded-part): the base of an injection-moulded enclosure. The outer shape is one rounded-rectangle sketch extruded; its side walls are drafted from the parting plane so it releases from the mould; it is shelled open at the top to one wall thickness; four screw bosses stand on the floor at sketched centres."; }
+  outputs {
+    output Solid solid source steps.cover.solid;
   }
-  configuration {
+  parameters {
     parameter Length length domain [0.02 m,0.5 m] default 80 mm;
     parameter Length width domain [0.02 m,0.5 m] default 50 mm;
     parameter Length height domain [0.005 m,0.2 m] default 20 mm;
@@ -16,7 +15,7 @@ MT EnclosureBase {
     parameter Length wall domain [0.0005 m,0.01 m] default 2 mm;
     parameter Angle draft domain [0 deg,10 deg] default 1.5 deg;
   }
-  algorithm {
+  steps {
     // Outer shape: one rounded rectangle, extruded to the height
     module Geometry.Planes.StandardPlane parting;
     parting.orientation = "XY";

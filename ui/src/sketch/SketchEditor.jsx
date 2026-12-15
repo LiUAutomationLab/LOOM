@@ -1,4 +1,7 @@
-import { liveReadout } from './sketchTyped.js';
+import { noteOpenWork } from '../openWork.js'; import { lastGoodShape } from './solveOnce.js'; import { liveReadout } from './sketchTyped.js';
+import { editPattern } from './sketchPatternItem.js';
+import { filledRows, textAt } from './sketchText.js'; import { editShape } from './sketchShapeEdit.js'; import { alongEquations, equationOf } from './sketchEquation.js'; import { filletPlace } from './sketchCurveFillet.js';
+import { SketchMoveHandles } from './SketchMoveHandles.jsx';
 import { typedTarget, typedValues } from './sketchTypedPreview.js';
 import { sketchCombs } from './sketchComb.js';
 import SketchToolPanel from './SketchToolPanel.jsx';
@@ -9,13 +12,15 @@ import { arcPath, cornerArc, cornerPoints, lastValue, rememberValue, sharedCorne
 import SceneMenu, { fitMenu } from '../SceneMenu.jsx';
 import { pushRecent } from './sketchMenus.js';
 import { angleArc, radialDimension } from './sketchDimDraw.js';
-import { sketchChecks } from './sketchChecks.js';
-import { addedDimensionLines, addedRelationLines, fullDefineFields, fullDefineOptions, fullyDefine, placeOutside } from './sketchFullDefine.js';
-import { dimensionBack, signedLabel, EXTRA_RELATIONS, applyExtraRelation, newOutlines } from './sketchDimKinds.js';
-import { arcEndsDimension, arcReadout, arcReadoutText, liveAngleText, wholeOfHalf } from './sketchDimKinds.js';
+import { featureChecks } from './sketchFeatureChecks.js';
+import { addedDimensionLines, addedRelationLines, datumLines, fullDefineFields, fullDefineOptions, fullyDefine, placeOutside } from './sketchFullDefine.js';
+import { EXTRA_RELATIONS, applyExtraRelation, arcEndsDimension, arcReadout, arcReadoutText, dimensionBack, liveAngleText, newOutlines, pathLength, signedLabel, wholeOfHalf } from './sketchDimKinds.js';
 import { directionSnap, edgeSnap, pointerKind, touchingEdges } from './sketchInput.js';
 import { conflictNames, rememberSelection } from './sketchSelect.js';
 import SketchImportDialog from './SketchImportDialog.jsx';
+import { copyHeld } from './blockText.js';
+import { mechanismNote } from './sketchBlocks.js';
+import { blockMenu, useBlocks } from './SketchBlocks.jsx';      // blocks, the Insert shape list (SK-114, SK-030)
 import { PointerBadge } from './PointerBadge.jsx';
 import { pointerBadge } from './sketchPointerBadge.js';
 import { INFERENCE_RADIUS_ID, legacySketchPrefs, snapChanges, snapsOffFrom } from './sketchSnaps.js';
@@ -31,6 +36,7 @@ import { runOnDown, runOnMove, runOnUp, runOnContext, runMenuItem } from './sket
 import { runFinishTyped } from './sketchFinishTyped.js';      // audit SK-046
 import { runSubmitPrompt } from './sketchSubmitPrompt.js';      // audit SK-046
 import { runClick } from './sketchClick.js';      // audit SK-046
+import SplineHandles from './SplineHandles.jsx';
 import { runP3Command } from './sketchP3Commands.js';      // audit SK-046      // the keyboard (audit SK-046)
 import { SketchContextBar, contextBarOf } from './SketchContextBar.jsx';      // the context toolbar (audit SK-046)
 import { DimPromptBox } from './DimPromptBox.jsx';      // the dimension box (audit SK-046)
@@ -39,13 +45,21 @@ import { DimLockBadge, SketchCorner, SketchStatusChip, SketchStatusLine } from '
 import { createPortal, flushSync } from 'react-dom';
 import { Crosshair, Maximize, Orbit, ScanSearch, Undo2 as ViewBack, ZoomIn } from 'lucide-react';
 import { api } from '../model.js';
+import { bringIn } from '../InPlaceBar.jsx';
+import { clickOn, lineSegments, modelEdgeUnder, takesModelEdge, unusedSteps } from './sketchModelPick.js';      // DM-032
+import { isNeighbour } from '../inPlace.js';
 import { getValues, setValues, subscribe as settingsChanged, withChange } from '../settings.js';
 import './sketch.css';
+import { DimNoteBox } from './DimNoteBox.jsx';      // DM-095
+import { dressed } from '../toleranceText.js';
 import SketchProperties from './SketchProperties.jsx';
+import { solidNameOf } from '../solidName.js';
 import { faceBoundarySegments, otherSketchLines, outlineCorners, pathSegments, silhouettePath, underlayPath, underlaySnap } from './sketchUnderlay.js';
-import { derivedPointsOf, EDGE_RULES, ORIGIN, ANGLE_DIMS, angleEditText, addDriven, arcGeometry, lineGap, pointLine, angleLabel, evalAngle, POINT_LINE_RULES, addConverted, addDimension, addEdge, addMidpoint, addPoint, addRule, applySolved, arcThrough, dimensionLabel, dimensionText, dimsOf, edgesOf, evalDimension, mergePoints, mirrorEdges, offsetRef, chamferRef, pointAt, pointsOf, readPattern, readSketch, writeSketch, cornerEdges, filletPoint, isConstruction, ellipseFrom, ellipsePoints, polygonCorners, slotOutline, heldTargets } from './sketchModel.js';
-import { heldByCurve, openLabel } from './sketchModel.js';
-import { CLICK_TOOLS, aerofoilStatements, addStatements, applySuggestions, canvasStatement, chainFrom, clickToolOf, constraintRows, dynamicMirror, freshName, meshSection, offsetStatement, pickFits } from './sketchTools.js';
+import { isCentreLine, derivedPointsOf, EDGE_RULES, ORIGIN, ANGLE_DIMS, angleEditText, addDriven, arcGeometry, lineGap, pointLine, angleLabel, evalAngle, evalCount, POINT_LINE_RULES, addConverted, addDimension, addEdge, addMidpoint, addPoint, addRule, applySolved, arcThrough, dimensionLabel, dimensionText, dimsOf, edgesOf, evalDimension, mergePoints, mirrorEdges, offsetRef, chamferRef, pointAt, pointsOf, readPattern, readSketch, writeSketch, cornerEdges, filletPoint, isConstruction, ellipseFrom, ellipsePoints, polygonCorners, slotOutline, heldTargets } from './sketchModel.js';
+import { MOST_PROJECTED, heldByCurve, namedRegions, openLabel } from './sketchModel.js';
+import { LIST_NAMES, isLink, linkItems, linkRequest, listsOf, newLink, referenceFor, usedReferences, writeLinked } from './linkedEdges.js';
+import { brokenLink, heldToPart, linkable, madeFrom, pickForLost, pickOnPart, snapSpot, snappedPoints, solidBefore, solidOfMesh, withNewEdge, withPicked } from './sketchLinkTool.js';
+import { CLICK_TOOLS, aerofoilStatements, addStatements, applySuggestions, canvasStatement, chainFrom, clickToolOf, constraintRows, dynamicMirror, freshName, meshSection, offsetDistance, offsetStatement, pickFits } from './sketchTools.js';
 import { AskBox, ConstrainerPanel, InspectPanel } from './SketchPanels.jsx';
 import { planeAxes } from './sketchUnderlay.js';
 import { draftLines, orbitLines, planePointerEvent, useSketchDraftInView, useSketchInView } from './sketchInView.js';   // SK-019: the part shaded behind the drawing, and orbit
@@ -53,16 +67,18 @@ import { chippedShapes, chipText } from './sketchChips.js';
 import { CHIP_GAP, CHIP_ICON, chipPartWidth, chipParts, chipWidth, hasRelationIcon } from './sketchRelationIcons.js';
 import { RelationIcon, RelationShape } from './RelationIcon.jsx';
 import { readableStatement, relationRows } from './sketchRelationList.js';
-import { repairChoices, tryRepairs } from './sketchRepair.js';
+import { CONFLICT, repairChoices, tryRepairs } from './sketchRepair.js';
 import { selectionCentre, radialSign, suspendDims, patternWithSkip, linearOrbs, toggleSkip, loupeZoom, patternRule, loupeToSketch, pickedDimension } from './sketchGaps.js';      // the SolidWorks gap round (docs/sketching/SOLIDWORKS_HELP_PAGES_2026-11-21.md)
 import { PatternOrbs, SketchLoupe } from './SketchGapUi.jsx';
-import { conditionedDistance, conditionedEnds } from './sketchArcCondition.js';
+import { conditionedDistance, conditionedEnds, gapStart } from './sketchArcCondition.js';
 import { applyCursorTokens } from './sketchCursors.js';
 import { gridStep } from './sketchGrid.js';
 import { MIRROR_DYNAMIC, TOOL_HINTS, toolHint, FACE_EDGES_ADDED, LEFT_DRAWING, PLACE_HINTS, REFERENCE_MORE, REFERENCE_OFFER, UNDO_ASK, firstSketch, statusHint, undoAtStart } from './sketchHints.js';      // audit SK-043/045/050
 import { danglingCount, filterBadge, openPart, sketchCounts, sketchState, unreadValue } from './sketchStatus.js';      // audit SK-037/040/076-079/082 (2026-12-08)
-import { fromField, shownValue, useDimPreview } from './DimensionBox.jsx';      // the dimension box, design tools audit batch 7
+import { fromField, shownValue, useDimPreview, useFixedSize } from './DimensionBox.jsx';      // the dimension box, design tools audit batch 7
 import { FLIP_KINDS, boundName, dimFields, dimensionReference, editedIndex, editedPair, insertAtCaret, isAngleBox, plainLength, sketchParameters, splitName } from './sketchDimBox.js';
+import { areaOffer, closeGaps, freeArrow, holdsPoint, middleOf, toggleArea, useAllAreas } from './sketchAreas.js';
+import { readSizes, sizesToKeep, withSizeNames, writeSizes } from './sketchSizes.js';
 import { bracketDimension as drawBracket, gapDimension as drawGap } from './sketchDimDraw.js';
 
 import { removeRule, writeItem, placedTarget, atOfAnchor, dimBase, PLACED_KINDS, placedLabelSpots, jointOf, profileEdges, centredGroups } from './sketchModel.js';
@@ -79,8 +95,7 @@ const slotHalf = (a, b, p) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) |
 const CLOSE_PX = 20;   // how near the line tool's first point a click closes the outline
 const START_SNAP_PX = 4;      // how close the pointer must be to the point a line starts from to snap back to it
 const FILLET_KEY = 'mt-sketch-fillet', CHAMFER_KEY = 'mt-sketch-chamfer-';      // the last radius and chamfer distances, offered again for the next corner
-// Audit SK-013 (2026-12-08): a rule mark's box and what is in it: an icon for a relation (sketchRelationIcons.js), the icons of a small
-// shape's chip each with its count, or the text of a mark that carries a value (R 5 mm, ∠ 30°). Its width is the chip's, or from its text.
+// Audit SK-013 (2026-12-08): a rule mark's box and what is in it: an icon for a relation (sketchRelationIcons.js), the icons of a small shape's chip each with its count, or the text of a mark that carries a value (R 5 mm, ∠ 30°). Its width is the chip's, or from its text.
 const glyphWidth = glyph => glyph.width ?? Math.max(18, glyph.mark.length * 7.2 + 8);
 function glyphBody(glyph) {
   const w = glyphWidth(glyph), left = -Math.max(9, (w - 8) / 2 + 4);
@@ -100,19 +115,27 @@ const draftlessTool = name => ['select', 'dimension', 'trim', 'extend', 'fillet'
 const NO_GUIDES = ['dimension', 'trim', 'extend', 'fillet', 'mirror', 'horizontal', 'vertical', 'coincident', 'midpoint', 'parallel', 'perpendicular', 'equal', 'tangent'];
 const CONSTRAINT_TOOLS = ['horizontal', 'vertical', 'coincident', 'midpoint', 'parallel', 'perpendicular', 'equal', 'tangent'];
 
+// What a sketch is, as text: whether anything changed since it was opened or saved
+const sketchKey = model => JSON.stringify([writeSketch(model), model.dims, model.angles, model.counts || [], model.words || []]);
 const pathOf = rows => rows.map((p, i) => `${i ? 'L' : 'M'}${p[0]} ${p[1]}`).join('');
 
 export default function SketchEditor({ session, modelSource, sourcePath, parameters: docParameters = [], meshes = [], onFinish, onCancel, checkpointRef, saveRef, savedAs }) {
   sketchRenders.editor++;
-  const start = useMemo(() => session.checkpoint?.model || readSketch(session.entities, session.dimensions, session.angles), [session]);
+  const start = useMemo(() => {
+    if (session.checkpoint?.model) return session.checkpoint.model;
+    const read = readSizes(session, docParameters), keep = [...sizesToKeep(session, session.name, modelSource)];      // sizes by name, as numbered entries with the name in front
+    return { ...readSketch(read.entities, read.dimensions, read.angles), ...(read.counts?.length ? { counts: read.counts } : {}), ...(read.words?.length ? { words: read.words } : {}), ...(keep.length ? { keepSizes: keep } : {}), ...(session.name ? { trueSize: true } : {}) };
+  }, [session]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const sizesNamed = useRef(!session.name || Boolean(session.sizes?.length)), sizeParameters = useRef(docParameters);      // a new sketch's sizes get names
+  sizeParameters.current = docParameters;
   // an existing sketch opens on Select (as Edit Sketch does in SolidWorks): it opened on Line, so a double-click on a value to change it
   // drew a line instead (sketch pass 7). A new sketch starts on Line, ready to draw.
   const [model, setModel] = useState(start), [tool, setToolState] = useState(session.name ? 'select' : 'line'), [draft, setDraft] = useState(null);
   // Audit SK-024 / SK-025: a value named in this sketch (D1 = 20 mm) reads as inputs.D1 in its other dimensions before the sketch is written
-  const namedKey = [...(model.dims || []), ...(model.angles || [])].filter(text => splitName(text).name).join('\n');
+  const namedKey = [...(model.dims || []), ...(model.angles || []), ...(model.counts || [])].filter(text => splitName(text).name).join('\n');
   const parameters = useMemo(() => sketchParameters(docParameters, model), [docParameters, namedKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   const opened = useRef(null), [confirmCancel, setConfirmCancel] = useState(false);
-  if (opened.current === null) opened.current = session.checkpoint?.opened || JSON.stringify([writeSketch(start), start.dims, start.angles]);
+  if (opened.current === null) opened.current = session.checkpoint?.opened || sketchKey(start);
   // where the pointer is and what it snapped to: a store, not state, so a pointer move re-renders only the PointerLayers that draw it (P3)
   const [cursorStore] = useState(pointerStore), setCursor = cursorStore.set;
   const [solved, setSolved] = useState(null), [selection, setSelection] = useState(() => new Set());
@@ -131,15 +154,13 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     while (node && !node.querySelector('.sketch-slot')) node = node.parentElement;
     setSlot(node?.querySelector('.sketch-slot') || null);
   }, []);
-  // The panels that lie over the drawing (Inspect or Constrainer on the right, the floating properties, the docked properties column or the Browser
-  // card when they float over it, the top bars), in drawing px: dimension values are kept out from under them (placeLabels). Measured after each render; set only on a change.
+  // The panels that lie over the drawing (Inspect or Constrainer on the right, the floating properties, the docked properties column or the Browser card when they float over it, the top bars), in drawing px: dimension values are kept out from under them (placeLabels). Measured after each render; set only on a change.
   // Not overlayInsets (Fit's side margins): it leaves out a panel in the middle of a narrow drawing (Inspect, 300 px of 615), the case this is for.
   const [covers, setCovers] = useState([]);
   useLayoutEffect(() => {
     const el = host.current; if (!el) return;
     const box = el.getBoundingClientRect();
-    // and the bars along the top: the status chip, the tool's options under it, the palette notes and the Cancel/Finish corner (in a narrow,
-    // data-crowded drawing the chip and the options drop a row below the corner, and a value right under the top edge sat beneath them)
+    // and the bars along the top: the status chip, the tool's options under it, the palette notes and the Cancel/Finish corner (in a narrow, data-crowded drawing the chip and the options drop a row below the corner, and a value right under the top edge sat beneath them)
     const panels = [...el.querySelectorAll('.sk-side-panel, .sk-props:not(.docked), :scope > .sk-chip, :scope > .sk-corner'), slot?.closest('.three-parameters') || slot, ...document.querySelectorAll('.browser-tree')].filter(Boolean);
     const found = panels.map(panel => panel.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0 && r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top)
       .map(r => ({ left: Math.round(r.left - box.left), top: Math.round(r.top - box.top), right: Math.round(r.right - box.left), bottom: Math.round(r.bottom - box.top) }));
@@ -148,6 +169,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   const [typed, setTyped] = useState(null);          // values typed while a line, rectangle or circle is being drawn: {fields: [...]}
   const [spacing, setSpacing] = useState({});         // how far each dimension sits from its shape (px), set by dragging its value
   const filletFirst = useRef(null);       // the first of two lines clicked for a fillet
+  const [noteBox, setNoteBox] = useState(null);      // Tolerance and text of one dimension (DM-095): { index, x, y }
   const [menu, setMenu] = useState(null), panMoved = useRef(false), menuNow = useRef(null), zoomDrag = useRef(null);   // the right-click menu { x, y, items }, and whether a right-button press became a pan (then it is no click)
   const [relationHover, setRelationHover] = useState(null);      // audit SK-015: the names a row of the Relations list holds, lit on the drawing while the pointer is on the row
   const [refOffer, setRefOffer] = useState(null), dismissedOffers = useRef(new Set());   // a dimension the sketch already holds another way: offered as a reference dimension instead of an over-definition
@@ -167,26 +189,22 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   const [importKind, setImportKind] = useState(null);
   const [orbit, setOrbit] = useState(false), orbitNow = useRef(false);   // SK-019: orbit hands the mouse to the 3D view; drawing only while normal to the plane
   orbitNow.current = orbit;
+  const [sketchSources, setSketchSources] = useState([]), blocksNow = useRef(null);
   const [referenceTool, setReferenceTool] = useState(''), [bodyReference, setBodyReference] = useState('');
-  const solidOutputs = [...String(modelSource || '').matchAll(/\boutput\s+Solid\s+\w+\s+source\s+algorithm\.(\w+\.\w+)/g)].map(match => match[1]);
-  async function linkedItems(statement, reference) {
-    const [kind, name, , variant] = statement.split(/\s+/);
-    const data = await api('/api/sketch/solve', { method: 'POST', body: JSON.stringify({ referencePreview: true, source_path: sourcePath, source: modelSource,
-      plane: session.plane, reference, statement: [kind, name, '0', variant].filter(Boolean).join(' ') }) });
-    return readSketch(data.entities).items.map(item => ({ ...item, linkedStatement: statement }));
+  const solidOutputs = [...String(modelSource || '').matchAll(/\boutput\s+Solid\s+\w+\s+source\s+(?:steps|algorithm)\.(\w+\.\w+)/g)].map(match => match[1]);
+  async function linkedItems(statement, reference, items = live.current.model.items, near = null, source = modelSource) {
+    const sized = live.current.model || start, sizes = { dimensions: numbers(sized), angles: (sized.angles || []).map(text => evalAngle(text, parameters)), counts: evalCounts(sized) };
+    const data = await api('/api/sketch/solve', { method: 'POST', body: JSON.stringify({ referencePreview: true, source_path: sourcePath, source,
+      plane: session.plane, reference, ...linkRequest(items, statement, sizes, near) }) });
+    return Object.assign(linkItems(statement, data), { notes: data.notes || [] });
   }
   async function addReference() {
     setBusy(true);
     try {
       const current = live.current.model;
-      const refs = [...(current.references || session.references || [])];
-      const ref = bodyReference.trim();
-      if (!refs.includes(ref)) refs.push(ref);
-      let suffix = 1;
-      while (current.items.some(item => item.name?.startsWith('ref' + suffix + '.'))) suffix++;
-      const statement = [referenceTool, 'ref' + suffix, refs.indexOf(ref), ...(palette.projectProfile ? ['profile'] : [])].join(' ');
-      const items = await linkedItems(statement, ref);
-      commit({ ...current, references: refs, items: [...current.items, ...items] });
+      const link = newLink(current, session, bodyReference.trim(), referenceTool, palette.projectProfile && !['pierce', 'spot', 'datum', 'derived'].includes(referenceTool));
+      const items = await linkedItems(link.statement, link.reference);
+      commit({ ...current, ...link.lists, items: [...current.items, ...items] });
       setReferenceTool('');
     } catch (failure) { setProblem(failure.message); } finally { setBusy(false); }
   }
@@ -196,8 +214,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   const inferenceRadius = Number(getValues()[INFERENCE_RADIUS_ID]) || 7;      // audit SK-074: a Preference now, not a Properties field
   const displayOptions = { ellipseAxes: Boolean(palette.ellipseAxes), inferenceRadius, onDisplayChange: setPalette };
   const displayUnits = useDisplayUnits();      // the file's units: the equation curve box asks in them
-  // Every size the editor shows or opens a box with is in the document's units and decimals (audit SK-007, X-002: format.js). A ref, so the
-  // callbacks made once read today's settings; a bare number typed in a box is in that unit too (dimText).
+  // Every size the editor shows or opens a box with is in the document's units and decimals (audit SK-007, X-002: format.js). A ref, so the callbacks made once read today's settings; a bare number typed in a box is in that unit too (dimText).
   const shownRef = useRef(displayUnits); shownRef.current = displayUnits;
   const shownLength = metres => lengthValue(metres, shownRef.current), shownAngle = degrees => angleValue(degrees, shownRef.current);
   const boxUnit = displayUnit(displayUnits), dimText = text => dimensionText(text, displayUnit(shownRef.current));
@@ -214,34 +231,29 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   const otherLines = useMemo(() => otherSketchLines(overlay, session.plane, session.name || savedAs), [overlay, session.plane, session.name, savedAs]);     // the file's other sketches, faint
   const silhouette = useMemo(() => silhouettePath(meshes, session.plane), [meshes, session.plane]);
   const faceEdges = useMemo(() => faceBoundarySegments(meshes, session.plane), [meshes, session.plane]);
-  // The solid whose face this sketch is on: a new sketch knows the module clicked, a saved one names it in its PlaneFromFace module.
-  // Face edges then bring the face's outline in linked to that solid (a `face` statement), as SolidWorks' Convert Entities does: the copy
-  // from the mesh stayed where it was when the part changed (sketch pass 7: width 60 -> 70 mm, the pocket offset from the face did not follow)
+  // The solid whose face this sketch is on: a new sketch knows the module clicked, a saved one names it in its PlaneFromFace module. Face edges then bring the face's outline in linked to that solid (a `face` statement), as SolidWorks' Convert Entities does: the copy from the mesh stayed where it was when the part changed (sketch pass 7: width 60 -> 70 mm, the pocket offset from the face did not follow)
   const faceBody = useMemo(() => {
     const clicked = session.source?.face?.module;
-    if (clicked && new RegExp(String.raw`\bmodule\s+[\w.]+\s+${clicked}\s*;`).test(modelSource || '')) return `${clicked}.solid`;
+    if (clicked && new RegExp(String.raw`\bmodule\s+[\w.]+\s+${clicked}\s*;`).test(modelSource || '')) return solidNameOf(modelSource, clicked);
     const planeModule = session.name && new RegExp(String.raw`\b${session.name}\.plane\s*=\s*(\w+)\.plane\s*;`).exec(modelSource || '')?.[1];
     return (planeModule && new RegExp(String.raw`\b${planeModule}\.solid\s*=\s*(\w+\.\w+)\s*;`).exec(modelSource || '')?.[1]) || null;
   }, [session, modelSource]);
   // the face's outline, linked: `face refN I` items (exact lines and arcs, construction), with the references list they need
   const linkedFaceOutline = async current => {
-    const refs = [...(current.references || session.references || [])];
-    if (!refs.includes(faceBody)) refs.push(faceBody);
-    let suffix = 1;
-    while (current.items.some(item => item.name?.startsWith('ref' + suffix + '.'))) suffix++;
-    const items = await linkedItems(['face', 'ref' + suffix, refs.indexOf(faceBody)].join(' '), faceBody);
-    return items.length ? { ...current, references: refs, items: [...current.items, ...items] } : null;
+    const link = newLink(current, session, faceBody, 'face'), items = await linkedItems(link.statement, faceBody);
+    return items.length ? { ...current, ...link.lists, items: [...current.items, ...items] } : null;
   };
   const sliced = useMemo(() => { const n = session.plane.normal, l = Math.hypot(...n) || 1; return meshSection(meshes, session.plane, { origin: session.plane.origin || [0, 0, 0], ...planeAxes(session.plane), n: n.map(c => c / l) }).map(([p, q]) => `M${p.join(' ')}L${q.join(' ')}`).join(''); }, [meshes, session.plane]);
   const bodySegments = useMemo(() => [...pathSegments(silhouette, underlay), ...faceEdges], [silhouette, underlay, faceEdges]);
   const bodyCorners = useMemo(() => outlineCorners(bodySegments), [bodySegments]);
+  const measurable = useMemo(() => [...bodySegments, ...lineSegments(otherLines)], [bodySegments, otherLines]), measurableCorners = useMemo(() => outlineCorners(measurable), [measurable]);
   const woken = useRef([]), wakeCache = useRef(new Map());      // SK-036: the model points woken by hovering, and what each edge segment wakes
   useEffect(() => { woken.current = []; wakeCache.current = new Map(); }, [bodySegments]);
 
   // ---- solving
   const numbers = useCallback(current => current.dims.map(text => evalDimension(text, parameters)), [parameters]);
-  // quick (audit SK-052): a step of a drag. The server leaves out what matters only once the pointer is let go and the answer is merged
-  // into the last full one; the drag's end asks for a full answer (pointer up).
+  const evalCounts = useCallback(current => (current?.counts || []).map(text => evalCount(text, parameters)), [parameters]);   // %0 in a pattern: an entry of the sketch's counts list
+  // quick (audit SK-052): a step of a drag. The server leaves out what matters only once the pointer is let go and the answer is merged into the last full one; the drag's end asks for a full answer (pointer up).
   const solve = useCallback(async (current, moving, quick = false) => {
     const values = numbers(current), angles = (current.angles || []).map(text => evalAngle(text, parameters));
     const unread = unreadValue(current, values, angles);      // audit SK-040: the dimension is named and selected, so it can be found and fixed
@@ -250,13 +262,21 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     inflight.current = true;
     const id = ++sequence.current;
     try {
-      const result = await api('/api/sketch/solve', { method: 'POST', body: JSON.stringify({ entities: writeSketch(current), dimensions: values, angles, ...(moving ? { drag: moving } : {}), ...(quick && moving ? { quick: true } : {}), ...(paletteNow.current?.autoOptions ? { auto: paletteNow.current.autoOptions } : {}) }) });
-      if (id === sequence.current && !queued.current) {   // a newer model is waiting for its turn: this answer is already out of date
+      const result = await api('/api/sketch/solve', { method: 'POST', body: JSON.stringify({ entities: filledRows(current, parameters), dimensions: values, angles, counts: evalCounts(current), ...(moving ? { drag: moving } : {}), ...(quick && moving ? { quick: true } : {}), ...(paletteNow.current?.autoOptions ? { auto: paletteNow.current.autoOptions } : {}) }) });
+      const kept = moving && !result.solved ? lastShape.current.keep(current) : null;
+      if (kept && id === sequence.current && !queued.current) {      // SK-093: a drag to where the relations cannot hold leaves the last shape that met them
+        setModel(present => lastShape.current.keep(present) || present);
+        if (!quick) { setInferred('It cannot go there with the relations it has, so it stays at the last place that fits.'); queued.current = [kept, undefined]; }
+      } else if (id === sequence.current && !queued.current) {   // a newer model is waiting for its turn: this answer is already out of date
+        if (result.solved) lastShape.current.put(applySolved(current, result.points, result.radii, result.ellipses, result));
         setSolved(old => result.partial && old ? { ...old, ...result } : result);
-        setProblem(result.solved ? '' : `These relations cannot all be met: ${result.failed.slice(0, 3).map(text => readableStatement(current, text, writeItem, parameters)).join('; ')}`);      // in words, not MT statements with #n (audit SK-016)
-        setModel(present => applySolved(present, result.points, result.radii, result.ellipses));
-        // an automatic Horizontal/Vertical rule (line tool) that only repeats what the dimensions already fix comes out again (item 21). Every
-        // such rule waits here until an answer that includes it comes back: quick clicks overtake the solver, and an answer overtaken by a newer
+        setProblem(result.solved ? '' : `${CONFLICT} ${result.failed.slice(0, 3).map(text => readableStatement(current, text, writeItem, parameters)).join('; ')}`);      // in words, not MT statements with #n (audit SK-016)
+        setModel(present => {
+          const named = result.partial ? present : namedRegions(present, result);      // the names round a region are the editor's own: not a change of the sketch (SK-101)
+          if (named !== present && opened.current === sketchKey(present)) opened.current = sketchKey(named);
+          return applySolved(named, result.points, result.radii, result.ellipses, result);
+        });
+        // an automatic Horizontal/Vertical rule (line tool) that only repeats what the dimensions already fix comes out again (item 21). Every such rule waits here until an answer that includes it comes back: quick clicks overtake the solver, and an answer overtaken by a newer
         // one is skipped above, so keeping only the last line's rule lost the others and left the sketch Over-defined.
         const autos = autoRule.current; autoRule.current = [];
         const extra = autos.filter(auto => result.redundant?.includes(auto.text));
@@ -264,8 +284,9 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
           const drop = new Set(extra.map(auto => auto.text));
           const without = model => ({ ...model, items: model.items.filter(item => !(item.refs?.length === 1 && drop.has(`${item.t} ${item.refs[0]}`))) });
           setModel(present => without(present)); setInferred(`Left out the automatic ${extra.map(auto => `${auto.t} relation on ${auto.line}`).join(', ')}: already held by the other relations and dimensions.`);
-          queued.current = queued.current || [without(applySolved(current, result.points, result.radii, result.ellipses)), undefined];
+          queued.current = queued.current || [without(applySolved(current, result.points, result.radii, result.ellipses, result)), undefined];
         }
+        if (result.outside?.length) setInferred(`${result.outside.map(names => names.length > 3 ? `The shape with ${names[0]}` : names.join(', ')).join(' and ')} is outside the outline now, so it is no longer a hole.`);      // DM-049
         const repeated = (result.redundant || []).find(text => /^dim\s/.test(text) && !dismissedOffers.current.has(text));
         setRefOffer(old => repeated ? (old?.text === repeated ? old : { text: repeated }) : null);
         const reach = typedReach.current; typedReach.current = null;
@@ -279,41 +300,48 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     inflight.current = false;
     if (queued.current) { const [next, nextMoving, nextQuick] = queued.current; queued.current = null; solve(next, nextMoving, nextQuick); }
   }, [numbers, parameters]);
+  const lastShape = useRef(null); lastShape.current ||= lastGoodShape();
   const autoRule = useRef([]);       // the rules the line tool added by itself and the solver has not answered for yet: [{ t, line, text }], taken out again if redundant
   const typedReach = useRef(null);     // a position typed in the properties panel: { name, at }, checked when the solve comes back
   const typedHolds = useRef({});      // points given a typed position: held there in every later solve (heldTargets) until typed again or dragged
+  const spacingNow = useRef({}); spacingNow.current = spacing;
   useEffect(() => {
     if (session.checkpoint) {
       history.current = session.checkpoint.history.slice();
       future.current = session.checkpoint.future.slice();
       typedHolds.current = { ...session.checkpoint.holds };
+      if (session.checkpoint.spacing) setSpacing(session.checkpoint.spacing);
     }
     if (!checkpointRef) return;
-    checkpointRef.current = () => ({ model: live.current.model, history: history.current, future: future.current, holds: typedHolds.current, opened: opened.current });
-    return () => { checkpointRef.current = null; };
+    checkpointRef.current = () => ({ model: live.current.model, history: history.current, future: future.current, holds: typedHolds.current, opened: opened.current, spacing: spacingNow.current });
+    // Another tab, or the Code view, takes this editor off the screen: the session keeps the sketch as it is now, with its undo, and the editor that comes back starts from it. It came back as it was first opened, and Finish then wrote that. After Finish or Cancel the session is gone.
+    return () => { if (checkpointRef.current) session.checkpoint = checkpointRef.current(); checkpointRef.current = null; };
   }, []);
+  useEffect(() => { noteOpenWork(sourcePath, '2d', sketchKey(model) === opened.current ? '' : session.name || savedAs ? `The sketch ${session.name || savedAs}` : 'The new sketch'); }, [model, sourcePath]);   // eslint-disable-line react-hooks/exhaustive-deps
   const drawAsConstruction = useRef(false);      // SK-017: set each render, read by commit (made once)
   const afterCommit = useRef(null);      // a typed value's dimension: added to the model of the click that finishes the shape (finishTyped sets it; the click's own commit runs it)
   const commit = useCallback((made, typed = null) => {
     let next = made;
     if (afterCommit.current) { const adjust = afterCommit.current; afterCommit.current = null; try { next = adjust(made) || made; } catch { next = made; } }
     if (drawAsConstruction.current) next = asConstruction(live.current.model, next);      // SK-017: the tool panel's Construction switch is on
+    next = withSizeNames(live.current.model, next, sizeParameters.current, sizesNamed.current);
     history.current.push(live.current.model); future.current = [];
     typedReach.current = typed?.reach || null;
     if (typed?.drag) Object.assign(typedHolds.current, typed.drag);
     setModel(next); setProblem(''); solve(next, heldTargets(next, typedHolds.current, typed?.drag) || undefined);
   }, [solve]);
   useEffect(() => {
-    const linked = item => item.t === 'raw' && /^(intersect|include|face)\s/.test(item.text);
-    if (!start.items.some(linked)) { solve(start); return; }
+    if (!start.items.some(isLink)) { solve(start); return; }
     let active = true;
     setBusy(true);
-    Promise.all(start.items.map(item => linked(item) ? linkedItems(item.text, session.references?.[Number(item.text.split(/\s+/)[2])]) : [item]))
+    Promise.all(start.items.map(item => isLink(item) ? linkedItems(item.text, referenceFor(listsOf({}, session), item.text), start.items) : [item]))
       .then(groups => {
         if (!active) return;
-        const ready = { ...start, references: session.references, items: groups.flat() };
-        opened.current = JSON.stringify([writeSketch(ready), ready.dims, ready.angles]);
+        const ready = { ...start, ...listsOf({}, session), items: groups.flat() };
+        opened.current = sketchKey(ready);
         setModel(ready); solve(ready);
+        const notes = groups.flatMap(group => group.notes || []);      // a linked edge that is gone, or may be another one now (audit SK-078)
+        if (notes.length) setInferred(notes.join(' '));
       }).catch(error => { if (active) setProblem(error.message); }).finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -334,8 +362,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
       setView({ scale: Math.min(size.w, size.h) / 0.3, ox: w > size.w * 0.4 ? edge.left + w / 2 : size.w / 2, oy: h > size.h * 0.4 ? edge.top + h / 2 : size.h / 2 });
     }
   }, [size, view, start, underlayBounds]);
-  // What floats over the drawing right now (the Browser panel beside it, the Finish bar, the status chip, the view toolbar), for Fit and zooms:
-  // positioned elements that overlap the drawing and are not part of it. Read from the page when asked, since panels open, close and move.
+  // What floats over the drawing right now (the Browser panel beside it, the Finish bar, the status chip, the view toolbar), for Fit and zooms: positioned elements that overlap the drawing and are not part of it. Read from the page when asked, since panels open, close and move.
   const clearOf = () => {
     const element = host.current; if (!element) return null;
     const box = element.getBoundingClientRect(), rects = [];
@@ -352,14 +379,13 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   const toScreen = useCallback(([a, b]) => [v.ox + a * v.scale, v.oy - b * v.scale], [v]);
   const toWorld = useCallback((x, y) => [(x - v.ox) / v.scale, (v.oy - y) / v.scale], [v]);
   const grid = gridStep(v.scale, (Number(getValues()['sketch.gridSpacing']) || 0) / 1000);      // audit SK-086: a set spacing, or one that follows the zoom
-  // Everything drawn, as spots on the plane: the points, and the solved outline of each edge (a circle reaches past its centre).
-  // and the values put somewhere (at): Fit framed only the shapes, so a value placed out beside them ended up under the Browser or the status line
+  // Everything drawn, as spots on the plane: the points, and the solved outline of each edge (a circle reaches past its centre). and the values put somewhere (at): Fit framed only the shapes, so a value placed out beside them ended up under the Browser or the status line
   const spotsOf = current => { const endless = new Set(live.current.solved?.infinite || []); return [...pointsOf(current).map(p => [p.u, p.v]), ...Object.entries(live.current.solved?.samples || {}).filter(([name]) => !endless.has(name)).flatMap(([, run]) => run), ...placedLabelSpots(current)]; };
   const viewHistory = useRef([]);     // the views before this one, for Shift+F (previous view)
   const goTo = next => setView(old => { viewHistory.current = rememberView(viewHistory.current, old); return next; });
   const zoomToSelection = useCallback(() => {     // Z: fill the view with what is selected (a point alone: a close look at it); nothing selected: the whole sketch
     const model = live.current.model, keys = [...live.current.selection].flatMap(key => {   // an edge also brings its end points (a straight line has no samples)
-      const item = key.startsWith('e:') ? model.items.find(row => row.name === key.slice(2)) : null;
+      const item = key.startsWith('e:') ? edgesOf(model).find(row => row.name === key.slice(2)) : null;
       const ends = !item ? [] : item.t === 'spline' ? item.points : [item.a, item.b, item.c].filter(Boolean);
       return [key, ...ends.map(name => `p:${name}`)];
     });
@@ -388,7 +414,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   }, [v, grid, size, toWorld]);
 
   // ---- finding what is under the pointer
-  const allPoints = useMemo(() => [pointAt(model, ORIGIN), ...pointsOf(model), ...derivedPointsOf(model)], [model]);   // a fillet's ends and centre too (32c)
+  const allPoints = useMemo(() => [pointAt(model, ORIGIN), ...pointsOf(model), ...alongEquations(model, derivedPointsOf(model))], [model]);   // a fillet's ends and centre too (32c)
   const samples = solved?.samples || {};
   const edgeLine = useCallback(edge => {
     if (samples[edge.name]) return samples[edge.name];
@@ -408,7 +434,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     const [ox, oy] = toScreen([0, 0]);
     return Math.abs(y - oy) <= EDGE_PX ? { name: 'H', t: 'axis' } : Math.abs(x - ox) <= EDGE_PX ? { name: 'V', t: 'axis' } : null;
   };
-  const nearestEdge = useCallback((x, y) => nearestEdgeOf(edgesOf(model), edgeLine, x, y, toScreen, { tight: 5, generous: 13 }[getValues()['sketch.pickRadius']] || EDGE_PX), [model, edgeLine, toScreen]);
+  const nearestEdge = useCallback((x, y, within) => nearestEdgeOf(edgesOf(model), edgeLine, x, y, toScreen, within || { tight: 5, generous: 13 }[getValues()['sketch.pickRadius']] || EDGE_PX), [model, edgeLine, toScreen]);
   const edgePaths = useMemo(() => new Map(edgesOf(model).map(edge => [edge.name, pathOf(edgeLine(edge))])), [model, edgeLine]);     // each edge's outline, worked out once per model
   const outline3d = useCallback(() => orbitLines(edgesOf(model), edgeLine, edge => isConstruction(model, edge.name), allPoints.filter(Boolean).map(p => [p.name, p.u, p.v])), [model, edgeLine, allPoints]);
   // SK-019 (round 3): a press or click in the turned 3D view, met with the plane, runs the editor's own pointer handlers at that plane point
@@ -451,28 +477,26 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     // audit SK-036: hovering a model edge wakes its midpoint (or a round edge's centre), a corner wakes itself; woken points snap and line up
     if (!hit && !event.altKey && !snapsOff.current.has('body') && !NO_GUIDES.includes(tool) && tool !== 'select' && bodySegments.length) {
       const woke = wokenUnder(woken.current, x, y, toScreen, SNAP_PX);
-      if (woke && (!onBody || onBody.kind !== 'corner')) onBody = { at: woke.at, kind: woke.kind === 'centre' ? 'centre' : 'woken' };
+      if (woke && (!onBody || onBody.kind !== 'corner')) onBody = { at: woke.at, kind: ['centre', 'midpoint'].includes(woke.kind) ? woke.kind : 'woken' };
       else if (onBody?.kind === 'corner') woken.current = wake(woken.current, { kind: 'corner', at: onBody.at });
       else if (onBody?.kind === 'edge') { const index = segmentUnder(bodySegments, x, y, toScreen, 6); if (index >= 0) { if (!wakeCache.current.has(index)) wakeCache.current.set(index, wakeOf(bodySegments, index)); woken.current = wake(woken.current, wakeCache.current.get(index)); } }
     }
     if (hit) world = [hit.u, hit.v];
     else if (onBody) world = onBody.at;
     else if (!event.altKey && !NO_GUIDES.includes(tool)) {     // alignment guides help drawing; a tool that picks what is there uses the pointer as it is (item 34)
-      // Select with nothing held only picks: no midpoint mark and no "in line" guides while the pointer just moves over the drawing (they showed
-      // under Select on 21 Nov). Dragging a point or a line under Select still lines it up with the others.
+      // Select with nothing held only picks: no midpoint mark and no "in line" guides while the pointer just moves over the drawing (they showed under Select on 21 Nov). Dragging a point or a line under Select still lines it up with the others.
       const picking = !alignsPointer(tool, Boolean(drag.current));
       // Alignment help (as in SolidWorks and Fusion): the midpoint of a line, and a dashed guide when the cursor lines up horizontally or vertically with a point
       // already drawn or with where this shape started. The cursor snaps onto the guide; Alt turns all of it off.
       for (const edge of snapsOff.current.has('midpoint') || picking ? [] : edgesOf(model)) {
-        if (edge.t !== 'line') continue;
-        const a = pointAt(model, edge.a), b = pointAt(model, edge.b);
-        if (!a || !b) continue;
-        const middle = [(a.u + b.u) / 2, (a.v + b.v) / 2], [mx, my] = toScreen(middle);
-        if (Math.hypot(mx - x, my - y) < SNAP_PX) { midpoint = middle; world = middle; break; }
+        const middle = middleOf(model, edge);
+        if (!middle) continue;
+        const [mx, my] = toScreen(middle);
+        if (Math.hypot(mx - x, my - y) < SNAP_PX) { midpoint = middle; world = middle; if (edge.t !== 'axis' && holdsPoint(tool, draft)) onEdges = [`mid:${edge.name}`]; break; }      // the new point is held at the middle (SK-088)
       }
       // The line tools also snap onto an edge, or onto the crossing of two, and relate the new point to it (the relation is added when the point is made): the pointer
       // is then "on line" or "intersection", as in SolidWorks. A point or a midpoint nearby wins over both.
-      if (!midpoint && (tool === 'line' || tool === 'axis' || tool === 'arc' || tool === 'spline' || (tool === 'circle' && !draft) || tool === 'rect' || (tool === 'polygon' && !draft) || (tool === 'slot' && !draft?.second) || (tool === 'ellipse' && !draft))) {     // the tools whose clicks make points the snap can hold on an edge (S-a: the rectangle's corners, the polygon, slot and ellipse centres too)
+      if (!midpoint && holdsPoint(tool, draft)) {     // the tools whose clicks make points the snap can hold on an edge (S-a: the rectangle's corners, the polygon, slot and ellipse centres too)
         const snap = edgeSnap(edgesOf(model), edgeLine, x, y, toScreen, SNAP_PX), edgeOn = !snapsOff.current.has('edge');
         if (snap && edgeOn) { onEdges = snap.edges.map(row => row.name); crossing = snap.crossing; const spot = snap.crossing || snap.edges[0].at; world = toWorld(spot[0], spot[1]); }
         // a circle or arc: its four quadrant points (left, right, top, bottom) win over the rim as the pointer comes near one
@@ -538,7 +562,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   const ensure = (current, at) => at.point ? [current, at.point.name] : addPoint(current, at.world[0], at.world[1]);
   const startValue = at => at.point ? { name: at.point.name, at: [at.point.u, at.point.v] } : { at: at.world, ...(at.onEdges ? { onEdges: at.onEdges } : {}) };
   // A point made on an edge, or on two, is held there by an "on" rule (the edge's line, or circle), as the point is made.
-  const relateOn = (current, name, edges) => (edges || []).reduce((model, edge) => addMidpoint(model, name, edge, 'online'), current);
+  const relateOn = (current, name, edges) => (edges || []).reduce((model, edge) => edge.startsWith('mid:') ? addMidpoint(model, name, edge.slice(4)) : addMidpoint(model, name, edge, 'online'), current);
   // A rectangle corner or centre: the point it snapped to, or a new point held on the edge it was snapped onto ([model, name], name undefined for a free spot: the rectangle makes it)
   const holdCorner = (current, name, world, onEdges) => {
     if (name || !onEdges?.length) return [current, name];
@@ -625,10 +649,10 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     if (result.ask) {
       // beside the click, clear of the copies a pattern would make (their orbs at the values offered): the box sat over one of a bolt circle's holes
       const click = [at?.x ?? 120, at?.y ?? 120], spots = [click];
-      try { if (result.orbs) for (const orb of result.orbs(Object.fromEntries(result.ask.map(field => [field.key, field.value])), [])) { const [ox, oy] = toScreen(orb.at); spots.push([ox - 18, oy - 18], [ox + 18, oy + 18]); } } catch { /* no orbs */ }
+      try { if (result.orbs) for (const orb of result.orbs(Object.fromEntries(result.ask.map(field => [field.key, field.value])), result.skip || [])) { const [ox, oy] = toScreen(orb.at); spots.push([ox - 18, oy - 18], [ox + 18, oy + 18]); } } catch { /* no orbs */ }
       const avoid = spots.length > 1 ? { x0: Math.min(...spots.map(q => q[0])), y0: Math.min(...spots.map(q => q[1])), x1: Math.max(...spots.map(q => q[0])), y1: Math.max(...spots.map(q => q[1])) } : null;
-      const [x, y] = promptSpot(click, size.w ? size : null, avoid, { w: 250, h: 190 }, 10, covers);
-      setSkipped([]); setAskValues(null); setAsk({ fields: result.ask, finish: result.finish, orbs: result.orbs, preview: result.orbs ? setAskValues : result.ghost ? answers => setOffsetGhost(result.ghost(answers)) : undefined, x, y }); return;      // SK-070: a tool's own preview (the chamfer's cut)
+      const [x, y] = promptSpot(click, size.w ? size : null, avoid, { w: 250, h: Math.max(190, 55 + 59 * result.ask.length) }, 10, covers);      // as tall as its rows (Edit pattern went below the window)
+      setSkipped(result.skip || []); setAskValues(null); setAsk({ title: result.title, fields: result.ask, finish: result.finish, orbs: result.orbs, preview: result.orbs ? setAskValues : result.ghost ? answers => setOffsetGhost(result.ghost(answers)) : undefined, x, y }); return;      // SK-070: a tool's own preview (the chamfer's cut)
     }
     setProblem(''); commit(result);
   };
@@ -639,7 +663,110 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     const names = points.length ? points : corner && cornerEdges(now, corner) ? [corner] : [];
     if (names.length) setPrompt({ fillet: names, x: Math.max(20, size.w / 2 - 110), y: 90, text: lastValue(window.localStorage, FILLET_KEY, '5 mm') });
   }, [tool]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // SK-073 / SK-079: a click on the part. Convert edge brings what was clicked in, linked; after "Pick the new edge" it takes the lost edge's name.
+  const lostName = useRef(null);
+  // `measure`: the Dimension tool's click (DM-032): what came in is measured in the same click, and is construction: as a line of the outline it was an open end.
+  const toMeasure = useRef(null), broughtToMeasure = useRef([]);
+  const partClick = async (key, at, measure = false) => {
+    const now = live.current.model, scale = live.current.view?.scale ?? v.scale;
+    const asked = key === 'pick-new-edge' ? pickForLost(now, lostName.current, { ...at, raw: toWorld(at.x, at.y) }, scale)
+      : pickOnPart({ meshes, plane: session.plane, source: modelSource, sketch: session.name, model: now, session, profile: !measure, faceBody, otherLines }, { ...at, raw: toWorld(at.x, at.y) }, toScreen, scale, { loop: at.noAuto });
+    if (!asked) { setTool('select'); return; }
+    if (asked.error && measure && draft) { clickNow(at); return; }      // nothing to measure there: the click places the value
+    if (asked.error) { setProblem(asked.error); return; }
+    setBusy(true); setProblem('');
+    try {
+      if (asked.neighbour) {      // an edge or corner of another part, seen from the assembly: an input of this part, which the sketch then reads
+        if (key === 'pick-new-edge') throw new Error('Click an edge of this part. For one of another part, choose Convert edge.');
+        const brought = await bringIn({ mesh: asked.neighbour, plane: session.plane, at: asked.near.at, reach: asked.near.reach });
+        const link = newLink(now, session, brought.reference, brought.reads, !measure), made = await linkedItems(link.statement, brought.reference, now.items, null, brought.source);
+        const put = withPicked(live.current.model, link.lists, made, brought.words);
+        if (measure) { measureTo(put, at, made[0]?.linkedStatement); return; }
+        if (!put.known) commit(put.model);
+        setSelection(new Set(put.names.map(name => `${put.model.items.some(item => item.name === name && item.t === 'point') ? 'p' : 'e'}:${name}`)));
+        setInferred(put.known ? put.text : `Brought in ${brought.words}. Dimension to it; Finish in the assembly makes it follow.`);
+        return;
+      }
+      const lists = { ...listsOf(now, session), ...asked.lists }, items = await linkedItems(asked.statement, referenceFor(lists, asked.statement), now.items, asked.near);
+      if (key === 'pick-new-edge') { commit(withNewEdge(live.current.model, asked.statement, items)); setInferred(`${lostName.current} is that edge now. The sizes and relations to it stay.`); setTool('select'); return; }
+      const made = withPicked(live.current.model, asked.lists, items, asked.body);
+      if (measure) { measureTo(made, at, items[0]?.linkedStatement); return; }
+      if (!made.known) commit(made.model);
+      setSelection(new Set(made.names.map(name => `${made.model.items.some(item => item.name === name && item.t === 'point') ? 'p' : 'e'}:${name}`))); setInferred(made.text);
+    } catch (failure) { setProblem(failure.message); } finally { setBusy(false); }
+  };
+  const measureTo = (made, at, statement) => {
+    toMeasure.current = { name: made.names[0], at };
+    if (made.known) { measureNow(); return; }
+    broughtToMeasure.current.push({ before: live.current.model, statement });
+    commit(made.model); setInferred(made.text);
+  };
+  const measureNow = () => {
+    const next = toMeasure.current;
+    if (!next || !live.current.model.items.some(item => item.name === next.name)) return;
+    toMeasure.current = null;
+    clickNow(clickOn(live.current.model, next.name, next.at, toScreen));
+  };
+  useEffect(() => { if (toMeasure.current) measureNow(); }, [model]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {      // the size was not made after all: what came in for it goes out again
+    if (draft || prompt || busy || !broughtToMeasure.current.length) return undefined;
+    const wait = setTimeout(() => {
+      const now = live.current.model, brought = broughtToMeasure.current, steps = toMeasure.current ? 0 : unusedSteps(now, brought, history.current);
+      broughtToMeasure.current = [];
+      if (!steps) return;
+      const before = history.current[history.current.length - steps];
+      history.current.splice(-steps); setModel(before); solve(before); setInferred('');
+    }, 300);
+    return () => clearTimeout(wait);
+  }, [draft, prompt, busy, model]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // SK-074: Project as linked statements, one for each body drawn; false when a body has no name in the model (its outline is then copied, as before)
+  // `kind`: silhouette (the outline alone) and spun (about the line `axis`) go the same way (SK-075)
+  const projectLinked = (kind = 'project', axis = null) => {
+    const now = live.current.model, solids = [...new Set((meshes || []).filter(mesh => !isNeighbour(mesh.id)).map(mesh => solidOfMesh(mesh, modelSource)))];
+    if (!solids.length || solids.includes(null)) return false;
+    const bodies = [...new Set(solids.map(solid => solidBefore(modelSource, solid, session.name)).filter(Boolean))];
+    if (!bodies.length) { setProblem('Every body here is made from this sketch, so its edges cannot go into it.'); return true; }
+    setBusy(true); setProblem('');
+    (async () => {
+      let next = now;
+      for (const body of bodies) {
+        const link = newLink(next, session, body, kind, palette.projectProfile, kind === 'silhouette' ? ['outer'] : axis ? [axis] : []);
+        next = { ...next, ...link.lists, items: [...next.items, ...await linkedItems(link.statement, body, next.items)] };
+      }
+      const many = edgesOf(next).length - edgesOf(now).length;
+      if (many > MOST_PROJECTED) { setProblem(`That would bring in ${many} edges, too many for a sketch to work with. Use Convert edge and click the ones you need.`); return; }
+      if (live.current.model !== now) { setProblem('The sketch was changed while the edges were worked out. Choose the tool again.'); return; }
+      commit(next); setInferred(`Brought in ${many} edges ${{ silhouette: 'of the outline', spun: 'swept spinning about the line' }[kind] || 'seen through the plane'}, linked to ${bodies.join(' and ')}: they follow the part when it changes. Turn Keep link off for a plain copy.`);
+    })().catch(failure => setProblem(failure.message)).finally(() => setBusy(false));
+    return true;
+  };
+  // SK-082: the spots of the part a click snapped to, until the point drawn there is in the sketch; it is then held to that edge or corner of the part,
+  // linked. What was drawn stays as it is when the part gives no such edge there or the sketch would then say the same thing twice.
+  const snapSpots = useRef([]), linkingSnap = useRef(false), [snapTurn, setSnapTurn] = useState(0);      // the next spot waits its turn when shapes are drawn quickly
+  useEffect(() => {
+    const found = palette.linkSnaps === false || linkingSnap.current || drag.current ? [] : snappedPoints(model, snapSpots.current);
+    if (!found.length) return;
+    const [{ spot, point }] = found;
+    snapSpots.current = snapSpots.current.filter(row => row !== spot);
+    const [x, y] = toScreen(spot.at), asked = pickOnPart({ meshes, plane: session.plane, source: modelSource, sketch: session.name, model, session, profile: false, faceBody }, { x, y, world: spot.at }, toScreen, v.scale);
+    if (asked.error || asked.neighbour) return;
+    linkingSnap.current = true;
+    const later = () => { snapSpots.current = [...snapSpots.current, spot]; };      // the sketch was changed meanwhile: once more with what it is now
+    (async () => {
+      const items = await linkedItems(asked.statement, asked.reference, model.items, { at: spot.at, reach: spot.kind === 'edge' ? 3 / v.scale : 1e-6, take: 'edge' });
+      const now = live.current.model;
+      if (drag.current || listsOf(now, session).references.length !== listsOf(model, session).references.length || now.items.some(item => item.name === items[0]?.name)) { later(); return; }
+      const made = withPicked(now, asked.lists, items, asked.body), held = heldToPart(made.model, point, made.names[0]);
+      if (!held) return;
+      const answer = await api('/api/sketch/solve', { method: 'POST', body: JSON.stringify({ entities: filledRows(held, parameters), dimensions: numbers(held), angles: (held.angles || []).map(text => evalAngle(text, parameters)), counts: evalCounts(held) }) });
+      if (!answer.solved || (answer.redundant || []).length > (live.current.solved?.redundant || []).length) return;
+      if (live.current.model !== now) { later(); return; }
+      commit(held); setInferred(`${made.names[0]} of ${asked.body} holds that point: it follows the part when it changes. Turn Link snaps off to take the place only.`);
+    })().catch(() => { /* the point keeps the place it was given */ }).finally(() => { linkingSnap.current = false; setSnapTurn(turn => turn + 1); });
+  }, [model, snapTurn]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!linkingSnap.current) snapSpots.current = []; }, [tool]);
   const runClickTool = (key, at) => {
+    if (CLICK_TOOLS[key].steps[0] === 'part') { partClick(key, at); return; }
     const def = CLICK_TOOLS[key], taken = draft?.picks || [], step = def.steps[taken.length];
     const wantsEdge = ['edge', 'line', 'round'].includes(step);
     let edge = wantsEdge || !at.point ? nearestEdge(at.x, at.y) : null;
@@ -651,13 +778,15 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     const picks = [...taken, pick];
     if (picks.length < def.steps.length) { setProblem(''); setDraft({ picks }); return; }
     setDraft(null);
-    const made = def.make(live.current.model, picks, { sides: Number(variants.polygon || 6), selection, g2: variants.blend === 'g2', level: variants.blend, mode: variants.chamfer || 'equal', samples: live.current.solved?.samples || {} });
+    const made = def.make(live.current.model, picks, { sides: Number(variants.polygon || 6), selection, parameters, g2: variants.blend === 'g2', level: variants.blend, mode: variants.chamfer || 'equal', samples: live.current.solved?.samples || {} });
     if (key === 'chamfer' && made?.ask) {      // the last distances are offered again, and kept when it is applied
       const fields = made.ask.map(field => ({ ...field, value: lastValue(window.localStorage, CHAMFER_KEY + field.key, field.value) }));
       toolResult({ ...made, ask: fields, finish: (current, answers) => { fields.forEach(field => rememberValue(window.localStorage, CHAMFER_KEY + field.key, answers[field.key])); return made.finish(current, answers); } }, at);
     } else toolResult(made, at);
   };
-  const click = (...args) => runClick({ live, tool, variants, runClickTool, commit, CONSTRAINT_TOOLS, draft, applyRule, nearestEdge, applyConstraint, setDraft, setProblem, palette, setSelection, session, meshes, setPrompt, FILLET_KEY, filletFirst, setInferred, dynamicPick, mirrorLineAt, dynSeen, setDynMirror, setDynamicPick, setTool, selectedEdges, shownLength, allPoints, v, shownAngle, startPlacing, askDimension, shownRef, curveOverPoint, prompt, resolveStart, ensure, startValue, relateOn, autoRule, holdCorner, toWorld, slotHalf, toScreen, finishSpline, offsetPick, pickKey }, ...args);      // sketchClick.js (audit SK-046)
+  const modelEdgeFor = at => takesModelEdge({ tool, variant: variants.dimension || 'smart', draft, prompt, at }) && !nearestEdge(at.x, at.y) ? modelEdgeUnder(measurableCorners, measurable, at.x, at.y, toScreen) : null;
+  const click = (...args) => { const spot = palette.linkSnaps !== false && tool !== 'select' && snapSpot(args[0]); if (spot) snapSpots.current = [...snapSpots.current.slice(-7), spot]; if (modelEdgeFor(args[0])) { partClick('convert-edge', args[0], true); return undefined; } return clickNow(...args); };
+  const clickNow = (...args) => runClick({ live, tool, variants, runClickTool, commit, CONSTRAINT_TOOLS, draft, applyRule, nearestEdge, applyConstraint, setDraft, setProblem, palette, setSelection, session, meshes, setPrompt, FILLET_KEY, filletFirst, setInferred, dynamicPick, mirrorLineAt, dynSeen, setDynMirror, setDynamicPick, setTool, selectedEdges, shownLength, allPoints, v, shownAngle, startPlacing, askDimension, shownRef, curveOverPoint, prompt, resolveStart, ensure, startValue, relateOn, autoRule, holdCorner, toWorld, slotHalf, toScreen, finishSpline, offsetPick, pickKey, askPathLength: (...row) => askPathLength(...row) }, ...args);      // sketchClick.js (audit SK-046)
   // Offset with nothing selected waits for a click, as SolidWorks' Offset Entities does: a sketch shape gives its chain; on a face, the
   // face's outline (dashed, not yet in the sketch) is brought in first and offset (sketch pass 7: Offset only said "select first" and the
   // face's outline could not be selected at all)
@@ -690,11 +819,11 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   // ---- grabbing what is already drawn: under the select tool and every drawing tool (not while a shape is being drawn, nor under a tool that works on a click)
   const canGrab = (tool === 'select' || getValues()['sketch.dragToMove'] !== false) && ['select', 'point', 'line', 'axis', 'rect', 'rect-centre', 'circle', 'arc', 'spline'].includes(tool);
   const grabTarget = at => {
-    if (at.point) return at.point.name === ORIGIN || at.point.fixed || heldByCurve(model, at.point.name) ? null : { points: [at.point.name] };
+    if (at.point) return at.point.name === ORIGIN || at.point.fixed || copyHeld(model, at.point.name) || heldByCurve(model, at.point.name) ? null : { points: [at.point.name] };
     const edge = nearestEdge(at.x, at.y);
     if (!edge) return null;
     const names = (edge.t === 'circle' || edge.t === 'ellipse') ? [edge.c] : edge.t === 'arc' ? [edge.c, edge.a, edge.b] : edge.t === 'spline' ? edge.points : [edge.a, edge.b];
-    const movable = names.filter(name => name !== ORIGIN && pointAt(model, name) && !pointAt(model, name).fixed && !heldByCurve(model, name));
+    const movable = names.filter(name => name !== ORIGIN && pointAt(model, name) && !pointAt(model, name).fixed && !copyHeld(model, name) && !heldByCurve(model, name));
     return movable.length ? { points: movable, edge: edge.name } : null;
   };
 
@@ -711,11 +840,12 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     const rim = near.t === 'circle' ? near.r : (p => p ? Math.hypot(p.u - round.u, p.v - round.v) : 0)(pointAt(current, near.a));
     return roundBeatsPoint(toScreen([at.point.u, at.point.v]), toScreen([round.u, round.v]), rim * v.scale, [at.x, at.y]) ? { ...at, point: null } : at;
   };
+  const wordsAt = at => (!at.point && !nearestEdge(at.x, at.y, 4) && textAt(live.current.model, samples, at.world, 4 / v.scale)) || null;      // a letter, unless a line runs right under the pointer
   const pickKey = at => {
     if (at.point && (tool !== 'select' || palette.selPoints !== false)) return `p:${at.point.name}`;
     if (tool === 'select' && palette.selCurves === false) return null;
-    const edge = nearestEdge(at.x, at.y);
-    return edge ? `e:${edge.name}` : null;
+    const words = tool === 'select' && wordsAt(at), edge = !words && nearestEdge(at.x, at.y);      // a letter takes its whole text
+    return edge || words ? `e:${edge?.name || words}` : null;
   };
 
   // ---- pointer
@@ -780,7 +910,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
       const now = live.current.model;
       // a held key (auto-repeat) or something still to redo must not carry Ctrl+Z out of the sketch into the features before it
       // audit SK-043: the first Ctrl+Z at the start says so; only a second one soon after leaves the sketch
-      const step = undoAtStart({ unchanged: !future.current.length && JSON.stringify([writeSketch(now), now.dims, now.angles]) === opened.current, repeat: repeat === true, askedAt: undoAsked.current });
+      const step = undoAtStart({ unchanged: !future.current.length && sketchKey(now) === opened.current, repeat: repeat === true, askedAt: undoAsked.current });
       if (step === 'leave') { undoAsked.current = 0; onCancel(); window.setTimeout(() => window.dispatchEvent(new Event('mt-undo-feature')), 60); }
       else if (step === 'ask') { undoAsked.current = Date.now(); setInferred(UNDO_ASK); }
       else setInferred('Nothing left to undo in this sketch.');
@@ -794,16 +924,16 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   // solve are offered, and the pointer on one draws what the sketch would become.
   const [repair, setRepair] = useState(null), [repairPreview, setRepairPreview] = useState(null), repairSeq = useRef(0), repairDismissed = useRef('');
   useEffect(() => {
-    const id = ++repairSeq.current, culprits = solved && !solved.solved ? solved.culprits || [] : [];
+    const id = ++repairSeq.current, culprits = solved && !solved.solved ? solved.culprits?.length ? solved.culprits : (solved.offers || []).map(row => row.text) : [];
     setRepairPreview(null);
     if (!culprits.length || repairDismissed.current === culprits.join('|')) { setRepair(null); return; }
     const current = live.current.model, previous = history.current[history.current.length - 1] || null;
     const trial = async candidate => {
       const values = numbers(candidate), angles = (candidate.angles || []).map(text => evalAngle(text, parameters));
       if (values.some(value => !Number.isFinite(value)) || angles.some(value => !Number.isFinite(value))) return null;
-      return api('/api/sketch/solve', { method: 'POST', body: JSON.stringify({ entities: writeSketch(candidate), dimensions: values, angles }) });
+      return api('/api/sketch/solve', { method: 'POST', body: JSON.stringify({ entities: filledRows(candidate, parameters), dimensions: values, angles, counts: evalCounts(candidate) }) });
     };
-    tryRepairs(repairChoices(current, previous, culprits, { writeItem, parameters }), trial).then(found => { if (id === repairSeq.current) setRepair(found.length ? { culprits, choices: found } : null); });
+    tryRepairs(repairChoices(current, previous, culprits, { writeItem, parameters, offers: solved.offers || [] }), trial).then(found => { if (id === repairSeq.current) setRepair(found.length ? { culprits, choices: found } : null); });
   }, [solved]);   // eslint-disable-line react-hooks/exhaustive-deps
   const applyRepair = choice => {
     setRepair(null); setRepairPreview(null);
@@ -814,26 +944,23 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   // What Finish (and Save, which writes the open sketch too) puts in the MT, or why it cannot yet
   const written = useCallback(auto => {
     const state = live.current;
+    if (state.model.editing) return { problem: `Block ${state.model.editing.name} is open. Press Done first.` };      // SK-114
     if (!state.solved?.solved) return { problem: state.solved ? 'Fix the conflicting relations first.' : 'The sketch is still being solved.' };
     const linkedOnly = state.model.items.length && state.model.items.every(item => item.linkedStatement);
     if (!state.solved.closed && !state.solved.path_ok && !linkedOnly) return { problem: state.solved.profile_message || 'The sketch has no closed profile yet.' };
     const drawn = pointsOf(state.model).map(point => [point.u, point.v]), spots = drawn.length ? drawn : [[0, 0]];   // the sketch's reach on its plane, for framing the view afterwards
     const bounds = [[Math.min(...spots.map(p => p[0])), Math.min(...spots.map(p => p[1]))], [Math.max(...spots.map(p => p[0])), Math.max(...spots.map(p => p[1]))]];
     const out = auto && state.solved.suggest?.length ? applySuggestions(state.model, state.solved.suggest) : state.model;     // Finish with AutoConstrain (P3)
-    const links = new Set();
-    const entities = out.items.flatMap(item => {
-      if (!item.linkedStatement) return [writeItem(item)];
-      if (links.has(item.linkedStatement)) return [];
-      links.add(item.linkedStatement);
-      return [item.linkedStatement];
-    });
-    return { entities, dims: out.dims, angles: out.angles || [], bounds, references: out.references || session.references, saved: () => { opened.current = JSON.stringify([writeSketch(out), out.dims, out.angles]); } };
+    const { references: held, ...lists } = listsOf(out, session), { entities, references, ...others } = usedReferences(writeLinked(out.items), held, lists);
+    const sized = withSizeNames(null, out, sizeParameters.current, sizesNamed.current), put = writeSizes({ entities, dims: sized.dims, angles: sized.angles || [], counts: sized.counts, words: sized.words }, new Set(sized.keepSizes || []));
+    return { ...put, ...(put.sizes.length || session.sizes?.length ? { renamed: sized.renamed || {} } : { sizes: undefined }), bounds, references, others, saved: () => { opened.current = sketchKey(out); if (sketchKey(live.current.model) === opened.current) noteOpenWork(sourcePath, '2d', ''); } };
   }, [session]);
   const finish = useCallback(async () => {
+    if (live.current.model.editing) { blocksNow.current.done(); return; }      // an open block is finished first (SK-114)
     const out = written(paletteNow.current.autoFinish);
     if (out.problem) { setProblem(out.problem); return; }
     setBusy(true); setProblem('');
-    try { await onFinish(out.entities, out.dims, out.angles, out.bounds, out.references); } catch (failure) { setProblem(failure.message); setBusy(false); }
+    try { await onFinish(out.entities, out.dims, out.angles, out.bounds, out.references, out.counts, out.others, out.sizes && { sizes: out.sizes, renamed: out.renamed }); } catch (failure) { setProblem(failure.message); setBusy(false); }
   }, [onFinish, written]);
   useEffect(() => {     // Ctrl+S with the sketch open saves it too (as SolidWorks does): a reload had lost a sketch not yet finished (sketch pass 7)
     if (!saveRef) return undefined;
@@ -845,7 +972,8 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   // Cancelling throws the sketch away (a new one) or its changes (an edit): ask first, unless nothing was drawn or changed.
   const requestCancel = useCallback(() => {
     const now = live.current.model;
-    if (JSON.stringify([writeSketch(now), now.dims, now.angles]) === opened.current) onCancel(); else setConfirmCancel(true);
+    if (now.editing) { blocksNow.current.cancel(); return; }      // Esc in an open block leaves the block, not the sketch (SK-114)
+    if (sketchKey(now) === opened.current) onCancel(); else setConfirmCancel(true);
   }, [onCancel]);
   const selectionConstraint = name => {      // a constraint tool picked with its two items already selected: apply it straight away
     const points = [...selection].filter(key => key.startsWith('p:')).map(key => key.slice(2));
@@ -857,27 +985,41 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     return true;
   };
   // A relation worked out for what is selected: level or upright for lines (each one), else the same path the ribbon's relation tools take.
+  // The length along lines, arcs, circles and splines, asked for in the value box (DM-018, DM-019): a spline as long as the solver's own curve.
+  const askPathLength = (names, spot) => {
+    const now = live.current.model, along = line => line.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - line[i][0], p[1] - line[i][1]), 0);
+    const rows = names.map(edgeName => edgesOf(now).find(edge => edge.name === edgeName)).filter(Boolean), length = rows.reduce((sum, edge) => sum + (edge.t === 'spline' ? along(edgeLine(edge)) : pathLength(now, [edge.name])), 0);
+    const middle = rows.length && edgeLine(rows[0]), [x, y] = spot || (middle?.length ? toScreen(middle[Math.floor(middle.length / 2)]) : [size.w / 2, size.h / 2]);
+    if (length > 0) { setProblem(''); setPrompt({ pathOf: names, x, y, text: shownLength(length) }); }
+  };
   const applyRelation = name => {
     const points = [...selection].filter(key => key.startsWith('p:')), lines = selectedEdges().map(edgeName => edgesOf(live.current.model).find(edge => edge.name === edgeName)).filter(Boolean);
     if ((name === 'horizontal' || name === 'vertical') && !points.length && lines.length && lines.every(edge => edge.t === 'line' || edge.t === 'axis')) {
       commit(lines.reduce((current, edge) => addRule(current, name, [edge.name]), live.current.model)); setSelection(new Set()); return true;
     }
+    if (name === 'pathlength') { askPathLength(lines.map(edge => edge.name)); setSelection(new Set()); return true; }      // DM-018: the value box at once
     if (EXTRA_RELATIONS.some(row => row.name === name)) { commit(applyExtraRelation(live.current.model, name, points.map(key => key.slice(2)), lines)); setSelection(new Set()); return true; }      // audit SK-065: from the right-click menu
     return selectionConstraint(name);
   };
   // Right-click: what is under the pointer joins the selection (unless it is in it already), then the menu for it opens. A right-drag that panned is not a click.
-  const onContext = (...args) => runOnContext({ panMoved, tool, draft, locate, setDraft, live, setSelection, setMenu, nearestEdge, selection, snapsOff, history, future, snapGrid, recentTools }, ...args);      // sketchPointer.js (audit SK-046)
+  const onContext = (...args) => runOnContext({ wordsAt, blockMenu, panMoved, tool, draft, locate, setDraft, live, setSelection, setMenu, nearestEdge, selection, snapsOff, history, future, snapGrid, recentTools }, ...args);      // sketchPointer.js (audit SK-046)
   menuNow.current = menu;      // read by the key handler, which is set up once: Escape closes an open menu before it does anything else
   // audit SK-081: a double-click on an edge with Select takes the chain it is in (as Onshape and Fusion do), as right-click > Select chain does
   const selectChainAt = event => {
-    if (!event.target.closest?.('svg.sk-canvas') || event.target.closest?.('[data-mark]')) return;
-    const at = locate(event), edge = at.point ? null : nearestEdge(at.x, at.y);
-    if (!edge) return;
-    const chain = chainOf(edgesOf(live.current.model), edge.name);
+    const under = event.target === host.current ? document.elementFromPoint(event.clientX, event.clientY) : event.target; if (!under?.closest?.('svg.sk-canvas') || under.closest('[data-mark]')) return;      // the editor holds the pointer of a press, so the event names the editor
+    const at = locate(event), words = wordsAt(at), edge = at.point ? null : nearestEdge(at.x, at.y);
+    const open = words || (edge && equationOf(live.current.model, edge.name)?.name); if (open || !edge) { if (open) toolResult(editShape(live.current.model, open, parameters), at); return; }
+    const chain = chainOf(edgesOf(live.current.model), edge.name, live.current.model.made?.parts);
     setSelection(new Set([...chain.edges.map(name => `e:${name}`), ...chain.points.map(name => `p:${name}`)]));
     setInferred(`Selected the chain: ${chain.edges.length} shape${chain.edges.length === 1 ? '' : 's'} joined end to end.`);
   };
-  const runMenu = (...args) => runMenuItem({ menuNow, setMenu, live, commit, setSelection, setPalette, setInferred, dimensionGeometry, toWorld, setProblem, host, setPrompt, readings, applyRelation, chainOf, selectedEdges, selection, setTool, setDraft, slot, undo, redo, fit, setSnapGrid, snapGrid, snapsOff, saveSnaps, finish, requestCancel }, ...args);      // sketchPointer.js (audit SK-046)
+  const fitNext = useRef(false);      // a block opened or closed: the whole of what is on the paper now, once it is drawn
+  useEffect(() => { if (fitNext.current) { fitNext.current = false; fit(); } }, [model]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const breakLink = name => { const made = brokenLink(live.current.model, name); if (!made) return; commit(made.model); setInferred(made.block ? `Unlinked: it is block ${made.block} of this sketch now, and stays as it is when its source changes.` : `Broke the link: ${made.many === 1 ? 'the edge is a fixed line' : `its ${made.many} edges are fixed lines`} now and ${made.many === 1 ? 'stays' : 'stay'} where ${made.many === 1 ? 'it is' : 'they are'}.`); };
+  const blocks = useBlocks({ live, model, commit, setAsk, setProblem, setInferred, setTool, setSelection, selection, size, session, modelSource, sourcePath, api, unlink: breakLink, fitSoon: () => { fitNext.current = true; },
+    values: { length: text => evalDimension(text, parameters), angle: text => evalAngle(text, parameters), count: text => evalCount(text, parameters) } });
+  blocksNow.current = blocks;
+  const runMenu = (...args) => runMenuItem({ blocks, menuNow, setMenu, live, commit, setSelection, setPalette, setInferred, dimensionGeometry, toWorld, setProblem, host, setPrompt, setNoteBox, readings, applyRelation, chainOf, selectedEdges, selection, setTool, setDraft, slot, undo, redo, fit, setSnapGrid, snapGrid, snapsOff, saveSnaps, finish, requestCancel, pickNewEdge: name => { lostName.current = name; setProblem(''); setSelection(new Set()); setTool('pick-new-edge'); }, breakLink, editPattern: (name, at) => toolResult(editPattern(live.current.model, name, parameters), at), editShape: (name, at) => toolResult(editShape(live.current.model, name, parameters), at) }, ...args);      // sketchPointer.js (audit SK-046)
   useEffect(() => {      // the menu closes on any press outside it, on Escape, and when the window loses focus
     if (!menu) return undefined;
     const outside = event => { if (!event.target.closest?.('.sk-context-menu')) setMenu(null); };
@@ -931,7 +1073,17 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     else if (TOOL_HINTS[name]) setTool(name);
   }, [finish, requestCancel, undo, fit, applyRule, setTool, selection, size, faceEdges, commit, variants, palette, meshes]);   // eslint-disable-line react-hooks/exhaustive-deps
   // ---- P3 commands: tools that take clicks, act on the selection, read the body under the sketch, files, or switch the palette
-  const p3Command = (...args) => runP3Command({ live, selectedEdges, selection, toScreen, size, covers, setProblem, palette, commit, setInferred, session, SELECTION_TOOLS, setTool, setPalette, setAsk, toolResult, setSelection, shownLength, previewOffset, shownRef, displayUnits, setPanel, clipboard, v, underlay, silhouette, setBodyReference, solidOutputs, setReferenceTool, meshes, setImportKind, fileKind, fileInput, setOrbit, fit, orbitNow, dynMirror, setDynMirror, setDynamicPick, dynSeen, runFullDefine }, ...args);      // sketchP3Commands.js (audit SK-046)
+  const askDerived = async () => {      // SK-115: the sketches of this file, and the ones its parts give out
+    const own = linkable(modelSource, 'derived', session.name);
+    setSketchSources(own); setBodyReference(own[0] || ''); setReferenceTool('derived');
+    try {
+      const found = await api('/api/library/command', { method: 'POST', body: JSON.stringify({ command: 'sketch.sources', params: session.name ? { sketch: session.name } : {}, source: modelSource, source_path: sourcePath }) });
+      const given = found.sources.map(row => row.reference).filter(name => !session.name || !madeFrom(modelSource, name.split('.')[0], session.name)), all = [...new Set([...own, ...given])];
+      setSketchSources(all); setBodyReference(old => old || all[0] || '');
+      if (!all.length) setProblem(found.closed.length ? `${found.closed[0].part} has sketch ${found.closed[0].sketch}, but does not give it out. Open the part, right-click the sketch in the Browser and choose Use in other parts.` : 'There is no other sketch to follow yet.');
+    } catch (failure) { setProblem(failure.message); }
+  };
+  const p3Command = (...args) => runP3Command({ blocks, askDerived, projectLinked, modelSource, live, selectedEdges, selection, toScreen, size, covers, setProblem, palette, commit, setInferred, session, SELECTION_TOOLS, setTool, setPalette, setAsk, toolResult, setSelection, parameters, shownLength, previewOffset, shownRef, displayUnits, setPanel, clipboard, v, underlay, silhouette, setBodyReference, solidOutputs, setReferenceTool, meshes, setImportKind, fileKind, fileInput, setOrbit, fit, orbitNow, dynMirror, setDynMirror, setDynamicPick, dynSeen, runFullDefine }, ...args);      // sketchP3Commands.js (audit SK-046)
   const readFile = event => {
     const file = event.target.files?.[0], kind = fileKind.current;
     if (!file) return;
@@ -971,7 +1123,8 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   // ---- dimension prompt
   useEffect(() => {      // a doubled dimension opened to edit shows the whole width it was typed as, and keeps holding half of what is typed
     const whole = prompt?.index !== undefined && !prompt.doubled ? wholeOfHalf(prompt.text) : null;
-    if (whole) setPrompt(row => row && ({ ...row, text: whole, doubled: true }));
+    const across = prompt?.index !== undefined && live.current.model.items.some(item => item.t === 'dim' && item.across && item.value === `#${prompt.index}`);
+    if (whole || across) setPrompt(row => row && ({ ...row, ...(whole && !across ? { text: whole } : {}), doubled: true }));
   }, [prompt?.index]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!prompt) { promptClosed.current = Date.now(); return undefined; }
@@ -981,18 +1134,18 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     focus();
     return () => { cancelAnimationFrame(frames[0]); window.clearTimeout(frames[1]); };
   }, [prompt?.index, prompt?.edge, prompt?.a, prompt?.b, prompt?.pattern, prompt?.angleOf?.edge, Boolean(prompt)]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const finishTyped = (...args) => runFinishTyped({ typed, tool, variants, draft, dimText, parameters, setProblem, cursorStore, toScreen, afterCommit, setDraft, live, setTyped, finishSpline, allPoints, click, resolveStart, palette, commit }, ...args);      // sketchFinishTyped.js (audit SK-046)
+  const finishTyped = (...args) => runFinishTyped({ typed, tool, variants, draft, dimText, parameters, setProblem, cursorStore, toScreen, afterCommit, setDraft, live, setTyped, finishSpline, allPoints, click, resolveStart, holdCorner, palette, commit }, ...args);      // sketchFinishTyped.js (audit SK-046)
   // What a box on a dimension measures, as the fields of a dimension item (a driven one needs no value).
   const drivenFields = box => box.anglePts ? { kind: 'anglepts', a: box.anglePts.a, b: box.anglePts.vertex, c: box.anglePts.c }
     : box.angleOf ? { kind: 'angle', a: box.angleOf.from, b: box.angleOf.edge }
-    : box.arcAngle ? { kind: 'arcangle', edge: box.arcAngle } : box.arcLength ? { kind: 'arclength', edge: box.arcLength } : box.ellipseAxis ? { kind: box.axis, edge: box.ellipseAxis }
+    : box.arcAngle ? { kind: 'arcangle', edge: box.arcAngle } : box.arcLength ? { kind: 'arclength', edge: box.arcLength } : box.pathOf ? { kind: 'pathlength', edges: box.pathOf } : box.ellipseAxis ? { kind: box.axis, edge: box.ellipseAxis }
     : box.gapOf ? { kind: 'gap', a: box.gapOf.point, b: box.gapOf.line, ...(box.at ? { at: box.at } : {}) } : box.betweenOf ? { kind: 'between', a: box.betweenOf.line, b: box.betweenOf.other, ...(box.at ? { at: box.at } : {}) }
     : box.edge ? { kind: box.diameter ? 'diameter' : 'radius', edge: box.edge, ...(box.at ? { at: box.at } : {}) } : { kind: box.kind, a: box.a, b: box.b, ...(box.at ? { at: box.at } : {}), ...(box.kind === 'distance' && box.arcs ? { arcs: box.arcs } : {}) };
   // The one value box (audit X-001): its name, Esc, Space for the kind, and the kind switch shown only for an oblique pair of points (SK-004).
   const cancelPrompt = () => { if (tool === 'dimension') setDraft(dimensionBack(prompt, null).draft); setPrompt(null); };
   const pairAt = name => (p => p && [p.u, p.v])(name && pointAt(live.current.model, name));
   const editPair = prompt && (prompt.index !== undefined || prompt.drivenEdit !== undefined) ? editedPair(live.current.model, prompt) : null;      // audit SK-027: an existing pair switches kind in its box
-  const kindChoice = Boolean(prompt) && (prompt.index === undefined || Boolean(editPair)) && prompt.angleEdit === undefined && !prompt.edge && !prompt.toLine && !prompt.pattern && !prompt.fillet && !prompt.angleOf && !prompt.anglePts && !prompt.gapOf && !prompt.betweenOf && !prompt.arcLength && !prompt.arcAngle && !prompt.ellipseAxis && (editPair ? obliquePair(pairAt(editPair.a), pairAt(editPair.b)) : obliquePair(pairAt(prompt.a), pairAt(prompt.b)));
+  const kindChoice = Boolean(prompt) && (prompt.index === undefined || Boolean(editPair)) && prompt.angleEdit === undefined && !prompt.edge && !prompt.toLine && !prompt.pattern && !prompt.fillet && !prompt.angleOf && !prompt.anglePts && !prompt.gapOf && !prompt.betweenOf && !prompt.arcLength && !prompt.pathOf && !prompt.arcAngle && !prompt.ellipseAxis && (editPair ? obliquePair(pairAt(editPair.a), pairAt(editPair.b)) : obliquePair(pairAt(prompt.a), pairAt(prompt.b)));
   // another kind: the value is measured again for it, unless something was typed over the measured value
   const kindPrompt = (row, kind) => {
     if (!row || row.kind === kind) return row;
@@ -1014,7 +1167,8 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   });
   const promptName = useRef(null);      // the box's name field (SK-024): Tab goes between it and the value (SK-026)
   const dimPreview = useDimPreview({ prompt, modelRef: live, parameters, unit: boxUnit, samples: solved?.samples });      // audit SK-021: what Enter would move, ghosted
-  const submitPrompt = (...args) => runSubmitPrompt({ prompt, live, parameters, setProblem, shownRef, commit, setPrompt, drivenFields, dimText, FILLET_KEY, setSelection, setInferred, refitAfterSolve, spotsOf, selectedEdges, skipped, setSkipped, paletteNow }, ...args);      // sketchSubmitPrompt.js (audit SK-046)
+  useFixedSize({ prompt, modelRef: live, parameters, unit: boxUnit, setPrompt });      // DM-038
+  const submitPrompt = (...args) => runSubmitPrompt({ prompt, live, parameters, setProblem, shownRef, commit, setPrompt, drivenFields, dimText, FILLET_KEY, setSelection, setInferred, refitAfterSolve, spotsOf, selectedEdges, skipped, setSkipped, paletteNow, woken }, ...args);      // sketchSubmitPrompt.js (audit SK-046)
 
   // ---- drawing
   const loose = new Set(solved?.loose_points || []), looseEdges = new Set(solved?.loose_edges || []);
@@ -1024,10 +1178,9 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   const edgeClass = edge => {
     const ends = edge.t === 'spline' ? edge.points : (edge.t === 'circle' || edge.t === 'ellipse') ? [edge.c] : edge.t === 'arc' ? [edge.c, edge.a, edge.b] : [edge.a, edge.b];
     const free = ends.some(name => loose.has(name)) || looseEdges.has(edge.name);
-    return `sk-edge${edge.t === 'axis' ? ' axis' : ''}${isConstruction(model, edge.name) ? ' construction' : ''}${free ? ' free' : ''}${selection.has(`e:${edge.name}`) || remembered(`e:${edge.name}`) ? ' selected' : ''}${conflict.has(edge.name) ? ' conflict' : ''}`;     // ' hover' is added by HoverPath
+    return `sk-edge${edge.t === 'axis' ? ' axis' : ''}${isConstruction(model, edge.name) ? ' construction' : ''}${free ? ' free' : ''}${edge.lost ? ' lost' : ''}${selection.has(`e:${edge.name}`) || remembered(`e:${edge.name}`) ? ' selected' : ''}${conflict.has(edge.name) ? ' conflict' : ''}`;     // ' hover' is added by HoverPath
   };
-  // What the solver draws that is not one of the editor's own edges: fillet arcs, and the parts of a rectangle, slot, polygon or ellipse
-  // written as one statement. Drawn, not picked.
+  // What the solver draws that is not one of the model's edges (madeEdgesOf has the sides of shapes kept as one statement): text. Drawn, not picked.
   const ownEdges = new Set(edgesOf(model).map(edge => edge.name));
   const serverConstruction = new Set(solved?.construction || []);
   const derived = Object.entries(samples).filter(([name]) => !ownEdges.has(name));
@@ -1110,12 +1263,13 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   // Where a dimension's value and its guide go, before labels are moved apart (labelSpots).
   // What the driven (reference) dimensions read, from the solver: in the order they are written.
   const readings = (() => { const map = new Map(); let next = 0; for (const item of model.items) if (item.t === 'dim' && item.driven) map.set(item, (solved?.measured || [])[next++]); return map; })();
+  const unitsFor = item => (item.note?.dec !== undefined ? { ...displayUnits, decimals: Number(item.note.dec) } : displayUnits);      // DM-089: its own decimals
   const readingLabel = item => {
     const row = readings.get(item);
     if (!row) return '…';
-    return ANGLE_DIMS.includes(item.kind) ? angleShown(row.value * 180 / Math.PI, displayUnits) : lengthValue(row.value, displayUnits);
+    return ANGLE_DIMS.includes(item.kind) ? angleShown(row.value * 180 / Math.PI, unitsFor(item)) : lengthValue(row.value, unitsFor(item));
   };
-  const angleMark = item => item.driven ? `(${readingLabel(item)})` : angleLabel(model, item, parameters, displayUnits);
+  const angleMark = item => dressed(item.driven ? `(${readingLabel(item)})` : angleLabel(model, item, parameters, unitsFor(item)), item.note);
   const drawn = d => <g>{(d.extensions || []).map((path, i) => <path key={`x${i}`} d={path} className="sk-dim-line" />)}<path d={d.line} className="sk-dim-line" />{d.arrows.map((path, i) => <path key={`a${i}`} d={path} className="sk-dim-arrow" />)}</g>;
   // the middle of the shape each point belongs to (the points joined to it by edges): a dimension that was not placed goes on the side away from it
   const shapeMiddle = useMemo(() => {
@@ -1145,8 +1299,8 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   const dimensionGeometry = item => {
     const bracketDimension = (a, b, a2, b2) => drawBracket(a, b, a2, b2, item.flip), gapDimension = (from, to) => drawGap(from, to, item.flip);      // audit SK-058: `... flip`
     const number = item.driven ? NaN : Number(String(item.value).slice(1));
-    const whole = !item.driven && String(item.value).startsWith('#') && ['dx', 'dy', 'distance', 'gap', 'between'].includes(item.kind) ? wholeOfHalf(model.dims[number]) : null;     // a doubled width across a centre line
-    const label = whole ? `Ø${dimensionLabel(whole, parameters, displayUnits)}` : signedLabel(({ R: 'radius', 'Ø': 'diameter' })[radialSign(model, item)] || item.kind, item.driven ? `(${readingLabel(item)})` : String(item.value).startsWith('#') ? dimensionLabel(model.dims[number], parameters, displayUnits) : lengthValue(Number(item.value), displayUnits));
+    const whole = !item.driven && String(item.value).startsWith('#') && ['dx', 'dy', 'distance', 'gap', 'between', 'major', 'minor'].includes(item.kind) ? (item.across ? model.dims[number] : wholeOfHalf(model.dims[number])) : null;     // a doubled width across a centre line
+    const label = dressed(whole ? `${['major', 'minor'].includes(item.kind) ? '' : 'Ø'}${dimensionLabel(whole, parameters, unitsFor(item))}` : signedLabel(({ R: 'radius', 'Ø': 'diameter' })[radialSign(model, item)] || item.kind, item.driven ? `(${readingLabel(item)})` : String(item.value).startsWith('#') ? dimensionLabel(model.dims[number], parameters, unitsFor(item)) : lengthValue(Number(item.value), unitsFor(item))), item.note);
     let anchor, guide = null, project = null, start = 0;
     if (item.kind === 'major' || item.kind === 'minor') {      // the value sits beyond the end of that half-axis of the ellipse
       const edge = edgesOf(model).find(row => row.name === item.edge && row.t === 'ellipse'), c = edge && pointAt(model, edge.c); if (!c) return null;
@@ -1173,9 +1327,9 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     } else if (item.kind === 'gap' || item.kind === 'between') {      // a point or a line's middle to a sloping line: the guide runs square to the line
       const found = item.kind === 'gap' ? pointLine(model, item.a, item.b) : lineGap(model, item.a, item.b), p = item.kind === 'gap' && pointAt(model, item.a);
       if (!found) return null;
-      let [x1, y1] = toScreen(item.kind === 'gap' ? [p.u, p.v] : found.mid); const [fx, fy] = toScreen(found.foot);
+      let [x1, y1] = toScreen(item.kind === 'gap' ? gapStart(model, item.a, item.b, item.arcs) : found.mid); const [fx, fy] = toScreen(found.foot);
       // doubled: from the shape's end across the centre line to its mirror place (whichever end lies on the centre line is the middle)
-      const axisLine = whole && edgesOf(model).find(row => row.t === 'axis' && [item.a, item.b].includes(row.name)), ends = axisLine && [pointAt(model, axisLine.a), pointAt(model, axisLine.b)];
+      const axisLine = whole && edgesOf(model).find(row => isCentreLine(model, row) && [item.a, item.b].includes(row.name)), ends = axisLine && [pointAt(model, axisLine.a), pointAt(model, axisLine.b)];
       const offAxis = ([x, y]) => { if (!ends?.[0] || !ends[1]) return 0; const [ax, ay] = toScreen([ends[0].u, ends[0].v]), [bx, by] = toScreen([ends[1].u, ends[1].v]); return Math.abs((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / (Math.hypot(bx - ax, by - ay) || 1); };
       const [sx, sy, mx, my] = whole && offAxis([x1, y1]) < offAxis([fx, fy]) ? [fx, fy, x1, y1] : [x1, y1, fx, fy];
       const [x2, y2] = whole ? [2 * mx - sx, 2 * my - sy] : [fx, fy];
@@ -1199,7 +1353,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     } else {
       // doubled: from the shape's point across the centre line to its mirror place; the point on the centre line is the middle (a and b may
       // be either way round: the dimension is written so its value is positive)
-      const onAxis = name => edgesOf(model).some(edge => edge.t === 'axis' && (edge.a === name || edge.b === name));
+      const onAxis = name => edgesOf(model).some(edge => isCentreLine(model, edge) && (edge.a === name || edge.b === name));
       const [shapeEnd, middle] = whole && onAxis(item.a) && !onAxis(item.b) ? [item.b, item.a] : [item.a, item.b];
       const p = pointAt(model, shapeEnd), held = pointAt(model, middle); if (!p || !held) return null;
       const q = whole && item.kind === 'dx' ? { u: 2 * held.u - p.u, v: p.v } : whole && item.kind === 'dy' ? { u: p.u, v: 2 * held.v - p.v } : held;      // the mirror place keeps the point's own place along the centre line
@@ -1260,8 +1414,8 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     runMenu({ run: { type: 'action', name: 'markFlip', arg: model.items.indexOf(item) } });
   };
   const dimHover = (item, number, label) => {      // audit SK-024: its name on hover, and what a click on it does while a box is open (SK-025)
-    const text = !item.driven && String(item.value).startsWith('#') ? model.dims[number] : '', name = boundName(text) || splitName(text).name;
-    return `${label}${name ? ` (inputs.${name})` : ''}. ${item.driven ? 'Driven: double-click to make it driving.' : 'Double-click to change it.'} While another value box is open, click it to use ${name ? 'its name there' : 'it there (it is named D1, D2 ...)'}.`;
+    const text = !item.driven && String(item.value).startsWith('#') ? model.dims[number] : '', size = splitName(text).size, name = boundName(text) || splitName(text).name;
+    return `${label}${name && !size ? ` (inputs.${name})` : ''}. ${item.driven ? 'Driven: double-click to make it driving.' : 'Double-click to change it.'} While another value box is open, click it to use ${name ? 'its name there' : 'it there (it is named D1, D2 ...)'}.`;
   };
   // A click on a dimension's value while a value box is open puts its name in the box at the caret, naming it D1, D2 ... first if it has no name (audit SK-025)
   const takeDimension = index => {
@@ -1270,7 +1424,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     if (done.model !== now) commit(done.model);
     const box = promptBox.current, at = insertAtCaret(shownValue({ ...prompt, driven: false }), box?.selectionStart, box?.selectionEnd, done.reference);      // in what the field shows (the value, its name in the header)
     setProblem(''); setPrompt(row => row && fromField({ ...row, driven: false }, at.text));
-    if (done.named) setInferred(`Named that dimension ${done.named}: this value now follows it (inputs.${done.named}).`);
+    if (done.named) setInferred(`Named that dimension ${done.named}: this value now follows it.`);
     setTimeout(() => { const field = promptBox.current; if (field) { field.focus(); field.setSelectionRange(at.caret, at.caret); } }, 0);
   };
   const dimensionMark = (item, index, ghostMark, placedAt = null) => {
@@ -1316,6 +1470,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     if (!prompt?.fillet) return [];
     let radius; try { radius = evalDimension(dimText(prompt.text), parameters); } catch { return []; }
     if (!(radius > 0)) return [];
+    if (prompt.curves) { const made = filletPlace(model, ...prompt.curves, radius, solved?.samples); if (!made) return []; const [t1, t2, centre] = [...made.touch, made.centre].map(toScreen); return [{ name: 'curves', path: arcPath(t1, t2, centre, Math.hypot(t1[0] - centre[0], t1[1] - centre[1])), ends: [t1, t2] }]; }
     return (Array.isArray(prompt.fillet) ? prompt.fillet : [prompt.fillet]).map(name => {
       const lines = cornerEdges(model, name), corner = pointAt(model, name);
       if (!lines || !corner || !lines.every(edge => edge.t === 'line')) return null;
@@ -1331,7 +1486,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
 
   // A mark for every rule, beside the shape it holds, so nothing that constrains the drawing is hidden. Marks on one shape stack.
   // Values shown, and where the placed ones (dim ... at) sit: the rule marks keep off those (sketch pass 6: an = under the 25 mm value)
-  const shownDims = showLabels ? dimsOf(model).filter((item, index, all) => !item.hidden && (!String(item.value).startsWith('#') || all.findIndex(other => other.value === item.value) === index)) : [];      // SK-060: a hidden one is not drawn
+  const shownDims = showLabels ? dimsOf(model).filter((item, index, all) => !item.hidden && !item.linkedStatement && (!String(item.value).startsWith('#') || all.findIndex(other => other.value === item.value) === index)) : [];      // SK-060: a hidden one is not drawn
   const labelBox = shape => ({ x: shape.anchor[0], y: shape.anchor[1], w: shape.width, h: 20 });
   const shownShapes = shownDims.map(dimensionGeometry), placedBoxes = shownShapes.filter(shape => shape?.placed).map(labelBox);
   const ruleGlyphs = (() => {
@@ -1361,10 +1516,11 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
       return at;
     };
     const derivedPointOf = name => { const p = model.derived?.[name]; return p ? [p.u, p.v] : null; };
-    const edgeAt = name => model.items.find(item => item.name === name && ['line', 'axis', 'arc', 'circle', 'spline'].includes(item.t));
+    const edgeAt = name => edgesOf(model).find(item => item.name === name && item.t !== 'ellipse');
     const middle = edge => {
       if (!edge) return null;
       if (edge.t === 'line' || edge.t === 'axis') { const p = pointAt(model, edge.a), q = pointAt(model, edge.b); return p && q ? [(p.u + q.u) / 2, (p.v + q.v) / 2] : null; }
+      if (edge.t === 'spline') { const line = edgeLine(edge); return line[Math.floor(line.length / 2)] || null; }
       const c = pointAt(model, edge.c); return c ? [c.u, c.v] : null;
     };
     const centred = centredGroups(model), covered = new Set(centred.flatMap(row => row.rules));
@@ -1408,7 +1564,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
       if (offset) {      // an offset's distance (S-l): beside its first copied point, else the middle of the first edge it copies; a double click edits the entry
         const edge = edgeAt(offset.edges[0]), at = derivedPointOf(`${offset.name}.q0`) || (edge ? middle(edge) : null);
         if (!at) return;
-        const mark = `Offset ${offset.minus ? '-' : ''}${dimensionLabel(model.dims[offset.index], parameters, displayUnits)}`, [x, y] = spot(`o:${offset.name}`, at[0], at[1], mark);
+        const mark = `${offset.scale === '*0.5' ? 'Width' : 'Offset'} ${offset.minus ? '-' : ''}${dimensionLabel(model.dims[offset.index], parameters, displayUnits)}`, [x, y] = spot(`o:${offset.name}`, at[0], at[1], mark);
         out.push({ key, x, y, mark, title: `Offset ${offset.name}: double-click to change the distance, select and press Delete to remove`, dim: offset.index, dimKind: 'offset' });
         return;
       }
@@ -1499,7 +1655,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     if (!prompt) return null;
     const edited = prompt.index !== undefined ? model.items.find(item => item.t === 'dim' && item.value === `#${prompt.index}`) : null;
     const points = [prompt.a, prompt.b, prompt.gapOf?.point, prompt.anglePts?.a, prompt.anglePts?.vertex, prompt.anglePts?.c, edited?.a, edited?.b];
-    const edgeNames = [prompt.edge, prompt.line, prompt.toLine, prompt.betweenOf?.line, prompt.betweenOf?.other, prompt.gapOf?.line, prompt.angleOf?.edge, prompt.angleOf?.from, prompt.ellipseAxis, prompt.arcLength, edited?.edge];
+    const edgeNames = [prompt.edge, prompt.line, prompt.toLine, prompt.betweenOf?.line, prompt.betweenOf?.other, prompt.gapOf?.line, prompt.angleOf?.edge, prompt.angleOf?.from, prompt.ellipseAxis, prompt.arcLength, ...(prompt.pathOf || []), ...(edited?.edges || []), edited?.edge];
     const spots = points.filter(Boolean).map(name => pointAt(model, name)).filter(Boolean).map(p => toScreen([p.u, p.v]));
     for (const edge of edgesOf(model).filter(row => edgeNames.includes(row.name))) {
       const c = edge.c && pointAt(model, edge.c);
@@ -1516,13 +1672,14 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     // padded so a level line is a band, not a box of no height, and the value placed at the click kept clear too (audit SK-006)
     return promptAvoidBoxes(spots, prompt.pattern || prompt.fillet ? null : { x: prompt.x, y: prompt.y, text: prompt.text });
   })();
-  const placing = tool !== 'dimension' ? null : (draft?.placeBetween || (draft?.placing?.toLine && edgesOf(model).find(row => row.name === draft.placing.toLine)?.t === 'axis')) ? 'axis' : draft?.placing ? 'line' : draft?.placeApart ? 'apart' : draft?.placeAngle ? 'angle' : draft?.place ? 'points' : null;
+  const placing = tool !== 'dimension' ? null : (draft?.placeBetween || (draft?.placing?.toLine && isCentreLine(model, edgesOf(model).find(row => row.name === draft.placing.toLine)))) ? 'axis' : draft?.placing ? 'line' : draft?.placeApart ? 'apart' : draft?.placeAngle ? 'angle' : draft?.place ? 'points' : null;
   const toolRow = toolHint(hintRow, stage), hint = placing ? PLACE_HINTS[placing].text : toolRow.text;      // SK-050: short; the full words in the tooltip
   const shownHint = statusHint(hint, { more: placing ? PLACE_HINTS[placing].more : toolRow.more, pan: firstPan, drafting: Boolean(draft) });
   const redundant = solved?.redundant || [];
   const heldNow = Object.keys(typedHolds.current || {}).filter(name => pointAt(model, name)).length;      // typed Across/Up keep a point in place for this session only: the count says so
   const { text: status, tone: statusTone } = sketchState({ solved, empty: !model.items.length, redundantText: solved?.solved && redundant.length ? readableStatement(model, redundant[0], writeItem, parameters) : '', held: heldNow });
-  const openNow = openPart(solved, open, openLabel), dangling = useMemo(() => danglingCount(relationRows(model, constraintRows(model, writeItem), solved, parameters)), [model, solved, parameters]), picks = filterBadge(palette);
+  const areasOffered = areaOffer(solved), [joinedKept, setJoinedKept] = useState(false);      // audit SK-102, SK-103
+  const openNow = solved?.crosses?.length ? 'crosses itself' : openPart(solved, open, openLabel), dangling = useMemo(() => danglingCount(relationRows(model, constraintRows(model, writeItem), solved, parameters)), [model, solved, parameters]), picks = filterBadge(palette);
   useEffect(() => { window.dispatchEvent(new CustomEvent('mt-sketch-stats', { detail: sketchCounts(model, solved, { edgesOf, pointsOf }) })); }, [model, solved]);      // audit SK-079: the status bar counts the sketch
   useEffect(() => () => window.dispatchEvent(new CustomEvent('mt-sketch-stats', { detail: null })), []);
   useEffect(() => { const paint = () => applyCursorTokens(host.current); paint(); window.addEventListener('mt-theme-change', paint); return () => window.removeEventListener('mt-theme-change', paint); }, []);      // SK-047: the pointer marks in the theme's colours
@@ -1536,7 +1693,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   const defineSeq = useRef(0), proposal = useRef(null);
   const defineOnce = async (base, only, options) => {
     const o = fullDefineOptions(options);
-    const out = await fullyDefine(base, result => api('/api/sketch/solve', { method: 'POST', body: JSON.stringify({ entities: writeSketch(result), dimensions: numbers(result), angles: (result.angles || []).map(text => evalAngle(text, parameters)) }) }), { only, ...o });
+    const out = await fullyDefine(base, result => api('/api/sketch/solve', { method: 'POST', body: JSON.stringify({ entities: filledRows(result, parameters), dimensions: numbers(result), angles: (result.angles || []).map(text => evalAngle(text, parameters)), counts: evalCounts(result) }) }), { only, ...o });
     if (out.added) out.model = placeOutside(base, out.model, 1 / v.scale, { side: o.side, ordinate: o.scheme === 'ordinate' });      // the values in rows outside the outline (option C)
     out.title = `Fully define: ${out.added} dimension${out.added === 1 ? '' : 's'}${out.relations ? ` and ${out.relations} relation${out.relations === 1 ? '' : 's'}` : ''} proposed`;
     out.lines = [...addedRelationLines(base, out.model), ...addedDimensionLines(base, out.model), out.dof ? `${out.dof} degree${out.dof === 1 ? '' : 's'} would still be free.` : 'The sketch would be fully defined.'];
@@ -1551,7 +1708,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
       if (live.current.model.items.length !== base.items.length || live.current.model.dims.length !== base.dims.length) { setInferred('The sketch changed while it was being dimensioned, so nothing was added.'); return; }
       if (propose) {     // the proposal is listed first, with the options; Accept keeps it (only if the sketch is still as it was)
         proposal.current = out;
-        const fields = fullDefineFields(options, pointsOf(base).map(point => point.name)), seen = { key: JSON.stringify(Object.fromEntries(fields.map(field => [field.key, field.value]))) };
+        const fields = fullDefineFields(options, pointsOf(base).map(point => point.name), datumLines(base)), seen = { key: JSON.stringify(Object.fromEntries(fields.map(field => [field.key, field.value]))) };
         setAsk({ fullDefine: true, title: out.title, lines: out.lines, okLabel: 'Accept', fields, x: Math.max(20, size.w / 2 - 130), y: 120,
           preview: values => {
             const key = JSON.stringify(values); if (key === seen.key) return; seen.key = key;
@@ -1590,19 +1747,19 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     if (out.model !== model) commit(out.model);
   }, [model, draft, dynMirror]);   // eslint-disable-line react-hooks/exhaustive-deps
   // S-k: what Inspect sketch finds and where (open ends, crossings, overlaps), marked on the drawing and listed in the panel
-  const [checkFocus, setCheckFocus] = useState(null);
-  const checks = panel === 'inspect' ? sketchChecks(model, samples, { display: displayUnits }) : [];
+  const [checkFocus, setCheckFocus] = useState(null), [checkUse, setCheckUse] = useState('extrude');
+  const checks = panel === 'inspect' ? featureChecks(model, samples, checkUse, { display: displayUnits }) : [];
   // S-j: the copies Mirror (over the line under the pointer) or Pattern (while its box is open) would make, dashed, before the click or Enter
   // S-j: the copy the Offset box would make, dashed, while its distance is typed: the candidate sketch is solved by the server (without being kept) and the edges it adds are drawn
   const previewOffset = useCallback(async (current, edges, text, options = {}) => {
-    const id = ++ghostSeq.current, match = /^\s*(-?\d+(?:\.\d+)?)\s*(mm|cm|m|in|ft)?\s*$/i.exec(text || '');
-    if (!match || !edges.length) { setOffsetGhost([]); return; }
+    const id = ++ghostSeq.current, distance = offsetDistance(text, displayUnit(shownRef.current), parameters);
+    if (!distance || !edges.length) { setOffsetGhost([]); return; }
     try {
-      const candidate = offsetStatement(current, edges, `${match[1]}${match[2] || displayUnit(shownRef.current)}`, options);
+      const candidate = offsetStatement(current, edges, distance, { ...options, parameters });
       if (!candidate || candidate.error) { setOffsetGhost([]); return; }
       const values = numbers(candidate), angles = (candidate.angles || []).map(item => evalAngle(item, parameters));
       if (values.some(value => !Number.isFinite(value)) || angles.some(value => !Number.isFinite(value))) { setOffsetGhost([]); return; }
-      const result = await api('/api/sketch/solve', { method: 'POST', body: JSON.stringify({ entities: writeSketch(candidate), dimensions: values, angles }) });
+      const result = await api('/api/sketch/solve', { method: 'POST', body: JSON.stringify({ entities: filledRows(candidate, parameters), dimensions: values, angles, counts: evalCounts(candidate) }) });
       // the solver names every edge it drew: the ones the sketch has not got yet are the copy
       const had = live.current.solved?.samples || {}, endless = new Set(result?.infinite || []);
       if (id === ghostSeq.current && result?.samples) setOffsetGhost(Object.entries(result.samples).filter(([name, run]) => !(name in had) && !endless.has(name) && Array.isArray(run) && run.length > 1).map(([, run]) => run));
@@ -1630,6 +1787,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     const check = () => {
       const chip = el.querySelector(':scope > .sk-chip:not(.sk-tool-options):not(.sk-palette-note)'), corner = el.querySelector(':scope > .sk-corner');
       if (!chip || !corner) return;
+      if (!corner.getClientRects().length) { setCrowded(false); return; }   // Cancel and Finish are in the ribbon (viewBars.css, GAP-102)
       const a = chip.getBoundingClientRect(), b = corner.getBoundingClientRect();
       setCrowded(a.right + 8 > b.left);
     };
@@ -1641,13 +1799,13 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   }, []);
   const copyGhost = (() => {
     try {
-      if (prompt?.pattern) { const rule = patternRule(model, selectedEdges(), prompt.text); return rule ? newOutlines(model, patternWithSkip(model, selectedEdges(), rule, skipped)) : []; }
+      if (prompt?.pattern) { const rule = patternRule(model, selectedEdges(), prompt.text, parameters); return rule ? newOutlines(model, patternWithSkip(model, selectedEdges(), rule, skipped)) : []; }
     } catch { /* a half-typed step: no preview */ }
     return [];
   })();
   const patternOrbs = (() => {      // the instances a pattern would make, as orbs to click (skip one)
     try {
-      if (prompt?.pattern) { const rule = patternRule(model, selectedEdges(), prompt.text); return rule ? linearOrbs(model, selectedEdges(), rule, skipped) : []; }
+      if (prompt?.pattern) { const rule = patternRule(model, selectedEdges(), prompt.text, parameters); return rule ? linearOrbs(model, selectedEdges(), rule, skipped) : []; }
       if (ask?.orbs && askValues) return ask.orbs(askValues, skipped);
     } catch { /* half-typed */ }
     return [];
@@ -1672,6 +1830,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   const contextBar = contextBarOf({ tool, busy: Boolean(menu || prompt || draft || drag.current || box), selection, model, toScreen, edgeLine, size });      // SketchContextBar.jsx
   const relativeTo = tool === 'line' && palette.relativeAngle && draft?.start?.name ? previousDirection(model, draft.start.name) : null;      // audit SK-068: the readout's angle from the last line
   const readoutOf = cursor => cursor && !typed && !prompt ? liveReadout(tool, variants, draft?.start?.name && !draft.start.at ? { ...draft, start: { ...draft.start, at: (p => p && [p.u, p.v])(pointAt(model, draft.start.name)) }, relativeTo } : draft, cursor.world, displayUnits) : null;      // what typing would set, beside the pointer while a shape is drawn
+  useEffect(() => { if (panel && slot) window.dispatchEvent(new Event('mt-open-inspector')); }, [panel, slot]);      // they open in the Inspect tab, which may be behind the Chat
   const dockSide = element => slot ? createPortal(element, slot) : element;      // audit SK-088: Relations and Inspect dock in the right-hand column with Properties
   const hoverKindOf = hover => !hover ? null : hover.startsWith('p:') ? 'point' : (edge => !edge ? null : (edge.t === 'line' || edge.t === 'axis') ? 'line' : (edge.t === 'circle' || edge.t === 'arc' || edge.t === 'ellipse') ? 'round' : 'curve')(edgesOf(model).find(row => `e:${row.name}` === hover));
   return <div className="sketch-editor" ref={host} tabIndex={-1} data-orbit={orbit ? 'on' : undefined} data-shaded={palette.shaded !== false ? 'on' : undefined} data-crowded={crowded ? 'on' : undefined} data-pointer={draftlessTool(tool) || CONSTRAINT_TOOLS.includes(tool) ? 'arrow' : 'cross'} data-dragging={drag.current?.moved ? 'on' : undefined} data-drafting={draft ? 'on' : undefined} data-construction={drawAsConstruction.current ? 'on' : undefined} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={() => { lastPointer.current = null; setCursor(null); setHover(null); if (draft && !drag.current && !pan.current) setInferred(LEFT_DRAWING); }} onWheel={onWheel}
@@ -1684,12 +1843,17 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
         {(solved?.canvases || []).map(row => <g key={`img:${row.name}`} transform={`translate(${row.at[0]} ${row.at[1] + row.size[1]}) scale(1 -1)${row.angle ? ` rotate(${-row.angle} 0 ${row.size[1]})` : ''}`}>
           <image href={row.image} width={row.size[0]} height={row.size[1]} opacity={row.opacity} preserveAspectRatio="none" className="sk-canvas-image" /></g>)}
         {(solved?.regions || []).map((rings, index) => <path key={`region:${index}`} d={rings.map(ring => `${pathOf(ring)}Z`).join('')} className="sk-region" fillRule="evenodd" />)}
+        {tool === 'region' && (solved?.areas || []).map((area, index) => <path key={`area:${index}`} d={area.rings.map(ring => `${pathOf(ring)}Z`).join('')} className={`sk-area${area.statement >= 0 ? ' used' : ''}`} fillRule="evenodd"
+          onPointerDown={event => { if (event.button !== 0) return; event.stopPropagation(); commit(toggleArea(live.current.model, area)); }}><title>{area.statement >= 0 ? 'Click to leave this area out' : 'Click to use this area'}</title></path>)}
+        {palette.freedom && Object.entries(solved?.free_ways || {}).map(([name, way]) => { const at = solved.points[name], reach = 20 / v.scale; return at && <path key={`free:${name}`} className="sk-free-way" pointerEvents="none"
+          d={(way.length ? [way] : [[1, 0], [0, 1]]).map(([u, w]) => freeArrow(at, u, w, reach)).join('')} />; })}
+        {(solved?.crosses || []).map((row, index) => <circle key={`cross:${index}`} cx={row.at[0]} cy={row.at[1]} r={7 / v.scale} className="sk-cross-mark" pointerEvents="none" />)}
         {palette.slice && <path d={sliced} className="sk-slice" />}
         {silhouette && !palette.slice && <path d={silhouette} className="sk-silhouette" />}
         {underlay && !palette.slice && <path d={underlay} className="sk-underlay" />}
         {otherLines.length > 0 && <path d={otherLines.map(line => pathOf(line)).join('')} className="sk-underlay sk-other-sketch" pointerEvents="none" />}
         {faceEdges.length > 0 && <path d={faceEdges.map(([p, q]) => `M${p.join(' ')}L${q.join(' ')}`).join('')} className="sk-face-edges" />}
-        {derived.map(([name, line]) => <path key={`d:${name}`} d={pathOf(line)} className={`sk-edge derived${serverConstruction.has(name) ? ' construction' : ''}`} />)}
+        {derived.map(([name, line]) => <path key={`d:${name}`} d={pathOf(line)} className={`sk-edge derived${serverConstruction.has(name) ? ' construction' : ''}${selection.has(`e:${name.split('.')[0]}`) ? ' selected' : ''}`} />)}
         {edgesOf(model).map(edge => <HoverPath key={edge.name} hover={hoverStore} keyName={`e:${edge.name}`} d={edgePaths.get(edge.name)} className={edgeClass(edge)} />)}
         {palette.ellipseAxes && edgesOf(model).filter(edge => edge.t === 'ellipse').map(edge => {
           const axes = ellipsePoints(model, edge, 4);
@@ -1703,7 +1867,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
       </g>
       {showLabels && palette.dims && shownDims.map((item, index) => dimensionMark(item, index, false, labelSpots[index]))}
       <PointerLayer store={cursorStore} render={cursor => (ghost => ghost && <g className="sk-ghost">{dimensionMark(ghost, 'ghost', true)}</g>)(ghostOf(cursor))} />
-      {showLabels && palette.rules && ruleGlyphs.map(glyph => <g key={glyph.key} data-mark={glyph.key.slice(2)} className={`sk-glyph${glyph.chip ? ' chip' : ''}${(glyph.keys || [glyph.key]).every(key => selection.has(key)) ? ' selected' : ''}`} transform={`translate(${glyph.x} ${glyph.y})`}
+      {showLabels && palette.rules && ruleGlyphs.map((glyph, order) => <g key={`${glyph.key}:${order}`} data-mark={glyph.key.slice(2)} className={`sk-glyph${glyph.chip ? ' chip' : ''}${(glyph.keys || [glyph.key]).every(key => selection.has(key)) ? ' selected' : ''}`} transform={`translate(${glyph.x} ${glyph.y})`}
         onPointerDown={event => { const taken = markPress(event, glyph.keys || glyph.key); if (glyph.chip && taken !== false) setChipList({ x: glyph.x, y: glyph.y + 12, rows: glyph.chip }); }}
         onDoubleClick={glyph.dim === undefined && glyph.angle === undefined ? undefined : event => { event.stopPropagation(); const box = host.current.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top; if (glyph.angle !== undefined) setPrompt({ angleEdit: glyph.angle, x, y, text: angleEditText(model, model.items[glyph.angle]) }); else setPrompt({ index: glyph.dim, x, y, kind: glyph.dimKind || 'radius', text: model.dims[glyph.dim] }); }}><title>{glyph.title}</title>{glyphBody(glyph)}</g>)}
       {panel === 'inspect' && checks.map((row, index) => { const [x, y] = toScreen(row.at), focus = checkFocus === row || (checkFocus && checkFocus.message === row.message); return <g key={`check:${index}`} className="sk-check-mark" pointerEvents="none"><circle cx={x} cy={y} r={focus ? 13 : 9} className="sk-inspect-mark" /><title>{row.message}</title></g>; })}
@@ -1717,6 +1881,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
       {(palette.points ? allPoints : allPoints.filter(point => point.name === ORIGIN || selection.has(`p:${point.name}`))).map(point => { const [x, y] = toScreen([point.u, point.v]), chosen = selection.has(`p:${point.name}`) || remembered(`p:${point.name}`); return <HoverDot key={point.name} hover={hoverStore} keyName={`p:${point.name}`} cx={x} cy={y} r={chosen ? 5 : point.name === ORIGIN ? 3.5 : 3.2}
         className={`sk-point${point.name === ORIGIN ? ' origin' : ''}${loose.has(point.name) ? ' free' : ''}${chosen ? ' selected' : ''}${conflict.has(point.name) ? ' conflict' : ''}`} />; })}
       <text x={originAt[0] + 8} y={originAt[1] + 16} className="sk-origin-label">O</text>
+      <SplineHandles model={model} parameters={parameters} toScreen={toScreen} scale={v.scale} onEdit={point => p3Command('spline-handle-pull', [point])} />
       {angleArcs.map(({ index, arc }) => <g key={`arc:${index}`} className="sk-dim-arc" pointerEvents="none"><path d={arc.path} className="sk-dim-line" />{arc.arrows.map((path, i) => <path key={i} d={path} className="sk-dim-arrow" />)}</g>)}
       {filletGhosts.map(ghost => ghost.path ? <g key={`fg:${ghost.name}`} className="sk-fillet-ghost" pointerEvents="none"><path d={ghost.path} />{ghost.ends.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={3} />)}</g> : <path key={`fg:${ghost.name}`} className="sk-fillet-bad" pointerEvents="none" d={`M${ghost.bad[0] - 7} ${ghost.bad[1] - 7}L${ghost.bad[0] + 7} ${ghost.bad[1] + 7}M${ghost.bad[0] - 7} ${ghost.bad[1] + 7}L${ghost.bad[0] + 7} ${ghost.bad[1] - 7}`} />)}
       {box && <rect className={`sk-marquee ${box.x1 >= box.x0 ? 'window' : 'crossing'}`} x={Math.min(box.x0, box.x1)} y={Math.min(box.y0, box.y1)} width={Math.abs(box.x1 - box.x0)} height={Math.abs(box.y1 - box.y0)} pointerEvents="none" />}
@@ -1725,13 +1890,14 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
         const pointer = pointerBase === null || pointerBase === 'aligned' || pointerBase === 'horizontal' || pointerBase === 'vertical' ? (levelNow || pointerBase) : pointerBase;      // what the pointer is on, for the badge beside it
         return <>
           {cursor?.point && (p => <circle cx={p[0]} cy={p[1]} r={9} className="sk-snap" />)(toScreen([cursor.point.u, cursor.point.v]))}
-          {cursor?.onEdges && (p => cursor.crossing ? <path d={`M${p[0] - 6} ${p[1] - 6}L${p[0] + 6} ${p[1] + 6}M${p[0] - 6} ${p[1] + 6}L${p[0] + 6} ${p[1] - 6}`} className="sk-cross" /> : <circle cx={p[0]} cy={p[1]} r={4} className="sk-onedge" />)(toScreen(cursor.world))}
+          {cursor?.onEdges && !cursor.midpoint && (p => cursor.crossing ? <path d={`M${p[0] - 6} ${p[1] - 6}L${p[0] + 6} ${p[1] + 6}M${p[0] - 6} ${p[1] + 6}L${p[0] + 6} ${p[1] - 6}`} className="sk-cross" /> : <circle cx={p[0]} cy={p[1]} r={4} className="sk-onedge" />)(toScreen(cursor.world))}
           {cursor && !readout && !typed && !prompt && getValues()['sketch.cursorCoordinates'] && <text className="sk-guide-label" x={cursor.x + 16} y={cursor.y - 14} pointerEvents="none">{`${lengthNumber(cursor.world[0], displayUnits)}, ${lengthValue(cursor.world[1], displayUnits)}`}</text>}
           {readout && <g className="sk-readout" transform={`translate(${cursor.x + 16} ${cursor.y - 28})`} pointerEvents="none"><rect width={readout.length * 6.6 + 14} height={19} rx={4} /><text x={7} y={13}>{readout}</text></g>}
           {cursor && tool === 'line' && draft?.start?.name && (here => { const at = here && toScreen([here.u, here.v]), cue = at && lineArcCue({ tool, draft, away: awayFromStart.current, gap: Math.hypot(at[0] - cursor.x, at[1] - cursor.y), canArc: Boolean(tangentSource(model, draft.start.name)) }); return cue && <g className={`sk-arc-cue${cue.near ? ' near' : ''}`} pointerEvents="none"><path d={lineArcGlyph(cue.to, at[0], at[1])} /><title>{cue.to === 'arc' ? 'Move back onto the point (or press A) for a tangent arc' : 'Move back onto the point (or press A) for a line'}</title></g>; })(pointAt(model, draft.start.name))}
           {cursor && <PointerBadge x={cursor.x + 16} y={cursor.y + 20} badge={pointerBadge(pointer && (['point', 'centre', 'intersection', 'edge', 'body', 'aligned', 'perpendicular', 'tangent', 'parallel', 'quadrant', 'angle', 'length'].includes(pointer) || pointer === levelNow) ? pointer : null, { noAuto: cursor.noAuto, drawing: !draftlessTool(tool) && !CONSTRAINT_TOOLS.includes(tool) })} />}
           {(cursor?.guides || []).map(guide => { const a = toScreen(guide.from), b = toScreen(guide.to); return <g key={guide.axis}><line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} className="sk-guide" /><circle cx={a[0]} cy={a[1]} r={4.5} className="sk-guide-end" /></g>; })}
           {woken.current.map(row => (p => <path key={`wk:${row.at.join(',')}`} className={`sk-woken ${row.kind}`} d={row.kind === 'centre' ? `M${p[0] - 5} ${p[1]}H${p[0] + 5}M${p[0]} ${p[1] - 5}V${p[1] + 5}` : row.kind === 'midpoint' ? `M${p[0]} ${p[1] - 5}L${p[0] + 4.5} ${p[1] + 3.5}H${p[0] - 4.5}Z` : `M${p[0] - 3.5} ${p[1] - 3.5}h7v7h-7Z`} pointerEvents="none" />)(toScreen(row.at)))}
+          {tool === 'dimension' && cursor && (found => found && (p => found.segment ? <line x1={toScreen(found.segment[0])[0]} y1={toScreen(found.segment[0])[1]} x2={toScreen(found.segment[1])[0]} y2={toScreen(found.segment[1])[1]} className="sk-body-snap sk-body-edge" /> : <rect x={p[0] - 5} y={p[1] - 5} width={10} height={10} className="sk-body-snap" />)(toScreen(found.at)))(modelEdgeFor(cursor))}
           {cursor?.onBody && (p => cursor.onBody.kind === 'corner' ? <rect x={p[0] - 5} y={p[1] - 5} width={10} height={10} className="sk-body-snap" /> : <circle cx={p[0]} cy={p[1]} r={4} className="sk-body-snap" />)(toScreen(cursor.onBody.at))}
           {cursor?.midpoint && (p => <g><path d={`M${p[0]} ${p[1] - 8} L${p[0] + 7} ${p[1] + 5} L${p[0] - 7} ${p[1] + 5} Z`} className="sk-mid" /><text x={p[0] + 11} y={p[1] - 6} className="sk-guide-label">midpoint</text></g>)(toScreen(cursor.midpoint))}
           {cursor?.guides?.length > 0 && !cursor.point && (p => <text x={p[0] + 12} y={p[1] - 8} className="sk-guide-label">{cursor.guides.length > 1 ? 'aligned both ways' : cursor.guides[0].axis === 'u' ? 'in line vertically' : 'in line horizontally'}</text>)(toScreen(cursor.world))}
@@ -1742,11 +1908,12 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
         {trimShow.hits.map(hit => { const [x, y] = toScreen([hit.u, hit.v]); return <circle key={`${hit.edge}:${x}:${y}`} cx={x} cy={y} r={5} fill="none" stroke="var(--sk-bad)" strokeWidth={2} />; })}
       </g>}
       <PatternOrbs orbs={patternOrbs} toScreen={toScreen} onToggle={key => setSkipped(old => toggleSkip(old, key))} />
-      {prompt?.pattern && (() => { try { return <PatternArrows centre={selectionCentre(model, selectedEdges())} rule={patternRule(model, selectedEdges(), prompt.text)} toScreen={toScreen} />; } catch { return null; } })()}
+      {prompt?.pattern && (() => { try { return <PatternArrows centre={selectionCentre(model, selectedEdges())} rule={patternRule(model, selectedEdges(), prompt.text, parameters)} toScreen={toScreen} />; } catch { return null; } })()}
+      {(tool === 'move' || tool === 'rotate') && !ask && !draft && <SketchMoveHandles model={model} selection={selection} samples={samples} toScreen={toScreen} toWorld={toWorld} host={host} scale={v.scale} display={displayUnits} parameters={parameters} onResult={(made, at) => toolResult(typeof made === 'function' ? made(live.current.model) : made, at)} />}
     </svg>
     {loupe && <SketchLoupe host={host} store={cursorStore} size={size} zoom={loupeZ} control={loupeControl} />}
     {overGeo && <div className="sk-chip sk-palette-note" role="status" style={{ top: 58 }}>Select over geometry: a box can start on a shape (Shift+T)</div>}
-    <SketchStatusChip session={session} title={open ? solved.profile_message : undefined} status={status} statusTone={statusTone} openNow={openNow} dangling={dangling} picks={picks} />
+    <SketchStatusChip session={session} title={solved?.crosses?.length ? `The outline crosses itself where ${solved.crosses[0].edges.join(' meets ')}: no solid can be made of it. Move a point, or cut the lines there.` : [mechanismNote(model, solved), open && solved.profile_message].filter(Boolean).join('. ') || undefined} status={status} statusTone={statusTone} openNow={openNow} dangling={dangling} picks={picks} />
     <SketchCorner busy={busy} onCancel={requestCancel} onFinish={finish} />
     {confirmCancel && <div className="sk-confirm" role="alertdialog" aria-label="Discard the sketch?">
       <strong>Discard this sketch?</strong>
@@ -1755,27 +1922,30 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     </div>}
     {showsPanel(tool, VARIANTS) && <SketchToolPanel tool={tool} choices={VARIANTS[tool]} polygonModes={POLYGON_MODES} variants={variants} palette={palette} setPalette={setPalette}
       onVariant={(key, id) => { setVariants(old => ({ ...old, [key]: id })); setDraft(null); }} />}{/* SK-017: docked at the left, short labels, the long text as tooltips */}
-    {ask && <AskBox key={JSON.stringify(ask.fields.map(field => field.key)) + ask.x} ask={ask} onChange={ask.preview} onCancel={() => { setAsk(null); setAskValues(null); }} onDone={answers => { const { finish: done } = ask; setAsk(null); setAskValues(null); toolResult(done(live.current.model, ask.orbs ? { ...answers, skip: skipped } : answers)); }} />}
+    {ask && <AskBox key={JSON.stringify(ask.fields.map(field => field.key)) + ask.x} ask={ask} onChange={ask.preview} onCancel={() => { setAsk(null); setAskValues(null); }} onDone={answers => { const made = ask.finish(live.current.model, ask.orbs ? { ...answers, skip: skipped } : answers); if (made?.error) { setProblem(made.error); return; } setAsk(null); setAskValues(null); toolResult(made); }}      // refused: the box stays, with what was typed
+      />}
     {panel === 'constrainer' && dockSide(<ConstrainerPanel docked={Boolean(slot)} rows={relationRows(model, constraintRows(model, writeItem), solved, parameters)} selectedNames={[...selection].filter(key => /^[pe]:/.test(key)).map(key => key.slice(2))}
       onHover={row => setRelationHover(row ? row.entities : null)} onClose={() => { setPanel(null); setRelationHover(null); }}
       onRemove={row => { setRelationHover(null); commit({ ...model, items: model.items.filter((_, index) => index !== row.index) }); }}
       onPick={row => { const item = model.items[row.index]; const refs = [item.a, item.b, item.c, item.edge, item.line, ...(item.refs || [])].filter(Boolean); setSelection(new Set(refs.map(ref => edgesOf(model).some(edge => edge.name === ref) ? `e:${ref}` : `p:${ref}`))); }} />)}
-    {panel === 'inspect' && dockSide(<InspectPanel docked={Boolean(slot)} solved={solved} checks={checks} say={text => readableStatement(model, text, writeItem, parameters)} onShow={row => { setCheckFocus(row); setSelection(new Set(row.edges.map(name => `e:${name}`))); }} onClose={() => { setPanel(null); setCheckFocus(null); }} onApply={() => command('auto')} />)}
+    {panel === 'inspect' && dockSide(<InspectPanel docked={Boolean(slot)} solved={solved} checks={checks} use={checkUse} onUse={setCheckUse} say={text => readableStatement(model, text, writeItem, parameters)} onShow={row => { setCheckFocus(row); setSelection(new Set(row.edges.map(name => `e:${name}`))); }} onClose={() => { setPanel(null); setCheckFocus(null); }} onApply={() => command('auto')}
+      onCloseGaps={gaps => { commit(closeGaps(live.current.model, gaps)); setInferred(`Closed ${gaps.length} gap${gaps.length === 1 ? '' : 's'}: the ends are one point now. Undo opens ${gaps.length === 1 ? 'it' : 'them'} again.`); }} />)}
     {referenceTool && <div className="sk-prompt" style={{ left: '50%', top: '20%', transform: 'translateX(-50%)' }} role="dialog" aria-label="Linked body geometry">
-      <label>Source body<input list="sk-body-outputs" value={bodyReference} onChange={event => setBodyReference(event.target.value)} /></label>
-      <datalist id="sk-body-outputs">{solidOutputs.map(ref => <option key={ref} value={ref} />)}</datalist>
-      <button type="button" disabled={busy || !bodyReference.trim()} onClick={addReference}>{referenceTool === 'include' ? 'Include linked edges' : 'Intersect linked body'}</button>
+      <label>{{ derived: 'Sketch to follow', pierce: 'Curve or path', curve: 'Curve or path', datum: 'Axis or line', spot: 'Point' }[referenceTool] || 'Source body'}<input list="sk-body-outputs" value={bodyReference} onChange={event => setBodyReference(event.target.value)} /></label>
+      <datalist id="sk-body-outputs">{(referenceTool === 'derived' ? sketchSources : ['pierce', 'curve', 'datum', 'spot'].includes(referenceTool) ? linkable(modelSource, referenceTool, session.name) : solidOutputs).map(ref => <option key={ref} value={ref} />)}</datalist>
+      <button type="button" disabled={busy || !bodyReference.trim()} onClick={addReference}>{{ derived: 'Bring the sketch in', include: 'Include linked edges', pierce: 'Mark where it goes through', curve: 'Bring the curve in', datum: 'Bring the line in', spot: 'Bring the point in' }[referenceTool] || 'Intersect linked body'}</button>
       <button type="button" onClick={() => setReferenceTool('')}>Cancel</button>
     </div>}
-    {importKind && createPortal(<SketchImportDialog kind={importKind} model={model} onClose={() => setImportKind(null)} onInsert={rows => {
-      commit(addStatements(live.current.model, rows)); setImportKind(null); setInferred('Inserted drawing on the active sketch plane.');
+    {blocks.view}
+    {importKind && createPortal(<SketchImportDialog kind={importKind} model={model} onClose={() => setImportKind(null)} onInsert={(rows, said) => {
+      commit({ ...addStatements(live.current.model, rows), trueSize: true }); setImportKind(null); setInferred(said);
     }} />, document.body)}
     <input ref={fileInput} type="file" hidden onChange={readFile} aria-hidden="true" tabIndex={-1} />
     {palette.autoFinish && <div className="sk-chip sk-palette-note" role="status">Finish adds AutoConstrain relations</div>}
     {palette.projectProfile && <div className="sk-chip sk-palette-note" role="status" style={{ top: palette.autoFinish ? 30 : undefined }}>Projects as profile</div>}
     {slot ? createPortal(<SketchProperties {...displayOptions} display={displayUnits} docked snap={snapGrid} onSnap={setSnapGrid} labels={showLabels} onLabels={setShowLabels} model={model} selection={selection} solved={solved} parameters={parameters} onChange={commit} onProblem={setProblem} />, slot)
       : <SketchProperties {...displayOptions} display={displayUnits} snap={snapGrid} onSnap={setSnapGrid} labels={showLabels} onLabels={setShowLabels} model={model} selection={selection} solved={solved} parameters={parameters} onChange={commit} onProblem={setProblem} />}
-    {problem && <div className="sk-bar sk-problem" data-high={noteHigh ? 'on' : undefined} role="alert">{problem}</div>}
+    {problem && !(repair && !refOffer && !keep && problem.startsWith(CONFLICT)) && <div className="sk-bar sk-problem" data-high={noteHigh ? 'on' : undefined} role="alert">{problem}</div>}
     {inferred && !problem && <div className="sk-bar sk-note sk-inferred" data-high={noteHigh ? 'on' : undefined} role="status">{inferred}</div>}
     <div className="sk-viewbar" role="toolbar" aria-label="View" onPointerDown={event => event.stopPropagation()} onPointerUp={event => event.stopPropagation()}>   {/* a click on a button is not a click on the sketch (it placed a point under Fit while a line was drawn) */}
       <button type="button" title="Fit the whole sketch (F)" aria-label="Fit the sketch" onClick={fit}><Maximize size={14} /></button>
@@ -1804,9 +1974,14 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
       }}>Make reference</button>
       <button type="button" className="sk-pill" onPointerDown={event => event.stopPropagation()} onClick={() => { dismissedOffers.current.add(refOffer.text); setRefOffer(null); }}>Keep it</button></div>}
     {repair && !refOffer && !keep && <div className="sk-bar sk-keep sk-repair" role="group" aria-label="Ways to resolve the conflict" onPointerDown={event => event.stopPropagation()}>
-      <span>The relations cannot all be met. Each of these solves it (point at one to see the result):</span>
+      <span title={problem || undefined}>The relations cannot all be met. Each of these solves it (point at one to see the result):</span>
       {repair.choices.map(choice => <button key={choice.id} type="button" className={`sk-pill${choice.kind === 'undo' ? ' done' : ''}`} onPointerEnter={() => setRepairPreview(choice)} onPointerLeave={() => setRepairPreview(null)} onFocus={() => setRepairPreview(choice)} onBlur={() => setRepairPreview(null)} onClick={() => applyRepair(choice)}>{choice.label}</button>)}
       <button type="button" className="sk-pill" onClick={() => { repairDismissed.current = repair.culprits.join('|'); setRepair(null); setRepairPreview(null); }}>Fix it myself</button></div>}
+    {areasOffered && !(areasOffered.closed && joinedKept) && !repair && !refOffer && !keep && tool === 'select' && <div className="sk-bar sk-keep" role="group" aria-label="Areas of the sketch" onPointerDown={event => event.stopPropagation()}>
+      <span>{areasOffered.text}</span>
+      <button type="button" className="sk-pill done" onClick={() => setTool('region')}>Choose areas</button>
+      {areasOffered.closed ? <button type="button" className="sk-pill" onClick={() => setJoinedKept(true)}>Keep as it is</button>
+        : areasOffered.areas.length > 1 && <button type="button" className="sk-pill" onClick={() => commit(useAllAreas(live.current.model, areasOffered.areas))}>Use them all</button>}</div>}
     {keep && <div className="sk-bar sk-keep" role="status">Keep {keep.text} as a dimension?
       <button type="button" className="sk-pill done" onPointerDown={event => event.stopPropagation()} onClick={() => { commit(addDimension(live.current.model, { kind: 'distance', a: keep.a, b: keep.b }, keep.text)); setKeep(null); }}>Keep</button>
       <button type="button" className="sk-pill" onPointerDown={event => event.stopPropagation()} onClick={() => setKeep(null)}>No</button></div>}
@@ -1815,6 +1990,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
       {chipList.rows.map((row, index) => { const keys = row.keys || [row.key], on = keys.every(key => selection.has(key)); return <button key={index} type="button" className={on ? 'on' : ''} title="Select this relation (Delete removes it)"
         onClick={event => setSelection(previous => event.shiftKey || event.ctrlKey || event.metaKey ? new Set([...previous, ...keys]) : new Set(keys))}>{row.icon ? <RelationIcon name={row.icon} size={14} /> : <b>{row.mark}</b>} {((name, title) => title.includes('(') || title.includes(` ${name}`) ? title : `${title} ${name}`)(row.owner, String(row.title).split(':')[0])}</button>; })}
     </div>}
+    {noteBox && <DimNoteBox key={noteBox.index} at={noteBox} size={size} model={model} unit={boxUnit} onDone={next => { commit(next); setNoteBox(null); }} onCancel={() => setNoteBox(null)} />}
     {prompt && <DimPromptBox prompt={prompt} setPrompt={setPrompt} model={model} parameters={parameters} displayUnits={displayUnits} boxUnit={boxUnit} promptForm={promptForm} promptBox={promptBox} promptName={promptName} dimPreview={dimPreview}
       style={(([left, top]) => ({ left, top }))(promptSpot([prompt.x, prompt.y], size.w ? size : null, promptAvoid, promptSize?.key === promptKey ? promptSize : undefined, undefined, covers))}
       submitPrompt={submitPrompt} cancelPrompt={cancelPrompt} promptKeys={promptKeys} changeKind={changeKind} shownAngle={shownAngle} shownLength={shownLength} setProblem={setProblem} kindChoice={kindChoice} kindPrompt={kindPrompt} />}

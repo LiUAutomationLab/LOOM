@@ -2,20 +2,19 @@ MT Cranks {
   // A part of the RoadBike: drawn with the spindle on the origin along Y (+Y is the drive side), the right arm along +X.
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A compact road crankset: a 24 mm spindle, two sketched and rounded arms drilled for the pedals, a four-arm spider on the drive side, and 50 and 34 tooth chainrings held to it by four bolts on the 110 mm circle. The chainline is 44 mm."; }
+  about { summary "A compact road crankset: a 24 mm spindle, two sketched and rounded arms drilled for the pedals, a four-arm spider on the drive side, and 50 and 34 tooth chainrings held to it by four bolts on the 110 mm circle. The chainline is 44 mm."; }
 
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.cranks.solid;
+  outputs {
+    output Solid solid source steps.cranks.solid;
   }
 
-  configuration {
+  parameters {
     parameter Length crankLength domain [0.155 m,0.185 m] default 0.1725 m;
     parameter Integer bigRing domain [44,56] default 50;
     parameter Integer smallRing domain [30,40] default 34;
   }
 
-  algorithm {
+  steps {
     module Geometry.Planes.StandardPlane front;
     front.orientation = "XZ";
     module Geometry.Points.PointXYZ axisA;

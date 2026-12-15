@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRightToLine, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye, Hammer, Loader2, Pencil, PictureInPicture2, TriangleAlert, X } from 'lucide-react';
+import { ArrowRightToLine, Check, RotateCcw, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye, Hammer, Loader2, Pencil, PictureInPicture2, TriangleAlert, X } from 'lucide-react';
 import { api } from '../model.js';
 import * as tasks from './tasks.js';
+import { replaceDraft } from './autoApply.js';
 import Mark from './Marks.jsx';
+import DimensionCheck from './DimensionCheck.jsx';
 
 /* Guided part creation (docs/harness/16): the assistant plans a part as a spec; the person answers its questions, checks its assumptions,
    then builds it step by step. Each step comes from the server with its measurements, a picture and the MT of the part up to that step.
@@ -26,11 +28,11 @@ export async function saveAsNewPart(sourcePath, name, source) {
   return opened;
 }
 
-export function PlanCard({ result, payload, canSend, onAsk, onInsertDraft, onDraftText }) {
+export function PlanCard({ result, payload, canSend, onAsk, onInsertDraft, onUndoInsert, onDraftText, answered: answeredLater = false }) {
   const [answers, setAnswers] = useState(() => (result.questions || []).map(() => ''));
   const [assumptions, setAssumptions] = useState(() => (result.assumptions || []).join('\n'));
   const [build, setBuild] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const [job, setJob] = useState('');
+  const [job, setJob] = useState(''), [sent, setSent] = useState(Boolean(answeredLater));   // answered once: a double click or a reload does not send again
   const startAgent = async () => {   // docs/harness/17: the same part, built one class call at a time by the step agent
     setError('');
     try { setJob((await api('/api/chat/agent/start', { method: 'POST', body: JSON.stringify({ project: payload.project, source_path: payload.source_path, request: result.request || result.title, spec: result.spec, name: (result.title || 'Part').replace(/\W+/g, '') || 'Part' }) })).job); }
@@ -43,6 +45,8 @@ export function PlanCard({ result, payload, canSend, onAsk, onInsertDraft, onDra
   const changed = assumptions.trim() !== original;
   const answered = answers.some(answer => answer.trim()) || changed;
   const sendAnswers = () => {
+    if (sent) return;
+    setSent(true);
     const lines = (result.questions || []).map((question, i) => answers[i].trim() ? `- ${question} → ${answers[i].trim()}` : null).filter(Boolean);
     onAsk?.(['Answers to your questions:', ...lines, ...(changed ? ['Use these assumptions instead:', ...assumptions.split('\n').filter(Boolean).map(line => `- ${line}`)] : [])].join('\n'));
   };
@@ -61,7 +65,7 @@ export function PlanCard({ result, payload, canSend, onAsk, onInsertDraft, onDra
       {result.questions.map((question, i) => <label key={i}><span>{question}</span>
         <input value={answers[i]} placeholder="Leave blank to use the assumption" disabled={!canSend}
           onChange={event => setAnswers(current => current.map((value, j) => j === i ? event.target.value : value))}
-          onKeyDown={event => { if (event.key === 'Enter' && answered && canSend) sendAnswers(); }} /></label>)}</div>}
+          onKeyDown={event => { if (event.key === 'Enter' && answered && canSend && !sent) sendAnswers(); }} /></label>)}</div>}
     {(result.assumptions || []).length > 0 && <details className="mtc-plan-assumptions" open={(result.questions || []).length === 0}>
       <summary>Assumptions ({result.assumptions.length}){changed ? ' · edited' : ''}</summary>
       <textarea aria-label="Assumptions, one per line" rows={Math.min(8, result.assumptions.length + 1)} value={assumptions} disabled={!canSend}
@@ -74,10 +78,11 @@ export function PlanCard({ result, payload, canSend, onAsk, onInsertDraft, onDra
         <Hammer size={14} /> Step agent</button>
       <button type="button" className={`button${answered || build || job ? '' : ' primary'}`} disabled={busy || !result.spec} onClick={buildSteps}>
         {busy ? <><Mark kind="build" /> Building…</> : build ? 'Build again' : (result.questions || []).length && !answered ? 'Build with these assumptions' : 'Build step by step'}</button>
-      {answered && <button type="button" className={`button${build || job ? '' : ' primary'}`} disabled={!canSend} onClick={sendAnswers}>Send answers</button>}
+      {answered && !sent && <button type="button" className={`button${build || job ? '' : ' primary'}`} disabled={!canSend} onClick={sendAnswers}>Send answers</button>}
+      {sent && (result.questions || []).length > 0 && <span className="mtc-dim"><Check size={13} aria-hidden="true" /> Answered</span>}
     </div>
-    {build && <StepsCard build={build} payload={payload} onInsertDraft={onInsertDraft} onDraftText={onDraftText} />}
-    {job && <AgentCard job={job} payload={payload} onInsertDraft={onInsertDraft} />}
+    {build && <StepsCard build={build} payload={payload} onInsertDraft={onInsertDraft} onUndoInsert={onUndoInsert} onDraftText={onDraftText} />}
+    {job && <AgentCard job={job} payload={payload} onInsertDraft={onInsertDraft} onUndoInsert={onUndoInsert} />}
   </div>;
 }
 
@@ -111,7 +116,7 @@ function Beside({ anchor, children }) {
   return createPortal(<section className="mtc-side mtc-float" style={box} role="dialog" aria-label="Part beside the chat">{children}</section>, document.body);
 }
 
-function StepsCard({ build, payload, onInsertDraft, onDraftText }) {
+function StepsCard({ build, payload, onInsertDraft, onUndoInsert, onDraftText }) {
   const card = useRef(null);
   const [id] = useState(() => Math.random().toString(36).slice(2));
   const [out, setOut] = useState(false), [folded, setFolded] = useState(false), [room, setRoom] = useState(true);
@@ -174,10 +179,12 @@ function StepsCard({ build, payload, onInsertDraft, onDraftText }) {
       <span title="Size">{size(step.size_mm)}</span>
       <span>{step.bodies ?? ''} solid{step.bodies === 1 ? '' : 's'}</span></p>
     {(build.issues || []).length > 0 && last && <p className="chat-hint">The spec check still says: {build.issues.slice(0, 2).join('; ')}</p>}
+    {last && <DimensionCheck validation={build.validation} />}
     <label className="mtc-part-name"><span>Part name</span><input aria-label="New part name" value={name} spellCheck={false} disabled={Boolean(saved)} onChange={event => { setName(event.target.value); setError(''); }} /></label>
     <div className="mtc-card-foot">
-      <button type="button" className="button" disabled={applied === index} title={`Put ${upTo} in this file’s unsaved draft`} onClick={async () => { if (await onInsertDraft?.({ proposed_source: step.source, label: `${build.name}, ${upTo}` }) !== false) setApplied(index); }}>
-        {applied === index ? <><Check size={14} /> In the draft</> : 'Add to this file'}</button>
+      <button type="button" className="button" disabled={applied === index} title={`Replace this file’s whole unsaved draft with ${upTo}`} onClick={async () => { if (await replaceDraft(payload, onInsertDraft, { proposed_source: step.source, label: `${build.name}, ${upTo}` })) setApplied(index); }}>
+        {applied === index ? <><Check size={14} /> In the draft</> : 'Replace this file’s draft'}</button>
+      {applied === index && onUndoInsert && <button type="button" className="button" title="Put the draft back as it was" onClick={() => { if (onUndoInsert(step.source, `${build.name}, ${upTo}`)) setApplied(-1); }}><RotateCcw size={14} /> Undo</button>}
       <button type="button" className="button primary" disabled={Boolean(saved) || !name.trim()} title={`Save ${upTo} as a new part file beside this one`} onClick={save}>
         {saved ? <><Check size={14} /> Saved and opened</> : steps.length === 1 || last ? 'Save as new part' : `Save ${upTo} as new part`}</button>
     </div>
@@ -197,11 +204,13 @@ function StepsCard({ build, payload, onInsertDraft, onDraftText }) {
 /* The step agent's build, followed while it runs (docs/harness/17): the plan, each step's class and state, a retry, and the finished part. */
 const STATE = { done: 'Built and checked', retry: 'Built on the second try', failed: 'Failed twice', now: 'Working…', next: '' };
 
-export function AgentCard({ job, payload, onInsertDraft }) {
+export function AgentCard({ job, payload, onInsertDraft, onUndoInsert }) {
   const [status, setStatus] = useState(null), [error, setError] = useState('');
   const [name, setName] = useState(''), [saved, setSaved] = useState(''), [applied, setApplied] = useState(false);
+  const [lost, setLost] = useState(false), [follow, setFollow] = useState(0);   // lost: the status could not be read three times running
   useEffect(() => {
-    let alive = true, timer = 0;
+    let alive = true, timer = 0, failures = 0;
+    setLost(false); setError('');
     const poll = async () => {
       try {
         const next = await api('/api/chat/agent/status', { method: 'POST', body: JSON.stringify({ project: payload.project, source_path: payload.source_path, job }) });
@@ -212,11 +221,19 @@ export function AgentCard({ job, payload, onInsertDraft }) {
           tasks.report(job, { label: `Building ${next.name || 'the part'}`, detail: `${(next.steps || []).length} of ${next.plan?.steps?.length || '…'} steps` });
           timer = window.setTimeout(poll, 1000);
         } else tasks.finish(job);
-      } catch (failure) { if (alive) setError(failure.message); }
+        failures = 0;
+      } catch (failure) {   // a restart or one slow answer: try again (1 s, 2 s, 4 s), then say so with Retry, and stop the header's spinner
+        if (!alive) return;
+        failures += 1;
+        if (failures < 3) timer = window.setTimeout(poll, 1000 * 2 ** (failures - 1));
+        else { setError(failure.message); setLost(true); tasks.finish(job); }
+      }
     };
     poll();
     return () => { alive = false; window.clearTimeout(timer); tasks.finish(job); };
-  }, [job, payload.project, payload.source_path]);
+  }, [job, payload.project, payload.source_path, follow]);
+  if (lost) return <p className="chat-error" role="alert">Lost track of the step agent’s build ({error}). It may still finish on the Studio.
+    <button type="button" className="button" onClick={() => setFollow(n => n + 1)}>Retry</button></p>;
   if (error) return <p className="chat-error" role="alert">{error}</p>;
   if (!status) return <p className="chat-hint"><Mark kind="build" size={13} /> Starting the step agent…</p>;
   const running = status.status === 'running';
@@ -246,8 +263,9 @@ export function AgentCard({ job, payload, onInsertDraft }) {
     {!running && status.source && <>
       <label className="mtc-part-name"><span>Part name</span><input aria-label="New part name" value={name} spellCheck={false} disabled={Boolean(saved)} onChange={event => setName(event.target.value)} /></label>
       <div className="mtc-proposal-actions mtc-card-foot">
-        <button type="button" className="button" disabled={applied} title="Put the part in this file’s unsaved draft" onClick={async () => { if (await onInsertDraft?.({ proposed_source: status.source, label: `${status.name}, built by the step agent` }) !== false) { setApplied(true); if (status.run) api('/api/harness/runs/chat-applied', { method: 'POST', body: JSON.stringify({ project: status.run.project, id: status.run.id, by: 'You' }) }).catch(() => {}); } }}>
-          {applied ? <><Check size={14} /> In the draft</> : 'Add to this file'}</button>
+        <button type="button" className="button" disabled={applied} title="Replace this file’s whole unsaved draft with the part" onClick={async () => { if (await replaceDraft(payload, onInsertDraft, { proposed_source: status.source, label: `${status.name}, built by the step agent` })) { setApplied(true); if (status.run) api('/api/harness/runs/chat-applied', { method: 'POST', body: JSON.stringify({ project: status.run.project, id: status.run.id, by: 'You' }) }).catch(() => {}); } }}>
+          {applied ? <><Check size={14} /> In the draft</> : 'Replace this file’s draft'}</button>
+        {applied && onUndoInsert && <button type="button" className="button" title="Put the draft back as it was" onClick={() => { if (onUndoInsert(status.source, `${status.name}, built by the step agent`)) setApplied(false); }}><RotateCcw size={14} /> Undo</button>}
         <button type="button" className="button primary" disabled={Boolean(saved) || !name.trim()} title="Save the part as a new part file beside this one" onClick={save}>{saved ? <><Check size={14} /> Saved and opened</> : 'Save as new part'}</button></div>
       {saved && <p className="chat-hint">Saved as {saved}.</p>}</>}
     <p className="chat-hint">{status.calls} model calls{status.tokens ? ` · ${status.tokens.toLocaleString()} tokens` : ''}</p>
@@ -328,13 +346,14 @@ function PartPlans({ result, payload, canSend }) {
   </div>;
 }
 
-export function RequestCard({ result, canSend, onAsk, payload }) {
+export function RequestCard({ result, canSend, onAsk, payload, answered = false }) {
   const record = result.record || {}, questions = result.questions || [];
   const [picked, setPicked] = useState(() => questions.map(() => ''));
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState(Boolean(answered));   // a later turn answered it (also after a reload): its answers are not sent again
   const choose = (i, value) => setPicked(current => current.map((old, j) => j === i ? value : old));
   const ready = questions.length > 0 && picked.every(value => String(value).trim());
   const send = () => {
+    if (sent) return;
     setSent(true);
     onAsk?.(['Answers to your questions:', ...questions.map((question, i) => `- [${i}] ${question.words || question.about} → ${String(picked[i]).trim()}`)].join('\n'));
   };

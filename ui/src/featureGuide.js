@@ -2,16 +2,18 @@
 // a short prompt for the status bar, and the Direction / Merge / End condition controls. ModuleForm.jsx wires them in.
 
 const PICK_TYPE = /^(Solid|Plane|Point|Curve|Line|ClosedProfile|Profile|Surface|List<)/;
-const words = name => String(name || '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
+const words = name => (name === 'at' ? 'place' : String(name || '')).replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
 
 // Does a row ask for a click (something to select) rather than a typed value?
 export const isSelectRow = (row, picks) => Boolean(picks) || PICK_TYPE.test(row?.type || '');
 
 // "1 of 3: Select profile": the position of the open row among the panel's steps and what to do there. null when the open row is not a step.
-export function guideStep(steps = [], activeName = '', picksOf = () => null) {
+export function guideStep(steps = [], activeName = '', picksOf = () => null, labelOf = null) {
   const index = steps.findIndex(row => row.name === activeName);
   if (index < 0) return null;
   const row = steps[index], picks = picksOf(row);
+  // the row's own name when the panel gives it: "2 of 8: Direction of extrusion", not "Select along at" (GAP-016)
+  if (labelOf) return { index: index + 1, total: steps.length, select: isSelectRow(row, picks), text: `${index + 1} of ${steps.length}: ${labelOf(row)}` };
   const what = picks ? `${picks === 'vertex' ? 'corner' : picks}s` : words(row.name);
   return { index: index + 1, total: steps.length, select: isSelectRow(row, picks), text: `${index + 1} of ${steps.length}: ${isSelectRow(row, picks) ? 'Select' : 'Set'} ${what}` };
 }
@@ -41,7 +43,8 @@ export function firstMissingSelection(steps = [], values = {}, picksOf = () => n
 }
 
 // One short line for the status bar: what to pick or type next.
-export function statusPrompt(row, picks, heading = '') {
+export function statusPrompt(row, picks, heading = '', labelOf = null) {
+  const name = () => { const label = row && labelOf?.(row); return label ? label.replace(/^[A-Z](?=[a-z])/, char => char.toLowerCase()) : words(row.name); };
   if (!row) return '';
   const lead = heading ? `${heading}: ` : '';
   if (picks) return `${lead}Select ${picks === 'edge' ? 'edges' : picks === 'vertex' ? 'corners' : 'faces'} in the 3D view`;
@@ -53,20 +56,25 @@ export function statusPrompt(row, picks, heading = '') {
   if (type === 'List<Point>') return `${lead}Select faces or edges to place points`;
   if (type === 'Line') return `${lead}Select an axis or an edge`;
   if (/^List</.test(type)) return `${lead}Select ${(/^List<(.+)>$/.exec(type)?.[1] || 'item').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}s`;
-  if (type === 'Length') return `${lead}Type a ${words(row.name)} or drag the handle`;
+  if (type === 'Length') return `${lead}Type a ${name()} or drag the handle`;
   if (type === 'Angle') return `${lead}Type an angle`;
   if (type === 'Integer') return `${lead}Type a count`;
-  return `${lead}Set ${words(row.name)}`;
+  return `${lead}Set ${name()}`;
 }
 
-// The direction, merge and end controls a class offers, read from its inputs: reverse (a Boolean), operation (new, join, cut, intersect: "merge result"), direction
+// The classes whose `flip` turns the feature itself the other way: they get the Reverse button. A mate, a joint or a hem also has a `flip`, in a place of its own.
+const TURNED = new Set(['PlaneOnFace', 'Extrude', 'ExtrudeClosedProfile', 'ExtrudeToBody', 'ExtrudeUpToNext', 'Torus', 'CircularLayout', 'CircularPattern', 'CutUpToNext',
+  'ExtrudeCut', 'FeatureExtrude', 'LinearFeaturePattern', 'RectangularPattern', 'AssemblyCut', 'ExtrudeSurface', 'ContourFlange', 'GearCoupling', 'RackPinion', 'ThreadOnFace',
+  'PipeInline', 'PipeValve']);
+export const turnsWithFlip = (flip, className) => flip?.type === 'Boolean' && (!className || TURNED.has(String(className).split('.').pop()));
+// The direction, merge and end controls a class offers, read from its inputs: flip (a Boolean), operation (new, join, cut, intersect: "merge result"), direction
 // (one way / both ways, forward / backward / both), and the length that starts the feature away from its plane.
-export function endControls(rows = []) {
+export function endControls(rows = [], className = '') {
   const by = Object.fromEntries(rows.map(row => [row.name, row]));
   const options = name => by[name]?.domain?.options || [];
   const operation = options('operation');
   return {
-    reverse: by.reverse?.type === 'Boolean' ? 'reverse' : null,
+    reverse: turnsWithFlip(by.flip, className) ? 'flip' : null,
     merge: operation.includes('new') && operation.includes('join') ? 'operation' : null,
     direction: options('direction').length > 1 ? 'direction' : null,
     from: by.startOffset?.type === 'Length' ? 'startOffset' : null,
@@ -99,11 +107,13 @@ export function operationValues(previous, word, target, hasTargets = true) {
 // The module reference a click on `moduleName` means for a field of `type`: its output of that type (or of the list's item type).
 // What an input of a type takes: the type itself and the ones that are a kind of it (a closed profile is a profile, a line a curve).
 export const SATISFIED_BY = { Solid: ['Solid'], Point: ['Point'], Line: ['Line'], Plane: ['Plane'], Curve: ['Curve', 'Line'], Profile: ['Profile', 'ClosedProfile'], ClosedProfile: ['ClosedProfile'] };
-export function referenceFor(moduleName, type, suggestions = []) {
+// `output`: the very output clicked (`slide.slider`), taken when it fits: the first one of its type is right only for a step with one body.
+export function referenceFor(moduleName, type, suggestions = [], output = null) {
   const item = /^List<(.+)>$/.exec(type || '')?.[1], want = item || type, takes = SATISFIED_BY[want] || [want];
   // the exact type first, then a kind of it: Loft's List<Profile> takes a sketch's ClosedProfile (pass 5: "sketch1 has no List<Profile> output")
   const mine = suggestions.filter(row => row.text.startsWith(`${moduleName}.`));
-  return (!type ? mine[0] : mine.find(row => row.type === want) || mine.find(row => takes.includes(row.type)))?.text || null;
+  const clicked = output && type && mine.find(row => row.text === output && (row.type === want || takes.includes(row.type)));
+  return (clicked || (!type ? mine[0] : mine.find(row => row.type === want) || mine.find(row => takes.includes(row.type))))?.text || null;
 }
 // ---- Plain words on the panel's rows (Audit PF-005, 2026-12-08) ----------------------------------------------------------------------------------------
 // The rows read 'sketch_1.profile', 'sketch_1.plane' and 'default []'. What is shown is said in words; the values written to the MT stay as they are.
@@ -166,6 +176,6 @@ export function wizardPrompt(name, values = {}) {
   if (name === 'kind') return 'Simple, counterbore, countersink or tapped.';
   if (name === 'size') return isZero(values.diameter) ? `The standard size ${size} sets the diameter. Type another diameter below to use it instead.` : `A typed diameter is used, so the size ${size} only names the hole.`;
   if (name === 'diameter') return isZero(values.diameter) ? 'Type another diameter to use it instead of the standard size.' : `Diameter ${String(values.diameter).trim()} is used instead of ${size}. Clear it to go back to the standard size.`;
-  if (name === 'depth') return 'Blind depth. 0 goes through. Or drag the handle in the 3D view.';
+  if (name === 'depth') return isZero(values.depth) ? 'Goes through. Type a depth to stop it inside.' : 'How deep. 0 goes through.';
   return '';
 }

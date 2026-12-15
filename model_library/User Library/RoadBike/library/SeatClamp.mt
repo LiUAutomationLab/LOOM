@@ -2,18 +2,17 @@ MT SeatClamp {
   // A part of the RoadBike: drawn with the top of the seat tube on the origin, z up the seat tube's axis, x toward the front of the bike.
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A seat clamp collar for a 33 mm seat tube: a 12 mm ring split at the back, two ears either side of the split drilled 5.5 mm, and an ISO 4762 M5 x 20 cap screw pulling them together. Bought as one item: the collar (aluminium) and its screw (steel) are two bodies."; }
+  about { summary "A seat clamp collar for a 33 mm seat tube: a 12 mm ring split at the back, two ears either side of the split drilled 5.5 mm, and an ISO 4762 M5 x 20 cap screw pulling them together. Bought as one item: the collar (aluminium) and its screw (steel) are two bodies."; }
 
-  methodSignature {
-    values configuration;
-    output List<Solid> solids source algorithm.solids;
+  outputs {
+    output List<Solid> solids source steps.solids;
   }
 
-  configuration {
+  parameters {
     parameter Length tubeDiameter domain [0.028 m,0.036 m] default 0.033 m;
   }
 
-  algorithm {
+  steps {
     module Geometry.Planes.StandardPlane top;
     top.orientation = "XY";
 

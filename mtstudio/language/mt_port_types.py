@@ -26,7 +26,7 @@ def product_dimension(operator, left, right):
     return None
 ELEMENTS = set(SCALARS) | {'Boolean', 'String', 'Item', 'Result', 'Station', 'Profile', 'Point', 'Plane', 'Surface', 'Line', 'Curve', 'Geometry',
     'GeometryCollection', 'SolidCollection', 'Solid', 'ClosedProfile', 'SplineCurve', 'Line3D', 'Line2D',
-    'Circle', 'Arc', 'Axis', 'Point3D', 'Direction3D', 'Direction', 'PlaneSelection', 'Port', 'Route', 'Cursor'}
+    'Circle', 'Arc', 'Axis', 'Point3D', 'Direction3D', 'Direction', 'PlaneSelection', 'Port', 'Route', 'Cursor', 'Size'}
 
 # The trusted implementation's type contract is checked against each MT declaration.
 NATIVE_CONTRACTS = {
@@ -38,7 +38,7 @@ NATIVE_CONTRACTS = {
     'sphere': ({'center':'Point','radius':'Length','diameter':'Length','operation':'String','targets':'List<Solid>'},{'solid':'Solid'}),
     'cylinder': ({'axis':'Line','radius':'Length','diameter':'Length','operation':'String','targets':'List<Solid>','axisSolid':'Solid','axisAt':'List<Point>','height':'Length'},{'solid':'Solid'}),
     'closedPolygonProfile': ({'points':'List<Point>'},{'profile':'ClosedProfile'}),
-    'extrudeClosedProfile': ({'profile':'ClosedProfile','plane':'Plane','distance':'Length','reverse':'Boolean','fromPlane':'List<Plane>','startOffset':'Length','operation':'String','targets':'List<Solid>'},{'solid':'Solid'}),
+    'extrudeClosedProfile': ({'profile':'ClosedProfile','plane':'Plane','distance':'Length','flip':'Boolean','fromPlane':'List<Plane>','startOffset':'Length','operation':'String','targets':'List<Solid>'},{'solid':'Solid'}),
     'lineBetweenPoints': ({'startPoint':'Point','endPoint':'Point'},{'line':'Line'}),
     'collectionMap': ({'items': 'List<Item>', 'itemType': 'Type', 'method': 'Method', 'bindings': 'Bindings'}, {'results': 'List<Result>'}),
     'collectionCount': ({'items': 'List<Item>', 'itemType': 'Type'}, {'count': 'Integer'}),

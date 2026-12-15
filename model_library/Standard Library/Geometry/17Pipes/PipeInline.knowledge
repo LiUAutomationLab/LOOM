@@ -1,0 +1,23 @@
+knowledge Geometry.Pipes.PipeInline {
+  source "input meanings written by Claude with the class, 2026-12-14; not reviewed by a person";
+  input route "the route the pipe is laid on";
+  input distance "how far along the route its middle stands";
+  input part "the part to set in the line, with a port at each end";
+  input inlet "the name of the port the line comes in at; empty takes the first";
+  input outlet "the name of the port it leaves at";
+  input what "valve, instrument or other, for the lists";
+  input tag "the tag of the valve or instrument, for the lists";
+  input standard "the pipe standard; a Line class on the route sets it";
+  input size "the nominal size of the pipe; a Line class on the route sets it";
+  input flangeStandard "the flange standard and pressure class";
+  input flangeType "weld neck or slip-on";
+  input gasket "the gasket material";
+  input gasketThickness "the gasket thickness; 0 takes the usual one";
+  input grade "the strength class of the bolts; empty takes 8.8, or A193 B7 for ASME studs";
+  input angle "turns the bolt holes and what stands on the part round the pipe";
+  input flip "true turns it round for flow the other way";
+  input material "the material of the pieces";
+  input header "the pipe it is put in; the header output is that pipe cut for it";
+  aliases { "part in line"; "instrument in a line"; "flow meter"; "strainer"; }
+  works "any part with two ports set in a pipe";
+}

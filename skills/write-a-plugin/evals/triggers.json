@@ -1,0 +1,5 @@
+{
+  "skill": "write-a-plugin",
+  "pick": ["Make a plugin with a button for our corner bracket", "I want my own ribbon button that inserts two posts", "Create a plugin for our cable clips", "Add a custom command that puts four feet under a plate"],
+  "skip": ["Make a skill for how we design brackets", "Turn off the plugin Brackets", "Make a bracket 60 mm wide", "Add a push button to the front panel of the box"]
+}

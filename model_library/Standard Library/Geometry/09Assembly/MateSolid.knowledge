@@ -10,7 +10,7 @@ knowledge Geometry.Assembly.MateSolid {
   input toNy "y of the parent frame's axis direction";
   input toNz "z of the parent frame's axis direction";
   input angle "spin about the shared axis";
-  input offset "slide along the shared axis";
+  input offset "gap between the faces: plus moves the part away from the other part, minus into it";
   input parent "the solid the part is placed on; it stays";
   input fromEntity "what fromPoint was picked on: point, face or edge, which snaps the part frame onto it";
   input toEntity "what toPoint was picked on: point, face or edge, which snaps the parent frame onto it";
@@ -18,6 +18,9 @@ knowledge Geometry.Assembly.MateSolid {
   input flip "puts two flat faces against each other";
   input axisEnds "picks that choose the way round when both picks are round, instead of flip";
   input fromSolid "the solid the from frame is picked on, when it is not the part itself";
+  input fromFrame "whether fromPoint is in the part's own coordinates ('part', as a click writes it) or where the part stands ('world')";
+  input toFrame "whether toPoint is in the parent's own coordinates ('parent', as a click writes it, so the mate goes with the parent) or where the parent stands ('world')";
+  input solids "every body that moves with the part, when it is one of a sub-assembly";
   aliases { "mate"; "mate part"; "place by mate"; "concentric mate"; }
   works "moves the part onto the parent; the parent stays";
   notFor "a list of parts: use MateSolids";

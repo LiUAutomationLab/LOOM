@@ -1,6 +1,6 @@
 MT Standard extends Documents.Profiles.NormativeProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "norm"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "A document that sets rules for a class of things, by consensus or by authority.";
     concepts {
       Documents.Type;

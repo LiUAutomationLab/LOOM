@@ -1,6 +1,6 @@
 """Bring harvested knowledge into models from a plain JSON exchange file (docs/architecture/MT_KNOWLEDGE_OBJECTS.md, section 4.7).
 
-A harvest of a CAD system's notes (the CATIA notes in the Saab case) is one writer among several: it emits this file, and MT reads the file, not the harvest's own
+A harvest of a CAD system's notes (for example CATIA notes) is one writer among several: it emits this file, and MT reads the file, not the harvest's own
 database. Nothing is copied into the repository: the file stays where the person keeps it, and the objects are written into the user's models and documents.
 Every object arrives `source imported` and `review extracted`, and what the harvest could not carry over is written down as `unresolved`, never guessed.
 

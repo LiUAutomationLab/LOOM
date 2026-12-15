@@ -1,0 +1,7 @@
+{
+  "skill": "write-a-plugin",
+  "tasks": [
+    {"id": "needs-code", "kind": "reply", "prompt": "Make a plugin that reads my Excel file of hole positions and drills them.", "expect": {"questions": 1}, "why": "Reading a file needs code: it says a plugin cannot, and asks whether to note it as a missing tool."},
+    {"id": "only-a-topic", "kind": "reply", "prompt": "I want a plugin for our cable clips.", "expect": {"questions": 2}, "why": "What the clip looks like and which sizes are asked are theirs to say."}
+  ]
+}

@@ -1,0 +1,17 @@
+knowledge Geometry.Cables.CableTray {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "An open tray or a closed duct for cables along a route";
+  input route "the middle of the inside floor";
+  input kind "open tray or closed duct";
+  input width "inside width";
+  input height "inside height";
+  input wall "how thick the sheet is";
+  input cables "the cables drawn in it";
+  input cableTypes "cables that are not drawn, as type|how many";
+  input maxFill "warn over this part of the room, 0.4 is 40 %; 0 is no limit";
+  input upX "the way that is up, X";
+  input upY "the way that is up, Y";
+  input upZ "the way that is up, Z";
+  input material "the material of the tray";
+  aliases { "cable tray"; "cable duct"; "trunking"; "raceway"; }
+}

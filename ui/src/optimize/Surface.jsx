@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import InfoTip from '../InfoTip.jsx';
 import { api } from '../model.js';
 import { extent, formatNumber, niceTicks } from './optimizeModel.js';
 
@@ -122,7 +123,7 @@ export default function Surface({ run, sourcePath, onApplyDesign, onVerified, lo
       {checked?.design.status === 'ok' && <table className="opt-table opt-predicted" aria-label="Predicted against real"><thead><tr><th>Design {checked.design.id}</th><th>Predicted</th><th>Real</th></tr></thead>
         <tbody>{Object.keys(checked.predicted).map(r => <tr key={r}><td>{r}</td><td>{formatNumber(checked.predicted[r])}</td><td>{formatNumber(checked.design.outputs?.[r])}</td></tr>)}</tbody></table>}
       <button className="button" disabled={!onApplyDesign} onClick={apply}>Apply to model</button>
-      <p className="opt-hint">These are estimates from the fitted surface. Check builds the real geometry at this point and adds it to the design table, which also improves the surface there.</p>
+      <p className="opt-hint">An estimate. Check builds the real design. <InfoTip about="the estimate">The values come from the fitted surface. Check adds the real design to the table, which also improves the surface there.</InfoTip></p>
     </section>
   </div>;
 }

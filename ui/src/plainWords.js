@@ -52,6 +52,18 @@ export function valueWords(text) {
   return items.length ? items.map(referenceWords).join(', ') : 'none';
 }
 
+// Where a zero is not a size but a choice the class makes: "default 0 mm" beside a 100 mm cylinder or a hole that goes through told nothing
+// (hand-built stand, 2026-12-13). `values` are the panel's, since a cylinder takes its length from what was clicked.
+const THROUGH = { depth: () => 'through' };
+const ZERO_MEANS = {
+  Cylinder: { diameter: () => 'from radius', height: values => (String(values.axis || '').trim() || /\S/.test(String(values.axisAt || '').replace(/[[\]]/g, '')) ? 'as clicked' : 'default 100 mm') },
+  HoleAtPoints: THROUGH, HoleWizard: { ...THROUGH, diameter: () => 'from size' }, IsoHoleSeries: THROUGH, IsoTappedHole: THROUGH, IsoTappedHoleSeries: THROUGH,
+};
+export function zeroWords(className, row = {}, values = {}) {
+  if (!/^0(?:\.0+)?\s*[a-z]*$/i.test(String(row.default ?? '').trim())) return null;
+  return ZERO_MEANS[String(className || '').split('.').pop()]?.[row.name]?.(values) ?? null;
+}
+
 // What an empty row means: its default in words. An empty list of planes to start from (Extrude's From plane) starts at the sketch's plane;
 // any other empty list is none. `shown` restates a plain default (a length in the file's units). Returns '' when there is no default.
 export function defaultWords(row = {}, shown = text => text) {

@@ -65,6 +65,8 @@ class ValueEvaluator:
         self.planes = []
         self.program_trace = []
         self.evaluation_stats=[]
+        self.partial_failure=None      # the error of an assembly whose other parts were built all the same (mt_partial_build)
+        self.module_reused={}    # the ones an earlier build answered: ms each took when it was built (step_times.py)
         self.module_timings={}   # the model's own modules: seconds each took (mt_compute ComputeRuntime.module_timings)
 
     def expression(self, expression, kind):
@@ -150,7 +152,9 @@ class ValueEvaluator:
             used.update(owner for owner in owners(entry.get('inputs') or {}) if owner!=entry.get('instance_path'))
         for entry in datums:
             path=entry['instance_path'];outputs=entry.get('outputs') or {}
-            label=path.rsplit('.',1)[-1];row={'producer_method_instance_id':identifier,'instance_path':path}
+            label=path.rsplit('.',1)[-1];row={'producer_method_instance_id':identifier,'instance_path':path,'datum':True}   # datum: drawn for the step itself, no output of the file (previewOutputs.js)
+            if not outputs:      # a step that failed made nothing to draw (SK-124)
+                continue
             # only the open model's own planes and sketches are drawn: a part's unused plane (ChessSet's board part had one) is the part's
             # business, and it showed in the assembly's Bodies as 'plane'. A loop step (each_i[3]) is not a level of its own.
             own=len([part for part in path.split('.') if not LOOP_STEP.fullmatch(part)])<=2
@@ -164,7 +168,7 @@ class ValueEvaluator:
                 key=f"{instance['output_object_id']}.{label}"+('' if number==0 else f'.plane{number + 1}')
                 self.planes.append({'id':key,'module':label,'origin':plane['origin'],'normal':plane['normal']})
                 if path not in used and own:
-                    u,v,_=plane_basis(plane['normal'])
+                    u,v,_=plane_basis(plane['normal'],plane.get('xDirection'))
                     corners=[[plane['origin'][i]+a*size*u[i]+b*size*v[i] for i in range(3)] for a,b in ((-1,-1),(1,-1),(1,1),(-1,1),(-1,-1))]
                     self.curves.append({'id':key,'label':label,'points':corners,'provenance':{**row,'output_port':'plane' if number==0 else 'planes','element_type':'Plane','generated_index':number}})
 
@@ -201,13 +205,29 @@ class ValueEvaluator:
                           or not (port.get('source') or '').startswith('configuration.')}
                 from mtstudio.kernel import weld_prefetch
                 prefetched = dict(weld_prefetch.COUNTS)
-                values = plain(runtime.call(definition, inputs, identifier))
+                from mtstudio.language.mt_partial_build import carried
+                try:
+                    values = plain(runtime.call(definition, inputs, identifier))
+                except EvaluationError as error:
+                    made = carried(error, 'partial_results')
+                    if not made:
+                        raise
+                    self.partial_failure, values = error, plain(made)      # an assembly with a bad mate or part: the rest is drawn (mt_partial_build)
+                    signature = definition['method_signature']
+                    definition = {**definition, 'method_signature': {**signature, 'outputs': [
+                        *(row for row in signature['outputs'] if row['name'] in values),
+                        *({**next(row for row in signature['outputs'] if row['name'] == of), 'name': name} for name, of in getattr(error, 'partial_extra', None) or [])]}}
                 prefetch = {k: v - prefetched.get(k, 0) for k, v in weld_prefetch.COUNTS.items() if v != prefetched.get(k, 0)}
                 if prefetch:      # what the weld prefetch did in this build (APP_GAPS_FROM_BIKE_WORK_2026-11-29.md, gap 8)
                     runtime.reuse.stats['weld_prefetch'] = prefetch
                     import logging
                     logging.getLogger('mtstudio.weld_prefetch').info('weld prefetch in %s: %s', identifier, prefetch)
-                self.module_timings.update(runtime.module_timings)
+                from mtstudio.language import step_times
+                stats = runtime.reuse.stats
+                timings, reused = step_times.note(definition.get('source_path') or identifier, runtime.module_timings, runtime.module_reused,
+                                                  whole=bool(stats['reused_calls']) and not stats['executed_calls'])
+                self.module_timings.update(timings)
+                self.module_reused.update(reused)
                 self.program_trace.extend(runtime.trace)
                 if runtime.reuse.enabled:self.evaluation_stats.append(runtime.reuse.stats)
                 from mtstudio.language.mt_geometry_projection import nested_addresses

@@ -1,17 +1,16 @@
 MT Fender {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "The rear fender and what rides on it, in world coordinates around the rear wheel centre (0, 0, cz) with the tyre's outer radius: the fender itself (an arc over the top and back of the tyre, extruded to the tyre's width), its stay to the deck with a lug at each end, two fender screws, the brake flap's hinge pin on two brackets with its return spring, the tail light (housing, red lens, two screws) and a reflector."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
+  about { summary "The rear fender and what rides on it, in world coordinates around the rear wheel centre (0, 0, cz) with the tyre's outer radius: the fender itself (an arc over the top and back of the tyre, extruded to the tyre's width), its stay to the deck with a lug at each end, two fender screws, the brake flap's hinge pin on two brackets with its return spring, the tail light (housing, red lens, two screws) and a reflector."; }
+  outputs {
+    output List<Solid> parts source steps.parts;
   }
-  configuration {
+  parameters {
     parameter Length cz domain [0.03 m,0.4 m] default 0.108 m;
     parameter Length tyreRadius domain [0.03 m,0.4 m] default 0.108 m;
     parameter Length deckX0 domain [0.05 m,1 m] default 0.16 m;
     parameter Length deckTop domain [0.03 m,0.4 m] default 0.097 m;
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     let Length inner = inputs.tyreRadius + 0.006 m;
     module Geometry.Points.PointXYZ zero;

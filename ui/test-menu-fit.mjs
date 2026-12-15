@@ -47,3 +47,11 @@ test('the 3D view menu uses the fit (SceneMenu.fitMenu)', async () => {
   assert.match(source, /fit = menuFit\(box, \{ w: window\.innerWidth, h: window\.innerHeight \}\)/);
   assert.match(source, /overflowY = 'auto'/);
 });
+
+test('the sub-menu of a menu that scrolls stands on the window beside it, whole', async () => {
+  const { submenuOnWindow } = await import('./src/menuFit.js');
+  const menu = { left: 320, right: 537, top: 4, bottom: 696 }, row = { top: 408, bottom: 440 }, win = { w: 1100, h: 700 };
+  assert.deepEqual(submenuOnWindow({ left: 533, right: 743, top: 404, bottom: 604 }, row, menu, win), { left: 539, top: 404 });
+  assert.deepEqual(submenuOnWindow({ left: 533, right: 743, top: 404, bottom: 854 }, row, menu, win), { left: 539, top: 246 });      // moved up to fit
+  assert.equal(submenuOnWindow({ left: 533, right: 743, top: 404, bottom: 604 }, row, { ...menu, left: 800, right: 1017 }, win).left, 588);      // no room on the right
+});

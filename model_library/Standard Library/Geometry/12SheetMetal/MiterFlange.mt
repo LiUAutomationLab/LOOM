@@ -1,11 +1,10 @@
 MT MiterFlange {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "Sheet-metal miter flange: Edge flange with closed corners. Pick the edges of a chain (the sides of a tray, one point on each); each gets a bend and a flange of the same length and angle, and where two picked edges meet at a corner their flanges run into the corner and are mitred on the plane between them, leaving cornerGap, ready to weld or to leave as a seam. The flat pattern cuts the bend zones to match. Insets, reliefs, the bend radius and bendTable work as in Edge flange. kFactor, when given, is this feature's own K-factor for its bends, in place of the part's bend method."; useWhen "Use it to add a flange to a sheet edge where the corners are closed, unlike EdgeFlange which leaves them open."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.flanged.solid;
+  about { summary "Sheet-metal miter flange: Edge flange with closed corners. Pick the edges of a chain (the sides of a tray, one point on each); each gets a bend and a flange of the same length and angle, and where two picked edges meet at a corner their flanges run into the corner and are mitred on the plane between them, leaving cornerGap, ready to weld or to leave as a seam. The flat pattern cuts the bend zones to match. Insets, reliefs, the bend radius and bendTable work as in Edge flange. kFactor, when given, is this feature's own K-factor for its bends, in place of the part's bend method."; useWhen "Use it to add a flange to a sheet edge where the corners are closed, unlike EdgeFlange which leaves them open."; }
+  outputs {
+    output Solid solid source steps.flanged.solid;
   }
-  configuration {
+  parameters {
     parameter Solid sheet required;
     parameter List<Point> at required;
     parameter Length length domain [0.0001 m,100 m] default 0.02 m;
@@ -17,7 +16,7 @@ MT MiterFlange {
     parameter String bendTable default "";
     parameter Real kFactor domain [0,1] optional;
   }
-  algorithm {
+  steps {
     module Geometry.SheetMetal.EdgeFlange flanged;
     flanged.sheet = inputs.sheet;
     flanged.at = inputs.at;

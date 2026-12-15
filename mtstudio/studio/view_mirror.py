@@ -58,12 +58,31 @@ def report_window(state: dict) -> dict:
                         'projection': 'orthographic' if camera.get('projection') == 'orthographic' else 'perspective'},
              'selected': [str(item)[:200] for item in (state.get('selected') or [])][:40],
              'size_px': numbers(state.get('size_px') or [800, 600], 2),
+             'picks': _picks(state.get('picks'), numbers),
              'at': time.time()}
     if clean['camera']['height_mm'] <= 0:
         raise ValueError('camera height_mm must be above 0')
     with _lock:
         _window = clean
     return {'ok': True}
+
+
+def _picks(raw, numbers) -> list[dict]:
+    """The person's last picks (face, edge, point), as the window sends them: kind, at_mm, the face's direction and the body."""
+    out = []
+    for item in (raw if isinstance(raw, list) else [])[-6:]:
+        if not isinstance(item, dict) or item.get('kind') not in ('face', 'edge', 'point'):
+            continue
+        try:
+            row = {'kind': item['kind'], 'at_mm': numbers(item.get('at_mm'), 3)}
+            if item.get('normal') is not None:
+                row['normal'] = numbers(item['normal'], 3)
+        except ValueError:
+            continue
+        if item.get('body'):
+            row['body'] = str(item['body'])[:200]
+        out.append(row)
+    return out
 
 
 def window() -> dict | None:

@@ -12,8 +12,9 @@ places it, found from the mesh's call chain (the module that made it last):
   explode  an Explode (ExplodeSolid) moved it last (audit AS-022 round 3): the triad edits that exploded step. The part slides and turns
            (the turn since 2026-12-09) and passes through others, as an exploded part does; letting go writes the step as a vector move (direction
            "vector", dx dy dz the way, distance how far), from where its mates put it, and a turn as the step's turn about the part's middle
-  joint    a frame joint (RevoluteJoint, SliderJoint, Mate ...) made it: its pose comes from the joint's frames and values, not from where it
-           is drawn, so a drag cannot move it; Drag parts (Assemble > Motion) turns or slides the joint itself
+  drive    a frame joint (RevoluteJoint, SliderJoint, Mate ...) made it: the drag turns and slides the joint, and the values are written in it, or in
+           the parameters they read (joint_drag.py, gap audit AS-089)
+  joint    it cannot be dragged (it is fixed, or the joint has no value of its own); why says so
 
 Stop at contact: the moved parts are checked against every other shown part; pairs that already overlap as drawn (a cola inside its glass)
 are left out. When the dragged pose runs into a part, the move is cut back (bisection on how far along the drag it goes, the parts' shapes
@@ -178,8 +179,14 @@ def _own_move(mesh: dict) -> list[list[float]]:
     return IDENTITY
 
 
+def _number(v) -> str:
+    """A number of a move in full: at 10 digits a 45 deg turn was no longer a rigid move to the kernel (2026-12-14). Noise below 1e-15 is 0."""
+    v = float(v)
+    return '0' if abs(v) < 1e-15 else str(int(v)) if v == int(v) and abs(v) < 1e15 else f'{v:.17g}' if float(f'{v:.15g}') != v else f'{v:.15g}'
+
+
 def _list_text(m) -> str:
-    return '[' + ', '.join(f'{v:.10g}' for row in m for v in row) + ']'
+    return '[' + ', '.join(_number(v) for row in m for v in row) + ']'
 
 
 def _with_start(root: Path, source: str, where: dict, move) -> str:
@@ -197,7 +204,7 @@ def _with_start(root: Path, source: str, where: dict, move) -> str:
     if len(numbers) != 12 * count:
         numbers = [v for _ in range(count) for row_ in IDENTITY for v in row_]
     numbers[12 * where['index']:12 * where['index'] + 12] = [v for row_ in move for v in row_]
-    return sc.edit_module(root, source, {'name': where['module'], 'bindings': {'starts': '[' + ', '.join(f'{v:.10g}' for v in numbers) + ']'}})[0]
+    return sc.edit_module(root, source, {'name': where['module'], 'bindings': {'starts': '[' + ', '.join(_number(v) for v in numbers) + ']'}})[0]
 
 
 def _key(source: str) -> str:
@@ -263,6 +270,32 @@ def _centre(mesh) -> list[float]:
     return [(b[i] + b[i + 3]) / 2 for i in range(3)]
 
 
+def _followed(root, source, source_path, here, mesh, where, drag):
+    """at(s): ({mesh: 3 x 4}, '') with the free part moved `s` of the way by its place and the model built, so that a part inside a sub-assembly that a mate of
+    this file holds onto it (component.reach) comes along; (None, why) where that mate cannot be met. None when the file has no such mate."""
+    from mtstudio.motion import assembly_study as study
+    from mtstudio.motion.viewport import moved, rigid_fit
+    from mtstudio.studio import studio_commands as sc
+    if not any(row.get('class') == 'Geometry.Assembly.MateInside' for row in _modules(source).values()):
+        return None
+
+    def at(s):
+        placed = place_after(root, source, where, partway(drag, s, _centre(mesh)))
+        if not placed:
+            return {}, ''
+        built = study._build(root, source_path, sc.edit_module(root, source, {'name': placed[0], 'bindings': placed[1]})[0])
+        poses = {}
+        for first in here['meshes']:
+            after = _mesh(built['meshes'], first.get('id'))
+            fit = rigid_fit(first.get('vertices') or [], after.get('vertices') or []) if after else None
+            if fit is None:
+                return None, built['error'] or 'the mates cannot be met further on'
+            if moved(fit):
+                poses[str(first['id'])] = fit
+        return poses, ''
+    return at
+
+
 def drag_part(root: Path, payload: dict) -> dict:
     """motion.drag_part: where the part goes when dragged by `matrix` (see the module docstring)."""
     from mtstudio.motion import assembly_study as study
@@ -270,6 +303,11 @@ def drag_part(root: Path, payload: dict) -> dict:
     params = payload.get('params') or {}
     source, source_path = payload['source'], payload['source_path']
     drag = _matrix(params.get('matrix') or [])
+    from mtstudio.motion import linkage_drag      # a part its mates hold: the whole linkage goes with it, worked out from the mates (2026-12-14)
+    from mtstudio.motion import inner_drag      # a part inside a sub-assembly that its own mates leave free: it moves in there, in this one place (AS-008)
+    together = inner_drag.drag(root, source_path, source, params, drag) or linkage_drag.drag(root, source_path, source, params, drag)
+    if together is not None:
+        return together
     here = study._build(root, source_path, source)
     if not here['meshes']:
         return {'ok': False, 'error': here['error'] or 'The model does not build', 'poses': {}}
@@ -277,14 +315,25 @@ def drag_part(root: Path, payload: dict) -> dict:
     if mesh is None:
         return {'ok': False, 'error': f'No part {params.get("mesh")!r} in the 3D view', 'poses': {}}
     where = placement(source, mesh)
-    if where['kind'] == 'joint':
-        why = where.get('why') or (f'{where["module"]} ({where["class"].rsplit(".", 1)[-1]}) places it by its joint: turn or slide the joint in '
-                                   'Assemble > Motion > Drag parts instead')
+    joint, missing, led = None, '', None
+    if where['kind'] == 'joint' and not where.get('why'):
+        from mtstudio.motion import joint_drag
+        joint = joint_drag.drag(root, source_path, source, here, mesh, _modules(source)[where['module']], drag)
+        if isinstance(joint, str):
+            joint, missing = None, joint
+    if where['kind'] == 'joint' and not joint:
+        why = where.get('why') or missing or (f'{where["module"]} ({where["class"].rsplit(".", 1)[-1]}) places it by its joint: turn or slide the joint in '
+                                   'Assemble > Check > Drag parts instead')
         return {'ok': True, 'kind': 'joint', 'module': where['module'], 'poses': {}, 'matrix': IDENTITY, 'fraction': 0.0, 'stopped': True, 'contact': '', 'why': why}
     if where['kind'] == 'explode':      # the exploded part moves and turns as dragged, through the others (AS-022 round 3; the turn 2026-12-09)
         return {'ok': True, 'kind': 'explode', 'module': where['module'], 'poses': {str(mesh['id']): drag} if moved(drag) else {}, 'matrix': drag,
                 'fraction': 1.0, 'stopped': False, 'contact': ''}
-    if where['kind'] == 'mates':
+    if joint:
+        _, poses, problem = joint['at'](1.0)
+        if problem:
+            return {'ok': False, 'error': problem, 'poses': {}}
+        where = {**where, 'kind': 'drive'}
+    elif where['kind'] == 'mates':
         trial = _with_start(root, source, where, compose(drag, _own_move(mesh)))
         built = study._build(root, source_path, trial)
         if not built['meshes']:
@@ -296,14 +345,33 @@ def drag_part(root: Path, payload: dict) -> dict:
             if fit and moved(fit):
                 poses[str(after['id'])] = fit
     else:
-        poses = {str(mesh['id']): drag} if moved(drag) else {}
+        # a part drawn as several bodies, or a whole sub-assembly, goes as one: its place in the file moves them all
+        whole = place_after(root, source, where, drag) is not None
+        poses = {str(row['id']): drag for row in here['meshes'] if row is mesh or whole and _maker(row, _modules(source))[0] == where['module']} if moved(drag) else {}
+        led = _followed(root, source, source_path, here, mesh, where, drag) if whole and poses else None
     shapes = _shapes(here['meshes'])
     meshes_by_id = {str(m['id']): m for m in here['meshes']}
+    allowed, reach, middle_of, unmet = _baseline(source, shapes), 1.0, lambda key: _centre(mesh if where['kind'] == 'free' and poses.get(key) == drag else meshes_by_id[key]), ''
+    if led:
+        found, unmet = led(1.0)
+        low, high = 0.0, 1.0
+        while found is None and high - low > 1 / 64:
+            middle = (low + high) / 2
+            if led(middle)[0] is None:
+                high = middle
+            else:
+                low = reach = middle
+        if unmet:
+            reach = low
+            drag = partway(drag, reach, _centre(mesh))
+            led = _followed(root, source, source_path, here, mesh, where, drag)
+            found = led(1.0)[0] if reach else {}
+        poses = {key: drag if _maker(meshes_by_id[key], _modules(source))[0] == where['module'] and key in poses else m for key, m in (found or {}).items()}
     still = {key: shape for key, shape in shapes.items() if key not in poses}
-    allowed = _baseline(source, shapes)
 
     def runs_into(s):
-        moving = {key: _moved_shape(shapes[key], partway(m, s, _centre(meshes_by_id[key]))) for key, m in poses.items() if key in shapes}
+        there = joint['quick'](s) if joint else {key: partway(m, s, middle_of(key)) for key, m in poses.items()}
+        moving = {key: _moved_shape(shapes[key], m) for key, m in there.items() if key in shapes}
         return [row for row in _overlaps(moving, still) if frozenset((row['a'], row['b'])) not in allowed]
 
     # along the way, not only at the end: a long drag would carry the part through a thin wall. Steps of at most half the thinnest part
@@ -326,14 +394,15 @@ def drag_part(root: Path, payload: dict) -> dict:
             else:
                 low = middle
         fraction = low
-        poses = {key: partway(m, fraction, _centre(meshes_by_id[key])) for key, m in poses.items()}
+        poses = joint['at'](fraction)[1] if joint else led(fraction)[0] or {} if led else {key: partway(m, fraction, middle_of(key)) for key, m in poses.items()}
     label = lambda key: str((meshes_by_id.get(key) or {}).get('label') or key)
-    contact = f'{label(hits[0]["a"])} runs into {label(hits[0]["b"])}' if hits else ''
-    allowed_move = partway(drag, fraction, _centre(mesh))
+    contact = f'{label(hits[0]["a"])} runs into {label(hits[0]["b"])}' if hits else unmet.split(': ', 1)[-1].split('. ')[0] if unmet else ''
+    allowed_move = drag if joint else partway(drag, fraction, _centre(mesh))      # a joint is written the same share of its values (fraction)
     # a free part whose drop goes into its own place bindings (AS-014): the view writes it with motion.drag_write, not a Move/Copy
     place = where['kind'] == 'free' and place_after(root, source, where, allowed_move) is not None
     return {'ok': True, 'kind': where['kind'], 'module': where.get('module'), 'poses': poses,
-            'matrix': allowed_move, 'fraction': fraction, 'stopped': bool(hits), 'contact': contact, 'place': place}
+            'matrix': allowed_move, 'fraction': fraction, 'stopped': bool(hits or unmet), 'contact': contact, 'place': place,
+            **({'values': joint['text']} if joint else {})}
 
 
 def write_drag(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
@@ -341,13 +410,36 @@ def write_drag(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
     after it; a part on a frame joint is refused (Drag parts moves the joint)."""
     from mtstudio.motion import assembly_study as study
     drag = _matrix(params.get('matrix') or [])
+    from mtstudio.motion import linkage_drag
+    from mtstudio.motion import inner_drag
+    together = inner_drag.write(root, params['source_path'], source, params, drag) or linkage_drag.write(root, params['source_path'], source, params, drag)
+    if together is not None:
+        return together
+    from mtstudio.studio.mates_both_ways import closed, opened      # the rest rewrites one mate in the long form; a line is a line again after it
+    changed, summary, extra = _write_one(root, opened(source), params, drag)
+    return closed(root, params['source_path'], source, changed), summary, extra
+
+
+def _write_one(root: Path, source: str, params: dict, drag) -> tuple[str, str, dict]:
+    from mtstudio.motion import assembly_study as study
     here = study._build(root, params['source_path'], source)
     mesh = _mesh(here['meshes'], params.get('mesh'))
     if mesh is None:
         raise ValueError(f'No part {params.get("mesh")!r} in the 3D view')
     where = placement(source, mesh)
+    if where['kind'] == 'joint' and not where.get('why'):
+        from mtstudio.motion import joint_drag
+        joint = joint_drag.drag(root, params['source_path'], source, here, mesh, _modules(source)[where['module']], drag)
+        if isinstance(joint, dict):
+            share = min(1.0, max(0.0, float(params.get('fraction') if params.get('fraction') is not None else 1.0)))
+            changed, _, problem = joint['at'](share)
+            if problem:
+                raise ValueError(problem)
+            return changed, f'Dragged {where["module"]}' + (f': {joint["text"]}' if share == 1.0 else ' to where it stops'), {'name': where['module']}
+        if joint:
+            raise ValueError(joint)
     if where['kind'] == 'joint':
-        raise ValueError(f'{where["module"]} places this part by its joint: drag the joint in Assemble > Motion > Drag parts')
+        raise ValueError(where.get('why') or f'{where["module"]} places this part by its joint: drag the joint in Assemble > Check > Drag parts')
     if where['kind'] == 'explode':
         return _write_explode(root, source, params['source_path'], mesh, where['module'], drag)
     if where['kind'] == 'mates':
@@ -499,11 +591,19 @@ def _write_explode(root: Path, source: str, source_path: str, mesh: dict, name: 
     return changed, f'Exploded step {name}: {length * 1000:.4g} mm{said}', {'name': name}
 
 
+def _freedoms(root: Path, payload: dict) -> dict:
+    from mtstudio.motion.linkage import read_freedoms
+    return read_freedoms(root, payload)
+
+
 READ_COMMANDS = {
     'motion.drag_part': ('Where a part goes when dragged in the 3D view: through its mates (MateSet, Constrain), stopping where it runs into another part',
-                         'mesh: id; matrix: 3 x 4 rigid move (m) from where it is drawn', drag_part),
+                         'mesh: id; matrix: 3 x 4 rigid move (m) from where it is drawn; from?: {mesh: 3 x 4}, where the parts were shown last; '
+                         'contact?: false to let the parts pass through each other', drag_part),
+    'motion.freedoms': ('What each part of the assembly can still do, counted from its mates: {part: {dof, held, slides, turns, text, by}}', '', _freedoms),
 }
 EDIT_COMMANDS = {
     'motion.drag_write': ('Write a drag of a part: a move of its input before its mates (they solve from there), or a MoveCopy after a free part',
-                          'mesh: id; matrix: 3 x 4 rigid move (m); solid?: module.port (a free part)', write_drag),
+                          'mesh: id; matrix: 3 x 4 rigid move (m); poses?: {mesh: 3 x 4} of all the parts as motion.drag_part showed them; '
+                          'solid?: module.port (a free part)', write_drag),
 }

@@ -38,12 +38,12 @@ export function bodyRegionGraph(root,path=[]) {
 }
 
 export function readableFormula(expression='') {
-  return expression.replace(/\b(?:inputs|geometry|geometryObjects|collections|components|expressions|algorithm)\./g,'').replace(/\s\*\s/g,' × ');
+  return expression.replace(/\b(?:inputs|geometry|geometryObjects|collections|components|expressions|algorithm|steps|parameters|configuration)\./g,'').replace(/\s\*\s/g,' × ');
 }
 
 export function visibleBinding(expression='') {
   if (['true','false'].includes(expression.trim())) return true;
-  return !/^(?:(?:inputs|configuration|geometry|geometryObjects|collections|components|expressions|algorithm)\.)?[A-Za-z_]\w*(?:\.\w+)?$/.test(expression);
+  return !/^(?:(?:inputs|parameters|configuration|steps|geometry|geometryObjects|collections|components|expressions|algorithm)\.)?[A-Za-z_]\w*(?:\.\w+)?$/.test(expression);
 }
 
 // Expressions are source statements, not component instances. Keep their code

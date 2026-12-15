@@ -1,0 +1,15 @@
+{
+  "skill": "check-a-view",
+  "pick": [
+    "Is this answer supported by the project record?",
+    "Check that this summary says no more than the sources do.",
+    "Which of these statements are still current?",
+    "Does the record back up what this table claims?",
+    "Can I trust this table, or does it claim too much?"
+  ],
+  "skip": [
+    "Show the model from the front view.",
+    "Make a section view of the housing.",
+    "Check the assembly for overlaps."
+  ]
+}

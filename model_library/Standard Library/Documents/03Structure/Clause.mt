@@ -1,6 +1,6 @@
 MT Clause {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; keyword "clause"; }
-  naturalLanguage {
+  about {
     summary "A numbered part of a normative document that holds its provisions.";
     concepts {
       Documents.Structure;

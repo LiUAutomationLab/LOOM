@@ -4,6 +4,7 @@ knowledge Geometry.Weldments.CustomStructuralMember {
   input corner "joint where two members end at one point: miter, butt, butt2 or none";
   input curves "extra members along open curves, numbered after the lines; the section follows without twisting";
   input gap "space left between joined members for the weld";
+  input fitTo "bodies of other features the members fit between; each end stops where it meets one";
   input kerf "saw kerf for the cut plan";
   input material "material of the part, kept for the cut list";
   input mirror "flips the section side for side (horizontal) or up for down (vertical)";

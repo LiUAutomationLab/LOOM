@@ -1,6 +1,6 @@
 MT ComplexTables {
   descriptor { role Document; id "MTS-SHOWCASE"; title "Showcase of difficult tables (invented values)"; revision A; status draft; profile norm; genre specification; origin internal; }
-  naturalLanguage { summary "Invented tables that use the layouts real standards use, in the shortest form: a signature after the title (inputs with their members, then what a cell holds), paths with * for every member, grids, marks and meanings written beside the value. The values mean nothing; the layouts are the point."; }
+  about { summary "Invented tables that use the layouts real standards use, in the shortest form: a signature after the title (inputs with their members, then what a cell holds), paths with * for every member, grids, marks and meanings written beside the value. The values mean nothing; the layouts are the point."; }
   document {
     section "1 Leakage current" {
       paragraph "Three inputs. A * stands for every member, so one line covers a value that spans both equipment types; rest is what the paper prints everywhere else. The view puts condition and type across, so the headings nest.";

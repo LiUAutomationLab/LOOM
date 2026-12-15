@@ -47,7 +47,7 @@ export function AttachmentRows({ binder, setBinder, onMoveNotes, onCopy }) {
       </div>;
     })}
     {notes > 0 && <div className="browser-attach-move">
-      <span>{notes === 1 ? 'This note belongs' : `These ${notes} notes belong`} in Knowledge, where a note can sit on a feature and cite a document.</span>
+      <span>{notes === 1 ? '1 note' : `${notes} notes`}</span>
       <button type="button" className="button" title="Move the notes into the Knowledge section as Note objects; links and file paths stay here. Ctrl+Z puts them back."
         onClick={onMoveNotes}>Move to Knowledge<ArrowRight size={12} aria-hidden="true" /></button></div>}
     {adding

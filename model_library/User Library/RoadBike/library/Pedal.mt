@@ -2,18 +2,17 @@ MT Pedal {
   // A part of the RoadBike: drawn with the pedal spindle on the origin along +Y, outward from the crank face at y = 0.
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A flat road pedal: a 14 mm spindle threaded 15 mm into the crank eye, and a sketched, rounded platform with a window either side of the spindle. hand left makes the left pedal: the same shape turned to face -Y, threaded left-hand (it tightens as the crank turns forward) and marked L, with its own part number."; }
+  about { summary "A flat road pedal: a 14 mm spindle threaded 15 mm into the crank eye, and a sketched, rounded platform with a window either side of the spindle. hand left makes the left pedal: the same shape turned to face -Y, threaded left-hand (it tightens as the crank turns forward) and marked L, with its own part number."; }
 
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.pedal.solid;
+  outputs {
+    output Solid solid source steps.pedal.solid;
   }
 
-  configuration {
+  parameters {
     parameter String hand domain ["right", "left"] default "right";
   }
 
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ threadEnd;
     threadEnd.x = 0 m; threadEnd.y = -0.015 m; threadEnd.z = 0 m;
     module Geometry.Points.PointXYZ spindleEnd;

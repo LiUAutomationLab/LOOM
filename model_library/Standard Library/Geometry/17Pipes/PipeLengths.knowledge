@@ -1,0 +1,9 @@
+knowledge Geometry.Pipes.PipeLengths {
+  source "input meanings written by Claude with the class, 2026-12-14; not reviewed by a person";
+  input route "the route the pipe is laid on";
+  input pieces "the pieces of pipe to cut, for example Pipe fittings pieces";
+  input longest "the longest piece of pipe you buy";
+  input join "butt weld or coupling between two lengths";
+  aliases { "stock lengths of pipe"; "pipe coupling"; }
+  works "long straights of pipe cut to the length you buy";
+}

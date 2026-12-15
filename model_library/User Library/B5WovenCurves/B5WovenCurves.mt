@@ -1,16 +1,15 @@
 MT B5WovenCurves {
   descriptor { usage Template; }
-  naturalLanguage { summary "Two families of native interpolated threads, offset along a sampled native patch normal. Change rise or twist to inspect tilted and curved variants."; }
-  methodSignature {
-    values configuration;
-    output List<Curve> rowCurves source algorithm.rows.curves;
-    output List<Curve> columnCurves source algorithm.columns.curves;
-    output Surface support source algorithm.patch.surface;
-    output List<List<Point>> samplePoints source algorithm.samples.points;
-    output List<List<List<Real>>> sampleNormals source algorithm.samples.normals;
-    output List<List<List<Real>>> sampleUV source algorithm.samples.uv;
+  about { summary "Two families of native interpolated threads, offset along a sampled native patch normal. Change rise or twist to inspect tilted and curved variants."; }
+  outputs {
+    output List<Curve> rowCurves source steps.rows.curves;
+    output List<Curve> columnCurves source steps.columns.curves;
+    output Surface support source steps.patch.surface;
+    output List<List<Point>> samplePoints source steps.samples.points;
+    output List<List<List<Real>>> sampleNormals source steps.samples.normals;
+    output List<List<List<Real>>> sampleUV source steps.samples.uv;
   }
-  configuration {
+  parameters {
     parameter Integer rows domain [2,32] default 7;
     parameter Integer columns domain [2,32] default 9;
     parameter Length width domain [0.01 m,100 m] default 6 m;
@@ -22,7 +21,7 @@ MT B5WovenCurves {
     parameter Integer phase default 0;
   }
 
-  algorithm {
+  steps {
     module Geometry.Surfaces.RectangularPatch patch;
     module Geometry.Surfaces.SampleGrid samples;
     module Geometry.Points.WeaveGrid weave;
@@ -31,11 +30,11 @@ MT B5WovenCurves {
 
     patch.width = inputs.width; patch.depth = inputs.depth;
     patch.riseX = inputs.riseX; patch.riseY = inputs.riseY; patch.twist = inputs.twist;
-    samples.surface = algorithm.patch.surface;
+    samples.surface = steps.patch.surface;
     samples.rows = inputs.rows; samples.columns = inputs.columns;
-    weave.points = algorithm.samples.points; weave.normals = algorithm.samples.normals;
+    weave.points = steps.samples.points; weave.normals = steps.samples.normals;
     weave.offset = inputs.offset; weave.phase = inputs.phase;
-    rows.rows = algorithm.weave.rowPoints;
-    columns.rows = algorithm.weave.columnPoints;
+    rows.rows = steps.weave.rowPoints;
+    columns.rows = steps.weave.columnPoints;
   }
 }

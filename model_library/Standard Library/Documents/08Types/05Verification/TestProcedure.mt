@@ -1,6 +1,6 @@
 MT TestProcedure extends Documents.Profiles.ProcedureProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "proc"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "How a test is done, step by step: setup, actions, what to measure and the pass criteria.";
     concepts {
       Documents.Type;

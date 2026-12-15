@@ -1,6 +1,6 @@
 MT ProductInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries what a production step takes in and gives out: a part, its revision and a quantity.";
     concepts {
       Interfaces.ProductionInterface;

@@ -1,0 +1,16 @@
+{
+  "skill": "editing-imported-models",
+  "pick": [
+    "Add two holes to this imported STEP file.",
+    "Convert the STEP body into MT features.",
+    "I imported a part from SolidWorks; can you change its thickness?",
+    "This came from a supplier as STEP, make the flange thicker.",
+    "The imported body has no features, can I still add a slot?"
+  ],
+  "skip": [
+    "Export the model as STEP.",
+    "Make the plate thinner.",
+    "Read this old specification into the project.",
+    "Save the part as a STEP file."
+  ]
+}

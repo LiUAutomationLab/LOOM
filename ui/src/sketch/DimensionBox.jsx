@@ -5,8 +5,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Parentheses, Ruler } from 'lucide-react';
 import { api } from '../model.js';
-import { evalAngle, evalDimension, writeSketch } from './sketchModel.js';
-import { DIM_TIPS, DIM_WORDS, boundName, dimBoxKeys, editedIndex, freshDimName, isAngleBox, lineAnglePrompt, movedRuns, previewModel, splitName, withName } from './sketchDimBox.js';
+import { evalAngle, evalCount, evalDimension } from './sketchModel.js';
+import { filledRows } from './sketchText.js';
+import { fromField, nameShown, shownValue } from './sketchDimBox.js';
+import { DIM_TIPS, DIM_WORDS, alreadyFixed, boundName, dimBoxKeys, editedIndex, freshDimName, isAngleBox, lineAnglePrompt, movedRuns, previewModel, splitName, withName } from './sketchDimBox.js';
 import './dimensionBox.css';
 
 // Whether the box can be made driven (a reference): a new dimension, or one being edited, but not a fillet, chamfer, offset or pattern box.
@@ -15,34 +17,22 @@ export function drivenToggleShown(model, prompt) {
   const editing = prompt.index !== undefined || prompt.angleEdit !== undefined || prompt.drivenEdit !== undefined;
   return !editing || editedIndex(model, prompt) >= 0;
 }
-// The name field is for a value that is typed: not a driven one (it has none), not a pattern or fillet box.
-export const nameShown = prompt => Boolean(prompt) && !prompt.pattern && !prompt.fillet && !prompt.driven && !prompt.doubled && prompt.kind !== 'chamfer' && prompt.kind !== 'offset';
 
 // The header's extras: the name (empty: no name; the D-name SolidWorks would give is the hint) and the Driven toggle.
 export function DimBoxHead({ model, prompt, parameters, nameRef, onPrompt, opened }) {
   const bound = boundName(prompt.text), shownName = prompt.nameDraft !== undefined ? prompt.nameDraft : bound || splitName(prompt.text).name;
   const driven = Boolean(prompt.driven);
+  if (!nameShown(prompt) && !drivenToggleShown(model, prompt)) return null;
   return <span className="dim-head">
-    {nameShown(prompt) && <input ref={nameRef} className="dim-name" aria-label={DIM_WORDS.name} value={shownName} placeholder={freshDimName(model, parameters)} spellCheck={false}
+    {nameShown(prompt) && <label className="dim-name-field"><span>Name</span><input ref={nameRef} className="dim-name" aria-label={DIM_WORDS.name} value={shownName} placeholder={freshDimName(model, parameters)} spellCheck={false}
       readOnly={Boolean(bound)} title={bound ? `Bound to the parameter ${bound}: change it in the model's parameters.` : DIM_TIPS.name}
-      onChange={event => { const draft = event.target.value; onPrompt(row => { const text = withName(row.text, draft); return { ...row, nameDraft: draft, ...(text !== null ? { text } : {}) }; }); }} />}
+      onChange={event => { const draft = event.target.value; onPrompt(row => { const text = withName(row.text, draft); return { ...row, nameDraft: draft, ...(text !== null ? { text } : {}) }; }); }} /></label>}
     {drivenToggleShown(model, prompt) && <button type="button" className={`dim-driven${driven ? ' on' : ''}`} aria-pressed={driven} aria-label={DIM_WORDS.driven} title={driven ? DIM_TIPS.driven : DIM_TIPS.driving}
       onMouseDown={event => event.preventDefault()}
-      onClick={() => onPrompt(row => ({ ...row, driven: !row.driven, measured: row.measured ?? row.auto ?? opened ?? row.text }))}><Parentheses size={13} aria-hidden="true" /></button>}
+      onClick={() => onPrompt(row => ({ ...row, driven: !row.driven, measured: row.measured ?? row.auto ?? opened ?? row.text }))}><Parentheses size={12} aria-hidden="true" /><span>Driven</span></button>}
   </span>;
 }
-// What the field shows: the measured value in brackets for a driven one (greyed, it cannot be typed); with the name field there, the value
-// alone (the name is in the header, SK-024); else the text.
-const split = prompt => nameShown(prompt) && !boundName(prompt.text);
-export const shownValue = prompt => prompt.driven && !prompt.pattern && !prompt.fillet ? `(${String(prompt.measured ?? prompt.text).replace(/^\((.*)\)$/, '$1')})` : split(prompt) ? splitName(prompt.text).body : prompt.text;
-// The box's text after the field is typed in: the header's name stays in front of the value; a name typed in the field (h = 120 mm, as the
-// help says) is taken as it is and moves to the header.
-export function fromField(row, value) {
-  if (row.driven && !row.pattern && !row.fillet) return row;
-  if (!split(row)) return { ...row, text: value };
-  if (splitName(value).name) return { ...row, text: value, nameDraft: undefined };
-  return { ...row, text: withName(value, splitName(row.text).name) ?? value };
-}
+export { fromField, nameShown, shownValue };
 
 // The suggestions (a unit after a number, a parameter or function after an operator) as a list that opens under the field over the box,
 // as an editor's autocomplete does: the row of chips under the field made the box grow and jump as the text changed (audit SK-053).
@@ -68,7 +58,7 @@ export function LineMeasureSwitch({ model, prompt, onPrompt, format }) {
   const now = prompt.angleLine ? 'angle' : 'length';
   const pick = id => { if (id === now) return; onPrompt(row => id === 'angle' ? lineAnglePrompt(model, row, format) : { ...(row.back || row), driven: row.driven }); };
   return <div className="sk-kind dim-line-switch" role="radiogroup" aria-label="Measure the line">
-    {[['length', DIM_WORDS.length, Ruler], ['angle', DIM_WORDS.lineAngle, null]].map(([id, label, Icon]) => <button key={id} type="button" role="radio" aria-checked={now === id} className={now === id ? 'on' : ''}
+    {[['length', DIM_WORDS.length, Ruler], ['angle', 'Angle', null]].map(([id, label, Icon]) => <button key={id} type="button" role="radio" aria-checked={now === id} aria-label={id === 'angle' ? DIM_WORDS.lineAngle : label} className={now === id ? 'on' : ''}
       title={id === 'angle' ? DIM_TIPS.lineAngle : 'The line\'s length'} onMouseDown={event => event.preventDefault()} onClick={() => pick(id)}>{Icon ? <Icon size={12} aria-hidden="true" /> : '∠'} {label}</button>)}
   </div>;
 }
@@ -90,13 +80,35 @@ export function useDimPreview({ prompt, modelRef, parameters, unit, samples }) {
         if (!candidate) { if (id === sequence.current) setGhost([]); return; }
         const values = candidate.dims.map(row => evalDimension(row, parameters)), angles = (candidate.angles || []).map(row => evalAngle(row, parameters));
         if (values.some(value => !Number.isFinite(value)) || angles.some(value => !Number.isFinite(value))) { if (id === sequence.current) setGhost([]); return; }
-        const result = await api('/api/sketch/solve', { method: 'POST', body: JSON.stringify({ entities: writeSketch(candidate), dimensions: values, angles }) });
+        const result = await api('/api/sketch/solve', { method: 'POST', body: JSON.stringify({ entities: filledRows(candidate, parameters), dimensions: values, angles, counts: (candidate.counts || []).map(text => evalCount(text, parameters)) }) });
         if (id === sequence.current) setGhost(result?.solved === false ? [] : movedRuns(modelRef.current?.solved?.samples || samples || {}, result?.samples || {}));
       } catch { if (id === sequence.current) setGhost([]); }
     }, 150);
     return () => clearTimeout(timer);
   }, [key, text, shape]);   // eslint-disable-line react-hooks/exhaustive-deps
   return { ghost: prompt ? ghost : [], opened: opened.current.text };
+}
+
+// A new size the sketch already fixes (DM-038): asked of the solver as the box opens, with the size it measures, so Enter adds a reference and the sketch never
+// turns over-defined on the way. The Driven button still makes it a driving size.
+export function useFixedSize({ prompt, modelRef, parameters, unit, setPrompt }) {
+  const fresh = Boolean(prompt) && !prompt.pattern && !prompt.fillet && prompt.index === undefined && prompt.angleEdit === undefined && prompt.drivenEdit === undefined;
+  const key = fresh ? JSON.stringify([prompt.x, prompt.y, prompt.a, prompt.b, prompt.kind, prompt.edge, prompt.angleLine, prompt.arcLength, prompt.arcAngle, prompt.gapOf, prompt.betweenOf, prompt.angleOf, prompt.anglePts, prompt.pathOf, prompt.toLine]) : '';
+  useEffect(() => {
+    if (!key) return undefined;
+    let live = true;
+    const now = modelRef.current?.model, before = modelRef.current?.solved, text = prompt.text;
+    if (!now || !before?.solved || !drivenToggleShown(now, prompt)) return undefined;
+    (async () => {
+      const made = previewModel(now, { ...prompt, driven: false }, parameters, unit); if (!made) return;
+      const values = made.dims.map(row => evalDimension(row, parameters)), angles = (made.angles || []).map(row => evalAngle(row, parameters));
+      if ([...values, ...angles].some(value => !Number.isFinite(value))) return;
+      const result = await api('/api/sketch/solve', { method: 'POST', body: JSON.stringify({ entities: filledRows(made, parameters), dimensions: values, angles, counts: (made.counts || []).map(text => evalCount(text, parameters)) }) });
+      if (!live || !alreadyFixed(before, result)) return;
+      setPrompt(row => !row || row.x !== prompt.x || row.y !== prompt.y || row.driven !== undefined ? row : { ...row, fixed: true, ...(row.text === text ? { driven: true, measured: row.auto ?? row.text } : {}) });
+    })().catch(() => { /* the bar after Enter still offers it */ });
+    return () => { live = false; };
+  }, [key]);   // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 // Whether the box takes an angle (for the hints and the reference a click on another dimension puts in); the box's keys (SK-026).

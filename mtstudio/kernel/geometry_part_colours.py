@@ -124,29 +124,47 @@ def _first_hit(finder, point, direction, start, reach):
     return min(hits) if hits else None
 
 
+WALL_RAYS = 1500      # about how many places on a body its walls are measured at
+
+
+def thinnest_wall(shape, minimum=0.0):
+    """{'min_wall_m', 'at_m', 'thin': places under `minimum`, 'places'}: the walls measured straight through at places inside each face, never on an
+    edge, where the line runs along the next face or leaves at once and a solid shaft would read nanometres (found on the ToolBox, 2026-12-13)."""
+    size, every = size_of(shape), faces(shape)
+    finder, start = _intersector(shape), max(size * 1e-7, 1e-9)
+    grid = min(max(round(math.sqrt(WALL_RAYS / max(len(every), 1))), 2), 8)
+    least, at, thin, places = None, None, 0, 0
+    for face in every:
+        for u, v in _face_samples(face, grid):
+            point, normal = _point_normal(face, u, v)
+            depth = normal and _first_hit(finder, point, [-c for c in normal], start, size * 2)
+            if not depth:
+                continue
+            places += 1
+            thin += depth < minimum
+            if least is None or depth < least:
+                least, at = depth, point
+    return {'min_wall_m': least, 'at_m': at, 'thin': thin, 'places': places}
+
+
 def thickness_analysis(shape, minimum=None, *, deflection=None):
     """Wall thickness at every node: the distance from the node, straight into the material against the outward normal, to where the ray leaves
     the part. A plate 2 mm thick reads 2 mm on both its faces. With `minimum` (metres) the walls under it are counted and drawn red."""
     size = size_of(shape)
     finder, start = _intersector(shape), max(size * 1e-7, 1e-9)
-    best = {'thickness': math.inf, 'point': None}
 
     def value(node):
-        if node.normal is None:
-            return None
-        depth = _first_hit(finder, node.point, [-c for c in node.normal], start, size * 2)
-        if depth is not None and depth < best['thickness']:
-            best.update(thickness=depth, point=list(node.point))
-        return depth
+        return None if node.normal is None else _first_hit(finder, node.point, [-c for c in node.normal], start, size * 2)
 
     mesh = analysis_mesh(shape, value, deflection=deflection or max(size * 0.006, 1e-6), angular=0.4)
     found = [t for t in mesh['values'] if t is not None]
-    report = {'mesh': mesh, 'min_thickness_m': None if best['point'] is None else best['thickness'], 'at_m': best['point'],
+    walls = thinnest_wall(shape, minimum or 0.0)      # the smallest number comes from inside the faces; the nodes only colour the part
+    report = {'mesh': mesh, 'min_thickness_m': walls['min_wall_m'], 'at_m': walls['at_m'],
               'max_thickness_m': max(found) if found else None}
     top = max(found) if found else 1.0
     if minimum:
         report['minimum_m'] = minimum
-        report['under_minimum'] = sum(1 for t in found if t < minimum)
+        report['under_minimum'] = walls['thin']
         report['legend'] = {'type': 'bands', 'label': 'Wall thickness', 'unit': 'm', 'bands': [
             {'upto': minimum, 'color': '#d9453b', 'label': f'Thinner than {minimum * 1000:g} mm'},
             {'upto': None, 'color': '#3aa05a', 'label': 'Thick enough'}]}

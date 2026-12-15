@@ -3,6 +3,7 @@ import { Link2, Spline, X, Square, LocateFixed, Pencil } from 'lucide-react';
 import { makersOf, makerOfFace, setMadeBy, useMadeBy } from './faceMakers.js';
 import { ENTITY_MODES, describeEntities, nextMode, toggleFilters, modeTitle } from './entityPick.js';
 import { ICONS } from './SceneMenu.jsx';
+import { useActive } from './Slots.jsx';
 import { quickMateInsert, quickMateKinds, quickMatePair } from './quickMates.js';
 
 // The 3D view's pick mode and the bar for picked faces, edges and corners. The mode (Bodies, Faces, Edges, All) says what a click in the 3D view takes; the scene reads it from
@@ -21,17 +22,19 @@ export function readEntityMode() {
 const QUICK_TITLES = { 'create-sketch': 'Sketch on this face', extrude: 'Extrude this face (press pull)', 'normal-to': 'Look straight at this face', hide: 'Hide the body', 'edit-feature': 'Edit the feature that made it' };
 export default function EntityTools({ quickFor, onQuick }) {
   const [mode, setMode] = useState(readEntityMode), [entities, setEntities] = useState([]);
-  const madeBy = useMadeBy();
-  useEffect(() => {   // the step that made the face picked last: the Browser and the history strip mark it (faceMakers.js)
+  const madeBy = useMadeBy(), onScreen = useActive(), front = useRef(onScreen);      // a pick in another tab is not this model's: its bar stood here too, with buttons for a face that is not in this view
+  front.current = onScreen;
+  useEffect(() => {
+    if (!onScreen) return undefined;   // the step that made the face picked last: the Browser and the history strip mark it (faceMakers.js)
     const face = [...entities].reverse().find(row => row.kind === 'face' && row.meshId);
     if (!face) { setMadeBy(null); return undefined; }
     let gone = false;
     makersOf(face.meshId).then(() => { if (!gone) setMadeBy(makerOfFace(face.meshId, face.face)); });
     return () => { gone = true; };
-  }, [entities]);
+  }, [entities, onScreen]);
   useEffect(() => () => setMadeBy(null), []);
   useEffect(() => {
-    const picked = event => setEntities(event.detail?.entities || []);
+    const picked = event => { if (front.current) setEntities(event.detail?.entities || []); };
     window.addEventListener('mt-entities-picked', picked);
     return () => window.removeEventListener('mt-entities-picked', picked);
   }, []);

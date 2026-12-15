@@ -1,16 +1,16 @@
 MT Ratchet {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A 3/8 inch drive ratchet lying on the plane z = 0 with the square drive pointing up: a round head on the origin, a flat tapering beam along +X (sketch, Extrude, Fillet), a collar and a round tang with a turned grip (Revolve of a spline section), the square drive with its detent pin, and the knurled direction ring round the drive. Three bodies: body, ring and grip. 215 mm long."; }
-  methodSignature {
-    value String gripMaterial source configuration.gripMaterial;
-    output Solid body source algorithm.bodyTagged.solid;
-    output Solid ring source algorithm.ringTagged.solid;
-    output Solid grip source algorithm.gripTagged.solid;
+  about { summary "A 3/8 inch drive ratchet lying on the plane z = 0 with the square drive pointing up: a round head on the origin, a flat tapering beam along +X (sketch, Extrude, Fillet), a collar and a round tang with a turned grip (Revolve of a spline section), the square drive with its detent pin, and the knurled direction ring round the drive. Three bodies: body, ring and grip. 215 mm long."; }
+  outputs {
+    value String gripMaterial source parameters.gripMaterial;
+    output Solid body source steps.bodyTagged.solid;
+    output Solid ring source steps.ringTagged.solid;
+    output Solid grip source steps.gripTagged.solid;
   }
-  configuration {
+  parameters {
     parameter String gripMaterial default "TPU 95A #1c1d20";
   }
-  algorithm {
+  steps {
     let Length zc = 8.55 mm;
     module Geometry.Planes.StandardPlane ground;
     ground.orientation = "XY";

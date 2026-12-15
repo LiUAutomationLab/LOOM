@@ -60,16 +60,20 @@ export function dimensionStart(model, points = [], edges = []) {
 }
 
 // The edges joined to `start` end to end, and the points between them: a click-and-a-half for what SolidWorks calls Select Chain. An edge joins another when
-// they share an end point (`a`, `b`; a circle has none, so it is its own chain). Returns { edges: [name], points: [name] }.
-export function chainOf(edges, start) {
+// they share an end point (`a`, `b`; a circle has none, so it is its own chain). `parts` (model.made.parts) gives the ends as drawn, so the chain runs through a
+// fillet or chamfer that cut the corner (gap audit SK-054: it was left out, and a chain started on it held nothing else). Returns { edges: [name], points: [name] }.
+export function chainOf(edges, start, parts = null) {
   const byName = new Map(edges.map(edge => [edge.name, edge])), seen = new Set(), points = new Set();
-  const ends = edge => (edge.t === 'circle' || edge.t === 'ellipse' ? [] : edge.t === 'spline' ? [edge.points?.[0], edge.points?.[edge.points.length - 1]] : [edge.a, edge.b]).filter(Boolean);
+  const drawn = parts && edges.filter(edge => edge.t === 'line' || edge.t === 'arc').every(edge => parts[edge.name]?.points?.length === 2);
+  const ends = edge => (drawn && (edge.t === 'line' || edge.t === 'arc') ? parts[edge.name].points : edge.t === 'circle' || edge.t === 'ellipse' ? [] : edge.t === 'spline' ? [edge.points?.[0], edge.points?.[edge.points.length - 1]] : [edge.a, edge.b]).filter(Boolean);
   const queue = byName.has(start) ? [start] : [];
   while (queue.length) {
     const name = queue.shift();
     if (seen.has(name)) continue;
     seen.add(name);
-    for (const end of ends(byName.get(name))) {
+    const own = byName.get(name);
+    if (!own.made) [own.a, own.b].filter(Boolean).forEach(end => points.add(end));      // the corner a fillet cut off goes along when the chain is moved
+    for (const end of ends(own)) {
       points.add(end);
       for (const other of edges) if (!seen.has(other.name) && ends(other).includes(end)) queue.push(other.name);
     }
@@ -97,14 +101,19 @@ export function contextItems(ctx = {}) {
   // relations that fit, Smart dimension (ctx.dimension: the selection has one dimension) and Construction for a line
   const quick = [...relationItems(relations),
     ...(ctx.dimension ? [{ id: 'q-dimension', label: 'Smart dimension', icon: 'Ruler', run: { type: 'action', name: 'dimension' } }] : []),
-    ...(target?.kind === 'edge' ? [{ id: 'q-construction', label: ctx.construction ? 'Make normal geometry' : 'Make construction', icon: 'SquareDashed', run: { type: 'action', name: 'construction', arg: target.name } }] : [])];
+    ...(target?.kind === 'edge' && !ctx.words ? [{ id: 'q-construction', label: ctx.construction ? 'Make normal geometry' : 'Make construction', icon: 'SquareDashed', run: { type: 'action', name: 'construction', arg: target.name } }] : [])];
   if (quick.length) items.push({ id: 'quick-row', label: 'For the selection', row: quick });
   if (target?.kind === 'edge') {
-    items.push({ id: 'chain', label: 'Select chain', icon: 'Link', run: { type: 'action', name: 'selectChain', arg: target.name } });
-    items.push({ id: 'construction', label: ctx.construction ? 'Make normal geometry' : 'Make construction', icon: 'SquareDashed', run: { type: 'action', name: 'construction', arg: target.name } });
+    if (!ctx.words) items.push({ id: 'chain', label: 'Select chain', icon: 'Link', run: { type: 'action', name: 'selectChain', arg: target.name } });
+    if (ctx.pattern) items.push({ id: 'edit-pattern', label: 'Edit pattern', icon: 'Grid3x3', run: { type: 'action', name: 'editPattern', arg: ctx.pattern } });      // SK-044: on a copy, or on what is copied
+    if (ctx.edit) items.push({ id: 'edit-shape', label: ctx.edit, icon: 'Pencil', run: { type: 'action', name: 'editShape', arg: target.name } });      // a text's words, a polygon's sides
+    if (ctx.lost) items.push({ id: 'pick-new-edge', label: 'Pick the new edge', icon: 'Link2', run: { type: 'action', name: 'pickNewEdge', arg: target.name } });      // SK-079
+    if (ctx.linked) items.push({ id: 'break-link', label: 'Break link', icon: 'Unlink', run: { type: 'action', name: 'breakLink', arg: target.name } });      // SK-083
+    if (!ctx.words) items.push({ id: 'construction', label: ctx.construction ? 'Make normal geometry' : 'Make construction', icon: 'SquareDashed', run: { type: 'action', name: 'construction', arg: target.name } });
   } else if (target?.kind === 'point' && !ctx.origin) {
     items.push({ id: 'fix', label: ctx.fixed ? 'Unfix' : 'Fix', icon: 'Anchor', run: { type: 'action', name: 'fix', arg: target.name } });
   }
+  if (ctx.block?.length) items.push(...ctx.block);      // SK-114: a block's copy, or what can be one (SketchBlocks.jsx blockMenu)
   if (relations.length) items.push({ id: 'add-relation', label: count > 1 ? `Add relation (${count} selected)` : 'Add relation', icon: 'Link2', children: relationItems(relations) });
   if (rules.length) items.push({ id: 'relations', label: `Relations (${rules.length})`, icon: 'ListTree', children: rules.map(rule => ({ id: `drop:${rule.index}`, label: `Delete: ${rule.label}`, ...(rule.relation ? { relation: rule.relation } : {}), run: { type: 'action', name: 'removeRule', arg: rule.index } })) });
   if (target && !ctx.origin) { if (items.length) items.push({ rule: true }); items.push({ id: 'delete', label: count > 1 ? `Delete ${count} items` : 'Delete', icon: 'Trash2', key: 'Del', danger: true, run: { type: 'action', name: 'delete' } }); }

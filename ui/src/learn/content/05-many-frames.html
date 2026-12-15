@@ -18,7 +18,7 @@
   <p><button type="button" data-act="new-file">New MT file…</button></p>
   <p>In tutorial 4 you made the ring yourself: two bodies and a cut. Look at a frame differently: it is a very short hollow tube, and the Standard Library has one, <code>Geometry.Solids.HollowTube</code>. Create <code>TubeFrame.mt</code>:</p>
 <!--file:TubeFrame.mt-->
-  <p>The <code>methodSignature</code> and <code>configuration</code> are the same as RingFrame's, line for line: the same inputs, the same output. This is the key idea of the step: <strong>two components with the same interface are interchangeable</strong>. A model that uses one can switch to the other by changing one class name, without touching a binding.</p>
+  <p>The <code>outputs</code> and <code>parameters</code> are the same as RingFrame's, line for line: the same inputs, the same output. This is the key idea of the step: <strong>two components with the same interface are interchangeable</strong>. A model that uses one can switch to the other by changing one class name, without touching a binding.</p>
   <p>Inside, it is much shorter. One <code>SkinAt</code> reads the skin at the middle of the frame, and one <code>HollowTube</code> does the rest: no sections, no second body, no cut to get right. That is what "practical" means here: use a part that already exists and is already tested.</p>
   <p><span class="tag check">Check</span>A ring at x = 6 m, volume 0.019302 m³: exactly RingFrame's.</p>
 </div></li>
@@ -26,9 +26,9 @@
 <li id="compare"><div>
   <h3><span class="tag look">Look</span>Two frames, one station</h3>
   <p><button type="button" data-act="open" data-path="User Library/FuselageTutorial/MyFuselageWithFrame.mt" data-view="split">Open MyFuselageWithFrame in Split</button></p>
-  <p>Add the second frame at the same station. In <code>methodSignature</code>, click at the end of the <code>output Solid frame …</code> line and paste:</p>
+  <p>Add the second frame at the same station. In <code>outputs</code>, click at the end of the <code>output Solid frame …</code> line and paste:</p>
 <pre><code>
-    output Solid tube source algorithm.tube.solid;</code></pre>
+    output Solid tube source steps.tube.solid;</code></pre>
   <p>Then click at the end of the line <code>frame.depth = inputs.depth;</code> and paste:</p>
 <pre><code>
 
@@ -55,7 +55,7 @@
   <ul>
     <li><code>item</code> is a list of three lengths: [station, thickness, depth].</li>
     <li><code>context</code> is a list of three lists: [positions, radii, heights] of the fuselage.</li>
-    <li>The algorithm only unpacks them into TubeFrame's values. It makes no geometry of its own.</li>
+    <li>The steps only unpack them into TubeFrame's values. It makes no geometry of its own.</li>
   </ul>
   <p><span class="tag look">Look</span>Its values have defaults, so it opens on its own: one frame at 6 m.</p>
 </div></li>
@@ -72,7 +72,7 @@
     <li><code>Collections.Maps.Map&lt;List&lt;Length&gt;, Solid&gt;</code> calls your adapter once per item. <code>bind(FuselageTutorial.TubeFrameFromItem, […])</code> names the class and gives it its <code>context</code>: the fuselage's three lists.</li>
   </ul>
   <p><span class="tag check">Check</span>Fifteen bands round the fuselage. Hide <code>fuselage</code> in the <b class="ui">Browser</b>: fifteen rings from the nose to the tail. The Browser lists them under <strong>Bodies</strong> as <code>frames</code> with the number 15.</p>
-  <p class="note">Create the adapter before this file. If <code>TubeFrameFromItem</code> does not exist yet, LOOM answers <em>MyFuselageWithFramesMapped.mt:48: Unavailable or ambiguous method class FuselageTutorial.TubeFrameFromItem</em> and builds nothing.</p>
+  <p class="note">Create the adapter before this file. If <code>TubeFrameFromItem</code> does not exist yet, LOOM answers <em>MyFuselageWithFramesMapped.mt:50: Unavailable or ambiguous method class FuselageTutorial.TubeFrameFromItem</em> and builds nothing.</p>
 </div></li>
 </ol>
 
@@ -104,9 +104,9 @@
   <div class="tablewrap"><table>
     <thead><tr><th>Mistake</th><th>What happens</th></tr></thead>
     <tbody>
-      <tr><td>set <code>frameThickness</code> to 0.2 in Inspect</td><td><em>MyFuselageWithFrames.mt:41: MT compute check failed: condition</em>: your own rule. Fifteen frames leave gaps of 0.75 m, and a heavy frame with its bore needs 0.8 m</td></tr>
-      <tr><td>set <code>frameDepth</code> to 0.5 in Inspect</td><td><em>MyFuselageWithFrames.mt:46: MyFuselageWithFrames.mt:50: RingFrame.mt:26: RingFrame.mt:48: make_output.each_frameIndex[0].frame.each_k[0].inner.radius: outside the declared MT domain limit</em></td></tr>
-      <tr><td><code>let Length station = frameIndex * frameSpacing;</code> (without <code>+ 1</code>)</td><td><em>MyFuselageWithFrames.mt:46: MyFuselageWithFrames.mt:50: RingFrame.mt:26: RingFrame.mt:30: SkinAt.mt:22: MT compute check failed: condition</em></td></tr>
+      <tr><td>set <code>frameThickness</code> to 0.2 in Inspect</td><td><em>MyFuselageWithFrames.mt:41: MT compute check failed: 4 * inputs.frameThickness &lt; frameSpacing</em>: your own rule. Fifteen frames leave gaps of 0.75 m, and a heavy frame with its bore needs 0.8 m</td></tr>
+      <tr><td>set <code>frameDepth</code> to 0.5 in Inspect</td><td><em>MyFuselageWithFrames.mt:46: MyFuselageWithFrames.mt:50: RingFrame.mt:26: RingFrame.mt:50: make_output.each_frameIndex[0].frame.each_k[0].inner.radius: outside the declared MT domain limit</em></td></tr>
+      <tr><td><code>let Length station = frameIndex * frameSpacing;</code> (without <code>+ 1</code>)</td><td><em>MyFuselageWithFrames.mt:46: MyFuselageWithFrames.mt:50: RingFrame.mt:26: RingFrame.mt:30: SkinAt.mt:22: MT compute check failed: inputs.station &gt;= inputs.positions[0]</em></td></tr>
     </tbody>
   </table></div>
   <p>The first two appear under the field in Inspect, and the value is not applied. Read the second chain to its end. <code>each_frameIndex[0]</code> says which pass of the loop failed: the first frame, the one nearest the nose, where the skin radius is less than 0.5 m. Fourteen frames would have been fine; the model is refused because one is not. The third chain ends in SkinAt line 22, <code>check inputs.station &gt;= inputs.positions[0];</code>: the first frame was placed at station 0, and its front face is in front of the nose.</p>

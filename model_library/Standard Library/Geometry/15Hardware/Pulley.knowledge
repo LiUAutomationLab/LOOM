@@ -1,0 +1,15 @@
+knowledge Geometry.Hardware.Pulley {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "A pulley on an axis line: for a V belt by its datum diameter (groove of ISO 4183), for a toothed belt by its number of teeth (drawn without them), or flat by its diameter";
+  input kind "the belt it is for";
+  input diameter "the datum diameter of a V pulley, the outside of a flat one";
+  input teeth "the number of teeth of a pulley for a toothed belt";
+  input width "the width along the axis; 0 takes the usual one";
+  input bore "the hole for the shaft; 0 for none";
+  input material "the material, for the weight";
+  input axis "the axis line: starts where the part begins and runs the way it goes";
+  input axisSolid "the body whose round face, rim or edge is clicked for the axis";
+  input axisAt "a click on that round face, rim or edge";
+  aliases { "sheave"; "v pulley"; "timing pulley"; "belt wheel"; }
+  shows { section component; kind add; why "a machine part of its own"; }
+}

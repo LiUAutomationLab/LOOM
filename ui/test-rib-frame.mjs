@@ -14,13 +14,13 @@ try {
   await page.goto(studio.base);
   await openByName(page, 'RibFrameRectangles');
   await page.locator('.library-model-workspace[data-source-path="User Library/DescriptorReview/RibFrameRectangles.mt"]').waitFor();
-  assert.equal(await page.locator('.workspace-warnings').count(), 0);
+  assert.equal(await page.locator('.notice-line').count(), 0);
   await page.getByRole('button', { name: 'Node modeller', exact: true }).click();
   await page.locator('.react-flow__node:visible .recipe-node.constructed').first().waitFor();
   assert.ok(await page.locator('.react-flow__node:visible').filter({ hasText: 'RectangleProfile2' }).count() >= 7);
   assert.ok(await page.locator('.react-flow__node:visible').filter({ hasText: 'GeometryGroup' }).count() >= 1);
 
-  await page.locator('.lens-switch button').filter({ hasText: '3D' }).click();
+  await page.locator('.lens-switch button[data-view="three"]').click();
   await page.locator('.three-stats').getByText('28 points').waitFor();
   await page.locator('.three-stats').getByText('52 lines').waitFor();
   const canvasHash = async () => createHash('sha256').update(await page.locator('.three-scene canvas').screenshot()).digest('hex');
@@ -62,7 +62,7 @@ try {
   await mobile.goto(studio.base);
   await openByName(mobile, 'RibFrameRectangles');
   await mobile.locator('.library-model-workspace[data-source-path="User Library/DescriptorReview/RibFrameRectangles.mt"]').waitFor();
-  await mobile.locator('.lens-switch button').filter({ hasText: '3D' }).click();
+  await mobile.locator('.lens-switch button[data-view="three"]').click();
   await mobile.locator('.three-stats').getByText('52 lines').waitFor();
   await mobile.locator('.three-scene canvas').waitFor();
   await mobile.waitForTimeout(300);

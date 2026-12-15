@@ -23,7 +23,7 @@ WORD = re.compile(r'[a-z][a-z0-9]+')
 SAME = {'create': 'make', 'build': 'make', 'construct': 'make', 'add': 'make', 'insert': 'make', 'color': 'colour', 'turn': 'rotate', 'spin': 'rotate', 'twist': 'rotate', 'shift': 'move', 'drag': 'move',
         'relocate': 'move', 'resize': 'scale', 'cube': 'box', 'cuboid': 'box', 'block': 'box', 'brick': 'box', 'hello': 'hello', 'hi': 'hello', 'hey': 'hello', 'store': 'keep', 'kept': 'keep',
         'stored': 'keep', 'mistake': 'undo', 'revert': 'undo', 'bug': 'bug', 'glitch': 'bug', 'crash': 'bug', 'heavy': 'mass', 'weight': 'mass', 'weigh': 'mass', 'price': 'cost', 'expensive': 'cost',
-        'cheap': 'cost', 'inside': 'section', 'interior': 'section', 'place': 'move', 'github': 'gitlab', 'repository': 'gitlab', 'repo': 'gitlab', 'slice': 'section', 
+        'cheap': 'cost', 'inside': 'section', 'interior': 'section', 'place': 'move', 'gitlab': 'github', 'repository': 'github', 'repo': 'github', 'slice': 'section', 
         'pick': 'choose', 'download': 'export', 'convert': 'export', 'screw': 'thread',
         'bolt': 'thread', 'nut': 'thread', 'fastener': 'thread', 'drill': 'hole', 'bore': 'hole', 'unfold': 'flat', 'flatten': 'flat'}   # words that ask the same thing
 STOP = set('a an and are as at be but by can do does for from how i if in into is it its me my of on or so that the then this to together was what when where which who why will with you your like please tell help about there some any just would could should have has found available need want get got put use using possible able way thing things stuff really actually much many another other see explain define describe mean means meaning'.split())
@@ -31,6 +31,8 @@ STOP = set('a an and are as at be but by can do does for from how i if in into i
 from mtstudio.studio.studio_help_content import ERRORS, FAQ   # known errors and the FAQ: plain data a teacher can extend
 
 
+# What the app costs is not written anywhere yet: "is it free" must not be answered with the sketch tool Free directions (2026-12-14).
+PRICE = re.compile(r'\s*(is|are) (it|this|mt ?studio|the app) (free|paid|open source|for free)\b|\s*(what|how much) (does|do|is) .*\b(cost|price)\b', re.I)
 # Short questions share their few words with a hundred passages ("what is mt"), so the commonest are matched by shape first.
 INTENTS = [
     (r"^(hi|hello|hey|hej|good (morning|afternoon|evening))\b|^(what|how) (can|do) you (do|help)|^help( me)?$|^(who|what) (are|is) (you( for)?|this (bot|helper|assistant))$|^are you (a |an )?(bot|ai|robot|real|human|person)|^what('s| is) your (name|job|purpose)|^what do you know", 'What can you do? Hello, how can you help?'),
@@ -142,6 +144,8 @@ def search(root: Path, question: str, limit: int = 3, relaxed: bool = False, exc
     query = _words(question)
     rows = _corpus(root)
     if not query:
+        return []
+    if PRICE.match(question):      # what it costs is not written anywhere
         return []
     defining = _defining(question)
     documents = [_words(title + ' ' + title + ' ' + text) for title, text, _ in rows]
@@ -420,6 +424,13 @@ _INTERNAL = re.compile(r"\b(TypeError|ReferenceError|RangeError|SyntaxError|KeyE
 
 def _content_words(question: str) -> list[str]:
     return [word for word in WORD.findall(question.lower()) if word not in STOP]
+
+
+def _makes_unknown(question: str) -> bool:
+    """Whether the question is how to make a thing whose name the app never uses: a spiral staircase is no spiral, whatever else the words share."""
+    asked = re.match(r'\s*how (?:do|can|would) (?:i|you|we) (?:make|build|create|design|model|draw) (?:an?|the|my|some) ([a-z -]+?)\s*\??\s*$', question, re.I)
+    words = _content_words(asked.group(1)) if asked else []
+    return bool(words) and words[-1] not in _spelling()[0] and _canon(words[-1]) not in {_canon(word) for word in _spelling()[0]}
 
 
 def _clarify(question: str, why: str) -> dict:
@@ -956,7 +967,8 @@ def _answer_question(root: Path, payload: dict) -> dict:
             return recorded
     needed = 6.0 if error else 2.0   # an error deserves a close match: a wrong explanation is worse than none
     weak = bool(passages) and passages[0]['score'] < 4.0 and not passages[0]['source'].startswith(('FAQ', 'Solved report'))   # a tutorial or guide passage that shares a few words
-    if not passages or passages[0]['score'] < needed or (weak and not error and not payload.get('use_model', True) and ready):   # with a model to ask, a weak match is "not yet" rather than an answer
+    foreign = not error and bool(passages) and not passages[0]['source'].startswith(('FAQ', 'Solved report')) and _makes_unknown(question)
+    if not passages or foreign or passages[0]['score'] < needed or (weak and not error and not payload.get('use_model', True) and ready):   # with a model to ask, a weak match is "not yet" rather than an answer
         return {'mood': 'confused', 'kind': 'gap', 'title': 'I do not know that one yet',
                 'answer': 'Nothing in the tutorials, the FAQ or solved reports answers this. Save it as a question, and it goes to whoever improves LOOM.',
                 'sources': passages, 'question': question, 'error': error or None, 'confidence': 'none',

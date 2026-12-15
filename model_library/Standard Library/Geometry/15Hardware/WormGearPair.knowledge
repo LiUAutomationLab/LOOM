@@ -1,0 +1,24 @@
+knowledge Geometry.Hardware.WormGearPair {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "A worm and the wheel it turns, at their centre distance";
+  input gearModule "the axial module: pitch diameter of the wheel over its teeth (ISO 54: 1, 1.25, 1.5, 2, 2.5, 3 ...)";
+  input starts "how many threads the worm has";
+  input teeth "teeth of the wheel";
+  input wormDiameter "the pitch diameter of the worm; 0 takes 10 modules";
+  input wormLength "the length of the worm; 0 takes what the wheel meets";
+  input width "the face width of the wheel";
+  input wormBore "the hole in the worm; 0 for none";
+  input bore "the hole in the wheel; 0 for none";
+  input pressureAngle "the pressure angle in the axial section; 20 degrees is usual";
+  input leftHand "a left hand worm: the wheel turns the other way";
+  input toward "the side of the worm the wheel stands on";
+  input backlash "play: how much thinner the threads of the worm are";
+  input angle "how far the worm is turned";
+  input material "the material, for the weight";
+  input axis "the worm's axis line: the worm starts where it starts and runs the way it goes";
+  input axisSolid "the body whose round face, rim or edge is clicked for the axis";
+  input axisAt "a click on that round face, rim or edge";
+  aliases { "worm gear"; "worm drive"; "worm wheel"; "worm and wheel"; }
+  notFor "shafts that meet: BevelGearPair";
+  shows { section component; kind add; why "machine parts of their own"; }
+}

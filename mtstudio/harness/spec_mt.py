@@ -14,6 +14,7 @@ import re
 from pathlib import Path
 
 from mtstudio.harness import part_spec
+from mtstudio.language.mt_words import inputs_now
 
 
 def _mm(value: float) -> str:
@@ -194,6 +195,7 @@ class Writer:
         if not outputs:
             raise part_spec.SpecError(f'{where}: {klass.qualified_name} does not make a solid.')
         ports = {row['name']: row for row in klass.inputs}
+        feature['inputs'] = inputs_now(klass.qualified_name, feature['inputs'])
         unknown = [name for name in feature['inputs'] if name not in ports]
         if unknown:
             raise part_spec.SpecError(f'{where}: {klass.name} has no input {", ".join(unknown)}; its inputs are ' +
@@ -370,7 +372,7 @@ def source(spec: dict, name: str, note: str = '', *, geometry: dict | None = Non
         marks.append((feature['id'], kind, current))
     summary = (spec.get('title') or name) + (f'. {note}' if note else '')
     body = '\n'.join('    ' + row for row in out.lines)
-    ports = ''.join(f'    output Solid step{index} source algorithm.{ref};\n' for index, (_, _, ref) in enumerate(marks, 1)) if steps else f'    output Solid part source algorithm.{current};\n'
-    text = (f'MT {name} {{\n  descriptor {{ usage Template; }}\n  naturalLanguage {{ summary "{summary.replace(chr(34), chr(39))}"; }}\n'
-            f'  methodSignature {{\n{ports}  }}\n  configuration {{ }}\n  algorithm {{\n{body}\n  }}\n}}\n')
+    ports = ''.join(f'    output Solid step{index} source steps.{ref};\n' for index, (_, _, ref) in enumerate(marks, 1)) if steps else f'    output Solid part source steps.{current};\n'
+    text = (f'MT {name} {{\n  descriptor {{ usage Template; }}\n  about {{ summary "{summary.replace(chr(34), chr(39))}"; }}\n'
+            f'  outputs {{\n{ports}  }}\n  parameters {{ }}\n  steps {{\n{body}\n  }}\n}}\n')
     return text, [(feature, kind) for feature, kind, _ in marks]

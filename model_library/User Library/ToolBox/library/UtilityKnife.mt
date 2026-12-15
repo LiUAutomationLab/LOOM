@@ -1,17 +1,17 @@
 MT UtilityKnife {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A retractable utility knife lying on its side on the plane z = 0, butt at the origin, nose towards +X: a die-cast body drawn as one outline (lines and a spline for the back), extruded and rounded, a trapezoid blade standing out of the nose, a thumb slide on the back and the screw that holds the two halves. Four bodies: body, blade, slide and screw. The body is cut by the other three."; }
-  methodSignature {
-    value String bodyMaterial source configuration.bodyMaterial;
-    output Solid body source algorithm.bodyTagged.solid;
-    output Solid blade source algorithm.bladeTagged.solid;
-    output Solid slide source algorithm.slideTagged.solid;
-    output Solid screw source algorithm.screwTagged.solid;
+  about { summary "A retractable utility knife lying on its side on the plane z = 0, butt at the origin, nose towards +X: a die-cast body drawn as one outline (lines and a spline for the back), extruded and rounded, a trapezoid blade standing out of the nose, a thumb slide on the back and the screw that holds the two halves. Four bodies: body, blade, slide and screw. The body is cut by the other three."; }
+  outputs {
+    value String bodyMaterial source parameters.bodyMaterial;
+    output Solid body source steps.bodyTagged.solid;
+    output Solid blade source steps.bladeTagged.solid;
+    output Solid slide source steps.slideTagged.solid;
+    output Solid screw source steps.screwTagged.solid;
   }
-  configuration {
+  parameters {
     parameter String bodyMaterial default "Zinc Zamak 3 #7d848c";
   }
-  algorithm {
+  steps {
     module Geometry.Planes.StandardPlane ground;
     ground.orientation = "XY";
     module Geometry.Sketches.Sketch outline;

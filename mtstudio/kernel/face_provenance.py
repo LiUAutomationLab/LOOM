@@ -88,6 +88,57 @@ def _shallow(value, top=False):
     return value
 
 
+_digests: dict = {}         # instance path -> the content hashes of what that step made
+
+
+def _alike(digest, path):
+    """Note that the step at `path` made this shape too; True when that is new. Alike parts (a screw used twice, the same part in another file)
+    share one build spec, and _by_hash keeps one name for it: the others are known by this."""
+    made = _digests.get(path)
+    if made is None:
+        if len(_digests) >= MAX_ENTRIES:
+            for stale in list(_digests)[:MAX_ENTRIES // 10]:
+                _digests.pop(stale, None)
+        made = _digests[path] = set()
+    if digest in made:
+        return False
+    made.add(digest)
+    return True
+
+
+def same_step(one, other):
+    """Whether two makers ((path, entity), or the makers either side of an edge) are one step, or the same step of alike parts."""
+    if one == other:
+        return True
+    if not one or not other or len(one) != len(other):
+        return False
+    if isinstance(one[0], tuple) or isinstance(other[0], tuple):
+        if not (isinstance(one[0], tuple) and isinstance(other[0], tuple)):
+            return False
+        return any(all(same_step(a, b) for a, b in zip(one, turned)) for turned in (other, other[::-1]))
+    if one[1:] != other[1:]:
+        return False
+    if _pending:
+        _flush()
+    return not _digests.get(one[0], set()).isdisjoint(_digests.get(other[0], ()))
+
+
+def alike_paths(path):
+    """The instance paths of every step that made the same shape as the step at `path`, itself first."""
+    if _pending:
+        _flush()
+    made = _digests.get(path) or set()
+    return [path, *(other for other, theirs in list(_digests.items()) if other != path and not made.isdisjoint(theirs))]
+
+
+def paths_of(spec):
+    """The instance paths of every step that made exactly this shape (alike_paths goes by step: a step that was run with other numbers made others too)."""
+    if _pending:
+        _flush()
+    digest = spec_hash(spec)
+    return [path for path, made in list(_digests.items()) if digest in made]
+
+
 def _flush():
     """Hash what was registered since the last look (registration itself stays cheap: most specs are found by identity)."""
     with _lock:
@@ -98,8 +149,11 @@ def _flush():
         except (TypeError, ValueError, RecursionError):
             continue
         with _lock:
+            new = _alike(digest, record['path'])
             old = _by_hash.get(digest)
             if old is not None and not record['path'].startswith(old['path'] + '.') and not record['path'].startswith(old['path'] + '['):
+                if new:
+                    _log.append((digest, {'path': record['path'], 'alike': True}))
                 continue        # kept: the same call, a deeper one of its chain, or an alike part of another module (the first one stays)
             _by_hash[digest] = record
             _log.append((digest, record))
@@ -124,8 +178,11 @@ def load(rows, fresh):
     with _lock:
         if fresh:
             _by_hash.clear()
+            _digests.clear()
         for digest, record in rows:
-            _by_hash[digest] = record
+            _alike(digest, record['path'])
+            if not record.get('alike'):
+                _by_hash[digest] = record
 
 
 def register_results(results, path, operation, inputs=None):
@@ -184,12 +241,16 @@ def register_trace(entries):
 
 def _innermost(item, path):
     """The deepest call that made a solid, from its own call chain (innermost first): a module handing back its fillet's solid may hand a
-    copy of the spec (read back from the held results, or rebuilt), which only the solid's chain still ties to the fillet."""
-    for link in item.get('mt_call_chain') or []:
-        inner = link.get('instance_path') if isinstance(link, dict) else None
-        if isinstance(inner, str) and inner != path and (inner.startswith(path + '.') or inner.startswith(path + '[')):
-            return inner
-    return path
+    copy of the spec (read back from the held results, or rebuilt), which only the solid's chain still ties to the fillet. The chain runs on after
+    that: of `box`, `one`, `one_mate` in a file it is the mate that made the shape handed back, not the box, so the last call inside `path` is
+    taken, then the last one inside that, and so on."""
+    links = [link.get('instance_path') for link in item.get('mt_call_chain') or [] if isinstance(link, dict)]
+    links = [link for link in links if isinstance(link, str)]
+    while True:
+        at = next((at for at in range(len(links) - 1, -1, -1) if links[at] != path and links[at].startswith((path + '.', path + '['))), None)
+        if at is None:
+            return path
+        path, links = links[at], links[:at]
 
 
 def _sketch_of(inputs):
@@ -228,6 +289,7 @@ def clear():
         _registry.clear()
         _pending.clear()
         _by_hash.clear()
+        _digests.clear()
         _log.clear()
         _epoch += 1
 
@@ -597,6 +659,60 @@ def maker_of(shape, sub, what='face'):
         return tuple(sorted(makers)) or None
     except Exception:
         return None
+
+
+def sides_of(shape, sub, what='face'):
+    """[(maker, side)] of a face, or of the faces either side of an edge: side is the way a flat face looks (top, left ...), '' for any other face.
+    [] when it cannot be said. Never raises."""
+    from mtstudio.harness.part_names import _facing
+    from mtstudio.kernel.geometry_kernel import _face_normal
+    try:
+        if what == 'face':
+            faces = [sub]
+        elif what == 'vertex':      # a corner: the faces that meet in it
+            from mtstudio.kernel.geometry_kernel import _unique_faces
+            faces = [face for face in _unique_faces(shape) if _has_corner(face, sub)]
+        else:
+            from mtstudio.kernel.occ_compat import occ_face
+            maker_of(shape, sub, what)      # finds the faces of every edge, once
+            owners = _walks[id(_spec_of_shape(shape))][3]
+            faces = [occ_face(face) for face in owners.FindFromKey(sub)]
+            faces = [face for number, face in enumerate(faces) if not any(face.IsSame(other) for other in faces[:number])]
+        out = []
+        for face in faces:
+            maker, normal = maker_of(shape, face), _face_normal(face)
+            if maker is None:
+                return []
+            way = _facing(normal) if normal is not None else ''
+            out.append((maker, '' if way == 'side' else way))
+        return out
+    except Exception:
+        return []
+
+
+def _has_corner(face, vertex):
+    from OCP.TopAbs import TopAbs_VERTEX
+    from OCP.TopExp import TopExp
+    from mtstudio.kernel.occ_compat import indexed_map_of_shape
+    corners = indexed_map_of_shape()
+    TopExp.MapShapes_s(face, TopAbs_VERTEX, corners)
+    return corners.Contains(vertex)
+
+
+def fit_all(wanted, sides):
+    """Whether the written (maker, side) parts and the sides of a face, edge or corner go together one to one, in any order."""
+    left = list(sides)
+    for one in wanted:
+        match = next((other for other in left if alike(one, other)), None)
+        if match is None:
+            return False
+        left.remove(match)
+    return not left
+
+
+def alike(wanted, found):
+    """Whether a written (maker, side) fits a face's: the same step, and the same side when one is written."""
+    return same_step(found[0], wanted[0]) and (not wanted[1] or wanted[1] == found[1])
 
 
 def _face_maker(kept, face):

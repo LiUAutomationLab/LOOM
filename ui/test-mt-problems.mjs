@@ -5,7 +5,7 @@ import { applyEdits, closest, collectProblems, countProblems, distance, fixesFor
 
 const box = { class: 'Geometry.Solids.Box', name: 'Box', summary: '', inputs: [{ name: 'width', type: 'Length', required: true, kind: 'value' }, { name: 'height', type: 'Length', required: true, kind: 'value' }, { name: 'depth', type: 'Length', required: false, default: '5 mm', kind: 'value' }], outputs: [] };
 const classes = new Map([[box.class, box]]);
-const wrap = body => `MT Demo {\n  descriptor { usage Template; }\n  algorithm {\n${body}\n  }\n}`;
+const wrap = body => `MT Demo {\n  descriptor { usage Template; }\n  steps {\n${body}\n  }\n}`;
 const problems = (text, extra = {}) => collectProblems({ text, index: indexSource(text), classes, ...extra });
 
 test('distance and closest find the name that was meant', () => {
@@ -109,7 +109,7 @@ test("the evaluator's own 'Did you mean' becomes a fix on that line", () => {
 });
 
 test('a mistyped parameter is changed to inputs.name', () => {
-  const lines = ['MT Demo {', '  descriptor { usage Template; }', '  configuration { parameter Length width default 1 m; }', '  algorithm {', '    module Geometry.Solids.Box plate;', '    plate.width = widht;', '    plate.height = 20 mm;', '  }', '}'];
+  const lines = ['MT Demo {', '  descriptor { usage Template; }', '  parameters { parameter Length width default 1 m; }', '  steps {', '    module Geometry.Solids.Box plate;', '    plate.width = widht;', '    plate.height = 20 mm;', '  }', '}'];
   const text = lines.join('\n');
   const hit = problems(text).find(item => item.kind === 'unknown-name');
   assert.ok(hit);
@@ -147,4 +147,18 @@ test('the flat-pattern fix finds the sheet line written after the module on the 
   const problem = { source: 'build', severity: 'warning', module: 'flat', message: 'slot_1 comes after the flat pattern and is not in it: move Flat pattern to the end (set its sheet to slot_1.solid) so it unfolds it too' };
   const fix = fixesFor(problem, { index: indexSource(text), classes: new Map(), text }).find(item => item.id === 'flat-to-end');
   assert.equal(applyEdits(text, fix.edits), text.replace('flat.sheet = tray.solid', 'flat.sheet = slot_1.solid'));
+});
+
+test('a file in the words of before 2026-12-14 is told once, at the first of them, with the fix', () => {
+  const extrude = 'MT Demo {\n  descriptor { usage Template; }\n  naturalLanguage { summary "the algorithm { of configuration.x"; }\n  algorithm {\n    module Geometry.Solids.Extrude boss; boss.reverse = true; boss.height = configuration.h;\n  }\n}';
+  const found = problems(extrude).filter(row => row.kind === 'old-words');
+  assert.equal(found.length, 1);
+  assert.equal(found[0].line, 3); assert.equal(found[0].severity, 'warning');
+  assert.equal(extrude.slice(found[0].from, found[0].to), 'naturalLanguage');
+  assert.equal(found[0].message, 'Older words: naturalLanguage is now about, algorithm is now steps, reverse is now flip, configuration is now parameters (4 places). The file still works.');
+  assert.deepEqual(found[0].fixes.map(fix => [fix.label, fix.command]), [['Use the new words', 'file.new_words']]);
+});
+
+test('the new words, an input of one\'s own called reverse and a part called algorithm are no old words', () => {
+  assert.deepEqual(problems(wrap('    module Geometry.Solids.Box top; top.width = steps.a.b; module My.Own gear; gear.reverse = true; box.algorithm.x = 1;')).filter(row => row.kind === 'old-words'), []);
 });

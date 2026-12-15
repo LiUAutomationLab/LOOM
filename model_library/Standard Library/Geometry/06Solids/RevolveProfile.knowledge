@@ -18,6 +18,7 @@ knowledge Geometry.Solids.RevolveProfile {
   input wallSide "where the thin wall goes: inside, centre, outside or both";
   input wall2 "the outside wall when wallSide is both";
   input upToOffset "how far past an up-to end the profile turns; negative stops short";
+  input contours "points in the sketch regions to revolve; empty takes the whole sketch";
   needs "axisAt: axisSolid";
   needs "upToFaceAt: upToSolid";
   aliases { "turned part"; "lathe"; "turn an outline about an axis"; "revolve"; "spin a profile"; }

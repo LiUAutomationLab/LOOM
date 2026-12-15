@@ -2,12 +2,12 @@
 // A 50 mm cube with all 12 edges rounded at 5 mm: 125000 mm3 less about 3050 mm3 taken off the edges and corners (checked by hand, 2026-11-25).
 MT FilletDemo {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (solid-fillet-edges): a 50 mm cube with every edge rounded at 5 mm by one FilletEdges."; }
-  methodSignature {
-    output Solid solid source algorithm.filleted.solid;
+  about { summary "Skill example (solid-fillet-edges): a 50 mm cube with every edge rounded at 5 mm by one FilletEdges."; }
+  outputs {
+    output Solid solid source steps.filleted.solid;
   }
-  configuration { }
-  algorithm {
+  parameters { }
+  steps {
     module Geometry.Planes.StandardPlane top;
     top.orientation = "XY";
     module Geometry.Sketches.Sketch baseOutline;

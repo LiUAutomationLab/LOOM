@@ -1,0 +1,14 @@
+knowledge Geometry.Operations.BossPair {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "A screw boss in each half of a case, and the screw";
+  input threadPart "the half the screw bites into";
+  input headPart "the half with the screw head";
+  input at "the place of the screw, inside the case";
+  input size "the screw size";
+  input wall "plastic round the holes";
+  input seat "plastic under the screw head";
+  input engagement "least length of thread; 0 is twice the screw size";
+  input threadHole "hole for the thread; 0 is the tap drill";
+  input material "material of the screw";
+  aliases { "boss pair"; "screw bosses"; "mounting boss"; }
+}

@@ -1,19 +1,18 @@
 MT FoldHinge {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "The fold hinge at the head of the scooter, in world coordinates about the hinge point (hx, hz), with the stem leaning back by tilt. fixedParts stay with the fork: a base block, two clevis ears, the hinge pin with its head, washer and nut, and the two halves of the latch pin. foldingParts turn with the stem: the knuckle on the pin, the latch hook that catches the latch pin when the stem is up, the return spring around the pin, and a clamp collar round the stem with a lug, its bolt and nut."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> fixedParts source algorithm.fixedParts;
-    output List<Solid> foldingParts source algorithm.foldingParts;
+  about { summary "The fold hinge at the head of the scooter, in world coordinates about the hinge point (hx, hz), with the stem leaning back by tilt. fixedParts stay with the fork: a base block, two clevis ears, the hinge pin with its head, washer and nut, and the two halves of the latch pin. foldingParts turn with the stem: the knuckle on the pin, the latch hook that catches the latch pin when the stem is up, the return spring around the pin, and a clamp collar round the stem with a lug, its bolt and nut."; }
+  outputs {
+    output List<Solid> fixedParts source steps.fixedParts;
+    output List<Solid> foldingParts source steps.foldingParts;
   }
-  configuration {
+  parameters {
     parameter Length hx domain [0.1 m,2 m] default 0.80 m;
     parameter Length hz domain [0.1 m,1 m] default 0.30 m;
     parameter Angle tilt domain [0 deg,30 deg] default 12 deg;
     parameter Length topX domain [0 m,2 m] default 0.65 m;
     parameter Length topZ domain [0.2 m,2 m] default 1.07 m;
   }
-  algorithm {
+  steps {
     let List<Solid> fixedParts = [];
     let List<Solid> foldingParts = [];
     module Geometry.Points.PointXYZ zero;

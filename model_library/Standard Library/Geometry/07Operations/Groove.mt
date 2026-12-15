@@ -1,15 +1,14 @@
 MT Groove {
   descriptor { version "0.2"; usage Template; }
-  naturalLanguage { summary "A groove: a thin rectangular channel cut down (-Z) into a flat face around a rectangle, the slot a Lip on the mating part fits into. x, y, z is the lower-left corner of the outer rectangle on the face; sizeX and sizeY are its outer size; wall is the channel width and depth how deep it goes. Make it a little wider than the Lip wall (about 0.1 to 0.2 mm each side) so the parts fit: clearance does that for you, widening the channel by that much on each side of the given wall (give the Lip's own rectangle and wall). side outside, as on Lip, puts the channel outside the rectangle. at (a click on any face of the solid) cuts the groove into that face instead, the click the middle of the rectangle, square to the face (spin turns the rectangle about the normal); x, y, z are then not used."; useWhen "Cut a rectangular channel into a flat face to receive a Lip from a mating part."; }
-  methodSignature {
-    value Solid solid source configuration.solid;
-    value Length x source configuration.x;
-    value Length y source configuration.y;
-    value Length z source configuration.z;
-    values configuration;
-    output Solid solid source algorithm.placed.solid;
+  about { summary "A groove: a thin rectangular channel cut down (-Z) into a flat face around a rectangle, the slot a Lip on the mating part fits into. x, y, z is the lower-left corner of the outer rectangle on the face; sizeX and sizeY are its outer size; wall is the channel width and depth how deep it goes. Make it a little wider than the Lip wall (about 0.1 to 0.2 mm each side) so the parts fit: clearance does that for you, widening the channel by that much on each side of the given wall (give the Lip's own rectangle and wall). side outside, as on Lip, puts the channel outside the rectangle. at (a click on any face of the solid) cuts the groove into that face instead, the click the middle of the rectangle, square to the face (spin turns the rectangle about the normal); x, y, z are then not used."; useWhen "Cut a rectangular channel into a flat face to receive a Lip from a mating part."; }
+  outputs {
+    value Solid solid source parameters.solid;
+    value Length x source parameters.x;
+    value Length y source parameters.y;
+    value Length z source parameters.z;
+    output Solid solid source steps.placed.solid;
   }
-  configuration {
+  parameters {
     parameter Solid solid required;
     parameter Length x default 0 m; parameter Length y default 0 m; parameter Length z default 0 m;
     parameter Length sizeX domain [0.0001 m,100 m] default 30 mm;
@@ -21,7 +20,7 @@ MT Groove {
     parameter List<Point> at default [];
     parameter Angle spin domain [-360 deg,360 deg] default 0 deg;
   }
-  algorithm {
+  steps {
     // Tool guide TG-151/152 (2026-12-09): a click on a face places it there, as Boss and Snap hook do: the part is brought into a frame where the
     // face is +Z with the rectangle's middle at the click, the ring is made as on a +Z face, and the result is carried back. No click: unchanged.
     module Geometry.Operations.FaceFrame local;

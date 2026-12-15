@@ -1,6 +1,6 @@
 MT NationalStandard extends Documents.Types.Standards.Standard {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "norm"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "A standard issued by a national body such as SIS or DIN.";
     concepts {
       Documents.Type;

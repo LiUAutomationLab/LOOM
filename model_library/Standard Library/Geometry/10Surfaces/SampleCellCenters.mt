@@ -1,18 +1,17 @@
 MT SampleCellCenters {
   descriptor { usage Template; }
-  naturalLanguage { summary "Evaluate each UV cell centre on a native bilinear surface. Divisions count cells; points, normals and UV retain the same row/column addresses."; useWhen "Use it to get points, normals, and UVs at the center of each cell on a bilinear surface."; }
-  methodSignature {
-    values configuration;
-    output List<List<Point>> points source algorithm.points;
-    output List<List<List<Real>>> normals source algorithm.normals;
-    output List<List<List<Real>>> uv source algorithm.uv;
+  about { summary "Evaluate each UV cell centre on a native bilinear surface. Divisions count cells; points, normals and UV retain the same row/column addresses."; useWhen "Use it to get points, normals, and UVs at the center of each cell on a bilinear surface."; }
+  outputs {
+    output List<List<Point>> points source steps.points;
+    output List<List<List<Real>>> normals source steps.normals;
+    output List<List<List<Real>>> uv source steps.uv;
   }
-  configuration {
+  parameters {
     parameter Surface surface required;
     parameter Integer uDivisions domain [1,16] default 4;
     parameter Integer vDivisions domain [1,16] default 4;
   }
-  algorithm {
+  steps {
     let List<List<Point>> points = [];
     let List<List<List<Real>>> normals = [];
     let List<List<List<Real>>> uv = [];

@@ -12,7 +12,7 @@ MT ISO4032 {
     origin external;
     rights "Values only, transcribed for LOOM. The text of the standard is not held here; check each row against your licensed copy and mark it reviewed.";
   }
-  naturalLanguage { summary "Hexagon regular nuts, style 1: the values LOOM uses, as a typed table."; }
+  about { summary "Hexagon regular nuts, style 1: the values LOOM uses, as a typed table."; }
   document {
     section "1 Values used by LOOM" {
       paragraph "These values were transcribed into LOOM by its developers and drive the hole wizard and the fasteners. The text of the standard is not held here. Check each row against your licensed copy of the standard and mark it reviewed.";

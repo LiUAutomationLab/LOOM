@@ -23,7 +23,6 @@ from mtstudio.kernel.drawing_sheet import dash_pattern
 DEFAULT_MODEL = os.environ.get('MT_VISION_MODEL', 'qwen3-vl:8b-instruct')
 DEFAULT_URL = os.environ.get('MT_OLLAMA_URL', 'http://127.0.0.1:11434')
 FIXES = ('increase_view_spacing', 'use_larger_sheet', 'drop_isometric', 'smaller_scale', 'none')
-PAPERS = ('A4', 'A3', 'A2', 'A1', 'A0')
 CAP_HEIGHT = 0.716                 # capital height as a share of the font size (Helvetica, as the PDF and SVG writers)
 
 
@@ -186,7 +185,9 @@ def parse_critique(text, model=DEFAULT_MODEL):
 
 # ---------------------------------------------------------------- fixes the checker can verify
 def next_paper(size):
-    return PAPERS[PAPERS.index(size) + 1] if size in PAPERS[:-1] else None
+    from mtstudio.kernel.drawing_standards import papers
+    series = papers(size)
+    return series[series.index(size) + 1] if size in series[:-1] else None
 
 
 def edits_for(critique, sheet):

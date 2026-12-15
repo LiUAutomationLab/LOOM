@@ -3,16 +3,15 @@ MT RearDerailleur {
   // x forward, z up. On the bike the origin is 12 mm behind and 30 mm below the rear axle, 81 mm out (the hanger's M10x1 thread).
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A road rear derailleur on its hanger: a B-knuckle bored for the M10x1 mounting bolt, a parallelogram body sketched from the side down to the P-knuckle with a cable stop on top (a cable port, PortAt, at its mouth), a cage of two sketched plates pivoting on the P-knuckle, and two 11 tooth jockey wheels on steel bolts across the cage. The upper jockey is the cage pivot, below and behind the 19 tooth cog, so the chain drops off the cog to it; the lower one takes up the slack. Bodies: the body (aluminium), the mounting bolt (steel), the cage with its jockey bolts (steel) and the two jockey wheels (acetal)."; }
+  about { summary "A road rear derailleur on its hanger: a B-knuckle bored for the M10x1 mounting bolt, a parallelogram body sketched from the side down to the P-knuckle with a cable stop on top (a cable port, PortAt, at its mouth), a cage of two sketched plates pivoting on the P-knuckle, and two 11 tooth jockey wheels on steel bolts across the cage. The upper jockey is the cage pivot, below and behind the 19 tooth cog, so the chain drops off the cog to it; the lower one takes up the slack. Bodies: the body (aluminium), the mounting bolt (steel), the cage with its jockey bolts (steel) and the two jockey wheels (acetal)."; }
 
-  methodSignature {
-    values configuration;
-    output List<Solid> solids source algorithm.bodies;
+  outputs {
+    output List<Solid> solids source steps.bodies;
   }
 
-  configuration { }
+  parameters { }
 
-  algorithm {
+  steps {
     module Geometry.Planes.StandardPlane front;
     front.orientation = "XZ";
 

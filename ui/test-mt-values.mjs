@@ -36,12 +36,12 @@ test('formatting follows the file: lengths in its unit, angles in degrees', () =
 });
 
 const SOURCE = `MT Frame {
-  methodSignature { value Length width source configuration.width; value Angle tilt source configuration.tilt; }
-  configuration {
+  outputs { value Length width source parameters.width; value Angle tilt source parameters.tilt; }
+  parameters {
     parameter Length width domain [0 m,1 m] default 0.5 m;
     parameter Angle tilt domain [0 deg,90 deg] default 60 deg;
   }
-  algorithm {
+  steps {
     let Length half = inputs.width / 2;
     let Length run = half * cos(inputs.tilt) + 10 mm;
     let Real ratio = run / inputs.width;
@@ -60,9 +60,9 @@ test('top-level lets get a hint after their `;`; module outputs, type mismatches
 
 test('the Bicycle frame lets resolve from its parameter defaults', () => {
   const text = fs.readFileSync(new URL('../model_library/User Library/Bicycle/Bicycle.mt', import.meta.url), 'utf8');
-  const stx = letValues(indexSource(text)).find(hint => hint.name === 'stx');
-  // stx = bbX - seatLen * cos(seatAngle) = 0.41 - 0.56 * cos(73.5 deg)
-  assert.equal(stx.text, `= ${Number((0.41 - 0.56 * Math.cos(73.5 * Math.PI / 180)).toPrecision(5))} m`);
+  const hint = letValues(indexSource(text)).find(row => row.name === 'seatX');
+  // seatX = 0 - cos(seatAngle), 73.5 deg by default
+  assert.ok(Math.abs(Number(hint.text.replace('= ', '')) + Math.cos(73.5 * Math.PI / 180)) < 1e-4, hint.text);
 });
 
 // The maths functions (the table in mtstudio/language/mt_math.py)

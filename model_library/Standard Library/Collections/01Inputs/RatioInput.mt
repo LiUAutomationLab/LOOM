@@ -2,15 +2,15 @@ MT RatioInput {
   descriptor {
     version "0.8"; usage Template; role ParameterInput;
   }
-  methodSignature {
-    value Ratio value source configuration.value;
-    output Ratio value source algorithm.bound;
+  outputs {
+    value Ratio value source parameters.value;
+    output Ratio value source steps.bound;
   }
-  configuration { parameter Ratio value default 0; }
-  algorithm {
+  parameters { parameter Ratio value default 0; }
+  steps {
     let Ratio bound = inputs.value;
   }
-  naturalLanguage {
+  about {
     summary "Expose a configurable ratio value to a composition."; useWhen "Expose a configurable ratio value to a composition, for a real number use RealInput.";
   }
 }

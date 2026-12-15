@@ -14,6 +14,17 @@
 .value-box .sk-step button { flex: 1; width: 24px; min-height: 12px; padding: 0; border: 1px solid var(--sc-border); border-radius: 3px; background: var(--sc-panel); color: var(--sc-dim); font-size: 7px; line-height: 1; cursor: pointer; }
 .value-box .sk-step button:hover { color: var(--sc-text); border-color: var(--sc-text); }
 
+/* The header: what is measured, then quiet ✓ ✗. The field: one frame, the value and its ▲ ▼ inside it; the step is in their tooltip. (2026-12-13:
+   four framed boxes in the header and three round the value.) */
+.value-box:not(.compact) .vb-actions button { border-color: transparent; border-radius: 6px; }
+.value-box:not(.compact) .vb-title { font-size: 12px; color: var(--sc-text); }
+.value-box:not(.compact) .sk-step-field { align-items: center; gap: 0; height: 34px; padding-right: 4px; box-sizing: border-box; border: 1px solid var(--sc-border); border-radius: 7px; background: color-mix(in srgb, var(--sc-text) 4%, transparent); }
+.value-box:not(.compact) .sk-step-field:focus-within { border-color: var(--sc-accent, #3bb28f); box-shadow: 0 0 0 1px var(--sc-accent, #3bb28f); }
+.value-box:not(.compact) .sk-step-field input { height: 100%; padding: 0 9px; border: 0; background: transparent; box-shadow: none; outline: 0; font-weight: 500; }
+.value-box:not(.compact) .sk-step button { border-color: transparent; background: transparent; }
+.value-box:not(.compact) .sk-step button:hover { border-color: transparent; background: color-mix(in srgb, var(--sc-text) 10%, transparent); }
+.value-box:not(.compact) .vb-step-size { display: none; }
+
 /* Horizontal | Vertical | Aligned as a small switch of icons (audit SK-004), with a focus ring for the arrow keys */
 .value-box .sk-kind-icons { align-self: flex-start; gap: 0; border: 1px solid var(--sc-border); border-radius: 6px; overflow: hidden; }
 .value-box .sk-kind-icons button { flex: none; display: grid; place-items: center; width: 28px; height: 22px; padding: 0; border: 0; border-radius: 0; color: var(--sc-dim); }

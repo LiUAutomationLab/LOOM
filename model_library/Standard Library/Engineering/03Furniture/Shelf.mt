@@ -1,13 +1,13 @@
 MT Shelf {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Represents one horizontal load-bearing shelf with four support attachment locations.";
     concepts {
       PhysicalArchitecture.LoadBearingPlate;
     }
   }
 
-  configuration {
+  parameters {
     parameter Length width domain [0.1 m, 5 m] default 1 m;
     parameter Length depth domain [0.1 m, 2 m] default 0.3 m;
     parameter Length thickness domain [0.005 m, 0.2 m] default 0.025 m;

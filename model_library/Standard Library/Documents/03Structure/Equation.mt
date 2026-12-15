@@ -1,6 +1,6 @@
 MT Equation {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; }
-  naturalLanguage {
+  about {
     summary "A formula with its symbols and their units.";
     concepts {
       Documents.Structure;

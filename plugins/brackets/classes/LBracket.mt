@@ -1,17 +1,16 @@
 MT LBracket {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "An L-shaped angle bracket: a flat base plate and an upright plate of the same width, joined along one edge. x, y, z is the outer corner of the base; leg is how far each plate reaches, width how wide both are along Y, thickness the plate thickness."; useWhen "Use it to fix a vertical panel to a flat one, or as a quick corner support."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.joined.solid;
+  about { summary "An L-shaped angle bracket: a flat base plate and an upright plate of the same width, joined along one edge. x, y, z is the outer corner of the base; leg is how far each plate reaches, width how wide both are along Y, thickness the plate thickness."; useWhen "Use it to fix a vertical panel to a flat one, or as a quick corner support."; }
+  outputs {
+    output Solid solid source steps.joined.solid;
   }
-  configuration {
+  parameters {
     parameter Length x default 0 m; parameter Length y default 0 m; parameter Length z default 0 m;
     parameter Length leg domain [0.001 m,2 m] default 60 mm;
     parameter Length width domain [0.001 m,2 m] default 40 mm;
     parameter Length thickness domain [0.0005 m,0.2 m] default 5 mm;
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ corner;
     corner.x = inputs.x; corner.y = inputs.y; corner.z = inputs.z;
     module Geometry.Solids.Box base;

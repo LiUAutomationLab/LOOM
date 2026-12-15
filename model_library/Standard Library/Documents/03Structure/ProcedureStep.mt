@@ -1,6 +1,6 @@
 MT ProcedureStep {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; keyword "step"; }
-  naturalLanguage {
+  about {
     summary "One step of a procedure, in its order: what to do, with what, and what must be true before and after.";
     concepts {
       Documents.Structure;

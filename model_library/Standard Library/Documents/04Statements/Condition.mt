@@ -1,6 +1,6 @@
 MT Condition {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L2"; }
-  naturalLanguage {
+  about {
     summary "A statement that says when another statement applies: a state, a load case or a phase that switches a requirement or instruction on.";
     concepts {
       Documents.Statement;

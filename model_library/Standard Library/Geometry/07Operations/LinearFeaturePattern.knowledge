@@ -9,7 +9,7 @@ knowledge Geometry.Operations.LinearFeaturePattern {
   input axis "the line that gives the row direction";
   input axisSolid "the solid a straight edge or round face is clicked on to give the direction";
   input axisAt "clicks on axisSolid that give the direction";
-  input reverse "turns the direction the other way";
+  input flip "turns the direction the other way";
   input spacing "distance between neighbouring copies";
   input count "number of copies in all, the feature itself included";
   input nx2 "x of the second direction of a grid";

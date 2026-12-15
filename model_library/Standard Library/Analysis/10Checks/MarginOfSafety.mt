@@ -1,13 +1,13 @@
 MT MarginOfSafety {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Compares a result with a criterion and states the margin.";
     concepts {
       Analysis.Check;
     }
   }
 
-  configuration {
+  parameters {
     parameter Real factorOfSafety domain [0, 100] default 1.5;
   }
 

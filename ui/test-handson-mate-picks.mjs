@@ -43,12 +43,16 @@ test('HA-13, HA-17: a click goes to the side of the mate it belongs to', () => {
 
 // Hands-on HA-11 (2026-12-08): Mate opened with Part filled from the box left selected by the last insert (or guessed as the newest body), so the
 // first click went to the wrong role.
-test('HA-11: a new Mate or joint starts with Part and Parent empty unless the command was opened with them', () => {
+test('HA-11: a new Mate or joint starts with Part and Parent empty unless the command was opened with them, or one part is selected (GAP-056)', () => {
   const entry = { class: REVOLUTE, inputs: [{ name: 'solid', type: 'Solid', required: true }, { name: 'fromPoint', type: 'Point', required: true },
     { name: 'toPoint', type: 'Point', required: true }, { name: 'parent', type: 'Solid' }] };
   const suggestions = [{ type: 'Solid', text: 'cup_1.solid' }, { type: 'Solid', text: 'box_1.solid' }];
-  const opened = insertBindings(entry, suggestions, null, ['box_1'], {}, {});
-  assert.equal(opened.solid, undefined, 'not the body left selected, nor the newest one');
+  const opened = insertBindings(entry, suggestions, null, [], {}, {});
+  assert.equal(opened.solid, undefined, 'not the newest body');
+  const selected = insertBindings(entry, [...suggestions, { type: 'Point', text: 'box_1.origin' }], null, ['box_1'], {}, {});
+  assert.equal(selected.solid, 'box_1.solid', 'the part selected is the part to move');
+  assert.equal(selected.fromPoint, undefined, 'its face waits for a click, not filled with its origin');
+  assert.equal(insertBindings(entry, suggestions, null, ['box_1', 'cup_1'], {}, {}).solid, undefined, 'two parts selected say nothing about which moves');
   assert.equal(opened.parent, undefined);
   assert.deepEqual(guessedBindings(entry, suggestions, null, ['box_1'], {}), {});
   const quick = insertBindings(entry, suggestions, null, [], { solid: 'cup_1.solid', parent: 'box_1.solid', fromPoint: PICK }, {});      // Quick mates' two picks
@@ -72,7 +76,7 @@ test('HA-19: a clicked face replaces the typed axis rows: not written on insert,
   assert.deepEqual(frameChanges(REVOLUTE, { fromPoint: PICK, fromEntity: '"face"' }, { ...file, fromPoint: PICK, fromEntity: '"face"' }, false, file),
     { fromPoint: PICK, fromEntity: '"face"', fromNz: null }, 'an edit that clicks the part\'s face takes its typed axis out of the file');
   assert.deepEqual(frameChanges(REVOLUTE, {}, { ...file, fromPoint: PICK, fromEntity: '"face"' }, false, file), {}, 'opening an edit changes nothing by itself');
-  assert.match(source('ModuleForm.jsx'), /return frameChanges\(module\.class, \{ \.\.\.defaults,/);
+  assert.match(source('ModuleForm.jsx'), /return frameChanges\(module\.class, withoutUnusedFill\(module\.class, \{ \.\.\.defaults,/);
 });
 
 // Hands-on HA-21 (2026-12-08): a Revolute panel had 13 rows, mate rows among them a hinge user does not need.

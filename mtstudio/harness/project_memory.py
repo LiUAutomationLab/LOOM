@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from mtstudio.harness import brief as briefs
 from mtstudio.harness import guards
+from mtstudio.harness import project_file
 
 MAX_REQUIREMENTS = 20
 MAX_RULES = 12
@@ -45,7 +46,7 @@ def summary(root, project: str) -> dict:
 
 
 def prompt_block(root, project: str) -> str:
-    """The Brief and the rules as instructions for a model; '' when the project has none."""
+    """The Brief, the rules and the project's PROJECT.md (harness/project_file.py) as instructions for a model; '' when the project has none."""
     found = summary(root, project)
     lines = []
     if found['requirements']:
@@ -63,7 +64,7 @@ def prompt_block(root, project: str) -> str:
         lines += [f'- {row["pattern"]}' + (f' (because {row["reason"]})' if row.get('reason') else '') for row in list(reversed(found['lessons']))[:MAX_RULES]]
     if found['problems']:
         lines.append('Some project rules could not be read, so changes are refused until a person fixes them: ' + '; '.join(found['problems'])[:300])
-    return ('\n\n' + '\n'.join(lines)) if lines else ''
+    return (('\n\n' + '\n'.join(lines)) if lines else '') + project_file.prompt(root, project)
 
 
 def project_block(root, source_path: str) -> str:

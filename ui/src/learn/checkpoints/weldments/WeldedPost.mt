@@ -1,18 +1,18 @@
 MT WeldedPost {
   descriptor { usage Template; }
-  naturalLanguage { summary "A square post welded all round to its base plate, with the cut list, weld table and weld check."; }
-  methodSignature {
-    value Length plateThickness source configuration.plateThickness;
-    value Length weldSize source configuration.weldSize;
-    output Solid plate source algorithm.slab.solid;
-    output List<Solid> post source algorithm.post.members;
-    output List<Solid> welds source algorithm.welds;
+  about { summary "A square post welded all round to its base plate, with the cut list, weld table and weld check."; }
+  outputs {
+    value Length plateThickness source parameters.plateThickness;
+    value Length weldSize source parameters.weldSize;
+    output Solid plate source steps.slab.solid;
+    output List<Solid> post source steps.post.members;
+    output List<Solid> welds source steps.welds;
   }
-  configuration {
+  parameters {
     parameter Length plateThickness domain [6 mm,20 mm] default 6 mm;
     parameter Length weldSize domain [2 mm,6 mm] default 3 mm;
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ floor;
     floor.x = 0 m;
     floor.y = 0 m;

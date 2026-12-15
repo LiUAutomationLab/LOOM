@@ -1,30 +1,30 @@
 MT SplineCurve {
   descriptor { implementation Primitive; }
-  naturalLanguage {
+  about {
     summary "Creates an open or closed spline through an ordered point set with optional endpoint tangency."; useWhen "Use it to create a spline through points with optional endpoint tangency, for a curve that must pass exactly through all points use InterpolatedCurve.";
     concepts {
       Geometry.SplineCurve;
     }
   }
 
-  methodSignature {
+  outputs {
     input Point points cardinality [2, *];
     input Plane startTangencyPlane cardinality [0, 1];
     input Plane endTangencyPlane cardinality [0, 1];
-    value Real startTangencyStrength source configuration.startTangencyStrength optional;
-    value Real endTangencyStrength source configuration.endTangencyStrength optional;
-    value Real startTangentX source configuration.startTangentX optional;
-    value Real startTangentY source configuration.startTangentY optional;
-    value Real startTangentZ source configuration.startTangentZ optional;
-    value Real endTangentX source configuration.endTangentX optional;
-    value Real endTangentY source configuration.endTangentY optional;
-    value Real endTangentZ source configuration.endTangentZ optional;
-    value SplineType splineType source configuration.splineType;
-    value Boolean closed source configuration.closed;
+    value Real startTangencyStrength source parameters.startTangencyStrength optional;
+    value Real endTangencyStrength source parameters.endTangencyStrength optional;
+    value Real startTangentX source parameters.startTangentX optional;
+    value Real startTangentY source parameters.startTangentY optional;
+    value Real startTangentZ source parameters.startTangentZ optional;
+    value Real endTangentX source parameters.endTangentX optional;
+    value Real endTangentY source parameters.endTangentY optional;
+    value Real endTangentZ source parameters.endTangentZ optional;
+    value SplineType splineType source parameters.splineType;
+    value Boolean closed source parameters.closed;
     output SplineCurve spline;
   }
 
-  configuration {
+  parameters {
 
     parameter SplineType splineType default Interpolating;
     parameter Boolean closed default false;
@@ -38,7 +38,7 @@ MT SplineCurve {
     parameter Real endTangentZ optional;
   }
 
-  algorithm {
+  steps {
     operation createSpline;
     arguments {
       points = inputs.points;

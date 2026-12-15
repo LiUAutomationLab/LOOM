@@ -1,13 +1,13 @@
 MT ClawHammer {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A 16 oz claw hammer lying on its side on the plane z = 0, handle along +X from the origin, the striking face towards +Y and the claw towards -Y. The head is one forged body: a rounded eye block (Fillet), a poll with a neck, a bell and a bevelled round face (Revolve of a spline section), and a curved claw that thins to its tip (sketch of two splines) split by a V slot. The handle is two lofts through oval sections: a hickory shaft that passes through the eye, and a rubber grip with a swelled end. Three bodies."; }
-  methodSignature {
-    output Solid head source algorithm.headTagged.solid;
-    output Solid shaft source algorithm.shaftTagged.solid;
-    output Solid grip source algorithm.gripTagged.solid;
+  about { summary "A 16 oz claw hammer lying on its side on the plane z = 0, handle along +X from the origin, the striking face towards +Y and the claw towards -Y. The head is one forged body: a rounded eye block (Fillet), a poll with a neck, a bell and a bevelled round face (Revolve of a spline section), and a curved claw that thins to its tip (sketch of two splines) split by a V slot. The handle is two lofts through oval sections: a hickory shaft that passes through the eye, and a rubber grip with a swelled end. Three bodies."; }
+  outputs {
+    output Solid head source steps.headTagged.solid;
+    output Solid shaft source steps.shaftTagged.solid;
+    output Solid grip source steps.gripTagged.solid;
   }
-  configuration { }
-  algorithm {
+  parameters { }
+  steps {
     // the tool is symmetric about the level plane z = 14.5 mm, and rests on the flat cheek of its head
     module Geometry.Planes.StandardPlane ground;
     ground.orientation = "XY";

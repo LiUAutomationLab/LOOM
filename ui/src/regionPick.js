@@ -3,15 +3,16 @@
 // it, so clicking inside an empty region fills Selected contours with a point in that region, as SolidWorks' Selected Contours box does.
 import { sketchPlaneOf } from './planeFrames.js';
 
-const ROWS = { Extrude: ['contours'] };    // the rows that take a point on the sketch plane
+const ROWS = { Extrude: ['contours'], RevolveProfile: ['contours'], Sweep: ['contours'], LoftSketches: ['contours'], LoftOptions: ['contours'], GuidedLoft: ['contours'] };    // the rows that take a point on the sketch plane
 const short = cls => String(cls || '').split('.').pop();
+const lastOf = text => ownerOf(String(text ?? '').replace(/^\s*\[|\]\s*$/g, '').split(',').filter(part => part.trim()).pop());      // a loft: the section added last
 const ownerOf = text => /^([A-Za-z_]\w*)\.\w+$/.exec(String(text ?? '').trim())?.[1] || null;
 
 // The plane a row's clicks land on ({ origin, normal } in model metres), or null: the plane of the sketch the profile comes from, else the
 // module the Plane row names. `trace` is the build's trace (window.mtGuideTrace).
 export function regionPlaneFor(cls, row, values = {}, trace = null) {
   if (!(ROWS[short(cls)] || []).includes(row)) return null;
-  for (const name of [ownerOf(values.profile), ownerOf(values.plane)]) {
+  for (const name of [ownerOf(values.profile), lastOf(values.profiles), ownerOf(values.plane)]) {
     const plane = name && sketchPlaneOf(trace, name);
     if (plane) return plane;
   }

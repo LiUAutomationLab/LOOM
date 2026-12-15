@@ -26,7 +26,8 @@ MAX_ROUNDS = 3
 SPEC_PROMPT = """You turn a person's description of ONE part into a part spec: what the part is, written down before anyone models it.
 The Studio builds the part from your spec with no further help, so the spec must say everything about the shape.
 Decide what the description leaves open the way an engineer would, and say so: every number you chose goes in "assumptions" with the reason.
-Anything you cannot decide sensibly, and that changes the shape, goes in "questions" (at most 4, short, each answerable in a few words).
+Anything you cannot decide sensibly, and that changes the shape, goes in "questions" (at most 3, short, each answerable in a few words).
+Never ask again what the person already answered. A size you chose is an assumption they can change, not a question ("Is the width 60 mm?" is not a question).
 Mark each dimension "sure" when the description states it and "unsure" when you chose it.
 Answer with the JSON only."""
 
@@ -46,10 +47,28 @@ def follow_up(question: str, context: dict, history: list) -> bool:
         return True   # the reply to the request card's questions, typed instead of picked
     if studio_chat_request.wants_change(question, history):
         return True   # a change to the assembly just built: back to its piece (stage 7)
-    if previous_plan(history) and re.search(r'\b(change|make|set|use|instead|bigger|smaller|wider|longer|thicker|thinner|add|remove)\b', question or '', re.I) \
-            and not re.match(r'\s*(what|why|how|which|is|are|does|do)\b', question or '', re.I):
+    plan = previous_plan(history)
+    if plan and re.search(r'\b(change|make|set|use|instead|bigger|smaller|wider|longer|thicker|thinner|add|remove)\b', question or '', re.I) \
+            and not re.match(r'\s*(what|why|how|which|is|are|does|do)\b', question or '', re.I) and not about_open_model(question, context, plan):
         return True   # a follow-up to a plan still being shaped: revise the spec, not the file
     return False
+
+
+# "set the open bracket's thickness to 5 mm" after a hook was planned is about the open file, not the plan (audit CS-033)
+OPEN_MODEL = re.compile(r'\b(the|this) open\b|\bopen (model|file|part|one|document)\b|\b(this|the|current) (file|model in the file)\b'
+                        r'|\bcurrent (model|file|part)\b|\bin the file\b', re.I)
+
+
+def about_open_model(question: str, context: dict, plan: dict) -> bool:
+    """The message names the open model ("the open bracket", "this file") or one of its modules or parameters that the plan does not have."""
+    if OPEN_MODEL.search(question or ''):
+        return True
+    source = (context or {}).get('source') or ''
+    names = set(re.findall(r'^\s*module\s+[\w.]+(?:<[^>]*>)?\s+(\w+)\s*;', source, re.M))
+    names |= set(re.findall(r'^\s*parameter\s+\w+\s+(\w+)', source, re.M))
+    planned = json.dumps((plan or {}).get('spec') or plan or {}, default=str).lower()
+    words = set(re.findall(r'[A-Za-z_]\w+', question or ''))
+    return any(len(name) >= 4 and name in words and name.lower() not in planned for name in names)
 
 
 def previous_plan(history: list) -> dict | None:
@@ -61,9 +80,11 @@ def previous_plan(history: list) -> dict | None:
     return None
 
 
-def system_prompt(root) -> str:
+def system_prompt(root, notes: str = '') -> str:
+    """The spec prompt; `notes` (sight.build_notes: the short form and the part's skill) go before the format, so the format is the last
+    thing the model reads."""
     from mtstudio.harness import spec_reader
-    return SPEC_PROMPT + '\n\n' + spec_reader.FORMAT.replace('from the drawing', 'from the description').replace('the drawing', 'the description') \
+    return SPEC_PROMPT + (notes or '') + '\n\n' + spec_reader.FORMAT.replace('from the drawing', 'from the description').replace('the drawing', 'the description') \
         + '\n\n' + spec_reader.EXAMPLE
 
 
@@ -75,11 +96,11 @@ def first_message(question: str, previous: dict | None) -> str:
     return f'Write the part spec for this part. The person says: {question}\nSizes are in millimetres unless they say otherwise. Answer with the JSON only.'
 
 
-def draft(ask, root, question: str, previous: dict | None, emit=lambda event: None) -> dict:
+def draft(ask, root, question: str, previous: dict | None, emit=lambda event: None, notes: str = '', answered=()) -> dict:
     """The model writes the spec, the harness checks it and sends back what is wrong, up to MAX_ROUNDS times; the best round is kept.
-    `ask(messages)` returns the model's text."""
+    `ask(messages)` returns the model's text. `notes`: the routed skill's method and the short form (sight.build_notes)."""
     from mtstudio.harness import part_spec, spec_reader
-    messages = [{'role': 'system', 'content': system_prompt(root)}, {'role': 'user', 'content': first_message(question, previous)}]
+    messages = [{'role': 'system', 'content': system_prompt(root, notes)}, {'role': 'user', 'content': first_message(question, previous)}]
     best, best_score, rounds = None, None, []
     for number in range(1, MAX_ROUNDS + 1):
         emit({'type': 'status', 'text': 'Writing the part spec' if number == 1 else f'Fixing the spec ({number} of {MAX_ROUNDS})'})
@@ -92,6 +113,8 @@ def draft(ask, root, question: str, previous: dict | None, emit=lambda event: No
             messages.append({'role': 'user', 'content': f'{error} Send the whole spec again as one JSON object.'})
             continue
         result = part_spec.check(spec, root)
+        result = {**result, 'issues': [*result['issues'], *below_ground(result)]}
+        result['ok'] = result['ok'] and not below_ground(result)
         rounds.append({'round': number, 'issues': result['issues'][:8]})
         if result.get('spec') is not None:
             score = (result.get('geometry') is None, len(result['issues']))
@@ -104,16 +127,59 @@ def draft(ask, root, question: str, previous: dict | None, emit=lambda event: No
     if best is None:
         return {'ok': False, 'spec': None, 'issues': rounds[-1]['issues'] if rounds else ['No spec came back.'], 'rounds': rounds,
                 'questions': [], 'assumptions': [], 'features': []}
-    return plan(best[0], best[1], rounds)
+    return plan(best[0], best[1], rounds, answered)
 
 
-def plan(spec: dict, result: dict, rounds: list | None = None) -> dict:
+GROUND_MM = 0.5
+
+
+def below_ground(result: dict) -> list[str]:
+    """A part made from words rests on the ground: nothing below z = 0 (the user, 2026-12-11: parts often ended up under the ground plane).
+    A drawing's part keeps the drawing's frame, so this is for the new-part spec only."""
+    low = ((result.get('geometry') or {}).get('min') or [0, 0, 0])[2]
+    if low >= -GROUND_MM:
+        return []
+    return [f'The part reaches z = {low:g} mm, below the ground. Put it on the ground: the base sits on z = 0 and the part rises in +z '
+            '(a plan outline on XY extruded up; a front-view outline on XZ drawn from v = 0 up). Keep it centred in x and y.']
+
+
+MAX_QUESTIONS = 3
+# "Is bracket width 60 mm?", "Should the thickness be 5 mm?": a size the model chose, asked back as yes/no. It is an assumption on the card,
+# which the person can change; asked as a question it made a second round of six (the Chat look review, 2026-12-11)
+GUESSED_SIZE = re.compile(r'^\s*(is|are|should|shall|will|do you want|would)\b[^?]{0,80}?\d+(?:[.,]\d+)?\s*(mm|cm|m|in|°|deg)\b\s*(\([^)]*\))?\s*\?\s*$', re.I)   # the size ends it
+ANSWER_LINE = re.compile(r'^\s*[-*]?\s*(?:\[\d+\]\s*)?(.+?)\s*(?:→|->)\s*.+$')
+
+
+def answered_questions(question: str, history: list) -> list[str]:
+    """The questions the person answered in this message and in earlier turns ("- [0] How is the pipe held? → bolt")."""
+    found = []
+    for text in [*(str(turn.get('question') or '') for turn in history or []), str(question or '')]:
+        if ANSWERS.search(text) or re.match(r'\s*My answers\b', text, re.I):
+            found += [match.group(1) for line in text.splitlines() if (match := ANSWER_LINE.match(line))]
+    return found
+
+
+def _words(text: str) -> set:
+    return {word for word in re.findall(r'[a-z0-9]+', text.lower()) if len(word) > 2 and word not in {'the', 'and', 'for', 'should', 'how', 'what', 'which', 'with', 'are', 'does'}}
+
+
+def asks(questions: list, answered=()) -> list:
+    """The questions worth putting to the person: none already answered (most of their words shared), no size asked back as yes/no, at most
+    MAX_QUESTIONS."""
+    done = [_words(text) for text in answered]
+    def repeat(text):
+        words = _words(text)
+        return any(words and old and len(words & old) / min(len(words), len(old)) >= 0.6 for old in done)
+    return [text for text in questions if not GUESSED_SIZE.search(str(text)) and not repeat(str(text))][:MAX_QUESTIONS]
+
+
+def plan(spec: dict, result: dict, rounds: list | None = None, answered=()) -> dict:
     """What the plan card shows: the features in CAD words, the questions, the assumptions, and the spec's own measurements."""
     from mtstudio.harness import part_spec
     clean = part_spec.clean(spec)
     geometry = result.get('geometry') or {}
     steps = {row['feature']: row for row in geometry.get('steps') or []}
-    questions = list(dict.fromkeys([*(clean.get('questions') or []), *(result.get('questions') or [])]))[:6]
+    questions = asks(list(dict.fromkeys([*(clean.get('questions') or []), *(result.get('questions') or [])])), answered)
     return {'ok': bool(result.get('ok')), 'spec': clean, 'title': clean.get('title') or 'Part', 'issues': result.get('issues', [])[:8],
             'questions': questions, 'assumptions': list(clean.get('assumptions') or [])[:10], 'rounds': rounds or [],
             'features': [{'id': row['id'], 'kind': row['kind'], 'label': label(row), **({'volume_mm3': steps[row['id']]['volume_mm3'],
@@ -261,4 +327,16 @@ def build(root, spec: dict, name: str = 'Part', pictures: bool = True) -> dict:
                       'size_mm': [round((bounds[i + 3] - bounds[i]) * 1000, 2) for i in range(3)] if bounds else None,
                       'image': image, 'source': source})
     return {'name': name, 'steps': steps, 'ok': bool(result['ok']), 'issues': result['issues'][:6],
-            'warnings': [str(w) for w in (workspace.get('warnings') or [])][:3]}
+            'warnings': [str(w) for w in (workspace.get('warnings') or [])][:3],
+            **({'validation': _validation(spec, meshes.get(f'step{len(names)}'))} if spec.get('dimensions') and names else {})}
+
+
+def _validation(spec: dict, mesh: dict | None) -> dict:
+    """The finished part (the last step) against the plan's stated dimensions, one by one (harness/validator.against_spec, no model)."""
+    from mtstudio.harness import part_grade, validator
+    try:
+        solids = part_grade._solids(part_grade._output_shapes({'wireframe': {'meshes': [mesh]}})) if mesh else []
+        return validator.against_spec(spec, solids=solids)
+    except Exception as error:   # noqa: BLE001  (the steps are still shown)
+        return {'verdict': 'unknown', 'matched': 0, 'total': 0, 'rows': [], 'mismatches': [], 'unchecked': [], 'problems': [],
+                'summary': f'The dimension check could not run: {type(error).__name__}: {error}'[:300]}

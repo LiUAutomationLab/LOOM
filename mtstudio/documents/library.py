@@ -16,6 +16,7 @@ import threading
 import time
 from pathlib import Path
 
+from mtstudio.disk_cache import just_saved, unchanged
 from mtstudio.documents.parser import DocumentError, parse_document
 from mtstudio.documents import role
 from mtstudio.documents.role import is_document_file
@@ -122,14 +123,16 @@ def parsed_document(root: Path, relative: str) -> dict:
     stat = path.stat()
     stamp = (stat.st_mtime_ns, stat.st_size)
     hit = _PARSED.get(str(path))
-    if hit and hit[0] == stamp:
+    if hit and hit[0] == stamp and unchanged(hit[2]):
         return hit[1]
+    held = just_saved([(path, stat.st_mtime_ns)])
     key = f'{path}|{stat.st_mtime_ns}|{stat.st_size}'
-    parsed = _disk().get(key)   # parsed by an earlier process: a restart does not pay for the library again
+    parsed = None if held else _disk().get(key)   # parsed by an earlier process: a restart does not pay for the library again
     if parsed is None:
         parsed = parse_document(path.read_text(encoding='utf-8-sig'))
-        _disk().put_later(key, parsed)   # written by the cache's own thread: a write costs milliseconds and a cold index makes a thousand
-    _PARSED[str(path)] = (stamp, parsed)
+        if not held:
+            _disk().put_later(key, parsed)   # written by the cache's own thread: a write costs milliseconds and a cold index makes a thousand
+    _PARSED[str(path)] = (stamp, parsed, held)
     return parsed
 
 
@@ -184,6 +187,7 @@ def summary(root: Path, relative: str) -> dict:
         1 for unit in parsed['units'] if unit['kind'] == 'table' for r in unit.get('rows', []) if r.get('review') == 'extracted')
     return {**row, 'name': parsed['name'], 'reference': reference(parsed), 'summary': parsed['summary'], 'about': parsed['about'],
             **{key: descriptor.get(key) for key in ('id', 'title', 'revision', 'status', 'date', 'profile', 'genre', 'phase', 'origin', 'issuer')},
+            'document_type': descriptor.get('documentType'),
             'content_authority': descriptor.get('contentAuthority') or ('native' if parsed['source'] else 'mt'),
             'native': (parsed['source'] or {}).get('native'), 'counts': counts, 'requirements': counts.get('requirement', 0), 'to_review': to_review,
             'level': level_of(parsed), 'level_name': LEVELS[level_of(parsed)], 'mode': (parsed['source'] or {}).get('mode') or ('archive' if (parsed['source'] or {}).get('native') else None),
@@ -242,10 +246,13 @@ def _resolve(expression: str, about: dict | None, parameters: dict, model: str |
             'note': 'Not a parameter of the subject model. Outputs and analyses are resolved in a later phase.'}
 
 
-def read(root: Path, relative: str) -> dict:
-    """One document: its source, the parsed container and units, the subject model, and every {value} in its text resolved."""
+def read(root: Path, relative: str, source: str | None = None) -> dict:
+    """One document: its source, the parsed container and units, the subject model, and every {value} in its text resolved.
+
+    With `source`, the document as that unsaved text reads (the page beside the code while a person types); nothing is written, and the
+    register row and the links are still those of the file on disk."""
     path = safe_path(root, relative)
-    source = path.read_text(encoding='utf-8-sig')
+    source = path.read_text(encoding='utf-8-sig') if source is None else source
     try:
         parsed = parse_document(source)
     except DocumentError as error:
@@ -306,7 +313,10 @@ def _write_source(root: Path, relative: str, source: str, *, expected_hash: str 
         raise ValueError('The document changed on disk since it was opened. Reload it before saving.')
     if not isinstance(source, str) or len(source) > 1_900_000:
         raise ValueError('A document source is text of at most 1.9 MB; split a larger one into parts.')
-    parse_document(source)
+    parsed = parse_document(source)
+    if not create and parsed['descriptor'].get('profile') == 'draw':      # whoever writes it (the editor, an agent, an import), a released drawing stays as it was
+        from mtstudio.studio.studio_drawing_release import refuse_change
+        refuse_change(root, relative, source, parsed['descriptor'].get('status'))
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, name = tempfile.mkstemp(dir=path.parent, prefix='.doc-', suffix='.tmp')
     try:
@@ -392,8 +402,7 @@ TEMPLATE = '''MT {name} {{
     phase "A-requirements";
     origin internal;
   }}
-  about {{ object {subject}; level type; }}
-  naturalLanguage {{ summary "What {subject} must achieve."; }}
+  about {{ summary "What {subject} must achieve."; object {subject}; level type; }}
   document {{
     section "1 Scope" {{
       paragraph "This specification covers {subject}.";

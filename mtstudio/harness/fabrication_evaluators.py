@@ -8,6 +8,7 @@ They are rules of thumb and shop rates, not an analysis of strength or fit: fide
   sheet.bends               bend count, smallest bend radius against the thickness
   fabrication.cost          the cost export: material, laser, bends, welding, with the shop rates stated
   nesting.yield             sheets used and the material yield of a nest
+  strength.hand_checks      joints, ladders, stairs and guard rails by hand formulas: how much of the limit is used, what fails and what misses a number
 
 Importing this module registers them.
 """
@@ -99,7 +100,32 @@ def _nest(context, mode):
             measurement('parts_nested', len(rows), 'count')]
 
 
+def _strength(context):
+    meshes, _ = context.built()
+    from mtstudio.kernel.geometry_strength import checks_of
+    from mtstudio.physics.hand_checks import NOTE, passes
+    rows = checks_of(meshes)
+    if not rows:
+        raise NotApplicable('The model has no strength checks: Ladder, StairFlight and Handrail check themselves, and WeldStrength, BoltStrength, RivetStrength, BondStrength and PointStrength check a joint under a load you give.')
+    known = [row for row in rows if row[1]['utilisation'] is not None]
+    failed, missing = [row for row in rows if row[1]['status'] == 'fail'], [row for row in rows if row[1]['status'] == 'ask']
+    out = []
+    if known:
+        name, worst, _ = max(known, key=lambda row: row[1]['utilisation'])
+        out.append(measurement('highest_utilisation', worst['utilisation'], 'ratio', note=f'{name}, {worst["check"]}: {worst["stress"]} against {worst["limit"]} under {worst["load"]}; {worst["formula"]}; {worst["assumption"]}; {worst["source"]}. {NOTE}'))
+    say = lambda row: f'{100 * row["utilisation"]:.0f} % used: {row["stress"]} against {row["limit"]} under {row["load"]}' if row['utilisation'] is not None else row['note']
+    return out + [measurement('strength_failures', len(failed), 'count', findings=[finding(f'{name}, {row["check"]}', say(row), solid_at(name)) for name, row, _ in failed]),
+                  measurement('strength_not_checked', len(missing), 'count', note='Checks that miss a number, such as a strength. They are not passes.', findings=[finding(f'{name}, {row["check"]}', row['note'], solid_at(name)) for name, row, _ in missing]),
+                  measurement('strength_checks', len(known), 'count', note=f'table.read strengthcheck lists every formula with its assumption and source. {NOTE}'),
+                  measurement('strength_ok', passes([row for _, row, _ in rows]), '', note='Every check was made and holds.')]
+
+
 def register_fabrication():
+    register(Evaluator('strength.hand_checks', 'Strength by hand formulas', 'Welds, bolts, rivets, glued and clinched joints under the load given, and rungs, treads and guard rails under the loads of EN ISO 14122: how much of the limit is used, what fails and what misses a number.',
+                       (Output('highest_utilisation', 'ratio', 'number', 'The largest share of a limit that is used; above 1 fails'), Output('strength_failures', 'count', 'number', 'Checks that fail'),
+                        Output('strength_not_checked', 'count', 'number', 'Checks that miss a number, such as a strength'), Output('strength_checks', 'count', 'number', 'Checks made'),
+                        Output('strength_ok', '', 'bool', 'Every check was made and holds')),
+                       _strength, requires=('model', 'solids'), fidelity=2, cost={'seconds': 4.0, 'money': 0.0}))
     register(Evaluator('sheet.manufacturability', 'Sheet-metal rules', 'Bend radius, flange length, holes close to a bend and small holes for every sheet-metal part, with the text of each warning.',
                        (Output('sheet_warnings', 'count', 'number', 'Rules broken'), Output('sheet_checks', 'count', 'number', 'Rule checks made'), Output('bend_radius_warnings', 'count', 'number', 'Bends tighter than the thickness'),
                         Output('flange_warnings', 'count', 'number', 'Flanges shorter than 4 x thickness'), Output('hole_to_bend_warnings', 'count', 'number', 'Holes too close to a bend'),

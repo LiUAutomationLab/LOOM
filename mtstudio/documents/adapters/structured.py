@@ -23,6 +23,32 @@ W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
 HEADING = re.compile(r'^(?:heading|rubrik|überschrift)\s*([1-9])$|^title$', re.I)
 
 
+def _spans(cell) -> tuple[int, bool]:
+    """(columns the cell is wide, True when it continues the cell above)."""
+    wide, down = cell.find(f'{W}tcPr/{W}gridSpan'), cell.find(f'{W}tcPr/{W}vMerge')
+    width = wide.get(f'{W}val', '1') if wide is not None else '1'
+    return min(int(width), 63) if width.isdigit() and int(width) else 1, down is not None and down.get(f'{W}val', 'continue') == 'continue'
+
+
+def merged_rows(table: list) -> list[list[str]]:
+    """Rows of plain cells from rows of (text, width, continues above). A merged cell's text stands in every place it covers, so no value slides under another heading, and headings
+    written over two rows become one: "Torque" over "After 24 h" is "Torque: After 24 h"."""
+    rows, heading = [], 1
+    for number, cells in enumerate(table):
+        row, continued = [], False
+        for text, width, above in cells:
+            for _ in range(width):
+                upper = rows[-1][len(row)] if above and rows and len(row) < len(rows[-1]) else ''
+                continued = continued or bool(upper)
+                row.append(upper or text)
+        rows.append(row)
+        if number == heading and continued:   # a heading that reaches down into this row makes it a heading row too
+            heading += 1
+    for row in rows[1:heading]:
+        rows[0] = [top if top == cell or not cell else f'{top}: {cell}' if top else cell for top, cell in zip(rows[0], row + [''] * len(rows[0]))]
+    return rows[:1] + rows[heading:]
+
+
 def _nest(stack: list, level: int, title: str, locator: dict) -> None:
     while len(stack) > 1 and stack[-1][0] >= level:
         stack.pop()
@@ -80,7 +106,7 @@ class DocxAdapter(Adapter):
                 rows.append(('paragraph', text_of(child), (style.get(f'{W}val') if style is not None else '') or '', ordinal))
             elif child.tag == f'{W}tbl':
                 ordinal += 1
-                table = [[' '.join(text_of(paragraph) for paragraph in cell.iter(f'{W}p')).strip() for cell in row.iter(f'{W}tc')] for row in child.iter(f'{W}tr')]
+                table = merged_rows([[(' '.join(text_of(paragraph) for paragraph in cell.iter(f'{W}p')).strip(), *_spans(cell)) for cell in row.iter(f'{W}tc')] for row in child.iter(f'{W}tr')])
                 rows.append(('table', table, '', ordinal))
         for name in read_zip(raw).namelist():
             if name.startswith(('word/media/', 'word/embeddings/')):

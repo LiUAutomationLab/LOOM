@@ -50,14 +50,32 @@ export const PLACE_ROWS = [
   { name: 'placeDz', type: 'Length', default: '0 mm', required: false, place: true },
   { name: 'placeAngle', type: 'Angle', default: '0 deg', required: false, place: true },
 ];
-export function withPlaceRows(info, { inserting = false, bindings = {} } = {}) {
+export function withPlaceRows(info, { inserting = false, bindings = {}, wanted = false } = {}) {   // wanted: the Browser's Place... asked for them
   if (inserting || !info || !Array.isArray(info.parameters) || !Array.isArray(info.outputs)) return info;
   if (!info.outputs.some(item => /^(Solid|List<Solid>)$/.test(String(item?.type || '').replace(/\s+/g, '')))) return info;
-  if (!info.component && !hasPlace(bindings)) return info;
+  if (!info.component && !hasPlace(bindings) && !wanted) return info;
   const declared = new Set(info.parameters.map(row => row.name));
   const extra = PLACE_ROWS.filter(row => !declared.has(row.name)).map(row => ({ ...row }));
   return extra.length ? { ...info, parameters: [...info.parameters, ...extra] } : info;
 }
+
+// The handles of the place (2026-12-09): the Insert panel holds its placement as {dx, dy, dz, angle}; its handles are the rows' (moduleCommands.js
+// PLACE_ANGLE_HANDLE, PLACE_MOVE_HANDLES), so the box is read and written through the port names
+export const PLACE_KEY_TO_PORT = Object.fromEntries(Object.entries(PLACE_TO_KEY).map(([port, key]) => [key, port]));
+export const placeDefault = port => PLACE_ROWS.find(row => row.name === port)?.default ?? '';
+export const placementPorts = (placement = {}) => Object.fromEntries(PLACE_PORTS.map(port => [port, placement?.[PLACE_TO_KEY[port]] ?? '']));
+// Where a shift's arrow starts, in metres: the part's origin with that one value at 0 (so the ring at the tip is the part's origin). `toMetres`
+// reads a typed length ('100 mm', a bare number in the file's units); a value it cannot read (an expression) gives no arrow.
+export function placeArrowAnchor(port, values = {}, toMetres = () => null) {
+  const shifts = PLACE_PORTS.slice(0, 3), axis = shifts.indexOf(port);
+  if (axis < 0) return null;
+  const at = shifts.map((name, index) => { const text = String(values?.[name] ?? '').trim(); return index === axis || !text ? 0 : toMetres(text); });
+  return at.every(Number.isFinite) ? at : null;
+}
+// The Edit panel the Browser's Place... opens: the part's own, on its Place rows, with the angle's ring shown; a part placed by an older
+// PlaceSolid opens that PlaceSolid on its angle (its own TG-109 handle). The rows are typed as well as dragged.
+export const placeEditTarget = module => (/(?:^|\.)PlaceSolid$/.test(String(module?.class || ''))
+  ? { ...module, openRow: 'angle' } : { ...module, openGroup: 'place', openRow: 'placeAngle' });
 
 // What the rows are called and what their hints say, for any class (toolPrompts.js falls back to these)
 export const PLACE_LABELS = { placeDx: 'Place X', placeDy: 'Place Y', placeDz: 'Place Z', placeAngle: 'Place angle' };

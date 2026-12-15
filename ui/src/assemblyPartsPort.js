@@ -10,7 +10,7 @@ const OUTPUT = /\boutput\s+(List<Solid>|Solid|[\w<>]+)\s+([A-Za-z_]\w*)\b[^;]*;/
 const masked = text => String(text ?? '').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"/g, found => found.replace(/[^\n]/g, ' '));
 
 function block(text, name) {
-  const start = new RegExp(`\\b${name}\\s*\\{`).exec(text);
+  const start = new RegExp(`\\b(?:${name})\\s*\\{`).exec(text);
   if (!start) return null;
   let depth = 0;
   for (let at = start.index + start[0].length - 1; at < text.length; at += 1) {
@@ -23,7 +23,7 @@ function block(text, name) {
 // The generated port of an assembly file's own text: { members, at (end of the last output statement's line) }, or null for a part, for an
 // assembly with its own `parts` output, or for one with no outputs.
 export function assemblyPartsPort(text) {
-  const plain = masked(text), descriptor = block(plain, 'descriptor'), signature = block(plain, 'methodSignature');
+  const plain = masked(text), descriptor = block(plain, 'descriptor'), signature = block(plain, 'outputs|methodSignature');
   if (!descriptor || !signature || !/\brole\s+Assembly\s*;/.test(plain.slice(descriptor.open, descriptor.end))) return null;
   const outputs = [...plain.slice(signature.open, signature.end).matchAll(OUTPUT)].map(found => ({ type: found[1], name: found[2], end: signature.open + found.index + found[0].length }));
   if (!outputs.length || outputs.some(output => output.name === 'parts')) return null;

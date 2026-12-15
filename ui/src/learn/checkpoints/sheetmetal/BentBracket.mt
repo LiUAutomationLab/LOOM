@@ -1,16 +1,16 @@
 MT BentBracket {
   descriptor { usage Template; }
-  naturalLanguage { summary "A steel plate with one edge bent up 90 degrees into a flange, and an M6 hole through the flange."; }
-  methodSignature {
-    value Length thickness source configuration.thickness;
-    value Length flangeLength source configuration.flangeLength;
-    output Solid bracket source algorithm.hole.solid;
+  about { summary "A steel plate with one edge bent up 90 degrees into a flange, and an M6 hole through the flange."; }
+  outputs {
+    value Length thickness source parameters.thickness;
+    value Length flangeLength source parameters.flangeLength;
+    output Solid bracket source steps.hole.solid;
   }
-  configuration {
+  parameters {
     parameter Length thickness domain [1 mm,6 mm] default 2 mm;
     parameter Length flangeLength domain [12 mm,50 mm] default 20 mm;
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ a;
     a.x = 0 m;
     a.y = 0 m;

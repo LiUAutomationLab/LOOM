@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { moveCopyBindings, movesAtAll, sceneToModelMove, triadStatus, turns } from './src/partTriad.js';
+import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
+import { handleAt, moveCopyBindings, movesAtAll, sceneToModelMove, triadStatus, turns } from './src/partTriad.js';
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} is not ${b}`);
 
@@ -44,4 +45,38 @@ test('the 3D view hands Move (drag) to the part triad, and the app answers its e
   const triad = readFileSync(new URL('./src/partTriad.js', import.meta.url), 'utf8');
   assert.match(triad, /'motion\.drag_part'/);
   assert.match(triad, /'motion\.drag_write'/);
+});
+
+// A view of 800 x 600 at (100, 50), nothing drawn yet, and where a point of the scene is on it
+function emptyView() {
+  const heard = [], dom = { style: {}, ownerDocument: {}, getBoundingClientRect: () => ({ left: 100, top: 50, width: 800, height: 600 }), setPointerCapture() {}, releasePointerCapture() {},
+    addEventListener: (name, run) => heard.push([name, run]), removeEventListener() {} };
+  const camera = new THREE.PerspectiveCamera(45, 800 / 600, 0.001, 10), pivot = new THREE.Object3D(), scene = new THREE.Scene();
+  camera.position.set(0.1, 0.2, 0.4); camera.lookAt(0, 0, 0); scene.add(pivot);
+  const at = (eye, point) => { eye.updateMatrixWorld(); const flat = point.clone().project(eye); return { clientX: 100 + (flat.x + 1) * 400, clientY: 50 + (1 - flat.y) * 300, button: 0 }; };
+  return { dom, camera, pivot, scene, at };
+}
+const arrowOf = triad => { triad.getHelper().updateMatrixWorld(true); return new THREE.Vector3(0.5, 0, 0).applyMatrix4(triad._gizmo.picker.translate.children.find(part => part.name === 'X').matrixWorld); };
+
+test('a press finds the handle where it is now: before the first frame, after the view turned, and with the other camera', () => {
+  const { dom, camera, pivot, scene, at } = emptyView();
+  globalThis.document ??= { pointerLockElement: null };
+  const triad = new TransformControls(camera, dom);
+  triad.attach(pivot); scene.add(triad.getHelper());
+  const twin = new TransformControls(camera, dom); twin.attach(pivot); scene.add(twin.getHelper());      // tells where the arrow is drawn
+  assert.equal(handleAt(triad, camera, at(camera, arrowOf(twin))), 'X');      // no hover and no frame before it
+  camera.position.set(-0.15, 0.3, 0.6); camera.lookAt(0, 0, 0);
+  assert.equal(handleAt(triad, camera, at(camera, arrowOf(twin))), 'X');
+  const flat = new THREE.OrthographicCamera(-0.4, 0.4, 0.3, -0.3, 0.001, 10);
+  flat.position.set(0.3, 0.2, 0.3); flat.lookAt(0, 0, 0); twin.camera = flat;
+  assert.equal(handleAt(triad, flat, at(flat, arrowOf(twin))), 'X');
+  assert.equal(handleAt(triad, flat, { clientX: 110, clientY: 60, button: 0 }), null);      // beside the triad: the view has the press
+});
+
+test('a press on a handle is the triad\'s before the view hears it; a press beside it is the view\'s', () => {
+  const source = readFileSync(new URL('./src/partTriad.js', import.meta.url), 'utf8');
+  assert.match(source, /host = container\?\.parentElement/);      // above the container, whose own listeners drag a picked face and the size arrow
+  assert.match(source, /!handleAt\(triad, getCamera\(\), event\)\) return;\r?\n    event\.stopPropagation\(\)/);
+  assert.match(source, /host\?\.removeEventListener\('pointerdown', press, true\)/);
+  assert.equal(typeof new TransformControls(new THREE.PerspectiveCamera(), emptyView().dom)._onPointerDown, 'function');
 });

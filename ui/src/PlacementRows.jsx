@@ -5,6 +5,7 @@
 //  - Then: Holes, Tapped holes or Fasteners at the points a Bolt circle, Line of points or Grid makes (TG-115, 116, 119).
 // useCoordinateClick: while a row of typed coordinates is open (a point, a tube end, a centre), a click in the 3D view fills x, y and z.
 import React, { useEffect, useState } from 'react';
+import InfoTip from './InfoTip.jsx';
 import { coordinateTriple, coordinatesOf, lengthTriplesFor, nextCoordinateRow, PLANE_VECTORS, planeOfVectors, planeVectorClass, pointsOutputFor, SERIES_LEADS, leadBindings } from './clickPlacement.js';
 import { alongEdge, arrowBody, axisUnit, chooseDirection, readTriple, readWay, reversed, setDistance, shownKey, tripleChoices, wayChoices, wayValues } from './lengthDirection.js';
 import { lengthMetres, lengthText } from './moduleCommands.js';
@@ -125,7 +126,7 @@ export default function PlacementRows({ cls, info, values, setValues, active, se
       {custom && <div className="step-head static"><span className="step-dot" /><span className="step-name">{triple.fields.join(', ')}</span>
         <span className="mf-direction">{triple.fields.map(name => <input key={name} aria-label={`${name} expression`} className="mf-distance" value={values[name] ?? ''} placeholder={String(defaults[name] ?? '')} spellCheck={false}
           onChange={event => setValues(previous => ({ ...previous, [name]: event.target.value }))} />)}</span></div>}
-      {edgeFor === index && <p className="step-hint inline-hint">{triple.way ? 'Click a straight edge (the way runs along it) or a face (the way out of it: the end face of a pipe for the header, its side for a branch).' : 'Click a straight edge in the 3D view: the way runs along it, from the end nearer the start of the edge.'}</p>}
+      {edgeFor === index && <p className="step-hint inline-hint">{triple.way ? <>Click a straight edge or a face. <InfoTip about="the direction">The way runs along the edge, or out of the face: the end face of a pipe for the header, its side for a branch.</InfoTip></> : <>Click a straight edge. <InfoTip about="the direction">The way runs along the edge, from the end nearer its start.</InfoTip></>}</p>}
     </div>;
   });
 
@@ -141,6 +142,6 @@ export default function PlacementRows({ cls, info, values, setValues, active, se
     {points && <div className="step-row inline direction" data-step="then"><div className="step-head static"><span className="step-dot">→</span><span className="step-name">Then</span>
       <span className="mf-direction">{SERIES_LEADS.map(lead => <button type="button" key={lead.class} className="module-word" title={lead.title}
         onClick={event => { pendingLead = { class: lead.class, from: cls, at: Date.now() }; event.currentTarget.form?.requestSubmit(); }}>{lead.label}</button>)}</span></div>
-      <p className="step-hint inline-hint">These are points only: Then inserts them and opens a series with a hole or fastener at each.</p></div>}
+      <p className="step-hint inline-hint">Points only: Then inserts them and adds a hole or fastener.</p></div>}
   </>;
 }

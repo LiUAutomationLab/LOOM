@@ -22,11 +22,11 @@
 19Import/       STEP, IGES, BREP and document import; PCBs from Gerber files
 ```
 
-Geometry MT files are backend-neutral recipes. They declare operations, arguments, required interfaces, outputs, constraints, and configuration parameters. They contain no engineering block and no aircraft/furniture terminology.
+Geometry MT files are backend-neutral recipes. They declare operations, arguments, required interfaces, outputs, constraints, and parameters. They contain no engineering block and no aircraft/furniture terminology.
 
 A geometry interface is a reusable composite contract. It may contain a point, plane, profile, direction, surface, or several related geometric objects. Those fields are bound as one connection. Input-dependent methods require explicit connections for a numeric preview.
 
-Every reusable geometry construction class has an explicit `methodSignature` for the node editor, alongside its bundled interface contracts. The signature has one primary output; additional named outputs can be exposed separately. Ordered collections and optional inputs retain their cardinalities. Interface definitions and examples are not selectable construction methods.
+Every reusable geometry construction class has an explicit `outputs` for the node editor, alongside its bundled interface contracts. The signature has one primary output; additional named outputs can be exposed separately. Ordered collections and optional inputs retain their cardinalities. Interface definitions and examples are not selectable construction methods.
 
 LOOM evaluates these classes with its native Open CASCADE kernel (through OCP): points and lines, planes, sketches, profiles, curves, surfaces, solids and Boolean operations produce exact geometry that can be exported to STEP. Which operations exist, and what each one does not support yet, is listed in the kernel roadmap. A class being listed here does not by itself prove that every combination of its inputs evaluates; the examples in the User Library are the tested uses.
 

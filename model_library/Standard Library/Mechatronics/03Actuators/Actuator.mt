@@ -1,13 +1,13 @@
 MT Actuator {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Turns a command signal and power into motion or force.";
     concepts {
       Mechatronics.Actuator;
     }
   }
 
-  configuration {
+  parameters {
     parameter String kind domain ["electric", "pneumatic", "hydraulic"] default "electric";
   }
 

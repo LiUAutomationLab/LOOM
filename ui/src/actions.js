@@ -36,17 +36,21 @@ export function runAction(action) {
   if (action === 'sheet:flatten') { fire('mt-sheet-flatten', {}); return; }   // Sheet > Flatten: the open model's 3D view shows its sheet parts flat (audit SM-005)
   if (action.startsWith('sheet-tools:')) { fire('mt-sheet-tools', { command: action.slice(12) }); return; }   // Sheet > Tool catalogue: the forming-tools drawer
   if (action.startsWith('materials:')) { fire('mt-materials', { command: action.slice(10) }); return; }   // the Materials workspace: browse, import, clear
-  if (action.startsWith('learn:')) { fire('mt-learn', { page: action.slice(6) }); return; }   // the Learn panel: tutorials and the GitLab page
+  if (action.startsWith('learn:')) { fire('mt-learn', { page: action.slice(6) }); return; }   // the Learn panel: tutorials and the GitHub page
   if (action.startsWith('workspace:')) { fire('mt-workspace-change', { space: action.slice(10) }); return; }
   if (action.startsWith('goto:')) { const [space, tab] = action.slice(5).split(':'); fire('mt-choose-workspace', { space, tab }); return; }   // another workspace, on one of its tabs (Explore > Motion opens Simulation > Motion)
   if (action === 'render:open') { fire('mt-workspace-change', { space: 'design' }); window.setTimeout(() => fire('mt-view-command', { action: 'view:studio-render' }), 600); return; }   // the Render panel needs the 3D view: from Documents, go to Design first
   if (action.startsWith('agentic:feedback')) { fire('mt-feedback', { command: action.split(':')[2] || '', at: Date.now() }); return; }   // moved to Learn (2026-12-08)
   if (action.startsWith('agentic:diagrams')) { runAction('docs:' + action.slice(8)); return; }   // moved to Documents (2026-12-08)
+  if (action === 'agentic:missions') { runAction('agentic:proposals:tree'); return; }   // the tree view of Proposals (2026-12-13)
   if (action.startsWith('agentic:')) {   // the Agentic workspace's own tabs: remembered first, so a screen that opens now starts on it
     const [tab, command = ''] = action.slice(8).split(':'); try { window.localStorage.setItem('mt-agentic.tab', tab); } catch { /* not remembered */ }
-    fire('mt-workspace-change', { space: 'agentic' }); fire('mt-agentic', { tab, command, at: Date.now() }); return;
+    const at = Date.now();
+    window.__mtAgenticPending = { tab, command, at };   // kept for a workspace that is not on screen yet: it takes it when it shows (audit AW-016)
+    fire('mt-workspace-change', { space: 'agentic' }); fire('mt-agentic', { tab, command, at }); return;
   }
   if (action === 'feedback' || action.startsWith('feedback:')) { fire('mt-feedback', { command: action.slice(9), at: Date.now() }); return; }   // Learn > Feedback: its window (FeedbackWindow.jsx)
+  if (action === 'docs:new' || action.startsWith('docs:new:')) { fire('mt-docs-new', { kind: action.slice(9) }); return; }   // the New document window (documents/NewDocument.jsx)
   if (action.startsWith('docs:')) {   // the Documents workspace's pages: library, read, write, requirements, drawing
     const [page, command = ''] = action.slice(5).split(':'); try { window.localStorage.setItem('mt-docs.page', page); } catch { /* not remembered */ }
     fire('mt-workspace-change', { space: 'documents' }); fire('mt-docs', { page, command, at: Date.now() }); return;
@@ -59,6 +63,8 @@ export function runAction(action) {
   if (action.startsWith('browser:')) { fire('mt-browser-section', { section: action.slice(8) }); return; }   // open a Browser section
   if (action.startsWith('setting:')) { const id = action.slice(8); updateSetting(id, !getSetting(id)); return; }
   if (action === 'projection') { updateSetting('graphics.projection', getSetting('graphics.projection') === 'perspective' ? 'orthographic' : 'perspective'); return; }
+  if (action === 'dimensions') { const modes = ['none', 'feature', 'all', 'drawing'], next = modes[(modes.indexOf(getSetting('graphics.dimensions')) + 1) % modes.length]; updateSetting('graphics.dimensions', next); return; }      // DM-103
+  if (action.startsWith('dimensions:')) { updateSetting('graphics.dimensions', action.slice(11)); return; }
   if (action.startsWith('style:')) { updateSetting('graphics.visualStyle', action.slice(6)); return; }
   fire('mt-action', { action });
 }

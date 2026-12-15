@@ -1,0 +1,20 @@
+knowledge Geometry.Hardware.FastenersInHoles {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "screws, washers and nuts for the holes through several parts, sized from the holes and the parts";
+  notFor "drilling the holes: use HoleThroughParts";
+  input joined "the parts the holes go through, in any order";
+  input holeSolid "the part whose hole is clicked; the click fills it";
+  input holeAt "the click on the wall or rim of a hole, near the end the head goes";
+  input every "every like hole of that part too; off: the clicked one only";
+  input size "auto reads it from the holes, or choose a size that goes through them";
+  input head "the kind of screw; auto is countersunk in a countersunk hole, else a socket head";
+  input washers "where washers go; auto puts one under the nut, and one under the head unless it lies in a recess";
+  input nut "auto puts a hex nut unless the last part is tapped; lock nut is DIN 985";
+  input pastNut "how many pitches the screw stands past its nut at least; one is the rule of EN 1090-2";
+  input engagement "how deep the screw goes into a tapped part, in screw diameters: 1 for steel, 1.5 to 2 for aluminium";
+  input grade "strength class of the screw, such as 8.8 or A2-70; nuts and washers get the class that goes with it";
+  input coating "the coating to order, such as zinc plated";
+  input material "what they are made of, for the mass";
+  aliases { "smart fasteners"; "fill holes with screws"; "screw parts together"; "bolt the plates"; "toolbox fasteners"; "fasteners in every hole"; }
+  shows { section component; kind add; why "standard parts: they go into an assembly as components"; }
+}

@@ -1,0 +1,15 @@
+{
+  "skill": "assembly-drawings",
+  "pick": [
+    "Make an assembly drawing with balloons and a parts list.",
+    "An exploded view drawing of the gearbox.",
+    "A general arrangement drawing of the trolley.",
+    "I need a parts list drawing for the whole assembly.",
+    "Draw the assembly exploded, with item numbers."
+  ],
+  "skip": [
+    "Build the part shown in the attached drawing.",
+    "Check the assembly for overlaps.",
+    "List the bolts I need to join the two plates."
+  ]
+}

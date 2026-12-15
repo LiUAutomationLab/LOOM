@@ -965,8 +965,8 @@ def touching_order(features):
 
 def write_mt(name, features, summary, sliced_mode=False):
     lines = [f'MT {name} {{', '  descriptor { usage Template; }',
-             f'  naturalLanguage {{ summary "{summary}"; }}',
-             '  methodSignature {', '    output Solid solid source algorithm.body.solid;', '  }', '  configuration { }', '  algorithm {']
+             f'  about {{ summary "{summary}"; }}',
+             '  outputs {', '    output Solid solid source steps.body.solid;', '  }', '  parameters { }', '  steps {']
     current, model, pending = None, None, []
     # sliced pieces meet on faces that Open CASCADE cannot always fuse: such a part is kept as touching bodies where it must be
     keep = ' step{0}.bodies = "keep all";' if sliced_mode else ''

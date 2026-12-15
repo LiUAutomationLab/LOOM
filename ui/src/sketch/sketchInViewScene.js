@@ -17,7 +17,7 @@
 //   mt-sketch-in-view  detail: { action: 'draft', lines: [[[u, v], ...], ...] }   while orbited (round 4): the rubber band, the editor's own 2D preview,
 //                      drawn on the plane over the part (never hidden by it); an empty list clears it
 import * as THREE from 'three';
-import { orbitLook, planeHit, planePoint, sketchCamera, sketchSegments, turnedAway } from './sketchCamera.js';
+import { orbitLook, planeHit, planePoint, sketchCamera, sketchFrame, sketchSegments, turnedAway } from './sketchCamera.js';
 
 const toScene = ([x, y, z]) => new THREE.Vector3(x, z, -y);
 const fromScene = ({ x, y, z }) => [x, -z, y];
@@ -54,6 +54,7 @@ export function attachSketchInView({ scene, getCamera, controls, container, wake
     hide();
     hideOwn(name);
   };
+  const upright = way => { const up = getCamera().up; if (way) up.copy(way); else up.set(0, 1, 0); };
   const place = () => {   // the camera normal to the plane, the plane point under the canvas centre where the editor has it, at the editor's scale
     const row = state?.follow;
     if (!row?.editor?.isConnected) return;
@@ -66,6 +67,7 @@ export function attachSketchInView({ scene, getCamera, controls, container, wake
     const { target, position, half, normal } = sketchCamera({ plane: row.plane, view: row.view, editor, canvas, distance: reach });
     stopTween();
     ortho(half);
+    upright(row.plane.xDirection ? toScene(sketchFrame(row.plane).v) : null);      // a sketch with its own horizontal is seen with that level (audit SK-004)
     const damping = controls.enableDamping; controls.enableDamping = false; controls.update(); controls.enableDamping = damping;   // spend any drift left from an orbit first
     getCamera().position.copy(toScene(position)); controls.target.copy(toScene(target)); controls.update();
     state.normal = normal;
@@ -97,6 +99,7 @@ export function attachSketchInView({ scene, getCamera, controls, container, wake
       if (dashed.length) group.add(segments(dashed, CONSTRUCTION, 0.6, false));
       if (!state.orbit) {   // first time: the view the preferences choose, the grid back, and a slanted look so the plane reads as 3D
         state.orbit = true;
+        upright(null);
         show();
         ownCamera();
         if (!turnedAway(getCamera().position.clone().sub(controls.target).toArray(), toScene(state.normal || [0, 0, 1]).toArray())) {
@@ -114,6 +117,7 @@ export function attachSketchInView({ scene, getCamera, controls, container, wake
     show();
     state.own.forEach(item => { item.visible = true; });
     state = null;
+    upright(null);
     ownCamera(); wake();
   }
   // The camera moved (called from the render loop when it did): turned off the normal while drawing means the user turned the view (view cube,

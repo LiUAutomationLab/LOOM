@@ -43,7 +43,7 @@ def _rotate(vector, axis, angle):
 def decal(raw):
     from mtstudio.kernel.geometry_frame import _end_face
     from mtstudio.kernel.geometry_hardware import _hole_start
-    from mtstudio.kernel.geometry_kernel import _num, _point, shape_of
+    from mtstudio.kernel.geometry_kernel import _num, _point, picked_point, shape_of
     from mtstudio.kernel.sketch import plane_basis
     solid = raw['solid']
     source = str(raw.get('artwork') or '').strip()
@@ -63,7 +63,7 @@ def decal(raw):
     color = str(raw.get('color') or '#111111').strip()
     if len(color) != 7 or not color.startswith('#') or any(c not in '0123456789abcdefABCDEF' for c in color[1:]):
         raise ValueError('color must look like #ff6600')
-    face, normal = _end_face(shape_of(solid), list(_point(raw['at'], 'at')))
+    face, normal = _end_face(shape_of(solid), picked_point(raw['at']))
     start = _hole_start(face, normal, list(_point(raw['at'], 'at')))
     u, v, _ = plane_basis(list(normal))
     u = _rotate(list(u), list(normal), rotation)

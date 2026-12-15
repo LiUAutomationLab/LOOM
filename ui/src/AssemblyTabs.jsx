@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import JointTimeline from './JointTimeline.jsx';   // AS-027 round 3: several joints on one timeline
 import { timelineTracks } from './jointTimeline.js';
 import { Check, Crosshair, Hand, Play, Save, Undo2, X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 import { reachTarget, scrubFrame, tracePath } from './motionViewport.js';
-import { saveStudyGif } from './motionStudyExport.js';
+import { saveStudyGif, studyFrameAt } from './motionStudyExport.js';
+import FilmButton from './FilmButton.jsx';
 
 function StudyPlot({ study, name }) {
   const values = study.frames.map(frame => frame.value);
@@ -71,7 +73,7 @@ export const pointParam = value => (value && typeof value === 'object' ? value :
 
 function PointField({ label, value, picking, busy, onPick, onChange }) {
   const picked = value && typeof value === 'object';
-  return <label>{label}{picked
+  return <label className="point-field"><span>{label}</span>{picked
     ? <span className="dialog-hint">picked on the part at {point(value.at)} <button type="button" className="button" onClick={() => onChange('')}>Clear</button></span>
     : <input aria-label={`${label} (a point output)`} value={value} placeholder="pick it, or a point output" onChange={event => onChange(event.target.value)} />}
     <button type="button" className={picking ? 'button active' : 'button'} aria-pressed={picking} disabled={busy} title="Click the point on the moving part in the 3D view: it moves with that part" onClick={onPick}><Crosshair size={14} />{picking ? 'Click the part…' : 'Pick on part'}</button></label>;
@@ -156,7 +158,7 @@ export default function AssemblyTab({ tab, tools, parameters, busy, guarded, onN
     tools.run('contact.list', {}).then(found => { if (live && found) setSets(found.contact_sets || []); }).catch(() => {});
     return () => { live = false; };
   }, [tab, tools, parameters]);
-  const noJoints = !joints.length && <p className="dialog-hint">This model has no joint parameters yet: bind a joint&apos;s angle or offset to a parameter, and it appears here.</p>;
+  const noJoints = !joints.length && <p className="dialog-hint">No joint parameters yet. <InfoTip about="joint parameters">Bind a joint&apos;s angle or offset to a parameter, and it appears here.</InfoTip></p>;
   const motionOptions = <fieldset><legend>Allowed motion</legend>
     <label>Axis lock <select value={motionAxis} onChange={event => setMotionAxis(event.target.value)}>
       <option value="free">Free</option>{['x', 'y', 'z'].map(axis => <option key={axis} value={axis}>{axis.toUpperCase()}</option>)}</select></label>
@@ -165,7 +167,6 @@ export default function AssemblyTab({ tab, tools, parameters, busy, guarded, onN
   </fieldset>;
 
   if (tab === 'positions') return <>
-    <p className="dialog-hint">Capture saves joint values and manual part placements in this model. Revert restores them together in one undo step.</p>
     {!placements.length && noJoints}
     <form className="parameter-add" onSubmit={event => { event.preventDefault(); guarded(() => tools.run('position.capture', { name: name.trim() })); }}>
       <input aria-label="Position name" placeholder="Capture position as…" value={name} maxLength={40} onChange={event => setName(event.target.value)} />
@@ -179,7 +180,7 @@ export default function AssemblyTab({ tab, tools, parameters, busy, guarded, onN
   </>;
 
   if (tab === 'reach') return <>
-    <p className="dialog-hint">Drives the joints so a point on a moving part (pick it on the part, or name a point output of the model) reaches a target, within the joints&apos; stops, and writes the values it finds.</p>
+    <p className="dialog-hint">Moves a point to a target. <InfoTip about="Reach">Drives the joints so a point on a moving part (pick it on the part, or name a point output of the model) reaches a target, within the joints&apos; stops, and writes the values it finds.</InfoTip></p>
     {noJoints}
     <form className="sweep-form" onSubmit={event => { event.preventDefault(); guarded(async () => {
       const target = reach.target.trim() ? { targetPoint: reach.target.trim() } : { target: [reach.x, reach.y, reach.z].map(value => Number(value) / 1000) };
@@ -196,7 +197,7 @@ export default function AssemblyTab({ tab, tools, parameters, busy, guarded, onN
   </>;
 
   if (tab === 'study') return <>
-    <p className="dialog-hint">Rebuilds the model at each value of one joint: where a limit or an enabled contact set stops it, and which parts touch or run into each other at each frame (exact shapes). The model is not changed.</p>
+    <p className="dialog-hint">Runs one joint and finds where parts touch. <InfoTip about="the motion study">Rebuilds the model at each value of one joint: where a limit or an enabled contact set stops it, and which parts touch or run into each other at each frame (exact shapes). The model is not changed.</InfoTip></p>
     {noJoints}
     <form className="sweep-form" onSubmit={event => { event.preventDefault(); const timeline = timelineTracks(tracks, Number(range.steps) || 13);
       if (timeline.error) { guarded(async () => { throw new Error(timeline.error); }); return; }
@@ -218,6 +219,8 @@ export default function AssemblyTab({ tab, tools, parameters, busy, guarded, onN
       <label>Frame<input aria-label="Study frame" type="range" min="0" max={result.frames.length - 1} step="1" value={frameIndex} onChange={event => setFrameIndex(Number(event.target.value))} /></label>
       <span role="status" className="dialog-hint">{scrubFrame(result, frameIndex)?.label} (shown in the 3D view)</span>
       <button type="button" className="button" disabled={busy || result.failed > 0} onClick={() => guarded(() => saveStudyGif(result, studyName, scrubFrame(result, frameIndex)?.poses))}>Save GIF</button>
+      <FilmButton name={studyName || result.parameter} seconds={Math.min(60, result.frames.length * 0.15)} disabled={busy || result.failed > 0} fail={message => guarded(async () => { throw new Error(message); })}
+        show={t => showPoses(scrubFrame(result, studyFrameAt(result, t))?.poses)} after={() => showPoses(scrubFrame(result, frameIndex)?.poses)} />
       <StudyPlot study={result} name={studyName} />
     </div>}
     {result?.frames && <><p role="status" className={result.overlaps || result.failed ? 'three-group-error' : 'dialog-hint'}>
@@ -231,7 +234,7 @@ export default function AssemblyTab({ tab, tools, parameters, busy, guarded, onN
   </>;
 
   if (tab === 'trace') return <>
-    <p className="dialog-hint">Follows a point on a moving part (pick it on the part, or name a point output) while one joint moves. Keep as curve writes the path into the model as a Motion trace curve.</p>
+    <p className="dialog-hint">Follows a point while one joint moves. <InfoTip about="the trace">Follows a point on a moving part (pick it on the part, or name a point output) while one joint moves. Keep as curve writes the path into the model as a Motion trace curve.</InfoTip></p>
     {noJoints}
     <form className="sweep-form" onSubmit={event => { event.preventDefault(); guarded(async () => setResult(await tools.run('motion.trace', { point: pointParam(tracePoint), ...rangeParams(range) }))); }}>
       <PointField label="Point to follow" value={tracePoint} picking={picking === 'trace'} busy={busy} onPick={() => setPicking(picking === 'trace' ? false : 'trace')} onChange={setTracePoint} />
@@ -247,7 +250,7 @@ export default function AssemblyTab({ tab, tools, parameters, busy, guarded, onN
   </>;
 
   if (tab === 'drag') return <>
-    <p className="dialog-hint">With Drag in the 3D view on, drag a jointed part: a hinge turns about its axis, a slider moves along its own, within the joint&apos;s stops. Letting go writes the joint&apos;s value (one undo step).</p>
+    <p className="dialog-hint">Drag a jointed part in the 3D view. <InfoTip about="dragging parts">With Drag in the 3D view on, drag a jointed part: a hinge turns about its axis, a slider moves along its own, within the joint&apos;s stops. Letting go writes the joint&apos;s value (one undo step).</InfoTip></p>
     {noJoints}
     {motionOptions}
     <label className="row-actions"><input type="checkbox" aria-label="Drag in the 3D view" checked={dragging} disabled={!joints.length} onChange={event => setDragging(event.target.checked)} /><Hand size={14} />Drag in the 3D view</label>
@@ -255,9 +258,8 @@ export default function AssemblyTab({ tab, tools, parameters, busy, guarded, onN
   </>;
 
   if (tab === 'contact') return <>
-    <p className="dialog-hint">Check contact lists the parts that touch or overlap now. A contact set (Assemble &gt; Contact &gt; New contact set) makes its parts stop each other while it is enabled.</p>
     <div className="row-actions">
-      <button type="button" className="button primary" disabled={busy} onClick={() => guarded(async () => setResult(await tools.run('contact.check', {})))}><Play size={14} />Check contact</button>
+      <button type="button" className="button primary" disabled={busy} onClick={() => guarded(async () => setResult(await tools.run('contact.check', {})))}><Play size={14} />Check contact</button><InfoTip about="contact">Check contact lists the parts that touch or overlap now. A contact set (Assemble &gt; Contact &gt; New contact set) makes its parts stop each other while it is enabled.</InfoTip>
       <button type="button" className="button" disabled={busy || !sets.length} onClick={() => guarded(() => tools.run('contact.enable', { all: true, enabled: true }))}>Enable all</button>
       <button type="button" className="button" disabled={busy || !sets.some(row => row.enabled)} onClick={() => guarded(() => tools.run('contact.enable', { all: true, enabled: false }))}>Disable all</button>
     </div>

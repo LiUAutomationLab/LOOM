@@ -1,14 +1,13 @@
 MT B4DiagonalPanels {
   descriptor { usage Template; }
-  naturalLanguage { summary "Grid, diagonal neighbors and native triangular faces. Counts specify grid points; each valid diagonal produces one panel."; }
-  methodSignature {
-    values configuration;
-    output List<Surface> panels source algorithm.faces.panels;
-    output List<List<Point>> grid source algorithm.grid.points;
-    output List<List<Integer>> addresses source algorithm.diagonals.addresses;
-    output List<List<Integer>> neighborAddresses source algorithm.diagonals.neighborAddresses;
+  about { summary "Grid, diagonal neighbors and native triangular faces. Counts specify grid points; each valid diagonal produces one panel."; }
+  outputs {
+    output List<Surface> panels source steps.faces.panels;
+    output List<List<Point>> grid source steps.grid.points;
+    output List<List<Integer>> addresses source steps.diagonals.addresses;
+    output List<List<Integer>> neighborAddresses source steps.diagonals.neighborAddresses;
   }
-  configuration {
+  parameters {
     parameter Integer rows domain [2,32] default 4;
     parameter Integer columns domain [2,32] default 5;
     parameter Length stepX domain [0.001 m,100 m] default 1 m;
@@ -16,18 +15,18 @@ MT B4DiagonalPanels {
     parameter Length offset default 0.25 m;
   }
 
-  algorithm {
+  steps {
     module Geometry.Points.RectangularGrid grid;
     module Collections.Grids.RelativePairs<Point> diagonals;
     module Geometry.Surfaces.OffsetTriangles faces;
 
     grid.rows = inputs.rows; grid.columns = inputs.columns;
     grid.stepX = inputs.stepX; grid.stepY = inputs.stepY;
-    diagonals.grid = algorithm.grid.points;
+    diagonals.grid = steps.grid.points;
     diagonals.rowOffset = 1; diagonals.columnOffset = 1;
-    faces.first = algorithm.diagonals.first;
-    faces.second = algorithm.diagonals.second;
-    faces.addresses = algorithm.diagonals.addresses;
+    faces.first = steps.diagonals.first;
+    faces.second = steps.diagonals.second;
+    faces.addresses = steps.diagonals.addresses;
     faces.offset = inputs.offset;
   }
 }

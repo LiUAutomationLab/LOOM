@@ -28,15 +28,15 @@ from mtstudio.harness import design_agent, mt_tools, runs, tools  # noqa: F401  
 REPO = Path(__file__).resolve().parents[2]
 MODEL = '''MT Plate {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A rectangular plate."; }
-  methodSignature {
-    value Length width source configuration.width;
-    output Solid solid source algorithm.base.solid;
+  about { summary "A rectangular plate."; }
+  outputs {
+    value Length width source parameters.width;
+    output Solid solid source steps.base.solid;
   }
-  configuration {
+  parameters {
     parameter Length width domain [10 mm,500 mm] default 100 mm;
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ origin;
     module Geometry.Solids.Box base;
     base.corner = origin.point;

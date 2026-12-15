@@ -1,20 +1,20 @@
 MT PumpAndTank {
   descriptor { usage Template; }
-  naturalLanguage { summary "A pump and a tank joined by a pipe, and a signal cable on a smooth curve between two ports on their tops."; }
-  methodSignature {
-    value Length distance source configuration.distance;
-    output Solid pump source algorithm.pumpSignal.solid;
-    output Solid tank source algorithm.tankSignal.solid;
-    output Solid pipe source algorithm.pipe.solid;
-    output Length pipeLength source algorithm.route.length;
-    output Integer bends source algorithm.route.bendCount;
-    output Solid cable source algorithm.wire.solid;
-    output Length cableLength source algorithm.wire.length;
+  about { summary "A pump and a tank joined by a pipe, and a signal cable on a smooth curve between two ports on their tops."; }
+  outputs {
+    value Length distance source parameters.distance;
+    output Solid pump source steps.pumpSignal.solid;
+    output Solid tank source steps.tankSignal.solid;
+    output Solid pipe source steps.pipe.solid;
+    output Length pipeLength source steps.route.length;
+    output Integer bends source steps.route.bendCount;
+    output Solid cable source steps.wire.solid;
+    output Length cableLength source steps.wire.length;
   }
-  configuration {
+  parameters {
     parameter Length distance domain [150 mm,600 mm] default 300 mm;
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ pumpCorner;
     pumpCorner.x = 0 m;
     pumpCorner.y = 0 m;

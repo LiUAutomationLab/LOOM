@@ -1,11 +1,10 @@
 MT FilletEdges {
   descriptor { version "0.3"; usage Template; implementation Primitive; }
-  naturalLanguage { summary "Rounds the selected edges of a solid with a radius; a tangent chain of edges is rounded together. chordWidth (not 0) sizes the fillet by its width straight across, from one tangent line to the other, instead of by radius: each edge gets the radius that gives that width at the angle between its faces (0, the default, uses radius; not with keep features, G2, miter or rolling ball). profile conic makes the cross-section a conic instead of a circular arc, ending where a round of that radius would touch the faces; rho sets how full it is (0.5 a parabola; less flatter, more fuller; 0.414 is the circle at a right angle); straight edges and circular rims between flat faces only, not with keep features, G2 or rolling ball."; useWhen "Round selected edges with one constant radius; for a radius that changes along the edge use FilletEdgesVariable."; }
-  methodSignature {
-    values configuration;
+  about { summary "Rounds the selected edges of a solid with a radius; a tangent chain of edges is rounded together. chordWidth (not 0) sizes the fillet by its width straight across, from one tangent line to the other, instead of by radius: each edge gets the radius that gives that width at the angle between its faces (0, the default, uses radius; not with keep features, G2, miter or rolling ball). profile conic makes the cross-section a conic instead of a circular arc, ending where a round of that radius would touch the faces; rho sets how full it is (0.5 a parabola; less flatter, more fuller; 0.414 is the circle at a right angle); straight edges and circular rims between flat faces only, not with keep features, G2 or rolling ball."; useWhen "Round selected edges with one constant radius; for a radius that changes along the edge use FilletEdgesVariable."; }
+  outputs {
     output Solid solid;
   }
-  configuration {
+  parameters {
     parameter Solid solid required;
     parameter Length radius domain [0.000001 m,100 m] default 0.005 m;
     parameter String selector default "all";
@@ -20,7 +19,7 @@ MT FilletEdges {
     parameter String profile domain ["circular", "conic"] default "circular";
     parameter Real rho domain [0.01,0.99] default 0.5;
   }
-  algorithm {
+  steps {
     operation filletEdges;
   }
 }

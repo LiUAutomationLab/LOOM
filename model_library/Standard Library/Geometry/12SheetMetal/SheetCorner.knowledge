@@ -1,0 +1,12 @@
+knowledge Geometry.SheetMetal.SheetCorner {
+  source "written by Claude with the class, gap audit 2026-12-13 (TR-052); not reviewed by a person";
+  works "two separate walls that stand at an angle, each with a free straight edge at the corner";
+  notFor "two flanges of one sheet: use ClosedCorner";
+  input solid "the part with the first wall; the click fills it";
+  input faceA "a click on the broad face of the first wall";
+  input other "the part with the second wall; the click fills it";
+  input faceB "a click on the broad face of the second wall";
+  input kind "which wall runs over the end of the other, or both stopped at the inside for a weld";
+  input gap "room left between the two";
+  aliases { "box corner"; "corner joint"; "butt corner"; "lap corner"; "panel corner"; "trim two sheets"; }
+}

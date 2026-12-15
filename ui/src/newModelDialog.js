@@ -8,4 +8,6 @@ export function projectOfFile(path, projects = []) {
 
 // The destination the dialog opens on: the open file's project, so the new model sits beside it; the last one chosen only when no file of a
 // project is open (hand build item 29: it opened on NewModel, left from an earlier new file, while a practice file was open).
-export const startProject = (sourcePath, projects, lastChosen = '') => projectOfFile(sourcePath, projects) || lastChosen || '';
+// With neither, or with a draft open, the new file is a draft (studio_drafts.py): `projects` holds no drafts.
+export const DRAFTS = ':drafts';   // the dialog's choice for it: no project can have this name
+export const startProject = (sourcePath, projects, lastChosen = '') => projectOfFile(sourcePath, projects) || lastChosen || DRAFTS;

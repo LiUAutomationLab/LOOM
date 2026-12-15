@@ -34,7 +34,21 @@ def _owner(path: str | None) -> str:
     return parts[1] if len(parts) > 1 else (parts[0] or 'part')
 
 
-def name_faces(mesh) -> list[dict]:
+def steps_of(result: dict) -> set[str]:
+    """The instance paths of the steps this build ran: whose names its faces may have."""
+    return {str(row.get('instance_path') or '') for row in (result.get('wireframe') or {}).get('program_trace') or [] if isinstance(row, dict)}
+
+
+def _own_path(path: str | None, steps: set[str] | None) -> str | None:
+    """The step of this build that made the shape. The record of a shape has one name, and that may be the name of the same shape in another file
+    (its `base` for our `block`): then the alike step of this build is meant."""
+    if not path or not steps or path in steps:
+        return path
+    from mtstudio.kernel.face_provenance import alike_paths
+    return next((other for other in alike_paths(path) if other in steps), path)
+
+
+def name_faces(mesh, sources=None, steps=None) -> list[dict]:
     """Every face of one body: its name, the step that made it, its kind, a point inside it and the normal there (mm), its centre and area."""
     from OCP.BRepAdaptor import BRepAdaptor_Surface
     from OCP.BRepGProp import BRepGProp
@@ -45,7 +59,8 @@ def name_faces(mesh) -> list[dict]:
     from OCP.TopAbs import TopAbs_REVERSED
     from mtstudio.kernel.face_provenance import _inside_point, _mesh_faces, face_sources
     from mtstudio.kernel.geometry_kernel import build_shape, spec_of
-    sources = face_sources(mesh)
+    told = sources is not None      # kernel.named_faces: the step's whole path is kept
+    sources = sources if told else face_sources(mesh)
     shape = build_shape(spec_of(mesh))
     faces = _mesh_faces(shape, len(sources))
     rows = []
@@ -83,7 +98,7 @@ def name_faces(mesh) -> list[dict]:
         low, high = box.CornerMin(), box.CornerMax()
         middle = [round((a + b) / 2 * 1000, 4) for a, b in ((low.X(), high.X()), (low.Y(), high.Y()), (low.Z(), high.Z()))]
         span = {'low': [round(c * 1000, 4) for c in (low.X(), low.Y(), low.Z())], 'high': [round(c * 1000, 4) for c in (high.X(), high.Y(), high.Z())]}
-        rows.append({'face': face, 'owner': _owner((source or {}).get('path')), 'role': role, 'kind': 'flat' if kind == GeomAbs_Plane else role, 'middle': middle, **span,
+        rows.append({'face': face, **({'path': (source or {}).get('path')} if told else {}), 'owner': _owner(_own_path((source or {}).get('path'), steps)), 'role': role, 'kind': 'flat' if kind == GeomAbs_Plane else role, 'middle': middle, **span,
                      'point': [round(c * 1000, 4) for c in point], 'normal': [round(c, 6) for c in normal],
                      'centre': [round(c * 1000, 4) for c in (centre.X(), centre.Y(), centre.Z())], 'area_mm2': round(props.Mass() * 1e6, 3),
                      **cylinder})
@@ -198,7 +213,7 @@ def describe(root, source_path: str, source: str) -> dict:
     faces, edges = [], []
     if measured.get('builds') and meshes:
         try:
-            faces = name_faces(meshes[0])
+            faces = name_faces(meshes[0], steps=steps_of(result))
             edges = name_edges(faces)
         except Exception:   # noqa: BLE001  (naming is a help: a part that cannot be named is still built)
             faces, edges = [], []

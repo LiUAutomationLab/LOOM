@@ -70,8 +70,8 @@ def make_library(root: Path, total: int) -> dict:
     standards, specs = int(total * 0.4), int(total * 0.3)
     (root / 'User Library' / 'Scale' / 'Documents').mkdir(parents=True)
     (root / 'User Library' / 'Scale' / 'Plate.mt').write_text(
-        'MT Plate {\n  descriptor { usage Template; }\n  methodSignature { value Length span source configuration.span; }\n'
-        '  configuration { parameter Length span domain [0.05 m, 0.5 m] default 0.12 m; }\n  algorithm { }\n}\n', encoding='utf-8')
+        'MT Plate {\n  descriptor { usage Template; }\n  outputs { value Length span source parameters.span; }\n'
+        '  parameters { parameter Length span domain [0.05 m, 0.5 m] default 0.12 m; }\n  steps { }\n}\n', encoding='utf-8')
     for n in range(standards):
         folder = root / 'Standards' / f'STD-{n}'
         folder.mkdir(parents=True, exist_ok=True)

@@ -58,8 +58,11 @@ def _build(root: Path, payload: dict) -> list[dict]:
 
 
 def _owner(steps, components) -> str | None:
-    """The component a mesh shows: the first component in its call chain."""
-    return next((name for name, _ in steps if name in components), None)
+    """The component a mesh shows: the last part it went through (a fill made from the inside of a cup is the fill's, not the cup's), or a standard
+    part or group when no part file of the project made it."""
+    named = [name for name, _ in steps if name in components]
+    own = [name for name in named if not str(components[name].get('class') or '').startswith('Geometry.')]
+    return own[-1] if own else named[0] if named else None
 
 
 def context_inputs(root: Path, payload: dict) -> dict:

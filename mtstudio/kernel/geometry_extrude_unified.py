@@ -345,13 +345,50 @@ def op_extrude(raw):
     return apply_operation(_Extrude(raw).make(), raw, 'Extrude')
 
 
+def _split_by(tool, face):
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Splitter
+    from mtstudio.kernel.occ_compat import list_of_shape
+    splitter, arguments, tools = BRepAlgoAPI_Splitter(), list_of_shape(), list_of_shape()
+    arguments.Append(tool)
+    tools.Append(face)
+    splitter.SetArguments(arguments)
+    splitter.SetTools(tools)
+    splitter.Build()
+    return splitter.Shape()
+
+
+def _whole_plane(face, shapes):
+    """The plane of a flat face, wide enough to pass through all the shapes; None for a curved face."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+    from OCP.GeomAbs import GeomAbs_Plane
+    from OCP.gp import gp_Pnt
+    from mtstudio.kernel.geometry_bodies import _limits
+    from mtstudio.kernel.occ_compat import occ_face
+    surface = BRepAdaptor_Surface(occ_face(face))
+    if surface.GetType() != GeomAbs_Plane:
+        return None
+    limits, plane = _limits([face, *shapes]), surface.Plane()
+    wide = 2 * math.dist(limits[:3], limits[3:])
+    plane.SetLocation(gp_Pnt(*[(limits[k] + limits[k + 3]) / 2 for k in range(3)]).Translated(_off_plane(plane, limits)))
+    return BRepBuilderAPI_MakeFace(plane, -wide, wide, -wide, wide).Face()
+
+
+def _off_plane(plane, limits):
+    """The step from the middle of the limits square onto the plane."""
+    from OCP.gp import gp_Vec
+    at, n = plane.Location(), plane.Axis().Direction()
+    gap = sum((a - b) * c for a, b, c in zip((at.X(), at.Y(), at.Z()), [(limits[k] + limits[k + 3]) / 2 for k in range(3)], (n.X(), n.Y(), n.Z())))
+    return gp_Vec(n.X() * gap, n.Y() * gap, n.Z() * gap)
+
+
 # ---------------------------------------------------------------- the build: an up-to end trims the long tool
 def make_extrude_end(s):
     """The long tool of one direction trimmed at its end, as geometry_upto trims its prism, but for any tool (drafted, thin, offset):
     face  - split by the face (moved `offset` along the extrusion), the piece nearest the profile is kept (up to face, offset from surface);
     room  - the tool minus the body, the pieces that start at the profile, which run up to the first face they meet (up to next, up to body);
     runs  - the tool in common with the body, the run of material nearest the profile (a cut up to next takes only the first wall)."""
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse, BRepAlgoAPI_Splitter
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
     from OCP.BRepGProp import BRepGProp
     from OCP.GProp import GProp_GProps
     from OCP.gp import gp_Trsf, gp_Vec
@@ -391,14 +428,11 @@ def make_extrude_end(s):
             move = gp_Trsf()
             move.SetTranslation(gp_Vec(*[s['offset'] * d for d in direction]))
             face = moved_shape(face, move)
-        splitter = BRepAlgoAPI_Splitter()
-        arguments, tools = list_of_shape(), list_of_shape()
-        arguments.Append(tool)
-        tools.Append(face)
-        splitter.SetArguments(arguments)
-        splitter.SetTools(tools)
-        splitter.Build()
-        pieces = _pieces(splitter.Shape())
+        pieces = _pieces(_split_by(tool, face))
+        if len(pieces) < 2:      # a flat face that does not cover the profile: its plane is carried on past its edges, as other CAD programs do (audit DM-111)
+            pieces = [] if (whole := _whole_plane(face, [tool, body])) is None else _pieces(_split_by(tool, whole))
+            if len(pieces) != 2 or sum(_gap(piece, start) <= tolerance for piece in pieces) != 1:
+                pieces = []
         if len(pieces) < 2:
             raise ValueError(f'{what}: that face does not cut across the whole profile, so there is nothing to stop at: pick a face that covers '
                              'the profile, or use up to plane')

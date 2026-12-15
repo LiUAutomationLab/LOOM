@@ -1,14 +1,14 @@
 MT InterpolateRows {
   descriptor { usage Template; }
-  naturalLanguage { summary "Build one native curve through each ordered row; preserve row and point order."; useWhen "Use it to create one curve for each row of points in a grid, preserving the order of both rows and points."; }
-  methodSignature {
-    value List<List<Point>> rows source configuration.rows;
-    output List<Curve> curves source algorithm.curves;
+  about { summary "Build one native curve through each ordered row; preserve row and point order."; useWhen "Use it to create one curve for each row of points in a grid, preserving the order of both rows and points."; }
+  outputs {
+    value List<List<Point>> rows source parameters.rows;
+    output List<Curve> curves source steps.curves;
   }
-  configuration {
+  parameters {
     parameter List<List<Point>> rows required;
   }
-  algorithm {
+  steps {
     let List<Curve> curves = [];
     for each row in inputs.rows {
       module Geometry.Curves.InterpolatedCurve curve;

@@ -1,38 +1,60 @@
-import { compareRows, configurationRows, sweepRange, sweepValues, unitOf } from './sweepValues.js';
+import { sweepRange, sweepValues, unitOf } from './sweepValues.js';
 import SweepChart from './SweepChart.jsx';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Download, Eye, Play, Plus, Star, Trash2, Undo2, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, Box, ChartLine, Check, Crosshair, Download, Gauge, Hand, Layers, ListChecks, MapPin, Move3d, Play, Plus, Route, Search, SlidersHorizontal, Star, Table2, Undo2, Workflow, X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 import { driveExpression, driveInfo } from './moduleCommands.js';
 import { useSettings } from './useSettings.js';
 import { useDisplayUnits } from './documentSettings.js';
-import { favouritesFirst, readConfigurations, readFavourites, snapshotValues, sweepRowText, toggleFavourite, writeConfigurations } from './configurations.js';
-import { EXTRA_KINDS, PARAMETER_FILTERS, checkRules, filterParameters, parametersCsv, parametersJson, columnLabel, columnModules, configurationDiff, drivenBy, extraCell, extraColumns, parameterGraph, readRules, ruleText, setCell, setExtraCell, tableColumns, tableCsv, tableSource, withRow, writeRules } from './p6/configTools.js';
+import { BuildAt, FitCheck, ParameterTable, ReadTable } from './ParameterTable.jsx';
+import { anyTolerance, typedValue } from './parameterRows.js';
+import { withUnit } from './moduleCommands.js';
+import { favouritesFirst, readConfigurations, readFavourites, sweepRowText, toggleFavourite, writeConfigurations } from './configurations.js';
+import { PARAMETER_FILTERS, checkRules, filterParameters, parametersCsv, parametersJson, configurationChangeRows, configurationDiff, drivenBy, extraColumns, parameterGraph, readRules, tableColumns, tableCsv, tableSource, variedFirst, writeRules } from './p6/configTools.js';
+import { Changes, ConfigurationsTab, RulesTab, TableTab } from './p6/ConfigurationTabs.jsx';
 import './p6/p6.css';
+import './p6/parametersWindow.css';
 import AssemblyTab, { ASSEMBLY_TABS } from './AssemblyTabs.jsx';
+
+// The pages of the window, in the groups its side list shows, each with its icon and the one line under its title.
+const PAGES = [   // id, name, group, icon, the line under the title, what the info icon says
+  ['parameters', 'Parameters', 'Values', SlidersHorizontal, '', 'The sizes this model is built from. Change one and everything that reads it follows.'],
+  ['graph', 'Graph', 'Values', Workflow, 'Point at one to see what it changes.', 'Which parameter drives what.'],
+  ['sweep', 'Sweep', 'Values', ChartLine, '', 'Builds the model at several values of one parameter and shows what holds. The model is not changed.'],
+  ['configurations', 'Configurations', 'Variants', Layers, '', 'Saved sets of this model’s values, such as Small and Large. Switch between them or compare them.'],
+  ['table', 'Table', 'Variants', Table2, '', 'Every configuration in one table. An empty cell keeps the model’s own value.'],
+  ['rules', 'Rules', 'Variants', ListChecks, '', 'What must be true in every configuration. One that breaks a rule is not applied.'],
+  ['drive', 'Drive joints', 'Motion', Gauge, 'Drag a slider to move a joint.', 'The model rebuilds when you let go, and Undo returns it.'],
+  ...ASSEMBLY_TABS.map(([id, label]) => [id, label, 'Motion', { positions: MapPin, reach: Crosshair, study: Activity, trace: Route, contact: Box, drag: Hand }[id] || Move3d, '']),
+];
 
 const TYPES = ['Length', 'Real', 'Integer', 'Angle', 'Ratio'];
 
 // Parameters of the open model: edit defaults, add or delete, sweep one across a range and keep named sets.
 // Every change is a command on the MT draft (parameter.edit / add / delete / set); the sweep only reads.
-export default function ParametersDialog({ path, parameters, tools, onClose, onError, initialTab = 'parameters' }) {
+export default function ParametersDialog({ path, parameters, tools, onClose, initialTab = 'parameters' }) {
   const settings = useSettings(), display = useDisplayUnits();
   const [tab, setTab] = useState(initialTab);
-  const [drafts, setDrafts] = useState({}), [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), [error, setError] = useState('');   // said in this window: a notice would be behind it
+  const [previewing, setPreviewing] = useState(null), frame = useRef(null);
+  const [seeThrough, setSeeThrough] = useState(false);
+  useEffect(() => { frame.current?.focus(); }, [previewing]);   // so Esc works before anything is clicked
+  useEffect(() => { setError(''); }, [tab]);
+  useEffect(() => { frame.current?.querySelector('.pw-nav .active')?.scrollIntoView?.({ block: 'nearest', inline: 'center' }); }, [tab, seeThrough]);   // the list is one scrolling row when narrow
   const [adding, setAdding] = useState({ name: '', type: 'Length', default: '' });
   const [sweep, setSweep] = useState(() => ({ parameter: parameters[0]?.name || '', ...sweepRange(parameters[0]?.default), steps: '5' })), [sweepResult, setSweepResult] = useState(null);
-  const [configName, setConfigName] = useState('');
   const [driving, setDriving] = useState({});
-  const [seeThrough, setSeeThrough] = useState(false);   // Drag parts and Pick in view need the 3D view under the dialog: it docks to the side and lets clicks through
-  const [ruleDraft, setRuleDraft] = useState(''), [previewing, setPreviewing] = useState(null), [lit, setLit] = useState(null);
+  // Drag parts and Pick in view need the 3D view under the dialog: it docks to the side and lets clicks through
+  const [lit, setLit] = useState(null);
   // The configuration table and its rules are kept in the MT file (configuration.save); rows an older LOOM kept in this browser are shown until
   // the next change writes them into the file.
   const legacy = useMemo(() => ({ rows: readConfigurations(path), rules: readRules(path) }), [path]);
   const table = useMemo(() => tableSource(tools.document, legacy.rows, legacy.rules), [tools.document, legacy]);
   const configs = table.rows, rules = table.rules;
-  const [added, setAdded] = useState([]), [column, setColumn] = useState({ kind: 'features', module: '' });
+  const [added, setAdded] = useState([]);
   const [favourites, setFavourites] = useState(() => readFavourites(path)), [onlyFavourites, setOnlyFavourites] = useState(false);   // starred parameters (SC050)
   const graph = useMemo(() => parameterGraph(parameters), [parameters]);
-  const columns = useMemo(() => tableColumns(configs, parameters), [configs, parameters]);
+  const columns = useMemo(() => variedFirst(configs, tableColumns(configs, parameters)), [configs, parameters]);
   const extra = useMemo(() => extraColumns(configs, added), [configs, added]);
   const broken = config => checkRules(rules, config, parameters).filter(row => !row.ok);
   const save = (next, options) => tools.run('configuration.save', { rows: next.rows || configs, rules: next.rules || rules }, options);
@@ -45,16 +67,21 @@ export default function ParametersDialog({ path, parameters, tools, onClose, onE
   // the parameter values, suppresses or builds the configured features and sets the materials and appearances, in one step (configuration.apply).
   const apply = config => {
     const failing = broken(config);
-    if (failing.length) { onError(`${config.name} breaks the rule ${failing[0].rule}${failing[0].error ? ` (${failing[0].error})` : ''}`); return; }
+    if (failing.length) { setError(`${config.name} breaks the rule ${failing[0].rule}${failing[0].error ? ` (${failing[0].error})` : ''}`); return; }
     if (configurationDiff(config, parameters, tools.modules).length) guarded(async () => { const from = await inFile(); await tools.run('configuration.apply', { name: config.name }, from ? { from } : undefined); });
   };
   // Preview: the configuration is built in the draft as one step; Keep makes it the model's, Back takes it out again.
   const preview = config => {
-    if (!configurationDiff(config, parameters, tools.modules).length) return;
-    guarded(async () => { const from = await inFile(); const result = await tools.preview('configuration.apply', { name: config.name }, { group: 'config-preview', ...(from ? { from } : {}) }); if (result?.previewError) onError(result.previewError); else setPreviewing({ name: config.name }); });
+    const changes = configurationChangeRows(config, parameters, tools.modules);
+    if (!changes.length) return;
+    guarded(async () => { const from = await inFile(); const result = await tools.preview('configuration.apply', { name: config.name }, { group: 'config-preview', ...(from ? { from } : {}) }); if (result?.previewError) setError(result.previewError); else setPreviewing({ name: config.name, changes }); });
   };
+  // The part at its smallest, middle or largest size (DM-100): looked at, never kept.
+  const showAt = size => guarded(async () => { const result = await tools.preview('parameter.build_at', { size }, { group: 'config-preview' }); if (result?.previewError) setError(result.previewError);
+    else setPreviewing({ name: `the part at its ${size} size`, lookOnly: true, left: result?.left || [], changes: (result?.moved || []).map(name => ({ kind: 'parameter', name, from: parameters.find(row => row.name === name)?.default || '', to: result.parameters.find(row => row.name === name)?.default || '' })) }); });
   const keep = () => guarded(async () => { await tools.run('configuration.apply', { name: previewing.name }, { group: 'config-preview', final: true }); setPreviewing(null); });
   const back = () => guarded(async () => { await tools.revert('config-preview'); setPreviewing(null); });
+  const close = async () => { if (busy) return; if (previewing) await back(); onClose(); };   // closing never leaves a preview in the draft
   const [listFilter, setListFilter] = useState({ kind: 'all', text: '' });
   const shownParameters = useMemo(() => filterParameters(parameters, listFilter.kind, listFilter.text, tools.modules), [parameters, listFilter, tools.modules]);
   const listed = useMemo(() => favouritesFirst(shownParameters, favourites, onlyFavourites), [shownParameters, favourites, onlyFavourites]);   // starred first (SC050)
@@ -64,111 +91,89 @@ export default function ParametersDialog({ path, parameters, tools, onClose, onE
     link.download = `${path.split('/').pop().replace(/\.mt$/, '')}_${suffix}`;
     link.click();
   };
-  const saveCsv = () => {
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([tableCsv(configs, columns, extra)], { type: 'text/csv' }));
-    link.download = `${path.split('/').pop().replace(/\.mt$/, '')}_configurations.csv`;
-    link.click();
-  };
+  const saveCsv = () => download(tableCsv(configs, columns, extra), 'text/csv', 'configurations.csv');
   const drivers = useMemo(() => parameters.map(row => driveInfo(row, tools.modules, settings['tools.driveStep'])).filter(Boolean), [parameters, tools.modules]);
-  useEffect(() => { setDrafts({}); }, [parameters]);
-  const guarded = async work => { setBusy(true); try { await work(); } catch (failure) { onError(failure.message || String(failure)); } finally { setBusy(false); } };
-  const commit = (name, value) => { if (value !== undefined && value.trim() && value.trim() !== String(parameters.find(row => row.name === name)?.default ?? '').trim()) guarded(() => tools.run('parameter.edit', { name, default: value.trim() })); };
+  const guarded = async work => { setBusy(true); setError(''); try { await work(); } catch (failure) { setError(failure.message || String(failure)); } finally { setBusy(false); } };
   const current = useMemo(() => parameters.find(row => row.name === sweep.parameter), [parameters, sweep.parameter]);
-  return <div className={`modal-backdrop${seeThrough ? ' see-through' : ''}`} onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
-    <div className="modal parameters-dialog" role="dialog" aria-modal="true" aria-labelledby="parameters-title" onKeyDown={event => { if (event.key === 'Escape' && !busy) onClose(); }}>
-      <div className="modal-heading"><h2 id="parameters-title">Parameters <small>{path.split('/').pop().replace(/\.mt$/, '')}</small></h2>
-        <button type="button" className="icon-button" title="Close" aria-label="Close" onClick={onClose}><X size={16} /></button></div>
-      <div className="dialog-tabs" role="tablist">{[['parameters', 'Parameters'], ['graph', 'Graph'], ['sweep', 'Sweep'], ['configurations', 'Configurations'], ['table', 'Table'], ['rules', 'Rules'], ...(drivers.length || tab === 'drive' ? [['drive', 'Drive joints']] : []), ...(drivers.length || ASSEMBLY_TABS.some(([id]) => id === tab) ? ASSEMBLY_TABS : [])].map(([id, label]) =>
-        <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{label}</button>)}</div>
+  const motion = drivers.length > 0 || PAGES.some(([id, , group]) => id === tab && group === 'Motion');
+  const pages = PAGES.filter(([, , group]) => group !== 'Motion' || motion);
+  const page = PAGES.find(([id]) => id === tab) || PAGES[0];
+  const counts = { parameters: parameters.length, configurations: configs.length, rules: rules.length };
+  const step = event => {   // the arrow keys move along the side list
+    const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+    if (!by) return;
+    event.preventDefault();
+    const next = pages[(pages.findIndex(([id]) => id === tab) + by + pages.length) % pages.length][0];
+    setTab(next);
+    event.currentTarget.querySelector(`[data-page="${next}"]`)?.focus();
+  };
+  // A preview is to be looked at: the window steps aside to a small panel until it is kept or taken back.
+  if (previewing) return <div className="modal-backdrop see-through">
+    <div ref={frame} tabIndex={-1} className="modal parameters-dialog pw-mini" role="dialog" aria-labelledby="parameters-title" onKeyDown={event => { if (event.key === 'Escape' && !busy) back(); }}>
+      <div className="modal-heading"><h2 id="parameters-title">Preview <small>{previewing.name}</small></h2>
+        <button type="button" className="icon-button" title="Take the preview back and close" aria-label="Close" disabled={busy} onClick={close}><X size={16} /></button></div>
       <div className="modal-body">
-        {previewing && <div className="p6-preview" role="status"><Eye size={14} /><span>Previewing <b>{previewing.name}</b> in the 3D view.</span>
-          <button type="button" className="button primary" disabled={busy} onClick={keep}><Check size={13} />Keep</button><button type="button" className="button" disabled={busy} onClick={back}><Undo2 size={13} />Back</button></div>}
+        {error && <p className="pw-alert" role="alert"><span>{error}</span></p>}
+        <p className="pw-note" role="status">The 3D view shows {previewing.name}. {previewing.lookOnly ? `Back returns it.${previewing.left.length ? ` Not moved: ${previewing.left.join(', ')}.` : ''}` : 'Nothing is kept yet.'}</p>
+        <Changes rows={previewing.changes} />
+        <div className="pw-bar"><span className="pw-space" /><button type="button" className="button" disabled={busy} onClick={back}><Undo2 size={13} />Back</button>{!previewing.lookOnly && <button type="button" className="button primary" disabled={busy} onClick={keep}><Check size={13} />Keep</button>}</div>
+      </div>
+    </div>
+  </div>;
+  return <div className={`modal-backdrop${seeThrough ? ' see-through' : ''}`} onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>
+    <div ref={frame} tabIndex={-1} className="modal parameters-dialog" role="dialog" aria-modal="true" aria-labelledby="parameters-title" onKeyDown={event => { if (event.key === 'Escape') close(); }}>
+      <div className="modal-heading"><h2 id="parameters-title">Parameters <small>{path.split('/').pop().replace(/\.mt$/, '')}</small></h2>
+        <button type="button" className="icon-button" title="Close" aria-label="Close" onClick={close}><X size={16} /></button></div>
+      <div className="pw-body">
+      <div className="pw-nav" role="tablist" aria-label="Pages" aria-orientation="vertical" onKeyDown={step}>{[...new Set(pages.map(([, , group]) => group))].map(group => <div key={group} role="presentation"><h4>{group}</h4>
+        {pages.filter(([, , of]) => of === group).map(([id, label, , Icon]) => <button key={id} data-page={id} type="button" role="tab" tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}><Icon size={15} strokeWidth={1.7} /><span>{label}</span>{counts[id] > 0 && <b>{counts[id]}</b>}</button>)}</div>)}</div>
+      <div className="modal-body" role="tabpanel" aria-labelledby="parameters-page">
+        <header className="pw-title"><h3 id="parameters-page">{page[1]}</h3>{page[5] && <InfoTip about={page[1]}>{page[5]}</InfoTip>}{page[4] && <p>{page[4]}</p>}</header>
+        {error && <p className="pw-alert" role="alert"><span>{error}</span><button type="button" className="icon-button" aria-label="Dismiss" onClick={() => setError('')}><X size={13} /></button></p>}
         {tab === 'graph' && <ParameterGraph graph={graph} lit={lit} setLit={setLit} />}
-        {tab === 'table' && <>
-          <p className="dialog-hint">One row per configuration, one column per parameter, and a column for each feature to suppress, material or appearance you add below. Type a value to configure it; leave a cell empty and that configuration keeps the model's value. Preview builds a row in the 3D view without making it current.</p>
-          <StorageNote inFile={table.inFile} count={configs.length} />
-          {configs.length ? <div className="p6-table-wrap"><table className="parameter-table p6-table"><thead><tr><th>Configuration</th>{columns.map(name => <th key={name}><code>{name}</code></th>)}{extra.map(item => <th key={item.kind + item.module}>{columnLabel(item)}</th>)}<th>Rules</th><th /></tr></thead><tbody>
-            {configs.map(config => { const failing = broken(config); return <tr key={config.name}><td>{config.name}</td>
-              {columns.map(name => <td key={name} className={config.values[name] === undefined ? 'p6-unset' : ''}><input aria-label={`${config.name} ${name}`} defaultValue={config.values[name] ?? ''} placeholder={parameters.find(row => row.name === name)?.default || ''} spellCheck={false}
-                onBlur={event => { if ((config.values[name] ?? '') !== event.target.value.trim()) setConfigs(setCell(configs, config.name, name, event.target.value)); }} /></td>)}
-              {extra.map(item => <td key={item.kind + item.module} className={extraCell(config, item) === '' ? 'p6-unset' : ''}><ExtraCell config={config} column={item} materials={tools.document?.materials}
-                onChange={text => { if (extraCell(config, item) !== text.trim()) setConfigs(setExtraCell(configs, config.name, item, text)); }} /></td>)}
-              <td className={failing.length ? 'p6-rule-fail' : 'p6-rule-ok'} title={failing.map(row => row.rule).join('; ')}>{rules.length ? (failing.length ? `${failing.length} broken` : 'ok') : '-'}</td>
-              <td className="row-actions"><button type="button" className="button" disabled={busy || Boolean(previewing)} onClick={() => preview(config)}>Preview</button><button type="button" className="button" disabled={busy} onClick={() => apply(config)}>Apply</button></td></tr>; })}
-          </tbody></table></div> : <p className="dialog-hint">No configurations yet: add a row from the current values.</p>}
-          <form className="parameter-add" onSubmit={event => { event.preventDefault(); setConfigs(withRow(configs, configName, snapshotValues(parameters))); setConfigName(''); }}>
-            <input aria-label="New configuration row" placeholder="New row from the current values..." value={configName} maxLength={40} onChange={event => setConfigName(event.target.value)} />
-            <button className="button primary" disabled={busy || !configName.trim()}><Plus size={14} />Add row</button>
-            <button type="button" className="button" disabled={!configs.length} onClick={saveCsv}><Download size={14} />CSV</button>
-          </form>
-          <form className="parameter-add" onSubmit={event => { event.preventDefault(); if (column.module) setAdded(previous => [...previous, { ...column }]); }}>
-            <select aria-label="Column kind" value={column.kind} onChange={event => setColumn({ kind: event.target.value, module: '' })}>{Object.entries(EXTRA_KINDS).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}</select>
-            <select aria-label="Column module" value={column.module} onChange={event => setColumn({ ...column, module: event.target.value })}><option value="">{column.kind === 'features' ? 'feature…' : column.kind === 'materials' ? 'Assign material module…' : 'appearance module…'}</option>
-              {columnModules(column.kind, tools.modules).map(name => <option key={name}>{name}</option>)}</select>
-            <button className="button" disabled={!column.module}><Plus size={14} />Add column</button>
-          </form>
-        </>}
-        {tab === 'rules' && <>
-          <p className="dialog-hint">A configuration rule must hold for every configuration, for example <code>length &gt;= 2 * width</code>, <code>height &lt; 100 mm and wall &gt; 1.5 mm</code>, or a condition and what must then hold: <code>if width &gt; 50 mm then wall &gt;= 2 mm</code>. A configuration that breaks an enabled rule is not applied; untick a rule to keep it without checking it.</p>
-          <StorageNote inFile={table.inFile} count={rules.length} />
-          {rules.length ? <table className="parameter-table"><thead><tr><th>On</th><th>Rule</th>{configs.map(config => <th key={config.name}>{config.name}</th>)}<th /></tr></thead><tbody>{rules.map((rule, index) => <tr key={ruleText(rule) + index}>
-            <td><input type="checkbox" aria-label={`Check rule ${ruleText(rule)}`} checked={rule.enabled !== false} disabled={busy} onChange={event => setRules(rules.map((other, at) => (at === index ? { ...other, enabled: event.target.checked } : other)))} /></td>
-            <td><code>{ruleText(rule)}</code></td>
-            {configs.map(config => { const [verdict] = checkRules([ruleText(rule)], config, parameters); return <td key={config.name} className={rule.enabled === false ? 'p6-unset' : verdict.ok ? 'p6-rule-ok' : 'p6-rule-fail'} title={verdict.error || ''}>{rule.enabled === false ? 'off' : verdict.ok ? 'holds' : verdict.error ? 'error' : 'broken'}</td>; })}
-            <td><button type="button" className="icon-button" title={`Delete ${ruleText(rule)}`} aria-label={`Delete rule ${ruleText(rule)}`} disabled={busy} onClick={() => setRules(rules.filter((_, at) => at !== index))}><Trash2 size={13} /></button></td></tr>)}</tbody></table>
-            : <p className="dialog-hint">No rules yet.</p>}
-          <form className="parameter-add" onSubmit={event => { event.preventDefault(); const [verdict] = checkRules([ruleDraft], { values: {} }, parameters); if (verdict.error) { onError(verdict.error); return; } setRules([...rules.filter(other => ruleText(other) !== ruleDraft.trim()), { rule: ruleDraft.trim(), enabled: true }]); setRuleDraft(''); }}>
-            <input aria-label="New configuration rule" placeholder="length >= 2 * width" value={ruleDraft} onChange={event => setRuleDraft(event.target.value)} spellCheck={false} />
-            <button className="button primary" disabled={!ruleDraft.trim()}><Plus size={14} />Add rule</button>
-          </form>
-        </>}
+        {tab === 'configurations' && <ConfigurationsTab {...{ configs, parameters, tools, busy, previewing, guarded, setConfigs, setError, broken, preview, apply }} onTable={() => setTab('table')} />}
+        {tab === 'table' && <TableTab {...{ configs, columns, extra, rules, parameters, tools, busy, guarded, previewing, setConfigs, setAdded, broken, preview, apply, saveCsv }} />}
+        {tab === 'rules' && <RulesTab {...{ configs, rules, parameters, busy, setRules }} />}
+        {page[2] === 'Variants' && <StorageNote inFile={table.inFile} count={configs.length + rules.length} />}
         {tab === 'parameters' && <>
-          <div className="parameter-add" role="group" aria-label="Show parameters">
+          <div className="pw-bar" role="group" aria-label="Show parameters">
+            <label className="pw-search"><Search size={14} /><input aria-label="Find a parameter" placeholder="Find by name or value" value={listFilter.text} onChange={event => setListFilter({ ...listFilter, text: event.target.value })} /></label>
             <select aria-label="Show parameters" value={listFilter.kind} onChange={event => setListFilter({ ...listFilter, kind: event.target.value })}>{Object.entries(PARAMETER_FILTERS).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}</select>
-            <input aria-label="Find a parameter" placeholder="Find by name or expression…" value={listFilter.text} onChange={event => setListFilter({ ...listFilter, text: event.target.value })} />
-            <button type="button" className="button" disabled={!shownParameters.length} onClick={() => download(parametersCsv(shownParameters), 'text/csv', 'parameters.csv')}><Download size={14} />CSV</button>
-            <button type="button" className="button" disabled={!shownParameters.length} onClick={() => download(parametersJson(shownParameters), 'application/json', 'parameters.json')}><Download size={14} />JSON</button>
+            <button type="button" className="pw-chip" aria-pressed={onlyFavourites} title="Favourites only: the parameters you starred" onClick={() => setOnlyFavourites(!onlyFavourites)}><Star size={12} />Favourites</button>
+            <span className="pw-space" />
+            {anyTolerance(parameters) && <BuildAt busy={busy} onPick={showAt} />}
+            <FitCheck tools={tools} display={display} />
+            <ReadTable tools={tools} busy={busy} guarded={guarded} />
+            <button type="button" className="button" title="Save the listed parameters as a CSV file" disabled={!listed.length} onClick={() => download(parametersCsv(listed), 'text/csv', 'parameters.csv')}><Download size={14} />CSV</button>
+            <button type="button" className="button" title="Save the listed parameters as a JSON file" disabled={!listed.length} onClick={() => download(parametersJson(listed), 'application/json', 'parameters.json')}><Download size={14} />JSON</button>
           </div>
-          <label className="dialog-hint"><input type="checkbox" checked={onlyFavourites} onChange={event => setOnlyFavourites(event.target.checked)} /> Favourites only</label>
-          <table className="parameter-table"><thead><tr><th aria-label="Favourite" /><th>Name</th><th>Type</th><th>Expression</th><th>Used by</th><th /></tr></thead><tbody>
-            {listed.map(row => <tr key={row.name}><td><button type="button" className={`icon-button${favourites.includes(row.name) ? ' active' : ''}`} aria-pressed={favourites.includes(row.name)}
-                title={favourites.includes(row.name) ? `Unstar ${row.name}` : `Star ${row.name}: favourites are listed first`} aria-label={`Favourite ${row.name}`}
-                onClick={() => setFavourites(toggleFavourite(path, row.name))}><Star size={13} fill={favourites.includes(row.name) ? 'currentColor' : 'none'} /></button></td><td><code>{row.name}</code></td><td>{row.type}</td>
-              <td><input aria-label={`${row.name} expression`} value={drafts[row.name] ?? row.default ?? ''} disabled={busy || !row.default} spellCheck={false}
-                onChange={event => setDrafts(previous => ({ ...previous, [row.name]: event.target.value }))}
-                onBlur={event => commit(row.name, event.target.value)} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} /></td>
-              <td className="used-by">{row.users.length ? row.users.join(', ') : <em>unused</em>}</td>
-              <td><button type="button" className="icon-button" title={row.users.length ? `Used by ${row.users.join(', ')}` : `Delete ${row.name}`} aria-label={`Delete ${row.name}`} disabled={busy || row.users.length > 0}
-                onClick={() => guarded(() => tools.run('parameter.delete', { name: row.name }))}><Trash2 size={13} /></button></td></tr>)}
-          </tbody></table>
-          <form className="parameter-add" onSubmit={event => { event.preventDefault(); if (adding.name.trim() && adding.default.trim()) guarded(async () => { await tools.run('parameter.add', { name: adding.name.trim(), type: adding.type, default: adding.default.trim() }); setAdding({ ...adding, name: '', default: '' }); }); }}>
-            <input aria-label="New parameter name" placeholder="name" value={adding.name} onChange={event => setAdding({ ...adding, name: event.target.value })} />
+          <section className="pw-card pw-list">
+            {listed.length ? <ParameterTable rows={listed} favourites={favourites} onStar={name => setFavourites(toggleFavourite(path, name))} display={display} busy={busy} tools={tools} guarded={guarded} /> : <p className="pw-none">{parameters.length ? 'No parameter matches. Clear the search or choose All.' : tools.path && tools.modulesFor !== tools.path ? 'Reading the parameters…' : 'This model has no parameters yet. Add the first one below.'}</p>}
+          </section>
+          <section className="pw-card"><h4 className="pw-card-title">Add a parameter <InfoTip about="adding a parameter">Quicker: type <code>width = 40 mm</code> in any field while editing a feature, and the parameter is made and used in one step.</InfoTip></h4><form className="pw-bar" onSubmit={event => { event.preventDefault(); if (adding.name.trim() && adding.default.trim()) guarded(async () => { await tools.run('parameter.add', { name: adding.name.trim(), type: adding.type, default: withUnit(typedValue(adding.default, adding.type, display.units), adding.type, display.units) }); setAdding({ ...adding, name: '', default: '' }); }); }}>
+            <input className="pw-grow pw-code" aria-label="New parameter name" placeholder="name, such as width" value={adding.name} onChange={event => setAdding({ ...adding, name: event.target.value })} />
             <select aria-label="New parameter type" value={adding.type} onChange={event => setAdding({ ...adding, type: event.target.value })}>{TYPES.map(type => <option key={type}>{type}</option>)}</select>
-            <input aria-label="New parameter expression" placeholder="expression, e.g. 40 mm" value={adding.default} onChange={event => setAdding({ ...adding, default: event.target.value })} />
+            <input className="pw-grow pw-code" aria-label="New parameter expression" placeholder="value, such as 40 mm" value={adding.default} onChange={event => setAdding({ ...adding, default: event.target.value })} />
             <button className="button primary" disabled={busy || !adding.name.trim() || !adding.default.trim()}><Plus size={14} />Add</button>
-          </form>
-          <p className="dialog-hint">Tip: type <code>width = 40 mm</code> in any Edit Feature field to create the parameter and bind it in one step. Star a parameter to keep it at the top. The unit is part of the expression (40 mm, 1.5 in, 30 deg).</p>
+          </form></section>
         </>}
-        {tab === 'sweep' && <>
-          <p className="dialog-hint">Rebuilds the model at each value and reports what holds. The model itself is not changed.</p>
-          <form className="sweep-form" onSubmit={event => { event.preventDefault(); const made = sweepValues(sweep.from, sweep.to, sweep.steps, unitOf(current?.default)); if (made.error) { setSweepResult({ error: made.error }); return; } guarded(async () => setSweepResult(await tools.sweep({ parameter: sweep.parameter, values: made.values }))); }}>
+        {tab === 'sweep' && (parameters.some(row => row.default) ? <>
+          <section className="pw-card">          <form className="sweep-form" onSubmit={event => { event.preventDefault(); const made = sweepValues(sweep.from, sweep.to, sweep.steps, unitOf(current?.default)); if (made.error) { setSweepResult({ error: made.error }); return; } guarded(async () => setSweepResult(await tools.sweep({ parameter: sweep.parameter, values: made.values }))); }}>
             <label>Parameter<select aria-label="Sweep parameter" value={sweep.parameter} onChange={event => { setSweep({ ...sweep, parameter: event.target.value, ...sweepRange(parameters.find(row => row.name === event.target.value)?.default) }); setSweepResult(null); }}>{parameters.filter(row => row.default).map(row => <option key={row.name}>{row.name}</option>)}</select></label>
             <label>From<input aria-label="Sweep from" type="text" inputMode="decimal" value={sweep.from} placeholder={String(current?.default ?? '')} onChange={event => setSweep({ ...sweep, from: event.target.value })} /></label>
             <label>To<input aria-label="Sweep to" type="text" inputMode="decimal" value={sweep.to} placeholder={String(current?.default ?? '')} onChange={event => setSweep({ ...sweep, to: event.target.value })} /></label>
             <label>Steps<input aria-label="Sweep steps" type="number" min="2" max="41" value={sweep.steps} onChange={event => setSweep({ ...sweep, steps: event.target.value })} /></label>
             <button className="button primary" disabled={busy || sweep.from === '' || sweep.to === '' || !sweep.parameter}><Play size={14} />{busy ? 'Running…' : 'Run sweep'}</button>
-          </form>
+          </form>{current?.default && <p className="pw-note">{current.name} is {current.default} now.</p>}</section>
           {sweepResult?.error && <p role="alert" className="three-group-error">{sweepResult.error}</p>}
-          {sweepResult && !sweepResult.error && <><p role="status" className={sweepResult.failed ? 'three-group-error' : 'dialog-hint'}>{sweepResult.failed ? `${sweepResult.failed} of ${sweepResult.rows.length} values do not build` : `All ${sweepResult.rows.length} values build`}</p>
+          {sweepResult && !sweepResult.error && <section className="pw-card"><p role="status" className={`pw-pill ${sweepResult.failed ? 'bad' : 'ok'}`}>{sweepResult.failed ? `${sweepResult.failed} of ${sweepResult.rows.length} values do not build` : `All ${sweepResult.rows.length} values build`}</p>
             <SweepChart rows={sweepResult.rows} parameter={sweepResult.parameter} />
             <table className="parameter-table sweep-table"><thead><tr><th>{sweepResult.parameter}</th><th>Result</th><th>Detail</th></tr></thead><tbody>
               {sweepResult.rows.map(row => { const text = sweepRowText(row, { units: display.units, decimals: display.decimals }); return <tr key={row.value} className={row.ok ? '' : 'sweep-fail'}><td><code>{row.value}</code></td><td>{row.ok ? <Check size={13} /> : <X size={13} />} {text.status}</td><td>{text.detail}</td></tr>; })}
-            </tbody></table></>}
-        </>}
+            </tbody></table></section>}
+        </> : <section className="pw-empty"><h4>Nothing to sweep yet</h4><p>Add a parameter with a value first.</p></section>)}
         {tab === 'drive' && <>
-          <p className="dialog-hint">Drag a slider to move a joint: the parameter its mate reads changes, and the model rebuilds when you let go. Undo returns it.</p>
-          {!drivers.length && <p className="dialog-hint">This model has no joint to drive yet. A joint can be driven when a mate reads a parameter: add one, and it appears here.</p>}
+          {!drivers.length && <p className="dialog-hint">No joint reads a parameter yet. <InfoTip about="driving joints">Bind a joint or a mate to a parameter, and it appears here.</InfoTip></p>}
           <div className="drive-list">{drivers.map(driver => { const shown = driving[driver.name] ?? driver.value; return <label className="drive-row" key={driver.name}>
             <span><code>{driver.name}</code><small>{driver.joints.join(', ')}</small></span>
             <input type="range" aria-label={`Drive ${driver.name}`} min={driver.min} max={driver.max} step={driver.step} value={shown} disabled={busy}
@@ -180,60 +185,16 @@ export default function ParametersDialog({ path, parameters, tools, onClose, onE
           {drivers.length > 0 && <JointLimits drivers={drivers} tools={tools} guarded={guarded} busy={busy} />}
         </>}
         {ASSEMBLY_TABS.some(([id]) => id === tab) && <AssemblyTab tab={tab} tools={tools} parameters={parameters} busy={busy} guarded={guarded} onNeedsView={setSeeThrough} />}
-        {tab === 'configurations' && <>
-          <p className="dialog-hint">A configuration is a saved set of what varies in this model: parameter values, and (in the Table tab) the features it suppresses, its materials and its appearances. Applying one changes the MT draft in a single step, so Undo reverts it.</p>
-          <StorageNote inFile={table.inFile} count={configs.length} />
-          <form className="parameter-add" onSubmit={event => { event.preventDefault(); setConfigs(withRow(configs, configName, snapshotValues(parameters))); setConfigName(''); }}>
-            <input aria-label="Configuration name" placeholder="Save the current values as…" value={configName} maxLength={40} onChange={event => setConfigName(event.target.value)} />
-            <button className="button primary" disabled={busy || !configName.trim()}>Save</button>
-          </form>
-          {configs.length ? <table className="parameter-table"><thead><tr><th>Name</th><th>Changes now</th><th /></tr></thead><tbody>{configs.map(config => { const changes = configurationDiff(config, parameters, tools.modules); const count = changes.length; return <tr key={config.name}>
-            <td>{config.name}</td><td className="used-by">{count ? changes.join(', ') : <em>same as current</em>}</td>
-            <td className="row-actions"><button type="button" className="button" disabled={busy || !count || Boolean(previewing)} onClick={() => preview(config)}>Preview</button><button type="button" className="button" disabled={busy || !count} onClick={() => apply(config)}>Apply</button>
-              <button type="button" className="icon-button" title={`Delete ${config.name}`} aria-label={`Delete configuration ${config.name}`} disabled={busy} onClick={() => setConfigs(configs.filter(other => other.name !== config.name))}><Trash2 size={13} /></button></td></tr>; })}</tbody></table>
-            : <p className="dialog-hint">No saved configurations yet.</p>}
-          {configs.length > 0 && <CompareConfigurations configs={configs} tools={tools} busy={busy} guarded={guarded} />}
-        </>}
+      </div>
       </div>
     </div>
   </div>;
 }
 
-// Explore > Compare: the saved configurations built side by side (inspect.sweep with `sets`), the figures that differ marked, so you can
-// choose between them without applying each in turn. Nothing in the model changes.
-function CompareConfigurations({ configs, tools, busy, guarded }) {
-  const [skipped, setSkipped] = useState([]), [result, setResult] = useState(null);   // every configuration is in, a new one too, unless unticked
-  const chosen = configs.filter(config => !skipped.includes(config.name));
-  const run = () => guarded(async () => setResult(await tools.sweep({ sets: chosen.map(config => ({ name: config.name, configuration: config.name, values: config.values || {} })) })));
-  const rows = result?.sets ? compareRows(result.sets) : [];
-  const shown = result?.sets || [];
-  const sets = configurationRows(shown.map(set => configs.find(config => config.name === set.name) || {}));   // only what sets them apart: values, suppressed features, materials, colours
-  return <section className="compare-configs" aria-label="Compare configurations">
-    <h3>Compare side by side</h3>
-    <div className="compare-pick">{configs.map(config => <label key={config.name}><input type="checkbox" checked={!skipped.includes(config.name)} onChange={event => { setSkipped(event.target.checked ? skipped.filter(name => name !== config.name) : [...skipped, config.name]); setResult(null); }} /> {config.name}</label>)}
-      <button type="button" className="button" disabled={busy || chosen.length < 2 || chosen.length > 12} onClick={run}><Play size={13} />{busy ? 'Building…' : `Build and compare ${chosen.length}`}</button></div>
-    {shown.length > 0 && <table className="parameter-table compare-table"><thead><tr><th /> {shown.map(set => <th key={set.name}>{set.name}</th>)}</tr></thead><tbody>
-      {rows.map(row => <tr key={row.id} className={row.differs ? 'differs' : ''}><td>{row.label}</td>{row.cells.map((cell, index) => <td key={index}>{cell === '' ? '—' : cell}</td>)}</tr>)}
-      {sets.rows.map(row => <tr key={row.key} className="differs"><td><code>{row.label}</code></td>{row.cells.map((cell, index) => <td key={index}>{cell || '—'}</td>)}</tr>)}
-      {sets.same > 0 && <tr><td colSpan={shown.length + 1} className="dialog-hint">{sets.same} other settings are the same in all of them.</td></tr>}
-      {shown.some(set => !set.ok) && <tr className="sweep-fail"><td>Builds</td>{shown.map(set => <td key={set.name} title={set.error || ''}>{set.ok ? <Check size={13} /> : <X size={13} />}</td>)}</tr>}
-    </tbody></table>}
-  </section>;
-}
-
 // Where the table is kept: in the file (it travels with it), or still in this browser from an older LOOM.
 function StorageNote({ inFile, count }) {
-  if (inFile) return <p className="dialog-hint">Kept in the MT file: saving the model saves them, and they travel with it.</p>;
-  return count ? <p className="dialog-hint">These were kept in this browser only. The next change writes them into the MT file.</p> : null;
-}
-
-// One cell of a feature, material or appearance column.
-function ExtraCell({ config, column, materials = [], onChange }) {
-  const value = extraCell(config, column), label = `${config.name} ${columnLabel(column)}`;
-  if (column.kind === 'features') return <select aria-label={label} value={value} onChange={event => onChange(event.target.value)}><option value="">-</option><option value="suppressed">suppressed</option><option value="built">built</option></select>;
-  const list = column.kind === 'materials' ? `p13-materials-${column.module}` : undefined;
-  return <><input aria-label={label} defaultValue={value} list={list} placeholder={column.kind === 'materials' ? 'material' : '#rrggbb'} spellCheck={false} onBlur={event => onChange(event.target.value)} />
-    {list && <datalist id={list}>{materials.map(name => <option key={name} value={name} />)}</datalist>}</>;
+  if (inFile) return null;   // the Save button and the dirty dot say what is not saved yet
+  return count ? <p className="pw-note pw-foot">These were kept in this browser only. The next change writes them into the MT file.</p> : null;
 }
 
 function JointLimits({ drivers, tools, guarded, busy }) {
@@ -294,7 +255,7 @@ function DriveSequence({ drivers, tools, guarded, busy }) {
     });
   }
   return <details><summary>Drive a sequence</summary><form className="sweep-form" onSubmit={run}>
-    <p className="dialog-hint">Enter one value per frame for each joint you want to drive. Work and intersection limits are checked between frames. Zero leaves either limit open.</p>
+    <p className="dialog-hint">One value per frame. <InfoTip about="the sequence">For each joint you want to drive. The work and intersection limits are checked between frames. Zero leaves a limit open.</InfoTip></p>
     {drivers.map(driver => <label key={driver.name}>{driver.name} ({driver.unit})<input name={'values-' + driver.name} aria-label={`Sequence for ${driver.name}`} placeholder="Values separated by commas" /></label>)}
     <label>Frame budget<input name="frames" required type="number" min="1" max="400" defaultValue="40" /></label>
     <label>Work budget (s)<input name="work" required type="number" step="any" min="0" defaultValue="0" /></label>
@@ -307,21 +268,21 @@ function DriveSequence({ drivers, tools, guarded, busy }) {
 // Manage > Parameters > Parameter graph: parameters (left, by how many others they read), the modules they drive (right). Point at or click a
 // node: everything it drives lights up.
 function ParameterGraph({ graph, lit, setLit }) {
-  if (!graph.nodes.length) return <p className="dialog-hint">This model has no parameters yet.</p>;
-  const levels = Math.max(...graph.nodes.map(node => node.level)) + 1, columnWidth = 190, rowHeight = 30, boxWidth = 150;
+  if (!graph.nodes.length) return <section className="pw-empty"><h4>Nothing to draw yet</h4><p>Add a parameter first.</p></section>;
+  const levels = Math.max(...graph.nodes.map(node => node.level)) + 1, columnWidth = 290, rowHeight = 30, boxWidth = 200;
   const rows = {}, place = {};
-  for (const node of graph.nodes) { const row = rows[node.level] = (rows[node.level] || 0) + 1; place[node.id] = { x: 12 + node.level * columnWidth, y: 12 + (row - 1) * rowHeight }; }
-  const height = 24 + Math.max(...Object.values(rows)) * rowHeight, width = 24 + levels * columnWidth;
+  for (const node of graph.nodes) { const row = rows[node.level] = (rows[node.level] || 0) + 1; place[node.id] = { x: 12 + node.level * columnWidth, y: 34 + (row - 1) * rowHeight }; }
+  const height = 46 + Math.max(...Object.values(rows)) * rowHeight, width = 24 + (levels - 1) * columnWidth + boxWidth;
   const driven = lit ? drivenBy(graph, lit) : null;
   const on = id => !driven || id === lit || driven.has(id);
   return <>
-    <p className="dialog-hint">Which parameter drives what: an arrow from a parameter to another whose expression uses it, and to every module that reads it. Point at a parameter to see all it changes.</p>
     <div className="p6-graph"><svg width={width} height={height} role="img" aria-label="Parameter graph">
+      <text className="p6-graph-head" x={12} y={18}>Parameters</text>{graph.nodes.some(node => node.kind === 'module') && <text className="p6-graph-head" x={12 + (levels - 1) * columnWidth} y={18}>Features that read them</text>}
       {graph.edges.map(edge => { const a = place[edge.from], b = place[edge.to], shown = driven && on(edge.from) && on(edge.to);
         return <path key={edge.from + edge.to} className={shown ? 'p6-lit' : driven ? 'p6-dim' : ''} d={`M${a.x + boxWidth} ${a.y + 11} C${a.x + boxWidth + 30} ${a.y + 11} ${b.x - 30} ${b.y + 11} ${b.x} ${b.y + 11}`} />; })}
       {graph.nodes.map(node => { const at = place[node.id];
         return <g key={node.id} className={`p6-node-${node.kind}${lit === node.id ? ' p6-lit' : ''}${on(node.id) ? '' : ' p6-dim'}`} onMouseEnter={() => setLit(node.id)} onMouseLeave={() => setLit(null)} onClick={() => setLit(lit === node.id ? null : node.id)}>
-          <rect x={at.x} y={at.y} width={boxWidth} height={22} rx={4} /><text x={at.x + 6} y={at.y + 15}>{(node.label + (node.value ? ` = ${node.value}` : '')).slice(0, 24)}</text>
+          <rect x={at.x} y={at.y} width={boxWidth} height={22} rx={4} /><text x={at.x + 6} y={at.y + 15}>{(node.label + (node.value ? ` = ${node.value}` : '')).slice(0, 34)}</text>
           <title>{node.kind === 'parameter' ? `${node.label} = ${node.value}` : `module ${node.label}`}</title></g>; })}
     </svg></div>
   </>;

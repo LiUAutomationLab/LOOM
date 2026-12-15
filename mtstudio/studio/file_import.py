@@ -50,25 +50,25 @@ def class_text(project, relative, kind, unit, closed, original_name):
         lines += ['    module Geometry.Surfaces.InsertMesh mesh;', f'    mesh.path = "{relative}";', f'    mesh.unit = "{unit}";']
         if closed:
             lines += ['    module Geometry.Surfaces.ConvertMesh body;', '    body.mesh = mesh.surface;']
-            outputs.append('    output Solid body source algorithm.body.solid;')
-        outputs.append('    output Surface mesh source algorithm.mesh.surface;')
+            outputs.append('    output Solid body source steps.body.solid;')
+        outputs.append('    output Surface mesh source steps.mesh.surface;')
         summary = f'{original_name} as a mesh' + (', made a solid with Convert Mesh' if closed else ' (it has open edges, so it is shown but not made a solid)')
     elif kind == 'cloud':
         lines += ['    module Geometry.Surfaces.InsertPointCloud cloud;', f'    cloud.path = "{relative}";', f'    cloud.unit = "{unit}";']
-        outputs.append('    output Surface surface source algorithm.cloud.surface;')
+        outputs.append('    output Surface surface source steps.cloud.surface;')
         summary = f'The surface fitted through the point cloud {original_name}'
     elif closed:
         cls = {'.igs': 'ImportIges', '.iges': 'ImportIges', '.xbf': 'ImportDocument'}.get(Path(relative).suffix.lower(), 'ImportBrep')
         lines += [f'    module Geometry.Import.{cls} body;', f'    body.path = "{relative}";', f'    body.unit = "{unit}";']
-        outputs.append('    output Solid body source algorithm.body.solid;')
+        outputs.append('    output Solid body source steps.body.solid;')
         summary = f'{original_name} read as an exact solid'
     else:
         lines += ['    module Geometry.Surfaces.ImportSurfaceFile faces;', f'    faces.path = "{relative}";', f'    faces.unit = "{unit}";']
-        outputs.append('    output Surface surface source algorithm.faces.surface;')
+        outputs.append('    output Surface surface source steps.faces.surface;')
         summary = f'The faces of {original_name}, as one surface (they do not close a solid)'
     summary = ' '.join(summary.replace('\\', '/').replace('"', "'").split())
-    return '\n'.join([f'MT {project} {{', '  descriptor { usage Template; }', f'  naturalLanguage {{ summary "{summary}. Change the unit if the size is wrong."; }}',
-                      '  methodSignature {', *outputs, '  }', '  configuration { }', '  algorithm {', *lines, '  }', '}', ''])
+    return '\n'.join([f'MT {project} {{', '  descriptor { usage Template; }', f'  about {{ summary "{summary}. Change the unit if the size is wrong."; }}',
+                      '  outputs {', *outputs, '  }', '  parameters { }', '  steps {', *lines, '  }', '}', ''])
 
 
 def import_file(library, stream, length, original_name, unit, create_project):

@@ -1,0 +1,21 @@
+knowledge Geometry.Weldments.Ladder {
+  source "written by Claude with the class, gap audit 2026-12-13 (TR-030); not reviewed by a person";
+  works "straight ladders that stand upright";
+  notFor "a climbing rail with a harness, or landings to rest on: not drawn";
+  input at "the middle of the foot on the floor; empty is the origin";
+  input direction "the way a climber looks, toward the wall; 0 is along X";
+  input height "from the floor to the landing";
+  input width "clear, between the side rails";
+  input rungPitch "the most between two rungs";
+  input above "how far the side rails run on over the landing";
+  input wallGap "from the middle of the rungs to the wall; 0 makes no brackets";
+  input stileSize "of the side rails: tube or flat bar";
+  input rungSize "of the rungs";
+  input cage "hoops and straps round the climber";
+  input cageStart "from the floor to the lowest hoop; 2.2 to 3 m is asked";
+  input material "for the mass and the cut list";
+  input yieldStrength "in MPa; 0 takes the yield strength of the material";
+  input safetyFactor "against yield; 1.5 is a value to start from, the rule names none";
+  input colour "colour of the part (a name, #rrggbb or a material); empty keeps its own";
+  aliases { "ladder"; "fixed ladder"; "access ladder"; "cat ladder"; "rungs"; "caged ladder"; "safety cage"; }
+}

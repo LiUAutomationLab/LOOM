@@ -1,3 +1,4 @@
+import { studioForTests } from './studioForTests.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 
@@ -13,7 +14,7 @@ try {
     localStorage.setItem('mt-studio.tabs.v1', JSON.stringify({ tabs: [path], active: path }));
     localStorage.setItem('mt-rollback-tip-seen', '1');
   }, path);
-  await page.goto(process.env.STUDIO_URL || 'http://127.0.0.1:3031/');
+  await page.goto(studioForTests());
   const extrude = page.locator('.browser-module[data-module="extrude_closed_profile1"]');
   await extrude.waitFor({ timeout: 90000 });
   const bar = page.locator('.browser-rollback').first();

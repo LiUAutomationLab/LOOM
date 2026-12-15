@@ -1,0 +1,5 @@
+{
+  "skill": "write-a-skill",
+  "pick": ["Make a skill for how we design cast pump housings", "Create a skill that teaches agents our weld symbols", "I want a new skill about lifting lugs", "Turn what we just did into a skill", "Write a skill to review gearbox covers the way our shop does"],
+  "skip": ["Make a plugin with a button for our bracket", "Which skill fits a welded frame?", "Design a pump housing with a 40 mm inlet", "Note that there is a missing tool for wall thickness"]
+}

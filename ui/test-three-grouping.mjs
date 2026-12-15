@@ -48,7 +48,7 @@ test('3D Ctrl-click creates a reusable group in the project library', async () =
     await page.goto(`http://127.0.0.1:${port}/`);
     await page.getByRole('textbox', { name: 'Search library' }).fill('SelectionDemo');
     await page.locator('.library-entry').filter({ hasText: 'SelectionDemo' }).click();
-    await page.locator('.lens-switch button').filter({ hasText: '3D' }).click();
+    await page.locator('.lens-switch button[data-view="three"]').click();
     await page.locator('.three-stats').getByText('2 points').waitFor();
     const canvas = page.locator('.three-scene canvas');
     const box = await canvas.boundingBox();

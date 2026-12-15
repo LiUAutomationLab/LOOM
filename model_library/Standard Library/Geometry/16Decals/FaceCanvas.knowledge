@@ -7,7 +7,7 @@ knowledge Geometry.Decals.FaceCanvas {
   input height "the picture's height on the face; 0 keeps its proportions";
   input rotation "how far the picture is turned on the face";
   input opacity "how faded the picture is";
-  input color "the colour of a text: picture";
+  input colour "the colour of a text: picture";
   input reference "on makes it a canvas to model over; off makes it a printed decal";
   aliases { "face canvas"; "sketch picture"; "reference image"; "trace photo"; }
   works "lays an image on the face nearest at as a reference to model over; geometry does not change";

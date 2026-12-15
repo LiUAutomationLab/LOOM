@@ -1,6 +1,6 @@
 MT Caution {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; keyword "caution"; }
-  naturalLanguage {
+  about {
     summary "Text that warns of damage to the product or equipment.";
     concepts {
       Documents.Structure;

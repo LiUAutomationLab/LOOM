@@ -170,7 +170,7 @@ def _frames(raw):
 
 def _within(value, low, high, what, unit, scale):
     from mtstudio.kernel.geometry_assembly import _within as check
-    check(value, low, high, what, unit, scale)
+    return check(value, low, high, what, unit, scale)
 
 
 DEG = 180 / math.pi
@@ -180,7 +180,7 @@ def _limit(raw, key, low_key, high_key, what, unit='deg', scale=DEG):
     from mtstudio.kernel.geometry_kernel import _num
     value = _num(raw.get(key, 0.0), key)
     if low_key in raw or high_key in raw:
-        _within(value, _num(raw.get(low_key, -1e9), low_key), _num(raw.get(high_key, 1e9), high_key), what, unit, scale)
+        value = _within(value, _num(raw.get(low_key, -1e9), low_key), _num(raw.get(high_key, 1e9), high_key), what, unit, scale)
     return value
 
 
@@ -194,7 +194,7 @@ def ball_joint(raw):
     cone = _num(raw.get('coneAngle', math.pi), 'coneAngle')
     if tilt < -1e-12:
         raise ValueError('tilt must not be negative: turn heading by 180 deg to tilt the other way')
-    _within(tilt, 0.0, cone, 'ball joint tilt', 'deg', DEG)
+    tilt = _within(tilt, 0.0, cone, 'ball joint tilt', 'deg', DEG)
     spin = _limit(raw, 'spin', 'spinMin', 'spinMax', 'ball joint spin')
     x, y = _plane_axes(to_axis)
     toward = _add(_mul(x, math.cos(heading)), _mul(y, math.sin(heading)))
@@ -211,8 +211,8 @@ def universal_joint(raw):
     from_origin, from_axis, to_origin, to_axis = _frames(raw)
     limit = abs(_num(raw.get('limit', math.pi / 4), 'limit'))
     first, second = _num(raw.get('angle1', 0.0), 'angle1'), _num(raw.get('angle2', 0.0), 'angle2')
-    _within(first, -limit, limit, 'universal joint angle1', 'deg', DEG)
-    _within(second, -limit, limit, 'universal joint angle2', 'deg', DEG)
+    first = _within(first, -limit, limit, 'universal joint angle1', 'deg', DEG)
+    second = _within(second, -limit, limit, 'universal joint angle2', 'deg', DEG)
     x, y = _plane_axes(to_axis)
     # about the fixed y first, then the fixed x: the same as about x, then about y as it was turned (the cross piece)
     trsf = _then(_mate_trsf(from_origin, from_axis, to_origin, to_axis), _rotation(to_origin, y, second), _rotation(to_origin, x, first))
@@ -577,8 +577,13 @@ def joint_origin(raw):
     position = list(_point(at, 'at'))
     record = {'name': name, 'position': position, 'direction': direction, 'size': 0.0, 'kind': 'joint', 'standard': '', 'stub': 0.0}
     result = dict(solid)
+    before = next((p for p in solid.get('ports') or [] if p.get('name') == name), None)
     result['ports'] = [*[p for p in solid.get('ports') or [] if p.get('name') != name], record]
-    return {'solid': result, 'point': {'coordinates': position, 'direction': direction}}
+    point = {'coordinates': position, 'direction': direction}
+    if before and math.dist([*before['position'], *before['direction']], [*position, *direction]) > 1e-9:      # the last one won without a word (MT review B6, 2026-12-13)
+        where = ', '.join(f'{c * 1000:g}' for c in before['position'])
+        point['warnings'] = [f"The part already has a joint origin called '{name}', at [{where}] mm: this one takes its place, so a joint on '{name}' goes here. Give one of them another name"]
+    return {'solid': result, 'point': point}
 
 
 def _origin_named(solid, name, what):
@@ -604,7 +609,9 @@ def origin_joint(raw):
     if kind not in ('rigid', 'revolute', 'slider', 'cylindrical'):
         raise ValueError('kind must be one of: rigid, revolute, slider, cylindrical')
     mine, theirs = _origin_named(raw['solid'], raw.get('origin'), 'part'), _origin_named(raw['parent'], raw.get('parentOrigin'), 'parent')
-    to_axis = [-c for c in theirs['direction']] if raw.get('flip') else list(theirs['direction'])
+    to_axis = list(theirs['direction'])
+    if raw.get('flip'):
+        mine = {**mine, 'direction': [-c for c in mine['direction']]}      # the part is turned over: an offset still runs out of the parent's origin
     frame = {'fromPoint': {'coordinates': mine['position']}, 'fromNx': mine['direction'][0], 'fromNy': mine['direction'][1], 'fromNz': mine['direction'][2],
              'toPoint': {'coordinates': theirs['position']}, 'toNx': to_axis[0], 'toNy': to_axis[1], 'toNz': to_axis[2]}
     keys = ('solid', 'angle', 'angleMin', 'angleMax', 'offset', 'offsetMin', 'offsetMax')
@@ -618,12 +625,12 @@ CONSTRAINTS = ('coincident', 'distance', 'angle', 'parallel', 'perpendicular', '
 
 def _nearest(shape, candidates, point):
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from mtstudio.kernel.true_distance import distance as true_distance
     from OCP.gp import gp_Pnt
     vertex = BRepBuilderAPI_MakeVertex(gp_Pnt(*point)).Vertex()
     best, found = None, None
     for item in candidates:
-        measure = BRepExtrema_DistShapeShape(vertex, item)
+        measure = true_distance(vertex, item)
         if measure.IsDone() and (best is None or measure.Value() < best - 1e-12):
             best, found = measure.Value(), item
     return found, best
@@ -668,6 +675,21 @@ def _remembered_face(shape, faces, face, point, facing, name=None):
         return face
 
 
+def _remembered_edge(shape, edges, edge, point, name=None):
+    """A mate's edge pick (a hole's rim), remembered and named as a face pick is: by the steps that made the two faces it lies between. A rim was
+    found again by its place only, so a pin jumped to the next hole when its own hole was moved past it."""
+    from mtstudio.kernel import pick_memory
+
+    def rows():
+        return [(distance if distance is not None else math.inf, other, None, True) for other in edges for _, distance in [_nearest(shape, [other], point)]]
+    try:
+        chosen = pick_memory.prefer('edge', point, None, [edge], rows, shape, pick_memory.face_maker(name))[0]
+        pick_memory.remember('edge', point, None, [chosen], shape)
+        return chosen
+    except Exception:       # the memory is a help, never a new way to fail a mate
+        return edge
+
+
 def _plane_normal(face):
     from OCP.BRepAdaptor import BRepAdaptor_Surface
     from OCP.GeomAbs import GeomAbs_Plane
@@ -681,12 +703,31 @@ def _plane_normal(face):
 
 
 def entity(solid, point, kind='face', facing=None, name=None):
+    """_entity with the memory of picks kept per part: the second of two equal links took the wrong hole, the one the first link was clicked on."""
+    from mtstudio.kernel import pick_memory
+    from mtstudio.kernel.named_faces import own_step
+    token = pick_memory.PART.set(own_step(solid))
+    try:
+        return _entity(solid, point, kind, facing, name)
+    finally:
+        pick_memory.PART.reset(token)
+
+
+def _entity(solid, point, kind='face', facing=None, name=None):
     """What was picked near `point` on the solid, as the solver sees it: {'kind': 'plane', p, d (outward normal)}, {'kind': 'axis', p, d, r (cylinder,
     cone, straight or circular edge)} or {'kind': 'point', p, r (a sphere's centre)}, with `surface` naming what it was.
 
     `facing` is the outward normal the pick had when it was clicked. A pick is a point, so when the solid changes (the parent of a mate made
     shorter) the point may no longer lie on any face, and the nearest face may be the side, not the end that was clicked: then a flat face
-    facing the same way is taken, the nearest of those. A point still on a face keeps that face."""
+    facing the same way is taken, the nearest of those. A point still on a face keeps that face.
+
+    A name "@seat" is the joint origin called seat on the part: its point, with its axis as the way out of it (gap audit AS-065)."""
+    if getattr(name, 'found', None):      # a face given by name and found already (kernel.named_faces)
+        return dict(name.found)
+    if str(name or '').startswith('@'):
+        record = _origin_named(solid, name[1:], 'part')
+        place, way = list(record['position']), _unit(list(record['direction']))
+        return {'kind': 'axis' if kind == 'edge' else 'plane', 'p': place, 'd': way, 'r': 0.0, 'surface': 'joint origin', **({} if kind == 'edge' else {'c': place})}
     from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
     from OCP.BRepGProp import BRepGProp_Face
     from OCP.GeomAbs import GeomAbs_Circle, GeomAbs_Cone, GeomAbs_Cylinder, GeomAbs_Line, GeomAbs_Plane, GeomAbs_Sphere
@@ -695,11 +736,15 @@ def entity(solid, point, kind='face', facing=None, name=None):
     from OCP.TopAbs import TopAbs_REVERSED
     from OCP.gp import gp_Pnt, gp_Vec
     from mtstudio.kernel.geometry_kernel import _unique_edges, _unique_faces, shape_of
+    from mtstudio.kernel.mate_notes import lost_pick
     shape = shape_of(solid)
     if kind == 'edge':
-        edge, gap = _nearest(shape, _unique_edges(shape), point)
+        edges = _unique_edges(shape)
+        edge, gap = _nearest(shape, edges, point)
         if edge is None:
             raise ValueError('The solid has no edges to pick')
+        edge = _remembered_edge(shape, edges, edge, point, name)
+        lost_pick(shape, edge, _nearest(shape, [edge], point)[1], 'edge', name, False)
         curve = BRepAdaptor_Curve(edge)
         if curve.GetType() == GeomAbs_Line:
             line = curve.Line()
@@ -708,18 +753,24 @@ def entity(solid, point, kind='face', facing=None, name=None):
         if curve.GetType() == GeomAbs_Circle:
             circle = curve.Circle()
             loc, d = circle.Location(), circle.Axis().Direction()
-            return {'kind': 'axis', 'p': [loc.X(), loc.Y(), loc.Z()], 'd': [d.X(), d.Y(), d.Z()], 'r': circle.Radius(), 'surface': 'circular edge'}
+            way = [d.X(), d.Y(), d.Z()]
+            return {'kind': 'axis', 'p': [loc.X(), loc.Y(), loc.Z()], 'd': way, 'r': circle.Radius(), 'surface': 'circular edge',
+                    'outward': _rim_outward(shape, edge, [loc.X(), loc.Y(), loc.Z()], way)}
         raise ValueError('The picked edge is neither straight nor circular: pick a straight or circular edge, or a face')
     faces = _unique_faces(shape)
     face, gap = _nearest(shape, faces, point)
     if face is None:
         raise ValueError('The solid has no faces to pick')
-    if facing is not None and gap is not None and gap > 1e-7:     # the pick is off the solid now: the face that faces the way it did
+    if facing is not None and gap is not None:     # the pick is off the solid now, or on the edge of two faces: the face that faces the way it did
         same = _facing_planes(shape, faces, facing)
         if same:
-            face, gap = _nearest(shape, same, point)
+            other, beside = _nearest(shape, same, point)
+            if gap > 1e-7 or beside <= 1e-7:
+                face, gap = other, beside
     if facing is not None:
         face = _remembered_face(shape, faces, face, point, facing, name)
+    normal_now = _plane_normal(face) if facing is not None else None
+    lost_pick(shape, face, _nearest(shape, [face], point)[1], 'face', name, normal_now is not None and _dot(normal_now, _unit(list(facing))) > 0.9994)
     surface = BRepAdaptor_Surface(face)
     kind_of = surface.GetType()
     sign = -1.0 if face.Orientation() == TopAbs_REVERSED else 1.0
@@ -747,10 +798,46 @@ def entity(solid, point, kind='face', facing=None, name=None):
     return {'kind': 'plane', 'p': [at.X(), at.Y(), at.Z()], 'd': _unit([normal.X(), normal.Y(), normal.Z()]), 'r': 0.0, 'surface': 'tangent plane'}
 
 
+ROUND_MATES = ('concentric', 'insert')
+
+
+def origin_as(pick, kind):
+    """A joint origin is a flat place for most mates, and its axis for the ones that line up axes."""
+    if pick.get('surface') != 'joint origin' or pick['kind'] == 'axis' or kind not in ROUND_MATES:
+        return pick
+    return {**{key: value for key, value in pick.items() if key != 'c'}, 'kind': 'axis'}
+
+
+def _rim_outward(shape, edge, centre, along):
+    """+1 when the way out of the part at a circular rim is along `along` (the circle's axis), -1 when it is against it: the outward normal of
+    the flat face at the rim, else (a chamfered or rounded rim) the end of the round faces on its axis that the rim is nearer to. The circle's
+    own direction says nothing about it, so a gap measured along that went into the plate at one rim and out of it at the other."""
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE
+    from OCP.TopExp import TopExp
+    from mtstudio.kernel.geometry_joint_options import _coaxial, _edges_of, _samples
+    from mtstudio.kernel.occ_compat import occ_face, shape_ancestor_map
+    ancestors = shape_ancestor_map()
+    TopExp.MapShapesAndAncestors_s(shape, TopAbs_EDGE, TopAbs_FACE, ancestors)
+    faces = [occ_face(face) for face in ancestors.FindFromKey(edge)] if ancestors.Contains(edge) else []
+    for face in faces:
+        normal = _plane_normal(face)
+        if normal is not None and abs(_dot(normal, along)) > 0.999:
+            return 1.0 if _dot(normal, along) > 0 else -1.0
+    reach = [_dot(_sub(p, centre), along) for face in faces if _coaxial(face, centre, along) for rim in _edges_of(face) for p in _samples(rim)]
+    return -1.0 if reach and max(reach) > -min(reach) else 1.0
+
+
 def _face_centre(face):
+    """The middle of a flat face's outline: a hole in it does not move the middle (gap audit AS-051)."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
     from OCP.BRepGProp import BRepGProp
+    from OCP.BRepTools import BRepTools
     from OCP.GProp import GProp_GProps
     props = GProp_GProps()
+    outline = BRepBuilderAPI_MakeFace(BRep_Tool.Surface_s(face), BRepTools.OuterWire_s(face), True)
+    if outline.IsDone():
+        face = outline.Face()
     BRepGProp.SurfaceProperties_s(face, props)
     c = props.CentreOfMass()
     return [c.X(), c.Y(), c.Z()]
@@ -760,7 +847,7 @@ def _turn_to(a, target, angle):
     """(axis, turn) that brings direction a to `angle` from target by the smallest turn."""
     now = _angle_between(a, target)
     axis = _cross(a, target)
-    if _norm(axis) <= 1e-12:
+    if _norm(axis) <= TOL:      # parallel but for rounding, as after an earlier mate: shorter than _unit takes
         axis = _perpendicular(a)
     return _unit(axis), now - angle
 
@@ -779,6 +866,21 @@ def _off_axis(p, axis_point, axis_dir):
     return _sub(v, _mul(axis_dir, _dot(v, axis_dir)))
 
 
+def _side_of(kind, gap, side, flip):
+    """Which side of a flat face an axis or a centre goes: tangent always on the outside (flip: the inside), wherever the part was drawn, so a
+    shaft drawn in the plate does not stay in it; a distance stays on the side the part is on."""
+    if kind == 'tangent':
+        return -gap if flip else gap
+    return math.copysign(gap, side if abs(side) > 1e-12 else 1.0)
+
+
+def touching(a, b):
+    """The distance between two round things that touch (a flat face counts 0): the radii together, or their difference for a pin inside a bore."""
+    ra, rb = float(a.get('r') or 0.0), float(b.get('r') or 0.0)
+    inside = [e.get('outside') is False for e in (a, b)]
+    return abs(ra - rb) if a['kind'] != 'plane' and b['kind'] != 'plane' and inside[0] != inside[1] else ra + rb
+
+
 def solve_constraint(a, b, kind, distance=0.0, angle=0.0, flip=False, aim=None):
     """The smallest rigid move (an Open CASCADE gp_Trsf) of the part that makes its entity `a` meet the parent's entity `b` the way `kind` says.
     `aim`, for two axes, is the direction a['d'] must end up along (from the picks: the part's clicked end into the parent's clicked opening);
@@ -793,10 +895,15 @@ def solve_constraint(a, b, kind, distance=0.0, angle=0.0, flip=False, aim=None):
     if a.get('d') is not None and b.get('d') is not None:
         da, db = a['d'], b['d']
         wanted = None
-        if kind == 'angle':
+        mixed = pair == {'plane', 'axis'}      # a face is compared as a face: its normal stands square to it, an axis or edge runs along itself
+        if kind == 'angle' and mixed:
+            wanted = (db, math.pi / 2 + (angle if flip else -angle))        # 0 lies along the face, 90 deg stands on it
+        elif kind == 'angle':
             target = _mul(db, -1.0) if ka == kb == 'plane' and not flip else db
             wanted = (target, angle)
-        elif kind == 'perpendicular' or (pair == {'plane', 'axis'} and kind in ('coincident', 'distance', 'tangent')):
+        elif kind == 'perpendicular' and mixed:
+            wanted = (db if (_dot(da, db) >= 0) != bool(flip) else _mul(db, -1.0), 0.0)     # the axis stands on the face, the nearer way round
+        elif kind == 'perpendicular' or (kind == 'parallel' and mixed) or (pair == {'plane', 'axis'} and kind in ('coincident', 'distance', 'tangent')):
             wanted = (db, math.pi / 2)
         elif ka == kb == 'plane' and kind in ('coincident', 'distance'):
             wanted = (db if flip else _mul(db, -1.0), 0.0)        # face against face (normals opposed), or flush with flip
@@ -822,27 +929,27 @@ def solve_constraint(a, b, kind, distance=0.0, angle=0.0, flip=False, aim=None):
     if kind == 'tangent':
         if ka == 'plane' and kb == 'plane':
             raise ValueError('Two flat faces are not tangent: use coincident (face against face) or distance')
-        gap = distance + a2.get('r', 0.0) + b.get('r', 0.0)
+        gap = distance + touching(a2, b)
     if kb == 'plane' and ka in ('plane', 'axis', 'point'):
         side = _dot(_sub(a2['p'], b['p']), b['d'])
-        want = gap if ka == 'plane' else math.copysign(gap, side if abs(side) > 1e-12 else 1.0)
+        want = gap if ka == 'plane' else _side_of(kind, gap, side, flip)
         shift = _mul(b['d'], want - side)
     elif ka == 'plane' and kb in ('axis', 'point'):
         side = _dot(_sub(b['p'], a2['p']), a2['d'])
-        want = math.copysign(gap, side if abs(side) > 1e-12 else 1.0)
+        want = _side_of(kind, gap, side, flip)
         shift = _mul(a2['d'], side - want)
     elif kb == 'axis' or ka == 'axis':
         along = b['d'] if kb == 'axis' else a2['d']
         base, moving = (b['p'], a2['p']) if kb == 'axis' else (a2['p'], b['p'])
         off = _off_axis(moving, base, along)               # from the axis to the other entity, square to it
         size = _norm(off)
-        unit_off = _unit(off) if size > 1e-12 else _perpendicular(along)
+        unit_off = _unit(off) if size > TOL else _perpendicular(along)
         change = _sub(_mul(unit_off, gap), off)              # how far the other entity must move, square to the axis
         shift = change if kb == 'axis' else _mul(change, -1.0)
     else:                                                    # point and point
         off = _sub(a2['p'], b['p'])
         size = _norm(off)
-        unit_off = _unit(off) if size > 1e-12 else [0.0, 0.0, 1.0]
+        unit_off = _unit(off) if size > TOL else [0.0, 0.0, 1.0]
         shift = _sub(_mul(unit_off, gap), off)
     return _then(turn, _translation(shift))
 
@@ -909,6 +1016,9 @@ def advanced_mate(a, b, kind, extra, distance=0.0, high_distance=0.0, angle=0.0,
             raise ValueError('A limit angle mate needs a direction on both sides: a flat face, a cylinder or an edge')
         if high_angle < angle:
             raise ValueError('maxAngle is less than angle: give the angle range smallest first')
+        if a['kind'] != b['kind']:       # an axis or edge against a face: the angle to the face itself, as the angle mate has it
+            lean = (math.pi / 2 - _angle_between(a['d'], b['d'])) * (-1.0 if flip else 1.0)
+            return solve_constraint(a, b, 'angle', 0.0, min(max(lean, angle), high_angle), flip)
         target = _mul(b['d'], -1.0) if a['kind'] == b['kind'] == 'plane' and not flip else b['d']
         now = _angle_between(a['d'], target)
         axis, amount = _turn_to(a['d'], target, min(max(now, angle), high_angle))
@@ -929,7 +1039,7 @@ def pick_mate(a, b, kind, distance=0.0, flip=False, aim=None):
         raise ValueError('An insert mate needs two circular rims: pick the edge of a hole or of a round end on each part')
     turn = solve_constraint(a, b, 'parallel', 0.0, 0.0, flip, aim)
     a2 = _moved_entity(a, turn)
-    return _then(turn, _translation(_sub(_add(b['p'], _mul(b['d'], distance)), a2['p'])))
+    return _then(turn, _translation(_sub(_add(b['p'], _mul(b['d'], distance * b.get('outward', 1.0))), a2['p'])))     # the gap goes out of the parent
 
 
 def _more_picks(raw, kind, start):
@@ -957,29 +1067,109 @@ def _more_picks(raw, kind, start):
     return out
 
 
+def _fixed_target(raw):
+    """toPlane (a plane of the origin or of a step) or toLine (an axis, a sketch line) as the mate's target."""
+    from mtstudio.kernel.geometry_kernel import _line
+    if raw.get('toPlane') is not None:
+        origin, normal = raw['toPlane']['origin'], raw['toPlane']['normal']
+        return {'kind': 'plane', 'p': list(origin), 'd': _unit(list(normal)), 'r': 0.0, 'surface': 'plane', 'c': list(origin)}
+    start, end = _line(raw['toLine'], 'toLine')
+    return {'kind': 'axis', 'p': list(start), 'd': _unit(_sub(list(end), list(start))), 'r': 0.0, 'surface': 'line'}
+
+
+def _turn_axis(raw, start):
+    """The edge (or round face) picked with `about`, on the part or on its parent, whichever it lies on, as an axis."""
+    from mtstudio.kernel.geometry_kernel import _point, shape_of, _unique_edges
+    at = list(_point(raw['about'], 'about'))
+    sides = [raw['solid'], *([raw['parent']] if raw.get('parent') is not None else [])]
+    gaps = [_nearest(shape_of(side), _unique_edges(shape_of(side)), at)[1] for side in sides]
+    best = min(range(len(sides)), key=lambda i: gaps[i] if gaps[i] is not None else math.inf)
+    found = entity(sides[best], at, 'edge', name=raw['about'].get('face') if isinstance(raw['about'], dict) else None)
+    return move_entity(found, start) if best == 0 and start is not None else found
+
+
+def angle_about(a, b, axis, angle, flip):
+    """The turn about the picked axis that brings the part's face (or axis) to `angle` from the parent's, the nearer of the two ways."""
+    if a.get('d') is None or b.get('d') is None:
+        raise ValueError('An angle mate needs a direction on both sides: pick a flat face, a cylinder or an edge, not a sphere')
+    u, da = _unit(axis['d']), a['d']
+    if a['kind'] != b['kind']:
+        target, wanted = b['d'], math.sin(angle) * (-1.0 if flip else 1.0)      # against a face: 0 lies along it
+    else:
+        target, wanted = (_mul(b['d'], -1.0) if a['kind'] == 'plane' and not flip else b['d']), math.cos(angle)
+    along = _dot(da, u) * _dot(target, u)                        # this part of the direction does not turn
+    c, s = _dot(da, target) - along, _dot(_cross(u, da), target)
+    reach = math.hypot(c, s)
+    if reach < 1e-9:
+        raise ValueError('Turning about the picked edge does not change this angle: pick another edge to turn about')
+    share = (wanted - along) / reach
+    if abs(share) > 1 + 1e-9:
+        raise ValueError(f'Turning about the picked edge cannot reach {math.degrees(angle):.4g} deg: pick another edge to turn about')
+    middle, half = math.atan2(s, c), math.acos(max(-1.0, min(1.0, share)))
+    turns = [math.atan2(math.sin(value), math.cos(value)) for value in (middle + half, middle - half)]
+    if angle > math.pi + 1e-9:      # past the half turn: measured on round the edge, so the other side of it (DM-127)
+        return _rotation(axis['p'], u, turns[1])
+    return _rotation(axis['p'], u, min(turns, key=abs))
+
+
+def _without_turn(raw, picks, kind, trsf, start, aim):
+    """The dragged part of a concentric mate with its turn locked: turned as it is without the drag, slid along the axis as far as it was dragged."""
+    from mtstudio.kernel.geometry_kernel import _num
+    plain = move_entity(picks[0], start.Inverted())
+    rest = solve_constraint(plain, picks[1], kind, _num(raw.get('distance', 0.0), 'distance'), 0.0, bool(raw.get('flip')), aim)
+    along = _unit(picks[1]['d'])
+    slid = _dot(_sub(_apply_point(trsf, picks[0]['p']), _apply_point(rest, plain['p'])), along)
+    return _then(rest, _translation(_mul(along, slid))).Multiplied(start.Inverted())
+
+
+def _unused_number(raw, kind):
+    """A distance or an angle that this kind of mate does not read is told: 3 mm on a coincident mate moved nothing, and nothing said so."""
+    from mtstudio.kernel.geometry_kernel import _num
+    from mtstudio.kernel.mate_notes import note
+    for key, unread, use in (('distance', ('coincident', 'concentric', 'parallel', 'perpendicular', 'angle'), 'distance'),
+                             ('angle', ('coincident', 'concentric', 'parallel', 'perpendicular', 'distance', 'tangent', 'insert', 'flush'), 'angle')):
+        if kind in unread and abs(_num(raw.get(key) or 0.0, key)) > 1e-12:
+            note(f'a {kind} mate does not use its {key}: set kind to "{use}", or take the {key} out')
+
+
 def constrain(raw):
     from mtstudio.kernel.geometry_kernel import _num, _point
     kind = str(raw.get('kind') or 'coincident').strip().lower()
     kind = {name.lower(): name for name in ADVANCED_MATES}.get(kind, kind)      # profileCentre, limitDistance ... as written
     from mtstudio.kernel.geometry_joint_options import AXIS_ENDS, _word, is_round, picked_axes
+    from mtstudio.kernel.geometry_joint_options import on_parent, on_part
+    from mtstudio.kernel.named_faces import level_of, line_of, mate_asks, of_this_file, resolve
+    line = line_of(raw)
+    raw = on_part(on_parent(resolve(raw)))      # picks given in the parts' own coordinates, put where the parts stand
     ends = _word(raw, 'axisEnds', AXIS_ENDS, 'flip')
     picks, clicks = [], []
     for solid_key, point_key, entity_key in (('solid', 'fromPoint', 'fromEntity'), ('parent', 'toPoint', 'toEntity')):
+        if solid_key == 'parent' and (raw.get('toPlane') is not None or raw.get('toLine') is not None):
+            picks.append(_fixed_target(raw))      # a plane or a line of the assembly itself (AS-069, AS-070)
+            clicks.append((list(picks[-1]['p']), 'face' if picks[-1]['kind'] == 'plane' else 'edge'))
+            continue
+        if raw.get(solid_key) is None or raw.get(point_key) is None:
+            raise ValueError('Click a face or an edge on the part to mate to, or choose a plane, an axis or a line of the assembly')
         what = str(raw.get(entity_key) or 'face').strip().lower()
         if what not in ENTITIES:
             raise ValueError(f"{entity_key} must be face or edge")
         clicks.append((list(_point(raw[point_key], point_key)), what))
         carried = raw[point_key].get('direction') if isinstance(raw[point_key], dict) else None
         named = raw[point_key].get('face') if isinstance(raw[point_key], dict) else None     # the face's name in the pick (AS-010)
-        picks.append(entity(raw[solid_key], clicks[-1][0], what, facing=carried if what == 'face' else None, name=named))
+        picks.append(origin_as(entity(raw[solid_key], clicks[-1][0], what, facing=carried if what == 'face' else None, name=named), kind))
+    _unused_number(raw, kind)
     aim = None
-    if ends == 'picks' and kind in ('coincident', 'distance', 'concentric', 'insert') and is_round(picks[0]) and is_round(picks[1]):
+    if ends == 'picks' and kind in ('coincident', 'distance', 'concentric', 'insert') and is_round(picks[0]) and is_round(picks[1]) and raw.get('parent') is not None and raw.get('toLine') is None:
         lead, into = picked_axes(raw['solid'], *clicks[0], picks[0], raw['parent'], *clicks[1], picks[1])
         aim = into if _dot(lead, picks[0]['d']) > 0 else _mul(into, -1.0)   # a['d'] turned so that the part's clicked end leads into the opening
     start = (start_moves(raw, 'start', 1) or [None])[0]     # the drag's start pose (AS-017): the part is picked as drawn, then solved from there
     if start is not None:
         picks[0] = move_entity(picks[0], start)
-    if kind in PICK_MATES:   # insert and flush, as in the mate set, on one Constrain too (audit AS-009)
+    if kind == 'angle' and raw.get('about') is None and _num(raw.get('angle', 0.0), 'angle') > math.pi + 1e-9:
+        raise ValueError('An angle of more than 180 degrees needs an edge to turn about: pick it under about, or use the rest of the full turn')
+    if kind == 'angle' and raw.get('about') is not None:      # turned about the edge the user picked, not one the solver chose (AS-043)
+        trsf = angle_about(picks[0], picks[1], _turn_axis(raw, start), _num(raw.get('angle', 0.0), 'angle'), bool(raw.get('flip')))
+    elif kind in PICK_MATES:   # insert and flush, as in the mate set, on one Constrain too (audit AS-009)
         trsf = pick_mate(picks[0], picks[1], kind, _num(raw.get('distance', 0.0), 'distance'), bool(raw.get('flip')), aim)
     elif kind in ADVANCED_MATES:     # symmetric, width, profile centre, limit distance and angle (audit AS-009 round 3)
         trsf = advanced_mate(picks[0], picks[1], kind, _more_picks(raw, kind, start), _num(raw.get('distance', 0.0), 'distance'),
@@ -987,14 +1177,39 @@ def constrain(raw):
                              _num(raw.get('maxAngle', math.pi), 'maxAngle'), bool(raw.get('flip')))
     else:
         trsf = solve_constraint(picks[0], picks[1], kind, _num(raw.get('distance', 0.0), 'distance'), _num(raw.get('angle', 0.0), 'angle'), bool(raw.get('flip')), aim)
+    if raw.get('lockTurn') and start is not None and picks[0].get('d') is not None:      # dragged: it may slide along the axis, not turn about it
+        trsf = _without_turn(raw, picks, kind, trsf, start, aim)
+    from mtstudio.kernel.mates_together import asked, together
+    ask = lambda side: asked(kind, side, picks[1], _num(raw.get('distance', 0.0), 'distance'), _num(raw.get('angle', 0.0), 'angle'), bool(raw.get('flip')))
+    if start is None and raw.get('about') is None:      # a move that would undo an earlier mate of this part: solved with it (AS-076)
+        trsf = together(of_this_file(raw['solid'], 'holds'), ask(picks[0]), trsf)
     landed = _moved_entity(picks[0], trsf)        # the part's pick where the solve put it (picks[0] is already at the drag's start)
     if start is not None:
         trsf = trsf.Multiplied(start)
-    from mtstudio.kernel.geometry_mate_check import overlap_note, stamp_constrain
-    result = moved(raw['solid'], trsf)
+    from mtstudio.kernel.geometry_joint_options import _bodies, held_together
+    from mtstudio.kernel.geometry_mate_check import overlap_note, stamp_constrain, stamp_turn
+    bodies, lead = _bodies(raw)      # a sub-assembly moves as a whole with the part clicked (AS-003)
+    placed = [moved(body, trsf) for body in bodies]
+    kept = held_together(bodies, placed, lead)
+    if kept is not placed:
+        return {'solid': kept[lead], 'solids': kept}
     # the Constrain leaves a record on the part, checked again after the build, as a Mate's is (audit AS-002 round 3)
-    result = stamp_constrain(result, raw['parent'], landed, picks[1], kind, bool(raw.get('flip')), _num(raw.get('distance', 0.0), 'distance'))
-    return overlap_note(result, raw['parent'])     # a part left inside its parent is told (hands-on HA-15)
+    parent, mine = raw.get('parent'), ask(landed)
+    if mine is not None:
+        level = level_of(raw['solid'])
+        placed[lead]['holds'] = [*(row for row in placed[lead].get('holds') or [] if row.get('level', level) == level), {**mine, 'level': level}]
+        if line:      # for a ring of parts (named_faces.ring)
+            placed[lead] = mate_asks(placed[lead], bodies[lead], parent, landed, picks[1], line, kind, mine['distance'], mine['angle'], mine['flip'])
+    if parent is None:
+        return {'solid': placed[lead], 'solids': placed}
+    placed[lead] = stamp_constrain(placed[lead], parent, landed, picks[1], kind, bool(raw.get('flip')), _num(raw.get('distance', 0.0), 'distance'))
+    if raw.get('lockTurn'):
+        placed[lead] = stamp_turn(placed[lead], parent, picks[1])
+    from mtstudio.kernel.mate_notes import fit_note
+    why = fit_note(picks[0], picks[1], kind)
+    if not (line and line['more']):
+        placed = [overlap_note(body, parent, why) for body in placed]     # a part left inside its parent is told (hands-on HA-15)
+    return {'solid': placed[lead], 'solids': placed}
 
 
 # ---------------------------------------------------------------- components

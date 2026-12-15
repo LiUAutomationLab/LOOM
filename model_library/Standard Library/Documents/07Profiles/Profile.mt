@@ -1,6 +1,6 @@
 MT Profile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L4"; }
-  naturalLanguage {
+  about {
     summary "How a document is built: which blocks it is made of and how it is read.";
     concepts {
       Documents.Profile;

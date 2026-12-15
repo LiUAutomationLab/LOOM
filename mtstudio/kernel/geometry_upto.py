@@ -163,8 +163,8 @@ def _pieces(shape):
 
 
 def _gap(a, b):
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-    distance = BRepExtrema_DistShapeShape(a, b)
+    from mtstudio.kernel.true_distance import distance as true_distance
+    distance = true_distance(a, b)
     return distance.Value() if distance.IsDone() else math.inf
 
 

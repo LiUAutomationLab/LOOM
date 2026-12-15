@@ -7,7 +7,7 @@ export const STARTERS = [
     "hint": "One point to build on: sketch, extrude, cut, fillet.",
     "where": "tile",
     "icon": "Box",
-    "source": "MT NewModel {\n  // This file's kind (role) and whether it is reusable (Template).\n  descriptor { role Part; usage Template; }\n\n  // One plain sentence for the library. Rewrite it for your part.\n  naturalLanguage { summary \"A new part: one point at the origin. Sketch on a plane, then extrude, cut, fillet.\"; }\n\n  // What comes out; \"source\" names the step that makes it.\n  methodSignature {\n    output Point origin source algorithm.origin.point;\n  }\n\n  // Changeable inputs, e.g.  parameter Length width default 60 mm;\n  configuration { }\n\n  // Steps, top to bottom. Next: a sketch, then Extrude, Cut or Fillet.\n  algorithm {\n    module Geometry.Points.PointXYZ origin;\n    origin.x = 0 m;\n    origin.y = 0 m;\n    origin.z = 0 m;\n  }\n}"
+    "source": "MT NewModel {\n  // What this file is: a part others can use with their own sizes.\n  descriptor { role Part; usage Template; }\n\n  // What the part is and what it is for, as the library shows it.\n  about { summary \"A new part: one point at the origin. Sketch on a plane, then extrude, cut, fillet.\"; }\n\n  // What this part gives to others; \"source\" is the step that makes it.\n  outputs {\n    output Point origin source steps.origin.point;\n  }\n\n  // Sizes you can change, such as: parameter Length width default 60 mm;\n  parameters { }\n\n  // How it is built, from top to bottom: sketch, extrude, cut, fillet.\n  steps {\n    module Geometry.Points.PointXYZ origin;\n      origin.x = 0 m;\n      origin.y = 0 m;\n      origin.z = 0 m;\n  }\n}"
   },
   {
     "id": "assembly",
@@ -15,7 +15,15 @@ export const STARTERS = [
     "hint": "An empty list of parts, and the steps: ground, connect, collect.",
     "where": "tile",
     "icon": "Boxes",
-    "source": "MT NewModel {\n  // This file's kind (role) and whether it is reusable (Template).\n  descriptor { role Assembly; usage Template; }\n\n  // One plain sentence for the library. Rewrite it for your assembly.\n  naturalLanguage { summary \"A new assembly: bring in the parts, ground one, connect the rest.\"; }\n\n  // Each part you insert becomes an output; this empty list then goes. The Assembly role also gives the file a `parts` port\n  // (every part output, in order), so another assembly can insert this one as a single sub-assembly. Until a part is in, this\n  // empty list is that port: a file needs one output.\n  methodSignature {\n    output List<Solid> parts source algorithm.parts;\n  }\n\n  // Changeable inputs, e.g.  parameter Angle open default 0 deg;\n  configuration { }\n\n  // Steps: add parts, ground one, connect the rest with joints or mates.\n  algorithm {\n    let List<Solid> parts = [];\n  }\n}"
+    "source": "MT NewModel {\n  // What this file is: an assembly others can use with their own sizes.\n  descriptor { role Assembly; usage Template; }\n\n  // What the assembly is and what it is for, as the library shows it.\n  about { summary \"A new assembly: bring in the parts, ground one, connect the rest.\"; }\n\n  // Every part in the assembly, one output each. Another assembly that\n  // inserts this one gets them together, as its `parts`.\n  outputs {\n    output List<Solid> parts source steps.parts;   // empty for now: the first part you insert takes its place\n  }\n\n  // Values you can change, such as: parameter Angle open default 0 deg;\n  parameters { }\n\n  // How it goes together: the parts, one grounded, the rest joined to it.\n  steps {\n    let List<Solid> parts = [];\n  }\n}"
+  },
+  {
+    "id": "skeleton",
+    "label": "Skeleton",
+    "hint": "Planes and sketches that the parts of an assembly are placed on.",
+    "where": "tile",
+    "icon": "Frame",
+    "source": "MT NewModel {\n  // What this file is: planes and sketches that other parts stand on.\n  descriptor { role Part; usage Template; skeleton true; }\n\n  // What the skeleton is and what it is for, as the library shows it.\n  about { summary \"A new skeleton: one layout sketch. Other parts are placed on its points and lines, or read them.\"; }\n\n  // What an assembly and its parts can use. To add a plane, an axis,\n  // a point or a sketch, right-click it and choose Use in other parts.\n  outputs {\n    output Plane layout source steps.layout.plane;\n  }\n\n  // Sizes you can change, such as: parameter Length width default 60 mm;\n  parameters { }\n\n  // The planes and the sketches, from top to bottom.\n  steps {\n    module Geometry.Planes.StandardPlane base;\n      base.orientation = \"XY\";\n    module Geometry.Sketches.Sketch layout;\n      layout.plane = base.plane;\n      layout.entities = [\"point origin 0 0 fixed\"];\n  }\n}"
   },
   {
     "id": "document",
@@ -23,6 +31,6 @@ export const STARTERS = [
     "hint": "A specification with a section, a paragraph and a typed table.",
     "where": "tile",
     "icon": "FileText",
-    "source": "MT NewModel {\n  // This file's kind (role Document) plus its id, title and revision.\n  descriptor {\n    role Document;\n    id \"DOC-1\";\n    title \"A new document\";\n    revision \"A\";\n    status draft;\n    profile norm;\n    genre specification;\n    origin internal;\n  }\n\n  // One plain sentence for the library. Rewrite it for your document.\n  naturalLanguage { summary \"A new document: one section with a paragraph and a typed table.\"; }\n\n  // The content, in order: sections of paragraphs and tables.\n  document {\n    section \"1 Scope\" {\n      paragraph \"Say what this document covers and who it is for.\";\n      table T-1 \"Values\" {\n        columns \"Item\", \"Value [mm]\";\n        row \"Width\", 100;\n        row \"Depth\", 60;\n      }\n    }\n  }\n}"
+    "source": "MT NewModel {\n  // What this file is: a document, with its number, title and revision.\n  descriptor {\n    role Document;\n    id \"DOC-1\";\n    title \"A new document\";\n    revision \"A\";\n    status draft;\n    profile norm;\n    genre specification;\n    origin internal;\n  }\n\n  // What the document covers, as the library shows it.\n  about { summary \"A new document: one section with a paragraph and a typed table.\"; }\n\n  // The text in reading order: sections that hold paragraphs and tables.\n  document {\n    section \"1 Scope\" {\n      paragraph \"Say what this document covers and who it is for.\";\n      table T-1 \"Values\" {\n        columns \"Item\", \"Value [mm]\";\n        row \"Width\", 100;\n        row \"Depth\", 60;\n      }\n    }\n  }\n}"
   }
 ];

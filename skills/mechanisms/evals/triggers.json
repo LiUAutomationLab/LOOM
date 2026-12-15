@@ -1,0 +1,17 @@
+{
+  "skill": "mechanisms",
+  "pick": [
+    "A hinged lid that opens 110 degrees.",
+    "Make the crank turn and the slider follow.",
+    "Two gears that turn together.",
+    "The door should swing open on its hinges.",
+    "A slider that moves 50 mm along a rail."
+  ],
+  "skip": [
+    "Round the hinge plate corners 3 mm.",
+    "Bolt the motor to the plate.",
+    "Turn a shaft on the lathe.",
+    "Open the gearbox file.",
+    "Open the door panel part."
+  ]
+}

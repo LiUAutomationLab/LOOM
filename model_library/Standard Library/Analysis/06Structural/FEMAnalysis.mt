@@ -1,6 +1,6 @@
 MT FEMAnalysis {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Defines a finite-element analysis request against an approved product revision.";
     aliases {
       "finite element analysis";
@@ -10,7 +10,7 @@ MT FEMAnalysis {
     }
   }
 
-  configuration {
+  parameters {
     parameter String analysisType default "StaticStructural";
     parameter Real targetElementSize domain [0.000001, 1000] default 0.02;
     parameter String solver default "Default";
@@ -18,9 +18,9 @@ MT FEMAnalysis {
 
   implementation mock {
     operation = "runFEM";
-    analysisType = configuration.analysisType;
-    targetElementSize = configuration.targetElementSize;
-    solver = configuration.solver;
+    analysisType = parameters.analysisType;
+    targetElementSize = parameters.targetElementSize;
+    solver = parameters.solver;
   }
 
 }

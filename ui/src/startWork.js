@@ -12,7 +12,7 @@ export function workRows(recent, drafts) {
   return [...unsaved, ...opened];
 }
 
-// The project folder, shown only when it says something the name does not (Robotics/UR10e, not IPhone18Pro/IPhone18Pro).
+// The project folder, shown only when it says something the name does not (Robotics/UR10e, not Smartphone/Smartphone).
 export function projectOf(path) {
   const parts = path.split('/'), folder = parts.length > 2 ? parts[parts.length - 2] : '';
   return folder && folder.toLowerCase() !== fileName(path).toLowerCase() ? folder : '';

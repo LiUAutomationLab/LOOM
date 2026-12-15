@@ -1,0 +1,16 @@
+{
+  "skill": "moulded-part",
+  "pick": [
+    "An injection-moulded housing with 2 mm walls and ribs.",
+    "A 3D printed enclosure for a circuit board.",
+    "A cast bracket with draft and fillets.",
+    "A plastic case made by injection moulding.",
+    "A 3D printed holder with thin walls.",
+    "A moulded cover with ribs inside."
+  ],
+  "skip": [
+    "A tray bent from sheet steel.",
+    "A milled block with a pocket.",
+    "A welded frame from tube."
+  ]
+}

@@ -10,12 +10,12 @@
 // hole, sketched on XY (u = x, v = y), sits at v = -0.02. A cut through all goes through the whole part along the plane's normal.
 MT GuideBlock {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (drawing-to-part): a T-shaped guide block with a bottom groove and a vertical hole, read from three views."; }
-  methodSignature {
-    output Solid solid source algorithm.hole.solid;
+  about { summary "Skill example (drawing-to-part): a T-shaped guide block with a bottom groove and a vertical hole, read from three views."; }
+  outputs {
+    output Solid solid source steps.hole.solid;
   }
-  configuration { }
-  algorithm {
+  parameters { }
+  steps {
     module Geometry.Planes.StandardPlane front;
     front.orientation = "XZ";
     module Geometry.Sketches.Sketch front_outline;

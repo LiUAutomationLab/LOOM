@@ -2,14 +2,14 @@ MT StationToProfile {
   descriptor {
     version "0.7"; usage Template;
   }
-  naturalLanguage { summary "Typed geometric adapter: construct a CircularSection from one Station and export its profile."; useWhen "Use it to convert a single Station into a Profile, specifically when you need a CircularSection from that station."; }
-  methodSignature {
-    value Station item source configuration.item;
-    output Profile result source algorithm.section.profile;
+  about { summary "Typed geometric adapter: construct a CircularSection from one Station and export its profile."; useWhen "Use it to convert a single Station into a Profile, specifically when you need a CircularSection from that station."; }
+  outputs {
+    value Station item source parameters.item;
+    output Profile result source steps.section.profile;
   }
-  configuration { parameter Station item required; }
+  parameters { parameter Station item required; }
 
-  algorithm {
+  steps {
     module Geometry.Profiles.CircularSection section;
 
     section.position = inputs.item.position;

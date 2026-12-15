@@ -145,6 +145,20 @@ def save_configurations(root, source: str, params: dict) -> tuple[str, str, dict
     return _write_block(source, 'descriptor', descriptor), 'Saved ' + ' and '.join(said), {}
 
 
+def set_in_configurations(root, source: str, parameter: str, value: str, which) -> tuple[str, list[str]]:
+    """`parameter` made `value` in configurations (DM-083): 'all' is every one that has a value of its own for it (the others read the model's),
+    a list of names those, with a value of their own or not. Gives the source and the names changed."""
+    rows = configurations_of(source)[KEY]
+    names = [row['name'] for row in rows]
+    missing = [name for name in ([] if which == 'all' else which) if name not in names]
+    if missing:
+        raise ValueError(f"No configuration named {missing[0]!r}. The file's configurations: {', '.join(names) or 'none yet'}")
+    chosen = [row for row in rows if (parameter in row['values'] if which == 'all' else row['name'] in which)]
+    for row in chosen:
+        row['values'][parameter] = value
+    return (save_configurations(root, source, {'rows': rows})[0] if chosen else source), [row['name'] for row in chosen]
+
+
 def _inputs_of(root, class_name: str | None) -> set[str]:
     if not class_name:
         return set()

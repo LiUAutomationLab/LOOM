@@ -1,0 +1,14 @@
+knowledge Geometry.Weldments.SpotWelds {
+  source "written by Claude with the class, gap audit 2026-12-13 (TR-038, TR-061); not reviewed by a person";
+  works "a row of spot welds or clinch points along the edge of a flange, joining the sheets that lie on each other there";
+  notFor "filling a hole in the top plate with weld: use PlugWeld";
+  input solid "the sheet with the flange; the click fills it";
+  input edge "a click on the straight edge of the flange";
+  input others "the sheets under it";
+  input kind "a spot weld, or a clinch point pressed without heat";
+  input diameter "width of one point; a start value, set it to your process";
+  input pitch "from one point to the next; a start value";
+  input edgeDistance "from the edge and from its ends to the points; a start value";
+  input count "how many points, centred on the edge; 0 fits as many as it takes";
+  aliases { "spot weld"; "resistance weld"; "weld points"; "clinch joint"; "clinching"; "toggle lock"; }
+}

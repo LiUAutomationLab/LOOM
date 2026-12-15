@@ -67,15 +67,19 @@ export const PROMPTS = {
     name: 'A name to find the port by later, e.g. outlet.', size: 'The outside diameter or bore it takes, e.g. 12 mm.', stubLength: 'How far a run goes straight out before it may bend, e.g. 30 mm.' },
   PipeCap: { at: PIPE_END, standard: PIPE_STANDARD, size: PIPE_SIZE, outsideDiameter: PIPE_OD, wall: PIPE_WALL },
   PipeFlange: { at: PIPE_END, standard: PIPE_STANDARD, size: PIPE_SIZE, outsideDiameter: PIPE_OD, wall: PIPE_WALL,
-    flangeSize: 'Nominal size of the flange disc, DN15 to DN100: it sets the bolt circle and holes.' },
+    flangeSize: 'Nominal size of the flange. Empty takes that of the pipe.' },
   PipeReducer: { at: 'Click the end face of the pipe: the large end of the reducer goes there, the small end points on along the pipe.', standard: PIPE_STANDARD, size: PIPE_SIZE, outsideDiameter: PIPE_OD, wall: PIPE_WALL,
     smallDiameter: 'Outside diameter of the small end, e.g. 33.7 mm. It must be smaller than the pipe.', smallWall: 'Wall of the small end; 0 keeps the pipe wall.',
     length: 'Length of the reducer; 0 works it out (three times the step in diameter).' },
+  PipeBranch: { header: 'The pipe the branch stands on: it is cut for a tee, or drilled for an olet. Left empty, the pipe laid on this route is taken.' },
+  FlangeJoint: { header: 'The pipe it is put in: it is cut for it. Left empty, the pipe laid on this route is taken.', matingThickness: 'Thickness of the flange it is bolted to; 0 takes the same as this one.' },
+  PipeValve: { header: 'The pipe it is put in: it is cut for it. Left empty, the pipe laid on this route is taken.', faceToFace: 'Length between its faces; 0 takes it from the standard.' },
+  PipeInline: { header: 'The pipe it is put in: it is cut for it. Left empty, the pipe laid on this route is taken.', inlet: 'The port the line comes in at. Empty when the part has two ports.' },
   PipeTee: { at: 'Click where the middle of the tee goes on the header (a point on the pipe or the route), or type a point.',
     headerDx: DIRECTION('the header (the main run) goes', '1, 0, 0 runs along X'), headerDy: DIRECTION('the header goes', '0, 1, 0 runs along Y'), headerDz: DIRECTION('the header goes', '0, 0, 1 runs along Z'),
     branchDx: DIRECTION('the branch leaves in, about square to the header', '0, 1, 0 leaves along Y'), branchDy: DIRECTION('the branch leaves in', '0, 1, 0 leaves along Y'), branchDz: DIRECTION('the branch leaves in', '0, 0, 1 leaves upward'),
     outsideDiameter: 'Outside diameter of the header, e.g. 60.3 mm.', branchDiameter: 'Outside diameter of the branch, e.g. 33.7 mm. No bigger than the header.',
-    headerLength: 'Length of the header; 0 makes it three diameters.', branchLength: 'Length of the branch from the header centre; 0 makes it two diameters.' },
+    header: 'The pipe or pipes the tee goes into: the one it stands on is cut at each side of the tee. Empty: the pipe stays whole, inside the tee.', headerLength: 'Length of the header; 0 makes it three diameters.', branchLength: 'Length of the branch from the header centre; 0 makes it two diameters.' },
   Harness: HARNESS,
   HarnessSegment: { ...HARNESS, index: 'Which segment to build, counting from 0 in the Segments list.' },
 
@@ -128,11 +132,13 @@ export const PROMPTS = {
     offsetMode: 'Translate slides the face along the extrusion; offset moves it along its own normals, the same gap all over a curved face.',
     flipOffset: 'Turn the offset the other way.', fromVertex: 'Click the corner or point to start level with.', fromAt: 'Click the face to start on, flat or curved.',
     alongAt: 'Optional: click a straight edge or a round face to extrude along it instead of square to the sketch.',
-    contours: 'Optional: click inside each region of the sketch to extrude (inside a hole: that inner region). None: the whole sketch.',
+    contours: 'Optional: click inside each region of the sketch to use (inside a hole: that inner region). None: the whole sketch.',
     depthFrom: 'Start: both depths are measured from the start plane, so Direction 2 goes back from it. Sketch plane: from the sketch.' },   // Audit PF-001 round 3
   // Audit PF-025 (2026-12-09)
   LoftOptions: { wall: 'Wall thickness of the thin loft; the first and last sections are left open.', wallSide: 'Where the wall goes: inside the skin, outside it, or centred on it.',
-    centreline: 'Optional: a curve the sections follow, square to it, for a bent loft.' },
+    centreline: 'Optional: a curve the sections follow, square to it, for a bent loft.',
+    contours: 'Optional: click inside the regions of the section added last to use only those. None: the whole sketch.' },
+  LoftSketches: { contours: 'Optional: click inside the regions of the section added last to use only those. None: the whole sketch.' }, GuidedLoft: { contours: 'Optional: click inside the regions of the section added last to use only those. None: the whole sketch.' },
   DraftFaces: { at: 'Click the faces to tilt (the side walls), or name them with the words below.', neutral: 'Click the plane the faces tilt about, often the parting plane or the base face. The part leaves the mould square to it.',
     angle: 'Draft angle, e.g. 3 deg. A negative angle leans the faces the other way.', pull: 'Optional: the way the part leaves the mould as [x, y, z], e.g. [0, 0, 1], when it is not square to the neutral plane.',
     neutralAt: 'Optional: click a flat face of the part to tilt about instead of a plane.',
@@ -166,7 +172,7 @@ export const PROMPTS = {
     thickness: 'Rib thickness, half on each side of that plane, e.g. 2 mm.' },
   FeatureExtrude: { at: 'With extent face: click the face to stop on, flat or curved.', extent: 'face: up to a face you click; through: through everything; distance: as far as Distance says.', target: 'Only when the stop face is on another body: click that body.' },
   AssignMaterial: { material: 'A material name, e.g. Steel, Aluminium 6061, ABS Plastic or Oak.' },
-  AssignPlasticRule: { rule: 'Choose the rule from the list: each says its wall band and least draft. Plastic > Rules adds or changes them; default is the rule every part has unless given one.' },
+  AssignPlasticRule: { rule: 'Choose the rule from the list: each says its wall band and least draft. Plastic > Mould adds or changes them; default is the rule every part has unless given one.' },
 
   // Holes, threads and fasteners
   IsoTappedHole: { at: 'Click the face where the hole goes, at its centre: it is drilled square into the face.', size: 'Thread size, e.g. M6, 1/4, #10, G1/4 or NPT1/4.', pitch: 'coarse, fine, or a pitch in mm, e.g. 1.25.', depth: 'Thread depth, e.g. 12 mm; 0 goes right through.' },
@@ -176,14 +182,16 @@ export const PROMPTS = {
   IsoNut: { axis: ON_LINE },
   IsoWasher: { axis: ON_LINE },
   IsoThreadedRod: { axis: ON_LINE, length: 'Rod length, e.g. 100 mm.' },
-  IsoFastenerStack: { axis: ON_LINE, grip: 'Total thickness of the parts it clamps, e.g. 12 mm.' },
+  IsoFastenerStack: { axis: ON_LINE, clamped: 'The parts the bolt goes through: the grip is measured from them, so nut and washer follow when a plate gets thicker. Empty: the typed grip counts.', grip: 'Total thickness of the parts it clamps, e.g. 12 mm. Counts only when Clamped is empty.' },
 
   // Weldments
   BasePlate: { at: 'Click the end face of the column the plate goes under.', overhang: 'How far the plate sticks out past the column on every side, e.g. 30 mm.',
-    holeDiameter: 'Bolt hole diameter, e.g. 12 mm; 0 leaves the plate plain.', holeInset: 'Distance of the holes in from the plate edges; 0 puts them one and a half diameters in.' },
+    holeDiameter: 'Bolt hole diameter, e.g. 12 mm; 0 leaves the plate plain.', holeInset: 'Distance of the holes in from the plate edges; 0 puts them one and a half diameters in.',
+    separate: 'On: the plate is a body of its own, with its own line in the cut list. Off: it is joined to the member.', plateMaterial: 'Material of the plate. Empty: the member\'s.' },
   EndCap: { at: 'Click the end face of the member to close.', direction: 'outward: outside the end (the member gets longer); inward: inside the end; internal: set in from the end.',
     offset: 'Pulls the plate edge in from the member outside, e.g. by the wall so it sits in the bore.', inset: 'How far in from the end an internal cap sits, e.g. 5 mm.',
-    offsetRatio: 'The edge offset as a share of the wall instead: 0.5 is half way across.' },
+    offsetRatio: 'The edge offset as a share of the wall instead: 0.5 is half way across.',
+    separate: 'On: the cap is a body of its own, with its own line in the cut list. Off: it is joined to the member.', plateMaterial: 'Material of the cap. Empty: the member\'s.' },
 
   // Reference: points, lines and planes picked in the view
   TwoPointLine: { startPoint: 'Click where the line starts: a corner, or a point you made.', endPoint: 'Click where it ends; the line points from start to end.' },
@@ -243,7 +251,7 @@ export const PROMPTS = {
 
   // Decals
   SurfaceDecal: { at: 'Click the face to print on, where the middle of the artwork goes.', artwork: 'Type the words to print, e.g. SALE 20%, or Browse for a picture (PNG, JPEG, WebP, GIF or SVG): it is kept in the project.',
-    width: 'Printed width, e.g. 40 mm.', height: 'Printed height; 0 keeps the artwork proportions.', color: 'Text colour, e.g. #111111 (images keep their own).' },
+    width: 'Printed width, e.g. 40 mm.', height: 'Printed height; 0 keeps the artwork proportions.', colour: 'Text colour, e.g. #111111 (images keep their own).' },
   FaceCanvas: { at: 'Click the face to lay the picture on, where its middle goes.', artwork: 'Browse for the picture (PNG, JPEG, WebP, GIF or SVG): it is kept in the project. Or type words to lay on the face as text.',
     width: 'Width of the picture on the face, e.g. 100 mm.', height: 'Height; 0 keeps the picture proportions.', opacity: '0 to 1: how strongly it is drawn, e.g. 0.5.',
     reference: 'On: a picture to model over, never printed. Off: a printed decal.' },
@@ -281,6 +289,7 @@ export const PROMPTS = {
 };
 
 export const LABELS = {
+  HoleWizard: { kind: 'Hole type' },      // the row above it is the tool (GAP-036)
   PipeRoute: { startPort: 'Start port', endPort: 'End port', via: 'Waypoints', startStub: 'Straight at start', endStub: 'Straight at end' },
   PipeClose: { startPort: 'Start port', endPort: 'End port', startStub: 'Straight at start', endStub: 'Straight at end' },
   SplineCable: { startPort: 'Start port', endPort: 'End port', via: 'Waypoints', startStub: 'Straight at start', endStub: 'Straight at end' },
@@ -324,7 +333,7 @@ export const LABELS = {
     from: 'Start', fromOffset: 'Offset from sketch', fromPlane: 'Start plane', wall: 'Thickness', wallSide: 'Side', wall2: 'Outside thickness',
     offsetMode: 'Offset as', flipOffset: 'Reverse offset', fromVertex: 'Start vertex', fromAt: 'Start face', fromSolid: 'Start face body',
     alongAt: 'Direction of extrusion', alongAxis: 'Direction line', alongSolid: 'Direction body', contours: 'Regions', depthFrom: 'Depth from' },
-  LoftOptions: { wall: 'Thickness', wallSide: 'Side', centreline: 'Centreline' },
+  LoftOptions: { wall: 'Thickness', wallSide: 'Side', centreline: 'Centreline', contours: 'Regions' }, LoftSketches: { contours: 'Regions' }, GuidedLoft: { contours: 'Regions' },
   DraftFaces: { at: 'Faces to tilt', neutral: 'Neutral plane', pull: 'Pull direction', neutralAt: 'Neutral face', partingMode: 'Parting draft' },
   EvolvedSweep: { points: 'Outline corners', profile: 'Section points' },
   LinearFeaturePattern: { feature: 'Feature to copy', nx: 'Direction X', ny: 'Direction Y', nz: 'Direction Z', nx2: 'Second direction X', ny2: 'Second direction Y', nz2: 'Second direction Z', count2: 'Count second way', spacing2: 'Spacing second way', seedOnly: 'Copy feature only' },
@@ -347,8 +356,8 @@ export const LABELS = {
   IsoWasher: { axis: 'Washer line' },
   IsoThreadedRod: { axis: 'Rod line' },
   IsoFastenerStack: { axis: 'Bolt line' },
-  BasePlate: { at: 'Column end' },
-  EndCap: { at: 'Member end' },
+  BasePlate: { at: 'Column end', separate: 'Separate body' },
+  EndCap: { at: 'Member end', separate: 'Separate body' },
   TwoPointLine: { startPoint: 'Start', endPoint: 'End' },
   Arc3D: { start: 'Start', middle: 'Through point', end: 'End' },
   PlaneThreePoints: { first: 'First point (origin)', second: 'Second point', third: 'Third point' },

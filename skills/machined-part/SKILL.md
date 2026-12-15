@@ -1,9 +1,10 @@
 ---
 name: machined-part
-description: Model a part machined from plate, bar or block (milled, drilled, CNC): the profile that shows most of it extruded once, then pockets, bores, holes and chamfers as the machinist would cut them. Use when the part is milled, drilled or CNC-machined from plate, bar or block: brackets, blocks, mounting plates.
-when: [machined, machining, milled, milling, cnc, machined from plate, machined from bar, bearing block, mounting plate, clamp block, aluminium block, steel block, drilled block, drilled plate, counterbored holes]
+description: Model a part machined from plate, bar or block (milled, drilled, CNC): the profile that shows most of it extruded once, then pockets, bores, holes and chamfers as the machinist would cut them. Use when the part is milled, drilled or CNC-machined from plate, bar or block: brackets, blocks, mounting plates, a block with a bore. Not for round parts made on a lathe (turned-part) or bent sheet (sheet-metal-part).
+when: [machined, machining, milled, milling, cnc, machined from plate, machined from bar, bearing block, mounting plate, clamp block, aluminium block, steel block, drilled block, drilled plate, counterbored holes, block bore, bored block, machined block, tapped holes, mill block, drill a hole]
 tools: [mt.describe_class, mt.find_class, sketch.solve, draft.insert, draft.verify, draft.measure, skill.read]
 checks: [model.builds, geometry.mass.volume, model.tree_style, sketch.validity, part.shape]
+kinds: [part]
 uses: [part-modelling, sketch-language]
 ---
 # A machined part: one profile extruded, then the cuts in machining order
@@ -26,6 +27,8 @@ as the stock, unless the stock really shows: the tree then reads as the machinin
 
 ## What not to do
 
+- `circle NAME C R` takes the RADIUS: a 16 mm bore is `circle b c 8mm`.
+
 - A block of stock with boxes and cylinders subtracted, when the outline could be sketched: `model.tree_style` flags cutting with primitives.
 - A hole made by hand (cylinder + difference) where a standard hole exists: the hole table, the BOM and the drawing lose it.
 - A pocket cut twice where one sketch of two regions would do.
@@ -36,7 +39,9 @@ as the stock, unless the stock really shows: the tree then reads as the machinin
 (`ExtrudeSymmetric`), a 2 mm relief is cut across the underside, and two counterbored M6 holes are one IsoHoleSeries at two sketched
 centres on the top face. Eight parameters, six feature steps, volume 44069.7 mm3 worked out from the features.
 
-## Checks before finishing
+## Check before you finish
+
+Run each with `draft_measure` (design agent) or `measure` (Chat); a person can rerun any with `/check <id>`.
 
 - `model.builds`: it builds, no warnings, one body.
 - `geometry.mass`: the volume is your hand estimate (the profile's area x its length, minus pockets, minus each hole as pi r^2 x depth).

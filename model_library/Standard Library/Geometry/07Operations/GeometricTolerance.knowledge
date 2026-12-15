@@ -1,0 +1,14 @@
+knowledge Geometry.Operations.GeometricTolerance {
+  input solid "the part";
+  input at "a click on each face the tolerance is for; the round face for a hole or a pin";
+  input characteristic "what is held: flatness, position, runout and the rest";
+  input tolerance "how wide the zone is that the face must stay in";
+  input zone "a diameter for the axis of a hole or pin, else a width";
+  input material "M when the zone may grow as the hole gets bigger or the pin smaller, L for the other way";
+  input datums "the datum letters it is measured from, in order";
+  aliases { "GD&T"; "geometric tolerance"; "feature control frame"; "tolerance frame"; "GPS"; "position tolerance"; "flatness"; "perpendicularity"; }
+  works "writes a geometric tolerance frame on a face of the part, for the model view and the drawing";
+  returns "changed";
+  effects "volume same, bodies same";
+  shows { kind output; why "says what the face must be like: no change of shape"; }
+}

@@ -2,6 +2,8 @@ import { describePlane } from './sketchProfiles.js';
 import { KnowledgeList } from './KnowledgeCard.jsx';
 import React, { useEffect, useState } from 'react';
 import { Pencil, X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
+import { plainText } from './plainText.js';
 import { literalDefault, restateLength, shortClass, withUnit } from './moduleCommands.js';
 import { useDisplayUnits } from './documentSettings.js';
 import { spaced } from './ribbonMenu.js';
@@ -52,13 +54,14 @@ export default function FeatureValues({ module, modules = [], planes = [], path 
     if (draft === undefined || text === now || (!now && (text === literalDefault(row) || text === defaultShown(row)))) { setDrafts(previous => { const next = { ...previous }; delete next[row.name]; return next; }); return; }
     if (!text) return;
     setBusy(row.name);
-    try { await run('module.edit', { name: module.name, bindings: { [row.name]: withUnit(text, row.type, units) } }); }
+    try { await run('module.edit', { name: module.name, bindings: { [row.name]: plainText(withUnit(text, row.type, units), row.type, [...names]) } }); }
     catch (failure) { (onError || (() => {}))(failure.message || String(failure)); }
     finally { setBusy(''); }
   };
   return <section className="feature-values" aria-label={`${module.name} values`}>
     <header>
       <div><strong>{module.name}</strong><small>{spaced(shortClass(module.class))}</small></div>
+      {info && valueRows.length > 0 && <InfoTip about="these values">Enter applies a value. Type <code>depth = 20 mm</code> to make it a parameter.</InfoTip>}
       <button type="button" className="icon-button" title="Edit every input" aria-label={`Edit ${module.name}`} disabled={locked}
         onClick={() => window.dispatchEvent(new CustomEvent(module.class === 'Geometry.Sketches.Sketch' ? 'mt-sketch-command' : 'mt-edit-module', { detail: module.class === 'Geometry.Sketches.Sketch' ? { command: 'edit', name: module.name } : { name: module.name } }))}><Pencil size={14} /></button>
       {onClose && <button type="button" className="icon-button" title="Close" aria-label="Close feature values" onClick={onClose}><X size={14} /></button>}
@@ -84,6 +87,5 @@ export default function FeatureValues({ module, modules = [], planes = [], path 
     {upstream.length > 0 && <div className="feature-values-from"><small>Made from</small>{upstream.map(name => <button type="button" key={name} className="feature-chip" onClick={() => onFocusModule?.(name)} title={`Show ${name}'s values`}>{name}</button>)}</div>}
     {downstream.length > 0 && <div className="feature-values-from"><small>Feeds</small>{downstream.map(name => <button type="button" key={name} className="feature-chip" onClick={() => onFocusModule?.(name)} title={`${name} reads ${module.name}: changing ${module.name} changes it`}>{name}</button>)}</div>}
     {knowledge && !locked && <KnowledgeList element={module.name} data={knowledge} run={run} onError={onError} onOpenPart={file => window.dispatchEvent(new CustomEvent('mt-open-model', { detail: { path: file } }))} />}
-    {info && valueRows.length > 0 && <p className="feature-values-note">Enter applies. Type <code>depth = 20 mm</code> to make it a parameter.</p>}
   </section>;
 }

@@ -13,7 +13,7 @@ const panelsOf = where => new Set(where.map(place => place.split('/').slice(0, 2
 const placesOf = tabIds => {
   const seen = new Map();
   for (const id of tabIds) for (const item of tab(id).panels) for (const command of item.commands) {
-    if (!command.class && !command.action) continue;   // planned buttons
+    if (command.shared || (!command.class && !command.action)) continue;   // another tab's button shown here too (its home is that tab); planned buttons
     const key = keyOf(command);
     seen.set(key, [...(seen.get(key) || []), `${id}/${item.label}/${command.label}`]);
   }
@@ -55,15 +55,15 @@ test('X-003: a split button never lists one class twice without different settin
 
 test('X-003: one top-level button per job where there were several', () => {
   const topLevel = (id, label, match) => groupCommands(panel(id, label).commands).filter(item => item.members.some(match)).length;
-  assert.equal(topLevel('sheetmetal', 'Flat', command => /^(export:dxf|sheet:flat-export)/.test(command.action || '')), 1, 'Sheet > Flat: one Export DXF');   // audit SM-014: the dialog is the one entry
-  assert.equal(topLevel('insert', 'Files', command => /Import\.Import|ImportSurfaceFile|InsertMesh|InsertPointCloud|app:import/.test(command.class || command.action || '')), 1, 'Insert > Files: one Import');
-  assert.equal(groupCommands(panel('insert', 'Files').commands)[0].main.action, 'app:import-file', 'the Import button opens the any-file import first');
-  assert.equal(topLevel('insert', 'Exchange', command => /^(app:export|export:st)/.test(command.action || '')), 1, 'Insert > Exchange: one Export');
-  assert.equal(topLevel('make', 'Files', command => /^(app:export|export:(step|stl|3mf))$/.test(command.action || '')), 1, 'Make > Files: one Export');
-  assert.equal(topLevel('inspect', 'Section', command => /section:(x|y|z)$|inspect:section/.test(command.action || '')), 1, 'Inspect > Section: one Section');
-  assert.equal(topLevel('model', 'Create', command => /Revolve(Profile)?$/.test(command.class || '') && !/Cut/.test(command.class || '')), 1, 'Solid > Create: Revolve and Feature revolve are one Revolve');
-  assert.equal(topLevel('drilling', 'Holes', command => /Hole/.test(command.class || '')), 1, 'Drilling > Holes: one Hole');
-  assert.equal(topLevel('assemble', 'Components', command => /Hardware\.Iso/.test(command.class || '')), 1, 'Assemble > Components: one Fastener');
+  assert.equal(topLevel('sheetmetal', 'Output', command => /^(export:dxf|sheet:flat-export)/.test(command.action || '')), 1, 'Sheet > Flat: one Export DXF');   // audit SM-014: the dialog is the one entry
+  assert.equal(topLevel('insert', 'Bring in', command => /Import\.Import|ImportSurfaceFile|InsertMesh|InsertPointCloud|app:import/.test(command.class || command.action || '')), 1, 'Insert > Files: one Import');
+  assert.equal(groupCommands(panel('insert', 'Bring in').commands)[0].main.action, 'app:import-file', 'the Import button opens the any-file import first');
+  assert.equal(topLevel('insert', 'Output', command => /^(app:export|export:st)/.test(command.action || '')), 1, 'Insert > Exchange: one Export');
+  assert.equal(topLevel('make', 'Output', command => /^(app:export|export:(step|stl|3mf))$/.test(command.action || '')), 1, 'Make > Files: one Export');
+  assert.equal(topLevel('inspect', 'Measure', command => /section:(x|y|z)$|inspect:section/.test(command.action || '')), 1, 'Inspect > Section: one Section');
+  assert.equal(topLevel('model', 'Make', command => /Revolve(Profile)?$/.test(command.class || '') && !/Cut/.test(command.class || '')), 1, 'Solid > Create: Revolve and Feature revolve are one Revolve');
+  assert.equal(topLevel('drilling', 'Make', command => /Hole/.test(command.class || '')), 1, 'Drilling > Holes: one Hole');
+  assert.equal(topLevel('assemble', 'Make', command => /Hardware\.Iso/.test(command.class || '')), 1, 'Assemble > Components: one Fastener');
   assert.ok(!tab('insert').panels.some(item => item.label === 'Library'), 'Insert > Library repeated Assemble and Solid; its parts moved there');
   assert.ok(!tab('geometry').panels.some(item => item.label === 'Planes'), 'Reference > Planes went into the Plane button');
 });

@@ -1,6 +1,6 @@
 MT AnalysisModel {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries what an analysis is about: the design revision, its parameters and its idealisation.";
     concepts {
       Interfaces.AnalysisInterface;

@@ -1,6 +1,6 @@
 MT MultiSectionSurface {
   descriptor { implementation Primitive; }
-  naturalLanguage {
+  about {
     summary "Creates a surface between two section profiles, controlled by two guide curves."; useWhen "Use it to create a surface between two profiles, controlled by two guide curves.";
     aliases {
       "multi-section surface";
@@ -11,7 +11,7 @@ MT MultiSectionSurface {
     }
   }
 
-  methodSignature {
+  outputs {
     input Profile startProfile cardinality [1, 1];
     input Profile endProfile cardinality [1, 1];
     input Curve guideA cardinality [1, 1];
@@ -19,7 +19,7 @@ MT MultiSectionSurface {
     output Surface surface;
   }
 
-  algorithm {
+  steps {
     operation multiSectionSurface;
     arguments {
       startProfile = inputs.startProfile;

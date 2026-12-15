@@ -112,10 +112,12 @@ def bom_table(meshes, groups, limit=34):
             label = description or f"{key[1] or key[0] or 'part'}"
         mass = row['volume'] * row['quantity'] * (row['density'] or 0.0)
         rows.append((str(number), str(row['quantity']), _fit(label, 44), _fit(key[4] or '-', 15), f'{mass:.3g}' if mass else ''))
+    unknown = sum(row['quantity'] for _, row in groups if not row['density'])
+    note = [('', '', f'{unknown} part{"s have" if unknown > 1 else " has"} no material: not in the mass', '', '')] if unknown and any(row['density'] for _, row in groups) else []
     if len(rows) > limit:
         more = len(rows) - limit
         rows = rows[:limit] + [('', '', f'... and {more} more lines (see the bill of materials file)', '', '')]
-    return {'title': 'BILL OF MATERIALS', 'columns': ('ITEM', 'QTY', 'PART', 'MATERIAL', 'KG'), 'rows': rows, 'widths': BOM_WIDTHS,
+    return {'title': 'BILL OF MATERIALS', 'columns': ('ITEM', 'QTY', 'PART', 'MATERIAL', 'KG'), 'rows': rows + note, 'widths': BOM_WIDTHS,
             'left': [False, False, True, True, False], 'role': 'bom', 'feature': 'bill of materials'}
 
 
@@ -194,7 +196,7 @@ def interface_table(meshes, groups, mates=(), memo=None):
     `memo` (a dict kept with the geometry, drawing_sheet.geometry_store) remembers each pair's measurement between sheets."""
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
     from mtstudio.kernel.kernel_options import tuned_boolean
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from mtstudio.kernel.true_distance import distance as true_distance
     from OCP.BRepGProp import BRepGProp
     from OCP.GProp import GProp_GProps
     from mtstudio.kernel.geometry_kernel import shape_of
@@ -225,7 +227,7 @@ def interface_table(meshes, groups, mates=(), memo=None):
         candidates = candidates[:MAX_INTERFACE_CHECKS]
     def measure(sa, sb):                     # (distance, overlapping volume or None), or None when Open CASCADE fails
         try:
-            distance = BRepExtrema_DistShapeShape(sa, sb).Value()
+            distance = true_distance(sa, sb).Value()
             if distance >= 1e-6:             # apart: no overlap to measure
                 return distance, None
             props = GProp_GProps()
@@ -300,8 +302,30 @@ def _fastener(mesh):
     return bool(properties.get('Standard')) or str(properties.get('Part number', '')).startswith(('ISO', 'DIN', 'ASME'))
 
 
+def _finish_of(record):
+    contour = CONTOURS.get(str(record.get('Weld contour', '')).strip().lower(), '')
+    letter = str(record.get('Weld finish', '')).strip().lower()[:1]
+    return f"{contour} {letter.upper() if letter in FINISHES else ''}".strip()
+
+
+def _weld_lines_table(lines):
+    """The weld table of a drawing: number (the W number beside the symbol), how many, what and how long, and the parts each joins."""
+    rows, marks = [], any(_finish_of(welds[0]['properties']) for welds in lines.values())
+    for number, welds in lines.items():
+        first = welds[0]
+        kind, _ = weld_kind(first['type'])
+        rows.append((f'W{number}', str(len(welds)), WELD_NAMES.get(kind, kind), _fit(first['process'] or 'weld', 14), first['size'], first['length'] + (' all round' if first['all_round'] else ''),
+                     _fit(first['joins'] or '-', 36)) + ((_finish_of(first['properties']) or '-',) if marks else ()))
+    return {'title': 'WELDS', 'columns': ('WELD', 'QTY', 'TYPE', 'PROCESS', 'SIZE', 'LENGTH', 'JOINS') + (('FINISH',) if marks else ()),
+            'widths': [14.0, 11.0, 24.0, 22.0, 18.0, 38.0, 60.0] + ([24.0] if marks else []), 'left': [False, False, True, True, False, False, True] + ([True] if marks else []),
+            'rows': rows, 'role': 'welds', 'feature': 'weld table'}
+
+
 def weldment_tables(meshes):
-    members, welds = {}, {}
+    from mtstudio.kernel.geometry_frame import plain_ends
+    from mtstudio.kernel.same_shape import group_same
+    from mtstudio.kernel.geometry_weld_lines import welds_of
+    members, welds, alike, lines = {}, {}, {}, {}
     cuts = {}
     if any(str((m.get('properties') or {}).get('Stock', '')).startswith('Tube') and not m.get('members') for m in meshes):
         try:                                  # the end cuts of tube members, read from their centre lines (drawing_weldment)
@@ -309,7 +333,7 @@ def weldment_tables(meshes):
             cuts = end_cuts(member_axes(meshes))
         except Exception:
             cuts = {}
-    for mesh in meshes:
+    for index, mesh in enumerate(meshes):
         props = mesh.get('properties') or {}
         # a frame fused into one solid carries a record per member and weld; a solid that is only one has its own properties
         for record in mesh.get('members') or ([props] if 'Stock' in props and 'Weld size' not in props else []):
@@ -317,9 +341,13 @@ def weldment_tables(meshes):
             if not length:
                 continue
             ends = record.get('End cuts') or cuts.get((mesh.get('properties') or {}).get('Name') or mesh.get('label'), '')
-            key = (str(record['Stock']), str(length), str(ends))
-            members[key] = members.get(key, 0) + 1
-        for record in mesh.get('welds') or ([props] if 'Weld size' in props else []):
+            key = (str(record['Stock']), str(length), plain_ends(ends))
+            if record.get('Plate') and not mesh.get('members'):      # a plate by its blank, not by its longest side
+                key = (key[0], str(record['Plate']).rsplit(' x ', 1)[0] + ' mm', key[2])
+            alike.setdefault(key, []).append((index, None if mesh.get('members') else mesh))      # a record of a fused frame has no body of its own
+        if 'Weld size' in props and not mesh.get('welds'):      # a bead that is a body: welds_of has its number and the parts it joins
+            continue
+        for record in mesh.get('welds') or ():
             if _sliver(record):
                 continue
             kind, known = weld_kind(record.get('Weld type'))
@@ -329,14 +357,27 @@ def weldment_tables(meshes):
             key = (str(record.get('Process', '') or 'weld'), WELD_NAMES.get(kind, kind), str(record['Weld size']), str(record.get('Weld length', '')),
                    finish if (contour or letter in FINISHES) else '')
             welds[key] = welds.get(key, 0) + 1
+    for weld in welds_of(meshes):
+        if not _sliver({'Weld length': weld['length']}) and not meshes[weld['beads'][0]].get('welds'):
+            lines.setdefault(weld['number'], []).append(weld)
+    for (stock, length, ends), items in alike.items():      # bars that read the same are one line only when they are the same part (audit TR-022)
+        for number, (how, same) in enumerate(group_same(items)):
+            label = f"{ends} ({how}{'' if number < 2 else f' {number}'})".strip() if how else ends
+            members[(stock, length, label)] = same
     tables = []
     if members:
+        from mtstudio.kernel.cut_items import item_numbers, item_text
+        numbers = item_numbers(meshes)      # the numbers of the parts list and its balloons (audit TR-025); a frame fused into one body has lines of its own
+        own = len(set(numbers.values())) < 2
+        rows = [(str(k) if own else item_text(parts, numbers) or '-', str(len(parts)), _fit(stock, 40), length, _fit(ends or '-', 58))
+                for k, ((stock, length, ends), parts) in enumerate(sorted(members.items()), 1)]
         with_ends = any(key[2] for key in members)      # END CUTS: the copes and mitres (RoadBike frame, findings F42)
-        tables.append({'title': 'CUT LIST', 'columns': ('QTY', 'STOCK', 'LENGTH') + (('END CUTS',) if with_ends else ()),
-                       'widths': [11.0, 70.0, 28.0] + ([96.0] if with_ends else []), 'left': [False, True, False] + ([True] if with_ends else []),
-                       'rows': [(str(n), _fit(stock, 40), length) + ((_fit(ends or '-', 58),) if with_ends else ())
-                                for (stock, length, ends), n in sorted(members.items())], 'role': 'cutlist',
+        tables.append({'title': 'CUT LIST', 'columns': ('ITEM', 'QTY', 'STOCK', 'LENGTH') + (('END CUTS',) if with_ends else ()),
+                       'widths': [16.0, 11.0, 66.0, 34.0] + ([86.0] if with_ends else []), 'left': [False, False, True, False] + ([True] if with_ends else []),
+                       'rows': [row if with_ends else row[:4] for row in rows], 'role': 'cutlist',
                        'feature': 'cut list'})
+    if lines:
+        tables.append(_weld_lines_table(lines))
     if welds:
         with_marks = any(key[4] for key in welds)                # the finish column appears only when some weld has a contour or a finish
         tables.append({'title': 'WELDS', 'columns': ('QTY', 'TYPE', 'PROCESS', 'SIZE', 'LENGTH') + (('FINISH',) if with_marks else ()),
@@ -351,12 +392,12 @@ def weldment_tables(meshes):
 WELD_KINDS = {'fillet': 'fillet', 'square': 'square', 'butt': 'square', 'i': 'square', 'square butt': 'square', 'square groove': 'square',
               'i butt': 'square', 'v': 'v', 'vee': 'v', 'single v': 'v', 'v butt': 'v', 'v groove': 'v', 'bevel': 'bevel', 'single bevel': 'bevel',
               'half v': 'bevel', 'bevel groove': 'bevel', 'u': 'u', 'single u': 'u', 'u butt': 'u', 'u groove': 'u', 'j': 'j', 'single j': 'j',
-              'j butt': 'j', 'j groove': 'j', 'plug': 'plug', 'slot': 'plug', 'spot': 'spot', 'seam': 'seam'}
+              'j butt': 'j', 'j groove': 'j', 'plug': 'plug', 'slot': 'plug', 'spot': 'spot', 'seam': 'seam', 'surface': 'surface'}
 WELD_NAMES = {'fillet': 'fillet', 'square': 'square butt', 'v': 'V butt', 'bevel': 'single bevel', 'u': 'U butt', 'j': 'J butt', 'plug': 'plug',
-              'spot': 'spot', 'seam': 'seam'}
+              'spot': 'spot', 'seam': 'seam', 'surface': 'surface joint'}
 CONTOURS = {'flush': 'flush', 'convex': 'convex', 'concave': 'concave'}
 FINISHES = {'c': 'chipping', 'g': 'grinding', 'm': 'machining', 'p': 'peening', 'r': 'rolling', 'h': 'hammering'}      # ISO 2553 letters
-WELD_LETTER = {'fillet': 'z', 'square': 's', 'v': 's', 'bevel': 's', 'u': 's', 'j': 's', 'plug': 'd', 'spot': 'd', 'seam': 'c'}
+WELD_LETTER = {'fillet': 'z', 'square': 's', 'v': 's', 'bevel': 's', 'u': 's', 'j': 's', 'plug': 'd', 'spot': 'd', 'seam': 'c', 'surface': 's'}
 
 
 def weld_kind(text):
@@ -365,6 +406,8 @@ def weld_kind(text):
     name = ' '.join(raw.replace('-', ' ').replace('_', ' ').split())
     if name.endswith(' weld'):                         # "fillet weld", "spot weld": the same type
         name = name[:-5]
+    if name.startswith('groove '):                     # what Groove weld writes: "groove 60 deg V", "groove square"
+        name = name.split()[-1]
     return (WELD_KINDS[name], True) if name in WELD_KINDS else (raw, False)
 
 
@@ -414,6 +457,10 @@ def draw_weld_symbol(out, kind, x, y, sign, size, role, narrow):
             line((x, y), (x, up(h)))
             out.polyline([(x + h, y), (x + h, cy), *[bottom(x + h - r, a) for a in range(360, 269, -15)]], narrow, 'dimension', role)
         return h + 1.5
+    if kind == 'surface':                      # a bond over a face: two level lines
+        line((x, up(0.35 * h)), (x + h, up(0.35 * h)))
+        line((x, up(0.75 * h)), (x + h, up(0.75 * h)))
+        return h + 1.5
     if kind == 'plug':
         out.rect(x, min(y, up(h)), x + h, max(y, up(h)), narrow, 'dimension', role)
         return h + 1.5
@@ -431,9 +478,20 @@ def draw_weld_symbol(out, kind, x, y, sign, size, role, narrow):
 def weld_records(meshes):
     """Every weld of the model: [{'process', 'size', 'length', 'at' (model point or None)}], from the beads' own properties or from the
     records a fused frame carries."""
-    out = []
-    for mesh in meshes:
+    from mtstudio.kernel.geometry_weld_lines import welds_of
+    out, whole = [], {}
+    for weld in welds_of(meshes):      # the beads that close a loop are one weld, shown at the first of them
+        for place, index in enumerate(weld['beads']):
+            whole[index] = weld if place == 0 else None
+    for index, mesh in enumerate(meshes):
+        if whole.get(index, 1) is None:
+            continue
+        weld = whole.get(index)
         props = mesh.get('properties') or {}
+        if weld and len(weld['beads']) > 1:
+            props = {**props, 'Weld length': weld['length']}
+        if weld and weld['all_round']:
+            props = {**props, 'All around': 'yes'}
         bounds = mesh.get('bounds')
         centre = [(bounds[0] + bounds[3]) / 2, (bounds[1] + bounds[4]) / 2, (bounds[2] + bounds[5]) / 2] if bounds else None
         for record in mesh.get('welds') or ([{**props, 'at': centre}] if 'Weld size' in props else []):
@@ -442,7 +500,7 @@ def weld_records(meshes):
             kind, known = weld_kind(record.get('Weld type'))
             side = str(record.get('Weld side', 'arrow') or 'arrow').strip().lower()
             out.append({'process': str(record.get('Process', '') or 'weld'), 'size': str(record['Weld size']),
-                        'length': str(record.get('Weld length', '')), 'at': record.get('at'), 'kind': kind, 'known': known,
+                        'number': weld['number'] if weld and not mesh.get('welds') else None, 'length': str(record.get('Weld length', '')), 'at': record.get('at'), 'kind': kind, 'known': known,
                         'side': side if side in ('arrow', 'other', 'both') else 'arrow',
                         'contour': CONTOURS.get(str(record.get('Weld contour', '')).strip().lower()),
                         'finish': str(record.get('Weld finish', '')).strip().lower()[:1] if str(record.get('Weld finish', '')).strip().lower()[:1] in FINISHES else None,
@@ -645,7 +703,7 @@ def _ring_balloons(view, pins, frame_rect, obstacles):
     return None
 
 
-def place_balloons(frames, meshes, groups, frame_rect, keep_out, obstacles=(), view=None, moved=None):
+def place_balloons(frames, meshes, groups, frame_rect, keep_out, obstacles=(), view=None, moved=None, taken=()):
     """A balloon for every line of the bill of materials, in a column beside the front view (or all round it when a column has no
     room: `obstacles` are the other views and the tables), each with a leader to its part:
     ([(role, circle centre, number, leader start, leader end)], zones, rows). rows are redraw-report rows.
@@ -658,6 +716,8 @@ def place_balloons(frames, meshes, groups, frame_rect, keep_out, obstacles=(), v
     fx0, fy0, fx1, fy1 = frame_rect
     pins = []
     for number, (key, row) in enumerate(groups, 1):
+        if number in taken:                  # it has one placed by hand
+            continue
         bounds = meshes[row['parts'][0]].get('bounds') or [0.0] * 6
         centre = ((bounds[0] + bounds[3]) / 2, (bounds[1] + bounds[4]) / 2, (bounds[2] + bounds[5]) / 2)
         shift = (moved or {}).get(row['parts'][0], (0.0, 0.0, 0.0))
@@ -673,6 +733,8 @@ def place_balloons(frames, meshes, groups, frame_rect, keep_out, obstacles=(), v
         y = max(py, last + spacing, fy0 + 8)
         placed.append((number, px, py, y))
         last = y
+    if not placed:
+        return [], [], []
     overflow = placed[-1][3] - (fy1 - 8) if placed else 0
     blocked = [*obstacles, keep_out]
     r = BALLOON_RADIUS + 1.0

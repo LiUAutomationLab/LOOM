@@ -3,6 +3,8 @@
 // shows those fields above the text; each change writes the text again, so the text stays what is stored and what power users type
 // (to p3, vary, centre, reversed ... still work there). Pure, so it is tested without a browser.
 
+import { turnOf } from './sketchModel.js';
+
 const round = value => Number(Number(value).toFixed(4));
 const words = text => String(text ?? '').split(/[,;\s]+/).filter(Boolean);
 
@@ -14,7 +16,7 @@ export function patternFields(text) {
   if (tail.some(word => !['reversed', 'reverse', 'left', 'centre', 'center', 'right'].includes(word))) return null;
   const numbers = parts.map(Number);
   if ((numbers.length !== 3 && numbers.length !== 6) || numbers.some(value => !Number.isFinite(value))) return null;
-  const direction = (du, dv) => ({ spacing: round(Math.hypot(du, dv)), angle: round(((Math.atan2(dv, du) * 180 / Math.PI) + 360) % 360) });
+  const direction = (du, dv) => ({ spacing: round(Math.hypot(du, dv)), angle: round(turnOf(du, dv)) % 360 });
   const one = direction(numbers[1], numbers[2]), two = numbers.length === 6 ? direction(numbers[4], numbers[5]) : { spacing: 0, angle: 90 };
   return { count: numbers[0], spacing: one.spacing, angle: one.angle, count2: numbers.length === 6 ? numbers[3] : 1, spacing2: two.spacing, angle2: two.angle, tail: tail.join(' ') };
 }

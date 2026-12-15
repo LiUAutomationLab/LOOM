@@ -1,13 +1,13 @@
 MT Material {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "One material that means the same thing in every domain: its family, grade and properties.";
     concepts {
       Materials.Material;
     }
   }
 
-  configuration {
+  parameters {
     parameter String family domain ["metal", "polymer", "ceramic", "composite", "wood", "other"] default "metal";
     parameter String name default "Steel";
     parameter Real density domain [0, 100000] default 7850;

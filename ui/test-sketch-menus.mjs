@@ -62,3 +62,11 @@ test('several selected items say so, and offer the relations that fit all of the
   assert.equal(items.find(item => item.id === 'add-relation').label, 'Add relation (2 selected)');
   assert.equal(items.find(item => item.id === 'delete').label, 'Delete 2 items');
 });
+
+test('SK-054: a chain runs through a fillet and a chamfer, from a line or from the fillet itself', () => {
+  const edges = [{ t: 'line', name: 'l', a: 'a', b: 'b' }, { t: 'line', name: 'm', a: 'b', b: 'c' }, { t: 'arc', name: 'f', made: 'f', corner: true, a: 'f.t1', b: 'f.t2', c: 'f.c' }];
+  const parts = { l: { points: ['a', 'f.t1'] }, f: { points: ['f.t1', 'f.t2'] }, m: { points: ['f.t2', 'c'] } };
+  assert.deepEqual(chainOf(edges, 'l', parts).edges, ['l', 'f', 'm']); assert.deepEqual(chainOf(edges, 'f', parts).edges.sort(), ['f', 'l', 'm']);
+  assert.ok(chainOf(edges, 'l', parts).points.includes('b'), 'the corner that was cut off moves along');
+  assert.deepEqual(chainOf(edges, 'l').edges, ['l', 'm'], 'before the first answer of the solver the drawn ends are used');
+});

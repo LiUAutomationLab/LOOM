@@ -29,7 +29,7 @@ test('detached source and dock share the live workspace', async () => {
     await mirrored.waitFor();
     assert.equal(await mirrored.inputValue(), edited);
     assert.notEqual(await mirrored.getAttribute('readonly'), null);
-    await page.getByRole('button', { name: '3D', exact: true }).click();
+    await page.locator('.lens-switch button[data-view="three"]').click();
     assert.equal(await mirrored.inputValue(), edited);
     await sourcePopup.close();
     await page.getByRole('button', { name: 'Code', exact: true }).waitFor();

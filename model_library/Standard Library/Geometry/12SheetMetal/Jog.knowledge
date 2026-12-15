@@ -4,6 +4,10 @@ knowledge Geometry.SheetMetal.Jog {
   works "on the sheet edge named in at, the sheet steps out of its plane by height";
   input sheet "the sheet-metal body";
   input at "a point on the edge to jog";
+  input path "a sketch line across the sheet to step at, instead of an edge";
+  input hold "a point on the side that stays, with path";
+  needs "always: at | path";
+  needs "path: hold";
   input height "the flat between the two bends";
   input length "the flat after the second bend";
   source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";

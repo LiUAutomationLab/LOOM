@@ -9,18 +9,17 @@
 // Volume = 60*60*6 - pi*11^2*6 - 4*pi*1.7^2*6 = 21600 - 2280.8 - 217.9 = 19101.3 mm3.
 MT MotorMount {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (design-intent): a NEMA 17 motor mount plate. Function, interfaces, process, datums and parameters are written first; the tree follows the plan: one sketch, extrude, the screw centres as sketch points and one hole series at them."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.motorMount.solid;
+  about { summary "Skill example (design-intent): a NEMA 17 motor mount plate. Function, interfaces, process, datums and parameters are written first; the tree follows the plan: one sketch, extrude, the screw centres as sketch points and one hole series at them."; }
+  outputs {
+    output Solid solid source steps.motorMount.solid;
   }
-  configuration {
+  parameters {
     parameter Length size domain [0.03 m,0.5 m] default 60 mm;
     parameter Length thickness domain [0.002 m,0.05 m] default 6 mm;
     parameter Length boreDiameter domain [0.005 m,0.2 m] default 22 mm;
     parameter Length screwSpacing domain [0.01 m,0.4 m] default 31 mm;
   }
-  algorithm {
+  steps {
     // 1-2 plate with the pilot bore: one sketch, extruded
     module Geometry.Planes.StandardPlane top;
     top.orientation = "XY";

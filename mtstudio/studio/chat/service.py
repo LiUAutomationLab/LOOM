@@ -15,7 +15,9 @@ import threading
 import time
 import uuid
 from types import SimpleNamespace
+from urllib.parse import urlsplit
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 from mtstudio.language.mt_descriptor import qualified_name
@@ -24,11 +26,40 @@ from mtstudio.knowledge.mt_reuse_match import match_line_group
 from mtstudio.language.mt_source_document import read_source, content_hash
 from mtstudio.studio.studio_database import database_path
 from mtstudio.studio.chat.skills import SKILLS, StudioSkills
-from mtstudio.studio.chat.memory import MAX_FACT, MAX_FACTS, MAX_INSTRUCTIONS, auto_title, generic_question, remembered_fact, snippet
+from mtstudio.studio.chat import mentions as studio_chat_mentions
+from mtstudio.studio.chat.memory import (MAX_FACT, MAX_FACTS, MAX_INSTRUCTIONS, auto_title, best_match, duplicate_groups, fact_key, facts_used,
+                                         forget_request, forget_suggestions, generic_question, normal, remembered_fact, snippet)
 from mtstudio.studio.studio_library_workspace import library_workspace
 
 
-CHAT_CONTEXT = 32768   # tokens: the Chat's prompt (instructions, tools, evidence, the open file) with room for its answer; MT_CHAT_NUM_CTX changes it
+APPLIED_HOW = ('auto', 'manual', 'undone')
+MAX_DRAFT_TEXT = 1_500_000   # the draft before a change, kept on the turn for its Undo; a larger draft is not kept
+
+
+def applied_record(raw):
+    """What happened to a change card, checked: plain small data, the draft texts capped (None clears the card's record)."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or raw.get('how') not in APPLIED_HOW:
+        raise ValueError('Say how the change went in: auto, manual or undone')
+    record = {'how': raw['how']}
+    for key, limit in (('at', 40), ('undone_at', 40), ('version_before', 64), ('label', 200)):
+        if isinstance(raw.get(key), str) and raw[key]:
+            record[key] = raw[key][:limit]
+    for key in ('before', 'after'):
+        if isinstance(raw.get(key), str) and len(raw[key]) <= MAX_DRAFT_TEXT:
+            record[key] = raw[key]
+    return record
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat(timespec='seconds')
+
+
+OUTPUT_TOKENS = 4096   # the most tokens one answer may have (Ollama num_predict)
+CHAT_CONTEXT = 32768   # tokens: what the Chat assumes until Ollama says what it loaded the model with. The Chat sends no num_ctx of its own (2026-12-11):
+                       # Ollama's context setting decides (its app slider or OLLAMA_CONTEXT_LENGTH), so every Studio call shares one loaded copy;
+                       # MT_CHAT_NUM_CTX (or Preferences) still sets one on purpose
 
 
 def ollama_root(base_url: str) -> str:
@@ -45,6 +76,60 @@ def ollama_loaded(base_url: str, model: str):
     except Exception:   # noqa: BLE001  (no answer: unknown, not "unloaded")
         return None
     return model in names or (':' not in model and f'{model}:latest' in names)
+
+
+def _local_address(url: str) -> bool:
+    """Whether a model server's address is this PC or a private network (loopback, 10/8, 172.16/12, 192.168/16, *.local, a bare name)."""
+    import ipaddress
+    from urllib.parse import urlparse
+    host = (urlparse(url or '').hostname or '').strip('[]').lower()
+    if not host:
+        return False
+    if host == 'localhost' or host.endswith(('.local', '.localhost', '.lan', '.internal')) or '.' not in host and ':' not in host:
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return address.is_loopback or address.is_private or address.is_link_local
+
+
+
+def gpus_in_use(base: str, model: str) -> str:
+    """Why the chat model is not loaded ahead of a question on this PC, or ''. Opening the Chat panel (and every reconnect after a Studio
+    restart) loaded the chat model with keep_alive 30m while benches were queued for the GPUs, and the person had to unload it again
+    and again (2026-12-11). Only the local Ollama: a model on another machine shares no GPU with the queue."""
+    import json as _json
+    import urllib.request
+    from urllib.parse import urlparse
+    if (urlparse(base).hostname or '') not in ('127.0.0.1', 'localhost', '::1'):
+        return ''
+    queue = Path(os.environ.get('GPU_QUEUE_DIR') or Path.home() / '.gpu-queue')
+    if (queue / 'paused.pause').exists():
+        return 'the GPU queue is paused'
+    for ticket in queue.glob('*.json'):
+        try:
+            row = _json.loads(ticket.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        if isinstance(row, dict) and row.get('state') in ('waiting', 'running') and _alive(row.get('pid') or 0):
+            return f"a GPU job is {row['state']}"
+    try:
+        with urllib.request.urlopen(base + '/api/ps', timeout=3) as reply:
+            others = [row.get('name') for row in _json.load(reply).get('models', []) if row.get('name') != model]
+    except (OSError, ValueError):
+        return ''
+    return f'{others[0]} is in memory' if others else ''
+
+
+def _alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    try:
+        import psutil
+        return psutil.pid_exists(pid)
+    except ImportError:   # never os.kill(pid, 0) here: on Windows it ends the process
+        return True
 
 
 @dataclass(frozen=True)
@@ -64,12 +149,15 @@ class ModelConfig:
     mode: str = 'led'
     request_model: str = ''   # Ollama model for stage 1 (the request record); '' is the chat model
     router: str = ''          # Ollama decision model (d3) that picks the route first; a question then skips the record
+    tools: bool = True        # compatible: the server takes tools (MT_CHAT_TOOLS=0: it does not); without them the pipeline looks things up first
+    vision: bool = False      # compatible: the model sees pictures (MT_CHAT_VISION=1), found out by the check in Preferences
+    look_after: str = 'auto'  # MT_CHAT_LOOK_AFTER: 'auto' looks at a placement change's built result once (request 40); 'off' never
 
     @classmethod
     def load(cls, root):
         # Read only documented settings; no shell expansion, logging or global env changes.
         names = {'MT_CHAT_PROVIDER', 'MT_CHAT_MODEL', 'MT_CHAT_BASE_URL', 'MT_CHAT_API_KEY', 'MT_CHAT_INCLUDE_SOURCE', 'MT_CHAT_NUM_CTX', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY',
-                 'MT_CHAT_MODE', 'MT_CHAT_REQUEST_MODEL', 'MT_CHAT_ROUTER'}
+                 'MT_CHAT_MODE', 'MT_CHAT_REQUEST_MODEL', 'MT_CHAT_ROUTER', 'MT_CHAT_LOOK_AFTER', 'MT_CHAT_TOOLS', 'MT_CHAT_VISION'}
         values = {}
         path = Path(root).parent / '.env'
         if path.is_file():
@@ -96,7 +184,9 @@ class ModelConfig:
         api_key = values.get('MT_CHAT_API_KEY')
         if not api_key and provider in {'openai', 'anthropic'}:
             api_key = values.get('OPENAI_API_KEY' if provider == 'openai' else 'ANTHROPIC_API_KEY', '')
+        tools = not (provider == 'compatible' and str(values.get('MT_CHAT_TOOLS', '')).strip().lower() in {'0', 'off', 'false', 'no'})
         return cls(
+            tools=tools, vision=provider == 'compatible' and str(values.get('MT_CHAT_VISION', '')).strip().lower() in {'1', 'on', 'true', 'yes'},
             provider=provider,
             model=values.get('MT_CHAT_MODEL', '').strip(),
             base_url=values.get('MT_CHAT_BASE_URL', '').strip(),
@@ -104,9 +194,10 @@ class ModelConfig:
             origin=origin,
             include_source=values.get('MT_CHAT_INCLUDE_SOURCE', '').strip().lower() not in {'0', 'false', 'no', 'off'},
             context=int(values['MT_CHAT_NUM_CTX']) if str(values.get('MT_CHAT_NUM_CTX', '')).strip().isdigit() else 0,
-            mode='pipeline' if values.get('MT_CHAT_MODE', '').strip().lower() == 'pipeline' else 'led',
+            mode='pipeline' if not tools or values.get('MT_CHAT_MODE', '').strip().lower() == 'pipeline' else 'led',
             request_model=values.get('MT_CHAT_REQUEST_MODEL', '').strip(),
             router=values.get('MT_CHAT_ROUTER', '').strip(),
+            look_after='off' if values.get('MT_CHAT_LOOK_AFTER', '').strip().lower() in {'off', '0', 'false', 'no', 'never', 'none'} else 'auto',
         )
 
     def problem(self):
@@ -125,7 +216,7 @@ class ModelConfig:
             if not self.api_key:
                 return 'Claude is chosen but no API key is set: add it in Preferences > Assistant (or ANTHROPIC_API_KEY).'
         if self.provider == 'compatible' and not self.base_url:
-            return 'Set MT_CHAT_BASE_URL for the compatible provider.'
+            return 'The model server has no address: give it in Preferences > Assistant.'
         return ''
 
     def create(self):
@@ -144,8 +235,13 @@ class ModelConfig:
             # the largest context that fits (llama3.2:3b loaded with 131k tokens in 22 GB; inkling-2-mini asked for its 1M and ran out of memory).
             # Thinking off and output limited, as before: local cold starts and prefill take longer.
             from langchain_ollama import ChatOllama
-            return ChatOllama(model=self.model, base_url=ollama_root(self.base_url), temperature=0.2, num_predict=1600, num_ctx=self.context or CHAT_CONTEXT,
+            # 4096 tokens out: a whole-file change or a long spec was cut at 1600 with no warning (audit CS-022; the agent asks again for
+            # short edit blocks when an answer still stops at the limit)
+            return ChatOllama(model=self.model, base_url=ollama_root(self.base_url), temperature=0.2, num_predict=OUTPUT_TOKENS, num_ctx=self.context or None,
                               reasoning=False, keep_alive='30m', client_kwargs={'timeout': 180})
+        if self.provider == 'compatible':
+            from mtstudio.studio.chat import compatible
+            return compatible.client(self, _local_address(self.base_url))
         from langchain_openai import ChatOpenAI
         options = {
             'model': self.model,
@@ -159,6 +255,17 @@ class ModelConfig:
         return ChatOpenAI(**options)
 
 
+def document_turn(question: str, workspace, action=None, images=None, answered=False) -> bool:
+    """Whether a turn is a document search. The answers to a card or plan continue the build: their text repeats the card's question
+    ("a drawing, parts list, specification?"), and those words must not turn the turn into a document search that drops the guided route
+    (pen assembly, 2026-12-09). The question card's answers ("My answers: - Which clearance? -> 0.2 mm") too, and a message the panel
+    marks as answers (payload `answers`): "clearance" and "tolerance" made them a document search and the change was never made (audit CS-002)."""
+    from mtstudio.studio.chat import documents as studio_chat_documents, guided as studio_chat_guided
+    from mtstudio.studio.chat.agent import MY_ANSWERS
+    if action or images or answered or studio_chat_guided.ANSWERS.search(question or '') or MY_ANSWERS.search(question or ''):
+        return False
+    return studio_chat_documents.wants(question, workspace)
+
 class ChatService:
     """Own the active library scope, read-only skills, and chat history."""
 
@@ -168,7 +275,11 @@ class ChatService:
         self.memory_path = database_path(self.index.storage.parent / 'chat', 'chat')
         self.model_factory = model_factory
         self.embed = None if model_factory is None else (lambda texts, kind='document': None)   # texts -> unit vectors (search by meaning); tests have none unless they set one
+        # () -> (client, model, problem) for a helper the Chat asks (ask_helper): None is the Chat's own local model; scripted tests get no model unless they set one
+        self.helper_factory = None if model_factory is None else (lambda: (None, '', 'No helper model is set in this test.'))
         self.lock = threading.RLock()
+        self.build_lock = threading.Lock()   # one assembly build at a time, without holding the chat's lock (audit CS-026)
+        self._deleted = set()   # conversations deleted while a turn of theirs ran: its save must not bring them back (audit CS-032)
         self._workspaces = {}   # (project, path, source hash, source-set hash) -> evaluated workspace, the last few (see context)
 
     _warmed: dict = {}   # (endpoint, model) -> when it was last asked to load
@@ -182,6 +293,8 @@ class ChatService:
         base = base[:-3] if base.endswith('/v1') else base
         key, now = (base, config.model), time.time()
         if now - self._warmed.get(key, 0) < 300:
+            return False
+        if gpus_in_use(base, config.model):   # a queued GPU run, a paused queue or another model in memory: the first question loads it
             return False
         self._warmed[key] = now
 
@@ -225,6 +338,7 @@ class ChatService:
             'include_source': config.include_source,
             'endpoint': (config.base_url[:-3] if config.base_url.endswith('/v1') else config.base_url) or ('http://127.0.0.1:11434' if config.provider == 'ollama' else
                                                                                                          'https://api.anthropic.com' if config.provider == 'anthropic' else ''),
+            'outside': (urlsplit(config.base_url).hostname or '') if config.provider == 'compatible' and not _local_address(config.base_url) else '',   # named in the panel
             'loaded': self.loaded(config) if not problem else None,
             'mode': 'model' if not problem else 'library_tools',
             'message': message,
@@ -241,7 +355,7 @@ class ChatService:
         project, path = payload.get('project'), payload.get('source_path')
         if not isinstance(project, str) or not isinstance(path, str):
             raise ValueError('Choose an enabled project and an MT file for chat')
-        if path not in self.index.allowed_paths(project):
+        if not self.index.has_path(project, path):
             raise ValueError('Chat source is outside the active project and Standard Library')
         return project, path
 
@@ -316,8 +430,47 @@ class ChatService:
         source = saved_source if draft is None else draft
         is_draft = source != saved_source
         allowed_paths = self.index.allowed_paths(project)
-        graph = self.index.graph(project, path, source_override=source if is_draft else None)
+        broken = payload.get('draft_error')   # the panel says its draft does not build, and asks anyway (audit CU-021)
+        try:
+            graph, workspace, source_set_hash = self._compiled(project, path, source, is_draft, allowed_paths)
+            broken = None
+        except ValueError as error:
+            if not (is_draft and isinstance(broken, str)):   # a draft that does not build is refused, never read as the stale saved file
+                raise
+            # the Chat answers on a draft that does not build: the model gets the draft's own text (a change is written against it and must
+            # make it build) and the build error; the facts and tools read the last saved file, and the model is told so
+            broken = (broken.strip() or str(error))[:1500]
+            graph, workspace, source_set_hash = self._compiled(project, path, saved_source, False, allowed_paths)
 
+        templates = self._available_templates(project, allowed_paths)
+        selected, selected_node = self._selected_object(payload, graph)
+        selected_symbols = self._selected_objects(payload, graph)
+        chosen = self._selected_template(payload, templates, graph, selected_node, project)
+        revision = graph['revision']
+        return {
+            'project': project,
+            'source_path': path,
+            'source': source,
+            'graph': graph,
+            'catalog': workspace['catalog'],
+            '_geometry': workspace['geometry'],
+            '_recipe': workspace['recipe'],
+            'source_hash': content_hash(source) if broken else revision['source_hash'],   # a draft that does not build: its own text, so a card made on it goes stale when it changes
+            'saved_source_hash': content_hash(saved_source),
+            'source_set_hash': source_set_hash,
+            'revision_kind': revision['revision_kind'],
+            'unsaved': is_draft,
+            'templates': templates,
+            'template_path': chosen,
+            'selected_symbol': selected,
+            'selected_symbols': selected_symbols,
+            'read_only': True,
+            **({'draft_error': broken, '_indexed_source': saved_source} if broken else {}),
+        }
+
+    def _compiled(self, project, path, source, is_draft, allowed_paths):
+        """The indexed graph, the evaluated workspace and the source-set hash of one text, or ValueError when it does not index or compile."""
+        graph = self.index.graph(project, path, source_override=source if is_draft else None)
         # Reject invalid source rather than reading a stale saved graph for a draft.
         if graph['revision']['index_status'] != 'Complete':
             raise ValueError('The current MT source has incomplete indexed facts: ' + (graph['revision']['diagnostic_text'] or 'unknown declarations'))
@@ -334,31 +487,7 @@ class ChatService:
                 self._workspaces[key] = workspace
         if workspace.get('compilation_error'):
             raise ValueError('The current MT source cannot be compiled: ' + workspace['compilation_error'])
-
-        templates = self._available_templates(project, allowed_paths)
-        selected, selected_node = self._selected_object(payload, graph)
-        selected_symbols = self._selected_objects(payload, graph)
-        chosen = self._selected_template(payload, templates, graph, selected_node, project)
-        revision = graph['revision']
-        return {
-            'project': project,
-            'source_path': path,
-            'source': source,
-            'graph': graph,
-            'catalog': workspace['catalog'],
-            '_geometry': workspace['geometry'],
-            '_recipe': workspace['recipe'],
-            'source_hash': revision['source_hash'],
-            'saved_source_hash': content_hash(saved_source),
-            'source_set_hash': source_set_hash,
-            'revision_kind': revision['revision_kind'],
-            'unsaved': is_draft,
-            'templates': templates,
-            'template_path': chosen,
-            'selected_symbol': selected,
-            'selected_symbols': selected_symbols,
-            'read_only': True,
-        }
+        return graph, workspace, source_set_hash
 
     @staticmethod
     def _pick(raw):
@@ -416,7 +545,7 @@ class ChatService:
                 or not isinstance(result.get('interfaces'), dict) or not isinstance(result.get('parts'), list) or not result['parts']:
             raise ValueError('Send the request card (record, interfaces and part plans) to build')
         from mtstudio.studio.chat import request as studio_chat_request
-        with self.lock:
+        with self.build_lock:   # not the chat lock: listing, history, search and notes go on while the parts are built (audit CS-026)
             return studio_chat_request.build_parts(self.root, project, result, {'project': project})
 
     def drawing_answer(self, payload):
@@ -469,7 +598,7 @@ class ChatService:
         from mtstudio.harness.model_answerer import OllamaClient
         base = (config.base_url or 'http://127.0.0.1:11434').rstrip('/')
         base = base[:-3] if base.endswith('/v1') else base
-        context = int(os.environ.get('MT_CHAT_NUM_CTX', '32768'))
+        context = config.context   # the Chat's num_ctx when one is set on purpose, else none: Ollama's setting, as for the Chat itself (a different one reloads the model, audit CS-018)
         small = os.environ.get('MT_AGENT_SMALL_MODEL', '')
         return (OllamaClient(base, config.model, timeout=300, context=context),
                 OllamaClient(base, small, timeout=120, context=context) if small else None)
@@ -485,7 +614,7 @@ class ChatService:
         # model between stage 1 and the answer
         # stage 1 may run on a smaller model than the answer (MT_CHAT_REQUEST_MODEL, the stage-1 comparison 2026-12-07)
         return OllamaClient(base[:-3] if base.endswith('/v1') else base, config.request_model or config.model, timeout=180,
-                            context=config.context or CHAT_CONTEXT)
+                            context=config.context)
 
     def agent_start(self, payload):
         """Start building a part with the step agent. The person's words and the plan card's checked design go to the agent; the part is
@@ -585,7 +714,9 @@ class ChatService:
 
     def public_context(self, payload):
         context = self.context(payload)
-        return {k: v for k, v in context.items() if k not in {'graph', 'source', 'catalog'} and not k.startswith('_')}
+        public = {k: v for k, v in context.items() if k not in {'graph', 'source', 'catalog'} and not k.startswith('_')}
+        public['mention_models'] = studio_chat_mentions.project_models(context['project'], self.index.allowed_paths(context['project']))   # the @ menu's models
+        return public
 
     def _db(self):
         """Open chat history; this database is separate from the MT knowledge index."""
@@ -635,12 +766,15 @@ class ChatService:
                     for item in ids:
                         con.execute('DELETE FROM chat_turn WHERE thread_id=?', (item,))
                         con.execute('DELETE FROM chat_thread WHERE thread_id=?', (item,))
+                    self._deleted.update(ids)
+                self._drop_pictures(con)
                 return {'deleted': len(ids)}
             finally:
                 con.close()
 
-    def history(self, payload):
-        """Return only conversations belonging to the selected project and file."""
+    def history(self, payload, *, pictures=True):
+        """Return only conversations belonging to the selected project and file. pictures=False (a turn's own history for the model) leaves
+        a drawing card's stored pictures as their references (audit CS-031)."""
         project, path = self._scope(payload)
         thread_id = payload.get('thread_id')
         if thread_id is not None and not isinstance(thread_id, str):
@@ -656,12 +790,15 @@ class ChatService:
                         (project, path)).fetchall()
                     return {'threads': [{**dict(r), 'pinned': bool(r['pinned'])} for r in rows]}
                 self._check_thread(con, thread_id, project, path)
-                rows = con.execute('SELECT question,response_json FROM chat_turn WHERE thread_id=? ORDER BY turn_id DESC LIMIT 50', (thread_id,)).fetchall()
+                rows = con.execute('SELECT turn_id,question,response_json FROM chat_turn WHERE thread_id=? ORDER BY turn_id DESC LIMIT 50', (thread_id,)).fetchall()
                 from mtstudio.studio.chat.agent import clean_reply   # answers saved before notes were kept out of them
-                turns = [{'question': r['question'], **json.loads(r['response_json'])} for r in reversed(rows)]
+                # turn_id: the panel saves on the turn when one of its changes went into the draft (thread_update `applied`)
+                turns = [{'question': r['question'], **json.loads(r['response_json']), 'turn_id': r['turn_id']} for r in reversed(rows)]
                 for turn in turns:
                     if turn.get('reply'):
                         turn['reply'] = clean_reply(turn['reply'])
+                    if pictures:
+                        self._pictures(turn, put_back=True)
                 return {'thread_id': thread_id, 'turns': turns}
             finally:
                 con.close()
@@ -684,11 +821,18 @@ class ChatService:
             raise ValueError(f'The PDF could not be read: {error}') from None
 
     def thread_update(self, payload):
-        """Rename, pin or group one conversation of the selected project and file."""
+        """Rename, pin or group one conversation of the selected project and file; or, with `turn_id`, `observation` and `applied`,
+        say on one turn that its change card went into the draft (or was undone), so the card shows it after a reload."""
         project, path = self._scope(payload)
         thread_id = payload.get('thread_id')
         if not isinstance(thread_id, str):
             raise ValueError('Choose a conversation')
+        if 'applied' in payload:
+            return self._turn_applied(thread_id, project, path, payload)
+        if 'live_turn' in payload:
+            return self._live_turn(thread_id, project, path, payload)
+        if 'built' in payload:
+            return self._turn_built(thread_id, project, path, payload)
         changes = {}
         if 'title' in payload:
             title = ' '.join(str(payload.get('title') or '').split())[:120]
@@ -708,6 +852,90 @@ class ChatService:
                     self._check_thread(con, thread_id, project, path)
                     con.execute(f"UPDATE chat_thread SET {', '.join(f'{key}=?' for key in changes)} WHERE thread_id=?", (*changes.values(), thread_id))
                 return {'thread_id': thread_id, **{key: bool(value) if key == 'pinned' else value for key, value in changes.items()}}
+            finally:
+                con.close()
+
+    def _turn_applied(self, thread_id, project, path, payload):
+        """Keep on a turn what happened to one of its change cards: {how: auto|manual|undone, at, version_before, label, before, after}.
+        `before` is the draft before the change (also an unsaved one), so the card's Undo works after a reload while the draft is unchanged."""
+        turn_id, observation = payload.get('turn_id'), payload.get('observation')
+        if not isinstance(turn_id, int) or not isinstance(observation, int) or observation < 0:
+            raise ValueError('Name the turn and the card')
+        record = applied_record(payload.get('applied'))
+        with self.lock:
+            con = self._db()
+            try:
+                with con:
+                    self._check_thread(con, thread_id, project, path)
+                    row = con.execute('SELECT response_json FROM chat_turn WHERE turn_id=? AND thread_id=?', (turn_id, thread_id)).fetchone()
+                    if row is None:
+                        raise ValueError('That turn is not in this conversation')
+                    response = json.loads(row['response_json'])
+                    cards = response.get('applied') if isinstance(response.get('applied'), dict) else {}
+                    if record is None:
+                        cards.pop(str(observation), None)
+                    else:
+                        cards[str(observation)] = record
+                    response['applied'] = cards
+                    con.execute('UPDATE chat_turn SET response_json=? WHERE turn_id=?', (json.dumps(response), turn_id))
+                return {'thread_id': thread_id, 'turn_id': turn_id, 'applied': cards}
+            finally:
+                con.close()
+
+    def _live_turn(self, thread_id, project, path, payload):
+        """A /live build typed in the Chat, kept as a turn of the conversation once it ends (the Chat look review, 2026-12-11: after a reload
+        the flange build was gone). The question is what was typed; the reply says what was built and what the agent said."""
+        live = payload.get('live_turn')
+        if not isinstance(live, dict) or not str(live.get('question') or '').strip():
+            raise ValueError('Say what the live build was asked')
+        built = live.get('built') if isinstance(live.get('built'), dict) else {}
+        status = str(built.get('status') or '')[:20]
+        steps = [' '.join(str(step).split())[:120] for step in (built.get('steps') or [])[:40] if str(step).strip()]
+        summary = str(built.get('summary') or '').strip()[:4000]
+        done = {'merged': 'Built live in the draft', 'cancelled': 'Stopped by the person', 'gave_up': 'Built, but a check failed', 'failed': 'Built, but a check failed'}.get(status, 'Live build ended')
+        if not steps and status != 'cancelled':
+            done = 'Nothing was built'
+        alone = status == 'answered' or (built.get('agent') == 'opencode' and status == 'failed' and not steps)   # an answer, or why there is none
+        reply = summary if alone and summary else f'**{done}**' + ''.join(f'\n- {step}' for step in steps) + (f'\n\n{summary}' if summary else '')
+        facts = [f'{name}{text}' for name, text in (('Measured: ', ' '.join(str(built.get('measured') or '').split())[:160]), ('', ' '.join(str(built.get('drawing_check') or '').split())[:300])) if text]
+        if steps and facts:
+            reply += '\n\n' + '\n'.join(facts)
+        record = {'run': str(built.get('run') or '')[:40], 'status': status, 'steps': steps, 'summary': summary[:600]}
+        if built.get('agent') == 'opencode':   # who answered, and the conversation its next message takes up (harness/opencode_agent.py)
+            record.update(agent='opencode', model=str(built.get('model') or '')[:120], session=str(built.get('session') or '')[:120])
+        response = {'reply': reply, 'built': record, 'live': True, 'observations': []}
+        with self.lock:
+            self._save_turn(thread_id, {'project': project, 'source_path': path}, ' '.join(str(live['question']).split())[:2000], response)
+        return {'thread_id': thread_id, 'turn_id': response.get('turn_id'), 'reply': reply}
+
+    def _turn_built(self, thread_id, project, path, payload):
+        """Keep on a turn what the live build it handed a change to did (plan phase 2): {run, status, steps, summary}. The reply gets one
+        line saying it, so the next turn's model reads what was built, not only the hand-over."""
+        turn_id, built = payload.get('turn_id'), payload.get('built')
+        if not isinstance(turn_id, int) or not isinstance(built, dict):
+            raise ValueError('Name the turn and what was built')
+        status = str(built.get('status') or '')[:20]
+        steps = [' '.join(str(step).split())[:120] for step in (built.get('steps') or [])[:20] if str(step).strip()]
+        summary = ' '.join(re.sub(r'[*#`]+', '', str(built.get('summary') or '')).split())[:600]   # one line: markdown marks would show raw
+        record = {'run': str(built.get('run') or '')[:40], 'status': status, 'steps': steps, 'summary': summary}
+        done = 'Nothing was built' if not steps and status != 'cancelled' else {'merged': 'Built live in the draft', 'cancelled': 'Stopped by the person', 'gave_up': 'Built, but a check failed', 'failed': 'Built, but a check failed'}.get(status, f'Live build ended ({status or "unknown"})')
+        line = (f'{done}: ' + '; '.join(steps) + '.' if steps else f'{done}.') + (f' The agent said: {summary}' if summary else '')
+        with self.lock:
+            con = self._db()
+            try:
+                with con:
+                    self._check_thread(con, thread_id, project, path)
+                    row = con.execute('SELECT response_json FROM chat_turn WHERE turn_id=? AND thread_id=?', (turn_id, thread_id)).fetchone()
+                    if row is None:
+                        raise ValueError('That turn is not in this conversation')
+                    response = json.loads(row['response_json'])
+                    reply = str(response.get('reply') or '')
+                    for mark in ('\n\n_Built live', '\n\n_Stopped by', '\n\n_Live build'):   # a second report replaces the first
+                        reply = reply.split(mark)[0]
+                    response['reply'] = reply + f'\n\n_{line}_'
+                    response['built'] = record
+                    con.execute('UPDATE chat_turn SET response_json=? WHERE turn_id=?', (json.dumps(response), turn_id))
+                return {'thread_id': thread_id, 'turn_id': turn_id, 'built': record, 'reply': response['reply']}
             finally:
                 con.close()
 
@@ -862,14 +1090,203 @@ class ChatService:
             try:
                 with con:
                     old = self._notes(con, project)
+                    before = {item.get('id'): item for item in old['memory'] if item.get('id')}
                     kept = old['memory'] if memory is None else [
-                        {'id': str(item.get('id') or uuid.uuid4().hex[:8]), 'text': ' '.join(str(item.get('text') or '').split())[:MAX_FACT]}
+                        {**{name: before[item.get('id')][name] for name in ('at', 'used') if item.get('id') in before and before[item['id']].get(name)},
+                         'id': str(item.get('id') or uuid.uuid4().hex[:8]), 'text': ' '.join(str(item.get('text') or '').split())[:MAX_FACT]}
                         for item in memory if isinstance(item, dict) and str(item.get('text') or '').strip()]
+                    for item in kept:   # when a fact was added and last used stay with it (the page's cap suggestions read them)
+                        item.setdefault('at', _now())
                     text = old['instructions'] if instructions is None else instructions.strip()
                     self._write_notes(con, project, text, kept)
                 return {'project': project, 'instructions': text, 'memory': kept}
             finally:
                 con.close()
+
+    def memory_texts(self, project):
+        """The project's remembered facts as text, for leaving out suggested facts that are already kept (harness/fact_proposals.py)."""
+        with self.lock:
+            con = self._db()
+            try:
+                return [item['text'] for item in self._notes(con, project)['memory']]
+            finally:
+                con.close()
+
+    def facts_suggested(self, payload):
+        """The facts runs and Chat changes suggested for the project, waiting for a person (never in a prompt until accepted)."""
+        from mtstudio.harness import fact_proposals
+        project = self._project_id(payload)
+        return {'project': project, 'suggested': fact_proposals.pending(self.root, project, self.memory_texts(project))}
+
+    def fact_decide(self, payload, accept):
+        """A person accepts a suggested fact into the remembered facts, or dismisses it (then it is not suggested again)."""
+        from mtstudio.harness import fact_proposals
+        project = self._project_id(payload)
+        fact_id = str(payload.get('id') or '')
+        with self.lock:
+            con = self._db()
+            try:
+                with con:
+                    notes = self._notes(con, project)
+                    if accept and len(notes['memory']) >= MAX_FACTS:
+                        raise ValueError(f'The project keeps at most {MAX_FACTS} facts: forget one first.')
+                    found = fact_proposals.take(self.root, project, fact_id, dismiss=not accept)
+                    text = ' '.join(found['text'].split())[:MAX_FACT]
+                    if accept and fact_proposals.key(text) not in {fact_proposals.key(item['text']) for item in notes['memory']}:
+                        notes['memory'] = notes['memory'] + [{'id': uuid.uuid4().hex[:8], 'text': text, 'at': _now()}]
+                        self._write_notes(con, project, notes['instructions'], notes['memory'])
+            finally:
+                con.close()
+        return {'project': project, 'memory': notes['memory'], 'suggested': fact_proposals.pending(self.root, project, [item['text'] for item in notes['memory']]),
+                'upkeep': self._upkeep(project, notes['memory'])}
+
+    def _upkeep(self, project, memory):
+        """What the Project memory page offers for the remembered facts: near-duplicates to merge, and at the cap the oldest unused ones to
+        forget. Only offered: nothing is removed until a person clicks."""
+        from mtstudio.harness import fact_proposals
+        try:
+            removed = fact_proposals.log(self.root, project)[:10]
+        except (OSError, ValueError):
+            removed = []
+        full = len(memory) >= MAX_FACTS
+        return {'count': len(memory), 'cap': MAX_FACTS, 'full': full, 'duplicates': duplicate_groups(memory),
+                'forget': forget_suggestions(memory) if full else [], 'removed': removed}
+
+    def fact_upkeep(self, payload):
+        """The remembered facts with what the page offers for them (duplicates, the cap), read only."""
+        project = self._project_id(payload)
+        with self.lock:
+            con = self._db()
+            try:
+                memory = self._notes(con, project)['memory']
+            finally:
+                con.close()
+        return {'project': project, 'memory': memory, 'upkeep': self._upkeep(project, memory)}
+
+    def fact_forget(self, payload, how='page'):
+        """A person forgets one remembered fact (its id), from the Project memory page; noted in the removed-facts log."""
+        from mtstudio.harness import fact_proposals
+        project = self._project_id(payload)
+        fact_id = str(payload.get('id') or '')
+        with self.lock:
+            con = self._db()
+            try:
+                with con:
+                    notes = self._notes(con, project)
+                    found = next((item for item in notes['memory'] if item.get('id') == fact_id), None)
+                    if found is None:
+                        raise ValueError('That fact is no longer remembered.')
+                    notes['memory'] = [item for item in notes['memory'] if item is not found]
+                    self._write_notes(con, project, notes['instructions'], notes['memory'])
+            finally:
+                con.close()
+        fact_proposals.record(self.root, project, 'forget', [found['text']], how=how)
+        return {'project': project, 'forgot': found, 'memory': notes['memory'], 'upkeep': self._upkeep(project, notes['memory'])}
+
+    def fact_merge(self, payload):
+        """A person merges near-duplicate facts: in each group (or the one named by `key`) the newest is kept and the older ones go; each
+        merge is noted in the removed-facts log. Groups are worked out again here, so a stale page merges only what still looks alike."""
+        from mtstudio.harness import fact_proposals
+        project = self._project_id(payload)
+        wanted = payload.get('key')
+        if wanted is not None and not isinstance(wanted, str):
+            raise ValueError('Name the group to merge by its key')
+        with self.lock:
+            con = self._db()
+            try:
+                with con:
+                    notes = self._notes(con, project)
+                    groups = [group for group in duplicate_groups(notes['memory']) if wanted is None or group['key'] == wanted]
+                    if not groups:
+                        raise ValueError('No remembered facts look like duplicates now.')
+                    gone = {id(item) for group in groups for item in group['drop']}
+                    notes['memory'] = [item for item in notes['memory'] if id(item) not in gone]
+                    self._write_notes(con, project, notes['instructions'], notes['memory'])
+            finally:
+                con.close()
+        for group in groups:
+            fact_proposals.record(self.root, project, 'merge', [item['text'] for item in group['drop']], kept=group['keep']['text'], how='page')
+        return {'project': project, 'merged': [{'key': group['key'], 'kept': group['keep'], 'removed': group['drop']} for group in groups],
+                'memory': notes['memory'], 'upkeep': self._upkeep(project, notes['memory'])}
+
+    def _forget(self, project, question):
+        """The Chat's "forget that ...": remove the best-matching remembered fact and say which one. None when the message is not about
+        memory (a bare "forget ..." that names no remembered fact), so the turn runs as usual."""
+        asked = forget_request(question)
+        if not asked:
+            return None
+        query, strong = asked
+        return self._forget_words(project, query, strong, how='chat')
+
+    def _forget_words(self, project, query, strong=True, how='chat'):
+        """Forget the remembered fact `query` names (chat/memory.py best_match): {'forgot', 'reply', 'several'}. Several equally good matches
+        forget nothing and are listed; no match is a reply when `strong`, else None. Used by "forget that ..." and /forget."""
+        con = self._db()
+        try:
+            with con:
+                notes = self._notes(con, project)
+                found, several = best_match(notes['memory'], query)
+                if found is not None:
+                    notes['memory'] = [item for item in notes['memory'] if item is not found]
+                    self._write_notes(con, project, notes['instructions'], notes['memory'])
+        finally:
+            con.close()
+        if found is not None:
+            from mtstudio.harness import fact_proposals
+            try:
+                fact_proposals.record(self.root, project, 'forget', [found['text']], how=how)
+            except ValueError:   # a project outside the User Library keeps no log
+                pass
+            return {'forgot': found['text'], 'several': [], 'reply': f'Forgot “{found["text"]}”. It is no longer in this project\'s memory.'}
+        if several:
+            listed = '; '.join(f'“{item["text"]}”' for item in several[:5])
+            return {'forgot': None, 'several': [item['text'] for item in several],
+                    'reply': f'Several remembered facts match “{query}”: {listed}. Say which one to forget; nothing was forgotten.'}
+        if strong:
+            return {'forgot': None, 'several': [], 'reply': f'No remembered fact matches “{query}”, so nothing was forgotten. The facts are listed on the Project memory page.'}
+        return None
+
+    def fact_forget_words(self, payload, how='slash'):
+        """/forget <words>: the remembered fact the words name is forgotten, as "forget that ..." in the Chat does (logged as `how`)."""
+        project = self._project_id(payload)
+        query = ' '.join(str(payload.get('query') or '').split()).strip(' .!"“”\'')
+        if len(query) < 2:
+            raise ValueError('Say which fact to forget, such as /forget the lid is ABS.')
+        with self.lock:
+            found = self._forget_words(project, query, True, how=how)
+        return {'project': project, 'query': query, **found}
+
+    def fact_remember(self, payload):
+        """/remember <fact>: keep one fact for the project, as "remember that ..." in the Chat does: refused at MAX_FACTS (nothing is dropped
+        to make room), a fact already kept is not kept twice, and a newer value for the same subject is said (both kept until merged)."""
+        project = self._project_id(payload)
+        fact = ' '.join(str(payload.get('fact') or '').split())[:MAX_FACT]
+        if len(fact) < 3:
+            raise ValueError('Say what to remember, such as /remember the lid is ABS.')
+        with self.lock:
+            con = self._db()
+            try:
+                with con:
+                    notes = self._notes(con, project)
+                    note = self._keep_fact(con, project, notes, fact)
+            finally:
+                con.close()
+        return {'project': project, 'fact': fact, 'memory': notes['memory'], **note}
+
+    def _keep_fact(self, con, project, notes, fact):
+        """Add `fact` to the notes and write them: {} when added, {'already': True} when kept already (in another spelling too),
+        {'memory_full': MAX_FACTS} when the project is full, plus 'memory_replaces' when it is a newer value for an older fact."""
+        if normal(fact) in {normal(item['text']) for item in notes['memory']}:
+            return {'already': True}
+        if len(notes['memory']) >= MAX_FACTS:   # full: nothing is dropped to make room; the person forgets one first
+            return {'memory_full': MAX_FACTS}
+        note = {}
+        older = [item['text'] for item in notes['memory'] if fact_key(fact) and fact_key(item['text']) == fact_key(fact)]
+        if older:   # a newer value for the same thing: both kept until the person merges them on Project memory
+            note['memory_replaces'] = older[-1]
+        notes['memory'] = notes['memory'] + [{'id': uuid.uuid4().hex[:8], 'text': fact, 'at': _now()}]
+        self._write_notes(con, project, notes['instructions'], notes['memory'])
+        return note
 
     @staticmethod
     def _write_notes(con, project, instructions, memory):
@@ -884,27 +1301,67 @@ class ChatService:
         try:
             with con:
                 notes = self._notes(con, project)
-                if fact and fact.lower() not in {item['text'].lower() for item in notes['memory']}:
-                    notes['memory'] = (notes['memory'] + [{'id': uuid.uuid4().hex[:8], 'text': fact}])[-MAX_FACTS:]
-                    self._write_notes(con, project, notes['instructions'], notes['memory'])
-            return notes, fact
+                note = self._keep_fact(con, project, notes, fact) if fact else {}
+                if note.get('memory_full'):
+                    return notes, None, note
+                note.pop('already', None)
+            return notes, fact, note
         finally:
             con.close()
 
+    def _mark_used(self, project, memory, *texts):
+        """Stamp the facts this turn talked about (chat/memory.py facts_used) with the time, for the page's oldest-unused suggestions."""
+        used = set(facts_used(memory, *texts))
+        if not used:
+            return
+        con = self._db()
+        try:
+            with con:
+                notes = self._notes(con, project)   # read again: the person may have edited the list while the model ran
+                for item in notes['memory']:
+                    if item.get('id') in used:
+                        item['used'] = _now()
+                self._write_notes(con, project, notes['instructions'], notes['memory'])
+        except sqlite3.Error:
+            pass
+        finally:
+            con.close()
+
+    def _memory_reply(self, payload, thread_id, context, question, forgot):
+        """The turn for "forget that ...": the confirmation as the reply, kept in the conversation like any other turn."""
+        ephemeral = payload.get('ephemeral') is True
+        thread_id = thread_id or uuid.uuid4().hex
+        response = {'thread_id': thread_id, 'reply': forgot['reply'], 'trace': [], 'observations': [], 'mode': 'library_tools',
+                    'context': {key: context[key] for key in ('project', 'source_path', 'source_hash', 'source_set_hash', 'revision_kind', 'unsaved',
+                                                              'selected_symbol', 'selected_symbols', 'template_path') if key in context},
+                    'read_only': True, 'seconds': 0.0, 'metrics': {'model_calls': 0, 'first_word_s': None, 'model_s': 0.0, 'input_tokens': 0,
+                                                                    'output_tokens': 0, 'tools': []},
+                    'action': None, 'plan': [], 'follow_ups': []}
+        if forgot.get('forgot'):
+            response['forgot'] = forgot['forgot']
+        if not ephemeral:
+            self._save_turn(thread_id, context, question, response)
+        return response
+
     def _source_is_unchanged(self, context):
-        """Prevent a reply based on facts that changed while the agent ran."""
+        """'' when the files the answer read are as they were, else a note to show with it. A file saved while the model worked (Ctrl+S, a
+        Chat card's Build all and place) used to throw the finished answer away (audit CS-017): it is kept, and the note says what changed.
+        The proposal's own base is the draft text it was made from (base_hash): the panel refuses to apply it when that no longer matches."""
         current_set = self.index.source_set_hash(
-            context['project'], context['source_path'], context['source']
+            context['project'], context['source_path'], context.get('_indexed_source') or context['source']   # a draft that does not build: the saved file was read
         )
         if current_set != context['source_set_hash']:
-            raise ValueError('Library changed while the assistant was working. Retry with the current model.')
-
+            return 'A library file this model uses changed while I was working: this answer reads the files as they were when you asked.'
         saved_source = read_source(self.root / context['source_path'])
         if content_hash(saved_source) != context['saved_source_hash']:
-            raise ValueError('The saved source changed while the assistant was working. Reload it and retry.')
+            return 'The file was saved while I was working: this answer reads it as it was when you asked.'
+        return ''
 
-    def _save_turn(self, thread_id, context, question, response):
-        """Persist the finished reply, never an MT source edit."""
+    def _save_turn(self, thread_id, context, question, response, pictures=()):
+        """Persist the finished reply, never an MT source edit. A conversation deleted while this turn ran stays deleted. `pictures`: the ones
+        attached to the message, kept with the turn (as files, _pictures) so a later message can ask about them."""
+        if thread_id in getattr(self, '_deleted', ()):
+            return
         con = self._db()
         try:
             with con:
@@ -919,10 +1376,11 @@ class ChatService:
                 if first and title and title['title'] == auto_title(first['question']) and generic_question(first['question']) \
                         and not generic_question(question):   # started from a suggestion ("How heavy is it"): named by what it went on to
                     con.execute('UPDATE chat_thread SET title=? WHERE thread_id=?', (auto_title(question), thread_id))   # be about
-                con.execute(
+                saved = con.execute(
                     'INSERT INTO chat_turn(thread_id,question,response_json) VALUES(?,?,?)',
-                    (thread_id, question, json.dumps(response)),
+                    (thread_id, question, json.dumps(self._pictures(json.loads(json.dumps({**response, 'pictures': list(pictures)} if pictures else response))))),   # pictures stored once, by reference (CS-031)
                 )
+                response['turn_id'] = saved.lastrowid   # the panel names the turn when it saves what happened to its change cards
         finally:
             con.close()
 
@@ -939,6 +1397,14 @@ class ChatService:
         action = payload.get('action')
         if action is not None and (not isinstance(action, str) or action not in {'inspect', 'producers', 'match', 'clarify', 'complete'}):
             raise ValueError('Unknown library chat action')
+
+        skill = payload.get('skill')   # /<skill> <task>: the skill the person named leads the turn (chat/slashCommands.js)
+        if skill is not None and (not isinstance(skill, str) or not re.match(r'^[a-z0-9][a-z0-9-]{0,62}\Z', skill)):
+            raise ValueError('A skill is named in lower-case letters, digits and hyphens')
+        plan_only = payload.get('plan_only') is True   # /plan <task>: the steps only, nothing changed
+        changes = payload.get('changes')   # the panel's setting for a change that passes: 'draft' (straight in, Undo) or 'ask' (Apply button)
+        if changes is not None and changes not in ('draft', 'ask'):
+            raise ValueError("changes is 'draft' or 'ask'")
 
         document = payload.get('document')
         if document is not None and (not isinstance(document, str) or len(document) > 200):
@@ -957,47 +1423,110 @@ class ChatService:
         # The lock covers reading the context and history and saving the turn, not the agent's run: that takes minutes with a model,
         # and held the lock all the while, so listing or deleting conversations waited for it.
         pick = self._pick(payload.get('pick'))
+        mentioned = studio_chat_mentions.check(payload.get('mentions'))   # the @ mentions the panel resolved (chat/mentions.py)
+        context = self.context(payload)   # evaluated outside the lock: seconds for a large assembly, and listing or search waited (audit CS-026)
+        if changes:
+            context['_changes'] = changes   # the reply and the edit prompt say what happens to a passing change (chat/agent.py, audit CS-009)
+        if pick:
+            context['pick'] = pick   # what the person pointed at in 3D: the model reads it in the active context ("this edge")
+        if mentioned:   # one line per @ mention: what the person means by @width, @Bracket or @block.edge
+            context['mentions'] = studio_chat_mentions.context_lines(mentioned, root=self.root, source=context['source'], allowed_paths=self.index.allowed_paths(context['project']))
+        if document:
+            context['open_document'] = document   # the document open on the Documents page: "this specification" means it
+        if skill:
+            from mtstudio.harness import skills as skill_files
+            found, _ = skill_files.discover(self.root, context['project'])
+            if skill not in found:
+                raise ValueError(f'There is no skill {skill}. Type /skills to see them.')
+            context['_skill'] = skill
+        if plan_only:
+            context['_plan_only'] = True
+        if payload.get('recent'):   # a bug report: this window's version, errors and last steps (read only through feedback_find)
+            from mtstudio.harness import feedback_tools
+            context['_recent'] = feedback_tools.recent(payload['recent'])
+        thread_id = payload.get('thread_id')
+        if thread_id is not None and not isinstance(thread_id, str):
+            raise ValueError('Conversation identifier must be text')
+        ephemeral = payload.get('ephemeral') is True   # a scripted or one-off question: answered, never stored, never shown in the list of conversations
+        continue_from = payload.get('continue_from')   # Continue after Stop: what the panel showed before Stop (audit CU-014)
+        if continue_from is not None and (not isinstance(continue_from, str) or len(continue_from) > 6_000):
+            raise ValueError('continue_from is the stopped answer, at most 6,000 characters')
+        new_thread = not thread_id and not ephemeral
+        if new_thread:   # named now, so a turn stopped before its answer is still saved in its own conversation (audit CU-014)
+            thread_id = uuid.uuid4().hex
+        # the lock covers the conversation database only (history, memory, the saved turn); what this turn reads from files and the
+        # context it builds are its own, so listing, search and notes do not wait for them (audit CS-026)
         with self.lock:
-            context = self.context(payload)
-            if pick:
-                context['pick'] = pick   # what the person pointed at in 3D: the model reads it in the active context ("this edge")
-            if document:
-                context['open_document'] = document   # the document open on the Documents page: "this specification" means it
-            thread_id = payload.get('thread_id')
-            if thread_id is not None and not isinstance(thread_id, str):
-                raise ValueError('Conversation identifier must be text')
-            ephemeral = payload.get('ephemeral') is True   # a scripted or one-off question: answered, never stored, never shown in the list of conversations
-            history = self.history({**payload, 'thread_id': thread_id})['turns'] if thread_id and not ephemeral else []
-            notes, remembered = self._remember(context['project'], question) if not ephemeral else ({}, None)
+            try:
+                history = self.history({**payload, 'thread_id': thread_id}, pictures=False)['turns'] if thread_id and not ephemeral and not new_thread else []
+            except ValueError:   # Continue sent before the stopped turn of a new conversation was saved: that conversation has no turns yet
+                if not (continue_from and re.fullmatch(r'[0-9a-f]{32}', thread_id or '') and not self._thread_exists(thread_id)):
+                    raise
+                history = []
+            asked = question
+            if continue_from and continue_from.strip() and not (history and history[-1].get('stopped')):   # the model has not seen it: it goes with the message
+                asked = (question + '\n\nYour answer so far, cut off by Stop (go on from its end, do not repeat it):\n' + continue_from.strip())[:7_900]
+            if history:   # /compact: the folded turns go in as their summary (chat/compact.py); the stored turns are unchanged
+                from mtstudio.studio.chat import compact as chat_compact
+                context['_compact'] = chat_compact.active(self, thread_id, len(history))
+            forgot = self._forget(context['project'], question) if not ephemeral and not action else None
+            if forgot is not None:   # "forget that ...": answered here, no model asked
+                return self._memory_reply(payload, thread_id, context, question, forgot)
+            notes, remembered, memory_note = self._remember(context['project'], question) if not ephemeral else ({}, None, {})
             context['_notes'] = notes   # the project's instructions and remembered facts go into the model's instructions, not the data
-            if not ephemeral:   # and the project's Brief and rules, which the agents already read (a damaged file is said, not skipped)
-                try:
-                    from mtstudio.harness import project_memory
-                    context['_project_rules'] = project_memory.project_block(self.root, context['source_path'])
-                except Exception as error:   # noqa: BLE001  (never costs the answer)
-                    context['_project_rules'] = '\n\nThe project rules could not be read (' + type(error).__name__ + ').'
+        if not ephemeral:   # and the project's Brief and rules, which the agents already read (a damaged file is said, not skipped)
+            try:
+                from mtstudio.harness import project_memory
+                context['_project_rules'] = project_memory.project_block(self.root, context['source_path'])
+            except Exception as error:   # noqa: BLE001  (never costs the answer)
+                context['_project_rules'] = '\n\nThe project rules could not be read (' + type(error).__name__ + ').'
 
         try:
             config = ModelConfig.load(self.root)
             model = self.model_factory() if self.model_factory is not None else config.create()
             if images and (not model or (self.model_factory is None and not _model_sees(config))):
                 raise ValueError('The chat model cannot read pictures. Choose one that can (qwen3.8 or Claude) in Preferences > Assistant.')
+            earlier, left_out = self._earlier_pictures(history, self.KEPT_PICTURES - len(images)) if model and not action else ([], 0)
+            unseen = len(earlier) if earlier and self.model_factory is None and not _model_sees(config) else 0   # another model since: it answers from the words
             from mtstudio.studio.chat.agent import StudioAgent
-            from mtstudio.studio.chat import documents as studio_chat_documents
-            skills = StudioSkills(self.root, self.index, context, documents=not action and not images and studio_chat_documents.wants(question, workspace))
+            skills = StudioSkills(self.root, self.index, context,
+                                  documents=document_turn(question, workspace, action, images, answered=bool(payload.get('answers'))))
+            skills.helper_client = self.helper_factory
+            context['_thread'] = '' if ephemeral else (thread_id or '')   # a helper this turn asks is kept with the conversation (not given it)
+            heard = {'text': ''}   # the answer text the panel was sent, kept if the person presses Stop (audit CU-014)
+
+            def listen(event):
+                on_event(event)   # raises ChatCancelled when the panel has gone: that text never reached it
+                if event.get('type') == 'text':
+                    heard['text'] += str(event.get('delta') or '')
+                elif event.get('type') == 'text_reset':
+                    heard['text'] = ''
             agent = StudioAgent(
-                context, question, history, action,
-                payload.get('output_type'), model, skills, include_source=config.include_source, on_event=on_event,
+                context, asked, history, action,
+                payload.get('output_type'), model, skills, include_source=config.include_source, on_event=listen if on_event else None,
                 structured=self._structured_client(config) if self.model_factory is None else None,
                 sees=(lambda: _model_sees(config)) if self.model_factory is None else None,
                 read_requests=self.model_factory is None, images=images,   # a real model reads every message first (stage 1); scripted test models do not
                 # scripted test models keep the pipeline their tests were written for; the start modes have their own tests
                 mode=config.mode if self.model_factory is None else 'pipeline', router=config.router if config.provider == 'ollama' else '',
+                look_after=config.look_after, build_with=str(payload.get('build_with') or 'edit'), web=payload.get('web', True) is not False,
+                earlier_pictures=[] if unseen else earlier,
             )
+            # the person's Drawing reader and Agent model (Preferences > Assistant, kept in the browser): the drawing step reads with them
+            agent.reader_model = str(payload.get('reader_model') or '').strip()[:80]
+            agent.agent_model = str(payload.get('agent_model') or '').strip()[:80]
         except ImportError:
             raise ValueError('Install requirements.txt in the project virtual environment to enable LangGraph chat') from None
         started = time.perf_counter()
-        result = agent.run()
+        from mtstudio.studio.chat.agent import ChatCancelled
+        try:
+            if on_event is not None and new_thread:
+                on_event({'type': 'thread', 'thread_id': thread_id})   # the panel keeps the conversation of a turn it stops
+            result = agent.run()
+        except ChatCancelled:   # Stop: the turn is saved as far as it got, marked stopped, so the model sees it next turn (audit CU-014)
+            if not ephemeral:
+                self._save_stopped(thread_id, context, question, heard['text'], action, round(time.perf_counter() - started, 1), images)
+            raise
         seconds = round(time.perf_counter() - started, 1)
         try:
             from mtstudio.studio import perf_log
@@ -1005,45 +1534,175 @@ class ChatService:
                             'tools': sum(row['s'] for row in agent.metrics['tools'])}, note=f"{agent.metrics['input_tokens']} in, {agent.metrics['output_tokens']} out")
         except Exception:
             pass
-        with self.lock:
-            self._source_is_unchanged(context)
+        stale = self._source_is_unchanged(context)
 
-            thread_id = thread_id or uuid.uuid4().hex
-            visible_context = {
-                key: context[key]
-                for key in ('project', 'source_path', 'source_hash', 'source_set_hash',
-                            'revision_kind', 'unsaved', 'selected_symbol', 'selected_symbols', 'template_path')
-            }
-            response = {
-                'thread_id': thread_id,
-                'reply': result['reply'],
-                'trace': result['trace'],
-                'observations': result['observations'],
-                'mode': 'model' if result['model_used'] else 'library_tools',
-                'context': visible_context,
-                'read_only': True,
-                'seconds': seconds,          # how long the answer took, shown with its steps
-                'metrics': agent.metrics,    # model calls, time to the first word, tokens, time per tool (the chat evals read these)
-                'action': action,            # so Retry asks the same way
-                'plan': result.get('plan') or [],   # the turn's stages as they ended (the panel's checklist)
-            }
-            if result.get('thoughts'):
-                response['thoughts'] = result['thoughts']   # the model's notes before each tool call: the panel's Thinking, folded
-            if result['model_used'] and self.model_factory is None:   # which model wrote it: the chip shows only today's model
-                response['model'] = config.model
-            from mtstudio.studio.chat.followups import follow_ups
-            response['follow_ups'] = follow_ups(question, result['observations'], result['reply'], history,   # next questions, from the tools the turn used
-                                                documents=bool(getattr(skills, 'documents', False)), picture=bool(images))
-            if remembered:
-                response['remembered'] = remembered   # the panel shows "Saved to memory" with a link to the list
-            if images:
-                response['read_picture'] = True   # the panel offers to build from what was read; the pictures themselves are not stored
-            if named:
-                response['read_files'] = named    # the drawing files the message named, read as attachments
+        thread_id = thread_id or uuid.uuid4().hex
+        visible_context = _visible(context)
+        response = {
+            'thread_id': thread_id,
+            'reply': result['reply'],
+            'trace': result['trace'],
+            'observations': result['observations'],
+            'mode': 'model' if result['model_used'] else 'library_tools',
+            'context': visible_context,
+            'read_only': True,
+            'seconds': seconds,          # how long the answer took, shown with its steps
+            'metrics': agent.metrics,    # model calls, time to the first word, tokens, time per tool (the chat evals read these)
+            'action': action,            # so Retry asks the same way
+            'plan': result.get('plan') or [],   # the turn's stages as they ended (the panel's checklist)
+        }
+        if result.get('references'):
+            response['references'] = result['references']   # the document lines the answer cites: the panel opens each (chat/documents.py cite_lines)
+        if stale:   # a file was saved while the model worked: the answer is kept and says so; a change is marked (audit CS-017)
+            response['stale'] = stale
+            response['reply'] = (response['reply'] or '').rstrip() + f'\n\n_{stale}_'
+            for row in response['observations']:
+                if row.get('skill') == 'propose_edit' and isinstance(row.get('result'), dict):
+                    row['result']['stale'] = stale
+        if getattr(agent, 'shortened', None):
+            response['shortened'] = agent.shortened   # {'summarised', 'kept'}: the panel marks the cut in the thread
+        if getattr(agent, 'build', None):   # the change was handed to a live design-agent build: the panel starts it (plan phase 2)
+            response['build'] = agent.build
+        if getattr(agent, 'used_skill', None):
+            response['skill'] = agent.used_skill   # the how-to the model was given (/skills says which one the last turn used)
+        if plan_only:
+            response['plan_only'] = True   # the panel offers Build it under the plan
+        if result.get('thoughts'):
+            response['thoughts'] = result['thoughts']   # the model's notes before each tool call: the panel's Thinking, folded
+        if result['model_used'] and self.model_factory is None:   # which model wrote it: the chip shows only today's model
+            response['model'] = config.model
+        from mtstudio.studio.chat.followups import follow_ups
+        response['follow_ups'] = follow_ups(question, result['observations'], result['reply'], history,   # next questions, from the tools the turn used
+                                            documents=bool(getattr(skills, 'documents', False)), picture=bool(images),
+                                            in_draft=None)   # the proposal's own changes mode decides
+        if remembered:
+            response['remembered'] = remembered   # the panel shows "Saved to memory" with a link to the list
+        if memory_note.get('memory_full'):   # said in the reply too, so the answer does not claim it was remembered
+            response['memory_full'] = memory_note['memory_full']
+            response['reply'] = (response['reply'] or '').rstrip() + (f'\n\nThis was not remembered: the project already keeps {MAX_FACTS} facts. '
+                                                                      'Forget one on the Project memory page first.')
+        if memory_note.get('memory_replaces'):
+            response['memory_replaces'] = memory_note['memory_replaces']
+            response['reply'] = (response['reply'] or '').rstrip() + (f'\n\nThis looks like a newer value for “{memory_note["memory_replaces"]}”. '
+                                                                      'Both are kept until you merge them on the Project memory page.')
+        if images and result['reply'] and result['model_used'] and not any(row.get('skill') in ('build_from_drawing', 'propose_edit') for row in result['observations']):
+            response['read_picture'] = True   # the panel offers to build from the sizes in the reply: never from a drawing build's own reply, whose
+            # text is a failure or a part already made (the human test, 2026-12-11: the error text went out as "sizes checked by me")
+        if unseen or ((earlier or left_out) and result['model_used']):   # said under the answer: what the model saw again, and what was too much
+            response['earlier_pictures'] = {'unseen': unseen} if unseen else {'used': len(earlier), 'left_out': left_out}
+        if named:
+            response['read_files'] = named    # the drawing files the message named, read as attachments
+        if pick:   # the face, edge or corner pointed at with this message: kept with the turn, so the question shows it after a reload too
+            response['picks'] = [{key: pick[key] for key in ('kind', 'feature', 'solid', 'named_by', 'point_mm')}]
+        if not ephemeral:   # the run files have their own locks
+            self._record_run(thread_id, context, question, response, config)
+            self._adopt_helpers(thread_id, context, response)
+        with self.lock:   # the conversation database only (audit CS-026): reading the files again, follow-ups and the run record are this turn's own
+            if not ephemeral and notes.get('memory'):
+                self._mark_used(context['project'], notes['memory'], question, result['reply'])
             if not ephemeral:
-                self._record_run(thread_id, context, question, response, config)
-                self._save_turn(thread_id, context, question, response)
-            return response
+                self._save_turn(thread_id, context, question, response, images)
+        return response
+
+    PICTURE_REF = 'mt-picture:'
+    KEPT_PICTURES = 4      # pictures one message sends in all: its own and the newest earlier ones
+    KEPT_CHARS = 6_000_000  # and their size together, as data URLs
+    PICTURE_MIN = 4096   # a data URL at least this long is stored on its own
+
+    def _pictures(self, turn, put_back=False):
+        """A drawing card's pictures (the drawing's pages and the built part's views, each up to megabytes of base64) are kept as files beside
+        the chat database, once per picture by its hash, and the turn keeps `mt-picture:<hash>` (audit CS-031): every later message of the
+        thread read them all again with its history. put_back puts the pictures back for the panel; a missing file is left out."""
+        import hashlib
+        folder = self.memory_path.parent / 'pictures'
+
+        def stash(value):
+            if not isinstance(value, str):
+                return value
+            if put_back:
+                if not value.startswith(self.PICTURE_REF):
+                    return value
+                name = value[len(self.PICTURE_REF):]
+                if not re.fullmatch(r'[0-9a-f]{40}', name):
+                    return None
+                try:
+                    return (folder / f'{name}.txt').read_text(encoding='ascii')
+                except OSError:
+                    return None
+            if not value.startswith('data:image/') or len(value) < self.PICTURE_MIN:
+                return value
+            name = hashlib.sha1(value.encode('ascii', 'replace')).hexdigest()
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+                target = folder / f'{name}.txt'
+                if not target.is_file():
+                    target.write_text(value, encoding='ascii', errors='replace')
+            except OSError:
+                return value   # kept in the turn as before
+            return self.PICTURE_REF + name
+        if isinstance(turn.get('pictures'), list):   # the ones the person attached to the message
+            turn['pictures'] = [value for value in (stash(item) for item in turn['pictures']) if value]
+        for row in turn.get('observations') or []:
+            drawing = (row.get('result') or {}).get('drawing') if isinstance(row.get('result'), dict) else None
+            if not isinstance(drawing, dict):
+                continue
+            if isinstance(drawing.get('sheets'), list):
+                drawing['sheets'] = [value for value in (stash(item) for item in drawing['sheets']) if value]
+            if isinstance(drawing.get('pictures'), dict):
+                drawing['pictures'] = {key: value for key, value in ((key, stash(item)) for key, item in drawing['pictures'].items()) if value}
+        return turn
+
+    def _earlier_pictures(self, history, room: int) -> tuple[list, int]:
+        """The pictures sent earlier in this conversation, for a later message: [(the words they came with, data URL)] oldest first, and how many
+        were left out. The newest fit first: `room` pictures and KEPT_CHARS in all; the same picture sent twice counts once."""
+        kept, seen, size, left = [], set(), 0, 0
+        for turn in reversed(history):
+            names = [item for item in turn.get('pictures') or [] if isinstance(item, str)]
+            for url in reversed(self._pictures({'pictures': list(names)}, put_back=True)['pictures']):
+                if url in seen:
+                    continue
+                seen.add(url)
+                if left or len(kept) >= room or size + len(url) > self.KEPT_CHARS:
+                    left += 1
+                    continue
+                kept.append((' '.join(str(turn.get('question') or '').split())[:120], url))
+                size += len(url)
+        return kept[::-1], left
+
+    def _drop_pictures(self, con) -> None:
+        """After a conversation is deleted: the picture files no other turn names go too."""
+        folder = self.memory_path.parent / 'pictures'
+        for path in folder.glob('*.txt') if folder.is_dir() else ():
+            if con.execute('SELECT 1 FROM chat_turn WHERE response_json LIKE ? LIMIT 1', (f'%{self.PICTURE_REF}{path.stem}%',)).fetchone() is None:
+                path.unlink(missing_ok=True)
+
+    def files_moved(self, origin: str, project: str, files: dict, whole: bool) -> None:
+        """A model was renamed or moved (studio_drafts.py): its conversations go with it, and with a whole draft its project notes, when the
+        project has none of its own."""
+        from contextlib import closing
+        with self.lock, closing(self._db()) as con, con:
+            for old, new in files.items():
+                con.execute('UPDATE chat_thread SET project_id=?, source_path=? WHERE project_id=? AND source_path=?', (project, new, origin, old))
+            if whole and origin != project:
+                con.execute('UPDATE OR IGNORE chat_note SET project_id=? WHERE project_id=?', (project, origin))
+
+    def _thread_exists(self, thread_id) -> bool:
+        con = self._db()
+        try:
+            return con.execute('SELECT 1 FROM chat_thread WHERE thread_id=?', (thread_id,)).fetchone() is not None
+        finally:
+            con.close()
+
+    def _save_stopped(self, thread_id, context, question, text, action, seconds, pictures=()):
+        """A turn the person stopped, saved as far as the panel saw it and marked stopped (audit CU-014): Continue then goes on in the same
+        conversation, and the model reads the cut-off answer as its own. Nothing it proposed is kept. Never raises: Stop must stay Stop."""
+        response = {'thread_id': thread_id, 'reply': text, 'trace': [], 'observations': [], 'mode': 'model', 'context': _visible(context), 'read_only': True,
+                    'seconds': seconds, 'action': action, 'plan': [], 'stopped': True}
+        try:
+            with self.lock:
+                self._save_turn(thread_id, context, question, response, pictures)
+        except Exception:   # noqa: BLE001
+            pass
 
     def _record_run(self, thread_id, context, question, response, config):
         """The turn's change, kept as a run beside the agents' (harness/runs, kind 'chat'), so Proposals and Missions list every change an
@@ -1064,8 +1723,30 @@ class ChatService:
             result['run_error'] = f'{type(error).__name__}: {error}'[:200]
 
 
+    def _adopt_helpers(self, thread_id, context, response):
+        """The helpers this turn asked (ask_helper), linked to the conversation and, when the turn proposed a change, to that change's run, so
+        Missions shows them under it. A failure here never costs the answer."""
+        asked = [row['result']['run'] for row in response.get('observations') or [] if row.get('skill') == 'ask_helper'
+                 and isinstance(row.get('result'), dict) and isinstance(row['result'].get('run'), dict) and row['result']['run'].get('id')]
+        if not asked:
+            return
+        change = next((row['result'].get('run') for row in reversed(response.get('observations') or []) if row.get('skill') == 'propose_edit'
+                       and isinstance(row.get('result'), dict) and isinstance(row['result'].get('run'), dict)), None) or {}
+        try:
+            from mtstudio.harness import runs
+            runs.adopt_helpers(self.root, asked[0]['project'], [row['id'] for row in asked], parent=change.get('id') or '', thread=thread_id)
+        except Exception:   # noqa: BLE001
+            pass
+
+
 _SERVICES = {}
 _LOCK = threading.Lock()
+
+
+def _visible(context) -> dict:
+    """The part of a turn's context the panel is sent and the turn keeps."""
+    return {key: context[key] for key in ('project', 'source_path', 'source_hash', 'source_set_hash', 'revision_kind', 'unsaved', 'selected_symbol',
+                                          'selected_symbols', 'template_path')}
 
 
 def _agent_event(event: dict) -> dict:
@@ -1103,7 +1784,7 @@ if __name__ == '__main__':
 
 def _model_sees(config) -> bool:
     """True when the Chat's own model reads images: Claude does; an Ollama model when Ollama lists vision for it."""
-    if config.provider == 'anthropic':
+    if config.provider == 'anthropic' or config.provider == 'compatible' and config.vision:
         return True
     if config.provider != 'ollama':
         return False

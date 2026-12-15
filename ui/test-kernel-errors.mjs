@@ -79,6 +79,6 @@ test('the 3D message strip explains each joined warning and keeps plain ones', (
   assert.equal(messagesLine('Nothing to show yet'), null, 'plain text stays as it is');
   assert.equal(messagesLine(''), null);
   const three = readFileSync(new URL('./src/ThreeWireframe.jsx', import.meta.url), 'utf8');
-  assert.match(three, /<KernelError className="three-message" joined text=\{message\} \/>/);
-  assert.match(three, /<KernelError as="span" joined text=\{message\} \/>/);
+  assert.match(three, /<KernelError className="three-message" joined text=\{untold\} \/>/);
+  assert.match(three, /<KernelError as="span" joined text=\{untold\} \/>/);
 });

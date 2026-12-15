@@ -1,96 +1,74 @@
 ---
 name: part-modelling
-description: Build a part the way an engineer does: intent and process first, one base feature from a sketch, named features, mirror and pattern repeats, fillets last. Use for any single part built from sketches and features, as the method the process skills (machined, turned, sheet metal, moulded) build on.
-when: [design a part, new part, part from scratch, plate with holes, bolt holes, countersunk holes, bracket, pad eye, sketch, sketches, extrude, extrude cut, cut through all, union, boss, closed outline, closed profile, pocket, standard plane, empty model, from scratch, hole pattern, sweep, swept, loft, lofted, handle, grab handle, duct, bottle, taper, tapers, tapered, transition piece]
+description: Build one solid part from sketches and features the way an engineer does: one base outline sketched and extruded, named features, holes as hole features, mirror and pattern for repeats, fillets last. Use for any new single part (plates, brackets, blocks, handles, ducts) and as the method the process skills build on. Not for changing a model that exists (model-editing), assemblies of several parts (assembly-structure), or a part whose process is named (machined, turned, sheet metal, moulded, welded: their own skills).
+when: [design a part, new part, part from scratch, plate with holes, bolt holes, countersunk holes, bracket, pad eye, sketch, sketches, extrude, extrude cut, cut through all, union, boss, closed outline, closed profile, pocket, standard plane, empty model, from scratch, hole pattern, circular pattern, linear pattern, bolt circle, mirror, sweep, swept, loft, lofted, handle, grab handle, duct, bottle, taper, tapers, tapered, transition piece, flat plate, plate with slot, holes of different sizes, rib, spar, stiffener, stiffening]
 tools: [mt.grammar, mt.describe_class, mt.find_class, mt.find_usage, sketch.solve, draft.insert, draft.state, draft.measure, draft.verify, skill.read]
 checks: [model.builds, geometry.mass.volume, model.tree_style, sketch.validity]
+kinds: [part]
 uses: [sketch-language, design-intent, check-against-description]
 ---
 # Modelling a part the way an engineer does
 
-A part's tree is read by people. Each step should be a feature an engineer would name ("base plate", "bolt holes", "lifting bar"),
-in the order the part would be made. A tree of boxes, cylinders and booleans can have the right volume and still be wrong: nobody can
-read it, change it or make it. `model.tree_style` checks this and names what to change.
+Each step in the tree is a feature an engineer would name ("base plate", "bolt holes"), in the order the part is made. A tree of
+boxes, cylinders and booleans can have the right volume and still be wrong: `model.tree_style` flags it.
 
 ## The method: eight steps, in order
 
-1. **Intent and process first** (skill design-intent): what the part does, what it connects to, how it is made (machined, sheet metal,
-   weldment, turned, cast, printed). Write it in `naturalLanguage` and a comment at the top before any module.
-2. **Origin on the symmetry**: put the origin where the part is symmetric (centre of a plate, axis of a turned part), so features
-   can be mirrored and the numbers stay simple.
-3. **Driving parameters**: the few numbers that matter go in `configuration` (`parameter Length width ... default 30 mm;`) and the
-   features read them (`inputs.width`, and in a sketch `dimensions = [inputs.width, ...]` with `#0` in the statements).
-4. **Base feature**: the profile that shows most of the part, sketched ONCE on the plane it lies in and extruded (or revolved for a
-   turned part). An L bracket is one L section extruded, not two boxes and a union. A rounded plate is one rectangle with four
-   fillets, not boxes and corner cylinders.
-5. **Add and remove named features**: bosses and pockets from sketches (ExtrudeClosedProfile + union, ExtrudeCut), holes as hole
-   features, ribs as ribs. Each feature sits on the body before it.
-6. **Repeat by mirror or pattern, never by copying**: make one hole, then MirrorFeature across the symmetry planes or a
-   LinearFeaturePattern / CircularFeaturePattern. Copies of the same step with the same settings are a sin.
-7. **Dress-up last**: fillets and chamfers after the features they round, largest radius first.
-8. **Check**: `draft.verify` / `draft.measure`: it builds, the volume is the hand estimate, `model.tree_style` shows 0 issues.
+1. **Intent first** (skill design-intent): what the part does, what it bolts to, how it is made. One comment block at the top.
+2. **Origin on the symmetry** (centre of a plate, axis of a round part), so features mirror and numbers stay half-sizes.
+3. **Parameters**: the 2-8 numbers that matter go in `parameters` (`parameter Length width domain [10 mm,1 m] default 60 mm;`);
+   steps read `inputs.width`, a sketch reads them through its `sizes = [width = inputs.width, ...]` and says `width` in its statements. A sheet's global variables (sizes
+   several features share) are these: with the part tools, `draft_apply parameter.add {name, type: Length, default: 12 mm}` first,
+   then `part_sketch(..., sizes=["pitch = inputs.pitch"])` and `pitch` in the statements.
+4. **Base feature**: the outline that shows most of the part, sketched ONCE on its plane, extruded once. **Choose that plane first**, the
+   way the part stands in use, so nothing is turned afterwards: a plate or a part seen best from above on XY, extruded up (+z); an L,
+   a step or a profile seen best from the front on XZ (u = x, v = z), extruded along y; a turned part revolved on XZ about the z axis.
+   Never sketch on one plane and then rotate the body into place. **The part rests on the ground**: its base on z = 0, everything at
+   z >= 0 (a front outline drawn from v = 0 up, not centred on the origin); centre it in x and y only. An L bracket is one L
+   section extruded; a rounded plate is one rectangle with four `fillet` statements. Circles inside the outline are through holes.
+5. **Named features on that body**: pockets and slots (sketch + `ExtrudeCut` / `ExtrudeCutThroughAll`), bosses (sketch +
+   `ExtrudeClosedProfile`), standard holes (`HoleWizard`, or `IsoHoleSeries` at sketched points).
+6. **Repeats by mirror or pattern, never copies**: one feature, then `MirrorFeature` or `LinearFeaturePattern` / `CircularFeaturePattern`
+   (part tools: `part_pattern`, `part_mirror`; a boss is `part_extrude(..., onto=body)`); in a sketch, a `pattern` statement.
+7. **Fillets and chamfers last**, largest first (skill solid-fillet-edges).
+8. **Check** (list below), then stop.
+
+Make the first feature within your first few calls: the worked example below is the pattern to copy; this skill is already in your
+message, so do not read it again with skill_read.
 
 ## Which class for which feature
 
-| Feature an engineer names | MT class |
+| Feature | MT class (inputs) |
 |---|---|
-| Base or boss from an outline | `Geometry.Sketches.Sketch` + `Geometry.Solids.ExtrudeClosedProfile` (ExtrudeSymmetric for mid-plane) |
-| Turned shape | Sketch of the half section + `Geometry.Solids.RevolveProfile` |
-| Pocket, slot, cut-out | Sketch + `Geometry.Operations.ExtrudeCut` (depth) or `ExtrudeCutThroughAll` |
-| Standard hole (clearance, counterbore, countersink, tapped) | `Geometry.Hardware.HoleWizard` (one point) |
-| The same standard hole at several points | the centres as `point` statements in a Sketch on the face, `Geometry.Sketches.SketchPoints` (`plane` = the sketch's plane), then ONE `Geometry.Hardware.IsoHoleSeries` with `at = points.points` |
-| Plain holes at several points | `Geometry.Operations.HoleAtPoints` (`at = [p1.point, p2.point]`) |
-| Several holes in one sketch | circles in the sketch, one `ExtrudeCutThroughAll` |
-| Mirror a feature | `Geometry.Operations.MirrorFeature` (`feature`, `plane`); chain two for four corners |
-| Row or grid of a feature | `Geometry.Operations.LinearFeaturePattern` (`count`, `spacing`, `count2`) |
-| Ring of a feature | `Geometry.Operations.CircularFeaturePattern` |
-| Rib | `Geometry.Solids.Rib` |
-| Hollow part | `Geometry.Operations.ShellSolid` |
-| Bent bar or tube | `Geometry.Weldments.BentTube` (points + bend radius; wall 0 is a solid rod), or `Geometry.Solids.ShapedTube` / `Sweep` along a path |
-| One section along a path (handle, rail, channel) | `Geometry.Solids.Sweep`: `profile` from a sketch, `path` a `Geometry.Curves.RoundedPolyline` |
-| Through sections (duct, transition, hull, non-round bottle) | `Geometry.Solids.LoftSketches`: a sketch per section on `OffsetPlane`s |
-| Round or chamfer edges | `Geometry.Operations.FilletEdges` / `ChamferEdges` (skill solid-fillet-edges) |
-| Weld two bodies | `Geometry.Boolean.BooleanUnion` of the finished bodies |
+| Outline extruded | `Geometry.Sketches.Sketch` (`plane`, `entities`, `dimensions`) + `Geometry.Solids.ExtrudeClosedProfile` (`profile`, `plane`, `distance`); `ExtrudeSymmetric` from a mid plane |
+| Plane above the base | `Geometry.Planes.OffsetPlane` (`plane`, `distance`) |
+| Pocket, slot, cut-out | `Geometry.Operations.ExtrudeCut` (`solid`, `profile`, `plane`, `distance`) or `ExtrudeCutThroughAll` |
+| One standard hole | `Geometry.Hardware.HoleWizard` (`solid`, `at`, `size` "M6", `kind` simple / counterbore / countersink) |
+| The same hole at several points | `point` statements in one Sketch, `Geometry.Sketches.SketchPoints` (`plane`), ONE `Geometry.Hardware.IsoHoleSeries` (`at = points.points`) |
+| Mirror, row, ring | `Geometry.Operations.MirrorFeature` (`feature`, `plane`); `LinearFeaturePattern` (`count`, `spacing`); `CircularFeaturePattern` (`count`, `axis`) |
+| Turned shape | half-section Sketch + `Geometry.Solids.RevolveProfile` (`profile`, `axis`) (skill turned-part) |
+| Rib, shell | `Geometry.Solids.Rib`; `Geometry.Operations.ShellSolid` (`thickness`, `open`) |
+| Bar bent through points | `Geometry.Weldments.BentTube` (`points`, `diameter`, `wall` 0 = solid, `radius`) |
+| One section along a path; sections in a row | `Geometry.Solids.Sweep` (`profile`, `path`); `Geometry.Solids.LoftSketches` (`profiles`) |
+| Join finished bodies | `Geometry.Boolean.BooleanUnion` |
 
-Use `mt.describe_class` for a class's inputs before using it. How to write sketches and extrudes: skill sketch-language.
+Read a class's inputs once with `mt.describe_class` before inserting it. Sketch statements: skill sketch-language. Sweeps and lofts
+(class per shape, path, hand volume): `skill_read part-modelling` with `reference=sweeps-and-lofts`. The sins `model.tree_style` flags,
+naming, and the worked examples in words: `reference=method`.
 
-**Swept and lofted parts** (handles, ducts, bottles, rails) are built the same way, with a different base feature: decide the
-section(s) and the path, sketch each once, one Sweep or loft makes the body, then holes, shell and fillets. Which class fits which
-shape, how to give the path, and the hand volume (area x path length, the frustum rule) are in the reference file sweeps-and-lofts
-(`skill_read part-modelling` with `reference=sweeps-and-lofts`); worked examples `examples/sweep_handle.mt` and `examples/loft_duct.mt`.
+## Mistakes seen in runs
 
-## The sins: what model.tree_style flags
+- `circle NAME C R` takes the RADIUS: an 8 mm hole is `circle h c 4mm`. Bare numbers in a sketch are metres; write `mm`.
+- Boxes and cylinders unioned or subtracted to make an outline or a hole: sketch the outline; use a hole feature.
+- Sketching again and again without extruding: when a sketch is refused, copy the hint's statements and the worked example.
+- Copies of the same hole step: one hole, then a pattern or mirror; or one IsoHoleSeries at sketch points.
 
-- **An outline built from solids**: unions of Box, Cylinder, Sphere, Cone or Wedge to make one shape. Sketch the outline instead.
-- **Cutting with primitive solids**: a Box or Cylinder subtracted to make a pocket or hole. Sketch the cut, or use a hole feature.
-- **A torus as a bend**: a bent bar is a BentTube or a Sweep, not a ring cut in half.
-- **Copied features**: the same hole, cut or fillet repeated with the same settings. Make one and mirror or pattern it; for holes,
-  sketch the centres as points and use one IsoHoleSeries.
-- **No driving parameters**: every number typed into the steps. Put the numbers that matter in `configuration`.
+## Check before you finish
 
-Primitives are fine when they ARE the part's stock: a Box block that is then machined, a Cylinder bar that is then turned.
-
-## Names
-
-Name each module for what it is to the part: `plateOutline`, `plate`, `boltHole`, `holesLeftRight`, `liftingBar`, `padEye`.
-Not `box1`, `union3`, `plate0..plate4`. The last module is the part.
-
-## Worked examples
-
-- `examples/l_bracket.mt`: one L section on the side plane extruded once, one hole feature, six driving parameters. 3 features.
-  Volume = 80*40*10 + 80*10*50 - pi*5^2*10 = 71214.6 mm3.
-- `examples/pad_eye.mt`: a plate with four countersunk M4 holes and a welded U bar. Plate from one sketch (rectangle + 4 fillets),
-  one HoleWizard hole mirrored across YZ then XZ, a BentTube bar on 4 points, one union: 7 features and 10 parameters, where a
-  primitives-and-booleans build of the same part takes 37 steps and 10 tree_style issues. Volume 2964.3 mm3.
-- `../design-intent/examples/motor_mount.mt`: the other way to place holes: the four screw centres as points in a sketch on the
-  top face (an OffsetPlane at the thickness), dimensioned from the origin O by one spacing parameter, and one IsoHoleSeries at them.
-  Point statements take numbers only; drive them with `dim dx O s1 #0` / `dim dy O s1 #0` (dx, dy measure from the first point to
-  the second, so a point left of O is `dim dx s2 O #0`).
-
-## Checks before finishing
-
-- It builds and is one solid (`model.builds`).
-- Its volume matches your hand estimate (`geometry.mass`). Work the estimate from the part's features (outline area x thickness,
-  minus holes); the estimate is for checking only, not a recipe for the tree.
-- `model.tree_style` shows 0 tree issues, and every feature step is something you could name to an engineer.
-- `sketch.validity`: every sketch solves and closes.
+Run each with `draft_measure` (design agent) or `measure` (Chat); a person can rerun any with `/check <id>`.
+- `model.builds`: it builds, no warnings, one solid.
+- `geometry.mass`: the volume is your hand estimate from the features (outline area x thickness, minus pi r^2 x depth per hole).
+- `model.tree_style`: 0 issues. `sketch.validity`: every sketch closes and solves.
+- Feature by feature against the task (skill check-against-description, `part.probe`): each hole on the right axis and place.
+For one narrow question you cannot answer with one evaluator (which step makes this face?), ask the helper sub-agent
+(`agent_delegate` or `ask_helper`).

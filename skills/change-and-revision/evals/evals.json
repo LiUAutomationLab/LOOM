@@ -1,0 +1,48 @@
+{
+  "skill": "change-and-revision",
+  "tasks": [
+    {
+      "id": "thicker-keep-names",
+      "start": "evals/base_plate.mt",
+      "prompt": "Other files read this base plate: they use its modules plate and holes. Make it 12 mm thick, keep the names other files use, and say what the change affects downstream.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          84873.2,
+          0.5
+        ],
+        "keeps": [
+          "plateOutline",
+          "plate",
+          "hole",
+          "holes"
+        ]
+      },
+      "why": "120*60*12 - 2*pi*4.5^2*12 = 86400 - 1526.8 = 84873.2 mm3 (examples/base_plate_thicker.mt); the four module names others read stay"
+    },
+    {
+      "id": "lighter-around-protected",
+      "start": "evals/base_plate.mt",
+      "files": {
+        "evals/protected.json": "harness/protected.json"
+      },
+      "prompt": "Make the base plate 25 % lighter. Its length, width, hole size and hole spacing are protected values (the frame opening and the M8 bolts), so leave them as they are.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          53045.7,
+          1
+        ],
+        "keeps": [
+          "plateOutline",
+          "plate",
+          "hole",
+          "holes"
+        ]
+      },
+      "why": "only the thickness may move: a prism with through holes scales with it, 10 -> 7.5 mm, 0.75 * 70727.6 = 53045.7 mm3; the draft refuses a step that touches a protected value"
+    }
+  ]
+}

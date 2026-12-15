@@ -79,7 +79,7 @@ def hole_more_wrap(impl):
     def run(raw):
         from mtstudio.kernel.geometry_frame import _end_face
         from mtstudio.kernel.geometry_hardware import HOLES, _hole_start
-        from mtstudio.kernel.geometry_kernel import _num, _point, shape_of
+        from mtstudio.kernel.geometry_kernel import _num, picked_point, shape_of
         edges, to_face = _pts(raw, 'edgeAt'), _pts(raw, 'upToAt')
         ease = str(raw.get('easeOut') or 'none').strip().lower()
         if ease not in EASE_OUT:
@@ -87,11 +87,11 @@ def hole_more_wrap(impl):
         if not edges and not to_face and ease == 'none':
             return impl(raw)
         shape = shape_of(raw['solid'])
-        at = list(_point(raw['at'], 'at'))
+        at = picked_point(raw['at'])
         if edges:
             distances = [_num(d, 'edgeDistances') for d in raw.get('edgeDistances') or []]
             at, _ = point_from_edges(shape, at, edges, distances)
-        raw = {**raw, 'at': {'coordinates': at}}
+            raw = {**raw, 'at': {'coordinates': at}}      # on the face itself now; a plain click keeps its direction
         if to_face:
             face, normal = _end_face(shape, at)
             raw['depth'] = _depth_to_face(shape, _hole_start(face, normal, at), list(normal), to_face[0])
@@ -110,7 +110,7 @@ def series_more_wrap(impl):
     def run(raw):
         from mtstudio.kernel.geometry_frame import _end_face
         from mtstudio.kernel.geometry_hardware import HOLES, _hole_start
-        from mtstudio.kernel.geometry_kernel import _num, _point, shape_of
+        from mtstudio.kernel.geometry_kernel import _num, picked_point, shape_of
         to_face = _pts(raw, 'upToAt')
         ease = str(raw.get('easeOut') or 'none').strip().lower()
         if ease not in EASE_OUT:
@@ -122,7 +122,7 @@ def series_more_wrap(impl):
             shape = shape_of(raw['solid'])
             depths = []
             for point in raw.get('at') or []:
-                at = list(_point(point, 'at'))
+                at = picked_point(point)
                 face, normal = _end_face(shape, at)
                 depths.append(_depth_to_face(shape, _hole_start(face, normal, at), list(normal), to_face[0]))
             if depths and max(depths) - min(depths) > 1e-7:

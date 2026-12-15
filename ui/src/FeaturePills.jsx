@@ -2,33 +2,62 @@
 // its sketch's dimensions, as pills on the model beside the point clicked. A click on a pill opens the one value box (ValueBox.jsx) there; Enter
 // or ✓ writes that input (`mt-feature-pill-edit`, useInstant3D.js) and the model rebuilds. Esc, the ×, or a click anywhere else in the view hides
 // them. The rows come from the workspace (`mt-feature-pills`, instant3d.js featurePillRows); the 3D view calls draw() every frame so they follow the camera.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Pencil, X } from 'lucide-react';
 import { ValueBox } from './ValueBox.jsx';
+import { configurationChoice } from './configurationChoice.js';
 import './featurePills.css';
 
 const tell = (name, detail) => window.dispatchEvent(new CustomEvent(name, { detail }));
 
+// A size waiting to be linked (audit DM-079): right-click one size, then, on this card or another feature's, the one that takes its value.
+let linkFrom = null;
+
 function Pills({ shown, onClose }) {
+  const [, redraw] = useState(0), link = next => { linkFrom = next; redraw(value => value + 1); };
+  const onLink = (event, row) => {
+    event.preventDefault(); event.stopPropagation();
+    if (row.kind !== 'feature') return;
+    const size = { module: row.module, field: row.field };
+    if (!linkFrom || (linkFrom.module === size.module && linkFrom.field === size.field)) { link(linkFrom ? null : size); return; }
+    tell('mt-feature-pill-link', { sizes: [linkFrom, size] }); link(null);
+  };
+  const [where, setWhere] = useState('');      // which configurations the value goes to (DM-083)
   const [editing, setEditing] = useState(null), [typed, setTyped] = useState(''), [pending, setPending] = useState({});
-  useEffect(() => { setEditing(null); setPending({}); }, [shown]);
+  const before = useRef(null);
+  useEffect(() => {
+    const same = shown && before.current === shown.module && !shown.edit; before.current = shown?.module;
+    setPending({});
+    if (same) return;      // the same step read again (a tick in the open box): the box stays
+    const asked = shown?.edit && shown.rows.find(row => row.key === shown.edit && row.editable);      // a value clicked on the model (viewDimensions.js)
+    setWhere(''); setEditing(asked ? asked.key : null); setTyped(asked ? asked.text : '');
+  }, [shown]);
   if (!shown) return null;
   const features = shown.rows.filter(row => row.kind === 'feature'), sketch = shown.rows.filter(row => row.kind === 'sketch');
   const accept = row => {
     const text = typed.trim();
     setEditing(null);
-    if (!text || text === row.text) return;
-    setPending(previous => ({ ...previous, [row.key]: text }));
-    tell('mt-feature-pill-edit', { row, text });
+    const to = configurationChoice(row, shown.configurations) ? where : '';
+    if (!text || (text === row.text && !to)) return;
+    setPending(previous => (to.startsWith('c:') ? previous : { ...previous, [row.key]: text }));
+    tell('mt-feature-pill-edit', { row, text, where: to });
+  };
+  const choice = row => { const asked = configurationChoice(row, shown.configurations); return asked && <label className="fp-where">Change it in
+    <select value={where} onChange={event => setWhere(event.target.value)}>{asked.options.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
+    {!where && asked.note && <small>{asked.note}</small>}</label>; };
+  const onDrawing = row => {      // a length placed first on the drawing (DM-155); a sketch has its own tick for it
+    if (row.type !== 'Length' || (!row.parameter && row.kind !== 'feature')) return null;
+    const name = row.parameter || `${row.module}.${row.field}`;
+    return <label className="fp-drawing"><input type="checkbox" checked={(shown.drawingSizes || []).includes(name)} onChange={event => tell('mt-feature-pill-drawing', { name, on: event.target.checked })} /> First on the drawing</label>;
   };
   const pill = row => editing === row.key
     ? <ValueBox key={row.key} compact className="fp-box" label={`${row.module} ${row.label}`} value={typed} onChange={setTyped} autoFocus
-        onAccept={() => accept(row)} onCancel={() => setEditing(null)} onKeyDown={event => event.stopPropagation()} />
-    : <button key={row.key} type="button" className={`fp-pill${row.editable ? '' : ' driven'}${pending[row.key] ? ' pending' : ''}`} disabled={!row.editable}
-        title={row.editable ? `${row.module}.${row.field}${row.kind === 'sketch' ? `[${row.index}]` : ''}: click to change it` : `Set by ${row.text}: change it under Dimensions`}
-        onClick={() => { setTyped(row.text); setEditing(row.key); }}>
-        <span className="fp-name">{row.label}</span><b>{pending[row.key] ?? row.text}</b>
+        onAccept={() => accept(row)} onCancel={() => setEditing(null)} onKeyDown={event => event.stopPropagation()}>{choice(row)}{onDrawing(row)}</ValueBox>
+    : <button key={row.key} type="button" className={`fp-pill${row.editable ? '' : ' driven'}${pending[row.key] ? ' pending' : ''}`} aria-disabled={!row.editable} onContextMenu={event => onLink(event, row)}
+        title={row.parameter ? `${row.parameter} sets this size${row.others.length ? ` and is also used by ${row.others.join(', ')}` : ''}. ${row.editable ? 'Click to change it. Right-click to link it to another size.' : 'It is worked out: change it under Parameters.'}` : row.editable ? `${row.module}.${row.field}${row.kind === 'sketch' ? `[${row.index}]` : ''}: click to change it` : `Set by ${row.text}: change it under Dimensions`}
+        onClick={() => { if (!row.editable) return; setTyped(row.text); setEditing(row.key); }}>
+        <span className="fp-name">{row.label}</span><b>{row.parameter ? `${row.parameter} = ` : ''}{pending[row.key] ?? row.text}</b>{row.others?.length > 0 && <small>also {row.others.length === 1 ? row.others[0] : `${row.others.length} others`}</small>}
       </button>;
   return <div className="fp-card" role="group" aria-label={`${shown.module} dimensions`} onPointerDown={event => event.stopPropagation()}>
     <div className="fp-head">
@@ -38,8 +67,9 @@ function Pills({ shown, onClose }) {
       <button type="button" className="fp-icon" title="Hide (Esc)" aria-label="Hide the dimensions" onClick={onClose}><X size={12} /></button>
     </div>
     {features.map(pill)}
-    {sketch.length > 0 && <div className="fp-sub">{sketch[0].module}</div>}
+    {sketch.length > 0 && sketch[0].module !== shown.module && <div className="fp-sub">{sketch[0].module}</div>}
     {sketch.map(pill)}
+    {linkFrom && <div className="fp-none">{`Right-click the size that takes the value of ${linkFrom.module}.${linkFrom.field}.`} <button type="button" className="link-button" onClick={() => link(null)}>Cancel</button></div>}
     {!shown.rows.length && <div className="fp-none">No sizes to change here: Edit opens every input.</div>}
   </div>;
 }

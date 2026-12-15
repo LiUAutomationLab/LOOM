@@ -1,0 +1,18 @@
+knowledge Geometry.Cables.Connector {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "A connector with named pins that a harness ends on";
+  input at "the place on a face where the connector sits";
+  input solid "a part that is the connector already; leave empty for a plain block";
+  input name "the name the harness uses for this end";
+  input pins "how many pins it has";
+  input rows "how many rows the pins stand in";
+  input pinNames "the names of the pins, when they are not 1, 2, 3";
+  input pitch "the distance from pin to pin";
+  input depth "how deep the housing block is";
+  input breakout "how far from the pins the bundle starts";
+  input angle "turns the connector on its face";
+  input housing "the name of the housing";
+  input partNumber "the part number of the housing";
+  input material "the material of the housing block";
+  aliases { "connector"; "plug"; "socket"; "housing"; "pin header"; }
+}

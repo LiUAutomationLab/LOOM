@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bodyModules, facePlanar, sceneMenu, solidOf } from './src/sceneContext.js';
+import { bodyModules, facePlanar, outputMaker, sceneMenu, shapeRowMenu, solidOf } from './src/sceneContext.js';
 
 const OPEN = 'User Library/Table/SimpleTable.mt';
 const CHAIN = [
@@ -18,6 +18,13 @@ const find = (items, id) => items.find(item => item.id === id) || items.find(ite
 test('the modules of the open file that made a body, newest first, and the solid a new feature reads', () => {
   assert.deepEqual(bodyModules(CHAIN, OPEN), ['topWood', 'top']);
   assert.equal(solidOf(CHAIN, OPEN), 'topWood.solid');
+  const weldments = 'Standard Library/Geometry/13Weldments';      // one member of a frame: the tool takes that member, not the list (TR-009)
+  const member = [{ source_path: `${weldments}/FrameMember.mt`, instance_path: 'make_output.frame.each_i[2].member', output_port: 'solid' },
+    { source_path: `${weldments}/StructuralMember.mt`, instance_path: 'make_output.frame', output_port: 'members' },
+    { source_path: OPEN, instance_path: 'make_output', output_port: 'frame' }];
+  assert.equal(solidOf(member, OPEN), 'frame.members[2]');
+  const joint = ['solid', 'solids'].map(port => ({ source_path: 'Standard Library/Geometry/14Joints/Constrain.mt', instance_path: 'make_output.seat', output_port: port }));      // a mated part is one body, not the list (DM-121)
+  assert.equal(solidOf([...joint, { source_path: OPEN, instance_path: 'make_output', output_port: 'top' }], OPEN), 'seat.solid');
   assert.deepEqual(bodyModules(CHAIN, 'User Library/Other/Other.mt'), []);
 });
 
@@ -157,4 +164,18 @@ test('a flat face offers Press Pull once, under its own name, and no Extrude tha
   assert.equal(rows.length, 1);
   assert.equal(find(items, 'press-pull').label, 'Press Pull');
   assert.ok(!allIds(items).includes('extrude'));
+});
+
+test('a plane the file gives out can be deleted from its row: off the results, its step stays', () => {
+  const source = 'outputs {\n  output Solid base source steps.base.solid;\n  output Plane plane source steps.plane_face.plane;\n  output List<Solid> parts source [steps.base.solid];\n}';
+  assert.equal(outputMaker(source, 'plane'), 'plane_face');
+  assert.equal(outputMaker(source, 'base'), 'base');
+  assert.equal(outputMaker(source, 'parts'), '', 'a written list comes from no one step');
+  assert.equal(outputMaker(source, 'lane'), '', 'a whole name, not the end of one');
+  const items = shapeRowMenu({ output: 'plane', label: 'plane', maker: 'plane_face', id: 'x', visible: true });
+  assert.deepEqual(items.find(row => row.key === 'Del').run, { type: 'module', action: 'remove-output', name: 'plane' });
+  assert.deepEqual(items.find(row => row.id === 'edit-feature').run, { type: 'module', action: 'edit', name: 'plane_face' });
+  assert.ok(!items.some(row => ['material', 'slicer', 'save-mesh'].includes(row.id)), 'nothing only a body can do');
+  const tree = readFileSync(new URL('./src/BrowserTree.jsx', import.meta.url), 'utf8');
+  assert.match(tree, /event\.key !== 'Delete'\) return;[^\n]*action: 'remove-output'/, 'and the Del key does the same as the menu');
 });

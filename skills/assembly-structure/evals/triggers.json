@@ -1,0 +1,15 @@
+{
+  "skill": "assembly-structure",
+  "pick": [
+    "Build a table assembly from a top and four legs as separate parts.",
+    "Split this model into part files and an assembly.",
+    "Which part should be the base of this assembly?",
+    "Reorganise this assembly: every part in its own file.",
+    "Set up the assembly with the frame as the fixed base."
+  ],
+  "skip": [
+    "A table frame welded from 40 mm square tube.",
+    "Make the bracket 5 mm wider.",
+    "Check the assembly for collisions."
+  ]
+}

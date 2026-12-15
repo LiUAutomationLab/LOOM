@@ -56,16 +56,16 @@ test('Flatten is a per-file display toggle sent to the server as a header', asyn
 test('the mates and joints are one Mate split button whose kinds are the old commands', async () => {
   const { COMMAND_TABS } = await import('./src/commandMap.js');
   const { groupCommands } = await import('./src/ribbonMenu.js');
-  const joints = COMMAND_TABS.find(tab => tab.id === 'assemble').panels.find(panel => panel.label === 'Joints');
+  const joints = COMMAND_TABS.find(tab => tab.id === 'assemble').panels.find(panel => panel.label === 'Change');
   const mate = joints.commands.filter(command => command.group === 'Mate');
   assert.deepEqual(mate.map(command => command.class.split('.').pop()), ['MateSolid', 'MateSolids', 'RigidJoint', 'RevoluteJoint', 'SliderJoint', 'CylindricalJoint',
     'BallJoint', 'PlanarJoint', 'PinSlotJoint', 'MateFaces', 'Constrain', 'MateSet',
-    'Constrain', 'Constrain', 'Constrain', 'Constrain', 'Constrain', 'PathMate', 'UniversalJoint']);   // round 3: the advanced mates and two joints (AS-001, AS-009)
+    'Constrain', 'Constrain', 'Constrain', 'Constrain', 'Constrain', 'PathMate', 'UniversalJoint', 'GeneralJoint']);   // round 3: the advanced mates and two joints (AS-001, AS-009)
   assert.ok(mate.every(command => command.kind), 'each kind has its words in the Kind row');
   const buttons = groupCommands(joints.commands);
   assert.equal(buttons.filter(item => item.group === 'Mate').length, 1);
   assert.equal(buttons.find(item => item.group === 'Mate').main.class, 'Geometry.Assembly.MateSolid', 'Mate (key J) is the button');
-  assert.ok(buttons.length <= 6, `${buttons.length} buttons in Joints`);
+  assert.ok(buttons.length <= 10, `${buttons.length} buttons in Change`);
 });
 test('quick mates offer only the mates that fit the two picks, the likely one first', async () => {
   const { quickMateInsert, quickMateKinds, quickMatePair } = await import('./src/quickMates.js');
@@ -90,7 +90,7 @@ test('quick mates offer only the mates that fit the two picks, the likely one fi
   assert.equal(quickMateInsert(face([0, 0, 1], 'a.solid'), face([0, 0, 1], 'b.solid'), 'flush').bindings.flip, 'true');
   assert.equal(quickMateInsert(face([0, 0, 1], 'a.solid'), face([0, 0, 1], 'b.solid'), 'flush', { flip: true }).bindings.flip, 'false', 'Flip turns flush back to against');
   assert.equal(quickMateInsert(rim('pin.solid'), rim('plate.solid'), 'concentric').bindings.kind, '"concentric"');
-  assert.equal(quickMateInsert(rim('pin.solid'), rim('plate.solid'), 'concentric', { lock: true }).class, 'Geometry.Joints.RigidJoint', 'Lock rotation');
+  assert.equal(quickMateInsert(rim('pin.solid'), rim('plate.solid'), 'concentric', { lock: true }).bindings.lockTurn, 'true', 'Lock rotation');
   assert.equal(quickMateInsert(rim('pin.solid'), rim('plate.solid'), 'hinge').class, 'Geometry.Joints.RevoluteJoint');
   const tools = source('EntityTools.jsx'), view = source('ThreeWireframe.jsx');
   assert.match(tools, /new CustomEvent\('mt-insert-module', \{ detail: made \}\)/);

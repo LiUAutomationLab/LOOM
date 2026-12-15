@@ -21,6 +21,7 @@ import json
 import time
 from pathlib import Path
 
+from mtstudio.disk_cache import just_saved
 from mtstudio.documents import library, links
 from mtstudio.harness import brief as briefs
 from mtstudio.harness import builtin, evaluators, verification  # noqa: F401  (builtin registers the evaluators)
@@ -87,7 +88,8 @@ def _measure(root: Path, model: str | None, conditions: list[dict], source: str 
         return {number: {'verdict': 'unknown', 'message': 'the document has no subject model to measure'} for number, _ in wanted}
     try:
         stat = (Path(root) / model).stat()
-        stamp = (stat.st_mtime_ns, stat.st_size)
+        file = Path(root) / model
+        stamp = (stat.st_mtime_ns, stat.st_size, just_saved([(file, stat.st_mtime_ns)]).get(file))
     except OSError:
         stamp = None
     now, found, missing = time.monotonic(), {}, {}

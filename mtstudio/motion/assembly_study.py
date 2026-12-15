@@ -1,4 +1,4 @@
-"""Assemble > Position, Motion and Contact: the commands that read or change an assembly through its joint parameters (work package P4).
+"""Assemble > Arrange and Check: the commands that read or change an assembly through its joint parameters (work package P4).
 
 The MT file is the one source of truth. A joint is posed by a parameter of the model (a mate or joint reads `inputs.crank`), so:
 
@@ -61,20 +61,28 @@ def _value_text(value: float, unit: str) -> str:
 _SHIFT = {'dx', 'dy', 'dz'}
 _PLACEMENT = {
     'TranslateSolid': _SHIFT, 'RotateSolid': {'axis', 'angle', 'axisSolid', 'axisAt'}, 'PlaceSolid': _SHIFT | {'axis', 'angle', 'space', 'moveGrounded'},
-    'PlaceSolids': _SHIFT | {'angle'}, 'PlaceByMatrix': _SHIFT | {f'm{i}{j}' for i in range(1, 4) for j in range(1, 4)},
+    'PlaceSolids': _SHIFT | {'angle', 'matrix'}, 'PlaceByMatrix': _SHIFT | {f'm{i}{j}' for i in range(1, 4) for j in range(1, 4)},
     'MoveCopy': _SHIFT | {'axis', 'angle', 'about', 'pivot', 'aboutSolid', 'aboutAt', 'matrix'},
+    # where a joint stands and where a mate solves from: what dragging a part writes, so a pose of a linkage can be kept and gone back to (2026-12-14)
+    'Geometry.Joints.MateSet': {'starts'}, 'Geometry.Joints.Constrain': {'start'},
+    **{f'Geometry.Joints.{name}': {'angle'} for name in ('RevoluteJoint', 'RotateJoint', 'ScrewJoint')}, 'Geometry.Joints.SliderJoint': {'offset'},
+    **{f'Geometry.Joints.{name}': {'angle', 'offset'} for name in ('CylindricalJoint', 'PinSlotJoint', 'MateSolid', 'MateSolids', 'AsBuiltJoint', 'OriginJoint')},
+    'Geometry.Joints.PlanarJoint': {'angle', 'offsetX', 'offsetY'},
     'place': {'placeDx', 'placeDy', 'placeDz', 'placeAngle'},   # a part placed by its own bindings (mtstudio/language/mt_place.py, audit AS-014)
 }
 
 
 def placements(source):
-    result = {}
-    for module in _sc().list_modules(source):
+    result, rows = {}, _sc().list_modules(source)
+    on_lines = {str(module['bindings'].get('solid') or '').split('.')[0] for module in rows if module.get('mate_line')}      # solved from where they are placed
+    for module in rows:
         kind = module['class'].removeprefix('Geometry.Operations.')
-        if kind in _PLACEMENT and kind != 'place':
+        if kind in _PLACEMENT and kind != 'place' and not module.get('made_for'):
             result[module['name']] = {'kind': kind, 'bindings': {k: v for k, v in module['bindings'].items() if k in _PLACEMENT[kind]}}
         elif any(k in _PLACEMENT['place'] for k in module['bindings']):
             result[module['name']] = {'kind': 'place', 'bindings': {k: v for k, v in module['bindings'].items() if k in _PLACEMENT['place']}}
+        elif module['name'] in on_lines:
+            result[module['name']] = {'kind': 'place', 'bindings': {}}
     return result
 
 
@@ -187,7 +195,7 @@ def set_contact(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
     enabled = bool(params.get('enabled', True))
     sets = contact_sets(source)
     if not sets:
-        raise ValueError('This model has no contact sets: add one with Assemble > Contact > New contact set')
+        raise ValueError('This model has no contact sets: add one with Assemble > Check > New contact set')
     chosen = sets if params.get('all') else [r for r in sets if str(params.get('name') or '') in (r['module'], r['name'])]
     if not chosen:
         raise ValueError(f"No contact set called {params.get('name')!r}. Contact sets: {', '.join(r['name'] for r in sets)}")
@@ -317,7 +325,7 @@ def _parts(meshes: list[dict], only: list[str] | None = None, drawn: list[dict] 
 
 
 def check_contact(root: Path, payload: dict) -> dict:
-    """Contact at the pose the model is in now: every pair of parts that touch or overlap (Assemble > Contact > Check contact)."""
+    """Contact at the pose the model is in now: every pair of parts that touch or overlap (Assemble > Check > Check contact)."""
     from mtstudio.kernel.geometry_contact import contacts
     params = payload.get('params') or {}
     built = _build(root, payload['source_path'], payload['source'])
@@ -388,7 +396,7 @@ def _point_name(source: str, params: dict, key: str = 'point') -> str:
         return 'the picked point'
     name = str(params.get(key) or '').strip()
     if not name:
-        raise ValueError(f'Name the point to follow ({key}): a Point output of the model (output Point tip source algorithm.tip.point), or pick one on a part')
+        raise ValueError(f'Name the point to follow ({key}): a Point output of the model (output Point tip source steps.tip.point), or pick one on a part')
     return name
 
 
@@ -466,17 +474,17 @@ def _pick(point) -> str:
 
 
 def _expose_curve(source: str, module: str) -> str:
-    """Show the trace in 3D: `output Curve <module> source algorithm.<module>.curve;` after the model's last output."""
+    """Show the trace in 3D: `output Curve <module> source steps.<module>.curve;` after the model's last output."""
     from mtstudio.language.mt_source_document import mask, sections
     section = next((row for row in sections(source) if row['name'] == 'methodSignature'), None)
     if not section:
         return source
     outputs = [m for m in re.finditer(r'\boutput\b[^;]*;', mask(source)[:section['end']]) if m.start() > section['open']]
-    if not outputs or re.search(rf'source\s+algorithm\.{module}\.curve\s*;', source[section['open']:section['end']]):
+    if not outputs or re.search(rf'source\s+(?:steps|algorithm)\.{module}\.curve\s*;', source[section['open']:section['end']]):
         return source
     last = outputs[-1]
     indent = source[source.rfind(chr(10), 0, last.start()) + 1:last.start()]
-    return source[:last.end()] + chr(10) + indent + f'output Curve {module} source algorithm.{module}.curve;' + source[last.end():]
+    return source[:last.end()] + chr(10) + indent + f'output Curve {module} source steps.{module}.curve;' + source[last.end():]
 
 
 def write_trace(root: Path, source: str, params: dict) -> tuple[str, str, dict]:

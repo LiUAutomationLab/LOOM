@@ -16,6 +16,7 @@
 .sk-edge { fill: none; stroke: var(--sk-draw); stroke-width: 1.8; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
 .sk-edge.free { stroke: var(--sk-free); }
 .sk-edge.axis { stroke: var(--sk-origin); stroke-width: 1.3; stroke-dasharray: 10 3 2 3; }
+.sk-edge.lost { stroke: var(--sk-dangling); stroke-width: 2.2; }     /* the part has this edge no more: its last known place (SK-079) */
 .sk-edge.selected { stroke: var(--sk-tone); stroke-width: 3; }
 .sk-edge.construction { stroke-width: 1.2; stroke-dasharray: 6 4; opacity: 0.75; }     /* helps the solver, not part of the profile */
 .sk-edge.derived { pointer-events: none; }     /* drawn by the solver: fillet arcs, the sides of a rectangle, slot or polygon written as one statement */
@@ -44,26 +45,29 @@
 .sk-bar .button { display: inline-flex; align-items: center; gap: 5px; }
 .sk-problem { border-color: color-mix(in srgb, var(--sk-bad) 60%, transparent); color: var(--sk-bad); }
 .sk-note { color: var(--sc-dim); }
-.sk-prompt { position: absolute; z-index: var(--sk-z-ask); display: grid; gap: 6px; width: 220px; padding: 8px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-l); background: var(--sc-bar); box-shadow: var(--sk-shadow-2); cursor: default; }
+.sk-prompt { position: absolute; z-index: var(--sk-z-ask); display: grid; gap: 6px; width: 232px; padding: 8px 10px 10px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-l); background: var(--sc-bar); box-shadow: var(--sk-shadow-2); cursor: default; }
 .sk-prompt input:where(:not([type="checkbox"], [type="radio"])) { width: 100%; box-sizing: border-box; font: var(--sk-font-l) var(--code-font, ui-monospace, monospace); }
 .sk-prompt small { color: var(--sc-dim); font-size: var(--sk-font-s); }
 .sk-prompt .sk-prompt-line { display: flex; align-items: flex-start; gap: 6px; justify-content: space-between; }      /* audit SK-003: one line and a '?' for the typing help */
-.sk-prompt .sk-help-q { flex: none; margin-left: auto; width: 24px; height: 24px; padding: 0; border: 1px solid var(--sc-border); border-radius: 50%; background: transparent; color: var(--sc-dim); font-size: var(--sk-font-s); line-height: 22px; cursor: pointer; }
+.sk-prompt .sk-help-q { flex: none; margin: -3px -4px 0 auto; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--sk-radius-m); background: transparent; color: var(--sc-dim); font-size: var(--sk-font-s); line-height: 22px; cursor: pointer; }
 .sk-prompt .sk-help-q[aria-expanded="true"], .sk-prompt .sk-help-q:hover { color: var(--sc-text, inherit); border-color: var(--sc-dim); }
 .sk-prompt .mf-eval-line { margin: 0; }
 .sk-prompt .mf-eval-line .module-word { padding: 1px 6px; font-size: var(--sk-font-s); }
 .sk-prompt .mf-eval.bad { color: var(--sk-bad); }
-.sk-kind { display: flex; gap: 3px; }
-.sk-kind button { flex: 1; min-height: 24px; padding: 3px 0; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-m); background: transparent; color: var(--sc-dim); font-size: var(--sk-font-s); }
-.sk-kind button.on { border-color: var(--sk-tone); background: color-mix(in srgb, var(--sk-tone) 16%, transparent); color: var(--sc-text); }
-.sk-chooser { display: grid; gap: 6px; }
-.sk-chooser button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-l); background: var(--sc-panel); color: var(--sc-text); text-align: left; font: inherit; cursor: pointer; }
+/* one of a few: a single control, not a row of boxes */
+.sk-kind { display: flex; gap: 2px; padding: 2px; border-radius: var(--sk-radius-m); background: color-mix(in srgb, var(--sc-text) 7%, transparent); }
+.sk-kind button { flex: 1; min-width: 0; min-height: 24px; padding: 2px 4px; justify-content: center; white-space: nowrap; border: 1px solid transparent; border-radius: var(--sk-radius-m); background: transparent; color: var(--sc-dim); font-size: var(--sk-font-s); }
+.sk-kind button:hover:not(.on) { color: var(--sc-text); }
+.sk-kind button.on { background: color-mix(in srgb, var(--sk-tone, var(--sc-accent)) 24%, var(--sc-panel)); color: var(--sc-text); font-weight: 600; }
+.sk-chooser { display: grid; gap: 4px; }
+.sk-chooser .sk-face-options { display: grid; gap: 2px; padding: 2px 0 0 10px; }
+.sk-chooser button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 0 10px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-l); background: var(--sc-panel); color: var(--sc-text); text-align: left; font: inherit; cursor: pointer; }
 .sk-chooser button:hover, .sk-chooser button:focus-visible { border-color: var(--sc-accent); background: color-mix(in srgb, var(--sc-accent) 10%, var(--sc-panel)); }
 .sk-chooser small { margin-left: auto; color: var(--sc-dim); }
 .three-viewport.picking-face canvas { cursor: cell; }
 
 /* Section view panel on the 3D viewport */
-.three-section { position: absolute; top: 12px; left: 50%; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 6px 10px; transform: translateX(-50%); border: 1px solid var(--sc-border); border-radius: var(--sk-radius-l); background: var(--sc-bar); color: var(--sc-text); font-size: var(--sk-font-m); }
+.three-section { position: absolute; top: 78px; left: 50%; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 6px 10px; transform: translateX(-50%); border: 1px solid var(--sc-border); border-radius: var(--sk-radius-l); background: var(--sc-bar); color: var(--sc-text); font-size: var(--sk-font-m); }
 .three-section button { padding: 3px 8px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-m); background: transparent; color: var(--sc-dim); font-size: var(--sk-font-m); }
 .three-section button.on, .three-section button[aria-pressed="true"] { border-color: var(--sc-accent); background: color-mix(in srgb, var(--sc-accent) 16%, transparent); color: var(--sc-text); }
 .three-section-axes { display: flex; gap: 3px; }
@@ -80,6 +84,10 @@
 .sp-row output { text-align: right; font: var(--sk-font-m) var(--code-font, ui-monospace, monospace); }
 .sp-row input:not([type="checkbox"]) { width: 100%; box-sizing: border-box; padding: 3px 6px; text-align: right; font: var(--sk-font-m) var(--code-font, ui-monospace, monospace); }
 .sp-check input { justify-self: end; }
+.sp-size { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }      /* a named size: its name, then its value */
+.sp-size .sp-row { grid-template-columns: 1fr; }
+.sp-size .sp-row > span { display: none; }
+.sp-size .sp-row:first-child input:not([type="checkbox"]) { text-align: left; }
 .sp-none { margin: 2px 0 0; color: var(--sc-dim); font-size: var(--sk-font-s); }
 .sp-rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
 .sp-rules li { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 4px 2px 8px; border-radius: var(--sk-radius-m); background: color-mix(in srgb, var(--sc-dim) 10%, transparent); }
@@ -129,6 +137,7 @@
 .sk-tool-panel .sk-tool-title { margin: 0 2px; font-size: var(--sk-font-s); font-weight: 650; }
 .sk-tool-panel .sk-ways { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 3px; border: 0; padding: 0; }
 .sk-tool-panel .sk-ways button { display: grid; place-items: center; min-height: 26px; padding: 2px 3px; overflow: hidden; text-overflow: ellipsis; font-size: var(--sk-font-s); }
+.sk-tool-panel .sk-ways:not(:has(.sk-way-icon)) { grid-template-columns: 1fr 1fr; }      /* words: two to a line, written out */
 .sk-tool-panel .sk-way-icon { display: block; }
 .sk-tool-option { display: flex; align-items: center; gap: 5px; margin: 0 2px; white-space: nowrap; }
 .sk-tool-option input[type="number"] { width: 3.5em; }
@@ -183,6 +192,7 @@
 
 /* a click that will land on a corner (square) or an edge (dot) of the body under the sketch (item 37) */
 .sk-body-snap { fill: none; stroke: var(--sk-origin); stroke-width: 1.6; pointer-events: none; }
+.sk-body-edge { stroke-width: 3; opacity: .7; }
 
 /* a point's Across and Up boxes edited as one position (SketchProperties PointFields); the wrapper only groups them for focus */
 .sp-pair { display: contents; }
@@ -223,6 +233,15 @@
 .sk-inspect dd { margin: 0; overflow-wrap: anywhere; }
 .sk-side-suggest { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .sk-inspect-mark { fill: none; stroke: var(--sk-bad); stroke-width: 2; pointer-events: none; }
+.sk-import-preview { grid-column: 1 / -1; width: 100%; height: 180px; border: 1px solid var(--sc-line); border-radius: var(--sk-radius-m); }
+.sk-import-preview path { fill: none; stroke: currentColor; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.sk-import-layers { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; max-height: 110px; overflow: auto; margin: 0; padding: 6px 10px; border: 1px solid var(--sc-line); border-radius: var(--sk-radius-m); }
+.sk-import-layers label { display: inline-flex; align-items: center; gap: 5px; }
+.sk-area { fill: color-mix(in srgb, var(--sk-tone) 7%, transparent); stroke: none; cursor: pointer; }
+.sk-area:hover { fill: color-mix(in srgb, var(--sk-tone) 26%, transparent); }
+.sk-area.used { fill: color-mix(in srgb, var(--sk-tone) 18%, transparent); }
+.sk-free-way { fill: none; stroke: var(--sk-tone); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.sk-cross-mark { fill: none; stroke: var(--sk-warn); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .sk-region { fill: color-mix(in srgb, var(--sk-tone) 18%, transparent); stroke: none; pointer-events: none; }
 .sk-canvas-image { pointer-events: none; }
 .sk-palette-note { left: auto; right: 12px; top: 44px; font-size: var(--sk-font-s); }
@@ -276,6 +295,9 @@
 
 
 /* ---- fillet preview: the arc the corner would get while its radius is typed (dashed, with its two tangent points); a cross where the radius does not fit */
+.sk-handle line { stroke: var(--sk-tone); stroke-width: 1.2; }
+.sk-handle circle { fill: var(--sc-panel); stroke: var(--sk-tone); stroke-width: 1.4; }
+.sk-handle text { fill: var(--sk-tone); font-size: var(--sk-font-s); cursor: default; }
 .sk-fillet-ghost path { fill: none; stroke: var(--sk-tone); stroke-width: 2.2; stroke-dasharray: 5 3; stroke-linecap: round; }
 .sk-fillet-ghost circle { fill: var(--sc-panel); stroke: var(--sk-tone); stroke-width: 1.4; }
 .sk-fillet-bad { fill: none; stroke: var(--sk-bad); stroke-width: 2.2; stroke-linecap: round; }
@@ -371,3 +393,12 @@
 /* audit SK-069: the curvature comb on splines (teeth and the line along their tips) */
 .sk-comb line { stroke: var(--sk-relation); stroke-width: 0.8; opacity: 0.75; }
 .sk-comb path { fill: none; stroke: var(--sk-relation); stroke-width: 1.2; }
+/* Move and Rotate by handles (audit SK-049) */
+.sk-move-handle { cursor: grab; fill: none; stroke: var(--sk-tone); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sk-move-handle.turn { stroke-width: 1.5; stroke-dasharray: 5 4; }
+.sk-move-handle.uv { fill: var(--sk-tone); fill-opacity: 0.25; cursor: move; }
+.sk-move-handle:hover, .sk-move-handle.on { stroke-width: 3; }
+.sk-move-handle .sk-move-hit { stroke: transparent; stroke-width: 14; stroke-dasharray: none; pointer-events: stroke; }
+.sk-move-handle.uv .sk-move-hit { fill: transparent; pointer-events: all; }
+.sk-move-handles text { font-size: var(--sk-font-s); fill: var(--sk-tone); }
+.sk-move-ghost { fill: none; stroke: var(--sk-tone); stroke-dasharray: 4 3; pointer-events: none; }

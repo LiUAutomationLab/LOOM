@@ -18,6 +18,7 @@ from pathlib import Path
 
 from mtstudio.harness import mtlib, ribbon, search, skills
 from mtstudio.harness.tools import Param, Tool, ToolContext, ToolError, provider, register, result, source
+from mtstudio.language.mt_words import input_now
 
 REPO = Path(__file__).resolve().parents[2]
 DOCS = ('docs/architecture/ARCHITECTURE_AND_MT_GUIDE.md', 'docs/architecture/MT_GRAMMAR.md',
@@ -119,7 +120,7 @@ LINE_COLUMN = re.compile(r'\b[Ll]ine (\d+)\b(?:.*?\bcolumn (\d+)\b)?')
 
 def quote_line(message: str, source: str) -> str:
     """A parse error with the line it is about, and a caret under the column: "Line 6: Expected an identifier (column 40)" alone left
-    a model guessing for three tries (qwen3-coder copied `algorithm.<module>.solid` from a prompt and never saw why it failed)."""
+    a model guessing for three tries (qwen3-coder copied `steps.<module>.solid` from a prompt and never saw why it failed)."""
     found = LINE_COLUMN.search(message or '')
     if not found:
         return message
@@ -165,6 +166,7 @@ def check_fragment(library: mtlib.MtLibrary, text: str) -> dict:
         line = clean.count('\n', 0, match.start()) + 1
         if instance in instances:
             item = instances[instance]
+            port = input_now(item.qualified_name, port)
             if port not in {row['name'] for row in item.inputs}:
                 from mtstudio.language import mt_place   # placeDx ... placeAngle on a module that makes a solid (audit AS-014)
                 if mt_place.is_place_port(port) and mt_place.placeable({'outputs': item.outputs}):
@@ -194,13 +196,18 @@ def _check_mt(context, code, mode):
         mode = 'file' if whole else 'fragment'
     if mode == 'fragment':
         outcome = check_fragment(library, source_text)
+        from mtstudio.language import mt_grammar   # the statements must also read as MT: the parser says, the table says what to write
+        written = mt_grammar.check(source_text, 'algorithm')
+        if not written['ok']:
+            outcome = {**outcome, 'valid': False, 'problems': [_problem('error', written['error'], 0, [f'{row["pattern"]}  e.g. {row["example"]}' for row in written['forms'][:3]])] + outcome['problems']}
         return result(outcome, [source('class', name) for name in outcome['classes']])
     problems, details = [], {}
     try:
         from mtstudio.language.mt_structure_contract import validate_structure
         details = validate_structure(source_text) or {}
     except Exception as error:   # the parser and the contract raise for anything they cannot accept: that is the finding
-        problems.append(_problem('error', quote_line(str(error), source_text)))
+        from mtstudio.language import mt_grammar
+        problems.append(_problem('error', quote_line(str(error), source_text), 0, [mt_grammar.explain(source_text, str(error))] if mt_grammar.explain(source_text, str(error)) else None))
     part = check_fragment(library, source_text)
     problems += part['problems']
     return result({'valid': not any(row['level'] == 'error' for row in problems), 'mode': 'file', 'compiled': False, 'problems': problems, 'classes': part['classes'],
@@ -220,8 +227,9 @@ def _where(context, query, limit):
     else:
         documents = [(index, [(row['label'], 4.0), (row['tab'] + ' ' + row['panel'], 1.0), (row['tip'], 1.5), (row['class'].rsplit('.', 1)[-1] if row['class'] else '', 3.0)]) for index, row in enumerate(rows)]
         hits = [rows[index] for index, _ in search.rank(query, documents, limit=limit * 2, coverage=0.5)]
+    named = [row for row in rows if row['label'].lower() == query.strip().lower()]      # a button of exactly that name first: "Section" and "Ball" are words many others share
     seen, picked = set(), []
-    for row in hits:
+    for row in [*named, *hits]:
         key = (row['workspace'], row['tab'], row['panel'], row['label'])
         if key not in seen:
             seen.add(key)

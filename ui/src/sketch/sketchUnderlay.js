@@ -10,8 +10,8 @@ const FOLD = 0.82;      // cos(about 35°): faces meeting at a sharper angle tha
 
 // The plane's in-plane axes, the same way the sketch editor lays out u and v.
 export function planeAxes(plane) {
-  const n = plane.normal, r = Math.hypot(n[0], n[1]);
-  const u = Math.abs(n[2]) > 1 - 1e-9 ? [1, 0, 0] : [-n[1] / r, n[0] / r, 0];
+  const n = plane.normal, r = Math.hypot(n[0], n[1]), own = plane.xDirection;      // xDirection: the horizontal the sketch was given (audit SK-004)
+  const u = own ? own : Math.abs(n[2]) > 1 - 1e-9 ? [1, 0, 0] : [-n[1] / r, n[0] / r, 0];
   const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
   return { u, v };
 }
@@ -202,8 +202,8 @@ export function underlaySnap(corners, segments, x, y, toScreen, cornerPx = 12, e
 // plane: pass 5 drew a loft's second profile on an offset plane with the first one nowhere to be seen. `skip`: the sketch being edited.
 export function otherSketchLines(overlay, plane, skip = null) {
   if (!overlay?.sketches?.length || !plane?.normal) return [];
-  const length = Math.hypot(...plane.normal) || 1, n = plane.normal.map(c => c / length), { u, v } = planeAxes({ normal: n }), o = plane.origin || [0, 0, 0];
+  const length = Math.hypot(...plane.normal) || 1, n = plane.normal.map(c => c / length), { u, v } = planeAxes({ normal: n, xDirection: plane.xDirection }), o = plane.origin || [0, 0, 0];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  return overlay.sketches.filter(row => row && row.name !== skip).flatMap(row => [...(row.lines || []), ...(row.construction || [])])
-    .filter(line => line?.length >= 2).map(line => line.map(p => { const d = [p[0] - o[0], p[1] - o[1], p[2] - o[2]]; return [dot(d, u), dot(d, v)]; }));
+  return overlay.sketches.filter(row => row && row.name !== skip).flatMap(row => [...(row.lines || []), ...(row.construction || [])].filter(line => line?.length >= 2)
+    .map(line => Object.assign(line.map(p => { const d = [p[0] - o[0], p[1] - o[1], p[2] - o[2]]; return [dot(d, u), dot(d, v)]; }), { from: row.name, ...(row.kind === 'sketch3d' ? { space: true } : {}) })));      // from: the sketch it is in (SK-080)
 }

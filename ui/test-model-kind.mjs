@@ -64,3 +64,11 @@ test('a mate connects parts: an assembly of mated parts is not told nothing conn
     assert.equal(kind.label, 'Assembly · 1 mate', mate);
   }
 });
+
+test('a hinge with its mates is one joint: mates and couplings among the joint classes are not counted as joints', () => {
+  const joint = name => `Geometry.Joints.${name}`;
+  assert.equal(modelKind({ source: assembly, classes: ['RevoluteJoint', 'RevoluteJoint', 'Constrain', 'Constrain', 'JointOrigin'].map(joint) }).label, 'Assembly · 2 joints, 2 mates');
+  assert.equal(modelKind({ source: assembly, classes: ['Constrain'].map(joint) }).label, 'Assembly · 1 mate');
+  assert.equal(modelKind({ source: assembly, classes: ['RevoluteJoint', 'RevoluteJoint', 'GearCoupling'].map(joint) }).label, 'Assembly · 2 joints');
+  assert.equal(modelKind({ source: plain, classes: ['MotionLink'].map(joint) }).kind, 'Assembly');
+});

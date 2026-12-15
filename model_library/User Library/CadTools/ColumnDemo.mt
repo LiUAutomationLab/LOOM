@@ -1,16 +1,20 @@
 MT ColumnDemo {
   descriptor { version "0.1"; usage Instance; }
-  naturalLanguage { summary "A steel column from the profile library: SHS 80x80x4 picked by name, with a bolted base plate on its foot (four holes) and a cap set inside its top end. Change size to another section (SHS 100x100x5, IPE 160, CHS 88.9x3.2) and the base plate, cap and cut list follow. Weldments > Cut list and Cut plan list the member; the plate and cap are part of its solid. Four gussets (8 mm plate, 80 mm up the column, 35 mm out on the plate) brace the column to its base plate, one on each face; they are their own plates in the cut list."; }
-  methodSignature {
-    values configuration;
-    output Solid column source algorithm.capped.solid;
-    output List<Solid> gussets source algorithm.gussets;
+  about { summary "A steel column of square hollow section (80 x 80 x 4 mm by default) with a bolted base plate on its foot, a cap set inside its top end, and four gussets bracing it to the plate. Change side or wall and the plate, cap and gussets follow. Weldments > Cut list lists the member and the gussets."; }
+  outputs {
+    output Solid column source steps.capped.solid;
+    output List<Solid> gussets source steps.gussets.solids;
   }
-  configuration {
+  parameters {
     parameter Length height domain [0.2 m,5 m] default 1 m;
+    parameter Length side domain [0.02 m,0.15 m] default 0.08 m;
+    parameter Length wall domain [0.002 m,0.01 m] default 0.004 m;
     parameter Length plate domain [0.004 m,0.05 m] default 0.012 m;
   }
-  algorithm {
+  steps {
+    check inputs.wall * 4 < inputs.side;
+
+    // The column: one SHS member along the vertical axis.
     module Geometry.Points.PointXYZ foot;
     foot.x = 0 m;
     foot.y = 0 m;
@@ -19,14 +23,21 @@ MT ColumnDemo {
     head.x = 0 m;
     head.y = 0 m;
     head.z = inputs.height;
-    module Geometry.Curves.TwoPointLine axis; axis.startPoint = foot.point; axis.endPoint = head.point;
+    module Geometry.Curves.TwoPointLine axis;
+    axis.startPoint = foot.point;
+    axis.endPoint = head.point;
     module Geometry.Weldments.FrameMember post;
     post.paths = [axis.line];
     post.index = 0;
-    post.size = "SHS 80x80x4";
+    post.profile = "SHS";
+    post.width = inputs.side;
+    post.height = inputs.side;
+    post.wall = inputs.wall;
+
+    // Base plate on the foot and a cap inside the head, each found by a point in the tube wall at that end.
     module Geometry.Points.PointXYZ onFoot;
     onFoot.x = 0 m;
-    onFoot.y = 38 mm;
+    onFoot.y = inputs.side / 2 - inputs.wall / 2;
     onFoot.z = 0 m;
     module Geometry.Weldments.BasePlate shoe;
     shoe.solid = post.solid;
@@ -36,7 +47,7 @@ MT ColumnDemo {
     shoe.holeDiameter = 14 mm;
     module Geometry.Points.PointXYZ onHead;
     onHead.x = 0 m;
-    onHead.y = 38 mm;
+    onHead.y = inputs.side / 2 - inputs.wall / 2;
     onHead.z = inputs.height;
     module Geometry.Weldments.EndCap capped;
     capped.solid = shoe.solid;
@@ -44,28 +55,31 @@ MT ColumnDemo {
     capped.thickness = 6 mm;
     capped.direction = "internal";
     capped.inset = 10 mm;
-    // Gussets: a triangle on each face of the 80 mm tube, from the corner where the face meets the plate's top (z = 0, the face at
-    // 40 mm from the axis), 80 mm up the face and 35 mm out along the plate (its overhang is 40 mm). Each is its own plate.
-    let List<Solid> gussets = [];
-    module Geometry.Points.PointXYZ gxCorner; gxCorner.x = 40 mm; gxCorner.y = 0 m; gxCorner.z = 0 m;
-    module Geometry.Points.PointXYZ gxUp; gxUp.x = 40 mm; gxUp.y = 0 m; gxUp.z = 80 mm;
-    module Geometry.Points.PointXYZ gxOut; gxOut.x = 75 mm; gxOut.y = 0 m; gxOut.z = 0 m;
-    module Geometry.Weldments.Gusset gussetX; gussetX.corner = gxCorner.point; gussetX.alongA = gxUp.point; gussetX.alongB = gxOut.point; gussetX.thickness = 8 mm; gussetX.clip = 6 mm;
-    append gussetX.solid to gussets;
-    module Geometry.Points.PointXYZ gnxCorner; gnxCorner.x = -40 mm; gnxCorner.y = 0 m; gnxCorner.z = 0 m;
-    module Geometry.Points.PointXYZ gnxUp; gnxUp.x = -40 mm; gnxUp.y = 0 m; gnxUp.z = 80 mm;
-    module Geometry.Points.PointXYZ gnxOut; gnxOut.x = -75 mm; gnxOut.y = 0 m; gnxOut.z = 0 m;
-    module Geometry.Weldments.Gusset gussetNX; gussetNX.corner = gnxCorner.point; gussetNX.alongA = gnxUp.point; gussetNX.alongB = gnxOut.point; gussetNX.thickness = 8 mm; gussetNX.clip = 6 mm;
-    append gussetNX.solid to gussets;
-    module Geometry.Points.PointXYZ gyCorner; gyCorner.x = 0 m; gyCorner.y = 40 mm; gyCorner.z = 0 m;
-    module Geometry.Points.PointXYZ gyUp; gyUp.x = 0 m; gyUp.y = 40 mm; gyUp.z = 80 mm;
-    module Geometry.Points.PointXYZ gyOut; gyOut.x = 0 m; gyOut.y = 75 mm; gyOut.z = 0 m;
-    module Geometry.Weldments.Gusset gussetY; gussetY.corner = gyCorner.point; gussetY.alongA = gyUp.point; gussetY.alongB = gyOut.point; gussetY.thickness = 8 mm; gussetY.clip = 6 mm;
-    append gussetY.solid to gussets;
-    module Geometry.Points.PointXYZ gnyCorner; gnyCorner.x = 0 m; gnyCorner.y = -40 mm; gnyCorner.z = 0 m;
-    module Geometry.Points.PointXYZ gnyUp; gnyUp.x = 0 m; gnyUp.y = -40 mm; gnyUp.z = 80 mm;
-    module Geometry.Points.PointXYZ gnyOut; gnyOut.x = 0 m; gnyOut.y = -75 mm; gnyOut.z = 0 m;
-    module Geometry.Weldments.Gusset gussetNY; gussetNY.corner = gnyCorner.point; gussetNY.alongA = gnyUp.point; gussetNY.alongB = gnyOut.point; gussetNY.thickness = 8 mm; gussetNY.clip = 6 mm;
-    append gussetNY.solid to gussets;
+
+    // Gussets: one triangle on the +X face, from the corner where the face meets the plate top (z = 0),
+    // one section width up the face and out across the plate to 5 mm short of its edge (overhang 40 mm),
+    // then patterned round the column axis onto all four faces.
+    module Geometry.Points.PointXYZ gussetCorner;
+    gussetCorner.x = inputs.side / 2;
+    gussetCorner.y = 0 m;
+    gussetCorner.z = 0 m;
+    module Geometry.Points.PointXYZ gussetUp;
+    gussetUp.x = inputs.side / 2;
+    gussetUp.y = 0 m;
+    gussetUp.z = inputs.side;
+    module Geometry.Points.PointXYZ gussetOut;
+    gussetOut.x = inputs.side / 2 + 35 mm;
+    gussetOut.y = 0 m;
+    gussetOut.z = 0 m;
+    module Geometry.Weldments.Gusset gusset;
+    gusset.corner = gussetCorner.point;
+    gusset.alongA = gussetUp.point;
+    gusset.alongB = gussetOut.point;
+    gusset.thickness = 8 mm;
+    gusset.clip = 6 mm;
+    module Geometry.Operations.CircularPattern gussets;
+    gussets.solid = gusset.solid;
+    gussets.axis = axis.line;
+    gussets.count = 4;
   }
 }

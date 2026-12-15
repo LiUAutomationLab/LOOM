@@ -1,11 +1,10 @@
 MT ScrewAt {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "Screws placed on a part: one screw, or a straight row of them. The head sits at (x, y, z) on a surface whose outward normal is (nx, ny, nz) and the shank goes into the part. A row repeats the screw count times by (dx, dy, dz). Every fastener in the scooter is one of these, so the whole bill of screws is a list of lines."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.row.solids;
+  about { summary "Screws placed on a part: one screw, or a straight row of them. The head sits at (x, y, z) on a surface whose outward normal is (nx, ny, nz) and the shank goes into the part. A row repeats the screw count times by (dx, dy, dz). Every fastener in the scooter is one of these, so the whole bill of screws is a list of lines."; }
+  outputs {
+    output List<Solid> parts source steps.row.solids;
   }
-  configuration {
+  parameters {
     parameter Length x default 0 m;
     parameter Length y default 0 m;
     parameter Length z default 0 m;
@@ -19,7 +18,7 @@ MT ScrewAt {
     parameter Length dy default 0 m;
     parameter Length dz default 0 m;
   }
-  algorithm {
+  steps {
     module FoldingScooter.library.ScScrew screw; screw.diameter = inputs.diameter; screw.length = inputs.length;
     module Geometry.Points.PointXYZ zero;
     zero.x = 0 m;

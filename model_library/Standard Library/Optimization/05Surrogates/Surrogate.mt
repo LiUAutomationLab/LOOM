@@ -1,13 +1,13 @@
 MT Surrogate {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "A fast model fitted to study runs that stands in for the evaluator.";
     concepts {
       Optimization.Surrogate;
     }
   }
 
-  configuration {
+  parameters {
     parameter String kind domain ["polynomial", "radial basis", "gaussian process", "random forest"] default "radial basis";
   }
 

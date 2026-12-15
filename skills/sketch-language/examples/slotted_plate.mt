@@ -1,12 +1,12 @@
 // expected volume: 42314.1 mm3
 MT SlottedPlate {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A 100 x 60 x 8 mm plate with its four corners rounded R10, a 40 mm slot 10 mm wide in the middle and a hexagon hole 13 mm across flats: built from the rectangle, fillet, slot and polygon shorthands."; }
-  methodSignature {
-    output Solid solid source algorithm.plate.solid;
+  about { summary "A 100 x 60 x 8 mm plate with its four corners rounded R10, a 40 mm slot 10 mm wide in the middle and a hexagon hole 13 mm across flats: built from the rectangle, fillet, slot and polygon shorthands."; }
+  outputs {
+    output Solid solid source steps.plate.solid;
   }
-  configuration { }
-  algorithm {
+  parameters { }
+  steps {
     module Geometry.Planes.StandardPlane top;
     top.orientation = "XY";
     module Geometry.Sketches.Sketch outline;

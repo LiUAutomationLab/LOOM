@@ -1,0 +1,7 @@
+{
+ "steel pipe, water": {
+  "note": "Suggested distance between supports of a straight level steel pipe filled with water, ASME B31.1 Table 121.5 (nominal bore mm: metres). A stress calculation goes before it.",
+  "spans": {"25": 2.1, "50": 3.0, "80": 3.7, "100": 4.3, "150": 5.2, "200": 5.8, "300": 7.0},
+  "source": "whatispiping.com/pipe-support-span and wermac.org/steel/pipesupports_spacing.html, the same values on both"
+ }
+}

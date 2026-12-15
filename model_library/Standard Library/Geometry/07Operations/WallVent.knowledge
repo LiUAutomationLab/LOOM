@@ -1,0 +1,15 @@
+knowledge Geometry.Operations.WallVent {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "A vent with ribs through a wall";
+  input solid "the part with the wall";
+  input at "a click on the wall, where the middle goes";
+  input shape "round or rectangle";
+  input length "the diameter, or the length of the rectangle";
+  input width "the width of the rectangle";
+  input ribs "how many ribs";
+  input ribWidth "how wide a rib is";
+  input rings "how many rings, or bars across a rectangle";
+  input ringWidth "how wide a ring or bar is";
+  input angle "turns the vent on the wall";
+  aliases { "vent"; "air grille"; "louvre grille"; "speaker grille"; }
+}

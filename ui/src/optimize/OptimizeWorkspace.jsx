@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Calculator, FileSpreadsheet, FlaskConical, Gauge, Grid3x3, LineChart, Play, Printer, ScatterChart, Square, Table2, Target, Trash2, Plus, Workflow as WorkflowIcon, Cpu, Box, SlidersHorizontal, Parentheses, Layers, Search, Repeat, ChevronDown, ChevronRight, FolderOpen } from 'lucide-react';
+import InfoTip from '../InfoTip.jsx';
 import { api } from '../model.js';
 import { formatVolume } from '../format.js';
 import { optimiseTarget, setOptimiseTarget, subscribeOptimiseTarget } from './optimizeTarget.js';
@@ -56,12 +57,11 @@ function Setup({ study, setStudy, info, designs, section, setSection, locked }) 
       {free.length > 0 && <select aria-label="Add variable" value="" onChange={e => addVariable(e.target.value)} {...dis}><option value="">+ Add a model parameter…</option>{free.map(p => <option key={p.id} value={p.id}>{p.label} ({formatNumber(p.minimum)} – {formatNumber(p.maximum)} {p.unit})</option>)}</select>}
     </Section>
     <Section id="derived" open={section} onToggle={setSection} icon={Calculator} title="Calculated responses" count={(study.derived || []).length}>
-      <p className="opt-hint">Combine variables and responses, e.g. <code>mass_kg / volume_m3</code>. Functions: sqrt, abs, min, max, sin, cos, exp, log, pow.</p>
       {(study.derived || []).map((d, i) => <div className="opt-row calc" key={i}>
         <input aria-label="Name" value={d.name} onChange={e => patch('derived', i, { name: e.target.value })} {...dis} />
-        <input aria-label="Expression" value={d.expression} onChange={e => patch('derived', i, { expression: e.target.value })} {...dis} />
+        <input aria-label="Expression" placeholder="mass_kg / volume_m3" value={d.expression} onChange={e => patch('derived', i, { expression: e.target.value })} {...dis} />
         <button className="icon-button" title="Remove" onClick={() => drop('derived', i)} {...dis}><Trash2 size={14} /></button></div>)}
-      <button className="button" onClick={() => set('derived', [...(study.derived || []), { name: 'result' + ((study.derived || []).length + 1), expression: '' }])} {...dis}><Plus size={14} />Add calculation</button>
+      <button className="button" onClick={() => set('derived', [...(study.derived || []), { name: 'result' + ((study.derived || []).length + 1), expression: '' }])} {...dis}><Plus size={14} />Add calculation</button> <InfoTip about="calculations">Combine variables and responses, for example <code>mass_kg / volume_m3</code>. Functions: sqrt, abs, min, max, sin, cos, exp, log, pow.</InfoTip>
     </Section>
     <Section id="goals" open={section} onToggle={setSection} icon={Target} title="Objectives & constraints" count={study.objectives.length + study.constraints.length}>
       {study.objectives.map((o, i) => <div className="opt-row goal" key={'o' + i}>
@@ -69,7 +69,7 @@ function Setup({ study, setStudy, info, designs, section, setSection, locked }) 
         <select aria-label="Objective response" value={o.response} onChange={e => patch('objectives', i, { response: e.target.value })} {...dis}>{responses.map(r => <option key={r} title={describe[r]}>{r}</option>)}</select>
         <button className="icon-button" title="Remove objective" onClick={() => drop('objectives', i)} {...dis}><Trash2 size={14} /></button></div>)}
       <button className="button" onClick={() => set('objectives', [...study.objectives, { response: responses[0] || 'mass_kg', goal: 'min' }])} {...dis}><Plus size={14} />Add objective</button>
-      {[...study.objectives, ...study.constraints].some(g => ['interference_count', 'interference_volume_m3', 'min_clearance_m'].includes(g.response)) && <p className="opt-hint">Interference and clearance compare every part with its neighbours, so each design takes longer to build.</p>}
+      {[...study.objectives, ...study.constraints].some(g => ['interference_count', 'interference_volume_m3', 'min_clearance_m'].includes(g.response)) && <p className="opt-hint">Interference makes each design slower. <InfoTip about="interference">Interference and clearance compare every part with its neighbours.</InfoTip></p>}
       <h4>Constraints</h4>
       {study.constraints.map((c, i) => <div className="opt-row con" key={'c' + i}>
         <select aria-label="Constraint response" value={c.response} onChange={e => patch('constraints', i, { response: e.target.value })} {...dis}>{responses.map(r => <option key={r}>{r}</option>)}</select>
@@ -367,7 +367,7 @@ function OptimizeStudy({ sourcePath, openPath, onChange, setProblems, setNotice,
       <main className="opt-main">
         {studyNote && <p className="opt-study-note" role="status">{studyNote} <button type="button" className="button" onClick={() => setStudyNote('')}>Dismiss</button></p>}
         {view === 'workflow' && <><Flow study={study} run={run} sourcePath={sourcePath} setSection={setSection} />
-          {!hasDesigns && <p className="opt-empty">Press <strong>Run</strong>. The DOE samples the design space{study.algorithm.method === 'none' ? '.' : ', then the optimiser searches for better designs.'} Each design rebuilds the model's solids and measures them.</p>}
+          {!hasDesigns && <p className="opt-empty">No results yet. Press <strong>Run</strong>. <InfoTip about="a run">The DOE samples the design space{study.algorithm.method === 'none' ? '.' : ', then the optimiser searches for better designs.'} Each design rebuilds the model's solids and measures them.</InfoTip></p>}
           {hasDesigns && <Summary study={runStudy} designs={designs} onSelect={d => { setSelected(d); setView('table'); }} />}</>}
         {view !== 'workflow' && !hasDesigns && <p className="opt-empty">No results yet. Run the study first.</p>}
         {hasDesigns && view === 'table' && <DesignTable study={runStudy} designs={designs} selected={selected} onSelect={setSelected} onExport={exportRun}
@@ -449,7 +449,7 @@ function Chooser({ openPath, current, onPick, onCancel }) {
     {openPath && <div className="opt-hero">
       <Box size={22} aria-hidden="true" />
       <div className="opt-hero-text"><b>{fileName(openPath)}</b>
-        <small>{openModel ? `Open now · ${openModel.parameters.length} parameter${openModel.parameters.length === 1 ? '' : 's'} to vary` : data ? 'Open now · it has no parameters to vary yet: add one in its configuration' : 'Open now'}</small>
+        <small>{openModel ? `Open now · ${openModel.parameters.length} parameter${openModel.parameters.length === 1 ? '' : 's'} to vary` : data ? 'Open now · it has no parameters to vary yet: add one in its parameters section' : 'Open now'}</small>
         {openModel && <span className="opt-chips">{openModel.parameters.slice(0, 3).map(name => <i key={name}>{name}</i>)}{openModel.parameters.length > 3 && <i>+{openModel.parameters.length - 3}</i>}</span>}</div>
       <button type="button" className="button primary" disabled={Boolean(data) && !openModel} onClick={() => onPick(openPath)}>Start a study</button>
     </div>}

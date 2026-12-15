@@ -1,12 +1,12 @@
 MT FastenerSeriesDemo {
   descriptor { version "0.1"; usage Instance; }
-  naturalLanguage { summary "A 120 x 80 x 6 mm steel plate with fasteners the short way: the four corner holes are one Hole series and their four screws one Fastener series (one line each in the Browser, however many holes), and five numbered mounting holes (deckHole0 to deckHole4) show how alike features fold into one row. Threads > Fit check reports whether the screws fit."; }
-  methodSignature {
-    output Solid plate source algorithm.drilled.solid;
-    output List<Solid> screws source algorithm.fixings.parts;
+  about { summary "A 120 x 80 x 6 mm steel plate with fasteners the short way: the four corner holes are one Hole series and their four screws one Fastener series (one line each in the Browser, however many holes), and five numbered mounting holes (deckHole0 to deckHole4) show how alike features fold into one row. Threads > Fit check reports whether the screws fit."; }
+  outputs {
+    output Solid plate source steps.drilled.solid;
+    output List<Solid> screws source steps.fixings.parts;
   }
-  configuration { }
-  algorithm {
+  parameters { }
+  steps {
     module Geometry.Points.PointXYZ origin;
     origin.x = 0 m;
     origin.y = 0 m;

@@ -1,34 +1,36 @@
 MT CantileverToolBox {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A steel cantilever tool box, 500 x 250 mm, one corner at the origin, long side along X. Three levels: a deep base bin, and on each long side a lower and an upper tray carried on two parallel link arms at each end. Every arm is riveted to the base, the lower tray and the upper tray, so the trays stay level while they swing up and out. openFraction moves the linkage from closed (0, the trays stacked over the base) to open (1, the trays stepped out like stairs); lidAngle opens the hinged lid of each upper tray. Each tray has divider walls for compartments of different sizes. Each lid carries half of the carry handle; closed, the two halves stand side by side, and a hasp on one lid folds over a staple on the other for a padlock. Base and trays are Shell of filleted boxes with rolled rims; arms are an arc sketch with turned rivets (Revolve). lowerOut, lowerUp, upperOut and upperUp tell a caller how far the trays have moved, to place their contents."; }
-  methodSignature {
-    values configuration;
-    output Solid base source algorithm.baseTagged.solid;
-    output Solid lowerTrayFront source algorithm.lowFPlaced.solid;
-    output Solid lowerTrayBack source algorithm.lowBPlaced.solid;
-    output Solid upperTrayFront source algorithm.upFPlaced.solid;
-    output Solid upperTrayBack source algorithm.upBPlaced.solid;
-    output Solid lidFront source algorithm.lidFPlaced.solid;
-    output Solid lidBack source algorithm.lidBPlaced.solid;
-    output Solid handleFront source algorithm.handleFPlaced.solid;
-    output Solid handleBack source algorithm.handleBPlaced.solid;
-    output Solid gripFront source algorithm.gripFPlaced.solid;
-    output Solid gripBack source algorithm.gripBPlaced.solid;
-    output Solid hasp source algorithm.haspPlaced.solid;
-    output Solid staple source algorithm.staplePlaced.solid;
-    output List<Solid> arms source algorithm.arms;
-    output List<Solid> feet source algorithm.feet;
-    output Length lowerOut source algorithm.lowerOut;
-    output Length lowerUp source algorithm.lowerUp;
-    output Length upperOut source algorithm.upperOut;
-    output Length upperUp source algorithm.upperUp;
+  about { summary "A steel cantilever tool box, 500 x 250 mm, one corner at the origin, long side along X. Three levels: a deep base bin, and on each long side a lower and an upper tray carried on two parallel link arms at each end. Every arm is riveted to the base, the lower tray and the upper tray, so the trays stay level while they swing up and out. openFraction moves the linkage from closed (0, the trays stacked over the base) to open (1, the trays stepped out like stairs); lidAngle opens the hinged lid of each upper tray. Each tray has divider walls for compartments of different sizes. Each lid carries half of the carry handle; closed, the two halves stand side by side, and a hasp on one lid folds over a staple on the other for a padlock. Base and trays are Shell of filleted boxes with rolled rims; each arm is a bar with round ends and three turned rivets (Revolve), riveted to the base by a RigidJoint and turned on its pivot by a RotateJoint whose stops are the closed and open poses. lowerOut, lowerUp, upperOut and upperUp tell a caller how far the trays have moved, and baseFloor, lowerFloor and upperFloor the heights of the floors (trays closed), to place their contents."; }
+  outputs {
+    output Solid base source steps.baseTagged.solid;
+    output Solid lowerTrayFront source steps.lowFPlaced.solid;
+    output Solid lowerTrayBack source steps.lowBPlaced.solid;
+    output Solid upperTrayFront source steps.upFPlaced.solid;
+    output Solid upperTrayBack source steps.upBPlaced.solid;
+    output Solid lidFront source steps.lidFPlaced.solid;
+    output Solid lidBack source steps.lidBPlaced.solid;
+    output Solid handleFront source steps.handleFPlaced.solid;
+    output Solid handleBack source steps.handleBPlaced.solid;
+    output Solid gripFront source steps.gripFPlaced.solid;
+    output Solid gripBack source steps.gripBPlaced.solid;
+    output Solid hasp source steps.haspPlaced.solid;
+    output Solid staple source steps.staplePlaced.solid;
+    output List<Solid> arms source steps.arms;
+    output List<Solid> feet source steps.feet;
+    output Length lowerOut source steps.lowerOut;
+    output Length lowerUp source steps.lowerUp;
+    output Length upperOut source steps.upperOut;
+    output Length upperUp source steps.upperUp;
+    output Length baseFloor source steps.baseFloor;
+    output Length lowerFloor source steps.lowerFloor;
+    output Length upperFloor source steps.upperFloor;
   }
-  configuration {
+  parameters {
     parameter Real openFraction domain [0,1] default 1;
     parameter Angle lidAngle domain [0 deg,180 deg] default 105 deg;
     parameter String boxMaterial default "Steel #b4261d";
   }
-  algorithm {
+  steps {
     // sizes
     let Length L = 500 mm;
     let Length W = 250 mm;
@@ -58,6 +60,10 @@ MT CantileverToolBox {
     let Length zPlate = zLid + 0.2 mm;
     let Length hy = W + 3.3 mm;
     let Length hz = zLid - 3.5 mm;
+    // the floors the contents stand on (inside faces of the bottoms), trays closed: a caller adds lowerUp / upperUp
+    let Length baseFloor = wall;
+    let Length lowerFloor = zLow + tw;
+    let Length upperFloor = zUp + tw;
 
     module Geometry.Points.PointXYZ middle;
     middle.x = L / 2; middle.y = yc; middle.z = 0 mm;
@@ -474,8 +480,7 @@ MT CantileverToolBox {
       "dim dy O c #0",
       "dim dy O d #0",
       "dim dx O o2 0",
-      "dim dx O c 0.005",
-      "dim dx d O 0.005"
+      "dim dx O c 5mm"
     ];
     armOutline.dimensions = [2 * arm];
     module Geometry.Solids.ExtrudeClosedProfile armBar;
@@ -540,50 +545,35 @@ MT CantileverToolBox {
     armRight.ny = 0;
     armRight.nz = 0;
 
-    // lean the arms: the back pair turns one way about the X axis, the front pair the other
-    module Geometry.Points.PointXYZ axis_0;
-    axis_0.x = 0 mm;
-    axis_0.y = 0 mm;
-    axis_0.z = 0 mm;
-    module Geometry.Points.PointXYZ axis_1;
-    axis_1.x = 100 mm;
-    axis_1.y = 0 mm;
-    axis_1.z = 0 mm;
-    module Geometry.Curves.TwoPointLine xAxis;
-    xAxis.startPoint = axis_0.point; xAxis.endPoint = axis_1.point;
-    module Geometry.Operations.RotateSolid armLeftBack;
-    armLeftBack.solid = armLeft.solid; armLeftBack.axis = xAxis.line; armLeftBack.angle = 0 deg - swing;
-    module Geometry.Operations.RotateSolid armRightBack;
-    armRightBack.solid = armRight.solid; armRightBack.axis = xAxis.line; armRightBack.angle = 0 deg - swing;
-    module Geometry.Operations.RotateSolid armLeftFront;
-    armLeftFront.solid = armLeft.solid; armLeftFront.axis = xAxis.line; armLeftFront.angle = swing;
-    module Geometry.Operations.RotateSolid armRightFront;
-    armRightFront.solid = armRight.solid; armRightFront.axis = xAxis.line; armRightFront.angle = swing;
-    let List<Solid> arms = [];
-    module Geometry.Operations.TranslateSolid arm_1;
-    arm_1.solid = armLeftBack.solid; arm_1.dy = yc + u1 + 2 * lat; arm_1.dz = zPivot;
-    append arm_1.solid to arms;
-    module Geometry.Operations.TranslateSolid arm_2;
-    arm_2.solid = armLeftBack.solid; arm_2.dy = yc + u2 + 2 * lat; arm_2.dz = zPivot;
-    append arm_2.solid to arms;
-    module Geometry.Operations.TranslateSolid arm_3;
-    arm_3.solid = armRightBack.solid; arm_3.dy = yc + u1 + 2 * lat; arm_3.dz = zPivot;
-    append arm_3.solid to arms;
-    module Geometry.Operations.TranslateSolid arm_4;
-    arm_4.solid = armRightBack.solid; arm_4.dy = yc + u2 + 2 * lat; arm_4.dz = zPivot;
-    append arm_4.solid to arms;
-    module Geometry.Operations.TranslateSolid arm_5;
-    arm_5.solid = armLeftFront.solid; arm_5.dy = yc - u1 - 2 * lat; arm_5.dz = zPivot;
-    append arm_5.solid to arms;
-    module Geometry.Operations.TranslateSolid arm_6;
-    arm_6.solid = armLeftFront.solid; arm_6.dy = yc - u2 - 2 * lat; arm_6.dz = zPivot;
-    append arm_6.solid to arms;
-    module Geometry.Operations.TranslateSolid arm_7;
-    arm_7.solid = armRightFront.solid; arm_7.dy = yc - u1 - 2 * lat; arm_7.dz = zPivot;
-    append arm_7.solid to arms;
-    module Geometry.Operations.TranslateSolid arm_8;
-    arm_8.solid = armRightFront.solid; arm_8.dy = yc - u2 - 2 * lat; arm_8.dz = zPivot;
-    append arm_8.solid to arms;
+    // the arms on their rivets: each pair (left and right end) is riveted to the base at one of four pivot lines along X, then turns on it.
+    // The back arms lean out to the back (-swing), the front ones to the front (+swing); the stops are the closed and open poses (+/- lean).
+    module Geometry.Points.PointXYZ armFoot;
+    armFoot.x = 0 mm; armFoot.y = 0 mm; armFoot.z = 0 mm;
+    let List<Length> pivotYs = [yc + u1 + 2 * lat, yc + u2 + 2 * lat, yc - u1 - 2 * lat, yc - u2 - 2 * lat];
+    let List<Angle> armSwings = [0 deg - swing, 0 deg - swing, swing, swing];
+    let List<Solid> leftArms = [];
+    let List<Solid> rightArms = [];
+    for each i in range(4) {
+      module Geometry.Points.PointXYZ pivot;
+      pivot.x = 0 mm; pivot.y = pivotYs[i]; pivot.z = zPivot;
+      module Geometry.Points.PointXYZ pivotEnd;
+      pivotEnd.x = L; pivotEnd.y = pivotYs[i]; pivotEnd.z = zPivot;
+      module Geometry.Curves.TwoPointLine pivotLine;
+      pivotLine.startPoint = pivot.point; pivotLine.endPoint = pivotEnd.point;
+      module Geometry.Joints.JointOrigin pivotSeat;   // the rivet hole in the base's end wall, its axis along X
+      pivotSeat.solid = baseTagged.solid; pivotSeat.at = pivot.point; pivotSeat.name = "pivot";
+      pivotSeat.nx = 1; pivotSeat.ny = 0; pivotSeat.nz = 0;
+      module Geometry.Joints.RigidJoint armOnBase;
+      armOnBase.solids = [armLeft.solid, armRight.solid]; armOnBase.parent = pivotSeat.solid;
+      armOnBase.fromPoint = armFoot.point; armOnBase.fromNx = 1; armOnBase.fromNy = 0; armOnBase.fromNz = 0;
+      armOnBase.toPoint = pivotSeat.point; armOnBase.toNx = 1; armOnBase.toNy = 0; armOnBase.toNz = 0;
+      module Geometry.Joints.RotateJoint armSwing;
+      armSwing.solids = armOnBase.solids; armSwing.axis = pivotLine.line;
+      armSwing.angle = armSwings[i]; armSwing.angleMin = 0 deg - lean; armSwing.angleMax = lean;
+      append armSwing.posed[0] to leftArms;
+      append armSwing.posed[1] to rightArms;
+    }
+    let List<Solid> arms = [leftArms[0], leftArms[1], rightArms[0], rightArms[1], leftArms[2], leftArms[3], rightArms[2], rightArms[3]];
 
     // ---- feet: one rubber foot under a corner, repeated along the length and across the width
     module ToolBox.library.TbTaper footCone;

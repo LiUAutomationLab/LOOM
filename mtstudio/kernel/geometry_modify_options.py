@@ -121,9 +121,17 @@ def open_faces_shape(recipe):
     return sewing.SewedShape()
 
 
+def _offset_of_face(recipe):
+    """The surface OffsetFaceSurface made, built again, so Thicken, Plies and the other Surface tools take the skin of a part (gap audit TR-144)."""
+    from mtstudio.kernel.geometry_face_edit import simple_offset_face
+    from mtstudio.kernel.geometry_kernel import build_shape
+    return simple_offset_face(build_shape(recipe['solid']), recipe, recipe['distance'])
+
+
 def _register():
     from mtstudio.kernel.geometry_surface_recipes import kind
     kind('p14_open_faces')(open_faces_shape)
+    kind('offset face')(_offset_of_face)
 
 
 _register()

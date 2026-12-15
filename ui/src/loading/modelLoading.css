@@ -45,5 +45,9 @@
 /* the build counter above the bar took the page's own size while everything else in the card is 12 px: one size for the lines, the title alone is larger */
 .ml-card .build-progress { margin-left: 0; font-size: 12px; line-height: 1.4; color: var(--sc-dim); }
 .ml-card .build-progress-count { opacity: 1; color: var(--sc-text); }
-.ml-card .build-progress-cancel { font-size: 12px; line-height: 1.3; }
+/* Cancel stays in the card's top right corner: after the stage's name it moved with every stage (user, 2026-12-13) */
+.ml-card { position: relative; }
+.ml-card .build-progress-cancel { position: absolute; top: 10px; right: 12px; font-size: 12px; line-height: 1.3; }
+.model-loading.compact .ml-card .build-progress-cancel { top: 0; right: 0; }
+.ml-card:has(.build-progress-cancel) .ml-name { padding-right: 84px; }
 .ml-line small { font-size: 12px; }      /* the elapsed time was the browser's smaller default, 10 px, beside 12 px text */

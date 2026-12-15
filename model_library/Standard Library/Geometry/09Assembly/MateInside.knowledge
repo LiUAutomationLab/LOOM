@@ -1,0 +1,18 @@
+knowledge Geometry.Assembly.MateInside {
+  source "drafted by Claude with the class, 2026-12-14; not reviewed by a person";
+  input part "the body inside the sub-assembly that moves";
+  input face "the name of its face, as in arm.box.top";
+  input near "a point in the part's own coordinates, when several faces have the name";
+  input onto "the part of this assembly it goes to";
+  input ontoFace "the name of the face there";
+  input ontoNear "a point in that part's own coordinates, when several faces have the name";
+  input kind "coincident for flat faces, concentric for round ones, parallel";
+  input flip "the two faces look the same way instead of at each other";
+  input check "written by the build to check the mate: leave it out";
+  input drawn "written by the build: the part before this mate moved it. Leave it out";
+  input label "the mate's name in messages, filled in by the build";
+  aliases { "mate inside a sub-assembly"; "flexible sub-assembly mate"; }
+  works "moves one part inside one instance of a sub-assembly until it meets a part outside";
+  notFor "moving the whole sub-assembly: use a mate";
+  returns "new";
+}

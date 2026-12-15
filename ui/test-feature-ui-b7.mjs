@@ -124,7 +124,7 @@ test('view cube: 12 edges and 8 corners, each a camera pose; the 3D view draws a
   assert.equal(gizmoEnds([0, 0, 0, 1], 10, GIZMO_DIAGONALS).length, 20);
   const view = source('./src/ThreeWireframe.jsx');
   assert.match(view, /GIZMO_DIAGONALS\.map\(dot => <g key=\{dot\.id\} data-end=\{dot\.id\}/);
-  assert.match(view, /gizmoEnds\(\[q\.x, q\.y, q\.z, q\.w\], GIZMO_RADIUS \* 0\.78, GIZMO_DIAGONALS\)/);
+  assert.match(view, /gizmoEnds\(turn, GIZMO_RADIUS, GIZMO_DIAGONALS\)/);
 });
 
 // Audit PF-055 (2026-12-08): the selection filter has planes, axes, sketches and points too.
@@ -220,7 +220,7 @@ test('edit panel pushpin keeps the panel open after OK', () => {
   assert.match(form, /const keep = !inserting && pinned;/);
   assert.match(form, /again \|\| keep\);/);
   assert.match(tree, /onSubmit=\{async \(bindings, name, options, preview, keep\) => \{/);
-  assert.match(tree, /preview\); if \(!keep\) setEditing\(null\); \}\} \/>/);
+  assert.match(tree, /if \(!keep\) setEditing\(null\); \}\} \/>/);
 });
 
 // Audit PF-056 (2026-12-08): two selected bodies: the kernel's exact distance replaces the bounding-box gap.

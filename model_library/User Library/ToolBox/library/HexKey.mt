@@ -1,16 +1,15 @@
 MT HexKey {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A hex (Allen) key lying flat on the plane z = 0: a hexagon bar of the given size across flats, swept along an L-shaped path with a rounded bend (Sweep along a Rounded polyline). The long arm starts at the origin and runs along +X, the short arm turns to +Y. A flat of the hexagon lies on the plane."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.tagged.solid;
+  about { summary "A hex (Allen) key lying flat on the plane z = 0: a hexagon bar of the given size across flats, swept along an L-shaped path with a rounded bend (Sweep along a Rounded polyline). The long arm starts at the origin and runs along +X, the short arm turns to +Y. A flat of the hexagon lies on the plane."; }
+  outputs {
+    output Solid solid source steps.tagged.solid;
   }
-  configuration {
+  parameters {
     parameter Length size domain [1.5 mm,19 mm] default 5 mm;
     parameter Length longArm domain [20 mm,300 mm] default 80 mm;
     parameter Length shortArm domain [8 mm,100 mm] default 28 mm;
   }
-  algorithm {
+  steps {
     // corner radius of the hexagon, and the height of its centre when a flat lies on the plane
     let Length r = inputs.size / 2 / cos(30 deg);
     let Length zc = inputs.size / 2;

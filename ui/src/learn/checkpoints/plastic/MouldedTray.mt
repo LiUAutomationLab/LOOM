@@ -1,16 +1,16 @@
 MT MouldedTray {
   descriptor { usage Template; }
-  naturalLanguage { summary "The tray with 2 degrees of draft on its sides, so it can leave the mould, and a screw boss on the floor."; }
-  methodSignature {
-    value Length wall source configuration.wall;
-    value Angle draft source configuration.draft;
-    output Solid tray source algorithm.plastic.solid;
+  about { summary "The tray with 2 degrees of draft on its sides, so it can leave the mould, and a screw boss on the floor."; }
+  outputs {
+    value Length wall source parameters.wall;
+    value Angle draft source parameters.draft;
+    output Solid tray source steps.plastic.solid;
   }
-  configuration {
+  parameters {
     parameter Length wall domain [1 mm,5 mm] default 2 mm;
     parameter Angle draft domain [0.5 deg,10 deg] default 2 deg;
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ origin;
     origin.x = 0 m;
     origin.y = 0 m;

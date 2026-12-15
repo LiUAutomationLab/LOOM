@@ -1,0 +1,25 @@
+{
+  "skill": "sketching",
+  "pick": [
+    "Draw a sketch of the slot profile on the top face.",
+    "Make this sketch fully defined.",
+    "Which plane should I sketch the profile on?",
+    "The profile sketch is under defined.",
+    "The sketch falls apart when I change a dimension.",
+    "Dimension this sketch from the datum.",
+    "Should I use baseline or chain dimensions in this sketch?",
+    "Link these two sketch dimensions to one parameter.",
+    "Which dimensions does this sketch still need?",
+    "Use a baseline dimension scheme in the sketch."
+  ],
+  "skip": [
+    "Round the solid edges 2 mm.",
+    "Make an assembly drawing.",
+    "Bolt the plates together.",
+    "Add dimensions to the drawing sheet.",
+    "Make the plate 10 mm wide."
+  ],
+  "known_misses": [
+    "skip: Show the sketch names in the tree."
+  ]
+}

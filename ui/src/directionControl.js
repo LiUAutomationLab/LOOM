@@ -1,3 +1,4 @@
+import { turnsWithFlip } from './featureGuide.js';
 // The Direction row's dropdown (2026-11-24): a tool whose direction is three numbers (dx, dy, dz or nx, ny, nz) was hard to read: the
 // numbers looked like on/off switches. The row now offers the direction by name: +X ... -Z, Custom (the numbers, under More), and for a
 // tool that can take it from geometry (directionFrom: Extrude surface), Normal to sketch (the sketch of the curve picked), Normal to a plane,
@@ -10,7 +11,7 @@ const unquote = text => String(text ?? '').trim().replace(/^"|"$/g, '');
 const isTrue = text => /^\s*true\s*$/.test(String(text ?? ''));
 
 // What the tool has: the three number fields, and the geometry ones when it takes a direction from geometry. null: no direction row.
-export function directionSpec(rows = []) {
+export function directionSpec(rows = [], className = '') {
   const by = Object.fromEntries(rows.map(row => [row.name, row]));
   const triple = [['dx', 'dy', 'dz'], ['nx', 'ny', 'nz']].find(names => names.every(name => by[name]?.type === 'Real'));
   if (!triple) return null;
@@ -23,7 +24,7 @@ export function directionSpec(rows = []) {
   // Mirror: a plane given wins over the numbers (they are only its normal when no plane is), so a list naming the numbers would mislead
   if (!from && by.plane?.type === 'Plane') return null;
   return {
-    fields: triple, from, reverse: by.reverse?.type === 'Boolean' ? 'reverse' : null,
+    fields: triple, from, reverse: turnsWithFlip(by.flip, className) ? 'flip' : null,
     plane: from && by.plane ? 'plane' : null, axis: from && by.axis ? 'axis' : null, axisAt: from && by.axisAt ? 'axisAt' : null, axisSolid: from && by.axisSolid ? 'axisSolid' : null,
     defaults: triple.map(name => Number(by[name]?.default ?? 0)),
   };

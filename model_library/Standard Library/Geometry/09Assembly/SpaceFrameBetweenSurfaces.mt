@@ -1,24 +1,23 @@
 MT SpaceFrameBetweenSurfaces {
   descriptor { usage Template; }
-  naturalLanguage { summary "The member axes of a square-pyramid space frame between two surfaces: top grid, bottom grid and the diagonal webs between them, for roofs and canopies."; useWhen "Use it to generate the member axes for a square-pyramid space frame between two surfaces, for roofs and canopies."; }
-  methodSignature {
-    values configuration;
-    output List<Line> upperLines source algorithm.upperEdges.lines;
-    output List<Line> lowerLines source algorithm.lowerEdges.lines;
-    output List<Line> webLines source algorithm.flatWeb.items;
-    output List<List<Line>> cellWebs source algorithm.webGroups;
-    output List<List<Point>> upperNodes source algorithm.upper.points;
-    output List<List<Point>> lowerNodes source algorithm.lower.points;
-    output List<Point> supportNodes source algorithm.corners.items;
-    output List<List<Integer>> cellAddresses source algorithm.cells.addresses;
+  about { summary "The member axes of a square-pyramid space frame between two surfaces: top grid, bottom grid and the diagonal webs between them, for roofs and canopies."; useWhen "Use it to generate the member axes for a square-pyramid space frame between two surfaces, for roofs and canopies."; }
+  outputs {
+    output List<Line> upperLines source steps.upperEdges.lines;
+    output List<Line> lowerLines source steps.lowerEdges.lines;
+    output List<Line> webLines source steps.flatWeb.items;
+    output List<List<Line>> cellWebs source steps.webGroups;
+    output List<List<Point>> upperNodes source steps.upper.points;
+    output List<List<Point>> lowerNodes source steps.lower.points;
+    output List<Point> supportNodes source steps.corners.items;
+    output List<List<Integer>> cellAddresses source steps.cells.addresses;
   }
-  configuration {
+  parameters {
     parameter Surface upperSurface required;
     parameter Surface lowerSurface required;
     parameter Integer uDivisions domain [2,12] default 4;
     parameter Integer vDivisions domain [2,12] default 4;
   }
-  algorithm {
+  steps {
     module Geometry.Surfaces.SampleGrid upper;
     module Geometry.Surfaces.SampleCellCenters lower;
     module Collections.Grids.CellCorners<Point> cells;
@@ -42,6 +41,6 @@ MT SpaceFrameBetweenSurfaces {
       web.corner11 = upper.points[address[0]+1][address[1]+1];
       append web.lines to webGroups;
     }
-    flatWeb.rows = algorithm.webGroups;
+    flatWeb.rows = steps.webGroups;
   }
 }

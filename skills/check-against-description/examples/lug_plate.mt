@@ -10,12 +10,12 @@
 //   hole axis  holes: one, diameter 10, axis y, axis_through_mm [62.5, 0, 30]
 MT LugPlateCheck {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (check-against-description): a plate with a lug and a cross hole, with the probes that check each stated feature."; }
-  methodSignature {
-    output Solid solid source algorithm.hole.solid;
+  about { summary "Skill example (check-against-description): a plate with a lug and a cross hole, with the probes that check each stated feature."; }
+  outputs {
+    output Solid solid source steps.hole.solid;
   }
-  configuration { }
-  algorithm {
+  parameters { }
+  steps {
     module Geometry.Planes.StandardPlane plane_xy;
     plane_xy.orientation = "XY";
     module Geometry.Sketches.Sketch plate_sketch;

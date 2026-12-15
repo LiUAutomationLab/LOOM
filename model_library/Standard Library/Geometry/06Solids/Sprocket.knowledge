@@ -8,6 +8,7 @@ knowledge Geometry.Solids.Sprocket {
   input rootRadius "radius at the tooth root valleys";
   input teeth "number of teeth, 6 to 42";
   input thickness "thickness, extruded in +Y";
+  input turn "turns the teeth round the axis: at 0 a tooth points along X; 90 deg less half a tooth puts a gap at the top, for a chain pin";
   input tipRadius "radius at the tooth tips";
   aliases { "sprocket"; "gear"; "chainring"; "cog"; "toothed wheel"; }
   works "in the XZ plane with its axis along Y, extruded in +Y by its thickness";

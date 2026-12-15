@@ -135,7 +135,10 @@ class Compiler:
             raise DescriptorError("Parameter and geometry identifiers must be distinct")
         self.parameters = []
         for item in descriptor["parameters"]:
-            value, unit = self.parameter_default(item["default"], item["type"])
+            try:
+                value, unit = self.parameter_default(item["default"], item["type"])
+            except DescriptorError as exc:
+                raise DescriptorError(f"parameter {item['id']}: {exc}") from exc
             parameter = {"id": self.parameter_ids[item["id"]], "label": self.label(item["id"]),
                          "type": item["type"], "default_value": value, "baseline_value": value,
                          "unit": unit, "provenance": "Imported", "value_state": "Given",
@@ -180,18 +183,18 @@ class Compiler:
             raise DescriptorError("Parameter defaults must be numeric literals")
         value, unit = sign * expression["value"], expression.get("unit", "")
         if kind == "Length" and unit not in LENGTH_UNITS:
-            raise DescriptorError("Length parameters require a supported length unit")
+            raise DescriptorError("a Length needs a unit, for example " + f"{value:g} mm")
         if kind == "Angle" and unit not in ANGLE_UNITS:
-            raise DescriptorError("Angle parameters require deg or rad")
+            raise DescriptorError("an Angle needs a unit, for example " + f"{value:g} deg")
         if kind not in {"Length", "Angle", "Ratio", "Real", "Integer"}:
             raise DescriptorError(f"Unsupported descriptor parameter type {kind}")
         if kind not in {"Length", "Angle"} and unit:
-            raise DescriptorError("Scalar parameters cannot carry dimensional units")
+            raise DescriptorError(f"{kind} has no unit, and the default is in {unit}")
         if not math.isfinite(value):
             raise DescriptorError("Parameter defaults must be finite")
         if kind == "Integer":
             if int(value) != value:
-                raise DescriptorError("Integer parameters need integer defaults")
+                raise DescriptorError(f"an Integer is a whole number, and the default is {value:g}")
             value = int(value)
         return value, unit
 
@@ -274,7 +277,7 @@ class Compiler:
                 name = path.split(".", 1)[1]
                 parameter = next((item for item in self.descriptor["parameters"] if item["id"] == name), None)
                 if parameter is None:
-                    raise DescriptorError(f"Unknown configuration parameter {name}")
+                    raise DescriptorError(f"Unknown parameter {name}")
                 return {"Length": "length", "Angle": "angle"}.get(parameter["type"], "scalar")
             key = self.property_key(path)
             if key in visited:
@@ -384,7 +387,7 @@ class Compiler:
             if path.startswith("configuration."):
                 name = path[len("configuration."):]
                 if name not in self.parameter_ids:
-                    raise DescriptorError(f"Unknown configuration parameter {name}")
+                    raise DescriptorError(f"Unknown parameter {name}")
                 return self.parameter_ids[name]
             symbol, field = self.property_key(path)
             return self.field(symbol, field)
@@ -776,7 +779,9 @@ class Compiler:
             methods = [item for item in self.catalog.get("methods", []) if item.get("selectable")
                 and catalog_class(self.catalog, item) == module["class"]]
             if len(methods) != 1:
-                raise DescriptorError(f"Unavailable or ambiguous method class {module['class']}")
+                from mtstudio.language.mt_composites import near_class
+                line = f"Line {module['line']}: " if module.get('line') else ''
+                raise DescriptorError(f"{line}Unavailable or ambiguous method class {module['class']}{'' if methods else near_class(self.catalog, module['class'])}")
             method = methods[0]
             signature = method.get("method_signature") or {}
             target = realizations[method_id]
@@ -857,7 +862,7 @@ class Compiler:
                 else:
                     from mtstudio.language.mt_place import is_place_port
                     if is_place_port(port):   # audit AS-014: a place is applied by the algorithm runtime (mt_compute), not in a components recipe
-                        raise DescriptorError(f"{key}: a place binding is read in an algorithm body; place this part with a PlaceSolid here")
+                        raise DescriptorError(f"{key}: a place binding is read in a steps body; place this part with a PlaceSolid here")
                     raise DescriptorError(f"Unknown method port {key}")
             if method_operation(method) == "pointXYZ":
                 if set(instance["values"]) != {"x", "y", "z"}:

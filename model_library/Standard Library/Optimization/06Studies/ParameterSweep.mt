@@ -1,13 +1,13 @@
 MT ParameterSweep {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Runs a design over a range of one or more parameters and records each result.";
     concepts {
       Optimization.Study;
     }
   }
 
-  configuration {
+  parameters {
     parameter Integer steps domain [1, 10000] default 10;
   }
 

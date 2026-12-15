@@ -2,17 +2,18 @@ import { StreamLanguage, HighlightStyle, foldService, syntaxHighlighting } from 
 import { tags } from '@lezer/highlight';
 
 // The words MT uses, the same lists as the parser (mtLexicon.js is written from mtstudio/language/mt_lexicon.py).
-import { CONSTANTS, KEYWORDS, NAMESPACES, SECTIONS, UNIT_WORDS } from './mtLexicon.js';
-export { CONSTANTS, KEYWORDS, NAMESPACES, SECTIONS };
-const sectionSet = new Set(SECTIONS), keywordSet = new Set(KEYWORDS), unitSet = new Set(UNIT_WORDS);
-const namespaceSet = new Set(NAMESPACES), constantSet = new Set(CONSTANTS);
+import { mateWordAt } from './mtMateLines.js';
+import { CONSTANTS, KEYWORDS, NAMESPACES, OLD_SECTIONS, SECTIONS, UNIT_WORDS, MATE_JOINS } from './mtLexicon.js';
+export { CONSTANTS, KEYWORDS, NAMESPACES, OLD_SECTIONS, SECTIONS };
+const sectionSet = new Set([...SECTIONS, ...Object.keys(OLD_SECTIONS)]), keywordSet = new Set(KEYWORDS), unitSet = new Set(UNIT_WORDS);
+const namespaceSet = new Set([...NAMESPACES, 'configuration', 'algorithm']), constantSet = new Set(CONSTANTS), mateJoins = new Set(MATE_JOINS);
 
 // A small tokenizer: comments, strings, numbers with their unit, reserved words, class paths, calls, members and operators.
 // The editor's semantic layer (mtSemantics.js) then colours declared names by what they are.
 export const mtStream = {
   name: 'mt',
   // classPath: 1 just after `module`, 2 inside its class path; generic: depth of `<...>` after a type name
-  startState: () => ({ afterNumber: false, afterDot: false, afterType: false, classPath: 0, generic: 0, inComment: false }),
+  startState: () => ({ afterNumber: false, afterDot: false, afterType: false, classPath: 0, generic: 0, inComment: false, mate: false }),
   token(stream, state) {
     if (state.inComment) { if (stream.skipTo('*/')) { stream.match('*/'); state.inComment = false; } else stream.skipToEnd(); return 'comment'; }
     if (stream.eatSpace()) { if (state.classPath === 2 && !state.generic) state.classPath = 0; state.afterType = false; return null; }
@@ -20,6 +21,11 @@ export const mtStream = {
     if (stream.match('/*')) { state.inComment = true; if (stream.skipTo('*/')) { stream.match('*/'); state.inComment = false; } else stream.skipToEnd(); return 'comment'; }
     if (stream.match(/^"(?:[^"\\]|\\.)*"?/)) { state.afterNumber = state.afterDot = false; return 'string'; }
     if (!state.afterDot && stream.match(/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?/)) { state.afterNumber = true; return 'number'; }
+    // `hinge door.pin in frame.barrel turn 30 deg;`: the first word and the words between the faces are keywords in that line only
+    if (!state.mate && !state.classPath && /(?:^|[;{}])\s*$/.test(stream.string.slice(0, stream.pos))) {
+      const mate = mateWordAt(stream.string.slice(stream.pos));
+      if (mate) { stream.match(mate); state.mate = true; state.afterNumber = state.afterDot = false; return 'keyword'; }
+    }
     if (stream.match(/^[A-Za-z_][A-Za-z0-9_]*/)) {
       const word = stream.current(), unit = state.afterNumber, member = state.afterDot;
       state.afterNumber = state.afterDot = state.afterType = false;
@@ -27,9 +33,10 @@ export const mtStream = {
       if (state.classPath) { state.classPath = 2; state.afterType = true; return 'typeName'; }   // every segment of `module Geometry.Solids.Box`
       if (member) return stream.match(/^\s*\(/, false) ? 'function' : 'propertyName';
       if (sectionSet.has(word) && stream.match(/^\s*\{/, false)) return 'definitionKeyword';
-      if (namespaceSet.has(word)) return 'namespace';
+      if (state.mate && mateJoins.has(word)) return 'keyword';
+      if (namespaceSet.has(word) && stream.match(/^\s*\./, false)) return 'namespace';
       if (word === 'module') { state.classPath = 1; return 'keyword'; }
-      if (keywordSet.has(word) || sectionSet.has(word)) return 'keyword';
+      if (keywordSet.has(word)) return 'keyword';
       if (constantSet.has(word)) return 'bool';
       if (stream.match(/^\s*\(/, false)) return 'function';
       if (/^[A-Z]/.test(word)) { state.afterType = true; return 'typeName'; }
@@ -43,6 +50,7 @@ export const mtStream = {
     state.afterType = false;
     if (stream.match(/^[=+\-*\/<>!&|%^?:]+/)) { state.afterDot = false; state.classPath = 0; return 'operator'; }
     const char = stream.next();
+    if (char === ';') state.mate = false;
     state.afterDot = char === '.';
     if (char !== '.') state.classPath = 0;
     return char === '.' ? 'punctuation' : null;

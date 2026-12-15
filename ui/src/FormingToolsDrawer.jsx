@@ -4,6 +4,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CircleDot, Disc, Minus, Scissors, Search, Star, Wind, X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 import { CATALOGUE_CLASS, groupTools, toolBindings } from './formingTools.js';
 
 const ICON = { Embosses: Disc, 'Extruded flanges': CircleDot, Lances: Scissors, Louvres: Wind, Ribs: Minus };
@@ -58,6 +59,6 @@ export default function FormingToolsDrawer({ hasModel, onNoModel, onClose }) {
       </section>; })}
       {data && !groups.length && <p className="ribbon-drawer-empty">No tool matches &ldquo;{filter}&rdquo;.</p>}
     </div>
-    <p className="forming-tools-foot">Pick a tool, then click a point on the sheet; the left and right arrow keys turn it by 90 deg as you place it. Apply and continue places more. Your own tools go in model_library/{data?.file || 'forming_tools.json'}.</p>
+    <p className="forming-tools-foot">Pick a tool, then click the sheet. <InfoTip about="placing tools">The left and right arrow keys turn it by 90 deg as you place it. Apply and continue places more. Your own tools go in model_library/{data?.file || 'forming_tools.json'}.</InfoTip></p>
   </aside>, document.body);
 }

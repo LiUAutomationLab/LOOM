@@ -1,29 +1,38 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, Link2, Plus, RotateCcw, Save, Trash2, Unlink, X } from 'lucide-react';
+import InfoTip from '../InfoTip.jsx';
 import { api } from '../model.js';
+import { solidNameOf } from '../solidName.js';
 import { exportUrl } from '../actions.js';
 import { downloadFile } from '../downloadFile.js';
 import './p6.css';
-import { paintBindings } from './paintBindings.js';
+import { paintBindings, paintableModules } from './paintBindings.js';
 import { runAtMarker } from '../historyMarker.js';
 import { amountText, explodeFrames, explodeStepRows, reorderedSteps } from './explodePlay.js';
 import FlatExportDialog from './FlatExportDialog.jsx';
 import SheetFlatPanel from '../SheetFlatPanel.jsx';
+import LineListDialog from '../LineListDialog.jsx';
+import ExplodedPanel from './ExplodedPanel.jsx';
+import { CopyDesignDialog, OpenPartsDialog, PackDialog, UsedInDialog } from './ModelFiles.jsx';
 
 const PLAY_PAUSE_MS = 700;   // how long each frame of an exploded view's Play stays on screen
 
 // The Manage, Sheet, Plastic and Make ribbon dialogs that are not a feature panel (work package P6). Each opens on an `mt-action`:
+//   rules:profiles                         the sizes Structural member offers, the company's own with them (User Library/Specs/frame_profiles.json)
 //   rules:sheet, rules:plastic             view, edit, add and delete the sheet metal or plastic rules (User Library/Specs/<pack>.json)
 //   manage:checkpoint, manage:restore      save a version of the open model's project; open an older version of the model as a draft
 //   manage:links                           the files the model reads: update (rebuild) or break (read a frozen copy) a link
+//   manage:pack, manage:copy-design, manage:used-in   the files behind a model (ModelFiles.jsx): target {path}, or the open model
 //   manage:appearance, manage:material     a colour for a face (or the whole part), a material for a part: target {module, point} from the
 //                                          right-click menu, or the part picked in the dialog
 //   manage:validate-materials, manage:export-library   the materials check and the design library zip (no model needed)
 //   make:slicer                            the model as 3MF, opened in the slicer on this machine (or downloaded)
 //   sheet:flat-export                      the flat-pattern DXF with its options (layers, curves, names, bend notes, form marks, a file per part)
+//   pipes:lines                            the line list of a P&ID read from a spreadsheet and compared with the pipes
 //   sheet:flat-view                        the parts drawn flat beside the 3D view, with the bend list (audit SM-012)
-const MODEL_ACTIONS = new Set(['manage:checkpoint', 'manage:restore', 'manage:links', 'manage:exploded', 'manage:pcb-sketch', 'manage:appearance', 'manage:material', 'make:slicer', 'sheet:flat-export', 'sheet:flat-view']);
-const OWN = new Set(['rules:sheet', 'rules:plastic', 'manage:validate-materials', 'manage:export-library', ...MODEL_ACTIONS]);
+const MODEL_ACTIONS = new Set(['pipes:lines', 'manage:checkpoint', 'manage:restore', 'manage:links', 'manage:exploded', 'manage:pcb-sketch', 'manage:appearance', 'manage:material', 'make:slicer', 'sheet:flat-export', 'sheet:flat-view']);
+const FILE_ACTIONS = { 'manage:pack': PackDialog, 'manage:copy-design': CopyDesignDialog, 'manage:used-in': UsedInDialog, 'manage:open-parts': OpenPartsDialog };
+const OWN = new Set([...Object.keys(FILE_ACTIONS), 'rules:sheet', 'rules:plastic', 'rules:profiles', 'manage:validate-materials', 'manage:export-library', ...MODEL_ACTIONS]);
 const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
 const projectOf = path => (/^User Library\/([^/]+)\//.exec(path || '') || [])[1] || '';
 const mm = value => `${Math.round(value * 1e9) / 1e6} mm`;
@@ -35,6 +44,7 @@ export default function P6Dialogs({ sourcePath, tools, onDraft, notify, fail }) 
       const action = event.detail?.action || '';
       if (!OWN.has(action)) return;
       if (MODEL_ACTIONS.has(action) && (!sourcePath || !tools)) { fail(['Open a model first.']); return; }
+      if (FILE_ACTIONS[action] && !event.detail?.target?.path && !sourcePath) { fail(['Open a model first.']); return; }
       setOpen({ action, target: event.detail?.target || null, at: Date.now() });
     };
     window.addEventListener('mt-action', on);
@@ -46,12 +56,17 @@ export default function P6Dialogs({ sourcePath, tools, onDraft, notify, fail }) 
   if (open.action === 'manage:validate-materials' || open.action === 'manage:export-library') return <LibraryExportDialog key={open.action} materials={open.action === 'manage:validate-materials'} {...shared} />;
   if (open.action === 'rules:sheet') return <RulesDialog pack="sheet_rules" title="Sheet metal rules" {...shared} />;
   if (open.action === 'rules:plastic') return <RulesDialog pack="plastic_rules" title="Plastic rules" {...shared} />;
+  if (open.action === 'rules:profiles') return <RulesDialog pack="frame_profiles" title="Profile sizes" {...shared} />;
   if (open.action === 'manage:checkpoint' || open.action === 'manage:restore') return <CheckpointDialog restore={open.action === 'manage:restore'} {...shared} />;
+  const FileDialog = FILE_ACTIONS[open.action];
+  if (FileDialog) return <FileDialog key={`${open.action}${open.at}`} path={open.target?.path || sourcePath} {...shared} />;
   if (open.action === 'manage:links') return <LinksDialog {...shared} />;
-  if (open.action === 'manage:exploded') return <ExplodedViews {...shared} />;
+  if (open.action === 'manage:exploded') return open.target?.built ? <ExplodedViews {...shared} /> : <ExplodedPanel key={`${sourcePath}${open.at}`} {...shared}
+    builtSteps={(tools?.modules || []).filter(row => /\.ExplodeSolids?$/.test(row.class)).length} onBuiltSteps={() => setOpen({ action: open.action, target: { built: true }, at: Date.now() })} />;
   if (open.action === 'manage:pcb-sketch') return <PcbLayerSketch {...shared} />;
   if (open.action === 'make:slicer') return <SlicerDialog {...shared} />;
   if (open.action === 'sheet:flat-export') return <FlatExportDialog {...shared} />;      // audit SM-014
+  if (open.action === 'pipes:lines') return <LineListDialog key={sourcePath} {...shared} />;      // audit TR-115
   if (open.action === 'sheet:flat-view') return <SheetFlatPanel key={sourcePath} {...shared} />;      // audit SM-012
   return <PaintDialog material={open.action === 'manage:material'} {...shared} />;
 }
@@ -128,10 +143,9 @@ function ExplodedViews({ tools, onClose }) {
     } catch (failure) { setError(failure.message); }
     finally { tools.revert?.(group); setPlaying(''); setBusy(false); }
   }
-  return <Frame title="Exploded views" onClose={onClose}>
+  return <Frame title="Exploded steps built into the model" onClose={onClose}>
     {error && <p role="alert">{error}</p>}
-    {frames.length > 1 && <p><button type="button" className="button" disabled={busy} onClick={play}>{playing ? `Playing ${playing}` : 'Play'}</button>
-      <span className="dialog-hint"> Opens the view step by step, then puts it back as it is in the file.</span></p>}
+    {frames.length > 1 && <p><button type="button" className="button" title="Opens the view step by step, then puts it back as it is in the file" disabled={busy} onClick={play}>{playing ? `Playing ${playing}` : 'Play'}</button></p>}
     {rows.length ? <table className="parameter-table explode-steps"><thead><tr><th>Step</th><th>Feature</th><th>Moves</th><th>Turns</th><th>Shown</th><th>Trail</th><th /></tr></thead><tbody>
       {steps.map((step, index) => { const row = byName[step.name]; return <tr key={step.name} className={selected === step.name ? 'selected' : ''}>
         <td>{step.step >= 1 ? step.step : 'all'}</td>
@@ -146,7 +160,7 @@ function ExplodedViews({ tools, onClose }) {
           <button type="button" className="icon-button" title="Later: open this step after the one below" aria-label={`Move ${step.name} down`} disabled={busy || index === steps.length - 1} onClick={() => reorder(step.name, 1)}><ArrowDown size={14} /></button>
           <button type="button" className="button" disabled={busy} onClick={() => change('module.delete', { name: row.name })}>Delete</button></td></tr>; })}
     </tbody></table> : <p>No exploded steps in this model.</p>}
-    {rows.length > 0 && <p className="dialog-hint">Click a step to select its part; the Move triad (R turns, T moves) then edits that step in the 3D view.</p>}
+    {rows.length > 0 && <p className="dialog-hint">Click a step to edit it in the 3D view. <InfoTip about="editing a step">The click selects its part. The Move triad then edits that step: R turns, T moves.</InfoTip></p>}
   </Frame>;
 }
 
@@ -202,10 +216,10 @@ function SlicerDialog({ sourcePath, onClose, notify, fail }) {
   </Frame>;
 }
 
-function Frame({ title, onClose, children, wide }) {
+export function Frame({ title, info, onClose, children, wide }) {
   return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <div className={`modal p6-dialog${wide ? ' p6-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} onKeyDown={event => { if (event.key === 'Escape') onClose(); }}>
-      <div className="modal-heading"><h2>{title}</h2><button type="button" className="icon-button" title="Close" aria-label="Close" onClick={onClose}><X size={16} /></button></div>
+      <div className="modal-heading"><h2>{title}</h2>{info && <InfoTip about={title}>{info}</InfoTip>}<button type="button" className="icon-button" title="Close" aria-label="Close" onClick={onClose}><X size={16} /></button></div>
       <div className="modal-body">{children}</div>
     </div>
   </div>;
@@ -219,9 +233,7 @@ function RulesDialog({ pack, title, onClose }) {
   const start = row => { setProblem(''); setEditing({ name: row?.name || '', original: row?.name || null, values: Object.fromEntries((state.fields || []).map(field => [field.name, text(row?.values?.[field.name])])) }); };
   const run = async (path, body) => { setProblem(''); try { const result = await post(path, { pack, ...body }); setState(result); setDone(result.done); setEditing(null); } catch (failure) { setProblem(failure.message); } };
   return <Frame title={title} onClose={onClose} wide>
-    <p className="dialog-hint">{pack === 'sheet_rules' ? 'A rule sets a Base flange\'s material, thickness, inside bend radius and K-factor together; minBendRatio is the least inside radius, in thicknesses, the radius check accepts.'
-      : 'A rule sets the wall band, the least draft and the pull direction the Mould check judges a part by. Assign plastic rule gives a part its rule; the others take default.'}
-      {state && <> Your rules are kept in <code>{state.file}</code>; a built-in rule you change is saved there too.</>}</p>
+    <p className="dialog-hint">{{ sheet_rules: 'One rule for all sheet parts.', plastic_rules: 'One rule for all plastic parts.', frame_profiles: 'The sizes Structural member offers. Add your own, or change one.' }[pack]} <InfoTip about="the rules">{pack === 'sheet_rules' ? 'A rule sets a Base flange\'s material, thickness, inside bend radius and K-factor together; minBendRatio is the least inside radius, in thicknesses, the radius check accepts.' : pack === 'frame_profiles' ? 'Width is the leg or flange width (the outside diameter of a round one), height the web height. The radii are drawn when Corner radii is on. For a section of your own shape leave the profile empty and give its corners as outline: 0 0, 40 0, 40 5 and so on. Every file that uses a size changes with it.' : 'A rule sets the wall band, the least draft and the pull direction the Mould check judges a part by. Assign plastic rule gives a part its rule; the others take default.'} {state && <> Your rules are kept in <code>{state.file}</code>; a built-in one you change is saved there too.</>}</InfoTip></p>
     {problem && <p className="three-group-error" role="alert">{problem}</p>}
     {done && !problem && <p className="dialog-hint" role="status">{done}</p>}
     {state && !editing && <>
@@ -237,7 +249,7 @@ function RulesDialog({ pack, title, onClose }) {
         {field.choices ? <select aria-label={field.name} value={editing.values[field.name]} onChange={event => setEditing({ ...editing, values: { ...editing.values, [field.name]: event.target.value } })}>
           <option value="">Default</option>{field.choices.map(choice => <option key={choice}>{choice}</option>)}</select>
           : <input aria-label={field.name} value={editing.values[field.name]} onChange={event => setEditing({ ...editing, values: { ...editing.values, [field.name]: event.target.value } })} />}</label>)}
-      <div className="p6-buttons"><button className="button primary" disabled={!editing.name.trim()}><Save size={14} />Save</button><button type="button" className="button" onClick={() => setEditing(null)}>Cancel</button></div>
+      <div className="p6-buttons"><button type="button" className="button" onClick={() => setEditing(null)}>Cancel</button><button className="button primary" disabled={!editing.name.trim()}><Save size={14} />Save</button></div>
     </form>}
   </Frame>;
 }
@@ -253,12 +265,12 @@ function CheckpointDialog({ restore, sourcePath, onClose, onDraft, notify }) {
   if (!project) return <Frame title="Checkpoint" onClose={onClose}><p className="dialog-hint">Checkpoints are kept per User Library project: open a model from a project first.</p></Frame>;
   return <Frame title={restore ? 'Restore checkpoint' : 'Checkpoint'} onClose={onClose}>
     {problem && <p className="three-group-error" role="alert">{problem}</p>}
-    {history && !history.tracking && <><p className="dialog-hint">{project} keeps no version history yet. Start one: every checkpoint is then a version of the whole project you can go back to (Agentic &gt; Versions shows them all).</p>
+    {history && !history.tracking && <><p className="dialog-hint">No history yet. Start one to keep checkpoints. <InfoTip about="checkpoints">Each checkpoint is a version of the whole project {project} that you can go back to. Agentic &gt; Versions shows them all.</InfoTip></p>
       <button type="button" className="button primary" disabled={busy} onClick={() => act('/api/versions/start', {}, load)}>Start history</button></>}
     {history?.tracking && !restore && <form className="parameter-add" onSubmit={event => { event.preventDefault(); const detail = { path: sourcePath }; window.dispatchEvent(new CustomEvent('mt-capture-checkpoint', { detail })); act('/api/versions/checkpoint', { message, path: file, editor: detail.editor && { ...detail.editor, sketch3d: detail.sketch3d } }, result => { notify(result.done); onClose(); }); }}>
       <input aria-label="Checkpoint message" placeholder="What this checkpoint is…" value={message} maxLength={200} onChange={event => setMessage(event.target.value)} autoFocus />
       <button className="button primary" disabled={busy}><Save size={14} />Save checkpoint</button></form>}
-    {history?.tracking && <><p className="dialog-hint">{restore ? 'Open a checkpoint of this model as an unsaved draft: save it to make it current, or close it to keep what you have.' : 'Checkpoints of this model:'}</p>
+    {history?.tracking && <><p className="dialog-hint">{restore ? <>Opens as a draft. <InfoTip about="restoring">Save the draft to make it current, or close it to keep what you have.</InfoTip></> : 'Checkpoints of this model:'}</p>
       {restore && history.commits.length > 1 && <label><input type="checkbox" checked={forgetNewer} onChange={event => setForgetNewer(event.target.checked)} /> Forget newer checkpoints for this model when opening the draft</label>}
       {history.commits.length ? <table className="parameter-table"><thead><tr><th>Checkpoint</th><th>When</th><th /></tr></thead><tbody>{history.commits.map(row => <tr key={row.hash}>
         <td>{row.subject}<small className="used-by"> {row.short}</small></td><td className="used-by">{row.ago}</td>
@@ -276,7 +288,7 @@ function LinksDialog({ sourcePath, tools, onClose, onDraft, notify }) {
   const update = () => { window.dispatchEvent(new Event('mt-refresh-model')); notify('Rebuilt the model from its linked files as they are now.'); load(); };
   const cut = async row => { setProblem(''); try { const result = await post('/api/p6/links/break', { source_path: sourcePath, source, module: row.module, input: row.input }); onDraft(sourcePath, result.source); notify(result.done + ' (save the model to keep it).'); onClose(); } catch (failure) { setProblem(failure.message); } };
   return <Frame title="Links" onClose={onClose} wide>
-    <p className="dialog-hint">The files this model reads. The model rebuilds from a linked file whenever it changes; Update links rebuilds now. Break link copies the file beside the model (named by its content) and reads that copy, so later changes to the original no longer reach the model.</p>
+    <p className="dialog-hint">The files this model reads. <InfoTip about="links">The model rebuilds from a linked file whenever it changes; Update links rebuilds now. Break link copies the file beside the model (named by its content) and reads that copy, so later changes to the original no longer reach the model.</InfoTip></p>
     {problem && <p className="three-group-error" role="alert">{problem}</p>}
     {state && (state.links.length ? <table className="parameter-table"><thead><tr><th>Module</th><th>File</th><th>State</th><th /></tr></thead><tbody>{state.links.map(row => <tr key={row.module + row.input}>
       <td><code>{row.module}</code><small className="used-by"> {row.class.split('.').pop()}.{row.input}</small></td><td>{row.path}</td>
@@ -292,7 +304,7 @@ function LinksDialog({ sourcePath, tools, onClose, onDraft, notify }) {
 // opacity). Appearance: a colour for one face (FaceAppearance) or the whole part (BodyAppearance, the material stays), with an opacity, from a colour
 // or from a library material's colour.
 function PaintDialog({ material, tools, target, onClose, fail, notify }) {
-  const solids = useMemo(() => (tools.modules || []).filter(row => !row.suppressed && row.class), [tools.modules]);
+  const solids = useMemo(() => paintableModules(tools.modules, tools.catalog), [tools.modules, tools.catalog]);
   const [module, setModule] = useState(target?.module || solids[solids.length - 1]?.name || ''), [colour, setColour] = useState('#d23c32');
   const [names, setNames] = useState([]), [choice, setChoice] = useState(''), [busy, setBusy] = useState(false);
   const [opacity, setOpacity] = useState(1), [density, setDensity] = useState(''), [custom, setCustom] = useState(false), [fromMaterial, setFromMaterial] = useState(false);
@@ -302,17 +314,15 @@ function PaintDialog({ material, tools, target, onClose, fail, notify }) {
   const ok = async () => {
     setBusy(true);
     try {
-      const { class: cls, bindings } = paintBindings({ material, point, solid: `${module}.solid`, choice, colour, opacity, density, custom, fromMaterial, maps });
+      const { class: cls, bindings } = paintBindings({ material, point, solid: solidNameOf(tools.source, module), choice, colour, opacity, density, custom, fromMaterial, maps });
       await runAtMarker(tools, 'module.insert', { class: cls, bindings });
       const shown = fromMaterial ? `${choice}'s colour` : colour;
       notify(material ? `${module} is now ${choice}${custom ? ' (own card)' : ''}.` : point ? `The face of ${module} is now ${shown}.` : `${module} is now ${shown}.`);
       onClose();
     } catch (failure) { fail([failure.message]); } finally { setBusy(false); }
   };
-  return <Frame title={material ? 'Physical material' : 'Appearance'} onClose={onClose}>
-    <p className="dialog-hint">{material ? 'The material sets the part\'s density (its mass is its exact volume times the density), strength and colour. Own card overrides the density, colour and opacity for this part only.'
-      : point ? 'The face you clicked takes this colour (FaceAppearance); STEP and 3MF files carry it per face. The 3D view draws the part in its material colour.'
-        : 'The whole part takes this colour and opacity (BodyAppearance); its material, density and mass stay. Right-click a face in the 3D view to colour that face only.'}</p>
+  return <Frame title={material ? 'Physical material' : 'Appearance'} onClose={onClose}
+    info={material ? 'The material sets the part\'s density (its mass is its exact volume times the density), strength and colour. Own card overrides the density, colour and opacity for this part only.' : point ? 'The face you clicked takes this colour (FaceAppearance); STEP and 3MF files carry it per face. The 3D view draws the part in its material colour.' : 'The whole part takes this colour and opacity (BodyAppearance); its material, density and mass stay. Right-click a face in the 3D view to colour that face only.'}>
     <form className="p6-form" onSubmit={event => { event.preventDefault(); ok(); }}>
       <label>Part<select aria-label="Part" value={module} onChange={event => setModule(event.target.value)}>{solids.map(row => <option key={row.name} value={row.name}>{row.name}</option>)}</select></label>
       {point && <label>Face at<input aria-label="Face point" value={point.map(mm).join(', ')} readOnly /></label>}
@@ -324,7 +334,7 @@ function PaintDialog({ material, tools, target, onClose, fail, notify }) {
       {material && custom && <label>Density<input aria-label="Density" type="number" min="0" step="any" placeholder="kg/m³ (empty keeps the material's)" value={density} onChange={event => setDensity(event.target.value)} /></label>}
       {((!material && !fromMaterial) || (material && custom)) && <label>Colour<input aria-label="Colour" type="color" value={colour} onChange={event => setColour(event.target.value)} /></label>}
       {(!material || custom) && <label>Opacity<input aria-label="Opacity" type="range" min="0.05" max="1" step="0.05" value={opacity} onChange={event => setOpacity(Number(event.target.value))} /><output>{Math.round(opacity * 100)}%</output></label>}
-      <div className="p6-buttons"><button className="button primary" disabled={busy || !module}><Check size={14} />OK</button><button type="button" className="button" onClick={onClose}>Cancel</button></div>
+      <div className="p6-buttons"><button type="button" className="button" onClick={onClose}>Cancel</button><button className="button primary" disabled={busy || !module}><Check size={14} />OK</button></div>
     </form>
   </Frame>;
 }

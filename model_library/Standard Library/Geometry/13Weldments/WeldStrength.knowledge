@@ -1,0 +1,17 @@
+knowledge Geometry.Weldments.WeldStrength {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person; where each formula was read stands in mtstudio/physics/hand_checks.py";
+  works "fillet welds with equal legs in a right corner, the load through the middle of the group";
+  notFor "groove and plug welds, loads that bend the weld group, fatigue: not checked";
+  input joint "the weld beads that share the load";
+  input shear "the whole force along the joint, in kN, with your load factors in it";
+  input tension "the whole force that pulls the parts apart, in kN, with your load factors in it";
+  input strength "the ultimate strength of the weaker part joined, in MPa; 0 leaves it unchecked and says so";
+  input correlation "0.8 for S235, 0.85 for S275, 0.9 for S355, 1 for S460; 1 is on the safe side";
+  input partialFactor "1.25 is the value EN 1993-1-8 recommends; your country may ask another";
+  input leg "of the weld; 0 reads it from the bead";
+  input length "of weld that carries the load; 0 reads it from the beads";
+  returns "changed";
+  effects "volume same, bodies same";
+  shows { kind output; why "a check: the joint stays as it was"; }
+  aliases { "weld strength"; "weld check"; "throat stress"; "weld capacity"; "is the weld strong enough"; }
+}

@@ -5,6 +5,7 @@ knowledge Geometry.Weldments.ContactWeldBead {
   input material "material of the weld bead";
   input process "welding process, such as MAG, MIG, TIG, MMA or Laser";
   input size "weld leg size";
+  input simple "draws a thin line in place of the bead; its size, length and mass stay in the weld table";
   input solidA "the first of the two touching bodies";
   input solidB "the second of the two touching bodies";
   aliases { "contact weld"; "weld where bodies touch"; "auto weld bead"; }

@@ -9,9 +9,8 @@ from __future__ import annotations
 
 import json
 import math
-from functools import lru_cache
 
-from mtstudio.kernel.geometry_pipes import SPECS, _curve_points, _mul, _pack, _sized, _sub, _unit
+from mtstudio.kernel.geometry_pipes import _curve_points, _mul, _pack, _sized, _sub, _unit
 
 
 def _add(*vectors):
@@ -124,6 +123,8 @@ def spline_cable(raw):
         raise ValueError('motion must be static or dynamic')
     od = _num(raw.get('outsideDiameter', 0.0), 'outsideDiameter', nonnegative=True) or spec['outsideDiameter'] / 1000
     rule = od * float(spec['minRadiusDynamic' if motion == 'dynamic' else 'minRadiusStatic'])
+    if not rule:
+        raise ValueError(f'No least bend radius is known for {cable}: choose another cable type, or use Cable run and type the bend radius')
     start, end = _pt(raw['startPort'], 'startPort'), _pt(raw['endPort'], 'endPort')
     d0, d1 = _dir(raw['startPort'], 'startPort'), _dir(raw['endPort'], 'endPort')
     stub0 = max(_num(raw.get('startStub', 0.0), 'startStub', nonnegative=True), rule * 1.25)   # leave and arrive straight for at least the minimum bend radius
@@ -274,18 +275,14 @@ def pipe_branch(raw):
     position, tangent, direction = _station(raw['route'], _num(raw['distance'], 'distance', nonnegative=True), _num(raw.get('angle', 0.0), 'angle'))
     tee = pipe_tee({'at': {'coordinates': position}, 'headerDx': tangent[0], 'headerDy': tangent[1], 'headerDz': tangent[2], 'branchDx': direction[0], 'branchDy': direction[1],
                     'branchDz': direction[2], 'outsideDiameter': od, 'wall': wall, 'branchDiameter': branch['outsideDiameter'], 'branchWall': branch['wall'],
-                    'material': raw.get('material') or 'Steel'})
+                    'material': raw.get('material') or 'Steel', 'header': raw.get('header'), 'connection': connection, 'size': raw.get('size'), 'branchSize': raw.get('branchSize')})
+    tee, header = tee['solid'], tee['header']
     tee['properties'] = {**tee['properties'], 'Part number': f"{connection.upper()} {od * 1000:g}x{branch['outsideDiameter'] * 1000:g}", 'Description': f'Branch connection: {connection}',
                          'Branch table': f"{raw.get('size')} header, {raw.get('branchSize')} branch: {connection}"}
-    return tee
+    return {'solid': tee, 'header': header}
 
 
 # ---------------------------------------------------------------- flanges, caps and reducers
-@lru_cache(maxsize=None)
-def _flanges():
-    return json.loads((SPECS / 'flanges.json').read_text(encoding='utf-8'))
-
-
 def _place(raw, name='at'):
     from mtstudio.kernel.geometry_kernel import _point
     point = raw[name]
@@ -296,26 +293,13 @@ def _place(raw, name='at'):
 
 
 def pipe_flange(raw):
-    """A weld-neck flange on the end of a pipe: a neck of the pipe's own size, the disc with its bolt holes, a port back to the pipe and one on the raised face."""
-    from mtstudio.kernel.geometry_kernel import _num, native_solid, op_assign_material
-    raw, row = _sized({**raw, 'radius': raw.get('radius') or 1.0})
-    table = _flanges()
-    size = str(raw.get('flangeSize') or '').strip()
-    if size not in table['sizes']:
-        raise ValueError(f"flange size must be one of: {', '.join(table['sizes'])}")
-    outer, circle, holes, bolt, thick = (v / 1000 if k != 2 else v for k, v in enumerate(table['sizes'][size]))
-    od, wall = raw['outsideDiameter'], raw['wall']
-    at, direction = _place(raw)
-    neck = max(thick, 0.02)
-    solid = native_solid({'op': 'pipe_flange', 'at': at, 'dir': direction, 'od': od, 'wall': wall, 'outer': outer, 'circle': circle, 'holes': int(holes), 'bolt': bolt, 'thick': thick, 'neck': neck})
-    solid['properties'] = {'Part number': f"FLANGE {table['standard']} {size}", 'Description': f"Weld-neck flange {table['standard']} {size}, {int(holes)} x {bolt * 1000:g} mm holes on {circle * 1000:g} mm", 'Standard': table['standard']}
-    solid['ports'] = [{'name': 'pipe', 'position': at, 'direction': [-c for c in direction], 'size': od, 'kind': 'pipe', 'standard': '', 'stub': 0.0},
-                      {'name': 'face', 'position': _add(at, _mul(neck + thick, direction)), 'direction': direction, 'size': od, 'kind': 'flange', 'standard': f"{table['standard']} {size}", 'stub': 0.0}]
-    material = str(raw.get('material') or '').strip()
-    return op_assign_material({'solid': solid, 'material': material}) if material else solid
+    """A flange on the end of a pipe, from the flange tables (geometry_pipe_flanges)."""
+    from mtstudio.kernel.geometry_pipe_flanges import pipe_flange as sized_flange
+    return sized_flange(raw)
 
 
 def make_flange(s):
+    """The plain flange of results kept from before 2026-12-14; new ones are `pipe_turned`."""
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
     from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
     from mtstudio.kernel.geometry_kernel import _boolean_shape, _single_solid
@@ -347,6 +331,7 @@ def pipe_cap(raw):
     solid = native_solid({'op': 'pipe_cap', 'at': at, 'dir': direction, 'od': od, 'wall': wall, 'plate': plate, 'stub': stub})
     solid['properties'] = {'Part number': f'CAP {od * 1000:g}x{wall * 1000:g}', 'Description': 'Pipe end cap', 'Standard': 'butt-weld cap'}
     solid['ports'] = [{'name': 'pipe', 'position': at, 'direction': [-c for c in direction], 'size': od, 'kind': 'pipe', 'standard': '', 'stub': 0.0}]
+    solid['pipe_part'] = {'kind': 'cap', 'start': at, 'direction': direction, 'outsideDiameter': od, 'wall': wall, 'size': str(raw.get('size') or ''), 'line': ''}
     material = str(raw.get('material') or '').strip()
     return op_assign_material({'solid': solid, 'material': material}) if material else solid
 
@@ -376,6 +361,7 @@ def pipe_reducer(raw):
     solid['properties'] = {'Part number': f'REDUCER {od * 1000:g}x{od2 * 1000:g}', 'Description': 'Concentric reducer', 'Standard': 'butt-weld reducer'}
     solid['ports'] = [{'name': 'large', 'position': at, 'direction': [-c for c in direction], 'size': od, 'kind': 'pipe', 'standard': '', 'stub': 0.0},
                       {'name': 'small', 'position': _add(at, _mul(length, direction)), 'direction': direction, 'size': od2, 'kind': 'pipe', 'standard': '', 'stub': 0.0}]
+    solid['pipe_part'] = {'kind': 'reducer', 'start': at, 'end': _add(at, _mul(length, direction)), 'direction': direction, 'outsideDiameter': od, 'wall': wall, 'smallDiameter': od2, 'size': str(raw.get('size') or ''), 'line': ''}
     material = str(raw.get('material') or '').strip()
     return op_assign_material({'solid': solid, 'material': material}) if material else solid
 

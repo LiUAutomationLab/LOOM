@@ -1,14 +1,14 @@
 MT ScWasher {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A flat washer built along z from z = 0: outside diameter twice the nominal diameter, a clearance hole, a fifth of the diameter thick. One solid, zinc-plated steel."; }
-  methodSignature {
-    value Length diameter source configuration.diameter;
-    output Solid solid source algorithm.washer.solid;
+  about { summary "A flat washer built along z from z = 0: outside diameter twice the nominal diameter, a clearance hole, a fifth of the diameter thick. One solid, zinc-plated steel."; }
+  outputs {
+    value Length diameter source parameters.diameter;
+    output Solid solid source steps.washer.solid;
   }
-  configuration {
+  parameters {
     parameter Length diameter domain [0.001 m,0.05 m] default 0.008 m;
   }
-  algorithm {
+  steps {
     module FoldingScooter.library.ScStrut disc;
     disc.x1 = 0 m;
     disc.y1 = 0 m;

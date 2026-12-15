@@ -1,6 +1,7 @@
 import { isComponentModule, isMateModule } from './classPresentation.js';
 import { subAssemblyParts } from './assemblyPartsPort.js';
 import { hasPlace, placeTransform } from './placeBindings.js';
+import { shortClass } from './moduleCommands.js';
 // The Browser of an assembly: its modules sorted into Components (the parts put in, each fixed, mated, placed or free), Mates (what connects
 // them, read as "cap1 -> barrel1") and a Parts list (how many of each part file), the rest staying under Features.
 //
@@ -23,7 +24,7 @@ export const isComponent = module => isComponentModule(module);
 export const isMate = module => isMateModule(module);
 
 // `name.port` -> the module a binding reads its solid from.
-const readsFrom = text => /^\s*([A-Za-z_]\w*)\.[A-Za-z_]\w*\s*$/.exec(String(text ?? ''))?.[1] || null;
+const readsFrom = text => /^\s*([A-Za-z_]\w*)\.[A-Za-z_]\w*(?:\[[^\]]*\])?\s*$/.exec(String(text ?? ''))?.[1] || null;
 
 // How many times each source line runs: the product of the `for each ... in range(n)` loops around it (n written as a number; any other
 // range counts once). Lines are numbered from 1, as module.line is.
@@ -66,24 +67,64 @@ const placeOf = (module, modules) => modules.find(row => row.class === 'Geometry
 const withPlace = (row, modules) => {
   const own = placeTransform(row.module?.bindings);
   if (Object.keys(own).length) {
-    const where = transformText(own);
+    const where = row.state === 'mated' ? '' : transformText(own);      // a mate has moved the part since: the place it was inserted at is not where it is
     return { ...row, placement: row.module.name, transform: own, note: [row.note, where].filter(Boolean).join(' · ') };
   }
   const place = placeOf(row.module, modules);
   if (!place) return row;
-  const where = transformText(place.bindings || {});
+  const where = row.state === 'mated' ? '' : transformText(place.bindings || {});
   return { ...row, placement: place.name, transform: place.bindings || {}, note: [row.note, where].filter(Boolean).join(' · ') };
 };
 
 // The parts the file keeps fixed (`fixed ["cup"];` in its descriptor, written by Fix on a part module's row: audit AS-005 round 3).
-export function fixedParts(source = '') {
-  const found = /\bdescriptor\s*\{[\s\S]*?\bfixed\s*\[([^\]]*)\]/.exec(String(source));
+export const fixedParts = source => namesIn(source, 'fixed');
+// The parts the Parts list does not count: marked Reference only or Not in parts list (studio/component_marks.py).
+export const unlistedParts = source => [...namesIn(source, 'reference_only'), ...namesIn(source, 'not_in_parts_list')];
+function namesIn(source = '', key) {
+  const found = new RegExp(`\\bdescriptor\\s*\\{[\\s\\S]*?\\b${key}\\s*\\[([^\\]]*)\\]`).exec(String(source));
   return found ? [...found[1].matchAll(/"([A-Za-z_]\w*)"/g)].map(match => match[1]) : [];
 }
+
+// How many copies of its part a Component pattern or mirror makes, and whether there may be more: the holes a pattern fills are counted in the
+// build, not in the text (the same reading as assembly_mates.copies_made).
+const COPIES = /^Geometry\.Assembly\.Component(?:Pattern|Mirror)$/;
+export function copiesMade(module) {
+  if (!/Pattern$/.test(module.class)) return { made: 1, more: false };
+  const text = port => String(module.bindings?.[port] ?? '').trim().replace(/^"|"$/g, '');
+  const entries = port => (text(port).replace(/^\[|\]$/g, '').replace(/\w*\([^()]*\)|[\w.]+/g, 'x').match(/[^,\s]/g) || []).length;
+  const kind = text('kind') || 'row';
+  if (kind === 'holes') return { made: 0, more: true };
+  if (kind === 'points') return { made: Math.max(entries('points') - (text('from') ? 0 : 1) - entries('skip'), 0), more: !text('points').startsWith('[') };
+  const count = text('count') || '3';
+  return /^\d+$/.test(count) ? { made: Number(count) - 1 - entries('skip'), more: false } : { made: 0, more: true };
+}
+
+// Parts made in context: a project class that makes a solid from another part's output (Bottle's cola, from glass.inside). The server says
+// `part: false` of such a class, since a solid goes into it, so the Browser counted 3 of that bottle's 4 parts (2026-12-13). The same rule as
+// assembly_mates.record: not a weld, and not a body that is only the tool of a cut.
+const WELDS = /Weld(?!ment)|Bead/;
+function madeInContext(live, byName) {
+  const ports = new Map();
+  for (const module of live) for (const [port, text] of Object.entries(module.bindings || {})) {
+    for (const [, name] of String(text ?? '').matchAll(NAMES)) if (byName.has(name)) ports.set(name, (ports.get(name) || new Set()).add(port));
+  }
+  const cutter = name => ports.has(name) && [...ports.get(name)].every(port => port === 'tool' || port === 'tools');
+  return new Set(live.filter(module => {
+    const cls = module.class || '';
+    if (/^(Geometry|Collections)\./.test(cls) || isComponentModule(module) || WELDS.test(cls.split('.').pop()) || cutter(module.name)) return false;
+    if (!(module.outputs || []).some(row => /^(Solid|List<Solid)/.test(row.type || ''))) return false;
+    return Object.values(module.bindings || {}).some(text => { const from = byName.get(readsFrom(text) || ''); return Boolean(from) && isComponentModule(from); });
+  }).map(module => module.name));
+}
+
+// A part's name in the parts list: its file, or for a part grouped from bodies (Component, no file) the name it was given. As assembly_mates.list_key.
+const listName = module => module.class !== GROUPING ? shortClass(module.class) : /^\s*"([^"]+)"\s*$/.exec(module.bindings?.name || '')?.[1] || module.name;
 
 export function assemblyTree(modules = [], source = '') {
   const live = modules.filter(module => !module.suppressed);
   const byName = new Map(live.map(module => [module.name, module]));
+  const contextual = madeInContext(live, byName);
+  const isComponent = module => isComponentModule(module) || contextual.has(module.name);
   const runs = loopCounts(source);
   const repeat = module => runs[module.line] || 1;
   // the component a solid comes from: follow `solid` bindings back through placements and mates
@@ -92,12 +133,12 @@ export function assemblyTree(modules = [], source = '') {
     if (!module || seen.has(name)) return null;
     if (isComponent(module)) return module.name;
     seen.add(name);
-    const from = readsFrom(module.bindings?.solid);
+    const from = readsFrom(module.bindings?.solid ?? module.bindings?.solids);   // a joint on a joint's `solids`: the front wheel, spun and then steered
     return from ? componentOf(from, seen) : null;
   };
   // the parts a Component holds: what its `solids` reads, back through materials and placements, and through lists built with let / append
   const statements = String(source).replace(/\/\/[^\n]*/g, '').split(';').map(text => text.replace(/^[\s\S]*[{}]/, '').trim());
-  const held = (text, seen = new Set()) => {
+  const held = (text, seen = new Set(), groups = false) => {      // groups: a Component of plain bodies is itself the part
     const found = [];
     for (const [, name] of String(text ?? '').matchAll(NAMES)) {
       if (seen.has(name)) continue;
@@ -105,14 +146,17 @@ export function assemblyTree(modules = [], source = '') {
       const module = byName.get(name);
       if (module) {
         if (isComponent(module) && module.class !== GROUPING) found.push(module);
-        else found.push(...held(module.bindings?.solid, seen), ...held(module.bindings?.solids, seen));
+        else {
+          const within = [...held(module.bindings?.solid, seen, groups), ...held(module.bindings?.solids, seen, groups)];
+          found.push(...(groups && !within.length && module.class === GROUPING ? [module] : within));
+        }
         continue;
       }
       for (const statement of statements) {   // a list variable: what was put in it
         const made = new RegExp(`^let\\s[\\s\\S]*?\\b${name}\\s*=(?!=)([\\s\\S]*)$`).exec(statement);
         const added = new RegExp(`^append\\s([\\s\\S]*)\\sto\\s+${name}$`).exec(statement);
-        if (made) found.push(...held(made[1], seen));
-        if (added) found.push(...held(added[1], seen));
+        if (made) found.push(...held(made[1], seen, groups));
+        if (added) found.push(...held(added[1], seen, groups));
       }
     }
     return found;
@@ -128,7 +172,8 @@ export function assemblyTree(modules = [], source = '') {
     const parent = ownerOf(componentOf(readsFrom(module.bindings?.parent)));
     return { module, part, parent, grounds: GROUND.test(module.class) };
   });
-  const mated = new Set(mates.filter(row => !row.grounds && row.part).map(row => row.part));
+  const mated = new Set(mates.filter(row => !row.grounds && row.part && row.parent).map(row => row.part));
+  const setInWorld = new Set(mates.filter(row => !row.grounds && row.part && !row.parent).map(row => row.part));   // a mate with no parent only puts the base in the world
   const grounded = new Set(mates.filter(row => row.grounds && row.part).map(row => row.part));
   const parents = new Set(mates.filter(row => row.parent).map(row => row.parent));
   const fixedHere = fixedParts(source);
@@ -136,25 +181,33 @@ export function assemblyTree(modules = [], source = '') {
     const name = module.name, own = module.bindings || {};
     if (grounded.has(name) || fixedHere.includes(name) || String(own.grounded).trim() === 'true') return 'fixed';
     if (mated.has(name)) return 'mated';
+    if (contextual.has(name)) return 'in context';
     if (parents.has(name)) return 'fixed';
-    return (module.class === GROUPING && own.at) || hasPlace(own) ? 'placed' : 'free';
+    return setInWorld.has(name) || (module.class === GROUPING && own.at) || hasPlace(own) ? 'placed' : 'free';
   };
+  const sure = module => contextual.has(module.name) || mated.has(module.name) || grounded.has(module.name) || fixedHere.includes(module.name) || String(module.bindings?.grounded).trim() === 'true';
   // a Ground lists what it fixes; a mate names the part and what it goes onto
   const label = row => row.grounds ? (row.part ? `${row.part} fixed` : 'fixed') : row.part ? `${row.part} → ${row.parent || 'its place'}` : '';
-  const short = module => module.class.split('.').pop();
+  const short = module => shortClass(module.class);      // a configuration by its name: "Cfg · Long"
   const note = module => {
     const parts = [...new Set((holds.get(module.name) || []).map(short))];
     const times = repeat(module) > 1 ? ` ×${repeat(module)}` : '';
     return parts.length ? `${parts.join(' + ')}${times}` : times ? `${short(module)}${times}` : '';
   };
   const counts = new Map();
-  const add = (module, times) => { const part = short(module); counts.set(module.class, { part, class: module.class, count: (counts.get(module.class)?.count || 0) + times }); };
+  const unlisted = new Set(unlistedParts(source));
+  const add = (module, times) => { if (unlisted.has(module.name)) return; const part = listName(module), key = `${module.class} ${part}`; counts.set(key, { part, class: module.class, count: (counts.get(key)?.count || 0) + times }); return key; };
   for (const module of components) {
     const within = holds.get(module.name);
+    if (unlisted.has(module.name)) continue;
     if (within?.length) within.forEach(part => add(part, repeat(module)));
     else add(module, repeat(module));
   }
-  const rows = components.map(module => withPlace(withParts({ module, state: state(module), count: repeat(module), note: note(module) }), live));
+  for (const module of live.filter(row => COPIES.test(row.class))) {      // the copies a pattern or a mirror makes are parts too
+    const { made, more } = copiesMade(module);
+    for (const part of held(module.bindings?.solids, new Set(), true)) { const key = add(part, made * repeat(module)); if (more && key) counts.get(key).more = true; }
+  }
+  const rows = components.map(module => withPlace(withParts({ module, state: state(module), sure: sure(module), count: repeat(module), note: note(module) }), live));
   return {
     components: rows,
     mates: mates.map(row => ({ module: row.module, label: label(row) })),
@@ -169,11 +222,11 @@ export function assemblyTree(modules = [], source = '') {
 export function fromRecord(record, modules = []) {
   if (!record?.components) return null;
   const byName = new Map(modules.map(module => [module.name, module]));
-  const note = row => (row.holds?.length ? row.holds.join(' + ') : '') + (row.count > 1 ? `${row.holds?.length ? '' : row.class.split('.').pop()} ×${row.count}` : '');
+  const note = row => (row.holds?.length ? row.holds.join(' + ') : '') + (row.count > 1 ? `${row.holds?.length ? '' : shortClass(row.class)} ×${row.count}` : '');
   const components = record.components.filter(row => byName.has(row.name)).map(row => withPlace(withParts({ module: byName.get(row.name), state: row.state, count: row.count, note: note(row) }), modules));
   const mates = (record.mates || []).filter(row => byName.has(row.name)).map(row => ({ module: byName.get(row.name),
-    label: row.part ? `${row.part} → ${row.parent || 'its place'}${row.count > 1 ? ` ×${row.count}` : ''}` : '', target: row.target, leaves: row.leaves }));
-  return { components, mates, partsList: (record.parts_list || []).map(row => ({ part: row.part, class: row.class, count: row.count })),
+    label: row.part ? `${row.part} → ${row.parent || 'its place'}${row.count > 1 ? ` ×${row.count}` : ''}` : '', target: row.target, leaves: row.leaves, parts: row.parts }));
+  return { components, mates, partsList: (record.parts_list || []).map(row => ({ part: row.part, class: row.class, count: row.count, ...(row.number ? { number: row.number } : {}), ...(row.more ? { more: true } : {}) })),
     shown: new Set([...components, ...mates].map(row => row.module.name).concat(components.map(row => row.placement).filter(Boolean))), findings: record.findings || [] };
 }
 
@@ -181,17 +234,23 @@ export function fromRecord(record, modules = []) {
 // the Browser's own reading finds; else the Browser's own reading (assemblyTree), until the server's reading of the new text is in. The record
 // is asked for 300 ms after a change and answers later still: a part just inserted showed under Features with Components saying "No parts
 // yet" until the next change (a save) asked again (hands-on HA-06, 2026-12-08). `record.forSource` is the text it was read from.
+// The Browser's own reading cannot see lists, layouts, holes or parts made in context, so it called parts "free" that are not (12 of the 14
+// assemblies of the library, 2026-12-13): until the server answers, only what it is sure of (grounded, mated by a joint it can follow) is said, the rest is `checking`.
 export function currentAssembly(record, modules = [], source = '') {
   const own = assemblyTree(modules, source), server = fromRecord(record, modules);
-  if (!server) return own;
+  if (record?.failed) return own;                 // no answer will come: the own reading is all there is
+  const known = new Map((server?.components || []).map(row => [row.module.name, row.state]));
+  const unsure = { ...own, components: own.components.map(row => ({ ...row, state: known.get(row.module.name) || (row.sure ? row.state : 'checking') })) };
+  if (!server) return unsure;
   if (record.forSource === undefined || record.forSource === source) return server;
   const missed = [...own.components, ...own.mates].some(row => !server.shown.has(row.module.name));
-  return missed ? own : server;
+  return missed ? unsure : server;
 }
 
 // The text under an empty Components section. A file whose joints move bodies it makes itself (JointsDemo: a flap hinged to a plate, all in
 // one file) has no parts inserted, but it is not waiting for any either: the header said "Assembly · 2 joints" above "No parts yet" (HA-03).
-export function noComponentsText(assembly) {
+export function noComponentsText(assembly, loading = false) {
+  if (loading) return 'Loading…';
   return assembly?.mates?.length ? 'No inserted parts: the joints here move bodies this file makes (under Features)'
     : 'No parts yet: + beside a part in the Model Library inserts it';
 }

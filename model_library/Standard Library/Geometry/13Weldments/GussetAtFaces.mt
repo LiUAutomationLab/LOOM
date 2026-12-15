@@ -1,12 +1,11 @@
 MT GussetAtFaces {
   descriptor { version "0.1"; usage Template; implementation Primitive; }
-  naturalLanguage { summary "Weldment gusset placed the way a CAD user places one: click the two flat faces it joins (a column's side, then its base plate), and, if you like, how far each leg runs along its face (0, the default, fits it: the leg on the second face runs to 5 mm short of its edge, the one on the first face twice that). The corner is where the two faces meet, level with the clicks; leg A runs along the first face, square to the corner line (up the column), leg B along the second (out across the plate). solid is the body with the first face; other is the body with the second face when it is a different one. The plate is a Gusset: thickness thick, its corner cut back by clip for the weld, its own plate in the cut list."; useWhen "Use it to add a gusset plate joining two flat faces, specifying leg lengths and thickness."; }
-  methodSignature {
-    values configuration;
-    value Solid other source configuration.other optional;
+  about { summary "Weldment gusset placed the way a CAD user places one: click the two faces it joins (a column's side, then its base plate; flat, or the outside of a round tube, which the edge of the gusset is then cut to fit), and, if you like, how far each leg runs along its face (0, the default, fits it: the leg on the second face runs to 5 mm short of its edge, the one on the first face twice that). The corner is where the two faces meet, level with the clicks; leg A runs along the first face, square to the corner line (up the column), leg B along the second (out across the plate). solid is the body with the first face; other is the body with the second face when it is a different one. The plate is a Gusset: thickness thick, its corner cut back by clip for the weld, its own plate in the cut list."; useWhen "Use it to add a gusset plate joining two parts at a corner, specifying leg lengths and thickness."; }
+  outputs {
+    value Solid other source parameters.other optional;
     output Solid solid;
   }
-  configuration {
+  parameters {
     parameter Solid solid required;
     parameter Point faceA required;
     parameter Point faceB required;
@@ -18,7 +17,7 @@ MT GussetAtFaces {
     parameter String material default "Steel";
     parameter String colour default "";
   }
-  algorithm {
+  steps {
     operation gussetAtFaces;
   }
 }

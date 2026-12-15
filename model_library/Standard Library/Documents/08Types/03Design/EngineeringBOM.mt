@@ -1,6 +1,6 @@
 MT EngineeringBOM extends Documents.Profiles.ListProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "list"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "The parts of a product as engineering defines it.";
     concepts {
       Documents.Type;

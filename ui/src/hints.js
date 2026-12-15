@@ -5,7 +5,7 @@ export const HINTS = {
   copied: 'Copied to the clipboard.',
   copyFailed: 'The browser did not allow copying. Select the table and copy it by hand.',
   noModel: 'Open a model first. This needs one.',
-  needs3d: 'This shortcut works in the 3D view. Open the 3D tab first.',
+  needs3d: 'This shortcut works in the 3D view. Open the model view first (Part, Assembly or Document, the first button at the top).',
   noSelection: action => `Select a feature in the Browser first, then ${action === 'delete' ? 'press Delete to remove it' : !action || action === 'rename' ? 'press F2 to rename it' : 'click the command again'}.`,   // Audit AS-016: a ribbon command (Replace component, Component pattern, Change part size) is not told to press F2
 };
 

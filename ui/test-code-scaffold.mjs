@@ -1,10 +1,11 @@
+import { studioForTests } from './studioForTests.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
 
 // Run against a Studio that has User Library/Table/SimpleTable.mt:
 //   STUDIO_URL=http://127.0.0.1:3061/ node test-code-scaffold.mjs
-const base = process.env.STUDIO_URL || 'http://127.0.0.1:3031/';
+const base = studioForTests();
 const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
 test('Code view: picking a class scaffolds the call, and a missing required input is warned about', async () => {
@@ -22,8 +23,8 @@ test('Code view: picking a class scaffolds the call, and a missing required inpu
     const original = await mirror.inputValue();
     const byText = text => page.locator('.cm-line', { hasText: text }).first();
 
-    // a new line inside algorithm { }, then the start of a class name
-    await byText('algorithm {').click();
+    // a new line inside steps { }, then the start of a class name
+    await byText('steps {').click();
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     await page.keyboard.type('module Geometry.Solids.ExtrudedPro');

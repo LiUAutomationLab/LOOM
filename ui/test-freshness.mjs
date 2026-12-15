@@ -140,3 +140,11 @@ test('update and restart: a refusal, a server that never went down, and one that
   const gone = async url => { if (url === '/api/studio/update') return { ok: true }; throw new Error('down'); };
   assert.equal((await runUpdate({ fetcher: gone, sleep: tick, now: () => clock })).status, 'timeout');
 });
+
+test('update and restart: an agent that is working is named, and the second press says to go on', async () => {
+  const sent = [];
+  const fetcher = async (url, options) => { sent.push(JSON.parse(options.body)); return { ok: true, json: async () => ({ started: false, working: 'An agent run is working: "Make a bracket".' }) }; };
+  assert.deepEqual(await runUpdate({ fetcher, sleep: async () => {} }), { status: 'working', message: 'An agent run is working: "Make a bracket".' });
+  await runUpdate({ fetcher, force: true, sleep: async () => {} });
+  assert.deepEqual(sent, [{}, { force: true }]);
+});

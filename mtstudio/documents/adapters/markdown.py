@@ -89,6 +89,11 @@ def parse_front(text: str) -> tuple[dict, str, int]:
     return fields, text[match.end():], match.group(0).count('\n')
 
 
+def pipe_cells(line: str) -> list[str]:
+    """The cells of a pipe-table line. Only the one pipe at each end is taken off, so an empty first or last cell keeps its place."""
+    return [clean_title(cell) for cell in line.removeprefix('|').removesuffix('|').split('|')]
+
+
 class MarkdownAdapter(Adapter):
     id = 'markdown'
     label = 'Markdown'
@@ -170,14 +175,17 @@ class MarkdownAdapter(Adapter):
                     target().append({'kind': 'table', 'columns': rows[0], 'rows': [{'cells': row, 'confidence': 0.9, **place(number)} for row in rows[1:]], **place(number)})
             elif stripped.startswith('|') and index + 1 < len(lines) and re.match(r'^\|?\s*:?-{3,}', lines[index + 1].strip()):
                 flush(); end_list()
-                columns = [clean_title(cell) for cell in stripped.strip('|').split('|')]
+                columns = pipe_cells(stripped)
                 rows = []
                 first = number
                 index += 2
                 while index < len(lines) and lines[index].strip().startswith('|'):
-                    cells = [clean_title(cell) for cell in lines[index].strip().strip('|').split('|')]
-                    rows.append({'cells': (cells + [''] * len(columns))[:len(columns)], 'confidence': 0.9, **place(index + 1)})
+                    rows.append({'cells': pipe_cells(lines[index].strip()), 'confidence': 0.9, **place(index + 1)})
                     index += 1
+                width = max([len(columns), *(len(row['cells']) for row in rows)])   # a row wider than its heading keeps every cell
+                columns += [''] * (width - len(columns))
+                for row in rows:
+                    row['cells'] += [''] * (width - len(row['cells']))
                 target().append({'kind': 'table', 'columns': columns, 'rows': rows, **place(first)})
                 continue
             elif IMAGE.match(stripped):

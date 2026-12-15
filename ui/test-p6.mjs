@@ -64,10 +64,10 @@ test('the P6 commands are on their ribbon tabs', () => {
   const catalog = existsSync(root) ? readdirSync(root).filter(dir => /^\d\d/.test(dir)).flatMap(dir => readdirSync(`${root}/${dir}`).filter(file => file.endsWith('.mt')).map(file => ({ class: `Geometry.${dir.replace(/^\d+/, '')}.${file.replace(/\.mt$/, '')}`, name: file, summary: '', inputs: [] }))) : [];
   const tabs = buildRibbon(catalog);
   const find = (tab, panel) => tabs.find(row => row.id === tab).panels.find(row => row.label === panel).commands.map(row => row.action || row.class);
-  assert.deepEqual(find('manage', 'Configurations'), ['parameters:table', 'parameters:configurations', 'parameters:rules', 'parameters:table']);
+  assert.deepEqual(find('manage', 'Parameters'), ['parameters', 'parameters:graph', 'parameters:table', 'parameters:table', 'parameters:configurations', 'parameters:rules']);
   assert.ok(find('manage', 'Materials').includes('manage:appearance') && find('manage', 'Materials').includes('manage:material'));
-  assert.deepEqual(find('plastic', 'Rules'), ['rules:plastic', 'Geometry.Operations.AssignPlasticRule', 'export:moldcheck']);
+  assert.deepEqual(find('plastic', 'Mould').slice(4), ['Geometry.Operations.AnglePin', 'Geometry.Operations.MouldLifter', 'rules:plastic', 'Geometry.Operations.AssignPlasticRule', 'export:moldcheck']);
   assert.ok(find('sheetmetal', 'Flat').includes('Geometry.SheetMetal.Refold'));
-  assert.ok(find('make', 'Files').includes('make:slicer'));
+  assert.ok(find('make', 'Output').includes('make:slicer'));
   assert.equal(tabs.flatMap(tab => tab.panels).flatMap(panel => panel.commands).filter(row => ['Plastic rules', 'Nest flats'].includes(row.label) && row.planned).length, 0);
 });

@@ -1,11 +1,10 @@
 MT IsoNut {
   descriptor { version "0.2"; usage Template; }
-  naturalLanguage { summary "ISO 4032 hex nut on the start of the line axis, extending along it, with a bore of the thread diameter. axisAt (a click on axisSolid) takes the axis from what you click instead of an axis line: a hole's rim gives one starting on the rim and going into the hole (a nut on a bolt end: its rim); a round face or a straight edge, from the end nearest the click along it."; useWhen "Place an ISO 4032 hex nut on a line axis, for a bolt head use IsoHexBolt."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.fastener.solid;
+  about { summary "ISO 4032 hex nut on the start of the line axis, extending along it, with a bore of the thread diameter. axisAt (a click on axisSolid) takes the axis from what you click instead of an axis line: a hole's rim gives one starting on the rim and going into the hole (a nut on a bolt end: its rim); a round face or a straight edge, from the end nearest the click along it."; useWhen "Place an ISO 4032 hex nut on a line axis, for a bolt head use IsoHexBolt."; }
+  outputs {
+    output Solid solid source steps.fastener.solid;
   }
-  configuration {
+  parameters {
     parameter String size domain ["M3", "M4", "M5", "M6", "M8", "M10", "M12", "M16", "M20", "1/4", "5/16", "3/8", "7/16", "1/2", "5/8", "3/4"] default "M6";
     parameter Line axis optional;
     parameter String material default "Steel";
@@ -15,7 +14,7 @@ MT IsoNut {
     parameter Solid axisSolid optional;
     parameter List<Point> axisAt default [];
   }
-  algorithm {
+  steps {
     module Geometry.Hardware.FastenerPart fastener;
     fastener.part = "nut";
     fastener.size = inputs.size;

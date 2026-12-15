@@ -12,6 +12,7 @@ Importing this module registers them.
 """
 from __future__ import annotations
 
+import re
 import time
 
 from mtstudio.harness.evaluators import Evaluator, NotApplicable, Output, Unavailable, finding, measurement, register, solid_at, symbol_at
@@ -31,7 +32,7 @@ def _neighbours(context, tolerance, seconds=120.0):
         if not parts:
             raise NotApplicable('The model produced no solids to measure.')
         try:
-            from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+            from mtstudio.kernel.true_distance import distance as true_distance
             from mtstudio.kernel.geometry_analysis import _boxes_overlap
         except ImportError as error:
             raise Unavailable(f'Open CASCADE is not available in this Python: {error}') from error
@@ -53,7 +54,7 @@ def _neighbours(context, tolerance, seconds=120.0):
             if time.monotonic() - started > seconds:
                 raise Unavailable(f'Contact between {len(candidates)} pairs of parts could not be measured in {seconds:g} s (stopped after {done}). '
                                   'Without every pair a part could look as if it floats, so no number is given; raise seconds.')
-            distance = BRepExtrema_DistShapeShape(parts[i][1], parts[j][1])
+            distance = true_distance(parts[i][1], parts[j][1])
             if distance.IsDone() and distance.Value() <= margin:
                 touching[labels[i]].add(labels[j])
                 touching[labels[j]].add(labels[i])
@@ -215,6 +216,16 @@ def mate_record(root, source: str) -> dict:
     return assembly_mates.record(_with_outputs(Path(root), list_modules(source)), source, class_facts.of)
 
 
+LOOKS = re.compile(r'\bmodule\s+(Geometry\.Operations\.(AssignMaterial|BodyAppearance|FaceAppearance)\b|(?!Geometry\.)\S+)')   # a part from a library may bring its own
+
+
+def _look_note(source) -> str:
+    """What to tell when an assembly's different parts were given no material and no colour at all, or ''. Never an issue: it holds without."""
+    if LOOKS.search(source) or re.search(r'^\s*\w+\.(?:material|colour)\s*=\s*"[^"]', source, re.M):      # also one on a Component
+        return ''
+    return '. No part has a material or a colour yet, so they all look alike: give each Component a material and a colour (or AssignMaterial and BodyAppearance on a body; skill colours-and-materials)'
+
+
 def _mates(context):
     """assembly.mates: how the assembly is held together, read from its text (no build): a base part, every other part mated (or made in
     context, or in its hole), and mates onto frames the parts give rather than onto coordinates written in the assembly."""
@@ -242,7 +253,7 @@ def _mates(context):
     return [measurement('mate_issues', len(problems), 'count', note=note,
                         findings=[finding(row['item'], row['detail'], symbol_at(f"geometry.{row['item']}")) for row in problems]),
             measurement('parts', sum(row['count'] for row in found['components']), 'count',
-                        note=', '.join(f'{count} {state}' for state, count in sorted(states.items()))),
+                        note=', '.join(f'{count} {state}' for state, count in sorted(states.items())) + _look_note(source)),
             measurement('mates', sum(row['count'] for row in found['mates']), 'count',
                         note=', '.join(sorted({f"{row['target']} targets" for row in found['mates']}))),
             measurement('base_parts', len(found['base']), 'count', note=', '.join(found['base']) or 'none')]

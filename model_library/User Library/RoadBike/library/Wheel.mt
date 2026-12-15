@@ -2,14 +2,13 @@ MT Wheel {
   // A part of the RoadBike: drawn with the hub centre on the origin and the axle along Y (+Y is the drive side). Used for both wheels.
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A 700C disc-brake road wheel without its tyre (Tyre.mt): a revolved rim section, a revolved hub with two spoke flanges bored for a 12 mm thru-axle (ThruAxle.mt), radial spokes from each flange to the rim, a drilled 160 mm rotor on the left, and on the rear an 11-28 ten-speed cassette on the right. hubWidth is the over-locknut width (100 mm front, 142 mm rear)."; }
+  about { summary "A 700C disc-brake road wheel without its tyre (Tyre.mt): a revolved rim section, a revolved hub with two spoke flanges bored for a 12 mm thru-axle (ThruAxle.mt), radial spokes from each flange to the rim, a drilled 160 mm rotor on the left, and on the rear an 11-28 ten-speed cassette on the right. hubWidth is the over-locknut width (100 mm front, 142 mm rear)."; }
 
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.wheel.solid;
+  outputs {
+    output Solid solid source steps.wheel.solid;
   }
 
-  configuration {
+  parameters {
     parameter Length radius domain [0.25 m,0.4 m] default 0.34 m;
     parameter Length tyreWidth domain [0.02 m,0.05 m] default 0.028 m;
     parameter Length hubWidth domain [0.09 m,0.15 m] default 0.1 m;
@@ -20,7 +19,7 @@ MT Wheel {
     parameter Integer cogs domain [0,10] default 0;
   }
 
-  algorithm {
+  steps {
     module Geometry.Planes.StandardPlane side;
     side.orientation = "YZ";
     module Geometry.Planes.StandardPlane wheelPlane;

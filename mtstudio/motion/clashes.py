@@ -52,7 +52,7 @@ def _shapes_for(meshes, ids, cache):
 def check_pose(meshes, movers, minimum=None):
     """The clashes at one built pose between a body in `movers` (ids) and any other body: [{a, b, names, volume, at}], expected ones left out."""
     from mtstudio.kernel import interference as fit
-    info = {i: fit.body_info(m) for i, m in meshes.items()}
+    info = {i: fit.body_info(m) for i, m in meshes.items() if not m.get('reference_only')}      # a neighbour shown for reference is not a part that clashes (AS-016)
     movers = {i for i in movers if i in info} | {i for i, b in info.items() if b['cable']}
     pairs = fit.overlapping_pairs(info, lambda a, b: a in movers or b in movers)
     shapes, found = {}, []

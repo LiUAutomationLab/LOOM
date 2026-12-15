@@ -2,24 +2,33 @@
 // names the ones whose removal lets the rest be met (editor state `culprits`), but the change that caused it stayed and nothing was offered.
 // Here: the choices (undo the last change; make a culprit dimension driven; remove a culprit relation), each tried by the solver, and only
 // those that solve are offered. Pure apart from the `solve` passed in, so ui/test-sketch-repair.mjs runs it with a stand-in solver.
-import { addDriven, removeRule } from './sketchModel.js';
+import { removeRule } from './sketchModel.js';
+import { toDriven } from './sketchDimBox.js';      // with everything the size measured to: a 25 mm rim gap became a 40 mm centre distance (gap audit 2026-12-13)
 import { describeRelation, sameStatement } from './sketchRelationList.js';
+
+/** How the red bar says it; while the card with the ways out is open the bar is left out, so it is said once. */
+export const CONFLICT = 'These relations cannot all be met:';
 
 // The choices, not yet tried: [{ id, kind: 'undo' | 'driven' | 'remove', label, model }]. `previous`: the sketch before the last change (the
 // undo history's top), or null. `culprits`: the solver's statements, the likeliest first.
-export function repairChoices(model, previous, culprits = [], { writeItem, parameters = [], limit = 3 } = {}) {
+export function repairChoices(model, previous, culprits = [], { writeItem, parameters = [], limit = 3, offers = [] } = {}) {
   const out = [];
   if (previous) out.push({ id: 'undo', kind: 'undo', label: 'Undo the last change', model: previous });
+  // SK-071: two circles that cannot touch the way they are drawn can on the other side: [{ text: the rule, instead: the rule to write }]
+  for (const { text, instead } of offers) {
+    const index = model.items.findIndex(item => sameStatement(writeItem(item), text)), side = instead.trim().split(/\s+/).pop();
+    if (index < 0 || !['inside', 'outside'].includes(side)) continue;
+    out.push({ id: `side:${index}`, kind: 'side', label: `Let them touch ${side} each other`, index, model: { ...model, items: model.items.map((item, i) => i === index ? { ...item, refs: instead.trim().split(/\s+/).slice(1) } : item) } });
+  }
   const seen = new Set();
   for (const text of culprits) {
-    if (out.length >= limit + (previous ? 1 : 0)) break;
+    if (out.length >= limit + (previous ? 1 : 0) + offers.length) break;
     const index = model.items.findIndex(item => sameStatement(writeItem(item), text));
     if (index < 0 || seen.has(index)) continue;
     seen.add(index);
     const item = model.items[index], said = describeRelation(model, item, parameters).text;
     if (item.t === 'dim' && !item.driven) {      // driven: it still shows the measurement, as Make reference does, and holds nothing
-      const fields = Object.fromEntries(['kind', 'a', 'b', 'c', 'edge', 'at', 'ordinate'].filter(key => item[key] !== undefined).map(key => [key, item[key]]));
-      out.push({ id: `driven:${index}`, kind: 'driven', label: `Make driven: ${said}`, index, model: addDriven(removeRule(model, index), fields) });
+      out.push({ id: `driven:${index}`, kind: 'driven', label: `Make driven: ${said}`, index, model: toDriven(model, index) });
     } else out.push({ id: `remove:${index}`, kind: 'remove', label: `Remove ${said}`, index, model: removeRule(model, index) });
   }
   return out;

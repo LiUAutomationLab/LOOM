@@ -1,7 +1,7 @@
 <p class="learn-lede">You open a finished fuselage and explore it in every view LOOM has: you turn it, measure it, change it, read its MT source and look up the classes it is made of. Nothing is built or saved yet.</p>
 
 <div class="focus"><strong>Configuration focus</strong><ul>
-  <li>The fuselage you open is a <strong>parameterized product</strong>: six numbers in its <code>configuration</code> block describe a whole family of fuselages.</li>
+  <li>The fuselage you open is a <strong>parameterized product</strong>: six numbers in its <code>parameters</code> block describe a whole family of fuselages.</li>
   <li><strong>Configuring</strong> it means choosing values for those parameters within their allowed ranges. LOOM writes your choice into the MT text, and every view follows.</li>
   <li>The geometry is the result of the configuration. This series teaches you to build such configurable models yourself.</li>
 </ul></div>
@@ -52,9 +52,9 @@
 <li id="source"><div>
   <h3><span class="tag look">Look</span>The change is in the text</h3>
   <p><button type="button" data-act="view" data-view="source">Show Code</button></p>
-  <p>Find <code>tailUpsweep</code> in <code>configuration</code>: the line now reads <code>parameter Length tailUpsweep domain [-5 m, 5 m] default 1.5 m;</code>. The Inspect panel did not keep the value somewhere else: it rewrote this line of the MT text, and every view redraws from the text.</p>
-  <p>Scroll to the <code>algorithm</code> block and find three lines that start with <code>let List&lt;Length&gt;</code>: positions, radii and heights. They are the heart of SimpleFuselage: three lists, and a loop that turns each entry into a section.</p>
-  <p><span class="tag check">Check</span>Find <code>tailUpsweep</code> in those lists: it is the last entry in <code>heights</code>. That is the path of your change: the field in Inspect → the <code>default</code> in <code>configuration</code> → <code>inputs.tailUpsweep</code> in <code>heights</code> → the centre of the tail section → the geometry in 3D.</p>
+  <p>Find <code>tailUpsweep</code> in <code>parameters</code>: the line now reads <code>parameter Length tailUpsweep domain [-5 m, 5 m] default 1.5 m;</code>. The Inspect panel did not keep the value somewhere else: it rewrote this line of the MT text, and every view redraws from the text.</p>
+  <p>Scroll to the <code>steps</code> block and find three lines that start with <code>let List&lt;Length&gt;</code>: positions, radii and heights. They are the heart of SimpleFuselage: three lists, and a loop that turns each entry into a section.</p>
+  <p><span class="tag check">Check</span>Find <code>tailUpsweep</code> in those lists: it is the last entry in <code>heights</code>. That is the path of your change: the field in Inspect → the <code>default</code> in <code>parameters</code> → <code>inputs.tailUpsweep</code> in <code>heights</code> → the centre of the tail section → the geometry in 3D.</p>
   <p>Now press <b class="ui">Undo</b> (the curved arrow in the top bar) until the status bar says <code>Saved</code> again. Watch the line in the editor change back.</p>
   <p class="warn">Do not save changes to the supplied examples or the Standard Library. Your own work goes in your own project, from tutorial 1 on.</p>
 </div></li>

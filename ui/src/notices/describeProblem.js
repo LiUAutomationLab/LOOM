@@ -2,8 +2,8 @@
 // optional details and optional actions. Unknown text is still shown, never hidden, just without the extras.
 
 export const KINDS = ['success', 'info', 'warning', 'error'];
-/** The header of a notice that has no title of its own. */
-export const KIND_LABELS = { success: 'Done', info: 'Note', warning: 'Heads up', error: 'Problem' };
+/** The title of a problem no rule knows: the list shows it, the line on screen leaves it out and gives the message its room. */
+export const PLAIN_TITLE = 'That did not work';
 
 const RULES = [
   {
@@ -29,14 +29,14 @@ const RULES = [
 /** A problem (something failed). */
 export function describeProblem(input) {
   const text = String(input ?? '').trim();
-  if (!text) return { kind: 'error', title: 'That did not work', message: 'No reason was given.' };
+  if (!text) return { kind: 'error', title: PLAIN_TITLE, message: 'No reason was given.' };
   for (const rule of RULES) {
     const match = rule.test.exec(text);
     if (match) { const built = rule.build(match, text); return { ...built, detail: text === built.message ? undefined : text }; }
   }
   const [first, ...rest] = text.split('\n');
   const short = first.length > 160 ? `${first.slice(0, 157).trimEnd()}…` : first;
-  return { kind: 'error', title: 'That did not work', message: short, detail: rest.length || first.length > 160 ? text : undefined };
+  return { kind: 'error', title: PLAIN_TITLE, message: short, detail: rest.length || first.length > 160 ? text : undefined };
 }
 
 /** A plain notice (something happened). The caller can say the kind; otherwise a completed action reads as success and anything

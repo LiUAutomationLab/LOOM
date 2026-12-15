@@ -1,6 +1,6 @@
 MT PlaneThroughPoint {
   descriptor { implementation Primitive; }
-  naturalLanguage {
+  about {
     summary "Creates a plane through an input point while preserving the input plane orientation."; useWhen "Use it to place a plane at a specific point while keeping the same orientation as an existing reference plane.";
     concepts {
       Geometry.Plane;
@@ -8,13 +8,13 @@ MT PlaneThroughPoint {
     }
   }
 
-  methodSignature {
+  outputs {
     input Point point cardinality [1, 1];
     input Plane referencePlane cardinality [1, 1];
     output Plane plane;
   }
 
-  algorithm {
+  steps {
     operation planeThroughPoint;
     arguments {
       point = inputs.point;

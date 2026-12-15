@@ -19,18 +19,17 @@ immediately, even before it contains an MT file.
 
 | Project | What it shows |
 | --- | --- |
+| FirstPlate | A plate with a row of holes: the first model in the README |
 | SimpleFuselage | The Learn tutorials' fuselage |
 | ClassExamples | One generated usage example per Standard Library class |
 | SurfaceDemo | Extruding an open sketch into a surface, then thickening it |
-| PracticeProblems | Graded practice parts by level, with held-out problems |
-| HandBuilt | Hand-built parts: bearing housing, mounting bracket, pillow block |
+| HandBuilt | Hand-built parts: a bearing housing and a mounting bracket |
 
 **Kernel and workspace demos**
 
 | Project | What it shows |
 | --- | --- |
 | Table, KernelShowcase | The solid kernel |
-| CokeBottle | Planes and sketches |
 | CadTools | Shell, hole, sheet metal, weldment |
 | JointChainDemo | Typed joints |
 | DielessFolding | Forming simulation |
@@ -47,27 +46,25 @@ immediately, even before it contains an MT file.
 | FoldingScooter | An e-scooter using every Design and Fabricate method |
 | ToolBox | A cantilever tool box whose trays open on a linkage |
 | ChessSet | A Staunton set on a veneered board; turned and SubD pieces |
-| IPhone18Pro, GamingSet, SoccerBall | Consumer product models |
-
-**STEP imports**
-
-| Project | What it shows |
-| --- | --- |
-| WingBeam | A 43-part CATIA wing beam, its parts rebuilt as editable sketches |
-| WingBeamStepOnly | The same assembly kept exact from STEP; convert parts one by one |
+| Smartphone, GamingSet, SoccerBall | Consumer product models |
 
 The agent also makes `_SpecBuild` and `_StepBuild` here while it builds a part;
 they are scratch folders and may be deleted.
+
+## Drafts
+
+A new MT file made without choosing a project is a draft: a folder of its own here, tagged `draft` in its `project.json` and listed under
+**Drafts** in the app. Rename it, or move it to a project, to keep it.
 
 ## Held results
 
 Each project's `.mt-held` folder caches slow kernel results so a model opens
 quickly. It is not in git and is rebuilt on demand, so deleting it is safe, but
-the next open of a large model (Bicycle, RoadBike, WingBeam) is slow.
+the next open of a large model (Bicycle, RoadBike) is slow.
 
 ## Your own work
 
-For coursework, create a uniquely named project rather than editing the supplied
+Create a project of your own rather than editing the supplied
 examples. Back up your MT files and project library before updating the app.
 Shared methods live in `../Standard Library` and are referenced by qualified MT
-class name. See the root [student guide](../../README.md) for setup and updates.
+class name. See the root [README](../../README.md) for setup and updates.

@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow } from '@xyflow/react';
 import { ArrowLeft, ArrowUpRight, Box, ChevronRight, ChevronsDownUp, ChevronsUpDown, CircleDot, EyeOff, FileCode2, Focus, LayoutGrid, Layers3, Minus, Network, Plus, RotateCcw, Search, Shrink, Wrench, X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
+import { wordOf } from './mtWords.js';
 import { api } from './model.js';
 import MtCode from './MtCode.jsx';
 import { currentMtGraph, INSTANCE_KINDS } from './currentMtGraph.js';
@@ -504,7 +506,7 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSel
         {selectedEdge ? <><small>{selectedEdge.kind}</small><p>{exploration.nodes.find(node => node.id === selectedEdge.source)?.label || selectedEdge.source} → {exploration.nodes.find(node => node.id === selectedEdge.target)?.label || selectedEdge.target}</p>
           {selectedEdge.bindings?.map(binding => <p key={binding.binding_id}><code>{binding.target_slot}</code> ← {binding.expression_text}</p>)}</>
           : <><small>{selectedNode.kind === 'section' ? `MT section · ${selectedNode.count} instances` : selectedNode.element?.kind || selectedNode.kind}</small>
-            {selectedNode.element && <><code>{selectedNode.element.symbol_path}</code>
+            {selectedNode.element && <><code>{wordOf(selectedNode.element.symbol_path)}</code>
               {selectedNode.element.source_text && <details><summary>MT source</summary><MtCode wrap className="mt-code-panel" text={selectedNode.element.source_text} />{selectedNode.element.source_truncated && <small>Excerpt · open the MT file for the full body.</small>}</details>}
               {selectedNode.element.construction_name && <p>Method: {selectedNode.element.construction_name}</p>}
               <div className="kg-current-actions">
@@ -546,6 +548,6 @@ export default function CurrentMtView({ entries, sourcePath, onOpenSource, onSel
       </aside>}
     </div>
     <div className="kg-footer"><span>{mode === 'overview' ? `${model.files.length} MT files in ${model.nodes[0]?.label || 'project'}`
-      : `${exploration.originalCount ?? 0} of ${exploration.total} instances · ${exploration.visibleOriginalEdges ?? 0} of ${exploration.dependencyTotal ?? model.edges.filter(edge => edge.kind === 'dependency').length} direct dependencies · click + to expand, − to collapse`}</span></div>
+      : <>{exploration.originalCount ?? 0} of {exploration.total} shown <InfoTip about="this map">{exploration.visibleOriginalEdges ?? 0} of {exploration.dependencyTotal ?? model.edges.filter(edge => edge.kind === 'dependency').length} direct dependencies are shown. Click + to expand a node, − to collapse it.</InfoTip></>}</span></div>
   </>;
 }

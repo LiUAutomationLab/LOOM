@@ -3,13 +3,12 @@
 // flat: 30*2*(60 + 2*25 + 2*(pi/2)*(2+0.44*2)) - 95.0 = 7047.9; together 14118.3 mm3 (the flat is shorter: bend allowance on the K-factor line).
 MT SheetBracket {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (sheet-metal-part): a U bracket folded from 2 mm sheet. A base flange from one sketch, two edge flanges picked by sketch points on the base's top edges, two holes as one hole series, and the flat pattern for cutting."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.bracket.solid;
-    output Solid flat source algorithm.flat.solid;
+  about { summary "Skill example (sheet-metal-part): a U bracket folded from 2 mm sheet. A base flange from one sketch, two edge flanges picked by sketch points on the base's top edges, two holes as one hole series, and the flat pattern for cutting."; }
+  outputs {
+    output Solid solid source steps.bracket.solid;
+    output Solid flat source steps.flat.solid;
   }
-  configuration {
+  parameters {
     parameter Length length domain [0.02 m,1 m] default 60 mm;
     parameter Length width domain [0.01 m,1 m] default 30 mm;
     parameter Length height domain [0.005 m,0.5 m] default 25 mm;
@@ -17,7 +16,7 @@ MT SheetBracket {
     parameter Length bendRadius domain [0.0005 m,0.05 m] default 2 mm;
     parameter Length holeSpacing domain [0.005 m,1 m] default 36 mm;
   }
-  algorithm {
+  steps {
     // Base flange: the flat blank of the base, sketched once; it carries thickness, bend radius and K-factor
     module Geometry.Planes.StandardPlane top;
     top.orientation = "XY";

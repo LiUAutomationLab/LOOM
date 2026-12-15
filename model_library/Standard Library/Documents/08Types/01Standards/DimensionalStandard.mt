@@ -1,6 +1,6 @@
 MT DimensionalStandard extends Documents.Types.Standards.Standard {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "norm"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "A standard of tables of sizes that standard parts read.";
     concepts {
       Documents.Type;

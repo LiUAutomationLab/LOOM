@@ -1,6 +1,6 @@
 MT Drive {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Controls the power to a motor from a command signal.";
     concepts {
       Mechatronics.Drive;

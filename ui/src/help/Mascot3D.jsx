@@ -1,3 +1,4 @@
+import { resting } from './mascotRest.js';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import './mascot3d.css';
@@ -305,8 +306,8 @@ function draw(inst) {
   inst.dirty = false;
 }
 
-let pointer = null;
-function onPointer(event) { pointer = { x: event.clientX, y: event.clientY }; }
+let pointer = null, movedAt = 0;
+function onPointer(event) { movedAt = performance.now(); pointer = { x: event.clientX, y: event.clientY }; }
 function tick(now) {
   frame = requestAnimationFrame(tick);
   if (document.hidden) return;
@@ -322,6 +323,8 @@ function tick(now) {
     if (inst.animate) {
       if (!inst.blink && now > inst.nextBlink) { inst.blink = true; inst.nextBlink = now + 140; } else if (inst.blink && now > inst.nextBlink) { inst.blink = false; inst.nextBlink = now + 1800 + Math.random() * 4200; }
     }
+    if (inst.blink) inst.blinkedAt = now;
+    if (!inst.dirty && resting(inst, now, movedAt)) continue;
     step(inst, dt, now); draw(inst);
   }
 }

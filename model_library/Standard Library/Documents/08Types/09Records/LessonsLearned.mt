@@ -1,6 +1,6 @@
 MT LessonsLearned extends Documents.Profiles.NarrativeProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "narr"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "What a project learned that others should know.";
     concepts {
       Documents.Type;

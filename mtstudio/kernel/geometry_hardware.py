@@ -192,7 +192,7 @@ def _fastener_size(name):
 # ---------------------------------------------------------------- the hole wizard
 def _hole_plan(raw, solid_spec):
     """Everything about one hole that does not need the solid built: its build spec, the note for the part's Holes property, and the record the hole leaves."""
-    from mtstudio.kernel.geometry_kernel import _num, _point
+    from mtstudio.kernel.geometry_kernel import _num, facing_key, picked_point
     size = _size(raw['size'])
     kind = str(raw.get('kind') or 'simple').strip().lower()
     if kind not in HOLE_KINDS:
@@ -221,8 +221,9 @@ def _hole_plan(raw, solid_spec):
     if info['kind'] == 'reamed' and kind == 'tapped':
         raise ValueError('A tapped hole is not reamed: choose a clearance fit, or kind simple for a reamed hole')
     # a clearance hole takes the table's diameter; a reamed one the nominal size plus half the tolerance band (its middle)
-    bore = (nominal + info['tolerance'] * 1e-6 / 2) if info['kind'] == 'reamed' else diameter or (row[2] if kind == 'tapped' else row[3] if fit == 'close' else row[4]) / 1000
-    spec = {'op': 'hole_wizard', 'solid': solid_spec, 'at': list(_point(raw['at'], 'at')), 'size': size, 'kind': kind, 'fit': fit, 'depth': depth, 'diameter': diameter, 'bore': bore, 'point': point, 'slotLength': slot_length, 'slotAngle': slot_angle}
+    bore = (nominal + (info['lower'] + info['upper']) * 1e-6 / 2) if info['kind'] == 'reamed' else diameter or (row[2] if kind == 'tapped' else row[3] if fit == 'close' else row[4]) / 1000
+    at = picked_point(raw['at'])
+    spec = {'op': 'hole_wizard', 'solid': solid_spec, 'at': list(at), **facing_key(at), 'size': size, 'kind': kind, 'fit': fit, 'depth': depth, 'diameter': diameter, 'bore': bore, 'point': point, 'slotLength': slot_length, 'slotAngle': slot_angle}
     if slot_length and slot_length <= bore + 1e-9:
         raise ValueError(f'The slot is {slot_length * 1000:g} mm long end to end but the hole is {bore * 1000:g} mm wide: make the slot longer than that')
     note = {'simple': (f'{nominal * 1000:g} {fit} reamed' if info['kind'] == 'reamed' else f'{size} clearance {bore * 1000:g}'), 'tapped': f'{thread_label(size, row[1])} tapped (drill {bore * 1000:g})',
@@ -244,7 +245,7 @@ def _hole_plan(raw, solid_spec):
         note = note.replace(f'countersink {row[7]:g}', f'countersink {csink * 1000:g}' + (f' x {sink_angle:g} deg' if abs(sink_angle - 90.0) > 1e-9 else ''))
     reamed = info['kind'] == 'reamed'
     record = dict(kind=kind, size=size, fit=fit, diameter=bore, depth=depth, nominal=nominal if reamed else row[0] / 1000, thread=thread, cbore=cbore, csink=csink, point=point,
-                  tolerance={'class': fit, 'um': info['tolerance']} if reamed else None, plated=plated == 'yes', slot={'length': slot_length, 'angle': slot_angle} if slot_length else None,
+                  tolerance={'class': fit, 'um': info['upper'], **({'lower_um': info['lower']} if info['lower'] else {})} if reamed else None, plated=plated == 'yes', slot={'length': slot_length, 'angle': slot_angle} if slot_length else None,
                   operations=build_operations(kind, bore, nominal if reamed else row[0] / 1000, fit if reamed else '', depth, thread, cbore, csink, point, row[1] / 1000, spot))
     note = _side_sinks(raw, spec, record, note, kind, bore, cbore, depth, slot_length)
     return {'spec': spec, 'note': note, 'record': record}
@@ -286,7 +287,7 @@ def _hole_finish(result, plan):
     properties = dict(result.get('properties') or {})
     properties['Holes'] = '; '.join(filter(None, [properties.get('Holes'), plan['note']]))
     result['properties'] = properties
-    add_record(result, spec['solid'], spec['at'], **plan['record'])
+    add_record(result, spec['solid'], spec['at'], facing=spec.get('facing'), **plan['record'])
     sheet = result.get('sheet')
     if isinstance(sheet, dict) and not spec['depth']:
         tool = _hole_axis(spec, result)
@@ -309,7 +310,7 @@ def _hole_axis(spec, result):
     from mtstudio.kernel.geometry_frame import _end_face
     from mtstudio.kernel.geometry_kernel import build_shape
     base = build_shape(spec['solid'])
-    face, normal = _end_face(base, spec['at'])
+    face, normal = _end_face(base, spec['at'], spec.get('facing'))
     start, depth = _hole_start(face, normal, spec['at']), _reach(base)
     row = HOLES[spec['size']]
     bore = (spec.get('bore') or spec['diameter'] or (row[2] if spec['kind'] == 'tapped' else row[3] if spec['fit'] == 'close' else row[4]) / 1000) / 2
@@ -337,7 +338,7 @@ def _reach(shape):
 def _hole_tool_specs(base, s):
     """The cylinders and cones that cut one hole (build specs), found from the face of `base` nearest the hole's point."""
     from mtstudio.kernel.geometry_frame import _end_face
-    face, normal = _end_face(base, s['at'])
+    face, normal = _end_face(base, s['at'], s.get('facing'))
     start = _hole_start(face, normal, s['at'])
     row = HOLES[s['size']]
     bore = (s.get('bore') or s['diameter'] or (row[2] if s['kind'] == 'tapped' else row[3] if s['fit'] == 'close' else row[4]) / 1000)
@@ -442,6 +443,72 @@ def standard_length(minimum, size='M6'):
     raise ValueError(f'No standard length of {minimum:g} mm: the longest is {lengths[-1]:g} mm')
 
 
+def is_standard_length(length, size='M6'):
+    """Whether screws and bolts of this length (mm) are made as standard: the ISO 888 nominal lengths, or whole eighths of an inch for an inch size."""
+    if size in INCH:
+        return abs(length / 3.175 - round(length / 3.175)) < 1e-3 and length > 3
+    return any(abs(length - item) < 1e-6 for item in (2, 3, 4, 5, *LENGTHS, *range(220, 501, 20)))
+
+
+def nearest_lengths(length, size='M6'):
+    """The standard lengths (mm) next to one that is not made, in words: '16 or 20 mm'."""
+    lengths = INCH_LENGTHS if size in INCH else (5, *LENGTHS)
+    near = [item for item in (max((v for v in lengths if v < length), default=None), min((v for v in lengths if v > length), default=None)) if item]
+    return ' or '.join(f'{item:g}' for item in near) + ' mm'
+
+
+def thread_length(kind, size, length):
+    """How much of a screw's or bolt's shank is threaded, from the tip, in metres (length in metres). ISO 4017 hex bolts are threaded up to the head; an
+    ISO 4762 screw has 2 d + 12 mm of thread, the inch screw 2 d + 1/2 in and the inch hex bolt 2 d + 1/4 in; a shorter one is threaded all the way."""
+    d = HOLES[size][0] / 1000
+    if kind == 'bolt' and size not in INCH:
+        return length
+    return min(length, 2 * d + (0.00635 if kind == 'bolt' else 0.0127 if size in INCH else 0.012))
+
+
+def clamped_stack(solids, start, axis, size):
+    """Where the parts a bolted joint clamps begin and end along its axis: (from, to) in metres from `start`. The parts are measured on rings round the hole,
+    under the washers, so a counterbore's floor counts as the face. A space between two parts that is too small for a washer and nut is part of the
+    stack; a part beyond a bigger space is not."""
+    from OCP.BRepClass3d import BRepClass3d_SolidClassifier
+    from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
+    from OCP.TopAbs import TopAbs_IN
+    from OCP.gp import gp_Dir, gp_Lin, gp_Pnt
+    from mtstudio.kernel.geometry_kernel import shape_of
+    from mtstudio.kernel.sketch import plane_basis
+    u, v, _ = plane_basis(list(axis))
+    hole, seat = HOLES[size][4] / 2000, WASHERS[size][1] / 2000
+    pieces = []
+    for solid in solids:
+        shape = shape_of(solid)
+        finder = IntCurvesFace_ShapeIntersector()
+        finder.Load(shape, 1e-7)
+        for share in (0.25, 0.75):
+            radius = hole + share * (seat - hole)
+            for k in range(12):
+                turn = math.pi / 6 * k + 0.01
+                foot = _add(start, _mul(radius * math.cos(turn), u), _mul(radius * math.sin(turn), v))
+                finder.Perform(gp_Lin(gp_Pnt(*foot), gp_Dir(*axis)), -10.0, 10.0)
+                stops = sorted(finder.WParameter(i) for i in range(1, finder.NbPnt() + 1))
+                for low, high in zip(stops, stops[1:]):
+                    if high - low > 1e-7 and BRepClass3d_SolidClassifier(shape, gp_Pnt(*_add(foot, _mul((low + high) / 2, axis))), 1e-7).State() == TopAbs_IN:
+                        pieces.append((low, high))
+    if not pieces:
+        raise ValueError('None of the parts in clamped has material round this axis: choose the parts the bolt goes through, or leave clamped empty and type the grip')
+    room = (WASHERS[size][2] + NUTS[size][1]) / 1000      # what a washer and nut need between two parts
+    runs = []
+    for low, high in sorted(pieces):
+        if runs and low - runs[-1][1] < room:
+            runs[-1][1] = max(runs[-1][1], high)
+        else:
+            runs.append([low, high])
+    # the stack the axis starts on: the one its start lies in or on, else the first one it comes to
+    chosen = next((run for run in runs if run[1] > 1e-6), None)
+    if chosen is None:
+        raise ValueError('The parts in clamped lie behind the start of the axis: turn the axis round, so it goes into them')
+    return chosen[0], chosen[1]
+
+
 def fastener_part(raw):
     """One fastener built along `axis` (its start is the origin, its direction the way the shank points). screw and bolt: the head bears on the origin and the
     shank runs `length` along the axis; nut and washer: sit on the origin, extending along it. The stack-* parts position the four parts of a bolted joint for a
@@ -458,10 +525,15 @@ def fastener_part(raw):
     kind = part.replace('stack-', '').replace('-top', '').replace('-bottom', '')
     d, pitch = HOLES[size][0], HOLES[size][1]
     washer_h, nut_m = WASHERS[size][2], NUTS[size][1]
+    seat = 0.0      # where the stack begins, along the axis from its start
+    if part.startswith('stack-') and raw.get('clamped'):
+        seat, far = (value * 1000 for value in clamped_stack(raw['clamped'], list(start), axis, size))
+        grip = far - seat
     if part.startswith('stack-') and not grip:
         raise ValueError('A fastener stack needs the grip: the thickness of what it clamps')
     if part in ('stack-screw', 'stack-bolt'):
-        length = standard_length(2 * washer_h + grip + nut_m + 2 * pitch, size)
+        past = float(raw['pastNut']) if raw.get('pastNut') is not None else 2.0      # turns of thread that stand out of the nut, at least (TR-066)
+        length = standard_length(2 * washer_h + grip + nut_m + past * pitch, size)
         origin_shift = -washer_h
     elif part == 'stack-washer-top':
         origin_shift = -washer_h
@@ -471,6 +543,7 @@ def fastener_part(raw):
         origin_shift = grip + washer_h
     else:
         origin_shift = 0.0
+    origin_shift += seat
     if part in ('screw', 'bolt') and length <= 0:
         raise ValueError('A screw or bolt needs a length: use one of the standard lengths, for example 20 mm')
     from mtstudio.kernel.geometry_thread import DETAILS, thread_spec
@@ -485,6 +558,10 @@ def fastener_part(raw):
     number, description = names_of(kind, size)
     named = f'{number} {size}' + (f'x{length:g}' if kind in ('screw', 'bolt') and size not in INCH else f'-{25.4 / thread["pitch"]:g} x {length / 25.4:g}' if kind in ('screw', 'bolt') else f'-{25.4 / thread["pitch"]:g}' if size in INCH and kind == 'nut' else '')
     solid['properties'] = {'Part number': named, 'Description': description, 'Standard': number}
+    if kind in ('screw', 'bolt') and not is_standard_length(length, size):      # the parts list must not order a screw that is not made (audit TR-067)
+        shown = f'{length:g} mm'
+        named = f'{size}x{length:g} special length' if size not in INCH else f'{size}-{25.4 / thread["pitch"]:g} x {length / 25.4:g} special length'
+        solid['properties'].update({'Part number': named, 'Description': f'{description}, {shown} long: not a standard length ({nearest_lengths(length, size)} is)'})
     if kind != 'washer':
         solid['properties']['Thread'] = thread['designation']
         solid['properties']['Thread detail'] = detail
@@ -515,17 +592,18 @@ def _hex_prism(origin, axis, z0, z1, across_flats):
 
 
 def _shank(s, origin, axis, d, length):
-    """A screw or bolt shank: a plain cylinder; when the detail is modeled, plain above the thread and a real helical thread over the last 2 d + 6 mm."""
+    """A screw or bolt shank: a plain cylinder; when the detail is modeled, plain above the thread and a real helical thread as long as its standard
+    makes it (thread_length)."""
     if s.get('detail') != 'modeled':
         return _cylinder(origin, axis, 0.0, length, d / 2)
     from mtstudio.kernel.geometry_kernel import _boolean_shape
     from mtstudio.kernel.geometry_thread import _make_threaded_rod
-    thread_length = min(length, 2 * d + 0.006)
-    rod = _make_threaded_rod({'origin': _add(origin, _mul(length - thread_length, axis)), 'axis': axis, 'length': thread_length, 'size': s['size'], 'pitch': s['pitch'],
+    threaded = thread_length(s['kind'], s['size'], length)
+    rod = _make_threaded_rod({'origin': _add(origin, _mul(length - threaded, axis)), 'axis': axis, 'length': threaded, 'size': s['size'], 'pitch': s['pitch'],
                               'class': '6g', 'detail': 'modeled', 'hand': 'right', 'chamfer': 'end'})
-    if length - thread_length <= 1e-9:
+    if length - threaded <= 1e-9:
         return rod
-    return _boolean_shape('union', _cylinder(origin, axis, 0.0, length - thread_length + 0.5 * s['pitch'] / 1000, d / 2), rod)
+    return _boolean_shape('union', _cylinder(origin, axis, 0.0, length - threaded + 0.5 * s['pitch'] / 1000, d / 2), rod)
 
 
 def _nut_bore(s, origin, axis, d, m):

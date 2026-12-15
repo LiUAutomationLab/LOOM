@@ -1,6 +1,6 @@
 MT CompanyStandard extends Documents.Types.Standards.Standard {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "norm"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "A company's own design standard: rules and preferred values the company applies on top of national and international standards.";
     concepts {
       Documents.Type;

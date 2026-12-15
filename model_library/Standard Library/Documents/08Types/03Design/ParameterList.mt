@@ -1,6 +1,6 @@
 MT ParameterList extends Documents.Profiles.ListProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "list"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "Named design parameters with their values.";
     concepts {
       Documents.Type;

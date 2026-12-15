@@ -55,7 +55,7 @@ test('a component row offers Fix or Float, Isolate and Open part', () => {
   assert.equal(componentPartModule({ bindings: { solids: '[cap.solid]' } }, modules).name, 'cap');
   assert.equal(componentPartModule({ bindings: { solids: '[]' } }, modules), null);
   const tree = source('BrowserTree.jsx');
-  assert.match(tree, /componentRowItems\(menu\.module, \{ bodyId: componentBody\(menu\.module\)\?\.id, fixedParts: moduleTools\?\.document\?\.fixed \}\)/);
+  assert.match(tree, /componentRowItems\(menu\.module, \{ bodyId: componentBody\(menu\.module\)\?\.id, fixedParts: moduleTools\?\.document\?\.fixed,/);
   assert.match(tree, /openablePart\(menu\.module\) \? \[\{ id: 'openPart'/);
 });
 
@@ -66,7 +66,7 @@ test('a plain part row has Fix or Float (the file keeps it fixed) and Isolate of
   const held = componentRowItems(cup, { bodyId: 'b1', fixedParts: ['cup'] });
   assert.equal(held[0].label, 'Float (free to move)');
   assert.deepEqual(held[0].run.params, { name: 'cup', fixed: false });
-  assert.deepEqual(fixedParts('MT A {\n  descriptor { usage Template; fixed [\n      "cup", "lid"\n    ]; }\n  algorithm { }\n}'), ['cup', 'lid']);
+  assert.deepEqual(fixedParts('MT A {\n  descriptor { usage Template; fixed [\n      "cup", "lid"\n    ]; }\n  steps { }\n}'), ['cup', 'lid']);
   assert.deepEqual(fixedParts('MT A { descriptor { usage Template; } }'), []);
   const tree = source('BrowserTree.jsx');
   assert.match(tree, /menu\.module\.class === 'Geometry\.Assembly\.Component' \|\| assembly\?\.components\.some\(row => row\.module\.name === menu\.module\.name\) \? componentRowItems/, 'every part row, not only a Component');
@@ -107,6 +107,6 @@ test('the insert and edit panels send framePicks with the file path', () => {
   const ribbon = source('Ribbon.jsx'), tree = source('BrowserTree.jsx');
   assert.match(ribbon, /tools\.run\('module\.insert', \{ class: inserting\.class, name, bindings, \.\.\.options, driveParameter: true, framePicks: tools\.path \|\| ''/);
   assert.match(ribbon, /tools\.preview\('module\.insert', \{ class: inserting\.class, name, bindings, \.\.\.options, framePicks: tools\.path \|\| ''/);
-  assert.match(tree, /moduleTools\.run\('module\.edit', \{ name: editing\.name, bindings, (\.\.\.editClassParam\(editing\), )?framePicks: viewKey \|\| ''/);
-  assert.match(tree, /moduleTools\.preview\('module\.edit', \{ name: editing\.name, bindings, (\.\.\.editClassParam\(editing\), )?framePicks: viewKey \|\| ''/);
+  assert.match(tree, /panelTools\.run\('module\.edit', \{ name: editing\.name, bindings, (\.\.\.editClassParam\(editing\), )?framePicks: viewKey \|\| ''/);
+  assert.match(tree, /panelTools\.preview\('module\.edit', \{ name: editing\.name, bindings, (\.\.\.editClassParam\(editing\), )?framePicks: viewKey \|\| ''/);
 });

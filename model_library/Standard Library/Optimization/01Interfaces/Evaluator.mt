@@ -1,6 +1,6 @@
 MT Evaluator {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries how a design point becomes quantities: a model measure, an analysis result or a formula.";
     concepts {
       Interfaces.OptimizationInterface;

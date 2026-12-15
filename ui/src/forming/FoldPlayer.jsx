@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pause, Play, X } from 'lucide-react';
+import InfoTip from '../InfoTip.jsx';
 import { DURATION, foldPoses, loopTime } from './foldPose.js';
 import './forming.css';
 
@@ -32,7 +33,7 @@ export default function FoldPlayer({ onClose }) {
       </div>
       <label>Left cone {left.toFixed(0)} deg/s<input type="range" min="-45" max="-25" step="1" value={left} onChange={event => setLeft(+event.target.value)} /></label>
       <label>Right cone {right.toFixed(0)} deg/s<input type="range" min="25" max="45" step="1" value={right} onChange={event => setRight(+event.target.value)} /></label>
-      <small>Moves the wheel, cones and sheet flaps of the DielessFolding model. Open it first. The rest of the study is in Train and Predict shape.</small>
+      <small>Works on the DielessFolding model. <InfoTip about="the folding">Open the model first. This moves its wheel, cones and sheet flaps. The rest of the study is in Train and Predict shape.</InfoTip></small>
     </div>
   </aside>;
 }

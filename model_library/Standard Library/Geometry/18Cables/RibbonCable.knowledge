@@ -1,0 +1,14 @@
+knowledge Geometry.Cables.RibbonCable {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "A flat ribbon cable along a route";
+  input route "the middle of the cable";
+  input ways "how many wires";
+  input pitch "from wire to wire";
+  input thickness "how thick the cable is";
+  input upX "the way its flat side looks, X";
+  input upY "the way its flat side looks, Y";
+  input upZ "the way its flat side looks, Z";
+  input material "the material of the sheath";
+  input colour "the colour";
+  aliases { "ribbon cable"; "flat cable"; }
+}

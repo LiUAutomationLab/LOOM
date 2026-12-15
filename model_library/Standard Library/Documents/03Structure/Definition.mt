@@ -1,6 +1,6 @@
 MT Definition {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; }
-  naturalLanguage {
+  about {
     summary "A term and what it means in this document.";
     concepts {
       Documents.Structure;

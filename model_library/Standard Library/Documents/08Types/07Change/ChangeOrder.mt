@@ -1,6 +1,6 @@
 MT ChangeOrder extends Documents.Profiles.FormProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "form"; family ""; catalogue ""; effectivity "required"; act "authority signed effective"; }
-  naturalLanguage {
+  about {
     summary "The order that makes a change, with what it applies to and from when.";
     concepts {
       Documents.Type;

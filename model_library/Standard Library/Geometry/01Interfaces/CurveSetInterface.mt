@@ -1,6 +1,6 @@
 MT CurveSetInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries an ordered variable-length collection of boundary or guide curves.";
     concepts {
       Interfaces.GeometryInterface;

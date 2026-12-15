@@ -1,6 +1,6 @@
 MT ProfileSetInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries an ordered variable-length collection of closed profiles and their reference planes.";
     concepts {
       Interfaces.GeometryInterface;

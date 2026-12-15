@@ -11,7 +11,8 @@ def _routing(*names):
 def _mechanism(name):
     def run(raw):
         from mtstudio.kernel import geometry_mechanism
-        return getattr(geometry_mechanism, name)(raw)
+        from mtstudio.kernel.mate_notes import told
+        return told(getattr(geometry_mechanism, name))(raw)
     return run
 
 
@@ -69,7 +70,8 @@ KERNEL_OPS = {
                         _mechanism('origin_joint'), 'Joint between two joint origins: the part origin onto the parent origin, rigid, revolute, slider or cylindrical'),
     'constrainSolid': _row({'solid': 'Solid', 'fromPoint': 'Point', 'fromEntity': 'String', 'parent': 'Solid', 'toPoint': 'Point', 'toEntity': 'String', 'kind': 'String',
                             'distance': 'Length', 'angle': 'Angle', 'flip': 'Boolean', 'axisEnds': 'String', 'start': 'List<Real>',
-                            'more': 'List<Point>', 'maxDistance': 'Length', 'maxAngle': 'Angle'}, {'solid': 'Solid'},
+                            'more': 'List<Point>', 'maxDistance': 'Length', 'maxAngle': 'Angle', 'solids': 'List<Solid>', 'parents': 'List<Solid>', 'fromFrame': 'String', 'toFrame': 'String',
+                            'toPlane': 'Plane', 'toLine': 'Line', 'lockTurn': 'Boolean', 'about': 'Point'}, {'solid': 'Solid', 'solids': 'List<Solid>'},
                            _mechanism('constrain'), 'Constrain: coincident, distance, angle, parallel, perpendicular, tangent or concentric between picked faces or edges, by the smallest move'),
     'bodyCount': _row({'solid': 'Solid'}, {'solid': 'Solid', 'count': 'Integer'}, _mechanism('body_count'), 'How many separate solid bodies a part has'),
     'bodyOfSolid': _row({'solid': 'Solid', 'index': 'Integer', 'name': 'String'}, {'solid': 'Solid'},

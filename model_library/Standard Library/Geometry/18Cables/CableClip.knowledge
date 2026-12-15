@@ -1,0 +1,12 @@
+knowledge Geometry.Cables.CableClip {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "A clip that a harness runs through";
+  input at "the place on the face where the clip sits";
+  input name "the name the harness uses for this clip";
+  input diameter "the bundle it takes";
+  input wall "the wall round the hole";
+  input width "how wide the clip is along the bundle";
+  input angle "turns the clip on its face";
+  input material "the material of the clip";
+  aliases { "cable clip"; "p clip"; "harness clip"; "cable holder"; }
+}

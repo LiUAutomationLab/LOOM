@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Crosshair, Link2Off, X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 
 const fire = (name, detail) => window.dispatchEvent(new CustomEvent(name, { detail }));
 
@@ -69,7 +70,7 @@ export default function EditInContext({ tools }) {
   return createPortal(<div className="edit-in-context" role="dialog" aria-label={`Editing ${name} in context`}>
     <div className="edit-in-context-head"><strong>Editing {name} in context</strong>
       <button type="button" className="icon-button" title="Done: back to the assembly" aria-label="Done editing in context" onClick={close}><X size={14} /></button></div>
-    <p className="dialog-hint">The other parts are faded. Pick, then click another part: what it gives becomes the input, and {name} follows it when it changes.</p>
+    <p className="dialog-hint">Press Pick, then click another part. <InfoTip about="editing in context">The other parts are faded. What you click becomes the input, and {name} follows it when it changes.</InfoTip></p>
     {error && <p role="alert" className="three-group-error">{error}</p>}
     {found && (found.inputs.length ? <table className="parameter-table"><tbody>{found.inputs.map(row => <tr key={row.name}>
       <td title={row.type}>{row.name}</td>

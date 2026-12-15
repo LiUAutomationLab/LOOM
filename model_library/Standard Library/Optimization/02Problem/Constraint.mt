@@ -1,13 +1,13 @@
 MT Constraint {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "A limit a design must keep for its run to count as feasible.";
     concepts {
       Optimization.Constraint;
     }
   }
 
-  configuration {
+  parameters {
     parameter String quantity default "";
     parameter String comparison domain ["<=", ">="] default "<=";
     parameter Real limit default 0;

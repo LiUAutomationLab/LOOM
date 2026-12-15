@@ -1,28 +1,28 @@
 MT Hem {
   descriptor { version "0.1"; usage Template; implementation Primitive; }
-  naturalLanguage { summary "Native sheet-metal hem: the sheet edge nearest each point in at folded right back (180 deg) over the face it is picked on, leaving gap between the two layers, with a return of the given length. Hems stiffen an edge and take away its sharpness. Where an inset leaves the flange short of its edge, a relief (rectangular, round or none; width and depth default to the thickness and to bend radius + thickness) is notched into the sheet beside it so the bend does not tear. style open leaves gap between the layers, closed crushes them flat, teardrop folds on to 200 deg round a round opening of diameter gap (at least 1.5 times the thickness). startInset and endInset shorten the hem from the ends of the edge. A curved edge of the base (an arc, circle or spline) is hemmed too: the fold is swept along it, and picks whose edges join end to end make one hem. bendTable names a shop bend table (a CSV or Excel (.xlsx, .xls) file in Specs/bend_tables, the example Mild steel DIN 6935 example ships with LOOM: allowance or deduction by thickness, radius and angle, interpolated) for this feature's bends only, in place of the part's bend method. kFactor, when given, is this hem's own K-factor. relief obround is the round-ended notch (the same as round); reliefRatio sizes the relief as ratio x thickness (0.05 to 2). flip folds the hem toward the other face (SolidWorks' reverse direction). position sets the hem against the edge as an Edge flange's does: bend outside (the fold starts at the edge), material inside (the hem's outside flush with the edge, the sheet cut back) or material outside. cornerGap, when given, mitres hems on edges picked together that meet at a corner, leaving that gap (SolidWorks' miter gap). style double (as Inventor's double hem) folds the edge back as an open hem and then folds the end of that return back again over its outer face, the same length and gap: three layers in a Z, two bends in the flat pattern and bend table."; useWhen "Use it to fold a sheet edge 180 degrees back over the face, leaving a gap, for a simple return."; }
-  methodSignature {
-    value Solid sheet source configuration.sheet;
-    value List<Point> at source configuration.at;
-    value Length length source configuration.length;
-    value Length gap source configuration.gap optional;
-    value Length startInset source configuration.startInset;
-    value Length endInset source configuration.endInset;
-    value String relief source configuration.relief;
-    value Length reliefWidth source configuration.reliefWidth;
-    value Length reliefDepth source configuration.reliefDepth;
-    value String style source configuration.style;
-    value Length radius source configuration.radius;
-    value Angle rollAngle source configuration.rollAngle;
-    value String bendTable source configuration.bendTable;
-    value Real kFactor source configuration.kFactor optional;
-    value Real reliefRatio source configuration.reliefRatio optional;
-    value Boolean flip source configuration.flip;
-    value String position source configuration.position;
-    value Length cornerGap source configuration.cornerGap optional;
+  about { summary "Native sheet-metal hem: the sheet edge nearest each point in at folded right back (180 deg) over the face it is picked on, leaving gap between the two layers, with a return of the given length. Hems stiffen an edge and take away its sharpness. Where an inset leaves the flange short of its edge, a relief (rectangular, round or none; width and depth default to the thickness and to bend radius + thickness) is notched into the sheet beside it so the bend does not tear. style open leaves gap between the layers, closed crushes them flat, teardrop folds on to 200 deg round a round opening of diameter gap (at least 1.5 times the thickness). startInset and endInset shorten the hem from the ends of the edge. A curved edge of the base (an arc, circle or spline) is hemmed too: the fold is swept along it, and picks whose edges join end to end make one hem. bendTable names a shop bend table (a CSV or Excel (.xlsx, .xls) file in Specs/bend_tables, the example Mild steel DIN 6935 example ships with LOOM: allowance or deduction by thickness, radius and angle, interpolated) for this feature's bends only, in place of the part's bend method. kFactor, when given, is this hem's own K-factor. relief obround is the round-ended notch (the same as round); reliefRatio sizes the relief as ratio x thickness (0.05 to 2). flip folds the hem toward the other face (SolidWorks' reverse direction). position sets the hem against the edge as an Edge flange's does: bend outside (the fold starts at the edge), material inside (the hem's outside flush with the edge, the sheet cut back) or material outside. cornerGap, when given, mitres hems on edges picked together that meet at a corner, leaving that gap (SolidWorks' miter gap). style double (as Inventor's double hem) folds the edge back as an open hem and then folds the end of that return back again over its outer face, the same length and gap: three layers in a Z, two bends in the flat pattern and bend table."; useWhen "Use it to fold a sheet edge 180 degrees back over the face, leaving a gap, for a simple return."; }
+  outputs {
+    value Solid sheet source parameters.sheet;
+    value List<Point> at source parameters.at;
+    value Length length source parameters.length;
+    value Length gap source parameters.gap optional;
+    value Length startInset source parameters.startInset;
+    value Length endInset source parameters.endInset;
+    value String relief source parameters.relief;
+    value Length reliefWidth source parameters.reliefWidth;
+    value Length reliefDepth source parameters.reliefDepth;
+    value String style source parameters.style;
+    value Length radius source parameters.radius;
+    value Angle rollAngle source parameters.rollAngle;
+    value String bendTable source parameters.bendTable;
+    value Real kFactor source parameters.kFactor optional;
+    value Real reliefRatio source parameters.reliefRatio optional;
+    value Boolean flip source parameters.flip;
+    value String position source parameters.position;
+    value Length cornerGap source parameters.cornerGap optional;
     output Solid solid;
   }
-  configuration {
+  parameters {
     parameter Solid sheet required;
     parameter List<Point> at required;
     parameter Length length domain [0.0001 m,100 m] default 0.008 m;
@@ -42,7 +42,7 @@ MT Hem {
     parameter String position domain ["bend outside", "material inside", "material outside"] default "bend outside";
     parameter Length cornerGap domain [0 m,0.01 m] optional;
   }
-  algorithm {
+  steps {
     operation sheetHem;
   }
 }

@@ -1,13 +1,13 @@
 MT Sensor {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Measures a quantity and gives it as a signal.";
     concepts {
       Mechatronics.Sensor;
     }
   }
 
-  configuration {
+  parameters {
     parameter String quantity default "position";
     parameter Real resolution domain [0, 1000000] default 0.001;
   }

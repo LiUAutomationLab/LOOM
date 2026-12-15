@@ -5,6 +5,7 @@
 // The arithmetic is the panel's (expressionHints.js / mtValues.js). Pure.
 import { addUnits, lookupFor } from './expressionHints.js';
 import { evaluateExpression } from './mtValues.js';
+import { typedSize } from './typedSizes.js';
 
 const UNIT_M = { mm: 0.001, cm: 0.01, m: 1, in: 0.0254, ft: 0.3048 };
 const LITERAL = /^\s*[×]?\s*-?\d+(\.\d+)?([eE][-+]?\d+)?\s*(mm|cm|m|in|ft|deg|rad|°|×)?\s*$/;
@@ -13,7 +14,7 @@ const LITERAL = /^\s*[×]?\s*-?\d+(\.\d+)?([eE][-+]?\d+)?\s*(mm|cm|m|in|ft|deg|r
 // Returns null for a plain number (the pill reads those itself), else { text, value } with value in metres, degrees, a count or a ratio,
 // or null when the text names something not known here; { error } when it cannot be a value at all.
 export function handleExpression(text, unit, units = 'mm', parameters = []) {
-  const typed = String(text ?? '').trim();
+  const typed = typedSize(String(text ?? '').trim());
   if (!typed || LITERAL.test(typed)) return null;
   if (!/[-+*/()]|[A-Za-z_]/.test(typed.replace(/\d\s*(mm|cm|m|in|ft|deg|rad)\b/g, ''))) return null;
   const names = /[A-Za-z_]/.test(typed.replace(/\d\s*(mm|cm|m|in|ft|deg|rad)\b/g, ''));

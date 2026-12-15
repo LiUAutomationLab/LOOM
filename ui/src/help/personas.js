@@ -47,8 +47,8 @@ export const personaOf = id => PERSONAS[id] || PERSONAS[DEFAULT_PERSONA];
 /** What the helper says when opened (with their voice on) unless Settings has a greeting typed in. English: Phonon reads other languages badly. */
 export const greetingFor = (persona, custom) => String(custom || '').trim() || personaOf(persona?.id || persona).greeting;
 
-/** The Kokoro voice to use: the one typed in Settings if there is one, else the person's own. */
-export const kokoroVoiceFor = (persona, custom) => String(custom || '').trim() || personaOf(persona?.id || persona).voice;
+/** The Kokoro voice to use: the one typed in Settings for everyone if there is one, else the one picked for this helper, else the person's own. */
+export const kokoroVoiceFor = (persona, custom, picked) => String(custom || '').trim() || String(picked || '').trim() || personaOf(persona?.id || persona).voice;
 
 /** The voice inside the Phonon model for a helper. A name typed in Settings (anything but "default") is used for everyone. Otherwise each helper
  *  has their own: names that Phonon is documented to have (Oscar "default", Aref Easton, Hamideh Zoey or Freya, whichever the model lists), and Mehdi,

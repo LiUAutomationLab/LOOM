@@ -12,8 +12,8 @@ id, port and parameter (and in a legacy geometry section, and after an if) and s
   - the statement words of the legacy geometry section (frame, object, output, operation, arguments, interface, realize, ...);
   - the scopes a body reference starts with (mt_component_sections RESERVED and BODY_SCOPES: algorithm, configuration, inputs, ...) and
     `declarations`;
-  - the sections the readers find by searching the text for `<word> {` (kg2_methods._block: descriptor, configuration, methodSignature,
-    naturalLanguage, geometry, geometryObjects, declarations, annotations, geometryMethods): a class so named is found in their place;
+  - the sections the readers find by searching the text for `<word> {` (kg2_methods._block: descriptor, configuration, outputs,
+    about, geometry, geometryObjects, declarations, annotations, geometryMethods): a class so named is found in their place;
   - the unit words, which a number takes as its unit (`2 mm`, `3 count`);
   - `class`: the call-cache fingerprint (mt_call_cache.fingerprint) reads every dict's 'class' key as a module class, so a bindings
     dict with an input named `class` is taken for a module (the project rule: never name an MT input class).
@@ -37,9 +37,11 @@ _LEGACY_GEOMETRY_WORDS = {'frame', 'object', 'placement', 'output', 'operation',
 _TEXT_LOOKUP_SECTIONS = {'descriptor', 'configuration', 'methodSignature', 'naturalLanguage', 'geometry', 'geometryObjects', 'geometryMethods',
                          'declarations', 'annotations'}
 _CACHE_WORDS = {'class'}
+# The words of the sections and prefixes since 2026-12-14 (mt_words): a step called `steps` would read as the prefix. A parameter may be called so.
+_NEW_WORDS = {'outputs', 'parameters', 'steps'}      # `about` is never a prefix and reads as an ordinary name
 
 RESERVED = frozenset(_STATEMENT_WORDS | _LEGACY_GEOMETRY_WORDS | set(_SCOPE_WORDS) | set(BODY_SCOPES) | _TEXT_LOOKUP_SECTIONS
-                     | set(UNITS) | set(UNIT_ALIASES) | _CACHE_WORDS)
+                     | set(UNITS) | set(UNIT_ALIASES) | _CACHE_WORDS | _NEW_WORDS)
 
 # A name a person types (a new module, parameter, project or file) is refused only for the words that break a modern MT file. The legacy
 # geometry words (frame, object, output ...) only clash inside an old-style geometry section, and the unit aliases (count, meters ...) are
@@ -61,12 +63,13 @@ def is_mt_name(text) -> bool:
 
 def name_problem(text, what: str = 'name') -> str | None:
     """None when `text` can be used as a name a person typed; otherwise what is wrong with it and a name that would do."""
-    if isinstance(text, str) and _NAME.fullmatch(text) and text not in TYPING_RESERVED:
+    taken = TYPING_RESERVED - _NEW_WORDS if what.startswith('parameter') else TYPING_RESERVED
+    if isinstance(text, str) and _NAME.fullmatch(text) and text not in taken:
         return None
     text = text if isinstance(text, str) else ''
     if not text.strip():
         reason = 'is empty'
-    elif text in TYPING_RESERVED:
+    elif text in taken:
         reason = 'is a word MT reserves'
     elif text[0].isdigit():
         reason = 'starts with a digit'

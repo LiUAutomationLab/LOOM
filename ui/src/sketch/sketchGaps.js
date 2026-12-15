@@ -6,7 +6,10 @@
 //   4. geometry patterns with instances to skip (linear, circular) and the orbs that stand for the instances
 //   5. the magnifier's view of the sketch
 //   6. Select over Geometry
-import { ORIGIN, addDimension, addEdge, addPoint, angleOf, axisSide, copyEdges, edgesOf, isConstruction, measure, patternEdges, cornerTrim, trimBetween, pointAt, pointsOf, readDegrees, readPattern, setConstruction, shapeOfEdge, trimEdge, trimPathHits } from './sketchModel.js';
+import { keepSizeName, sizeBody } from './sizeName.js';
+import { ORIGIN, addDimension, addEdge, addPoint, angleOf, axisSide, copyEdges, edgesOf, isCentreLine, isConstruction, measure, patternEdges, cornerTrim, strayOf, trimBetween, pointAt, pointsOf, readDegrees, readPattern, setConstruction, shapeOfEdge, trimEdge, trimPathHits, writtenOut } from './sketchModel.js';
+import { copyOf } from './blockText.js';
+import { keptOval, ovalOf } from './sketchEllipseTrim.js';
 import { TAU, param, pointAtParam } from './sketchIntersect.js';
 import { mtAngle, mtMillimetres } from '../format.js';
 
@@ -29,14 +32,20 @@ export function gapsOf(intervals, length) {
 // Trim as the Trim PropertyManager has it. options.keepConstruction: the part that is cut away stays as construction geometry (a line or arc
 // of its own, on the same carrier) instead of going. options.ignoreConstruction: a construction edge is left alone. A trimmed construction edge
 // leaves construction pieces. A spline cut in the middle cannot keep its middle (it is refitted in pieces): it is trimmed as before.
-export function trimWithOptions(model, name, u, v, samples = null, options = {}) {
+export function trimWithOptions(whole, name, u, v, samples = null, options = {}) {
+  if (copyOf(whole, name)) return whole;      // one line of a block's copy cannot be cut alone (SK-114)
+  const model = writtenOut(whole, [name]), cut = trimmedWith(model, name, u, v, samples, options);      // a side of a shape kept as one statement: the shape's own lines first (SK-031)
+  return cut === model ? whole : cut;
+}
+function trimmedWith(model, name, u, v, samples, options) {
   const { keepConstruction = false, ignoreConstruction = false } = options;
-  const edge = model.items.find(item => item.name === name && ['line', 'arc', 'circle', 'spline'].includes(item.t));
+  const edge = edgesOf(model).find(item => item.name === name && ['line', 'arc', 'circle', 'ellipse', 'spline'].includes(item.t));
   if (!edge) return model;
   const wasConstruction = isConstruction(model, name);
   if (ignoreConstruction && wasConstruction) return model;
   const trimmed = trimEdge(model, name, u, v, samples);
   if (trimmed === model) return model;
+  if (ovalOf(model, name)) return keepConstruction ? keptOval(model, trimmed, name) : trimmed;
   const had = new Set(model.items), pieces = edgesOf(trimmed).filter(row => !had.has(row));
   if (!pieces.length) return keepConstruction ? setConstruction(model, name, true) : trimmed;      // nothing was left: the whole edge is the cut part
   let m = trimmed;
@@ -74,20 +83,26 @@ function keepCutAsConstruction(model, m, edge, pieces) {
   return m;
 }
 
+// What a trim has to say besides the drawing: a spline that could not be kept within 0.01 mm of where it was, and handles that went. '' when there is nothing.
+export function trimNote(before, after, samples = null) {
+  const moved = strayOf(before, after, samples) * 1000, gone = before.items.some(item => item.t === 'spline' && item.handles?.length && !after.items.includes(item));
+  return [moved > 0.01 ? `What is left of the spline moved by up to ${moved.toPrecision(2)} mm.` : '', gone ? 'Its handles are gone; points hold its shape now.' : ''].filter(Boolean).join(' ');
+}
 // Corner, Inside and Outside trim with the same options as trimWithOptions (S-i). `names` are the edges the variant cuts (corner: both; inside or
 // outside: the one cut between its bounds), `run(model)` does the cut. Ignore: when a cut edge is construction nothing happens. Otherwise what was cut
 // from each edge stays as construction when keepConstruction asks for it, and the pieces of a construction edge are construction.
 export function ignoredByTrim(model, names, options = {}) {
   return Boolean(options.ignoreConstruction) && names.some(name => isConstruction(model, name));
 }
-export function trimVariantWith(model, names, run, options = {}) {
-  if (ignoredByTrim(model, names, options)) return model;
-  const after = run(model);
-  if (after === model) return model;
+export function trimVariantWith(whole, names, run, options = {}) {
+  if (ignoredByTrim(whole, names, options) || names.some(name => copyOf(whole, name))) return whole;
+  const model = writtenOut(whole, names), after = run(model);
+  if (after === model) return whole;
   const had = new Set(model.items);
   let m = after;
   for (const name of names) {
-    const edge = model.items.find(item => item.name === name && ['line', 'arc', 'circle'].includes(item.t));
+    if (options.keepConstruction && ovalOf(model, name)) m = keptOval(model, m, name);
+    const edge = edgesOf(model).find(item => item.name === name && ['line', 'arc', 'circle'].includes(item.t));
     if (!edge) continue;
     const shape = shapeOfEdge(model, edge), tol = 1e-7;
     const onCarrier = row => {
@@ -104,8 +119,8 @@ export function trimVariantWith(model, names, run, options = {}) {
   }
   return m;
 }
-export const cornerTrimWith = (model, nameA, clickA, nameB, clickB, options = {}) => trimVariantWith(model, [nameA, nameB], m => cornerTrim(m, nameA, clickA, nameB, clickB), options);
-export const trimBetweenWith = (model, boundA, boundB, edgeName, keep, click, options = {}) => trimVariantWith(model, [edgeName], m => trimBetween(m, boundA, boundB, edgeName, keep, click), options);
+export const cornerTrimWith = (model, nameA, clickA, nameB, clickB, options = {}) => trimVariantWith(model, [nameA, nameB], m => cornerTrim(m, nameA, clickA, nameB, clickB, options.samples), options);
+export const trimBetweenWith = (model, boundA, boundB, edgeName, keep, click, options = {}) => trimVariantWith(model, [edgeName], m => trimBetween(m, boundA, boundB, edgeName, keep, click, options.samples), options);
 
 // Power trim along a dragged path with the same options: every piece the path crosses is trimmed as if clicked there (trimAlongPath, with trimWithOptions).
 export function trimPathWith(model, path = [], samples = {}, options = {}) {
@@ -127,7 +142,7 @@ export function trimPathWith(model, path = [], samples = {}, options = {}) {
 export function radialKind(model, target, world) {
   if (!target?.toLine || !target.a) return null;
   const axis = edgesOf(model).find(row => row.name === target.toLine);
-  const p = pointAt(model, target.a), side = axis?.t === 'axis' && p ? axisSide(model, axis.name, [p.u, p.v]) : 0;
+  const p = pointAt(model, target.a), side = isCentreLine(model, axis) && p ? axisSide(model, axis.name, [p.u, p.v]) : 0;
   if (!side) return null;
   return axisSide(model, axis.name, world) === -side ? 'diameter' : 'radius';
 }
@@ -140,7 +155,7 @@ export function radialSign(model, item) {
   if (!p || !q) return '';
   const span = [q.u - p.u, q.v - p.v], length = Math.hypot(...span);
   if (length < 1e-12) return '';
-  for (const axis of edgesOf(model).filter(row => row.t === 'axis')) {
+  for (const axis of edgesOf(model).filter(row => isCentreLine(model, row))) {
     const a = pointAt(model, axis.a), b = pointAt(model, axis.b);
     if (!a || !b) continue;
     const run = [b.u - a.u, b.v - a.v], size = Math.hypot(...run) || 1;
@@ -158,7 +173,7 @@ export function radialSign(model, item) {
 // "25 mm", "w = 25 mm" or "25": { name, mm } for a dimension text that is only a number (an expression, a parameter reference or a half such as
 // "(60 mm)/2" is not, and cannot be overridden by a drag). null otherwise.
 export function plainDimension(text) {
-  const match = /^\s*(?:(#?[A-Za-z_]\w*)\s*=\s*)?(-?\d*\.?\d+)\s*(?:mm)?\s*$/.exec(String(text ?? ''));
+  const match = /^\s*(?:(#?[A-Za-z_]\w*)\s*:?=\s*)?(-?\d*\.?\d+)\s*(?:mm)?\s*$/.exec(String(text ?? ''));
   return match ? { name: match[1] || '', mm: Number(match[2]) } : null;
 }
 // The text of a dimension with its value changed to `mm` (the name, if it has one, is kept); null when the text is not a plain number.
@@ -166,7 +181,7 @@ export function rewriteDimension(text, mm) {
   const plain = plainDimension(text);
   if (!plain) return null;
   const value = mtMillimetres(mm, 3, ' ');
-  return plain.name ? `${plain.name} = ${value}` : value;
+  return plain.name ? `${plain.name} ${/:=/.test(text) ? ':=' : '='} ${value}` : value;
 }
 const spanOf = (model, item) => {
   const p = pointAt(model, item.a), q = pointAt(model, item.b);
@@ -179,7 +194,7 @@ const lineNamed = (model, name) => edgesOf(model).find(row => row.name === name 
 // The degrees a plain angle dimension holds: "30" in the statement, or an entry of the angles list that is only a number. NaN for a name, an expression or a parameter.
 export function plainAngle(model, item) {
   const text = String(item.value).startsWith('@') ? (model.angles || [])[Number(String(item.value).slice(1))] : item.value;
-  return readDegrees(text);
+  return readDegrees(sizeBody(text));
 }
 // What a dimension measures now, in mm (or degrees for an angle); null when it cannot be measured (a missing point or edge).
 export function measuredNow(model, item) {
@@ -194,7 +209,7 @@ export function measuredNow(model, item) {
     return got?.radius ? Number((got.radius * (item.kind === 'diameter' ? 2000 : 1000)).toFixed(3)) : null;
   }
   const span = spanOf(model, item);
-  return span === null ? null : Number((span * 1000).toFixed(3));
+  return span === null ? null : Number((span * (item.across ? 2000 : 1000)).toFixed(3));      // across a centre line: the whole width (DM-013)
 }
 // The plain value a dimension holds (mm, or degrees for an angle), or null when it is a name, an expression or a parameter, which a drag cannot override.
 // A value written in the statement itself counts when it is millimetres ("12mm"); a bare number there is metres and is left alone.
@@ -248,7 +263,7 @@ export function restoreDims(model, held) {
       const to = Number(nearTurn(now, before).toFixed(3));
       if (Math.abs(to - before) <= 5e-4) return rest;
       changed.push({ index, from: before, to, unit: 'deg' });
-      if (String(item.value).startsWith('@')) { angles[Number(String(item.value).slice(1))] = String(to); return rest; }
+      if (String(item.value).startsWith('@')) { const at = Number(String(item.value).slice(1)); angles[at] = keepSizeName(angles[at], String(to)); return rest; }
       return { ...rest, value: String(to) };
     }
     if (Math.abs(now - before) <= 5e-4) return rest;
@@ -294,7 +309,7 @@ export function patternWithSkip(model, names, rule, skip = []) {
   return m;
 }
 // "w = 20 mm" -> "w"; '' for a text with no name.
-export const dimensionName = text => (/^\s*([A-Za-z_]\w*)\s*=/.exec(String(text ?? '')) || [])[1] || '';
+export const dimensionName = text => (/^\s*([A-Za-z_]\w*)\s*:?=/.exec(String(text ?? '')) || [])[1] || '';
 // The driving dimensions named `name` that belong to the named edges (both its points among their points, or its edge among them): indexes into model.items.
 export function namedDimensions(model, names, name) {
   const wanted = new Set(names), points = new Set();
@@ -311,10 +326,9 @@ export function namedDimensions(model, names, name) {
 function varyNamedCopy(m, model, names, row, rule) {
   const { name, step } = rule.varyDim, delta = (row.i + row.j) * step, rows = namedDimensions(model, names, name);
   if (rows.some(index => !((plainDimension(model.dims[Number(String(model.items[index].value).slice(1))])?.mm ?? 0) + delta > 1e-6))) return m;      // varied down to nothing: no copy
-  const wanted = new Set(names), originals =model.items.filter(item => item.name && wanted.has(item.name) && ['line', 'axis', 'arc', 'circle', 'spline'].includes(item.t));
   const made = {};
   m = copyEdges(m, names, (u, v) => [u + row.du, v + row.dv], { made });
-  const point = new Map(made.pairs || []), edge = new Map(originals.filter(item => !endsOfSame(model, item, point)).map((item, index) => [item.name, (made.edges || [])[index]]));
+  const point = new Map(made.pairs || []), edge = made.map || new Map();
   for (const index of rows) {
     const item = model.items[index], slot = Number(String(item.value).slice(1)), now = plainDimension(model.dims[slot])?.mm;
     if (now === undefined) continue;
@@ -339,7 +353,6 @@ function varyNamedCopy(m, model, names, row, rule) {
   }
   return m;
 }
-const endsOfSame = (model, item, point) => (item.t === 'spline' ? item.points : item.t === 'circle' ? [item.c] : item.t === 'arc' ? [item.c, item.a, item.b] : [item.a, item.b]).every(name => !point.has(name));
 // The instances of a circular pattern beyond the original: { key: 'k', turn (radians) }. A whole turn is shared out evenly; less runs from the first copy to the last.
 export function circularInstances(count, totalDegrees) {
   if (!(count >= 2 && count <= 360) || !Number.isFinite(totalDegrees)) return [];
@@ -424,7 +437,7 @@ export const toggleSkip = (skip, key) => skip.includes(key) ? skip.filter(item =
 //                      worked out (the last copy never passes the reference). Add centre, right or reversed after the spacing as for any pattern.
 //   "3, 20, 0 vary 2"  Vary sketch: each step makes the copy 2 mm larger across than the one before (a negative number makes it smaller).
 // Returns the rule readPattern would (count, du, dv in metres, plus vary in mm and upTo { ref, distance } where they were asked for), or null.
-export function patternRule(model, names, text) {
+export function patternRule(model, names, text, parameters = null) {
   let rest = String(text ?? ''), vary = 0, varyDim = null;
   const named = /\bvary\s+([A-Za-z_]\w*)\s*=?\s*(-?\d*\.?\d+)(?:\s*mm)?/i.exec(rest);      // "vary w 4": one named dimension, 4 mm more each copy
   if (named) { varyDim = { name: named[1], step: Number(named[2]) }; rest = rest.replace(named[0], ' '); }
@@ -439,7 +452,7 @@ export function patternRule(model, names, text) {
     const fill = upToReference(model, names, upTo[1], spacing / 1000);
     if (!fill) return null;
     rule = { ...base, ...fill };
-  } else rule = readPattern(rest);
+  } else rule = readPattern(rest, parameters);
   if (!rule) return null;
   if (vary) rule.vary = vary;
   if (varyDim) { if (!namedDimensions(model, names, varyDim.name).length) return null; rule.varyDim = varyDim; }

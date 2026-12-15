@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Camera, Circle, Copy, Download, Globe, Scan, Video } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 import { CAMERAS, cameraInfo, decodeDepth, depthColour, detectPart, detection3DArray, intrinsics, plyFromDepth } from './cameraVision.js';
 import { scenePoint, solidColor } from './sceneGeometry.js';
 
@@ -300,7 +301,7 @@ export default function CameraView({ meshes, modelName }) {
             <canvas ref={rgb} width={size.width} height={size.height} aria-label="Colour image" />
             <canvas ref={overlay} width={size.width} height={size.height} className="camera-overlay" aria-hidden="true" />
           </div>
-          {source === 'virtual' && <small>Drag to look around, scroll to move forward and back.</small>}
+          {source === 'virtual' && <small><InfoTip about="the picture">Drag to look around, scroll to move forward and back.</InfoTip></small>}
         </figure>
         <figure>
           <figcaption>Depth {source === 'virtual' && <span>· blue near, red far{result.span ? ` (${round(result.span[0], 2)} to ${round(result.span[1], 2)} m)` : ''} · {Math.round(result.valid * 100)}% measured</span>}</figcaption>
@@ -316,7 +317,7 @@ export default function CameraView({ meshes, modelName }) {
         {source === 'virtual' && <>
           <section>
             <h3>Camera pose</h3>
-            <p className="camera-hint">Metres in the model's frame (Z up). The picture looks from the position toward the target.</p>
+            <p className="camera-hint">Metres, Z up <InfoTip about="the camera pose">Metres in the model's frame (Z up). The picture looks from the position toward the target.</InfoTip></p>
             {[['Position', 'p'], ['Target', 't']].map(([title, key]) => <div className="camera-xyz" key={key}><span>{title}</span>{[0, 1, 2].map(i => <input key={i} type="number" step="0.01" value={round(pose[key][i], 4)} aria-label={`${title} ${'XYZ'[i]}`} onChange={event => { const value = Number(event.target.value); if (Number.isFinite(value)) move(i, value, key); }} />)}</div>)}
             <div className="twin-record">
               <button type="button" onClick={() => setPose(startingPose(data))}><Scan size={14} /> Reset</button>
@@ -337,7 +338,7 @@ export default function CameraView({ meshes, modelName }) {
             <div className="twin-record"><button type="button" onClick={() => info && copy(info, 'CameraInfo')}><Copy size={14} /> Copy CameraInfo</button></div>
           </section>
           <section>
-            <h3>Parts in view ({rows.length})</h3>
+            <h3>Parts in view ({rows.length}) <InfoTip about="the virtual camera">The virtual camera simulates the open model. The parts it reports are the ground truth a detector is scored against.</InfoTip></h3>
             <label className="camera-line"><span>Only parts named</span><input value={filter} onChange={event => setFilter(event.target.value)} placeholder="all, or e.g. slide, tray" spellCheck="false" /></label>
             <div className="camera-detections">
               {rows.length === 0 && <small>{data.empty ? 'Open a model with solids.' : 'Nothing in front of the camera. Move or turn it.'}</small>}
@@ -353,11 +354,10 @@ export default function CameraView({ meshes, modelName }) {
           </section>
         </>}
         {source !== 'virtual' && <section>
-          <h3>{source === 'webcam' ? 'Webcam' : 'Stream'}</h3>
-          <p className="camera-hint">{source === 'webcam' ? 'A RealSense appears here as its colour camera. The browser asks for permission to use the camera.' : 'An MJPEG address of a camera on the network, for example a Jetson serving the RealSense colour image.'} Detection and depth need the virtual camera or the vision pipeline (ROS bridge, planned).</p>
+          <h3>{source === 'webcam' ? 'Webcam' : 'Stream'} <InfoTip about="this source">{source === 'webcam' ? 'A RealSense appears here as its colour camera. The browser asks for permission to use the camera.' : 'An MJPEG address of a camera on the network, for example a Jetson serving the RealSense colour image.'} Detection and depth need the virtual camera or the vision pipeline (ROS bridge, planned).</InfoTip></h3>
           <div className="twin-record"><button type="button" onClick={saveFrame}><Download size={14} /> Save frame</button></div>
         </section>}
-        <p className="twin-note">{note || 'The virtual camera is a simulation of the open model: the parts it reports are the ground truth a detector is scored against.'}</p>
+        {note && <p className="twin-note">{note}</p>}
       </aside>
     </div>
   </div>;

@@ -1,6 +1,6 @@
 MT Instruction {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L2"; }
-  naturalLanguage {
+  about {
     summary "A statement that tells someone what to do: one action in a procedure, a work instruction or a maintenance step.";
     concepts {
       Documents.Statement;

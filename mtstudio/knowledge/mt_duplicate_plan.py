@@ -85,7 +85,7 @@ def suggest_duplicate(instances, target_symbol):
     return {'source_symbol': target_symbol, 'alias': alias, 'label': label, 'bindings': proposed,
             'changed_bindings': [port for port, value in proposed.items() if value != target['bindings'][port]],
             'configuration_parameters': sorted({ref for value in target['bindings'].values()
-                                                for ref in reference_paths(value) if ref.startswith('configuration.')})}
+                                                for ref in reference_paths(value) if ref.startswith(('parameters.', 'configuration.'))})}
 
 
 def suggest_group_between(graph, method, first_symbol, second_symbol):
@@ -189,7 +189,7 @@ def _append_assembly_outputs(source, providers, new_outputs, old_outputs):
 def preview_duplicate(root, index, payload):
     root = Path(root).resolve()
     project, path = payload.get('project'), payload.get('source_path')
-    if not isinstance(project, str) or not isinstance(path, str) or path not in index.allowed_paths(project):
+    if not isinstance(project, str) or not isinstance(path, str) or not index.has_path(project, path):
         raise ValueError('Choose an MT file in the active project')
     if not path.startswith(f'User Library/{project}/'):
         raise ValueError('Only project MT files can receive a duplicated instance')
@@ -284,7 +284,7 @@ def preview_duplicate(root, index, payload):
 def preview_group_between(root, index, payload):
     root = Path(root).resolve()
     project, path = payload.get('project'), payload.get('source_path')
-    if not isinstance(project, str) or not isinstance(path, str) or path not in index.allowed_paths(project):
+    if not isinstance(project, str) or not isinstance(path, str) or not index.has_path(project, path):
         raise ValueError('Choose an MT file in the active project')
     if not path.startswith(f'User Library/{project}/'):
         raise ValueError('Only project MT files can receive a reusable group')
@@ -296,7 +296,7 @@ def preview_group_between(root, index, payload):
     if graph['revision']['index_status'] != 'Complete':
         raise ValueError('The current MT source cannot be fully indexed')
     template_path = payload.get('template_path')
-    if not isinstance(template_path, str) or template_path not in index.allowed_paths(project) or not (
+    if not isinstance(template_path, str) or not index.has_path(project, template_path) or not (
             template_path.startswith(f'User Library/{project}/') and '/library/' in template_path):
         raise ValueError('Choose a reusable class in this project library')
     workspace = library_workspace(root, path, source_override=source, allowed_paths=index.allowed_paths(project))

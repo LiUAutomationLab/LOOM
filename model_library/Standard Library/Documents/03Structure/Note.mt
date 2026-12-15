@@ -1,6 +1,6 @@
 MT Note {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; keyword "note"; }
-  naturalLanguage {
+  about {
     summary "Text that explains other text and holds no provision of its own.";
     concepts {
       Documents.Structure;

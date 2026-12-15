@@ -4,19 +4,18 @@
 // The task: "Make the plate 2 mm thinner, put the holes 60 mm apart and round its corners to 5 mm."
 MT EditPlate {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (model-editing), before: a mounting plate, one hole mirrored, driven by parameters."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.holes.solid;
+  about { summary "Skill example (model-editing), before: a mounting plate, one hole mirrored, driven by parameters."; }
+  outputs {
+    output Solid solid source steps.holes.solid;
   }
-  configuration {
+  parameters {
     parameter Length length domain [0.02 m,1 m] default 80 mm;
     parameter Length width domain [0.02 m,1 m] default 50 mm;
     parameter Length thickness domain [0.002 m,0.1 m] default 10 mm;
     parameter Length holeSpacing domain [0.01 m,1 m] default 50 mm;
     parameter Length holeDiameter domain [0.002 m,0.05 m] default 6 mm;
   }
-  algorithm {
+  steps {
     // Base feature: the plate outline, centred on the origin, extruded up
     module Geometry.Planes.StandardPlane top;
     top.orientation = "XY";

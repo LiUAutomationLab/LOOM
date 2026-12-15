@@ -2,20 +2,19 @@ MT Tyre {
   // A part of the RoadBike: drawn round the origin with its axle along Y, like the Wheel it is fitted to.
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A 28 mm road tyre: a torus round the axle hollowed to a 1.5 mm casing, seated on the rim's bead."; }
+  about { summary "A 28 mm road tyre: a torus round the axle hollowed to a 1.5 mm casing, seated on the rim's bead."; }
 
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.tyre.solid;
+  outputs {
+    output Solid solid source steps.tyre.solid;
   }
 
-  configuration {
+  parameters {
     parameter Length radius domain [0.25 m,0.4 m] default 0.34 m;
     parameter Length width domain [0.02 m,0.05 m] default 0.028 m;
     parameter Length casing domain [0.0008 m,0.004 m] default 0.0015 m;
   }
 
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ centre;
     centre.x = 0 m; centre.y = 0 m; centre.z = 0 m;
     module Geometry.Solids.Torus outside;

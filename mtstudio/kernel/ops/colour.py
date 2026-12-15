@@ -8,7 +8,8 @@ so the density and mass, stay.
 
 COLOURED = ('frameMember', 'gusset', 'gussetAtFaces', 'weldBead', 'weldBeadAtFaces', 'intermittentWeldAtFaces', 'weldAtContact',
             'fastenerPart', 'customFrameMember', 'bentTube', 'threadedRod', 'cableTravel', 'pipeRun', 'cableRun', 'pipePiece', 'pipeTee',
-            'splineCable', 'pipeBranch', 'pipeFlange', 'pipeCap', 'pipeReducer', 'standardPart')
+            'splineCable', 'pipeBranch', 'pipeFlange', 'pipeCap', 'pipeReducer', 'standardPart',
+            'ladder', 'handrail', 'stairFlight', 'bondLayer')
 
 
 def _painted(value, colour):
@@ -34,7 +35,7 @@ def _colour_wrap(name):
                 return _painted(result, colour)
             if not isinstance(result, dict):
                 return result
-            return {key: _painted(value, colour) if outputs.get(key) in ('Solid', 'List<Solid>') else value for key, value in result.items()}
+            return {key: _painted(value, colour) if outputs.get(key) in ('Solid', 'List<Solid>') and key != 'header' else value for key, value in result.items()}
         return run
     return wrap
 

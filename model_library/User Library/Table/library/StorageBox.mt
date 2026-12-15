@@ -2,20 +2,19 @@ MT StorageBox {
   // A part of the TableAssembly: drawn with one bottom corner at the origin.
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A plain ABS plastic storage box, 200 x 200 x 100 mm."; }
+  about { summary "A plain ABS plastic storage box, 200 x 200 x 100 mm."; }
 
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.plastic.solid;
+  outputs {
+    output Solid solid source steps.plastic.solid;
   }
 
-  configuration {
+  parameters {
     parameter Length sizeX domain [0.01 m,2 m] default 0.2 m;
     parameter Length sizeY domain [0.01 m,2 m] default 0.2 m;
     parameter Length sizeZ domain [0.01 m,2 m] default 0.1 m;
   }
 
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ corner;
     corner.x = 0 m; corner.y = 0 m; corner.z = 0 m;
     module Geometry.Solids.Box block;

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, RefreshCw, X } from 'lucide-react';
+import InfoTip from '../InfoTip.jsx';
 import SaveStudyButton from '../SaveStudyButton.jsx';
 import { DEFAULT_LAUNCH, flightPath, flightPoint, flightPoses, loopTime, plotScale, sampleAt } from './flightPose.js';
 import '../forming/forming.css';
@@ -96,10 +97,8 @@ export default function FlightPlayer({ path, onClose, startLaunch = null }) {
       <label>Thrown from {launch.height.toFixed(1)} m<input type="range" min="0.5" max="5" step="0.1" value={launch.height} onChange={set('height')} /></label>
       <label className="flight-check"><input type="checkbox" checked={follow} onChange={event => setFollow(event.target.checked)} />Camera follows the plane</label>
       {flight && <small>
-        {(flight.plane.mass_kg * 1000).toFixed(1)} g, wing {(flight.plane.wing_area_m2 * 1e4).toFixed(0)} cm². Centre of mass {Math.abs(trim.static_margin_percent).toFixed(0)} % of the mean chord {trim.stable ? 'ahead of' : 'behind'} the neutral point: {trim.stable ? 'stable' : 'unstable'}.
-        {trim.glide_ratio ? ` Steady glide: ${trim.speed_m_s.toFixed(1)} m/s, 1 m down for every ${trim.glide_ratio.toFixed(1)} m forward.` : ''}
-        {flight.plane.notes.map(note => ` ${note}`)}
-        {' '}Flies the saved model: after changing a parameter, save, then refresh here.
+        {(flight.plane.mass_kg * 1000).toFixed(1)} g · {trim.stable ? 'stable' : 'unstable'}{trim.glide_ratio ? ` · glides 1 in ${trim.glide_ratio.toFixed(1)}` : ''}{' '}
+        <InfoTip about="the plane">Wing {(flight.plane.wing_area_m2 * 1e4).toFixed(0)} cm². Centre of mass {Math.abs(trim.static_margin_percent).toFixed(0)} % of the mean chord {trim.stable ? 'ahead of' : 'behind'} the neutral point. {trim.glide_ratio ? ` Steady glide: ${trim.speed_m_s.toFixed(1)} m/s, 1 m down for every ${trim.glide_ratio.toFixed(1)} m forward.` : ''} {flight.plane.notes.map(note => ` ${note}`)} {' '}Flies the saved model: after changing a parameter, save, then refresh here.</InfoTip>
       </small>}
     </div>
   </aside>;

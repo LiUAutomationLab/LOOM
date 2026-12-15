@@ -1,0 +1,40 @@
+{
+  "id": "mt.model-checks",
+  "name": "ModelChecks",
+  "version": "1.0.0",
+  "description": "Automation workflows that check a model and never change it: the model's structure and sketches on every save, and a size, mass and Brief report on demand. Switch each on per project on Agentic > Automations.",
+  "author": "LOOM",
+  "needs": [
+    "automations"
+  ],
+  "automations": [
+    {
+      "id": "lint-on-save",
+      "name": "Structure and sketches on save",
+      "description": "After each save: outputs that a later step consumes (double-counted solids) and whether every sketch solves and closes.",
+      "trigger": "save",
+      "steps": [
+        {
+          "check": "model.lint"
+        },
+        {
+          "check": "sketch.validity"
+        }
+      ]
+    },
+    {
+      "id": "mass-and-brief",
+      "name": "Mass, size and the Brief",
+      "description": "On demand: mass, volume and bounding size of the model, then every requirement of the Brief.",
+      "trigger": "manual",
+      "steps": [
+        {
+          "check": "geometry.mass"
+        },
+        {
+          "check": "brief.verify"
+        }
+      ]
+    }
+  ]
+}

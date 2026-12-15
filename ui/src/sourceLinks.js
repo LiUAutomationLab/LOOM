@@ -27,17 +27,26 @@ export function sourceKeysForRow(row, sourcePath) {
   return keys;
 }
 
+// The output of this file's step that gave a row, as MT writes it: `slide.slider`. A step with more than one body (Split, Shut-offs, Side core) is
+// clicked body by body, so the step's name alone is not enough (2026-12-14). Null for a body of a collection, which has no name of its own.
+export function outputOfRow(row, sourcePath) {
+  const chain = row?.provenance?.mt_call_chain, own = Array.isArray(chain) && sourcePath ? chain.map(call => call?.source_path).lastIndexOf(sourcePath) : -1;
+  const root = own > 0 && chain[own].instance_path, call = root ? chain[own - 1] : null, name = call?.instance_path?.startsWith(root + '.') ? call.instance_path.slice(root.length + 1) : '';
+  return /^\w+$/.test(name) && /^\w+$/.test(call.output_port || '') ? `${name}.${call.output_port}` : null;
+}
+
 export function sourceLinkIndex(wire, sourcePath) {
-  const keysById = new Map(), byKey = new Map();
+  const keysById = new Map(), byKey = new Map(), outputById = new Map();
   for (const kind of ['points', 'edges', 'curves', 'meshes']) {
     for (const row of wire?.[kind] || []) {
       const keys = sourceKeysForRow(row, sourcePath);
       if (!keys.length || keysById.has(row.id)) continue;
       keysById.set(row.id, keys);
+      const output = outputOfRow(row, sourcePath); if (output) outputById.set(row.id, output);
       for (const key of keys) if (!byKey.has(key)) byKey.set(key, row.id);
     }
   }
-  return { keysById, byKey };
+  return { keysById, byKey, outputById };
 }
 
 // The source span for a selected object: an exact entry wins, then its producing statement.

@@ -5,17 +5,16 @@
 // Volume of a frustum = h/3 * (A1 + A2 + sqrt(A1*A2)) = 80/3 * (3600 + 900 + 1800) = 168000 mm3.
 MT DuctLoft {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (part-modelling): a tapering duct, two square sections lofted with straight sides."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.duct.solid;
+  about { summary "Skill example (part-modelling): a tapering duct, two square sections lofted with straight sides."; }
+  outputs {
+    output Solid solid source steps.duct.solid;
   }
-  configuration {
+  parameters {
     parameter Length inlet domain [0.01 m,1 m] default 60 mm;
     parameter Length outlet domain [0.01 m,1 m] default 30 mm;
     parameter Length length domain [0.01 m,2 m] default 80 mm;
   }
-  algorithm {
+  steps {
     module Geometry.Planes.StandardPlane bottom;
     bottom.orientation = "XY";
     module Geometry.Sketches.Sketch inletSection;

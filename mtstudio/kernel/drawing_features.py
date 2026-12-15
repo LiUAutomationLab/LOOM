@@ -447,7 +447,7 @@ def _hole_normal(spec):
     try:
         from mtstudio.kernel.geometry_frame import _end_face
         from mtstudio.kernel.geometry_kernel import build_shape
-        _, normal = _end_face(build_shape(spec['solid']), spec['at'])
+        _, normal = _end_face(build_shape(spec['solid']), spec['at'], spec.get('facing'))
         return tuple(normal)
     except Exception:
         return None

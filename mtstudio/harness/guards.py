@@ -85,5 +85,15 @@ def check_source(root, source_path: str, before: str | None, after: str | None) 
     return rule_guards(diff, rules=rules['protected'], pairs=rules['allow'], remembered=rules['lessons'])
 
 
+def check_apply(root, source_path: str, before: str | None, after: str | None, *, what: str = 'Chat change') -> list[dict]:
+    """A change about to go in (a Chat card into the draft, a proposal into the file): the rule guards, then, when they pass, the project's
+    before_apply hooks (harness/automations.py): a hook set to block adds a fail row, any other finding a warn row."""
+    rows = check_source(root, source_path, before, after)
+    if failures(rows):
+        return rows
+    from mtstudio.harness import automations
+    return rows + automations.before_apply(root, source_path, before, after, what=what)
+
+
 def failures(guards: list[dict]) -> list[str]:
     return [row['message'] for row in guards if row.get('level') == 'fail']

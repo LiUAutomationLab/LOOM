@@ -1,13 +1,13 @@
 MT Property {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "One material property with its value, unit, temperature and source.";
     concepts {
       Materials.Property;
     }
   }
 
-  configuration {
+  parameters {
     parameter String name default "yield strength";
     parameter Real value default 355;
     parameter String unit default "MPa";

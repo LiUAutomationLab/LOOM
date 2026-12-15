@@ -1,6 +1,6 @@
 MT Procedure {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; keyword "procedure"; }
-  naturalLanguage {
+  about {
     summary "A titled part of a document that holds steps done in order.";
     concepts {
       Documents.Structure;

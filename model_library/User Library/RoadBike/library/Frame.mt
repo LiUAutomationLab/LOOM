@@ -2,14 +2,23 @@ MT Frame {
   // A part of the RoadBike: a welded frame, drawn with the rear axle on the origin, x forward, y to the drive side, z up.
   descriptor { role Part; version "0.2"; usage Template; }
 
-  naturalLanguage { summary "A TIG-welded aluminium diamond frame built as a weldment: every tube is its own member, coped (mitred) onto the tube it meets, and every joint carries its fillet weld. Head tube bored 41.8 mm for integrated 1-1/8 in bearings, seat tube 27.2 mm, BSA bottom-bracket shell 34.8 mm x 68 mm; bent hollow chainstays and seatstays welded to sketched 6 mm plate dropouts drilled for a 12 mm thru-axle (142 mm) with M5 mudguard eyelets and M4 hanger holes, a seatstay bridge drilled for the rear mudguard, four bottle bosses; the stays turn out beyond the rotor and stand square on the plates, each welded round its end. The geometry is a 56 cm road frame: chainstay 410 mm, BB drop 70 mm, seat 73.5 deg, head 73 deg."; }
+  about { summary "A TIG-welded aluminium diamond frame built as a weldment: every tube is its own member, coped (mitred) onto the tube it meets, and every joint carries its fillet weld. Head tube bored 41.8 mm for integrated 1-1/8 in bearings, seat tube 27.2 mm, BSA bottom-bracket shell 34.8 mm x 68 mm; bent hollow chainstays and seatstays welded to sketched 6 mm plate dropouts drilled for a 12 mm thru-axle (142 mm) with M5 mudguard eyelets and M4 hanger holes, a seatstay bridge drilled for the rear mudguard, four bottle bosses; the stays turn out beyond the rotor and stand square on the plates, each welded round its end. The geometry is a 56 cm road frame: chainstay 410 mm, BB drop 70 mm, seat 73.5 deg, head 73 deg."; }
 
-  methodSignature {
-    values configuration;
-    output List<Solid> solids source algorithm.solids;
+  outputs {
+    output List<Solid> solids source steps.solids;
+    // where each member sits in solids, so an assembly that places the frame picks its members by name (the bottle bosses are four in a row)
+    output Integer headTubeIndex source steps.headTubeIndex;
+    output Integer seatTubeIndex source steps.seatTubeIndex;
+    output Integer bbShellIndex source steps.bbShellIndex;
+    output Integer topTubeIndex source steps.topTubeIndex;
+    output Integer downTubeIndex source steps.downTubeIndex;
+    output Integer leftDropoutIndex source steps.leftDropoutIndex;
+    output Integer rightDropoutIndex source steps.rightDropoutIndex;
+    output Integer firstBottleBossIndex source steps.firstBottleBossIndex;
+    output Integer seatstayBridgeIndex source steps.seatstayBridgeIndex;
   }
 
-  configuration {
+  parameters {
     parameter Length chainstay domain [0.38 m,0.46 m] default 0.41 m;
     parameter Length bbDrop domain [0 m,0.1 m] default 0.07 m;
     parameter Length seatLen domain [0.45 m,0.65 m] default 0.56 m;
@@ -22,7 +31,7 @@ MT Frame {
     parameter Length weldSize domain [0.002 m,0.006 m] default 0.003 m;
   }
 
-  algorithm {
+  steps {
     // ---- key points: bottom bracket, seat tube top, head tube top and bottom, the down tube's end
     let Length bbx = inputs.chainstay;
     let Length bbz = 0 m - inputs.bbDrop;
@@ -248,6 +257,16 @@ MT Frame {
       "Seatstay bridge"];
     let List<String> stocks = ["Tube 45 x 1.6", "Tube 33 x 2.9", "Tube 42 x 3.6", "Tube 29 x 1.2", "Tube 42 x 1.2", "PL 6", "PL 6",
       "Tube 16 x 1.2", "Tube 16 x 1.2", "Tube 15 x 1.2", "Tube 15 x 1.2"];
+    // the members' places in solids (they come first, in the order of raw, then the four bosses, then the bridge): the outputs above
+    let Integer headTubeIndex = 0;
+    let Integer seatTubeIndex = 1;
+    let Integer bbShellIndex = 2;
+    let Integer topTubeIndex = 3;
+    let Integer downTubeIndex = 4;
+    let Integer leftDropoutIndex = 5;
+    let Integer rightDropoutIndex = 6;
+    let Integer firstBottleBossIndex = 11;
+    let Integer seatstayBridgeIndex = 15;
     let List<Solid> members = [];
     for each i in range(11) {
       module Geometry.Operations.SetProperty named;

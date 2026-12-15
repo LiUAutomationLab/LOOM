@@ -1,6 +1,6 @@
 MT DrawingNote {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; }
-  naturalLanguage {
+  about {
     summary "A note on a drawing, tied to the views or features it applies to.";
     concepts {
       Documents.Structure;

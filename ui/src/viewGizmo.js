@@ -45,3 +45,22 @@ export function gizmoEnds(quaternion, radius = 1, ends = GIZMO_ENDS) {
     return { ...end, x: x * radius, y: -y * radius, depth };
   }).sort((a, b) => a.depth - b.depth);
 }
+
+// The globe's three circles, one around each axis, as SVG paths: the half facing the viewer and the half behind. A circle seen at an angle is
+// an ellipse whose long axis is the radius; the two halves meet at the ends of that long axis, where the depth is zero.
+export const GIZMO_RINGS = GIZMO_ENDS.filter(end => end.positive).map(end => ({ id: end.axis, model: end.model }));
+export function gizmoRing(quaternion, model, radius = 1) {
+  const [nx, ny, nz] = intoCamera(quaternion, toScene(model)), flat = Math.hypot(nx, ny), r = radius.toFixed(1);
+  if (flat < 0.02) return { front: `M${r} 0A${r} ${r} 0 1 1 -${r} 0A${r} ${r} 0 1 1 ${r} 0`, back: '' };   // seen straight on: the whole circle is the globe's outline
+  const ux = -ny / flat, uy = nx / flat;                                // one end of the long axis (y up)
+  let mx = -uy * nz, my = ux * nz;                                      // the middle of one half: the normal x the long axis, drawn flat
+  if (nx * uy - ny * ux < 0) { mx = -mx; my = -my; }                    // and the half whose middle is nearer the viewer
+  const x = (ux * radius).toFixed(1), y = (-uy * radius).toFixed(1), x2 = (-ux * radius).toFixed(1), y2 = (uy * radius).toFixed(1);
+  const turn = (Math.atan2(-uy, ux) * 180 / Math.PI).toFixed(1), short = (Math.abs(nz) * radius).toFixed(1);
+  const sweep = ux * -my - -uy * mx > 0 ? 1 : 0;                        // which way round the screen that half goes
+  const half = flag => `M${x} ${y}A${r} ${short} ${turn} 0 ${flag} ${x2} ${y2}`;
+  return { front: half(sweep), back: half(1 - sweep) };
+}
+
+// Is this axis end on the far side? A letter only a little behind the edge still counts as near, so it does not flicker between the two looks.
+export const isFarEnd = end => end.depth < (end.positive ? -0.15 : 0.02);

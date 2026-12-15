@@ -5,8 +5,8 @@ once. Everything about *which* Studio is where comes from the Studio itself: it 
 its library, and writes a small file in the registry (studio_registry) when it starts. No process-inspection library is needed.
 
     python -m mtstudio.studio.studio_ctl list
-    python -m mtstudio.studio.studio_ctl start  [--port N] [--host H] [--background] [--open|--no-open] [--restart] [--build]
-    python -m mtstudio.studio.studio_ctl stop   [--port N]
+    python -m mtstudio.studio.studio_ctl start  [--port N] [--host H] [--background] [--open|--no-open] [--restart] [--build] [--force]
+    python -m mtstudio.studio.studio_ctl stop   [--port N] [--force]
     python -m mtstudio.studio.studio_ctl update [--port N] [--check] [--dry-run] [--no-pull] [--no-build] [--no-restart] [--no-merge] [--force]
     python -m mtstudio.studio.studio_ctl stable [--port N] [--path DIR] [--ref REF]
 
@@ -27,6 +27,7 @@ What it settles, in the words of the people who ran into it:
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -184,7 +185,22 @@ def probe(port: int) -> dict | None:
             'kernel': bool(about.get('kernel')), 'pid': about.get('pid') or entry.get('pid'), 'root': about.get('root') or '',
             'library_root': about.get('library_root') or entry.get('library_root') or '', 'host': about.get('host') or entry.get('host') or '127.0.0.1',
             'started': about.get('started') or entry.get('started') or '', 'fresh': state,
-            'launch': about.get('launch') if isinstance(about.get('launch'), dict) else {}}
+            'launch': about.get('launch') if isinstance(about.get('launch'), dict) else {},
+            'page_seen_ago': about.get('page_seen_ago')}
+
+
+PAGE_SEEN_SECONDS = 150   # an open page asks every half minute; a background tab may be slowed to once a minute
+
+
+def page_open(info: dict | None) -> bool:
+    """Is a Studio page already open on this server (its status bar asked lately)? Then no second browser tab is opened."""
+    seen = (info or {}).get('page_seen_ago')
+    return isinstance(seen, (int, float)) and seen < PAGE_SEEN_SECONDS
+
+
+def fresh_url(url: str) -> str:
+    """The address a launched tab opens: ?fresh=1 starts on the Start screen without reopening last time's models."""
+    return url.rstrip('/') + '/?fresh=1'
 
 
 def belongs_here(info: dict, repo: Path | None = None) -> bool | None:
@@ -235,6 +251,25 @@ def busy_message(port: int, reason: str) -> str:
         lines.append(f'Something that is not a Studio holds it' + (f' (process {pid}: {process_command(pid)[:120]}).' if pid else '.'))
         lines.append('Start this one on a free port with --port N.')
     return chr(10).join(lines)
+
+
+def working_on(port: int) -> str:
+    """What an assistant is doing in the Studio on `port`, in one sentence; '' when nothing is, or an older Studio cannot tell."""
+    reply, _ = ask(port, '/api/working', timeout=10)
+    return str(reply.get('say') or '') if isinstance(reply, dict) else ''
+
+
+def held_by_work(port: int, force: bool, command: str, then: str = 'Nothing was stopped.') -> bool:
+    """True, with a plain sentence, when an agent run or a Chat build works in the Studio on `port` and --force was not given."""
+    busy = working_on(port)
+    if not busy:
+        return False
+    if force:
+        say(f'{busy} Going on all the same: it is stopped with the Studio.')
+        return False
+    say(f'STOPPED: {busy} {then}')
+    say(f"Wait until it is done, or stop it all the same with:  {how(command, *(['-Restart'] if command == 'start' else []), '-Force', port=port)}")
+    return True
 
 
 def stop_studio(port: int) -> bool:
@@ -395,7 +430,7 @@ def server_command(host: str, port: int, library: str | None = None, launch: dic
 # be chosen (2026-12-07). .env and Preferences still give the model. MT_KEEP_CHAT_ENV=1 keeps them on purpose. The same names as
 # studio_chat.ModelConfig.load reads (a test checks they agree).
 CHAT_OVERRIDES = ('MT_CHAT_PROVIDER', 'MT_CHAT_MODEL', 'MT_CHAT_BASE_URL', 'MT_CHAT_API_KEY', 'MT_CHAT_INCLUDE_SOURCE', 'MT_CHAT_NUM_CTX',
-                  'MT_CHAT_MODE', 'MT_CHAT_REQUEST_MODEL', 'MT_CHAT_ROUTER')
+                  'MT_CHAT_MODE', 'MT_CHAT_REQUEST_MODEL', 'MT_CHAT_ROUTER', 'MT_CHAT_LOOK_AFTER', 'MT_CHAT_TOOLS', 'MT_CHAT_VISION')
 
 
 def studio_environment(environment=None) -> dict:
@@ -437,12 +472,13 @@ def open_page(url: str) -> None:
 
 
 def python_note() -> None:
-    if venv_python() is None:
+    # the Windows download has no .venv: its own Python carries Open CASCADE (tools/build_windows_download.py)
+    if venv_python() is None and importlib.util.find_spec('OCP') is None:
         say('WARNING: the project Python (.venv) was not found, so this uses the system Python, which has no Open CASCADE: solids will fail.')
         say('         Run setup.ps1 (Windows) or ./setup-mac.sh (macOS) first.')
 
 
-def start(port: int | None, host: str, background: bool, open_it: bool | None, restart: bool, build: bool) -> int:
+def start(port: int | None, host: str, background: bool, open_it: bool | None, restart: bool, build: bool, force: bool = False) -> int:
     explicit = port is not None
     port = port or DEFAULT_PORT
     python_note()
@@ -475,13 +511,20 @@ def start(port: int | None, host: str, background: bool, open_it: bool | None, r
             else:
                 if stale:
                     say(f"To run the latest code, restart it:  {how('start', '-Restart', port=port)}")
-                if open_it:
+                if open_it and page_open(info):
+                    say('It is already open in a browser tab: switch to that tab (no new tab opened).')
+                elif open_it:
                     say('Opening it in your browser.')
-                    open_page(info['url'])
+                    open_page(fresh_url(info['url']))
                 else:
                     say(f"Open that address in your browser. To stop it:  {how('stop', port=port)}")
                 return 0
         if restart and here is not False:
+            if held_by_work(port, force, 'start'):
+                return 1
+            if open_it and page_open(info):   # the open tab finds the restarted Studio itself: no second tab
+                say('A browser tab is already open on it: it reconnects after the restart (no new tab opened).')
+                open_it = False
             host = info.get('host') or host
             launch = info.get('launch') or {}
             if not stop_studio(port):
@@ -524,11 +567,11 @@ def start(port: int | None, host: str, background: bool, open_it: bool | None, r
         say(f'LOOM is running in the background: {url}')
         say(f"Stop it with:  {how('stop', port=port)}")
         if open_it:
-            open_page(url)
+            open_page(fresh_url(url))
         return 0
     say(f'Starting LOOM at {url}   (Ctrl+C stops it)')
     if open_it:
-        threading.Thread(target=lambda: (wait_for_studio(port) and open_page(url)), daemon=True).start()
+        threading.Thread(target=lambda: (wait_for_studio(port) and open_page(fresh_url(url))), daemon=True).start()
     try:
         return subprocess.call(command, cwd=str(REPO))
     except KeyboardInterrupt:
@@ -672,8 +715,15 @@ def _update(port: int | None, check: bool, dry_run: bool, no_pull: bool, no_buil
     say('')
     say('Interface build:  ' + ('STALE (not built from the interface source as it is now): needs a rebuild' if stale_ui else 'current'))
     say('Files on disk:    ' + (f'BEHIND origin by {behind} commit(s): needs a pull' if behind else 'current'))
+    restarting = [info for info in studios if 'commit' in info] if not no_restart else []
     if check:
+        for info in restarting:
+            busy = working_on(info['port'])
+            if busy:
+                say(f"Working now:      port {info['port']}: {busy} An update waits for it (or use --force).")
         return 0
+    if not dry_run and any(held_by_work(info['port'], force, 'update', 'Nothing was changed.') for info in restarting):   # before the pull and the build
+        return 1
 
     # 1. origin
     if not no_pull and have:
@@ -760,6 +810,9 @@ def _update(port: int | None, check: bool, dry_run: bool, no_pull: bool, no_buil
             say((f'Would stop the Studio on port {target} and start it again' if running else f'Would start a Studio on port {target}') + f' with host {host} and library {library}.')
             continue
         say((f'Restarting the Studio on port {target} (was process {info.get("pid") or "?"})' if running else f'Starting the Studio on port {target}') + f' with host {host}...')
+        if running and not force and held_by_work(target, False, 'update', 'It started while the update was made. The new code is in place, but the Studio was not restarted.'):
+            failed = True
+            continue
         if running and not stop_studio(target):
             failed = True
             continue
@@ -854,6 +907,8 @@ def make_stable(port: int | None, path: str | None, ref: str) -> int:
         say(f'Stable checkout ready: {target}. Move a Studio into it with:  stable --port N')
         return 0
     info = probe(port)
+    if info and not belongs_here(info, target) and held_by_work(port, False, 'stop'):
+        return 1
     if info and belongs_here(info, target):
         say(f'The Studio on port {port} already runs from the stable checkout; updating it.')
         return run_in(target, ['update', '--port', str(port)])
@@ -880,8 +935,10 @@ def main(argv: list[str] | None = None) -> int:
     begin.add_argument('--no-open', dest='open', action='store_false')
     begin.add_argument('--restart', action='store_true')
     begin.add_argument('--build', action='store_true')
+    begin.add_argument('--force', action='store_true')
     end = sub.add_parser('stop', help='stop the Studio on a port')
     end.add_argument('--port', type=int, default=DEFAULT_PORT)
+    end.add_argument('--force', action='store_true')
     renew = sub.add_parser('update', help='pull, rebuild the interface and restart the Studios of this checkout')
     renew.add_argument('--port', type=int)
     for flag in ('check', 'dry-run', 'no-pull', 'no-build', 'no-restart', 'no-merge', 'force'):
@@ -901,9 +958,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == 'list':
         return list_studios()
     if args.command == 'stop':
-        return 0 if stop_studio(args.port) else 1
+        return 1 if held_by_work(args.port, args.force, 'stop') else 0 if stop_studio(args.port) else 1
     if args.command == 'start':
-        return start(args.port, args.host, args.background, args.open, args.restart, args.build)
+        return start(args.port, args.host, args.background, args.open, args.restart, args.build, args.force)
     return update(args.port, args.check, args.dry_run, args.no_pull, args.no_build, args.no_restart, args.no_merge, args.force)
 
 

@@ -137,7 +137,23 @@ def earc(tokens, where, shapes):
     parameter angle T0 counter-clockwise to T1 (degrees; the point at T is C + A cos T along the axis + B sin T across it). Written as
     exact conic pieces of up to 90 degrees each: an ellipse is a circle stretched, and a conic through a circular arc's ends, with its
     tangents' meeting point and rho = cos(h) / (1 + cos(h)) for half-sweep h, is that arc; the stretch keeps it exact. Ends NAME.p0 (at
-    T0) and NAME.pN (at T1), pieces NAME.k1 ... NAME.kN, all points fixed (the arc is placed, not solved)."""
+    T0) and NAME.pN (at T1), pieces NAME.k1 ... NAME.kN, all points fixed (the arc is placed, not solved).
+
+    earc NAME C A B D P Q (audit SK-018): from point P counter-clockwise to point Q, both held on the ellipse NAME.e, so sizes and relations work on
+    the arc as on any other shape. Its pieces NAME.k1 ... NAME.k4 are put in place once the rest is solved (settle_earcs)."""
+    if len(tokens) == 8 and tokens[6] in shapes.known or len(tokens) == 8 and tokens[7] in shapes.known:
+        name, centre, a, b, turn, first, last = tokens[1:]
+        for end in (first, last):
+            shapes.at(end, where)
+        if shapes.same(first) == shapes.same(last):
+            raise SketchError(f'{where}: the arc starts and ends on the same point: a full ellipse is `ellipse NAME C A B D`')
+        inner = [f'{name}.p1', f'{name}.p2', f'{name}.p3']
+        stops = [first, *inner, last]
+        spot = shapes.at(tokens[2], where)
+        out = [f'ellipse {name}.e {centre} {a} {b} {turn}', f'construction {name}.e', f'online {first} {name}.e', f'online {last} {name}.e']
+        out += [_point_text(label, *spot) + ' fixed' for label in [*inner, *(f'{name}.t{i}' for i in range(1, 5))]]
+        out += [f'conic {name}.k{i} {stops[i - 1]} {name}.t{i} {stops[i]} 0.5' for i in range(1, 5)]
+        return [*out, f'{EARC_RECORD} {name}']
     if len(tokens) != 8:
         raise SketchError(f'{where}: write earc NAME C A B D T0 T1: centre, half-axes, axis direction and the start and end angles (degrees)')
     name, centre = tokens[1], shapes.at(tokens[2], where)
@@ -167,6 +183,32 @@ def earc(tokens, where, shapes):
         out.append(_point_text(f'{name}.t{i}', *place(a * math.cos(middle) / math.cos(h), b * math.sin(middle) / math.cos(h))) + ' fixed')
         out.append(f'conic {name}.k{i} {name}.p{i - 1} {name}.t{i} {name}.p{i} {rho!r}')
     return out
+
+
+EARC_RECORD = 'earcof'      # what `earc NAME ... P Q` writes for settle_earcs (not a statement of the language)
+
+
+def settle_earcs(names, edges, points):
+    """The inner points of each solved elliptical arc, for where its two ends and its ellipse are now."""
+    for name in names:
+        oval = edges[f'{name}.e']
+        (a, b, turn), centre, pieces = oval['shape'], points[oval['center']], [edges[f'{name}.k{i}'] for i in range(1, 5)]
+        cos, sin = math.cos(turn), math.sin(turn)
+
+        def at(end):
+            u, v = points[end][0] - centre[0], points[end][1] - centre[1]
+            return math.atan2((-u * sin + v * cos) / b, (u * cos + v * sin) / a)
+
+        def place(x, y):
+            return [centre[0] + x * cos - y * sin, centre[1] + x * sin + y * cos]
+        start = at(pieces[0]['points'][0])
+        h = ((at(pieces[-1]['points'][2]) - start) % (2 * math.pi)) / 8
+        for i, piece in enumerate(pieces):
+            if i:
+                points[piece['points'][0]] = place(a * math.cos(start + 2 * h * i), b * math.sin(start + 2 * h * i))
+            middle = start + h * (2 * i + 1)
+            points[piece['points'][1]] = place(a * math.cos(middle) / math.cos(h), b * math.sin(middle) / math.cos(h))
+            piece['rho_value'] = math.cos(h) / (1 + math.cos(h))
 
 
 def circle_variant(tokens, where, shapes):
@@ -496,7 +538,7 @@ OFFSET_WORDS = ('symmetric', 'both', 'count', 'free', 'capline', 'caparc', 'cons
 def offset(tokens, where, shapes):
     """offset NAME D E1 [E2 ...] [symmetric | both D2] [capline | caparc] [count N] [free]: copies of the edges D to the left (D < 0: right; a closed chain:
     outward). symmetric also copies them D to the other side (NAME.b ...), both D2 copies them D2 to the other side; count N makes N
-    copies D, 2D ... apart (NAME, NAME.2 ...); capline / caparc (with symmetric or both, on an open chain of lines and arcs) close the two sides at
+    copies D, 2D ... apart (NAME, NAME.2 ...); capline / caparc (with symmetric or both, on an open chain of lines and arcs, or one open curve) close the two sides at
     each end of the chain with a straight line (NAME.cap1, NAME.cap2) or a half circle about the chain's end; free leaves the copies fixed where they land, with no offset link to the edges;
     construction (audit SK-071) makes the copies construction (SolidWorks' Offset geometry: construction).
     Splines, bsplines, conics and ellipses are offset as fixed fit-point splines NAME.s1 ..."""
@@ -568,8 +610,9 @@ def _offset_curve(label, edge, row, s, where, shapes):
     if row[0] == 'ellipse':
         c = shapes.at(row[1], where)
         a, b = abs(shapes.length(row[2], where, 0.01)), abs(shapes.length(row[3], where, 0.005))
-        if min(a, b) + s <= 0:
-            raise SketchError(f'{where}: an offset of {abs(s) * 1000:g} mm inward is bigger than ellipse {edge}')
+        tightest = min(a, b) ** 2 / max(a, b)      # the radius of its sharpest bend, at the ends of the long axis
+        if s <= -tightest:
+            raise SketchError(f'{where}: {too_far(abs(s), tightest, f"the copy of ellipse {edge} would fold over itself at its ends")}')
         turn = shapes.angle(row[4], where)
         cos, sin = math.cos(turn), math.sin(turn)
         spots = []
@@ -589,12 +632,25 @@ def _offset_curve(label, edge, row, s, where, shapes):
             area = sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(samples, samples[1:] + samples[:1]))
             if area > 0:
                 s = -s
-        moved = []
+        ways = []
         for j, p in enumerate(samples):
             before = samples[j - 1] if (j > 0 or closed) else p
             after = samples[(j + 1) % len(samples)] if (j + 1 < len(samples) or closed) else p
-            t = _unit(after[0] - before[0], after[1] - before[1])
-            moved.append((p[0] - t[1] * s, p[1] + t[0] * s))
+            ways.append(_unit(after[0] - before[0], after[1] - before[1]))
+        moved = [(p[0] - t[1] * s, p[1] + t[0] * s) for p, t in zip(samples, ways)]
+        # the copy runs the same way as the curve until the distance passes the radius of a bend on that side: then it folds over itself
+        limit = math.inf
+        for j in range(len(samples) - (0 if closed else 1)):
+            k = (j + 1) % len(samples)
+            chord = math.dist(samples[j], samples[k])
+            if chord < 1e-12:
+                continue
+            way = ((samples[k][0] - samples[j][0]) / chord, (samples[k][1] - samples[j][1]) / chord)
+            shrink = (ways[k][1] - ways[j][1]) * way[0] - (ways[k][0] - ways[j][0]) * way[1]      # how much of the chord each metre to the left takes
+            if shrink * s > 0:
+                limit = min(limit, chord / abs(shrink))
+        if abs(s) >= limit:
+            raise SketchError(f'{where}: {too_far(abs(s), limit, f"the copy of {edge} would fold over itself where it bends most")}')
         steps = 32 if closed else 20
         spots = [moved[round(j * (len(moved) - (0 if closed else 1)) / steps) % len(moved)] for j in range(steps + (0 if closed else 1))]
         if closed:
@@ -612,31 +668,50 @@ def _offset_once(name, distance, names, where, shapes, free=False, scale=1, info
         size = f'{size}*{scale}'
     if d <= 0:
         raise SketchError(f'{where}: the offset distance must not be zero')
-    geometry = []
+    geometry, trims = [], []      # trims: the corner each fillet or chamfer of the chain cuts, and where its two edges now end
     for n in names:
+        if n in shapes.corners and n not in shapes.edges:
+            row, corner, cut = shapes.corner(n, where)
+            geometry.append(row)
+            trims.append((corner, cut))
+            continue
         kind = shapes.edges.get(n, (None,))[0]
         if kind not in ('line', 'arc', 'circle', 'curve', 'ellipse'):
-            raise SketchError(f'{where}: {n} is not a line, arc, circle, spline or ellipse (offset copies those)')
+            raise SketchError(f'{where}: {n} is not a line, arc, circle, spline, ellipse, fillet or chamfer (offset copies those)')
         geometry.append(shapes.edges[n])
     out = []
     for index, (n, g) in enumerate([(n, g) for n, g in zip(names, geometry) if g[0] in ('curve', 'ellipse')], 1):
-        out += _offset_curve(f'{name}.s{index}', n, g, sign * d, where, shapes)
+        made = _offset_curve(f'{name}.s{index}', n, g, sign * d, where, shapes)
+        out += made
+        run = made[-1].split()[2:]      # the points of the copy
+        if info is not None and len(names) == 1 and g[0] == 'curve' and run[0] != run[-1]:      # one open curve: its two sides can be capped too (SK-014)
+            info['ends'] = (g[2][0], g[2][-1], run[0], run[-1])
     names, geometry = [n for n, g in zip(names, geometry) if g[0] not in ('curve', 'ellipse')], [g for g in geometry if g[0] not in ('curve', 'ellipse')]
     circles = [(n, g) for n, g in zip(names, geometry) if g[0] == 'circle']
     chain = [(n, g) for n, g in zip(names, geometry) if g[0] != 'circle']
     for index, (n, (_, centre, radius_token)) in enumerate(circles, 1):
-        r = shapes.length(radius_token, where, 0.01)
+        r = abs(shapes.length(radius_token, where, 0.01))
         new = r + sign * d
-        if new <= 0:
-            raise SketchError(f'{where}: an offset of {d * 1000:g} mm inward is bigger than circle {n}')
+        if free and new <= 1e-9:
+            raise SketchError(f'{where}: {too_far(d, r, f"circle {n} would shrink to nothing")}')
+        new = new if new > 1e-9 else r / 2      # the circle may still be drawn at another size than its dimension gives it: judged once solved (check_offsets)
         if free:
             out += [_point_text(f'{name}.o{index}', *shapes.at(centre, where)) + ' fixed', f'circle {name}.c{index} {name}.o{index} {new!r}']
         else:
-            out += [f'circle {name}.c{index} {centre} {new!r}', f'dim offset {n} {name}.c{index} {size}']
+            out += [f'circle {name}.c{index} {centre} {new!r}', f'dim offset {n} {name}.c{index} {size}',
+                    f'offsetof {name} {size} {sign:g} open {n} {name}.c{index} +']
     if not chain:
         return out
+    # each edge of the chain with its ends named as the solver knows them: joined points by one name, and an end cut back by a fillet or a
+    # chamfer of the chain at that corner's own point (f1.t1)
+    cut = {(edge, corner): end for corner, ends in trims for edge, end in ends.items()}
+    rows = []
+    for n, g in chain:
+        a, b = (shapes.same(end) for end in (g[1:3] if g[0] == 'line' else g[2:4]))
+        rows.append([n, g[0], None if g[0] == 'line' else shapes.same(g[1]), cut.get((n, a), a), cut.get((n, b), b), bool(g[0] == 'arc' and g[4])])
+    _turn_smoothly(rows, shapes, where)
     # the way each edge is run along the chain: (start, end) point names
-    ends = [list(g[1:3]) if g[0] == 'line' else [g[2], g[3]] for _, g in chain]
+    ends = [[row[3], row[4]] for row in rows]
     runs = []
     for i, (a, b) in enumerate(ends):
         if i + 1 < len(ends):
@@ -647,116 +722,282 @@ def _offset_once(name, distance, names, where, shapes, free=False, scale=1, info
             runs.append((a, b) if a == prev or prev is None else (b, a))
     for i in range(len(runs) - 1):
         if runs[i][1] != runs[i + 1][0]:
-            raise SketchError(f'{where}: {chain[i][0]} and {chain[i + 1][0]} do not share an end: list a chain of edges in order')
+            between = next((key for key in shapes.corners if all(edge in _rounded_pair(shapes, key, where) for edge in (rows[i][0], rows[i + 1][0]))), '')
+            raise SketchError(f'{where}: {rows[i][0]} and {rows[i + 1][0]} do not share an end: list a chain of edges in order'
+                              + (f' ({rows[i][0]} {between} {rows[i + 1][0]})' if between else ''))
     closed = len(runs) > 1 and runs[-1][1] == runs[0][0]
     spot = lambda n: shapes.at(n, where)
-
-    def carrier(i, s):
-        """Edge i moved s to the left of the way it is run: ('line', point, direction) or ('circle', centre, radius)."""
-        n, g = chain[i]
-        a, b = (spot(p) for p in runs[i])
-        if g[0] == 'line':
-            t = _unit(b[0] - a[0], b[1] - a[1])
-            return ('line', (a[0] - t[1] * s, a[1] + t[0] * s), t)
-        c = spot(g[1])
-        forward = runs[i] == (g[2], g[3])
-        ccw_run = (not g[4]) == forward       # run counter-clockwise round its centre: its left is inward
-        r = math.dist(c, a)
-        return ('circle', c, r - s if ccw_run else r + s)
-
-    def shifted(i, which, s):
-        """Where an end of edge i lands once moved s to its left."""
-        n, g = chain[i]
-        p = spot(runs[i][which])
-        car = carrier(i, s)
-        if car[0] == 'line':
-            t = car[2]
-            return (p[0] - t[1] * s, p[1] + t[0] * s)
-        c, r = car[1], car[2]
-        u = _unit(p[0] - c[0], p[1] - c[1])
-        return (c[0] + u[0] * r, c[1] + u[1] * r)
+    forward = [run == (row[3], row[4]) for run, row in zip(runs, rows)]
+    spans = [('line', spot(a), spot(b)) if row[1] == 'line' else ('arc', spot(row[2]), spot(a), spot(b), (not row[5]) == ahead)
+             for row, (a, b), ahead in zip(rows, runs, forward)]
     s = sign * d
     if closed:       # positive is outward: the left of a counter-clockwise loop is inside
         polygon = [spot(a) for a, _ in runs]
         area = sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(polygon, polygon[1:] + polygon[:1]))
         if len(polygon) <= 2:      # two arcs: their middles say which way round
-            area = 0.0
-            for i, (n, g) in enumerate(chain):
-                if g[0] == 'arc':
-                    area += 1 if ((not g[4]) == (runs[i] == (g[2], g[3]))) else -1
+            area = sum((1 if span[4] else -1) for span in spans if span[0] == 'arc')
         if area > 0:
             s = -s
-    count = len(chain)
-    joints = []
-    for j in range(count + (0 if closed else 1)):
-        if not closed and j == 0:
-            joints.append(shifted(0, 0, s))
-            continue
-        if not closed and j == count:
-            joints.append(shifted(count - 1, 1, s))
-            continue
-        before, after = (j - 1) % count, j % count
-        corner = spot(runs[after][0])
-        guess = shifted(before, 1, s)
-        found = _carrier_cross(carrier(before, s), carrier(after, s))
-        joints.append(min(found, key=lambda q: math.dist(q, guess)) if found else guess)
-        del corner
+    count = len(rows)
     # A chain whose every point is fixed (a face's outline brought in, linked to the solid) gives a copy that is fixed too: it is written out
     # again from the chain and the distance at every solve, so it still follows both. Held by rules instead, a copy of a chain with tangent
     # joins (a rounded rectangle) could slide at every join, where the line copy only touches the arc copy (sketch pass 7: 8 degrees free and
     # its rules flagged as repeating each other)
-    held = [p for _, g in chain for p in ((g[1], g[2]) if g[0] == 'line' else (g[1], g[2], g[3]))]
-    rigid = not free and all(p in getattr(shapes, 'fixed', ()) for p in held)
+    fixed = {shapes.same(p) for p in getattr(shapes, 'fixed', ())}
+    rigid = not free and all(p in fixed for row in rows for p in row[2:5] if p)
+    joints, bad, limit = chain_offset(spans, closed, s)
+    if bad is not None and free:      # these copies stay where they land, so this is their real size; the others are judged once solved
+        raise SketchError(f'{where}: {too_far(d, limit, f"the copy of {rows[bad][0]} would turn inside out")}')
     labels = [f'{name}.q{j}' for j in range(len(joints))]
     out += [_point_text(label, *p) + (' fixed' if free or rigid else '') for label, p in zip(labels, joints)]
     if info is not None and not closed:
         info['ends'] = (runs[0][0], runs[-1][1], labels[0], labels[-1])
     # Held by rules: where a line runs into an arc tangentially, the line copy only touches the arc copy, so their rules do not say where
     # along the touch the corner is (it slid; the rules repeated each other). The copy's corner is held on the arc's radius through the
-    # original corner instead (a construction line NAME.nJ), and the line copy's rules that this now repeats are left out.
-    pinned = {}
+    # original corner instead (a construction line NAME.nJ), and the line copy's rules that this now repeats are left out. Two arcs that
+    # meet tangentially are the same: one of them takes its size through the corner they share (`sized`: one size for each run of such arcs).
+    pinned, sized = {}, list(range(count))
     if not free and not rigid:
         for j in range(0 if closed else 1, count):
             before, after = (j - 1) % count, j % count
-            kinds = (chain[before][1][0], chain[after][1][0])
-            if sorted(kinds) != ['arc', 'line']:
+            kinds = (rows[before][1], rows[after][1])
+            if 'arc' not in kinds or before == after:
                 continue
-            arc_index, line_index = (before, after) if kinds[0] == 'arc' else (after, before)
-            c, p = spot(chain[arc_index][1][1]), spot(runs[after][0])
-            la, lb = (spot(q) for q in runs[line_index])
-            t, r = _unit(lb[0] - la[0], lb[1] - la[1]), _unit(p[0] - c[0], p[1] - c[1])
-            if abs(t[0] * r[0] + t[1] * r[1]) < 1e-6:      # the line is square to the radius there: they touch
-                pinned[j] = (chain[arc_index][1][1], runs[after][0])
+            p = spot(runs[after][0])
+            away = [_unit(p[0] - spot(rows[i][2])[0], p[1] - spot(rows[i][2])[1]) for i in (before, after) if rows[i][1] == 'arc']
+            if 'line' in kinds:
+                la, lb = (spot(q) for q in runs[before if kinds[0] == 'line' else after])
+                t = _unit(lb[0] - la[0], lb[1] - la[1])
+                touching = abs(t[0] * away[0][0] + t[1] * away[0][1]) < 1e-6      # the line is square to the radius there: they touch
+            else:
+                touching = abs(away[0][0] * away[1][1] - away[0][1] * away[1][0]) < 1e-6
+                if touching:
+                    old, new = sized[after], sized[before]
+                    sized = [new if group == old else group for group in sized]
+            if touching or any(rows[i][0] in shapes.corners and rows[i][1] == 'arc' for i in (before, after)):      # a fillet always touches its edges
+                pinned[j] = (rows[before if kinds[0] == 'arc' else after][2], runs[after][0])
         for j, (centre, corner) in pinned.items():
             out += [f'line {name}.n{j} {centre} {corner}', f'online {labels[j]} {name}.n{j}']
         # an open chain's two ends sat anywhere along their copies: each is held square across from the original end (as in SolidWorks)
         ends = []
         if not closed:
             for j, i, base in ((0, 0, runs[0][0]), (count, count - 1, runs[-1][1])):
-                n, g = chain[i]
-                if g[0] == 'line':
-                    out += [f'line {name}.n{j} {base} {labels[j]}', f'perpendicular {name}.n{j} {n}']
+                if rows[i][1] == 'line':
+                    out += [f'line {name}.n{j} {base} {labels[j]}', f'perpendicular {name}.n{j} {rows[i][0]}']
                 else:
-                    out += [f'line {name}.n{j} {g[1]} {base}', f'online {labels[j]} {name}.n{j}']
+                    out += [f'line {name}.n{j} {rows[i][2]} {base}', f'online {labels[j]} {name}.n{j}']
                 ends.append(j)
         if pinned or ends:
             out.append('construction ' + ' '.join(f'{name}.n{j}' for j in [*pinned, *ends]))
-    for i, (n, g) in enumerate(chain):
+    told = set()
+    for i, (n, kind, centre, _, _, clockwise) in enumerate(rows):
         a, b = labels[i], labels[(i + 1) % len(labels)] if closed else labels[i + 1]
         edge = f'{name}.e{i + 1}'
-        if g[0] == 'line':
+        if kind == 'line':
             ends_held = sum(1 for j in (i, (i + 1) % count if closed else i + 1) if j in pinned)
             held_by = [] if free or rigid else [f'parallel {n} {edge}', f'dim between {n} {edge} {size}'][:max(0, 2 - ends_held)]
             out += [f'line {edge} {a} {b}'] + held_by
         else:
-            forward = runs[i] == (g[2], g[3])
-            cw = g[4] if forward else not g[4]
-            centre = g[1]
+            cw = clockwise if forward[i] else not clockwise
             if free:
-                centre = f'{name}.o{i + 1}'
-                out.append(_point_text(centre, *spot(g[1])) + ' fixed')
-            out += [f'arc {edge} {centre} {a} {b}' + (' cw' if cw else '')] + ([] if free or rigid else [f'dim offset {n} {edge} {size}'])
+                spot_of, centre = spot(centre), f'{name}.o{i + 1}'
+                out.append(_point_text(centre, *spot_of) + ' fixed')
+            own_size = not free and not rigid and sized[i] not in told
+            told.add(sized[i])
+            out += [f'arc {edge} {centre} {a} {b}' + (' cw' if cw else '')] + ([f'dim offset {n} {edge} {size}'] if own_size else [])
+    if not free:      # what check_offsets compares once the sketch is solved; it also says which side the copy is held on
+        out.append(f'offsetof {name} {size} {1 if s > 0 else -1} {"closed" if closed else "open"} '
+                   + ' '.join(f'{row[0]} {name}.e{i + 1} {"+" if ahead else "-"}' for i, (row, ahead) in enumerate(zip(rows, forward))))
     return out
+
+
+def _rounded_pair(shapes, name, where):
+    """The two edges a fillet or chamfer cuts back (none when it rounds no corner of two lines or arcs)."""
+    try:
+        return list(shapes.corner(name, where)[2])
+    except SketchError:
+        return []
+
+
+def _turn_smoothly(rows, shapes, where):
+    """An arc held tangent to a neighbour of the chain turns the way that makes the joint smooth, however it was written (as _smooth_arcs does
+    after the solve): its copy is larger or smaller by the way it turns."""
+    from mtstudio.kernel.sketch import _leaving
+    tangents = getattr(shapes, 'tangents', set())
+    for i, row in enumerate(rows):
+        if row[1] != 'arc':
+            continue
+        beside = [rows[k % len(rows)] for k in (i - 1, i + 1) if len(rows) > 1 and frozenset((row[0], rows[k % len(rows)][0])) in tangents]
+        joints = [(other, end) for other in beside for end in row[3:5] if end in other[3:5]]
+        if not joints:
+            continue
+        points = {end: shapes.at(end, where) for one in [row, *beside] for end in one[2:5] if end}
+        as_edge = lambda one, cw: {'kind': one[1], 'points': one[3:5], 'center': one[2], 'cw': cw}
+
+        def cusps(cw):
+            pairs = [(_leaving(as_edge(row, cw), end, points), _leaving(as_edge(other, other[5]), end, points)) for other, end in joints]
+            return sum(a[0] * b[0] + a[1] * b[1] > 0.5 for a, b in pairs)
+        if cusps(not row[5]) < cusps(row[5]):
+            row[5] = not row[5]
+
+
+def too_far(distance, limit, what):
+    """What is said when a copy does not fit: how far was asked, what would happen, and how far it can go."""
+    size = lambda value: f'{value * 1000:.4g} mm'
+    return f'an offset of {size(distance)} is too far: {what}. ' + (f'Use less than {size(limit)}' if limit > 1e-9 else 'It does not fit at any distance on that side')
+
+
+def _moved_chain(spans, closed, s, last):
+    """The chain moved s to the left of the way it is run: (joints, carriers, the joint that no longer meets or None). `last` are the joints of
+    a slightly smaller move (None: worked out from the chain itself), so a corner follows its own crossing as the distance grows."""
+    def carrier(span):
+        if span[0] == 'line':
+            _, a, b = span
+            t = _unit(b[0] - a[0], b[1] - a[1])
+            return ('line', (a[0] - t[1] * s, a[1] + t[0] * s), t)
+        _, c, a, _, ccw_run = span       # run counter-clockwise round its centre: its left is inward
+        r = math.dist(c, a)
+        return ('circle', c, r - s if ccw_run else r + s)
+
+    def landed(i, which):
+        """Where an end of edge i lands once moved s to its left."""
+        p, car = spans[i][1 + which if spans[i][0] == 'line' else 2 + which], carriers[i]
+        if car[0] == 'line':
+            return (p[0] - car[2][1] * s, p[1] + car[2][0] * s)
+        u = _unit(p[0] - car[1][0], p[1] - car[1][1])
+        return (car[1][0] + u[0] * car[2], car[1][1] + u[1] * car[2])
+    carriers = [carrier(span) for span in spans]
+    count, joints, apart = len(spans), [], None
+    for j in range(count + (0 if closed else 1)):
+        if not closed and j in (0, count):
+            joints.append(landed(0, 0) if j == 0 else landed(count - 1, 1))
+            continue
+        before, after = (j - 1) % count, j % count
+        guess = landed(before, 1)
+        near = last[j] if last else guess
+        found = [] if any(c[0] == 'circle' and c[2] <= 0 for c in (carriers[before], carriers[after])) else _carrier_cross(carriers[before], carriers[after])
+        if not found and apart is None and math.dist(guess, landed(after, 0)) > 1e-7:
+            apart = j % count
+        joints.append(min(found, key=lambda q: math.dist(q, near)) if found else guess)
+    return joints, carriers, apart
+
+
+def _turns(spans, joints):
+    """How far each arc copy runs from joint to joint, the way its original does (None for a line)."""
+    out = []
+    for i, span in enumerate(spans):
+        if span[0] == 'line':
+            out.append(None)
+            continue
+        c, a, b = span[1], joints[i], joints[(i + 1) % len(joints)]
+        turn = math.atan2(b[1] - c[1], b[0] - c[0]) - math.atan2(a[1] - c[1], a[0] - c[0])
+        out.append((turn if span[4] else -turn) % (2 * math.pi))
+    return out
+
+
+def _inside_out(spans, closed, s, last, turned):
+    """(the first edge whose copy runs the other way round or has shrunk to nothing, or None; the joints; the arcs' turns)."""
+    joints, carriers, apart = _moved_chain(spans, closed, s, last)
+    turns = _turns(spans, joints)
+    for i, (span, car) in enumerate(zip(spans, carriers)):
+        if span[0] == 'line':
+            a, b = joints[i], joints[(i + 1) % len(joints)]
+            if (b[0] - a[0]) * car[2][0] + (b[1] - a[1]) * car[2][1] <= 1e-9:
+                return i, joints, turns
+        elif car[2] <= 1e-9 or (turned and abs(turns[i] - turned[i]) > math.pi):
+            return i, joints, turns
+    return apart, joints, turns
+
+
+def _copy_crosses(spans, joints, closed):
+    """The number of an edge of the copy that runs through another one it does not meet (a narrow neck offset past its middle), or None."""
+    runs = []
+    for i, span in enumerate(spans):
+        a, b = joints[i], joints[(i + 1) % len(joints)]
+        if span[0] == 'line':
+            runs.append([a, b])
+            continue
+        c, r, turn = span[1], math.dist(span[1], a), _turns(spans, joints)[i]
+        start, steps = math.atan2(a[1] - c[1], a[0] - c[0]), max(2, int(turn / 0.1))
+        runs.append([a] + [(c[0] + r * math.cos(start + (turn if span[4] else -turn) * k / steps), c[1] + r * math.sin(start + (turn if span[4] else -turn) * k / steps))
+                           for k in range(1, steps)] + [b])
+    def apart(p, q, v, w):      # v and w both clear of the line p-q, on the same side of it (a touch counts as meeting)
+        length = math.dist(p, q) or 1e-15
+        first, second = (((q[0] - p[0]) * (z[1] - p[1]) - (q[1] - p[1]) * (z[0] - p[0])) / length for z in (v, w))
+        return min(abs(first), abs(second)) > 1e-9 and first * second > 0
+    pieces = [(i, p, q) for i, run in enumerate(runs) for p, q in zip(run, run[1:])]
+    for k, (i, p, q) in enumerate(pieces):
+        for m in range(k + 2, len(pieces)):
+            _, v, w = pieces[m]
+            if closed and k == 0 and m == len(pieces) - 1:      # the last piece ends where the first starts
+                continue
+            if max(p[0], q[0]) < min(v[0], w[0]) or max(v[0], w[0]) < min(p[0], q[0]) or max(p[1], q[1]) < min(v[1], w[1]) or max(v[1], w[1]) < min(p[1], q[1]):
+                continue
+            if not apart(p, q, v, w) and not apart(v, w, p, q):
+                return i
+    return None
+
+
+def chain_offset(spans, closed, s, steps=24):
+    """A chain of lines and arcs moved s to its left: (the copy's corners, the edge that does not fit or None, the largest distance that fits).
+    `spans` are ('line', start, end) and ('arc', centre, start, end, runs counter-clockwise), each the way it is run. The move is followed from
+    nothing to s, so an edge that shrinks to nothing on the way is found however far past it s goes."""
+    if len(spans) == 1 and spans[0][0] == 'line':
+        return _moved_chain(spans, closed, s, None)[0], None, abs(s)
+    good, last, turned, bad = 0.0, None, None, None
+    for k in range(1, steps + 1):
+        bad, joints, turns = _inside_out(spans, closed, s * k / steps, last, turned)
+        if bad is not None:
+            break
+        good, last, turned = k / steps, joints, turns
+    if bad is not None:
+        low, high = good, k / steps
+        for _ in range(50):
+            middle = (low + high) / 2
+            if _inside_out(spans, closed, s * middle, last, turned)[0] is None:
+                low = middle
+            else:
+                high = middle
+        good = low
+    top = _moved_chain(spans, closed, s * good, last)[0] if bad is not None else last
+    crossing = None if not top or _copy_crosses(spans, _moved_chain(spans, closed, 0.0, None)[0], closed) is not None else _copy_crosses(spans, top, closed)
+    if crossing is not None:      # narrower still: the copy runs through itself before any edge is used up
+        bad, low, high = crossing, 0.0, good
+        for _ in range(40):
+            middle = (low + high) / 2
+            if _copy_crosses(spans, _moved_chain(spans, closed, s * middle, None)[0], closed) is None:
+                low = middle
+            else:
+                high = middle
+        good = low
+    if bad is None:
+        return last, None, abs(s)
+    return _moved_chain(spans, closed, s, None)[0], bad, abs(s) * good
+
+
+def check_offsets(sketch, points, radii, dimensions):
+    """After the solve: every offset copy must be its original moved, not turned inside out (audit SK-037: a wall wider than half the part gave
+    a solid of the wrong size and said nothing). Uses the solved originals and the distance itself, so it also explains a sketch that could
+    not be solved for that reason."""
+    from mtstudio.kernel.sketch import _value
+    names = sketch.get('aliases', {})
+    at = lambda name: points[names.get(name, name)]
+    for row in sketch.get('offsets', []):
+        d, originals = abs(_value(row['value'], dimensions, row['where'])), [sketch['edges'][source] for source, _, _ in row['edges']]
+        if originals[0]['kind'] == 'circle':
+            r = radii.get(originals[0]['name'], originals[0]['radius'])
+            if row['side'] < 0 and r - d <= 1e-9:
+                raise SketchError(f"{row['where']}: {too_far(d, r, 'circle ' + originals[0]['name'] + ' would shrink to nothing')}")
+            continue
+        spans = []
+        for edge, (_, _, ahead) in zip(originals, row['edges']):
+            a, b = (at(name) for name in (edge['points'] if ahead else edge['points'][::-1]))
+            spans.append(('line', a, b) if edge['kind'] in ('line', 'axis') else ('arc', at(edge['center']), a, b, (not edge['cw']) == ahead))
+        kept = [i for i, span in enumerate(spans) if span[0] == 'arc' or math.dist(span[1], span[2]) > 1e-9]      # two fillets can use a line up
+        spans, originals = [spans[i] for i in kept], [originals[i] for i in kept]
+        _, bad, limit = chain_offset(spans, row['closed'], row['side'] * d)
+        if bad is not None:
+            raise SketchError(f"{row['where']}: {too_far(d, limit, 'the copy of ' + originals[bad]['name'] + ' would turn inside out')}")
 
 
 def _measure(tokens, where, shapes):

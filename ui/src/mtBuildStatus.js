@@ -2,6 +2,7 @@ import { Prec, RangeSet, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, GutterMarker, ViewPlugin, WidgetType, gutter } from '@codemirror/view';
 import { moduleProblems, stoppedLine, unbuiltModules } from './browserColours.js';
 import { formatMs, moduleCosts } from './mtEfficiency.js';
+import { mateLines } from './mtMateLines.js';
 
 // What each module built, shown in the code: a dot in the margin of its `module` line (built, failed, not built) and one
 // faint line of result above it (`→ 1 solid · 70.6 cm³`, `failed: …`), like VS Code's code lens. It is the same verdict as
@@ -195,5 +196,7 @@ export const codeHoverLink = indexOf => ViewPlugin.fromClass(class {
 export function statusAtLine(state, text) {
   const names = state.field(statusField);
   const declared = /\bmodule\s+[\w.]+(?:<[^>]*>)?\s+([A-Za-z_]\w*)/.exec(text), owner = /^\s*([A-Za-z_]\w*)\s*\./.exec(text);
+  const mate = mateLines(text.replace(/\/\/.*$/, ''))[0];
+  if (mate) return names.get(mate.name) || null;
   return (declared && names.get(declared[1])) || (owner && names.get(owner[1])) || null;
 }

@@ -106,6 +106,11 @@ def line_of(line, what='axis'):
 
 def picked_face(shape, point, facing=None):
     from mtstudio.kernel.geometry_kernel import _select_faces
+    if not facing and getattr(point, 'facing', None):      # a click that kept its direction (PickedPoint): the face is found again after it moved
+        try:
+            return picked_face(shape, list(point), point.facing)
+        except ValueError:
+            pass
     faces = _select_faces(shape, '', [point], [facing] if facing else None)
     if len(faces) != 1:
         raise ValueError(f'The point names {len(faces)} faces; pick a point inside one face')
@@ -114,6 +119,11 @@ def picked_face(shape, point, facing=None):
 
 def picked_edge(shape, point, facing=None):
     from mtstudio.kernel.geometry_kernel import _select_edges
+    if not facing and getattr(point, 'facing', None):
+        try:
+            return picked_edge(shape, list(point), point.facing)
+        except ValueError:
+            pass
     edges = _select_edges(shape, 'all', [point], [facing] if facing else None)
     if len(edges) != 1:
         raise ValueError(f'{len(edges)} edges meet near the point; pick a point along one edge, away from its ends')
@@ -388,12 +398,44 @@ def _extent_along(shape, origin, direction, samples=24):
     return low, high
 
 
+def _wall_at_rim(raw):
+    """The round face whose rim the one pick lies on, or None: a hole is also clicked at its rim (hand-built assembly HA-004)."""
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from OCP.GeomAbs import GeomAbs_Circle
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopAbs import TopAbs_EDGE
+    from mtstudio.kernel.geometry_kernel import _unique_faces
+    from mtstudio.kernel.geometry_model_options import _pts, pick_kind
+    picks = _pts(raw, 'at')
+    shape = shape_of_input(raw.get('solid')) if len(picks) == 1 else None
+    kind, rim = pick_kind(shape, [float(c) for c in picks[0]]) if shape is not None else (None, None)
+    if kind != 'edge' or BRepAdaptor_Curve(rim).GetType() != GeomAbs_Circle:
+        return None
+    for face in _unique_faces(shape):
+        explorer = TopExp_Explorer(face, TopAbs_EDGE)
+        while explorer.More():
+            if explorer.Current().IsSame(rim):
+                try:
+                    _revolution_axis(face)
+                    return face
+                except ValueError:
+                    break
+            explorer.Next()
+    return None
+
+
 def op_axis_through_round(raw):
     """The axis of a round face (cylinder, cone, torus, sphere, or any turned surface), as long as the face: for joints, patterns and
     Revolve. A torus axis or a sphere axis is as long as the ring or ball is wide. Radius is the face's radius (the cone's at its reference
     circle, the torus's centre radius)."""
-    faces, _ = picked_faces(raw, 1)
-    axis, radius, kind = _revolution_axis(faces[0])
+    try:
+        faces, _ = picked_faces(raw, 1)
+        axis, radius, kind = _revolution_axis(faces[0])
+    except ValueError:
+        faces = [_wall_at_rim(raw)]
+        if faces[0] is None:
+            raise
+        axis, radius, kind = _revolution_axis(faces[0])
     origin, direction = _xyz(axis.Location()), _xyz(axis.Direction())
     low, high = _extent_along(faces[0], origin, direction)
     if kind in ('torus', 'sphere') or high - low <= 1e-9:
@@ -401,9 +443,7 @@ def op_axis_through_round(raw):
         low, high = min(low, -reach), max(high, reach)
     start, end = _add(origin, _mul(low, direction)), _add(origin, _mul(high, direction))
     if isinstance(raw.get('startNear'), dict):      # the end nearest this point starts the line (a hole's opening: a fastener's head goes there)
-        from mtstudio.kernel.geometry_kernel import _point
-        near = list(_point(raw['startNear'], 'startNear'))
-        if math.dist(near, end) < math.dist(near, start):
+        if _starts_at_end(raw, start, end):
             start, end = end, start
     if raw.get('flip'):
         start, end = end, start
@@ -414,6 +454,27 @@ def op_axis_through_round(raw):
         back = _unit(_sub(start, end))
         start = _add(start, _mul(stand, back))
     return {'axis': line_value(start, end), 'radius': radius}
+
+
+def _starts_at_end(raw, start, end):
+    """Whether startNear names the `end` of a round face's axis. A point on one of the two ends names it. When the part has changed since and the point lies on
+    neither (a plate made thicker moved the counterbore's floor away from the click), the nearest end may be the wrong one, and a screw stood upside
+    down in the part below (audit TR-068, 2026-12-13): then the way the click pointed decides (out of the hole at that end: hole_side.py writes it for a click
+    on the hole's wall), or, for a plain point well inside the hole, the side the hole was made from."""
+    from mtstudio.kernel.geometry_kernel import picked_point
+    near = picked_point(raw['startNear'], 'startNear')
+    out = _unit(_sub(end, start))      # the way out of the hole at its `end`
+    place = _dot(_sub(list(near), start), out)
+    length = math.dist(start, end)
+    if 1e-5 < place < length - 1e-5:
+        if near.facing and abs(_dot(near.facing, out)) > 0.7:
+            return _dot(near.facing, out) > 0
+        for hole in (raw['solid'].get('holes') or []) if not near.facing and 0.25 < place / length < 0.75 else ():
+            away = _sub(hole['position'], start)
+            across = _sub(away, _mul(_dot(away, out), out))
+            if abs(_dot(hole['direction'], out)) > 0.999 and math.sqrt(_dot(across, across)) < 1e-5:
+                return _dot(hole['direction'], out) < 0      # the hole goes in against the way out at its opening
+    return math.dist(near, end) < math.dist(near, start)
 
 
 def op_axis_normal_to_face(raw):
@@ -468,15 +529,22 @@ def op_point_at_vertex(raw):
     from OCP.TopExp import TopExp
     from mtstudio.kernel.occ_compat import indexed_map_of_shape, occ_vertex
     shape = shape_of_input(raw.get('solid'))
-    near, _ = picks(raw, 'at', 1)
+    near, facing = picks(raw, 'at', 1)
     vertices = indexed_map_of_shape()
     TopExp.MapShapes_s(shape, TopAbs_VERTEX, vertices)
+    corners = [occ_vertex(vertices.FindKey(index)) for index in range(1, vertices.Extent() + 1)]
+    from mtstudio.kernel import pick_memory
+    called, name = pick_memory.named('vertex', near[0], (facing or [None])[0], shape, corners)      # by the faces that meet there, however far it moved (audit SK-004)
     best, distance = None, math.inf
-    for index in range(1, vertices.Extent() + 1):
-        point = _xyz(BRep_Tool.Pnt_s(occ_vertex(vertices.FindKey(index))))
+    for corner in called or corners:
+        point = _xyz(BRep_Tool.Pnt_s(corner))
         gap = math.dist(point, near[0])
         if gap < distance:
             best, distance = point, gap
+    if len(called) == 1:
+        return {'point': point_value(best)}
+    if name and pick_memory.REANCHORED.get() is not None:
+        pick_memory.REANCHORED.get().append({'what': 'corner', 'point': list(near[0]), 'by': 'gone', 'name': name})
     reach = 0.05 * _diagonal(shape)
     if best is None or distance > reach:
         raise ValueError(f'No corner near the pick: the nearest is {distance * 1000:.3g} mm away (within {reach * 1000:.3g} mm is needed)')
@@ -520,10 +588,12 @@ def op_point_at_centre(raw):
     from OCP.gp import gp_Pnt
     from mtstudio.kernel.geometry_kernel import _unique_edges, _unique_faces
     shape = shape_of_input(raw.get('solid'))
-    near, _ = picks(raw, 'at', 1)
+    near, facing = picks(raw, 'at', 1)
     vertex = BRepBuilderAPI_MakeVertex(gp_Pnt(*near[0])).Vertex()
-    found = []
-    for edge in _unique_edges(shape):
+    found, edges = [], _unique_edges(shape)
+    from mtstudio.kernel import pick_memory
+    called, _ = pick_memory.named('edge', near[0], (facing or [None])[0], shape, edges)      # the rim the file names, however far it moved (SK-125)
+    for edge in called or edges:
         curve = BRepAdaptor_Curve(edge)
         if curve.GetType() in (GeomAbs_Circle, GeomAbs_Ellipse):
             measure = BRepExtrema_DistShapeShape(vertex, edge)
@@ -531,6 +601,9 @@ def op_point_at_centre(raw):
                 conic = curve.Circle() if curve.GetType() == GeomAbs_Circle else curve.Ellipse()
                 radius = conic.Radius() if curve.GetType() == GeomAbs_Circle else conic.MajorRadius()
                 found.append((measure.Value(), _xyz(conic.Location()), _xyz(conic.Axis().Direction()), radius))
+    if called and found:
+        _, centre, axis, radius = min(found, key=lambda row: row[0])
+        return {'point': point_value(centre, axis), 'radius': radius}
     for face in _unique_faces(shape):
         surface = BRepAdaptor_Surface(face)
         if surface.GetType() in (GeomAbs_Sphere, GeomAbs_Torus):

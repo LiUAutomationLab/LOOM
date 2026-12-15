@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { GitCompare, History, Pin, PinOff, RotateCcw, Trash2 } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 import { ago, clearSnapshots, diffOps, listSnapshots, pinSnapshot, removeSnapshot, summarise } from './localHistory.js';
 import './ideas.css';
 
@@ -23,7 +24,7 @@ export default function TimelinePanel({ path, current = '', onRestore, now = Dat
   const act = async work => { await work(); refresh(); };
   if (!path) return <div className="timeline-panel"><p className="problems-empty">Open a model to see its history.</p></div>;
   return <div className="timeline-panel" aria-label="History of this file">
-    <p className="timeline-note"><History size={13} /> Snapshots taken in this browser when you open the file, save it, and after a pause in editing.</p>
+    <p className="timeline-note"><History size={13} /> Snapshots <InfoTip about="snapshots">Taken in this browser when you open the file, when you save it, and after a pause in editing.</InfoTip></p>
     {!rows.length && <p className="problems-empty">No snapshots yet. The first one is taken when the file has loaded.</p>}
     <ul className="timeline-list">{rows.map((row, at) => {
       const same = compared.get(row.id)?.same, cmp = compared.get(row.id), isOpen = open === row.id;
@@ -43,7 +44,7 @@ export default function TimelinePanel({ path, current = '', onRestore, now = Dat
         {isOpen && <pre className="snapshot-diff" aria-label="Lines that differ from the current text">{diff.map((op, i) => op.type === 'gap'
           ? <span key={i} className="gap">⋯ {op.count} unchanged {op.count === 1 ? 'line' : 'lines'}</span>
           : <span key={i} className={op.type}>{op.type === 'add' ? '+ ' : op.type === 'del' ? '− ' : '  '}{op.text}</span>)}
-          <small>− lines were in the snapshot; + lines are what you have now.</small></pre>}
+          <small>− then, + now</small></pre>}
       </li>;
     })}</ul>
     {rows.length > 0 && <button type="button" className="timeline-clear" onClick={() => act(() => clearSnapshots(path))}>Clear this file's history</button>}

@@ -106,6 +106,8 @@ def shell_wrap(impl):
             spec['open'] = opening
         if thick_at:
             spec['thickAt'] = thick_at
+            if _facing_of(raw.get('thicknessAt')):
+                spec['thickFacing'] = _facing_of(raw.get('thicknessAt'))
             spec['thicknesses'] = thicknesses * len(thick_at) if len(thicknesses) == 1 else thicknesses
         if tangent:
             spec['tangent'] = True
@@ -268,9 +270,10 @@ def make_shell(s):
     if s.get('tangent'):
         removed = tangent_chain(base, removed)
     per_face = []
-    for point, value in zip(s.get('thickAt') or [], s.get('thicknesses') or []):
+    for index, (point, value) in enumerate(zip(s.get('thickAt') or [], s.get('thicknesses') or [])):
+        way = (s.get('thickFacing') or [])[index:index + 1]
         sign = 1.0 if s['side'] == 'outside' else -1.0
-        per_face += [(face, sign * value) for face in _select_faces(base, '', [point])]
+        per_face += [(face, sign * value) for face in _select_faces(base, '', [point], way if way and way[0] else None)]
     t = s['thickness']
     if s['side'] == 'inside':
         try:
@@ -944,7 +947,7 @@ def draft_wrap(impl):
     """Draft with a pull direction of its own (pull: [x, y, z]; the neutral plane stays where it is) and a face of the solid as the
     neutral element (neutralAt: a point on a flat face)."""
     def run(raw):
-        from mtstudio.kernel.geometry_kernel import _carry, _direction, _face_normal, _point, _select_faces, build_shape, native_solid, spec_of
+        from mtstudio.kernel.geometry_kernel import _carry, _direction, _face_normal, _facing_of, _point, _select_faces, build_shape, native_solid, spec_of
         pull = [float(c) for c in raw.get('pull') or []]
         at = [list(_point(point, 'neutralAt')) for point in raw.get('neutralAt') or []]
         if not pull and not at:
@@ -953,7 +956,7 @@ def draft_wrap(impl):
         spec = dict(made['build'])
         neutral_normal = list(spec['pull'])
         if at:
-            faces = _select_faces(build_shape(spec_of(raw['solid'])), '', at[:1])
+            faces = _select_faces(build_shape(spec_of(raw['solid'])), '', at[:1], (_facing_of(raw.get('neutralAt')) or [None])[:1])
             normal = _face_normal(faces[0]) if len(faces) == 1 else None
             if normal is None:
                 raise ValueError('neutralAt must name one flat face of the solid')

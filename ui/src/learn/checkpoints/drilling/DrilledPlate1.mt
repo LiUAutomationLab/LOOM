@@ -1,14 +1,14 @@
 MT DrilledPlate {
   descriptor { usage Template; }
-  naturalLanguage { summary "A plain plate, 120 by 80 millimetres, ready to be drilled."; }
-  methodSignature {
-    value Length thickness source configuration.thickness;
-    output Solid plate source algorithm.blank.solid;
+  about { summary "A plain plate, 120 by 80 millimetres, ready to be drilled."; }
+  outputs {
+    value Length thickness source parameters.thickness;
+    output Solid plate source steps.blank.solid;
   }
-  configuration {
+  parameters {
     parameter Length thickness domain [6 mm,30 mm] default 12 mm;
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ origin;
     origin.x = 0 m;
     origin.y = 0 m;

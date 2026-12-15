@@ -2,8 +2,8 @@
 
 Asked for by the Fabricate and Drawing workspaces (docs/harness/needs/): the bills and lists the workspaces already export, and the drawing's feature list.
 
-  table.read      one table of a model or of the open draft: bom, cutlist, cutplan, weldtable, linelist, wirelist, harnessbill, tubebends, bends,
-                  sheetcheck, routecheck, fastenercheck, cost, nestcsv. Rows as the workspace writes them.
+  table.read      one table of a model or of the open draft: bom, cutlist, cutplan, weldtable, linelist, spoollist, supportlist, wirelist, harnessbill, tubebends, bends,
+                  sheetcheck, routecheck, fastenercheck, strengthcheck, cost, nestcsv. Rows as the workspace writes them.
   table.threads   the standard thread table (reference data: no model needed), for one size or all
   drawing.features  what a drawing of the model must size: each feature with the coordinates, holes, circles, arcs and notes it needs, and what could not be checked
   plane.side      where an offset plane lands against the solids of the model, so a sign error shows before anything is built on it
@@ -22,9 +22,9 @@ ROWS = 60
 TABLES = {
     'bom': ('mtstudio.kernel.geometry_export', 'bill_of_materials'), 'cost': ('mtstudio.kernel.geometry_export', 'cost_estimate'),
     'cutlist': ('mtstudio.kernel.geometry_frame', 'cut_list'), 'cutplan': ('mtstudio.kernel.geometry_frame', 'cut_plan'), 'weldtable': ('mtstudio.kernel.geometry_frame', 'weld_table'),
-    'linelist': ('mtstudio.kernel.geometry_pipefit', 'line_list'), 'wirelist': ('mtstudio.kernel.geometry_harness', 'wire_list'), 'harnessbill': ('mtstudio.kernel.geometry_harness', 'harness_bill'),
+    'linelist': ('mtstudio.kernel.geometry_pipefit', 'line_list'), 'spoollist': ('mtstudio.kernel.geometry_pipe_outputs', 'spool_list'), 'supportlist': ('mtstudio.kernel.geometry_pipe_outputs', 'support_list'), 'wirelist': ('mtstudio.kernel.geometry_harness', 'wire_list'), 'harnessbill': ('mtstudio.kernel.geometry_harness', 'harness_bill'),
     'tubebends': ('mtstudio.kernel.geometry_tube', 'tube_bends'), 'bends': ('mtstudio.kernel.geometry_sheet', 'bend_table'), 'sheetcheck': ('mtstudio.kernel.geometry_sheet', 'sheet_check'),
-    'routecheck': ('mtstudio.kernel.geometry_routecheck', 'route_check'), 'fastenercheck': ('mtstudio.kernel.geometry_fasteners_check', 'fastener_check'), 'nestcsv': ('mtstudio.kernel.geometry_nest', 'nest_csv')}
+    'routecheck': ('mtstudio.kernel.geometry_routecheck', 'route_check'), 'fastenercheck': ('mtstudio.kernel.geometry_fasteners_check', 'fastener_check'), 'strengthcheck': ('mtstudio.kernel.geometry_strength', 'strength_check'), 'nestcsv': ('mtstudio.kernel.geometry_nest', 'nest_csv')}
 
 
 def _context(context, source_path: str):

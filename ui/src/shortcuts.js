@@ -9,7 +9,7 @@ export const SHORTCUTS = [
   { keys: 'Ctrl+Shift+M', action: 'problems', label: 'Problems', text: 'Open the Problems list: every error and warning of the open model, with fixes. In the code, Ctrl+. applies the fix at the caret and F8 goes to the next problem' },
   { keys: 'F9', action: 'zen', label: 'Zen mode', text: 'Only the model and the view switch: the ribbon, panels, tabs and status bar are put away. F9 or Esc brings them back' },
   { keys: 'Esc', action: 'close', label: 'Close', text: 'Close the palette, a dialog or the start screen' },
-  { keys: 'Alt+1', action: 'tab:three', label: 'View: 3D', text: 'Show the 3D view (the first button of the view switch in the top bar)' },
+  { keys: 'Alt+1', action: 'tab:three', label: 'View: the model', text: 'Show the 3D view (the first button of the view switch in the top bar)' },
   { keys: 'Alt+2', action: 'tab:source', label: 'View: Code', text: 'Show the code' },
   { keys: 'Alt+3', action: 'tab:split', label: 'View: Split', text: 'Code and 3D side by side' },
   { keys: 'Alt+4', action: 'tab:recipe', label: 'View: Nodes', text: 'Show the node modeller' },

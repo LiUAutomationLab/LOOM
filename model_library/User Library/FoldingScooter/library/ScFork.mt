@@ -1,17 +1,16 @@
 MT ScFork {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "The front fork: two tapered tube legs from the front axle up to a crown tube at the head, a dropout boss on each leg where the axle passes, a bridge to the neck, and the front disc-brake caliper (two halves with a bridge, two pads, a bracket on the right leg, mounting screws and the cable end). Built in world coordinates: the front wheel centre (ax, az) and the head (headX, headZ)."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
+  about { summary "The front fork: two tapered tube legs from the front axle up to a crown tube at the head, a dropout boss on each leg where the axle passes, a bridge to the neck, and the front disc-brake caliper (two halves with a bridge, two pads, a bracket on the right leg, mounting screws and the cable end). Built in world coordinates: the front wheel centre (ax, az) and the head (headX, headZ)."; }
+  outputs {
+    output List<Solid> parts source steps.parts;
   }
-  configuration {
+  parameters {
     parameter Length ax domain [0.3 m,2 m] default 0.86 m;
     parameter Length az domain [0.03 m,0.4 m] default 0.108 m;
     parameter Length headX domain [0.3 m,2 m] default 0.80 m;
     parameter Length headZ domain [0.1 m,0.6 m] default 0.30 m;
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     // The fork legs are bent tubes: each bows forward (along x) by 12 mm halfway up, one bend of 150 mm radius.
     let Length legX1 = inputs.ax + (inputs.headX - inputs.ax) * 0.065;

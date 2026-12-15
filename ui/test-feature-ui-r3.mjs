@@ -67,11 +67,11 @@ test('fractions typed in inputs, the second unit under them and in Inspect', asy
   assert.equal(lengthEcho('inputs.width', { units: 'mm', decimals: 3, dual: 'in' }), null);
   assert.equal(lengthLabel(0.0254, 'mm', 2, { dual: 'in', fractions: 0 }), '25.40 mm [1 in]');
   assert.equal(lengthLabel(0.034925, 'in', 3, { fractions: 8 }), '1 3/8 in');
-  const { propertyRows, interferenceRows, stabilityRows } = await import('./src/inspectReport.js');
+  const { propertyRows, stabilityRows } = await import('./src/inspectReport.js');
   const rows = Object.fromEntries(propertyRows({ mass_properties: { parts: 1, total_volume_m3: 1e-6, bounds_m: [0, 0, 0, 0.0254, 0.0508, 0.0762], centre_of_volume_m: [0.0127, 0.0254, 0.0381] } }, 'mm', 2, 'kg', { dual: 'in' }));
   assert.equal(rows['Size (x × y × z)'], '25.40 × 50.80 × 76.20 mm [1.00 × 2.00 × 3.00 in]');
   assert.equal(rows['Centre of volume'], '12.70, 25.40, 38.10 mm [0.50, 1.00, 1.50 in]');
-  assert.equal(interferenceRows({ interference: { pairs_checked: 1, candidate_pairs: 1, too_close: [{ a: 'a', b: 'b', distance_m: 0.0254 }] } }, 'mm', 1, { dual: 'in' }).rows[0].amount, '25.4 mm [1 in]');
+  assert.equal(lengthLabel(0.0254, 'mm', 1, { dual: 'in' }), '25.4 mm [1 in]', 'the gap of a too-close pair');
   assert.equal(Object.fromEntries(stabilityRows({ by_mass: false, footprint: [[0, 0]], contact_points: 1, margin_m: 0.0254, inside: true, tip_angle_deg: 10 }, 'mm', 1, 'deg', 'kg', { dual: 'in' }))['Margin to the nearest edge'], '25.4 mm [1 in]');
   assert.equal(propertyRows({ mass_properties: { parts: 1, total_volume_m3: 1e-6, bounds_m: [0, 0, 0, 0.0254, 0.0508, 0.0762] } }, 'mm', 2)[2][1], '25.40 × 50.80 × 76.20 mm', 'no second unit asked for: as before');
   const form = source('./src/ModuleForm.jsx');

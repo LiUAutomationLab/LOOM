@@ -26,7 +26,7 @@ export const PANEL_GROUPS = [
   { id: 'flange-shape', title: 'Taper and outline', rows: ['startTaper', 'endTaper', 'outline'], classes: ['EdgeFlange'] },
   { id: 'rolled-hem', title: 'Rolled hem', rows: ['radius', 'rollAngle'], classes: ['Hem'] },
   // Audit SM-008/SM-017 (2026-12-08): a length per edge or up to a vertex, and a feature's own K-factor, wait folded with the rows they go with
-  { id: 'edge-lengths', title: 'Length per edge', rows: ['lengths', 'upTo'], classes: ['EdgeFlange'] },
+  { id: 'edge-lengths', title: 'Length per edge', rows: ['lengths', 'upTo', 'upToFace', 'upToSolid', 'merge'], classes: ['EdgeFlange'] },
   { id: 'bend-allowance', title: 'Bend allowance', rows: ['kFactor', 'bendTable'], classes: ['EdgeFlange', 'MiterFlange', 'Hem', 'Jog'] },
   { id: 'bend-table', title: 'Bend table', rows: ['bendTable'] },
   // Hands-on HS-13 (2026-12-08): Rip's edges are clicked; a line to rip along instead waits folded here (it guessed the Z axis as a step)
@@ -37,8 +37,9 @@ export const PANEL_GROUPS = [
   // Hands-on HA-21 (2026-12-08): a Mate or joint panel is part, face, parent, face and the joint's own value; what the clicks set for you (what each
   // click landed on, faces against each other, which end goes in) and the relation rarely change, so they wait folded under one title
   { id: 'mate-options', title: 'Pick options', rows: ['relation', 'flip', 'axisEnds', 'fromEntity', 'toEntity'],
-    classes: ['MateSolid', 'MateSolids', 'RigidJoint', 'RevoluteJoint', 'SliderJoint', 'CylindricalJoint', 'BallJoint', 'PlanarJoint', 'PinSlotJoint'] },
+    classes: ['MateSolid', 'MateSolids', 'RigidJoint', 'RevoluteJoint', 'SliderJoint', 'CylindricalJoint', 'BallJoint', 'PlanarJoint', 'PinSlotJoint', 'UniversalJoint', 'GeneralJoint'] },
   // Constrain keeps its Flip in sight: turning a mate to the other side is part of choosing the mate there
+  { id: 'constrain-fixed', title: 'Onto a plane or an axis', rows: ['toPlane', 'toLine'], optional: true, classes: ['Constrain'] },
   { id: 'constrain-picks', title: 'Pick options', rows: ['axisEnds', 'fromEntity', 'toEntity'], classes: ['Constrain'] },
   // Tool guide re-check batch G (2026-12-09): panels that opened with every option as a step. The common case stays in sight (Extrude drafted:
   // depth and angle; Feature extrude: add or cut and how far; Loft: the sections; Thread and Threaded rod: size, length and detail); the rest
@@ -47,12 +48,13 @@ export const PANEL_GROUPS = [
   { id: 'drafted-corners', title: 'Corners when widening', rows: ['corners'], classes: ['ExtrudeDrafted'] },
   { id: 'feature-draft', title: 'Draft', rows: ['draft'], optional: true, classes: ['FeatureExtrude'] },                         // TG-212
   { id: 'feature-stop-body', title: 'Stop face on another body', rows: ['target'], classes: ['FeatureExtrude'] },
+  { id: 'loft-regions', title: 'Selected contours', rows: ['contours'], optional: true, classes: ['LoftSketches', 'LoftOptions', 'GuidedLoft'] },      // gap audit SK-106
   { id: 'loft-skin', title: 'Skin', rows: ['ruled', 'smoothing', 'continuity', 'compatible'], classes: ['LoftOptions'] },       // TG-221
   { id: 'loft-ends', title: 'Ends', rows: ['startPoint', 'startDirection', 'startTangent', 'startVector', 'endPoint', 'endDirection', 'endTangent', 'endVector'], classes: ['LoftOptions'] },
   // Loft's Thin feature (Audit PF-025): ticked on as Extrude's is, the switch `thin` set by the tick
   { id: 'loft-thin', title: 'Thin feature', rows: ['wall', 'wallSide'], optional: true, switch: 'thin', classes: ['LoftOptions'] },
   { id: 'thread-form', title: 'Thread form', rows: ['pitch', 'form', 'starts', 'hand', 'tolerance'], classes: ['ThreadOnFace', 'IsoThreadedRod'] },   // TG-245, TG-272
-  { id: 'thread-ends', title: 'Start and end', rows: ['offset', 'upToAt', 'easeOut', 'reverse'], classes: ['ThreadOnFace'] },
+  { id: 'thread-ends', title: 'Start and end', rows: ['offset', 'upToAt', 'easeOut', 'flip'], classes: ['ThreadOnFace'] },
   { id: 'rod-finish', title: 'Ends and look', rows: ['chamfer', 'material', 'colour'], classes: ['IsoThreadedRod'] },
   { id: 'pipe-radius', title: 'Radius instead of diameter', rows: ['radius'], classes: ['PipeAlongCurve'] },                     // TG-229: one size row
   { id: 'coil-sizing', title: 'Sizing and winding', rows: ['drive', 'height', 'place', 'diameter', 'section', 'hand'], classes: ['Coil'] },   // TG-199

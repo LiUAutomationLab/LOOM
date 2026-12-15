@@ -1,6 +1,6 @@
 MT AssemblyDrawing extends Documents.Profiles.DrawingProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "draw"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "The drawing that shows how parts go together.";
     concepts {
       Documents.Type;

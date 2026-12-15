@@ -6,6 +6,8 @@ knowledge Geometry.Weldments.EndCap {
   input inset "how far the cap sits inside the end when direction is internal";
   input offset "pulls the plate's edge in from the member's outside edge";
   input offsetRatio "edge offset as a share of the member's wall, instead of offset";
+  input separate "keeps the cap a body of its own with its own line in the lists; off joins it to the member";
+  input plateMaterial "material of the cap; empty uses the member's";
   input solid "the member whose end is closed";
   input thickness "plate thickness";
   aliases { "end cap"; "tube end cap"; "cap plate"; "close tube end"; }

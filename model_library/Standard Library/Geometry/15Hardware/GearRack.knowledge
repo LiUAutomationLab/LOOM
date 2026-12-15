@@ -1,0 +1,17 @@
+knowledge Geometry.Hardware.GearRack {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "A straight rack that a spur gear of the same module runs on";
+  input gearModule "the module: pitch diameter over teeth (ISO 54: 1, 1.25, 1.5, 2, 2.5, 3 ...)";
+  input teeth "the number of teeth";
+  input pressureAngle "the pressure angle; 20 degrees in ISO 53";
+  input width "the face width";
+  input back "material under the teeth; 0 takes two modules";
+  input backlash "play: how much thinner each tooth is on the pitch circle";
+  input angle "how far the gear is turned";
+  input material "the material, for the weight";
+  input axis "the axis line: starts where the part begins and runs the way it goes";
+  input axisSolid "the body whose round face, rim or edge is clicked for the axis";
+  input axisAt "a click on that round face, rim or edge";
+  aliases { "toothed rack"; "rack gear"; }
+  shows { section component; kind add; why "a machine part of its own"; }
+}

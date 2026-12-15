@@ -1,6 +1,6 @@
 MT DesignFMEA extends Documents.Profiles.WorksheetProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "worksheet"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "How a design can fail, what that does, and what prevents or detects it.";
     concepts {
       Documents.Type;

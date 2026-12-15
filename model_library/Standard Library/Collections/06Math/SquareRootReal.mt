@@ -1,14 +1,14 @@
 MT SquareRootReal {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "Square root of a non-negative Real by fourteen Newton steps, r <- (r + x / r) / 2, from r = (1 + x) / 2. Relative error below 1e-12 for x between 1e-6 and 1e4; exactly 0 for x = 0."; useWhen "Use it to compute the square root of a non-negative real value, such as a distance derived from squared terms."; }
-  methodSignature {
-    value Real value source configuration.value;
-    output Real root source algorithm.root;
+  about { summary "Square root of a non-negative Real by fourteen Newton steps, r <- (r + x / r) / 2, from r = (1 + x) / 2. Relative error below 1e-12 for x between 1e-6 and 1e4; exactly 0 for x = 0."; useWhen "Use it to compute the square root of a non-negative real value, such as a distance derived from squared terms."; }
+  outputs {
+    value Real value source parameters.value;
+    output Real root source steps.root;
   }
-  configuration {
+  parameters {
     parameter Real value domain [0,10000] default 1;
   }
-  algorithm {
+  steps {
     let Real x = inputs.value;
     let Real r0 = (1 + x) / 2;
     let Real r1 = (r0 + x / r0) / 2;

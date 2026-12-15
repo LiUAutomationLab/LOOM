@@ -7,7 +7,6 @@
 import { pickToken } from './moduleCommands.js';
 
 const CONSTRAIN = 'Geometry.Joints.Constrain';
-const RIGID = 'Geometry.Joints.RigidJoint';
 const REVOLUTE = 'Geometry.Joints.RevoluteJoint';
 const NEAR = Math.sin(0.5 * Math.PI / 180);      // half a degree
 
@@ -70,15 +69,15 @@ export function quickMatePair(entities = []) {
 }
 
 // The class and bindings the Mate panel opens with for one choice. The first pick's part moves onto the second's.
-// flip turns the part round (faces against each other become flush, a pin goes in from the other end); lock (Lock rotation) makes a concentric
-// mate a rigid joint, so the part cannot turn about the axis.
+// flip turns the part round (faces against each other become flush, a pin goes in from the other end); lock (Lock rotation) holds the turn about the axis
+// of a concentric mate: the part may still slide along it (gap audit AS-039; it used to become a rigid joint, which held the slide too).
 export function quickMateInsert(a, b, id, { flip = false, lock = false } = {}) {
   const entity = item => (item.kind === 'edge' ? '"edge"' : '"face"');
   const ends = { solid: a.solid, parent: b.solid, fromPoint: pickToken(a.at, a.way), toPoint: pickToken(b.at, b.way), fromEntity: entity(a), toEntity: entity(b) };
-  if (id === 'hinge' || (id === 'concentric' && lock)) {
-    return { class: id === 'hinge' ? REVOLUTE : RIGID, bindings: { ...ends, flip: String(Boolean(flip)), axisEnds: '"picks"' } };
+  if (id === 'hinge') {
+    return { class: REVOLUTE, bindings: { ...ends, flip: String(Boolean(flip)), axisEnds: '"picks"' } };
   }
   const kind = id === 'flush' ? 'coincident' : id;
   const flipped = (id === 'flush') !== Boolean(flip);
-  return { class: CONSTRAIN, bindings: { ...ends, kind: `"${kind}"`, flip: String(flipped), ...(pickShape(a) === 'round' && pickShape(b) === 'round' ? { axisEnds: '"picks"' } : {}) } };
+  return { class: CONSTRAIN, bindings: { ...ends, kind: `"${kind}"`, flip: String(flipped), ...(id === 'concentric' && lock ? { lockTurn: 'true' } : {}), ...(pickShape(a) === 'round' && pickShape(b) === 'round' ? { axisEnds: '"picks"' } : {}) } };
 }

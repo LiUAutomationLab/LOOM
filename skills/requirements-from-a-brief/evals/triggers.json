@@ -1,0 +1,15 @@
+{
+  "skill": "requirements-from-a-brief",
+  "pick": [
+    "Turn this brief into requirements I can check.",
+    "What should we require of this stand? Write it as limits.",
+    "Write must and should requirements from this document.",
+    "Make a list of requirements from this customer document.",
+    "Pull the measurable requirements out of this brief."
+  ],
+  "skip": [
+    "Build the part from the attached drawing.",
+    "Make the stand 20 mm higher.",
+    "Find the lightest stand that passes."
+  ]
+}

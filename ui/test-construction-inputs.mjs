@@ -42,6 +42,7 @@ test('TG-090: the wall click also names the opening, until the opening is set on
   const cls = `${G}Hardware.FastenerInHole`, click = '[Pick(0.01, 0, 0.02, 1, 0, 0)]';
   assert.deepEqual(copiedPick(cls, 'at', click, {}), { opening: 'Pick(0.01, 0, 0.02, 1, 0, 0)' });
   assert.deepEqual(copiedPick(cls, 'at', '[Pick(0.02, 0, 0.02)]', { at: click, opening: 'Pick(0.01, 0, 0.02, 1, 0, 0)' }), { opening: 'Pick(0.02, 0, 0.02)' });   // still the copy: follows
+  assert.deepEqual(copiedPick(cls, 'at', '[Pick(0.02, 0, 0.02)]', { at: click, opening: 'Pick(0.01, 0, 0.02, 0, 0, 1)' }), { opening: 'Pick(0.02, 0, 0.02)' });   // the saved copy points out of the hole (TR-068)
   assert.deepEqual(copiedPick(cls, 'at', click, { opening: 'Pick(0, 0, 0.03)' }), {});            // clicked by hand: kept
   assert.deepEqual(copiedPick(`${G}Operations.FilletEdges`, 'at', click, {}), {});
   assert.equal(constructionStep(cls, 'opening'), false);                                            // under More
@@ -132,7 +133,7 @@ test('Rows asked as steps, one-of hints, and the typed forms folded away (TG-233
 test('Row hints are merged row by row: a class named in batch I keeps its other rows', () => {
   assert.match(toolPromptFor(`${G}Solids.BoundaryFill`, 'at'), /face of each region/);
   assert.match(toolPromptFor(`${G}Solids.BoundaryFill`, 'solids'), /close off the space/);          // from toolPromptsHints.js
-  assert.match(toolPromptFor(`${G}Weldments.TrimExtendMember`, 'body'), /butt|runs on/);              // from toolPromptsWeld.js
+  assert.match(toolPromptFor(`${G}Weldments.TrimExtendMember`, 'body'), /run the end to/);              // from toolPromptsWeld.js
   assert.match(toolPromptFor(`${G}Weldments.TrimExtendMember`, 'faceAt'), /flat face/);
   assert.equal(toolLabelFor(`${G}Weldments.TrimExtendMember`, 'body'), 'Up to body');
 });
@@ -165,6 +166,14 @@ test('a one-of pair with neither row given opens on its first row and holds the 
   assert.equal(oneOfUnset('Geometry.Weldments.BentTube', { points: '[p1, p2]' }), null);
   assert.equal(oneOfUnset('Geometry.Solids.Extrude', {}), null);
   const form = readFileSync(new URL('./src/ModuleForm.jsx', import.meta.url), 'utf8');
-  assert.match(form, /row\.required \|\| \(inserting && oneOfUnset\(module\.class, values\) === row\.name\)/, 'the first step');
+  assert.match(form, /firstRow\(module\.class, steps, values, \{ inserting, oneOf: oneOfUnset\(module\.class, values\) \}\)/, 'the first step (panelRows.js)');
   assert.match(form, /oneOfUnset\(module\.class, values\) \? \[oneOfUnset/, 'counted as missing, so the preview waits');
+});
+
+test('Face distance names its two faces apart and takes one click for each; a step chosen in the history strip is the selected step (2026-12-14)', () => {
+  const cls = 'Geometry.Operations.FaceDistance';
+  assert.notEqual(toolLabelFor(cls, 'fromAt'), toolLabelFor(cls, 'at'));
+  for (const port of ['fromAt', 'at']) { assert.equal(pickLimitFor(cls, port), 1); assert.match(toolPromptFor(cls, port), /^Click the face that/); }
+  for (const other of ['SideCore', 'MouldLifter', 'WallVent', 'LivingHinge']) assert.equal(pickLimitFor(`Geometry.Operations.${other}`, 'at'), 1, other);
+  assert.match(readFileSync(new URL('./src/HistoryTimeline.jsx', import.meta.url), 'utf8'), /onClick=\{\(\) => \{[^\n]*'mt-select-feature'/);
 });

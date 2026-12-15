@@ -6,6 +6,7 @@ import os
 import re
 import sqlite3
 import threading
+import time
 from collections import OrderedDict
 from contextlib import closing, contextmanager
 from functools import lru_cache
@@ -192,13 +193,30 @@ class KnowledgeIndex:
             raise ValueError('Project folder is missing or linked outside the library')
         return dict(row)
 
-    def allowed_paths(self, project):
+    ALLOWED_SECONDS = 1.0   # one Chat request asked four times, each a walk of the whole library: 0.57 of its 0.95 s (speed audit, 2026-12-11)
+
+    def allowed_paths(self, project, fresh: bool = False):
+        """The MT files a project may use: its own and the Standard Library's. Kept for ALLOWED_SECONDS, so one request walks the library once;
+        `fresh` walks again (a path just made, not in the kept list)."""
         row = self.require_project(project)
+        kept = getattr(self, '_allowed_kept', None)
+        if kept is None:
+            kept = self._allowed_kept = {}
+        now = time.monotonic()
+        held = kept.get(project)
+        if not fresh and held and now - held[0] < self.ALLOWED_SECONDS:
+            return set(held[1])
         folders = [self.root / 'Standard Library', self.root / row['root_path']]
         # a folder that is itself a link, or really lives outside the library, contributes nothing; each file must really live inside its folder
-        return {p.relative_to(self.root).as_posix() for folder in folders
-                if not folder.is_symlink() and folder.resolve().is_relative_to(self.root)
-                for p in contained_files(folder)}
+        found = {p.relative_to(self.root).as_posix() for folder in folders
+                 if not folder.is_symlink() and folder.resolve().is_relative_to(self.root)
+                 for p in contained_files(folder)}
+        kept[project] = (now, frozenset(found))
+        return found
+
+    def has_path(self, project, path) -> bool:
+        """Whether a project may use this MT file: from the kept list, or a fresh walk when it is not there (a file made a moment ago)."""
+        return path in self.allowed_paths(project) or path in self.allowed_paths(project, fresh=True)
 
     def scoped_catalog(self, project, overrides=None):
         allowed = self.allowed_paths(project)
@@ -258,11 +276,31 @@ class KnowledgeIndex:
                 pending.append(value)
         return result
 
+    def library_fingerprint(self) -> int:
+        """Every MT file of the Standard and User Library by name, time and size: stat only, about 20 ms for 1,200 files."""
+        rows = []
+        for top in ('Standard Library', 'User Library'):
+            for folder, _, files in os.walk(self.root / top):
+                rows.extend((folder, name, *(lambda st: (st.st_mtime_ns, st.st_size))(os.stat(os.path.join(folder, name))))
+                            for name in files if name.endswith('.mt'))
+        return hash(tuple(sorted(rows)))
+
     def sync(self, project=None):
         self.initialize()
         if project is not None: self.require_project(project)
         with self.lock:
             enabled = [p['project_id'] for p in self.projects() if p['enabled'] and (project is None or p['project_id'] == project)]
+            # nothing changed since this project's last sync (no MT file added, removed, saved): its index is current. Each Chat request
+            # synced again, reading and hashing every file: 0.6 of its 0.8 s (speed audit, 2026-12-11)
+            try:
+                mark = (self.library_fingerprint(), tuple(enabled), INDEX_VERSION)
+            except OSError:
+                mark = None
+            done = getattr(self, '_synced', None)
+            if done is None:
+                done = self._synced = {}
+            if mark is not None and project in done and done[project][0] == mark:
+                return done[project][1]
             groups = [('standard', self.root / 'Standard Library'), *[(p, self.root / 'User Library' / p) for p in enabled]]
             definitions = {}
             for scope, folder in groups:
@@ -310,8 +348,11 @@ class KnowledgeIndex:
             pruned += self._drop_excluded()
             if pruned:
                 self.compact()
-            return {'classes': counts, 'standard_db': str(self.standard_db), 'user_db': str(self.user_db), 'indexer_version': INDEX_VERSION,
-                    'pruned': pruned}
+            result = {'classes': counts, 'standard_db': str(self.standard_db), 'user_db': str(self.user_db), 'indexer_version': INDEX_VERSION,
+                      'pruned': pruned}
+            if mark is not None:
+                done[project] = (mark, result)
+            return result
 
     def dependency_hashes(self, definitions):
         """For each class of `definitions` ({(scope, name): (path, source hash)}), one hash of everything its index rows read from other classes:
@@ -427,8 +468,9 @@ class KnowledgeIndex:
             values = [row.get(k) for k in columns]
             con.execute('INSERT INTO mt_element(project_id,revision_id,element_id,parent_element_id,execution_support,' + ','.join(columns) + ') VALUES(' + ','.join('?' for _ in range(len(columns)+5)) + ')',
                         [scope, revision_id, paths[row['symbol_path']], paths.get(row.get('parent_path')), support, *values])
+        from mtstudio.language.mt_words import path_id
         def resolve(ref, owner=None):
-            ref = ref.replace('geometryObjects.', 'geometry.', 1)
+            ref = path_id(ref.replace('geometryObjects.', 'geometry.', 1))      # the records have the ids of before the rename (mt_words)
             choices = [ref] if ref.startswith(('geometry.', 'collections.', 'components.', 'expressions.', 'algorithm.', 'declarations.', 'contract.', 'configuration.', 'engineering.', '@')) else ['configuration.'+ref, 'components.'+ref, 'expressions.'+ref, 'algorithm.'+ref, 'collections.'+ref, 'geometry.'+ref, 'engineering.'+ref, 'geometry.output.'+ref, ref]
             if ref.startswith('inputs.'): choices.insert(0,'methodSignature.'+ref.removeprefix('inputs.'))
             model_scope=owner and owner.startswith(('components.','expressions.'))

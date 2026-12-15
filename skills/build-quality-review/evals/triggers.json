@@ -1,0 +1,14 @@
+{
+  "skill": "build-quality-review",
+  "pick": [
+    "Review how this model is built and tidy it up.",
+    "Is this model well built, or will it fall over when I change the length?",
+    "Check the build quality of the bracket before I hand it over.",
+    "Clean up the model: remove unused steps and make it easy to change."
+  ],
+  "skip": [
+    "The model does not build any more, repair it.",
+    "Review the bracket for manufacturing: can the shop make it?",
+    "Make the plate 5 mm thicker."
+  ]
+}

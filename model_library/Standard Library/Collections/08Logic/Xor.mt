@@ -2,19 +2,18 @@ MT Xor {
   descriptor {
     version "0.12"; usage Template;
   }
-  methodSignature {
-    values configuration;
-    output Boolean result source algorithm.result;
+  outputs {
+    output Boolean result source steps.result;
   }
-  configuration {
+  parameters {
     parameter Boolean left required;
     parameter Boolean right required;
   }
-  algorithm {
+  steps {
     let Boolean result = inputs.left != inputs.right;
   }
 
-  naturalLanguage {
+  about {
     summary "Return true when exactly one Boolean input is true."; useWhen "Use it when you need a true result only if exactly one of two conditions is met, not both.";
   }
 }

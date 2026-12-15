@@ -1,12 +1,11 @@
 MT NacaCamberPoint {
   descriptor { version "0.2"; usage Template; }
-  naturalLanguage { summary "Point on the mean camber line of a NACA four-digit section at a chord fraction, placed, twisted, rolled and mirrored like NacaFourDigitProfile, with the local half thickness. The square root in the thickness law is computed with six Newton steps."; useWhen "Pick it to get a single point on the NACA camber line with its local half thickness."; }
-  methodSignature {
-    values configuration;
-    output Point point source algorithm.camber.point;
-    output Length halfThickness source algorithm.halfThickness;
+  about { summary "Point on the mean camber line of a NACA four-digit section at a chord fraction, placed, twisted, rolled and mirrored like NacaFourDigitProfile, with the local half thickness. The square root in the thickness law is computed with six Newton steps."; useWhen "Pick it to get a single point on the NACA camber line with its local half thickness."; }
+  outputs {
+    output Point point source steps.camber.point;
+    output Length halfThickness source steps.halfThickness;
   }
-  configuration {
+  parameters {
     parameter Length chord domain [0.001 m,100 m] default 1 m;
     parameter Real maxCamber domain [0,0.095] default 0.02;
     parameter Real camberPosition domain [0.1,0.9] default 0.4;
@@ -19,7 +18,7 @@ MT NacaCamberPoint {
     parameter Angle roll domain [-180 deg,180 deg] default 0 deg;
     parameter Real side domain [-1,1] default 1;
   }
-  algorithm {
+  steps {
     check inputs.side * inputs.side == 1;
     let Real x = inputs.fraction;
     // Square root of x by Newton's method: r <- (r + x / r) / 2, starting from 1.

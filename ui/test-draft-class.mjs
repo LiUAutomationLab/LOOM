@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { asClassOf, classOf } from './src/draftClass.js';
 
-const part = 'MT Small_Box {\n  descriptor { role Part; }\n  algorithm { module Geometry.Solids.Box box; }\n}\n';
+const part = 'MT Small_Box {\n  descriptor { role Part; }\n  steps { module Geometry.Solids.Box box; }\n}\n';
 
 test('a Chat part takes the open file\'s class name, and nothing else changes', () => {
   const put = asClassOf(part, 'User Library/NewModel/NewModel.mt');

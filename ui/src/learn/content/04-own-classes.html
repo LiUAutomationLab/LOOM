@@ -55,7 +55,7 @@
   <h3><span class="tag build">Build</span>SkinAt: read the skin anywhere</h3>
   <p>A frame can sit anywhere along the fuselage, not only at one of the four sections. So you need the radius and the centre height of the skin at <em>any</em> station. Create <code>SkinAt.mt</code>:</p>
 <!--file:SkinAt.mt-->
-  <p>Read the algorithm in three parts.</p>
+  <p>Read the steps in three parts.</p>
   <ul>
     <li><strong>Which segment?</strong> <code>count(list)</code> is the number of entries. The loop walks over the inner sections and, with <code>if</code>, notes each one that lies before the station; the number of notes is the segment the station is in. At 6 m one inner section (2.5 m) is passed, so the station is in segment 1, the cabin.</li>
     <li><strong>How far along it?</strong> <code>fraction</code> runs from 0 at the segment's start to 1 at its end. The skin is straight between two sections, so radius and height follow the same straight line.</li>
@@ -63,7 +63,7 @@
   </ul>
   <p>The lists arrive as values with defaults (the standard fuselage), so SkinAt can be opened and tested alone, like RoundSection.</p>
   <p><span class="tag check">Check</span>In 3D the marker sits on the top line at x = 6 m. Change <code>station</code> in <b class="ui">Inspect</b> to <code>10</code>: the marker moves onto the tail slope, lower down. Halfway along the tail the radius is 0.6 m and the centre is 0.3 m up, so the top of the skin is at 0.9 m. Set it back to 6.</p>
-  <p><span class="tag break">Break it</span>Set <code>station</code> to <code>13</code>. Under the field: <em>SkinAt.mt:23: MT compute check failed: condition</em>. Line 23 is <code>check inputs.station &lt;= inputs.positions[last];</code>: there is no skin behind the tail. The value is not applied; type 6 back into the field.</p>
+  <p><span class="tag break">Break it</span>Set <code>station</code> to <code>13</code>. Under the field: <em>SkinAt.mt:23: MT compute check failed: inputs.station &lt;= inputs.positions[last]</em>. Line 23 is <code>check inputs.station &lt;= inputs.positions[last];</code>: there is no skin behind the tail. The value is not applied; type 6 back into the field.</p>
 </div></li>
 </ol>
 
@@ -95,11 +95,11 @@
     <tbody>
       <tr><td>swap the last two lines: <code>ring.target = bore.solid;</code> and <code>ring.tool = body.solid;</code></td><td><em>RingFrame.mt:59: Boolean difference produced 2 separate solids where one solid is needed: set bodies = &quot;keep all&quot; to keep them as a multi-body part (a later Boolean union whose tool bridges them makes one solid again), or change the cut so it leaves one piece</em>: cutting the short body out of the long bore leaves its two ends</td></tr>
       <tr><td><code>outer.radius = face.radius - inputs.depth;</code></td><td><em>RingFrame.mt:59: Boolean difference produced no solid (the result is empty)</em>: the body is now no bigger than the bore, so nothing is left</td></tr>
-      <tr><td>set <code>depth</code> to 1 in Inspect</td><td><em>RingFrame.mt:26: RingFrame.mt:48: make_output.each_k[0].inner.radius: outside the declared MT domain limit</em></td></tr>
-      <tr><td>set <code>station</code> to 11.99 in Inspect</td><td><em>RingFrame.mt:26: RingFrame.mt:30: SkinAt.mt:23: MT compute check failed: condition</em></td></tr>
+      <tr><td>set <code>depth</code> to 1 in Inspect</td><td><em>RingFrame.mt:26: RingFrame.mt:50: make_output.each_k[0].inner.radius: outside the declared MT domain limit</em></td></tr>
+      <tr><td>set <code>station</code> to 11.99 in Inspect</td><td><em>RingFrame.mt:26: RingFrame.mt:30: SkinAt.mt:23: MT compute check failed: inputs.station &lt;= inputs.positions[last]</em></td></tr>
     </tbody>
   </table></div>
-  <p>For the last two the message appears under the field in Inspect, and the value is not applied. They are <strong>chains</strong>: read them from left to right as "in the loop on line 26, at the module on line 48, …". The end of the chain is where the rule was broken, and it is not in the file you were editing. A depth of 1 m asks for an inner circle of radius 0: <code>RoundSection</code> itself refuses that, through the domain you gave its <code>radius</code>. A station of 11.99 m puts the back of the bore behind the tail: <code>SkinAt</code> refuses that.</p>
+  <p>For the last two the message appears under the field in Inspect, and the value is not applied. They are <strong>chains</strong>: read them from left to right as "in the loop on line 26, at the input on line 50, …". The end of the chain is where the rule was broken, and it is not in the file you were editing. A depth of 1 m asks for an inner circle of radius 0: <code>RoundSection</code> itself refuses that, through the domain you gave its <code>radius</code>. A station of 11.99 m puts the back of the bore behind the tail: <code>SkinAt</code> refuses that.</p>
   <p class="note">You wrote neither rule in RingFrame. A domain or a check written once inside a class protects every model that uses the class.</p>
   <p>Undo the two mistakes in the code, type the old values back into the fields, and save.</p>
 </div></li>

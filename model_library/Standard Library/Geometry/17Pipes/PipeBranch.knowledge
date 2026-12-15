@@ -7,6 +7,7 @@ knowledge Geometry.Pipes.PipeBranch {
   input size "the nominal size of the header pipe";
   input branchSize "the nominal size of the branch; decides tee, reducing tee or olet";
   input material "the pipe material";
+  input header "the pipe it stands on; the header output is that pipe cut for it";
   aliases { "pipe branch"; "branch connection"; "reducing tee"; "branch pipe"; }
   works "a tee or branch connection at a distance and angle along a route";
   input colour "display colour of the part; empty uses the default";

@@ -1,5 +1,5 @@
 # One-command setup for LOOM.
-#   pwsh -File .\setup.ps1             Studio and its app features (Motion, mesh tools, PDF drawings, Oscar's voice)
+#   pwsh -File .\setup.ps1             Studio and its app features (Motion, mesh tools, PDF drawings, the helper's voice)
 #   pwsh -File .\setup.ps1 -Extras     also the opt-in extras: Claude as the chat model, pytest for developers
 #   pwsh -File .\setup.ps1 -SkipModels Studio only: no app features, voice files or Ollama models
 # Finds or installs Python 3.12 and Node.js 24 in user folders (no admin rights and
@@ -14,7 +14,7 @@ Set-Location $PSScriptRoot
 # stop before anything is installed.
 $root = [IO.Path]::GetPathRoot($PSScriptRoot)
 if ($root.StartsWith('\\') -or ([IO.DriveInfo]::new($root).DriveType -eq [IO.DriveType]::Network)) {
-    throw "This folder is on a network drive ($PSScriptRoot), where the UI build fails. Clone or move the repo to a local drive such as C:\Users\$env:USERNAME\MT2\cadagent and run this script there."
+    throw "This folder is on a network drive ($PSScriptRoot), where the UI build fails. Clone or move the repo to a local drive such as C:\Users\$env:USERNAME\LOOM and run this script there."
 }
 
 $PythonVersion = '3.12'
@@ -196,7 +196,7 @@ function Install-OptionalPackage([string]$package) {
     return $ok
 }
 
-# App features (`# optional:` lines): Motion, the mesh tools, PDF drawings, Oscar's Kokoro voice. Kokoro also needs its two voice files.
+# App features (`# optional:` lines): Motion, the mesh tools, PDF drawings, the helper's Kokoro voice. Kokoro also needs its two voice files.
 function Install-OptionalFeatures {
     $packages = @(Get-OptionalLines 'optional')
     if ($SkipModels -or -not $packages) { return }
@@ -207,7 +207,7 @@ function Install-OptionalFeatures {
         if ($ok -and $package -like 'kokoro-onnx*') { $kokoro = $true }
     }
     if (-not ($packages | Where-Object { $_ -like 'kokoro-onnx*' })) { return }
-    Write-Host "Oscar's Kokoro voice files (about 120 MB, once)..."
+    Write-Host "The helper's Kokoro voice files (about 120 MB, once)..."
     $failed = $true
     if ($kokoro) {
         $ErrorActionPreference = 'Continue'
@@ -235,7 +235,7 @@ function Install-Extras {
 try { Install-Extras } catch { Write-Host "Opt-in extras skipped: $($_.Exception.Message)" }
 
 # --- Optional Ollama models (`# ollama:` lines of requirements.txt) ---
-# Oscar's voice (phonon) is optional: it needs Ollama 0.40.9 or later and, for now, Apple Silicon. Setup tries to pull each listed
+# The helper's voice (phonon) is optional: it needs Ollama 0.40.9 or later and, for now, Apple Silicon. Setup tries to pull each listed
 # model, says plainly if it cannot, and carries on. Modelling never depends on it; Oscar then uses this computer's own voice.
 function Install-OptionalModels {
     $models = @(Get-OptionalLines 'ollama')

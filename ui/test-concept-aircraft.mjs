@@ -18,7 +18,7 @@ async function openAircraft(viewport) {
   await page.goto(url);
   await openByName(page, 'ConceptAircraft');
   await page.locator('.library-model-workspace[data-source-path="User Library/ConceptAircraft/ConceptAircraft.mt"]').waitFor();
-  await page.locator('.lens-switch button').filter({ hasText: '3D' }).click();
+  await page.locator('.lens-switch button[data-view="three"]').click();
   await page.locator('.three-stats').getByText('21 points').waitFor();
   await page.locator('.three-stats').getByText('18 lines').waitFor();
   await page.locator('.three-stats').getByText('7 curves').waitFor();
@@ -32,7 +32,7 @@ async function openWing(viewport) {
   await page.goto(url);
   await openByName(page, 'User Library/ConceptAircraft/library/Wing.mt');
   await page.locator('.library-model-workspace[data-source-path="User Library/ConceptAircraft/library/Wing.mt"]').waitFor();
-  await page.locator('.lens-switch button').filter({ hasText: '3D' }).click();
+  await page.locator('.lens-switch button[data-view="three"]').click();
   await page.locator('.three-stats').getByText('4 points').waitFor();
   await page.locator('.three-stats').getByText('2 lines').waitFor();
   await page.locator('.three-stats').getByText('4 curves').waitFor();

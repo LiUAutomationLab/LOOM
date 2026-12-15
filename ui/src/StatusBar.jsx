@@ -5,6 +5,8 @@ import { formatSize, formatVolume } from './format.js';
 import { useSettings } from './useSettings.js';
 import { useDisplayUnits } from './documentSettings.js';
 import { Bell, CircleX, TriangleAlert } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
+import BuildTimes from './BuildTimes.jsx';
 import './ideas.css';
 
 // A quiet chip when the server's code, or the interface build, is newer than what this window runs; a click says which files and how to update.
@@ -12,7 +14,7 @@ import './ideas.css';
 function FreshnessChip() {
   const reply = useFreshness(), loaded = useMemo(() => loadedBundle(), []);
   const note = describeFreshness(reply, loaded);
-  const [open, setOpen] = useState(false), [dismissed, setDismissed] = useState(''), [copied, setCopied] = useState(''), [updating, setUpdating] = useState(''), [report, setReport] = useState(''), [place, setPlace] = useState({ right: 14, bottom: 30 });
+  const [open, setOpen] = useState(false), [dismissed, setDismissed] = useState(''), [copied, setCopied] = useState(''), [updating, setUpdating] = useState(''), [busy, setBusy] = useState(false), [report, setReport] = useState(''), [place, setPlace] = useState({ right: 14, bottom: 30 });
   const root = useRef(null), chip = useRef(null), pop = useRef(null), command = useRef(null);
   useEffect(() => {
     if (!open) return undefined;
@@ -21,12 +23,13 @@ function FreshnessChip() {
     return () => { window.removeEventListener('keydown', away); window.removeEventListener('pointerdown', away); };
   }, [open]);
   if (!note || dismissed === note.signature) return null;   // (every hook is above this line: a hook below it makes React count a different number of hooks when the chip appears, and the whole page goes blank)
-  const update = async () => {
-    setReport('');
+  const update = async (force = false) => {
+    setReport(''); setBusy(false);
     setUpdating('Updating: pulling, rebuilding and restarting. This page reloads when the Studio is back.');
-    const result = await runUpdate();
+    const result = await runUpdate({ force });
     if (result.status === 'restarted') { window.location.reload(); return; }
     if (result.log) setReport(result.log);
+    if (result.status === 'working') { setBusy(true); setUpdating(`${result.message} It would stop with the Studio, so nothing was updated.`); return; }
     setUpdating(result.status === 'refused' ? result.message
       : result.status === 'unchanged' ? 'The Studio did not restart: the update stopped before that. What it said is below (the whole report is output/update-studio.log).'
       : 'The Studio went down and has not come back yet. Check output/update-studio.log, or start it again by hand.');
@@ -42,10 +45,10 @@ function FreshnessChip() {
       <i aria-hidden="true" />{note.label}</button>
     {open && createPortal(<div className="status-fresh-pop" role="dialog" aria-label={note.label} ref={pop} style={place}>
       <p>{note.detail}</p>
-      {note.server && note.command && <div className="status-fresh-actions"><button type="button" className="primary" disabled={updating.startsWith('Updating')} onClick={update}>Update and restart</button></div>}
+      {note.server && note.command && <div className="status-fresh-actions"><button type="button" className="primary" disabled={updating.startsWith('Updating')} onClick={() => update()}>Update and restart</button>{busy && <button type="button" onClick={() => update(true)}>Update anyway</button>}</div>}
       {updating && <p className="status-fresh-copied" role="status">{updating}</p>}
       {report && <pre className="status-fresh-report" aria-label="What the update said">{report}</pre>}
-      {note.command && <><p className="status-fresh-how">Or run one command in a terminal: it does the pull, the rebuild and the restart (add <b>-Check</b> to only see what is out of date):</p><code ref={command}>{note.command}</code>
+      {note.command && <><p className="status-fresh-how">Or run this in a terminal: <InfoTip about="the command">It does the pull, the rebuild and the restart. Add <b>-Check</b> to only see what is out of date.</InfoTip></p><code ref={command}>{note.command}</code>
         <div className="status-fresh-actions"><button type="button" onClick={copy}>Copy update command</button></div></>}
       {note.server && !note.command && <p className="status-fresh-how">Stop the Studio and start it again to load the new code.</p>}
       {note.ui && <div className="status-fresh-actions"><button type="button" onClick={() => window.location.reload()}>Reload this page</button></div>}
@@ -88,15 +91,15 @@ export default function StatusBar({ name = '', path = '', dirty = false, onCopyP
     <span className="status-name">{name || 'No model open'}</span>
     {path && <button type="button" className="status-path" title="Copy the file path" onClick={onCopyPath}>{path}</button>}
     {path && <span className={`status-state ${dirty ? 'modified' : ''}`}>{dirty ? 'Modified' : 'Saved'}</span>}
-    {path && <button type="button" className="status-problems" title="Problems (Ctrl+Shift+M): open the list" aria-label={`${problems.errors} errors, ${problems.warnings} warnings. Open the Problems list`} onClick={() => window.dispatchEvent(new Event('mt-open-problems'))}><CircleX size={12} /><span className="errs">{problems.errors}</span><TriangleAlert size={12} /><span className="warns">{problems.warnings}</span></button>}
-    {prompt && <span className="status-prompt" title="What the open command wants next">{prompt}</span>}
+    {path && <button type="button" className="status-problems" title="Problems (Ctrl+Shift+M): open the list" aria-label={`${problems.errors + problems.warnings} problems: ${problems.errors} to fix, ${problems.warnings} to check. Open the Problems list`} onClick={() => window.dispatchEvent(new Event('mt-open-problems'))}><CircleX size={12} /><span className="errs">{problems.errors}</span><TriangleAlert size={12} /><span className="warns">{problems.warnings}</span></button>}
     <span className="status-extra" ref={statusRef} />
-    {prompt && <span className="status-prompt" role="status" aria-label="Next step">{prompt}</span>}
+    {prompt && <span className="status-prompt" role="status" aria-label="Next step" title="What the open command wants next">{prompt}</span>}
     {sketchStats && <span className="status-sketch" title="The open sketch">Sketch: {sketchStats.text}</span>}
-    {stats && !sketchStats && <>
+    {stats && name && !sketchStats && <>
       <span title="Solids in the preview">{stats.bodies} {stats.bodies === 1 ? 'body' : 'bodies'}</span>
       {stats.volume > 0 && <span title="Total volume of the solids">{formatVolume(stats.volume, units, decimals)}</span>}
       {stats.size && <span title="Overall size, x × y × z">{formatSize(stats.size, units, decimals)}</span>}</>}
+    {path && <BuildTimes />}
     <span className="status-spacer" />
     <FreshnessChip />
     <button type="button" className={`status-notices${noticesUnread ? ' has-unread' : ''}`} key={noticesUnread ? `u${noticesUnread}` : 'none'}

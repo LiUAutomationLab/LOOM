@@ -1,13 +1,13 @@
 MT Function {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "What a system must do, apart from what does it.";
     concepts {
       Systems.Function;
     }
   }
 
-  configuration {
+  parameters {
     parameter String verb default "";
     parameter String object default "";
   }

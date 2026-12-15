@@ -24,7 +24,11 @@ MESH_QUALITY = __import__('contextvars').ContextVar('mesh_quality', default='nor
 MESH_DETAIL = __import__('contextvars').ContextVar('mesh_detail', default=None)   # {output port or label: quality}: Browser > body > Mesh detail
 SHEET_FLAT = __import__('contextvars').ContextVar('sheet_flat', default=False)    # Sheet > Flatten: sheet-metal parts shown flat, no module added (audit SM-005)
 SMALL_BODY = 0.03       # metres of bounding-box diagonal under which a body is meshed without the surface check (see _mesh_made)
-QUALITY_FACTORS = {'coarse': (3.0, 0.5), 'normal': (1.0, 0.25), 'fine': (0.5, 0.15), 'ultra': (0.25, 0.1)}   # deflection scale, angular
+# quality: (deflection scale, how far an edge turns between two points, the same inside a face), in radians. The eye follows the edges: a circle of 25
+# lines (0.25) looked like a polygon, one of 42 (0.15) does not, while the inside of a face is shaded smoothly and may stay coarse. A body of few
+# faces (a bar, a ring) is cheap, so its edges are cut finer still. Bicycle: 0.46 to 0.98 million triangles and 2.5 s more meshing, once (2026-12-13).
+QUALITY_FACTORS = {'coarse': (3.0, 0.5, 1.0), 'normal': (1.0, 0.15, 0.5), 'fine': (0.5, 0.1, 0.3), 'ultra': (0.25, 0.07, 0.2)}
+SIMPLE_FACES, SIMPLE_ANGLE = 60, 2 / 3      # normal: 0.1, 63 lines a circle
 # STEP files are read only from inside this folder (the model library), by a path relative to it.
 STEP_ROOT = __import__('pathlib').Path(__file__).resolve().parents[2] / 'model_library'
 
@@ -41,6 +45,8 @@ def _num(value, name, *, positive=False, nonnegative=False):
 
 
 def _point(point, name='point'):
+    if isinstance(point, dict) and 'named' in point:
+        raise ValueError(f'{name} is the face {point["named"]}: Face("...") is for the two faces of a mate or a joint. Write Pick(x, y, z) here')
     coords = tuple(point['coordinates'])
     if len(coords) != 3:
         raise ValueError(f'{name} requires a three-dimensional point')
@@ -69,7 +75,29 @@ def _facing_of(points):
     for point in points or []:
         direction = point.get('direction') if isinstance(point, dict) else None
         result.append(list(_direction(direction, 'pick direction')) if direction else None)
+        if isinstance(point, dict) and point.get('face') and 'coordinates' in point:      # the name the file gives the face or edge (audit SK-125)
+            from mtstudio.kernel import pick_memory
+            pick_memory.note_name(_point(point), result[-1], point['face'])
     return result if any(item is not None for item in result) else None
+
+
+class PickedPoint(list):
+    """Coordinates of a click that remember which way the face or edge there pointed (`facing`, or None). Used while an operation works out
+    its inputs; a build spec keeps the direction under its own key, since this is a plain list once it is written down."""
+    facing = None
+
+
+def picked_point(point, name='at'):
+    """The coordinates of a pick with its direction kept on them. `_point` alone drops it, and a face that then moved is not found again."""
+    result = PickedPoint(_point(point, name))
+    result.facing = (_facing_of([point]) or [None])[0]
+    return result
+
+
+def facing_key(point):
+    """{'facing': direction} for a build spec when the pick carries one, else nothing (the spec of a plain point stays as it was)."""
+    way = getattr(point, 'facing', None)
+    return {'facing': list(way)} if way else {}
 
 
 def _line(axis, name='axis'):
@@ -284,8 +312,8 @@ def _make_pipe(s):
     from OCP.BRepOffsetAPI import BRepOffsetAPI_MakePipeShell
     from OCP.gp import gp_Circ, gp_Pnt, gp_Vec
     points = [tuple(p) for p in s['points']]
-    if s.get('round'):   # a rounded polyline: lines and tangent arcs, so no corner transition is needed
-        wire, _, tangent = _spine_of(points, False, s['round'])
+    if s.get('round') or s.get('segments'):   # a rounded polyline: lines and tangent arcs, so no corner transition is needed; a sketch path: its own edges
+        wire, _, tangent = _segments_spine(s['segments']) if s.get('segments') else _spine_of(points, False, s['round'])
 
         class _Spine:   # answers .Wire() like the makers below
             def Wire(self):
@@ -413,6 +441,52 @@ def _path_points(path):
     if str(path.get('kind', '')) == 'rounded polyline' and path.get('samples'):
         return [tuple(p) for p in path['samples']]
     return [_point(p, 'path') for p in path['points']]
+
+
+def path_segments(path):
+    """A sketch path's own lines, arcs and splines, when the samples beside them still lie on them; else None. A sweep along the samples failed
+    where a long line meets the short pieces of an arc (a U handle, reported 2026-12-07). A step that moved or cut the curve may have kept
+    the old segments beside its new points, so each end (and the middle of each arc) must be one of the points, in the same order."""
+    segments = path.get('segments')
+    if not segments or len(segments) < 2:
+        return None
+    points = [_point(p, 'path') for p in path['points']]
+
+    def after(place, start):
+        return next((i for i in range(start, len(points)) if math.dist(points[i], place) <= 1e-6), None)
+    at = 0
+    for number, segment in enumerate(segments):
+        if segment['kind'] in ('line', 'arc'):
+            places = [segment['a'], *([segment['m']] if segment['kind'] == 'arc' else []), segment['b']]
+        elif segment['kind'] == 'spline' and not segment.get('closed'):
+            places = [segment['points'][0], segment['points'][-1]]
+        elif segment['kind'] == 'bspline':
+            places = [segment['poles'][0], segment['poles'][-1]]
+        else:
+            return None
+        for place in places:
+            found = after(place, at)
+            if found is None or (number == 0 and place is places[0] and found != 0):
+                return None
+            at = found
+    return segments if at == len(points) - 1 else None
+
+
+def _segments_spine(segments):
+    """(wire, start, direction at the start) of a path given as exact edges."""
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeWire
+    from OCP.gp import gp_Pnt, gp_Vec
+    maker, first = BRepBuilderAPI_MakeWire(), None
+    for segment in segments:
+        edge = _sketch_edge(segment, (0.0, 0.0, 1.0))      # the normal is for circles and ellipses, which are not path segments
+        first = first or edge
+        maker.Add(edge)
+    if not maker.IsDone():
+        raise ValueError('The pieces of the path do not meet end to end')
+    curve, start, vector = BRepAdaptor_Curve(first), gp_Pnt(), gp_Vec()
+    curve.D1(curve.FirstParameter(), start, vector)
+    return maker.Wire(), (start.X(), start.Y(), start.Z()), (vector.X(), vector.Y(), vector.Z())
 
 
 def _spine_of(points, smooth, rounded=None):
@@ -587,7 +661,7 @@ def _make_sweep(s):
     from OCP.TopoDS import TopoDS
     from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
     points, smooth = [tuple(p) for p in s['points']], bool(s.get('smooth'))
-    spine, start, tangent = _spine_of(points, smooth, s.get('round'))
+    spine, start, tangent = _segments_spine(s['segments']) if s.get('segments') else _spine_of(points, smooth, s.get('round'))
     end_scale = float(s.get('endScale', 1.0))
     auxiliary = None
     if s.get('guide'):   # a guide curve beside the path: the section turns so that the direction from the path to the guide stays the same relative to it
@@ -716,8 +790,8 @@ def _make_coil(s):
     return _single_solid(pipe.Shape(), 'Coil')
 
 
-FACE_SELECTORS = ('all', 'planar', 'curved', 'cylindrical', 'top', 'bottom', 'vertical', 'horizontal',
-                  'normal:+x', 'normal:-x', 'normal:+y', 'normal:-y', 'normal:+z', 'normal:-z')
+from mtstudio.kernel import selector_grammar as _selectors   # the words and their meanings, written once
+FACE_SELECTORS = _selectors.words('face')
 NAME_THE_FACES = ('Name the faces: a selector (' + ', '.join(FACE_SELECTORS) + ', comma separated) or points on them in at')
 
 
@@ -752,7 +826,7 @@ def _select_faces(shape, selector, near=(), facing=None):
     names = [part.strip().lower() for part in str(selector or '').split(',') if part.strip()]
     unknown = [name for name in names if name not in FACE_SELECTORS]
     if unknown:
-        raise ValueError(f"Unknown face selector {unknown[0]!r}. Use one or more of: {', '.join(FACE_SELECTORS)} (comma separated)")
+        raise ValueError(_selectors.refusal(unknown[0], 'face'))
     if not names and not near:
         raise ValueError(NAME_THE_FACES)
     box = Bnd_Box()
@@ -1049,14 +1123,15 @@ def _boolean_shape(kind, a, b, fuzzy=None):
     return shape
 
 
-LOST_TOOL = 1e-9     # share of the volume: a union whose volume is one operand's, or a cut that left the target as it was, is looked at again
+LOST_TOOL = 1e-6     # share of the volume: a union whose volume is one operand's, or a cut that left the target as it was, is looked at again. (It was
+                     # 1e-9: a slot whose corner lay 0.3 micrometres off a sloped edge was not cut, and the uncut solid had changed by 7e-8.)
+TINY_TOOL = 1e-9     # a tool smaller than this share of the result could be in it without showing in the volume
 LOST_FUZZY = 1e-6    # metres: the fuzzy value of that second look
 
 
 def _volume(shape):
-    """For the lost-tool check below: it asks whether a Boolean's result has the same volume as an operand to 1e-9, which only a result made of
-    that operand's own faces has; the default integration gives such shapes the same value (and Gauss-Kronrod at 1e-6 could not tell 1e-9
-    either), and is many times quicker once a face is a spline."""
+    """For the lost-tool check below: it asks whether a Boolean's result has the same volume as an operand to a millionth; the default
+    integration gives a result made of that operand's own faces the same value, and is many times quicker once a face is a spline."""
     from mtstudio.kernel.occ_compat import shape_volume
     return shape_volume(shape, fast=True)
 
@@ -1095,7 +1170,7 @@ def _not_lost(kind, a, b, shape):
     if va <= 0 or vb <= 0:
         return shape
     if kind == 'union':
-        suspect = min(va, vb) > LOST_TOOL * vr and abs(vr - max(va, vb)) <= LOST_TOOL * vr
+        suspect = min(va, vb) > TINY_TOOL * vr and abs(vr - max(va, vb)) <= LOST_TOOL * vr
     else:
         suspect = abs(vr - va) <= LOST_TOOL * va
     if not suspect:
@@ -1112,8 +1187,8 @@ def _not_lost(kind, a, b, shape):
 
 
 def _gap_between(a, b):
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-    distance = BRepExtrema_DistShapeShape(a, b)
+    from mtstudio.kernel.true_distance import distance as true_distance
+    distance = true_distance(a, b)
     return distance.Value() if distance.IsDone() else None
 
 
@@ -1172,7 +1247,7 @@ def _unique_edges(shape):
     return [occ_edge(edges.FindKey(i)) for i in range(1, edges.Extent() + 1)]
 
 
-SELECTORS = ('all', 'straight', 'circular', 'holes', 'convex', 'concave', 'parallel-x', 'parallel-y', 'parallel-z', 'top', 'bottom')
+SELECTORS = _selectors.words('edge')
 
 
 def _hole_edges(shape):
@@ -1255,6 +1330,22 @@ def _direction_at(measure, candidate, what):
     return (vector.X() / size, vector.Y() / size, vector.Z() / size) if size > 1e-12 else None
 
 
+def _moved_along(measures, point, want):
+    """The one flat face that faces the way the pick did and has the pick straight above or below it: the clicked face after a thickness or a
+    height changed, however far it moved. None when there is no such face, or more than one (a stepped part)."""
+    found = []
+    for distance, face, measure in measures:
+        normal = _face_normal(face)
+        if normal is None or sum(a * b for a, b in zip(normal, want)) < 0.999 or not (measure.IsDone() and measure.NbSolution()):
+            continue
+        q = measure.PointOnShape2(1)
+        gap = [q.X() - point[0], q.Y() - point[1], q.Z() - point[2]]
+        along = sum(a * b for a, b in zip(gap, normal))
+        if math.sqrt(max(sum(c * c for c in gap) - along * along, 0.0)) <= 1e-6:
+            found.append(face)
+    return found[0] if len(found) == 1 else None
+
+
 GROWTH = (1.0, 2.5, 5.0)   # how far a directed pick searches, in multiples of 2% of the diagonal: 2%, 5%, 10%
 
 
@@ -1285,6 +1376,24 @@ def _nearest_shapes(shape, candidates, points, what='edge', facing=None):
         for edge in candidates:
             measure = BRepExtrema_DistShapeShape(vertex, edge)
             measures.append((measure.Value() if measure.IsDone() else math.inf, edge, measure))
+        from mtstudio.kernel import pick_memory
+        called, name = pick_memory.named(what, point, want, shape, candidates)      # the name in the file goes before the place (audit SK-125)
+        if len(called) > 1:      # the step made several like it, or a cut split it: the one at the place, and never a guess
+            near = [row for row in measures if any(row[1].IsSame(one) for one in called)]
+            least = min(row[0] for row in near)
+            if least > reach:
+                again = pick_memory.recall_on(what, point, want, [(row[0], row[1], None, True) for row in near], reach / 0.02, shape)
+                if again is None:
+                    raise ValueError(f'{len(called)} {what}s are {name} now and none is at the pick ({", ".join(f"{c * 1000:g}" for c in point)}) mm. Pick it again')
+                called = [again]
+            else:
+                called = [row[1] for row in near if row[0] <= least + 1e-9]
+        if called:
+            chosen += [one for one in called if one not in chosen]
+            pick_memory.remember(what, point, want, called, shape)
+            continue
+        if name and pick_memory.REANCHORED.get() is not None:
+            pick_memory.REANCHORED.get().append({'what': what, 'point': list(point), 'by': 'gone', 'name': name})
         best = min((row[0] for row in measures), default=math.inf)
         where = ', '.join(f'{c:g}' for c in point)
         if want is None:
@@ -1305,7 +1414,10 @@ def _nearest_shapes(shape, candidates, points, what='edge', facing=None):
                 rows.append((distance, edge, way, way is not None and abs(sum(a * b for a, b in zip(way, want))) >= FACING_TOLERANCE))
         matching, step = [], GROWTH[0]
         for step in GROWTH:
-            matching = [(distance, edge) for distance, edge, _, aligned in rows if aligned and distance <= reach * step]
+            near = [(distance, edge, way) for distance, edge, way, aligned in rows if aligned and distance <= reach * step]
+            if what == 'face' and len(near) > 1:      # a thin plate's other side points along the same line, but the other way: the side that was clicked wins
+                near = [row for row in near if sum(a * b for a, b in zip(row[2], want)) > 0] or near
+            matching = [(distance, edge) for distance, edge, _ in near]
             if matching:
                 break
         def every_row():   # all candidates, however far: a face can move a long way when a dimension changes
@@ -1322,10 +1434,18 @@ def _nearest_shapes(shape, candidates, points, what='edge', facing=None):
             pick_memory.remember(what, point, want, picked, shape)   # what this pick names, so it can be found again after the model changes
             continue
         from mtstudio.kernel import pick_memory
-        again = pick_memory.recall_on(what, point, want, list(every_row()), reach / 0.02, shape)
+        # only when it is sure: not when the pick lies on a face that points another way (that one was clicked, or the pick is wrong), nor when
+        # several faces near it point the right way (they are listed below, not guessed)
+        moved = _moved_along(measures, point, want) if what == 'face' and best > 1e-6 and len(matching) <= 1 else None
+        again = pick_memory.recall_on(what, point, want, list(every_row()), reach / 0.02, shape, moved)
         if again is not None:   # out of reach now, but clearly the same face or edge as before (pick_memory)
             if again not in chosen:
                 chosen.append(again)
+            continue
+        if moved is not None:
+            if moved not in chosen:
+                chosen.append(moved)
+            pick_memory.remember(what, point, want, [moved], shape)
             continue
         listing = '; '.join(f'a {what} {distance * 1000:.1f} mm away points {way_text(way)}' for distance, _, way, _ in sorted(rows, key=lambda row: row[0])[:4]) or f'no {what} within {reach * GROWTH[-1] * 1000:.0f} mm'
         wanted = ', '.join(f'{c:.2f}' for c in want)
@@ -1354,7 +1474,7 @@ def _select_edges(shape, selector, near=(), facing=None):
     names = [part.strip() for part in str(selector).split(',') if part.strip()] or ['all']
     unknown = [name for name in names if name not in SELECTORS]
     if unknown:
-        raise ValueError(f"Unknown edge selector {unknown[0]!r}. Use one or more of: {', '.join(SELECTORS)} (comma separated)")
+        raise ValueError(_selectors.refusal(unknown[0], 'edge'))
     box = Bnd_Box()
     BRepBndLib.AddOptimal_s(shape, box, False, False)
     zmin, zmax = bbox_limits(box)[2], bbox_limits(box)[5]
@@ -1882,7 +2002,7 @@ def _make_step(s):
 
 _BUILDERS = {'step_copies': _make_step_copies, 'transform': _make_transform, 'box': _make_box, 'cone': _make_cone, 'torus': _make_torus, 'revolve': _make_revolve, 'sketch_extrude': _make_sketch_extrude,
              'pipe': _make_pipe, 'sweep': _make_sweep, 'coil': _make_coil, 'trim': _make_trim, 'rib': _make_rib, 'deleteFaces': _make_delete_faces, 'pressPull': _make_press_pull, 'draft': _make_draft, 'boolean': _make_boolean, 'mirror_feature': lambda s: _make_mirror_feature(s), 'edges': _make_edge_treatment,
-             'shell': _make_shell, 'upto': lambda s: __import__('mtstudio.kernel.geometry_upto', fromlist=['x']).make_up_to_face(s), 'upto_next': lambda s: __import__('mtstudio.kernel.geometry_upto', fromlist=['x']).make_up_to_next(s), 'repair': lambda s: __import__('mtstudio.kernel.geometry_heal', fromlist=['x']).make_repair(s), 'scale': lambda s: __import__('mtstudio.kernel.geometry_scale_offset', fromlist=['x']).make_scale(s), 'offset': lambda s: __import__('mtstudio.kernel.geometry_scale_offset', fromlist=['x']).make_offset(s), 'thicken': lambda s: __import__('mtstudio.kernel.geometry_thicken', fromlist=['x']).make_thicken(s), 'flange': _make_flange, 'sheet_bend': lambda s: _make_sheet_bend(s), 'sheet_strip': lambda s: _make_sheet_strip(s), 'member': lambda s: _make_member(s), 'end_cap': lambda s: _frame_builder('_make_end_cap', s), 'gusset': lambda s: _frame_builder('_make_gusset', s), 'weld': lambda s: _frame_builder('_make_weld', s), 'contact_weld': lambda s: __import__('mtstudio.kernel.geometry_contact_weld', fromlist=['x']).make_contact_weld(s), 'tapped_series': lambda s: __import__('mtstudio.kernel.geometry_thread', fromlist=['x'])._make_tapped_series(s), 'hole_series': lambda s: __import__('mtstudio.kernel.geometry_hardware', fromlist=['x'])._make_hole_series(s), 'slot_prism': lambda s: __import__('mtstudio.kernel.geometry_hardware', fromlist=['x'])._make_slot_prism(s), 'hole_wizard': lambda s: __import__('mtstudio.kernel.geometry_hardware', fromlist=['x'])._make_hole(s), 'fastener': lambda s: __import__('mtstudio.kernel.geometry_hardware', fromlist=['x'])._make_fastener(s), 'base_plate': lambda s: _frame_builder('_make_base_plate', s), 'bent_tube': lambda s: __import__('mtstudio.kernel.geometry_tube', fromlist=['x'])._make_bent_tube(s), 'threaded_rod': lambda s: __import__('mtstudio.kernel.geometry_thread', fromlist=['x'])._make_threaded_rod(s), 'tapped_hole': lambda s: __import__('mtstudio.kernel.geometry_thread', fromlist=['x'])._make_tapped_hole(s), 'pipe_piece': lambda s: __import__('mtstudio.kernel.geometry_pipefit', fromlist=['x']).make_piece(s), 'pipe_tee': lambda s: __import__('mtstudio.kernel.geometry_pipefit', fromlist=['x']).make_tee(s), 'spline_cable': lambda s: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).make_spline_cable(s), 'pipe_flange': lambda s: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).make_flange(s), 'pipe_cap': lambda s: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).make_cap(s), 'pipe_reducer': lambda s: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).make_reducer(s), 'beam': _make_beam, 'step': _make_step, 'loft': _make_loft, 'loft_outlines': _make_loft_outlines,
+             'shell': _make_shell, 'upto': lambda s: __import__('mtstudio.kernel.geometry_upto', fromlist=['x']).make_up_to_face(s), 'upto_next': lambda s: __import__('mtstudio.kernel.geometry_upto', fromlist=['x']).make_up_to_next(s), 'repair': lambda s: __import__('mtstudio.kernel.geometry_heal', fromlist=['x']).make_repair(s), 'scale': lambda s: __import__('mtstudio.kernel.geometry_scale_offset', fromlist=['x']).make_scale(s), 'offset': lambda s: __import__('mtstudio.kernel.geometry_scale_offset', fromlist=['x']).make_offset(s), 'thicken': lambda s: __import__('mtstudio.kernel.geometry_thicken', fromlist=['x']).make_thicken(s), 'flange': _make_flange, 'sheet_bend': lambda s: _make_sheet_bend(s), 'sheet_strip': lambda s: _make_sheet_strip(s), 'member': lambda s: _make_member(s), 'end_cap': lambda s: _frame_builder('_make_end_cap', s), 'gusset': lambda s: _frame_builder('_make_gusset', s), 'weld': lambda s: _frame_builder('_make_weld', s), 'contact_weld': lambda s: __import__('mtstudio.kernel.geometry_contact_weld', fromlist=['x']).make_contact_weld(s), 'tapped_series': lambda s: __import__('mtstudio.kernel.geometry_thread', fromlist=['x'])._make_tapped_series(s), 'hole_series': lambda s: __import__('mtstudio.kernel.geometry_hardware', fromlist=['x'])._make_hole_series(s), 'slot_prism': lambda s: __import__('mtstudio.kernel.geometry_hardware', fromlist=['x'])._make_slot_prism(s), 'hole_wizard': lambda s: __import__('mtstudio.kernel.geometry_hardware', fromlist=['x'])._make_hole(s), 'fastener': lambda s: __import__('mtstudio.kernel.geometry_hardware', fromlist=['x'])._make_fastener(s), 'base_plate': lambda s: _frame_builder('_make_base_plate', s), 'bent_tube': lambda s: __import__('mtstudio.kernel.geometry_tube', fromlist=['x'])._make_bent_tube(s), 'threaded_rod': lambda s: __import__('mtstudio.kernel.geometry_thread', fromlist=['x'])._make_threaded_rod(s), 'tapped_hole': lambda s: __import__('mtstudio.kernel.geometry_thread', fromlist=['x'])._make_tapped_hole(s), 'pipe_piece': lambda s: __import__('mtstudio.kernel.geometry_pipefit', fromlist=['x']).make_piece(s), 'pipe_tee': lambda s: __import__('mtstudio.kernel.geometry_pipefit', fromlist=['x']).make_tee(s), 'pipe_olet': lambda s: __import__('mtstudio.kernel.geometry_pipefit', fromlist=['x']).make_olet(s), 'spline_cable': lambda s: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).make_spline_cable(s), 'pipe_flange': lambda s: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).make_flange(s), 'pipe_cap': lambda s: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).make_cap(s), 'pipe_reducer': lambda s: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).make_reducer(s), 'beam': _make_beam, 'step': _make_step, 'loft': _make_loft, 'loft_outlines': _make_loft_outlines,
              'drafted_extrude': lambda s: __import__('mtstudio.kernel.geometry_extrude_options', fromlist=['x'])._make_drafted_extrude(s), 'thin_extrude': lambda s: __import__('mtstudio.kernel.geometry_extrude_options', fromlist=['x'])._make_thin_extrude(s)}
 
 
@@ -1951,13 +2071,16 @@ def _shape_cached(key):
 
 
 def _build_shape(spec):
-    builder = _BUILDERS.get(spec['op'], _make_legacy)
+    from mtstudio.kernel import pick_memory
+    builder, names = _BUILDERS.get(spec['op'], _make_legacy), pick_memory.NAMES.set(list(spec.get('pick_names') or []))
     try:
         shape = builder(spec)
     except ValueError:
         raise
     except Exception as exc:  # Open CASCADE raises Standard_Failure subclasses with terse messages
         raise ValueError(f"Open CASCADE rejected the {spec['op']} operation: {exc}") from exc
+    finally:
+        pick_memory.NAMES.reset(names)
     if shape.IsNull():
         raise ValueError(f"Native {spec['op']} construction failed")
     return shape
@@ -2139,6 +2262,11 @@ def _failure_hint(spec):
     return ''
 
 
+def _face_count(shape):
+    from mtstudio.kernel.geometry_surface_quality import faces
+    return len(faces(shape))
+
+
 def _mesh_made(spec, key, quality):
     """The mesh of a build spec made in this process, as _solid_cached makes it on a miss, without writing it to the store."""
     from mtstudio.kernel.geometry_mesh import solid_mesh
@@ -2153,10 +2281,12 @@ def _mesh_made(spec, key, quality):
     xmin, ymin, zmin, xmax, ymax, zmax = bbox_limits(box)
     diagonal = math.dist((xmin, ymin, zmin), (xmax, ymax, zmax))
     try:
-        scale, angular = QUALITY_FACTORS.get(quality, QUALITY_FACTORS['normal'])
+        scale, angular, interior = QUALITY_FACTORS.get(quality, QUALITY_FACTORS['normal'])
+        if quality != 'coarse' and diagonal >= SMALL_BODY and _face_count(shape) <= SIMPLE_FACES:
+            angular *= SIMPLE_ANGLE
         # size-aware: a body smaller than SMALL_BODY (a weld bead, a boss, a link) is drawn at a few pixels whenever the assembly around it is in
         # view, so its faces are not refined inside their edges (kernel_options.triangulate surface_check); larger parts are meshed as before
-        result = solid_mesh(shape, deflection=max(1e-5, diagonal * 0.002 * scale), angular=angular, surface_check=diagonal >= SMALL_BODY)
+        result = solid_mesh(shape, deflection=max(1e-5, diagonal * 0.002 * scale), angular=angular, interior=interior, surface_check=diagonal >= SMALL_BODY)
     except ValueError as exc:
         label = {'edges': spec.get('kind', 'edge treatment'), 'boolean': 'boolean ' + str(spec.get('kind'))}.get(spec['op'], spec['op'])
         hint = _failure_hint(spec)
@@ -2209,7 +2339,8 @@ def _solid_facts(key, quality='normal'):
 
 def native_solid(spec):
     backend()
-    key = _canonical(spec)
+    from mtstudio.kernel import pick_memory
+    key = _canonical(pick_memory.signed(spec))
     if DEFER_MESH.get() and spec.get('op') not in EAGER_OPS:      # while a model is evaluated: mesh only what is shown (realize_mesh)
         if spec.get('op') in PREFETCH_OPS:
             _prefetch_mesh(key, MESH_QUALITY.get())      # before the facts: the worker meshes while the other checks the solid
@@ -2509,6 +2640,9 @@ def op_pipe(raw):
         spec['round'] = _num(raw['path']['radius'], 'corner radius', positive=True)
         if spec['radius'] >= spec['round']:
             raise ValueError(f"The pipe radius {_mm_text(spec['radius'])} must be smaller than the bend radius {_mm_text(spec['round'])} of its path")
+    segments = path_segments(raw['path'])
+    if segments:
+        spec['segments'] = segments
     return native_solid(spec)
 
 
@@ -2578,7 +2712,10 @@ def op_sweep(raw):
         spec['endTwist'] = float(raw['endTwist'])   # total twist along the path, in radians
     if raw.get('endScale') is not None and abs(_num(raw['endScale'], 'endScale', positive=True) - 1.0) > 1e-9:
         spec['endScale'] = float(raw['endScale'])   # only when it changes something, so a plain sweep keeps the cache key it always had
-    if 'interpolated' in str(raw['path'].get('kind', '')):
+    segments = path_segments(raw['path'])
+    if segments:
+        spec['segments'] = segments
+    elif 'interpolated' in str(raw['path'].get('kind', '')):
         spec['smooth'] = True
     elif ('endScale' in spec or 'endTwist' in spec) and _gentle_curve(points):
         # a sketched arc arrives as 25 short pieces; a sweep that blends sections along a path takes time by its pieces (7 s for 27, 2 s for 13).
@@ -2745,8 +2882,8 @@ def op_trim_by_plane(raw):
 
 def _carry(result, source):
     """Material, sheet-metal and property metadata is not geometry: results inherit it from their primary operand."""
-    for key in ('material', 'color', 'density', 'opacity', 'sheet', 'properties', 'decals', 'ports', 'run', 'holes', 'members', 'welds', 'face_colours', 'appearance_maps',
-                'mated'):
+    for key in ('material', 'color', 'density', 'opacity', 'sheet', 'properties', 'decals', 'ports', 'run', 'pipe_part', 'holes', 'members', 'welds', 'face_colours', 'appearance_maps',
+                'mated', 'holds', 'holds_inside', 'lines', 'face_marks', 'strength'):
         if key in source:
             result[key] = source[key]
     return result
@@ -2820,6 +2957,9 @@ def _boolean(kind):
                 merged = [record for operand in operands for record in _records(operand, key, own)]
                 if merged:
                     result[key] = merged
+            if isinstance(raw['target'].get('sheet'), dict):
+                from mtstudio.kernel.geometry_sheet_joined import with_joined
+                result['sheet'] = with_joined(raw['target']['sheet'], operands[1:])
         sheet = raw['target'].get('sheet')
         if kind == 'difference' and isinstance(sheet, dict):   # a round hole cut out of a sheet is remembered: the flat pattern carries it through a bend
             tool = spec_of(raw['tool'])
@@ -2883,15 +3023,20 @@ def _transformed(solid, **fields):
     if result.get('sheet'):   # the sheet's base and bends move with it
         from mtstudio.kernel.geometry_sheet import moved
         result['sheet'] = moved(result['sheet'], _trsf_of(fields), fields)
-    if result.get('ports') or result.get('run'):   # ports and the run's record move with the part
+    if result.get('ports') or result.get('run') or result.get('pipe_part'):   # ports and the run's record move with the part
         from mtstudio.kernel.geometry_ports import moved as moved_records, moved_run
         if result.get('ports'):
             result['ports'] = moved_records(result['ports'], _trsf_of(fields))
         if result.get('run'):
             result['run'] = moved_run(result['run'], _trsf_of(fields))
+        if result.get('pipe_part'):
+            result['pipe_part'] = moved_run(result['pipe_part'], _trsf_of(fields))
     if result.get('holes'):   # and the holes it has had drilled
         from mtstudio.kernel.geometry_ports import moved as moved_records
         result['holes'] = moved_records(result['holes'], _trsf_of(fields))
+    if result.get('face_marks'):   # and what its faces must be like (finish, datums, geometric tolerances)
+        from mtstudio.kernel.geometry_face_marks import moved as moved_marks
+        result['face_marks'] = moved_marks(result['face_marks'], _trsf_of(fields))
     if result.get('decals'):   # so do the decals printed on it
         from mtstudio.kernel.geometry_decal import moved as moved_decals
         result['decals'] = moved_decals(result['decals'], _trsf_of(fields))
@@ -2902,6 +3047,18 @@ def _transformed(solid, **fields):
             result['mated'] = moved_mates(result['mated'], _trsf_of(fields))
         else:
             del result['mated']
+    if result.get('holds_inside'):      # a part in a sub-assembly that was put somewhere as a whole: its own mates still hold it there (AS-008)
+        from mtstudio.kernel.mates_together import moved as moved_holds
+        result['holds_inside'] = moved_holds(result['holds_inside'], _trsf_of(fields))
+    if result.get('holds'):   # what its mates asked of it, for the ones after them (mates_together.py, AS-076)
+        if fields.get('kind') in ('mate', 'frame'):
+            from mtstudio.kernel.mates_together import moved as moved_holds
+            result['holds'] = moved_holds(result['holds'], _trsf_of(fields))
+        else:
+            from mtstudio.kernel.mates_together import moved as moved_holds
+            result['holds_inside'] = [*(result.get('holds_inside') or []), *moved_holds(result['holds'], _trsf_of(fields))]
+            del result['holds']
+            result.pop('lines', None)
     return result
 
 
@@ -3032,7 +3189,8 @@ def op_import_step(raw):
         spec['unit'] = unit
     if bodies == 'all':
         spec['bodies'] = 'all'
-    return native_solid(spec)
+    from mtstudio.kernel.step_face_marks import onto      # the datums, tolerances and toleranced sizes the file holds (audit DM-153)
+    return onto(native_solid(spec), step_file(path), digest)
 
 
 def op_import_step_copies(raw):
@@ -3301,6 +3459,8 @@ def op_set_property(raw):
 
 def op_assign_material(raw):
     from mtstudio.kernel import materials
+    if not str(raw['material']).strip():      # no material named (Component with only a colour): the solid keeps its own
+        return copy_solid(raw['solid'])
     row = materials.get(str(raw['material']))
     solid = {**copy_solid(raw['solid']), 'material': row['name'], 'color': row['color'], 'density': row['density']}
     solid.pop('opacity', None)
@@ -3391,12 +3551,33 @@ def op_plane_from_face(raw):
 
 def op_sketch(raw):
     from mtstudio.kernel.sketch import build
-    if raw.get('references'):
+    from mtstudio.kernel import sketch_sizes
+    raw, names = sketch_sizes.spread(raw)
+    with sketch_sizes.named(names):
+        return sketch_sizes.told(_op_sketch(raw, build), names)
+
+
+def _op_sketch(raw, build):
+    if raw.get('held'):
+        from mtstudio.kernel.ops.sketch import held_still
+        raw = held_still(raw)
+    if raw.get('origin') or raw.get('horizontal'):
+        from mtstudio.kernel.sketch import framed
+        raw = {**raw, 'plane': framed(raw['plane'], raw.get('origin'), raw.get('horizontal'))}
+    if any(raw.get(key) for key in ('references', 'sketches', 'curves', 'axes', 'marks')):
         from mtstudio.kernel.ops.sketch import op_reference_sketch
         made = op_reference_sketch(raw)
         made.pop('entities')
-        return made
-    return {**build(raw['plane'], raw['entities'], raw['dimensions'], raw.get('angles') or []), 'included': []}
+        return _with_points(made)
+    return _with_points({**build(raw['plane'], raw['entities'], raw['dimensions'], raw.get('angles') or [], counts=raw.get('counts') or []), 'included': []})
+
+
+def _with_points(made):
+    """points: the points drawn on their own in the sketch (hole centres, pattern seats), in 3D in the order drawn, as Sketch points
+    gives them; bound straight from the sketch (`HoleAtPoints at = grid.points`), as models wrote it (practice 3.7, 2026-12-10)."""
+    plane = made.get('plane') or {}
+    made['points'] = [{'coordinates': list(p), 'direction': list(plane.get('normal') or [0.0, 0.0, 1.0])} for p in plane.get('sketchPoints') or []]
+    return made
 
 
 def sketch_extrude(profile, plane, distance, naming=None):
@@ -3703,8 +3884,9 @@ KERNEL = {
     'holeWizard': ({'solid': 'Solid', 'at': 'Point', 'size': 'String', 'kind': 'String', 'fit': 'String', 'depth': 'Length', 'diameter': 'Length', 'point': 'String', 'spot': 'String', 'plated': 'String', 'slotLength': 'Length', 'slotAngle': 'Angle'}, {'solid': 'Solid'},
                    _routing('solid', 'at', 'size', 'kind', 'fit', 'depth', 'diameter', 'point', 'spot', 'plated', 'slotLength', 'slotAngle'), _hardware('hole_wizard'),
                    'Hole wizard: a simple, counterbore, countersink or tapped metric hole into the face nearest a point, along its normal'),
-    'fastenerPart': ({'part': 'String', 'size': 'String', 'length': 'Length', 'grip': 'Length', 'axis': 'Line', 'material': 'String', 'detail': 'String', 'pitch': 'String'}, {'solid': 'Solid'},
-                     _routing('part', 'size', 'length', 'grip', 'axis', 'material', 'detail', 'pitch'), _hardware('fastener_part'),
+    'fastenerPart': ({'part': 'String', 'size': 'String', 'length': 'Length', 'grip': 'Length', 'axis': 'Line', 'material': 'String', 'detail': 'String', 'pitch': 'String',
+                      'clamped': 'List<Solid>'}, {'solid': 'Solid'},
+                     _routing('part', 'size', 'length', 'grip', 'axis', 'material', 'detail', 'pitch', 'clamped'), _hardware('fastener_part'),
                      'ISO metric screw, bolt, nut or washer along an axis line, or the parts of a bolted stack of a given grip'),
     'customFrameMember': ({'paths': 'List<Line>', 'index': 'Integer', 'section': 'ClosedProfile', 'name': 'String', 'rotation': 'Angle', 'corner': 'String', 'tee': 'String',
                            'gap': 'Length', 'stockLength': 'Length', 'kerf': 'Length', 'material': 'String', 'anchor': 'String', 'mirror': 'String',
@@ -3783,8 +3965,9 @@ KERNEL = {
                  _routing('route', 'piece', 'index', 'outsideDiameter', 'wall', 'radius', 'material', 'line', 'minBendRadius', 'standard', 'size'), lambda raw: __import__('mtstudio.kernel.geometry_pipefit', fromlist=['x']).pipe_piece(raw),
                  'One straight or one bend (elbow) of a fitted route, cut node to node less the fittings take-out'),
     'pipeTee': ({'at': 'Point', 'headerDx': 'Real', 'headerDy': 'Real', 'headerDz': 'Real', 'branchDx': 'Real', 'branchDy': 'Real', 'branchDz': 'Real', 'outsideDiameter': 'Length',
-                'wall': 'Length', 'branchDiameter': 'Length', 'branchWall': 'Length', 'headerLength': 'Length', 'branchLength': 'Length', 'material': 'String'}, {'solid': 'Solid'},
-               _routing('at', 'headerDx', 'headerDy', 'headerDz', 'branchDx', 'branchDy', 'branchDz', 'outsideDiameter', 'wall', 'branchDiameter', 'branchWall', 'headerLength', 'branchLength', 'material'), lambda raw: __import__('mtstudio.kernel.geometry_pipefit', fromlist=['x']).pipe_tee(raw),
+                'wall': 'Length', 'branchDiameter': 'Length', 'branchWall': 'Length', 'headerLength': 'Length', 'branchLength': 'Length', 'material': 'String',
+                'header': 'List<Solid>'}, {'solid': 'Solid', 'header': 'List<Solid>'},
+               _routing('at', 'headerDx', 'headerDy', 'headerDz', 'branchDx', 'branchDy', 'branchDz', 'outsideDiameter', 'wall', 'branchDiameter', 'branchWall', 'headerLength', 'branchLength', 'material', 'header'), lambda raw: __import__('mtstudio.kernel.geometry_pipefit', fromlist=['x']).pipe_tee(raw),
                'A tee on a header with a branch of its own size, with a port at each of its three ends'),
     'harnessSegment': ({'nodes': 'List<Point>', 'nodeNames': 'List<String>', 'segments': 'List<String>', 'wires': 'List<String>', 'index': 'Integer', 'slack': 'Length', 'covering': 'String', 'name': 'String', 'boardAngles': 'List<String>', 'connectors': 'List<String>'},
                        {'solid': 'Solid'}, _routing('nodes', 'nodeNames', 'segments', 'wires', 'index', 'slack', 'covering', 'name', 'boardAngles', 'connectors'),
@@ -3797,8 +3980,9 @@ KERNEL = {
                    'A cable on a smooth spline between two ports through waypoints, with its tightest bend measured along its whole length'),
     'routeStation': ({'route': 'Curve', 'distance': 'Length', 'angle': 'Angle'}, {'point': 'Point', 'header': 'Point'}, _routing('route', 'distance', 'angle'), lambda raw: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).route_station(raw),
                      'The point a distance along a route, with the direction a branch leaves in and, as the header point, the route direction there'),
-    'pipeBranch': ({'route': 'Curve', 'distance': 'Length', 'angle': 'Angle', 'standard': 'String', 'size': 'String', 'branchSize': 'String', 'material': 'String'}, {'solid': 'Solid'},
-                   _routing('route', 'distance', 'angle', 'standard', 'size', 'branchSize', 'material'), lambda raw: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).pipe_branch(raw),
+    'pipeBranch': ({'route': 'Curve', 'distance': 'Length', 'angle': 'Angle', 'standard': 'String', 'size': 'String', 'branchSize': 'String', 'material': 'String', 'header': 'List<Solid>'},
+                   {'solid': 'Solid', 'header': 'List<Solid>'},
+                   _routing('route', 'distance', 'angle', 'standard', 'size', 'branchSize', 'material', 'header'), lambda raw: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).pipe_branch(raw),
                    'A branch connection on a route at a station: a tee, reducing tee or olet by the branch table, with three ports'),
     'pipeFlange': ({'at': 'Point', 'standard': 'String', 'size': 'String', 'outsideDiameter': 'Length', 'wall': 'Length', 'flangeSize': 'String', 'material': 'String'}, {'solid': 'Solid'},
                    _routing('at', 'standard', 'size', 'outsideDiameter', 'wall', 'flangeSize', 'material'), lambda raw: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).pipe_flange(raw),
@@ -3877,8 +4061,9 @@ KERNEL = {
     'planeFromFace': ({'solid': 'Solid', 'at': 'List<Point>', 'origin': 'String', 'flip': 'Boolean'}, {'plane': 'Plane'},
                       _routing('solid', 'at', 'origin', 'flip'), op_plane_from_face,
                       'A reference plane on a flat face of a solid named by a picked point: the face outward normal, the model origin projected onto it'),
-    'createSketch': ({'plane': 'Plane', 'entities': 'List<String>', 'dimensions': 'List<Length>', 'angles': 'List<Angle>', 'references': 'List<Solid>'},
-                     {'profile': 'ClosedProfile', 'path': 'Curve', 'paths': 'List<Curve>', 'axis': 'Line', 'plane': 'Plane', 'included': 'List<Curve>', 'lines': 'List<Line>'}, _routing('plane', 'entities', 'dimensions', 'angles', 'references'), op_sketch,
+    'createSketch': ({'plane': 'Plane', 'entities': 'List<String>', 'dimensions': 'List<Length>', 'angles': 'List<Angle>', 'counts': 'List<Integer>', 'sizes': 'List<Size>', 'references': 'List<Solid>',
+                      'sketches': 'List<Plane>', 'curves': 'List<Curve>', 'axes': 'List<Line>', 'marks': 'List<Point>', 'origin': 'List<Point>', 'horizontal': 'List<Line>', 'held': 'List<String>'},
+                     {'profile': 'ClosedProfile', 'path': 'Curve', 'paths': 'List<Curve>', 'axis': 'Line', 'plane': 'Plane', 'included': 'List<Curve>', 'lines': 'List<Line>', 'points': 'List<Point>'}, _routing('plane', 'entities', 'dimensions', 'angles', 'counts', 'sizes', 'references', 'sketches', 'curves', 'axes', 'marks', 'origin', 'horizontal', 'held'), op_sketch,
                      'Solves a constrained sketch of lines, arcs, circles and splines on a plane and returns its exact closed profile (its closed loops) and each open chain as a path'),
 }
 def _load_operation_packages():
@@ -3917,6 +4102,24 @@ def _load_operation_packages():
 _PACKAGE_PLANE_OPS = set()
 _load_operation_packages()
 
+
+def _name_inputs_as_the_library():
+    """The library calls these two inputs `flip` and `colour` (2026-12-14); the operations read them as `reverse` and `color`, and still take those."""
+    for old, new, kind in (('reverse', 'flip', 'Boolean'), ('color', 'colour', 'String')):
+        for name, row in list(KERNEL.items()):
+            if row[0].get(old) != kind:
+                continue
+            def run(raw, implementation=row[3], old=old, new=new):      # a cable had both: its one colour is that of the wire and of the drawn body
+                if new == 'colour' and str(raw.get(new) or '').strip():
+                    from mtstudio.kernel.geometry_appearance_options import _colour
+                    return implementation({**raw, old: _colour(str(raw[new]).strip())})
+                return implementation({**raw, old: raw[new]} if new in raw else raw)
+            KERNEL[name] = ({new if key == old else key: value for key, value in row[0].items() if key != new}, row[1],
+                            {new if key == old else key: 'inputs.' + new if key == old else value for key, value in row[2].items() if key != new}, run, *row[4:])
+
+
+_name_inputs_as_the_library()
+
 OPERATION_NAMES = frozenset(KERNEL)
 PLANE_OPERATIONS = frozenset({'standardPlane', 'offsetPlane', 'anglePlane', 'planeThroughPoint', 'planeThroughPointNormal', 'planeOnFace', 'planeFromFace', *_PACKAGE_PLANE_OPS})
 NATIVE_CONTRACTS = {name: (row[0], row[1]) for name, row in KERNEL.items()}
@@ -3929,5 +4132,10 @@ def run_kernel(operation, raw):
     _check_profiles(operation, raw)
     if native_workers.interactive() and (operation in native_workers.BRANCH_OPERATIONS or 'Surface' in KERNEL[operation][1].values()):
         return native_workers.run('operation', operation, operation, raw)
-    result = KERNEL[operation][3](raw)
+    from mtstudio.kernel import pick_memory
+    names = pick_memory.NAMES.set([])
+    try:
+        result = KERNEL[operation][3](raw)
+    finally:
+        pick_memory.NAMES.reset(names)
     return {'solid': result} if set(KERNEL[operation][1]) == {'solid'} else result

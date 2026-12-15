@@ -1,6 +1,6 @@
 MT Paragraph {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; keyword "paragraph"; }
-  naturalLanguage {
+  about {
     summary "A run of text that describes, without prescribing.";
     concepts {
       Documents.Structure;

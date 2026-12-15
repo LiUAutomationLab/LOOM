@@ -93,8 +93,9 @@ def _built_key(root: Path, relative: str, source: str, catalog_revision_id) -> t
     import hashlib
     import json
     from mtstudio.kernel.geometry_kernel import MESH_DETAIL, MESH_QUALITY, SHEET_FLAT
+    from mtstudio.studio.open_parts import WINDOW      # the window's build may leave parts out (AS-151)
     from mtstudio.studio.workspace_cache import library_fingerprint
-    return (str(Path(root).resolve()), relative, hashlib.sha256(source.encode('utf-8')).hexdigest(), int(catalog_revision_id or 0),
+    return (WINDOW.get(), str(Path(root).resolve()), relative, hashlib.sha256(source.encode('utf-8')).hexdigest(), int(catalog_revision_id or 0),
             MESH_QUALITY.get(), json.dumps(MESH_DETAIL.get() or {}, sort_keys=True), SHEET_FLAT.get(), library_fingerprint(Path(root)))
 
 
@@ -316,7 +317,7 @@ def _build_authored_workspace(root: Path, relative: str, source: str | None = No
                         output=node['id']=='body:@outputs';span=signature_source['section']
                         node.update(source_span=[span['start'],span['end']],line=span['line'],source_section='methodSignature')
                         if not output:
-                            node.update(boundary_kind='class_inputs',source_description='These ports are declared by input/value statements in methodSignature; this boundary is not an MT module instance.')
+                            node.update(boundary_kind='class_inputs',source_description='These ports are declared by input/value statements in outputs; this boundary is not an MT module instance.')
                         for port in node['inputs'] if output else node['outputs']:
                             location=signature_source['outputs' if output else 'inputs'].get(port['name'])
                             if location:
@@ -330,7 +331,7 @@ def _build_authored_workspace(root: Path, relative: str, source: str | None = No
                         start,end=node['source_span']
                         result['source_map'][node['id']]={'start':start,'end':end,'line':node['line'],'symbol':node['label']}
                     if node['kind']=='Module' and node.get('scope') in {'components','algorithm'}:
-                        statement=source_statements[node['id']]
+                        statement=source_statements.get(node['id'],{'binding_spans':{}})      # the steps that close a ring of mate lines have no text of their own
                         for port in node['inputs']:
                             span=statement.get('binding_statement_spans',{}).get(port['name'])
                             if span:
@@ -416,7 +417,7 @@ def project_source(root: Path, payload: dict) -> dict:
                 for port, expression in values.items():
                     if expression == old_values.get(port): continue
                     for parameter in payload['geometry'].get('parameters', []):
-                        expression = re.sub(r'\b' + re.escape(parameter['id']) + r'\b', 'configuration.' + parameter.get('source_symbol', parameter['label']), str(expression))
+                        expression = re.sub(r'\b' + re.escape(parameter['id']) + r'\b', 'parameters.' + parameter.get('source_symbol', parameter['label']), str(expression))
                     changed = re.sub(r'(\b' + re.escape(port) + r'\s*=\s*)[^;]+;', lambda match: match[1] + str(expression) + ';', changed)
                 source = source.replace(argument, changed, 1)
     if current['entry'].get('source_binding', {}).get('componentId') and recipe:

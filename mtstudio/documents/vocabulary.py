@@ -102,6 +102,9 @@ def classify(library_root: Path, parsed: dict) -> dict:
     elif not profile:
         result['issues'].append(_issue('The descriptor names no profile'))
     kind = descriptor.get('documentType')
+    if kind and profile == 'draw' and '.' not in kind:   # a model's drawing: the words its title block prints ("Assembly drawing"), with the class of that name when there is one
+        named = 'Documents.Types.Design.' + ''.join(word.capitalize() for word in kind.split())
+        result['type'], kind = (named if named in found['types'] else None), None
     if kind:
         if kind not in found['types']:
             result['issues'].append(_issue(f'documentType {kind} is not a document type in {FOLDER.as_posix()}/08Types', level='error'))

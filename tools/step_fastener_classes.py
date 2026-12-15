@@ -66,12 +66,12 @@ def _text(value):
 
 CLASS = '''MT {cls} {{
   descriptor {{ usage Template; }}
-  naturalLanguage {{ summary "Fastener {designation} (shape {k}): {diameter:.1f} mm across and {length:.1f} mm long, exact from the product's STEP file; {copies} of this shape in the assembly. Place copies with PlaceByMatrix."; }}
-  methodSignature {{
-    output Solid solid source algorithm.body.solid;
+  about {{ summary "Fastener {designation} (shape {k}): {diameter:.1f} mm across and {length:.1f} mm long, exact from the product's STEP file; {copies} of this shape in the assembly. Place copies with PlaceByMatrix."; }}
+  outputs {{
+    output Solid solid source steps.body.solid;
   }}
-  configuration {{ }}
-  algorithm {{
+  parameters {{ }}
+  steps {{
     module Geometry.Import.ImportStepCopies body;
     body.path = "User Library/{reference_project}/reference/Fasteners.step";
     body.type = {k};
@@ -132,17 +132,17 @@ def main(project_folder, project, assembly=None, reference_project=None):
                           f'{label}.m11 = {m[0][0]:.9f}; {label}.m12 = {m[0][1]:.9f}; {label}.m13 = {m[0][2]:.9f}; {label}.m21 = {m[1][0]:.9f}; {label}.m22 = {m[1][1]:.9f}; {label}.m23 = {m[1][2]:.9f}; '
                           f'{label}.m31 = {m[2][0]:.9f}; {label}.m32 = {m[2][1]:.9f}; {label}.m33 = {m[2][2]:.9f}; {label}.dx = {m[0][3]:.6f} mm; {label}.dy = {m[1][3]:.6f} mm; {label}.dz = {m[2][3]:.6f} mm;')
         lines_body.append(f'    append {label}.solid to list_{d};')
-    lines_out = [f'    output List<Solid> Fastener_{d} source algorithm.list_{d};' for d in lists]
+    lines_out = [f'    output List<Solid> Fastener_{d} source steps.list_{d};' for d in lists]
     skipped = sum(1 for k in range(len(solids)) if not usable[k])
     text = '\n'.join([f'MT {group} {{', '  descriptor { usage Template; }',
-                      f'  naturalLanguage {{ summary "Every fastener of the product as its own body, listed by catalogue designation ({sum(count.values())} fasteners, {len(count)} designations)."; }}',
-                      '  methodSignature {'] + lines_out + ['  }', '  configuration { }', '  algorithm {'] + lines_mod + lines_body + ['  }', '}', ''])
+                      f'  about {{ summary "Every fastener of the product as its own body, listed by catalogue designation ({sum(count.values())} fasteners, {len(count)} designations)."; }}',
+                      '  outputs {'] + lines_out + ['  }', '  parameters { }', '  steps {'] + lines_mod + lines_body + ['  }', '}', ''])
     (out / f'{group}.mt').write_text(text, encoding='utf-8', newline='\n')
     if assembly:
         path = Path(assembly)
         source = path.read_text(encoding='utf-8')
-        source = re.sub(r'    output (?:Solid Fasteners|List<Solid> Fastener_\w+) source algorithm\.part_Fasteners\.\w+;\n', '', source)
-        source = source.replace('  }\n  configuration { }', ''.join(f'    output List<Solid> Fastener_{d} source algorithm.part_Fasteners.Fastener_{d};\n' for d in lists) + '  }\n  configuration { }', 1)
+        source = re.sub(r'    output (?:Solid Fasteners|List<Solid> Fastener_\w+) source (?:steps|algorithm)\.part_Fasteners\.\w+;\n', '', source)
+        source = source.replace('  }\n  parameters { }', ''.join(f'    output List<Solid> Fastener_{d} source steps.part_Fasteners.Fastener_{d};\n' for d in lists) + '  }\n  parameters { }', 1)
         source = re.sub(r'    module [\w.]+ part_Fasteners;\n', f'    module {project}.fasteners.{group} part_Fasteners;\n', source)
         path.write_text(source, encoding='utf-8', newline='\n')
     print(f'{sum(count.values())} fasteners in {len(count)} lists; {skipped} shapes left out (not valid)')

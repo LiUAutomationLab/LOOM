@@ -45,7 +45,7 @@ test('TG-254: a click off the model lands under the cursor on the plane facing t
 test('TG-254: every curve through clicked points takes a point in space', () => {
   const library = join(here, '..', 'model_library', 'Standard Library', 'Geometry');
   const rowsOf = file => [...readFileSync(file, 'utf8').matchAll(/parameter List<Point> (\w+)/g)].map(match => match[1]);
-  for (const name of readdirSync(join(library, '04Curves')).filter(file => file.endsWith('.mt'))) {
+  for (const name of readdirSync(join(library, '04Curves')).filter(file => file.endsWith('.mt') && file !== 'EdgeThroughPoints.mt')      /* its points lie on a neighbour's edge: never in space */) {
     if (rowsOf(join(library, '04Curves', name)).includes('points')) assert.ok(pickInSpaceFor(`Geometry.Curves.${name.slice(0, -3)}`, 'points'), `${name} points`);
   }
   for (const [folder, name] of [['04Curves', 'FitCurve'], ['04Curves', 'InterpolatedCurve'], ['04Curves', 'Polyline'], ['04Curves', 'PolylineSegments'], ['04Curves', 'RoundedPolyline'],

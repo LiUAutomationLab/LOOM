@@ -18,5 +18,5 @@ store.set('mt-studio.parameter-favourites.v1:' + path, 'not json');
 assert.deepEqual(readFavourites(path, storage), [], 'a broken entry reads as none');
 // the dialog stars rows and filters by them
 const dialog = readFileSync(new URL('./src/ParametersDialog.jsx', import.meta.url), 'utf8');
-assert.ok(/toggleFavourite\(path, row\.name\)/.test(dialog) && /Favourites only/.test(dialog) && /listed\.map\(row =>/.test(dialog));
+assert.ok(/toggleFavourite\(path, name\)/.test(dialog) && /Favourites only/.test(dialog) && /<ParameterTable rows=\{listed\}/.test(dialog));
 console.log('parameter favourites: ok');

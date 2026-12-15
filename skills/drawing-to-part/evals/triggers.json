@@ -1,0 +1,17 @@
+{
+  "skill": "drawing-to-part",
+  "pick": [
+    "Build the part from the attached drawing.",
+    "Model this engineering drawing: front, top and side view.",
+    "Read the sizes from the drawing and make the part.",
+    "Here is a drawing, make the part.",
+    "Model the part in this blueprint."
+  ],
+  "skip": [
+    "Make a drawing of this part.",
+    "Make an assembly drawing with a parts list.",
+    "Make the plate 10 mm thicker.",
+    "Create a drawing of the bracket with three views.",
+    "I want a drawing with a title block."
+  ]
+}

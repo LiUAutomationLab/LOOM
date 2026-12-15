@@ -1,6 +1,6 @@
 MT Criterion {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries a limit a result is checked against, and how it is compared.";
     concepts {
       Interfaces.AnalysisInterface;

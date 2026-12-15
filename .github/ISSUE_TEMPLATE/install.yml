@@ -1,0 +1,15 @@
+name: It does not install or start
+description: Setup stopped, or the page stays empty
+labels: [install]
+body:
+  - type: textarea
+    id: log
+    attributes: {label: The last lines of setup or start, render: text}
+    validations: {required: true}
+  - type: input
+    id: os
+    attributes: {label: System, description: "For example: Windows 11, macOS 15 on Apple Silicon, Ubuntu 24.04"}
+    validations: {required: true}
+  - type: input
+    id: tools
+    attributes: {label: Python and Node.js versions, description: "python --version, node --version"}

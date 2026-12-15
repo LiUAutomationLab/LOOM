@@ -1,6 +1,6 @@
 MT Figure {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; keyword "figure"; }
-  naturalLanguage {
+  about {
     summary "A picture or drawing view with its caption.";
     concepts {
       Documents.Structure;

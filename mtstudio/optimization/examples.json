@@ -1,8 +1,8 @@
 [
  {
-  "id": "coke-bottle-light",
-  "title": "Coke bottle: the lightest shape",
-  "model": "User Library/CokeBottle/CokeBottle.mt",
+  "id": "soda-bottle-light",
+  "title": "Soda bottle: the lightest shape",
+  "model": "User Library/Bottle/Bottle.mt",
   "study": {
    "name": "Example: lightest bottle",
    "variables": [

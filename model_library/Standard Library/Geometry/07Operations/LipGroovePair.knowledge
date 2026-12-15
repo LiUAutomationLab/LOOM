@@ -1,0 +1,12 @@
+knowledge Geometry.Operations.LipGroovePair {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "A lip on one half of a case and its groove in the other";
+  input lipPart "the half that gets the lip";
+  input groovePart "the half that gets the groove";
+  input wall "how thick the lip is";
+  input height "how far the lip stands out";
+  input clearance "room between lip and groove on each side";
+  input gap "room at the bottom of the groove";
+  input side "along the inside or the outside edge of the wall";
+  aliases { "lip and groove"; "tongue and groove"; "case joint"; }
+}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { highlightMt } from './src/mtHighlight.js';
 
-const SOURCE = 'configuration {\n  parameter Length width default 0.5 m; // half a metre\n}\nlet Length half = inputs.width / 2;\n\nmodule Geometry.Solids.Box box; box.x = cos(half);';
+const SOURCE = 'parameters {\n  parameter Length width default 0.5 m; // half a metre\n}\nlet Length half = inputs.width / 2;\n\nmodule Geometry.Solids.Box box; box.x = cos(half);';
 
 test('every line joins back to the text exactly', () => {
   const lines = highlightMt(SOURCE);
@@ -13,7 +13,7 @@ test('every line joins back to the text exactly', () => {
 
 test('pieces carry the editor classes and the meaning of declared names', () => {
   const all = highlightMt(SOURCE).flat(), cls = text => all.find(([piece]) => piece === text)?.[1];
-  assert.equal(cls('configuration'), 'cm-mt-section');
+  assert.equal(cls('parameters'), 'cm-mt-section');
   assert.equal(cls('// half a metre'), 'cm-mt-comment');
   assert.equal(cls('m'), 'cm-mt-unit');
   assert.equal(cls('cos'), 'cm-mt-function');

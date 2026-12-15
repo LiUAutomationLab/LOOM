@@ -1,15 +1,14 @@
 MT Socket {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A 3/8 inch drive socket standing on the plane z = 0 with its axis on the Z axis, the nut end up. The body is turned from one section (Revolve of a polygon whose points follow the size): a 17 mm drive end, a shoulder, and the working end, as wide as the nut size needs, with chamfered rims. The nut end is a 12-point opening (two hexagons cut 30 degrees apart) and the drive end has the square hole for the ratchet."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.tagged.solid;
+  about { summary "A 3/8 inch drive socket standing on the plane z = 0 with its axis on the Z axis, the nut end up. The body is turned from one section (Revolve of a polygon whose points follow the size): a 17 mm drive end, a shoulder, and the working end, as wide as the nut size needs, with chamfered rims. The nut end is a 12-point opening (two hexagons cut 30 degrees apart) and the drive end has the square hole for the ratchet."; }
+  outputs {
+    output Solid solid source steps.tagged.solid;
   }
-  configuration {
+  parameters {
     parameter Length size domain [6 mm,24 mm] default 13 mm;
     parameter Length height domain [22 mm,80 mm] default 28 mm;
   }
-  algorithm {
+  steps {
     let Length rDrive = 8.5 mm;
     let Length rNut = inputs.size * 0.66 + 1.3 mm;
     let Length h = inputs.height;

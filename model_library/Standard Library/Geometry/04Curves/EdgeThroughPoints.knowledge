@@ -1,0 +1,8 @@
+knowledge Geometry.Curves.EdgeThroughPoints {
+  source "drafted by Claude with the class, 2026-12-14; not reviewed by a person";
+  input points "2 points for a straight edge, 3 for an arc, 4 for a circle with the first again last";
+  aliases { "linked edge"; "edge from points"; }
+  works "the exact line, arc or circle through the points";
+  notFor "a smooth curve through many points: use InterpolatedCurve";
+  returns "new";
+}

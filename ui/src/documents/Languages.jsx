@@ -24,13 +24,13 @@ export function LanguageProvider({ block, path, children }) {
     const into = (language, text) => (language === block.written ? text : block.translations[language]?.[text] ?? text);
     const main = text => (mode === 'both' ? text : into(mode, text));
     const second = text => (mode === 'both' && block.translations[other]?.[text] ? block.translations[other][text] : '');
-    return { languages, mode, choose, written: block.written, other, main, node: text => { const a = main(text), b = second(text); return b ? <>{a}<small className="dc-tr">{b}</small></> : a; } };
+    return { languages, mode, choose, written: block.written, other, main, second, node: text => { const a = main(text), b = second(text); return b ? <>{a}<small className="dc-tr">{b}</small></> : a; } };
   }, [languages, mode, block]);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 
 // what a page says a label in the chosen language; the text itself when the document has one language
-export const useLanguage = () => useContext(LanguageContext) || { languages: null, main: text => text, node: text => text };
+export const useLanguage = () => useContext(LanguageContext) || { languages: null, main: text => text, second: () => '', node: text => text };
 
 export function LanguageSwitch() {
   const lang = useContext(LanguageContext);

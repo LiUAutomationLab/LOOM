@@ -1,0 +1,16 @@
+{
+  "skill": "configurations-and-variants",
+  "pick": [
+    "Make three sizes of this bracket: small, medium and large.",
+    "Add a configuration without the holes.",
+    "Try some variants of this design side by side.",
+    "I want this shelf in three widths.",
+    "Set up a left-hand and a right-hand version."
+  ],
+  "skip": [
+    "Make the bracket 20 mm longer.",
+    "Make a new revision of the part.",
+    "A plate with three holes of different sizes.",
+    "A block with two holes of 6 and 8 mm."
+  ]
+}

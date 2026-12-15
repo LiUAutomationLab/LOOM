@@ -1,6 +1,7 @@
 MT FoldingScooter {
   descriptor {
-    version "0.2";
+    role Assembly;
+    version "0.3";
     usage Instance;
     hide_construction [
       "sketches",
@@ -11,24 +12,23 @@ MT FoldingScooter {
       "points"
     ];
   }
-  naturalLanguage { summary "A folding electric kick scooter built from real parts, down to the screw, with every Design and Fabricate method: a sheet-metal deck (base flange, downturned side flanges) on a welded SHS under-frame; a rear wheel with five cast spokes and a front hub-motor wheel with a drilled brake disc, both from one wheel class with tyres, tread, rims, bearings, axles, washers and nuts; a fork with its disc caliper; a fold hinge (clevis ears, pin, knuckle, latch hook and pin, spring, clamp collar); a stem with handlebar, grips, brake lever, thumb throttle, display, bell and cables; a 30-cell battery with its housing, controller, charge port and wiring; a headlight; a rear fender with its stay, hinge, spring, tail light and reflector; rear stays, deck screws, grip strips and a kickstand. Every fastener is a real screw with a hex socket. foldAngle 0 rides, 78 lies flat over the deck."; }
-  methodSignature {
-    values configuration;
-    output Solid deck source algorithm.deckAl.solid;
-    output List<Solid> underframe source algorithm.underframe.members;
-    output List<Solid> frameWelds source algorithm.frameWeldBeads;
-    output List<Solid> rearWheel source algorithm.rearWheel.parts;
-    output List<Solid> frontWheel source algorithm.frontWheel.parts;
-    output List<Solid> fork source algorithm.fork;
-    output List<Solid> column source algorithm.fold.posed;
-    output List<Solid> cables source algorithm.cableParts;
-    output Length brakeCableLength source algorithm.brakeCable.length;
-    output Length throttleCableLength source algorithm.throttleCable.length;
-    output List<Solid> power source algorithm.power.parts;
-    output List<Solid> body source algorithm.body.parts;
-    output List<Solid> fender source algorithm.fender.parts;
+  about { summary "A folding electric kick scooter built from real parts, down to the screw, with every Design and Fabricate method: a sheet-metal deck (base flange, downturned side flanges) on a welded SHS under-frame; a rear wheel with five cast spokes and a front hub-motor wheel with a drilled brake disc, both from one wheel class with tyres, tread, rims, bearings, axles, washers and nuts; a fork with its disc caliper; a fold hinge (clevis ears, pin, knuckle, latch hook and pin, spring, clamp collar); a stem with handlebar, grips, brake lever, thumb throttle, display, bell and cables; a 30-cell battery with its housing, controller, charge port and wiring; a headlight; a rear fender with its stay, hinge, spring, tail light and reflector; rear stays, deck screws, grip strips and a kickstand. Every fastener is a real screw with a hex socket. foldAngle 0 rides, 78 lies flat over the deck."; }
+  outputs {
+    output Solid deck source steps.deckAl.solid;
+    output List<Solid> underframe source steps.underframe.members;
+    output List<Solid> frameWelds source steps.frameWeldBeads;
+    output List<Solid> rearWheel source steps.rearWheel.parts;
+    output List<Solid> frontWheel source steps.frontWheel.parts;
+    output List<Solid> fork source steps.fork;
+    output List<Solid> column source steps.fold.posed;
+    output List<Solid> cables source steps.cableParts;
+    output Length brakeCableLength source steps.brakeCable.length;
+    output Length throttleCableLength source steps.throttleCable.length;
+    output List<Solid> power source steps.power.parts;
+    output List<Solid> body source steps.body.parts;
+    output List<Solid> fender source steps.fender.parts;
   }
-  configuration {
+  parameters {
     parameter Length wheelbase domain [0.5 m,1.4 m] default 0.86 m;
     parameter Length wheelRadius domain [0.06 m,0.2 m] default 0.108 m;
     parameter Length deckLength domain [0.3 m,0.9 m] default 0.56 m;
@@ -41,13 +41,31 @@ MT FoldingScooter {
     parameter Length handlebarWidth domain [0.3 m,0.6 m] default 0.43 m;
     parameter Angle foldAngle domain [0 deg,80 deg] default 0 deg;
   }
-  algorithm {
+  steps {
     let Length headX = inputs.wheelbase - 0.06 m;
     let Length headZ = inputs.wheelRadius + 0.192 m;
     let Length deckX0 = inputs.wheelbase - inputs.deckLength - 0.14 m;
     let Length deckX1 = deckX0 + inputs.deckLength;
     let Length topX = headX - inputs.stemLength * sin(inputs.stemTilt);
     let Length topZ = headZ + inputs.stemLength * cos(inputs.stemTilt);
+    let Length deckTop = inputs.deckHeight + inputs.thickness;
+
+    // Deck screws and under-frame rails: one place for the layout, following the deck. The rails' centre lines run 25 mm inside the deck's
+    // long edges; four screws down each rail, from 60 mm in from the rear end to 140 mm short of the nose (clear of the neck plate).
+    // Body (library/Body.mt) puts the screws themselves at its own fixed 0.06 m / 0.12 m / +/-0.05 m, the same as these at the default deck.
+    let Length railY = inputs.deckWidth / 2 - 0.025 m;
+    let Length screwFirstX = deckX0 + 0.06 m;
+    let Length screwPitch = (inputs.deckLength - 0.2 m) / 3;
+
+    // The neck tube's axis: ScNeck stands it on the deck at neckFootX and runs it to the hinge's base at (headX, neckHeadZ), drawing the tube
+    // from 10 mm behind and 20 mm below its foot so the trim at the plate has something to cut. The plate's bolt holes (centred on neckFaceX,
+    // where that axis meets the plate's top) and the cable glands are taken from this one line.
+    let Length neckFootX = deckX1 - 0.12 m;
+    let Length neckHeadZ = headZ - 0.034 m;
+    let Length neckAxisX0 = neckFootX - 0.01 m;
+    let Length neckAxisZ0 = deckTop - 0.02 m;
+    let Length plateTopZ = deckTop + 0.004 m;
+    let Length neckFaceX = neckAxisX0 + (plateTopZ - neckAxisZ0) / (neckHeadZ - neckAxisZ0) * (headX - neckAxisX0);
 
     // Deck: sheet metal. A base flange from a rectangle, downturned flanges on both long sides.
     // The deck outline has cut corners: 12 mm at the rear and 20 mm at the nose.
@@ -111,90 +129,52 @@ MT FoldingScooter {
     deckSides.at = [sideA.point, sideB.point];
     deckSides.length = 0.02 m;
     deckSides.angle = 90 deg;
-    // Clearance holes for the eight deck screws (the same places Body puts them) and a cut-out for the charge port.
-    // Eight deck screw holes: one Hole series (a clearance hole for M5 at every point) instead of eight lines in the tree.
-    module Geometry.Points.PointXYZ screwSpot_0;
-    screwSpot_0.x = deckX0 + 0.06 m + 0.00 m;
-    screwSpot_0.y = 0 m - 0.05 m;
-    screwSpot_0.z = inputs.deckHeight + inputs.thickness;
-    module Geometry.Points.PointXYZ screwSpot_1;
-    screwSpot_1.x = deckX0 + 0.06 m + 0.12 m;
-    screwSpot_1.y = 0 m - 0.05 m;
-    screwSpot_1.z = inputs.deckHeight + inputs.thickness;
-    module Geometry.Points.PointXYZ screwSpot_2;
-    screwSpot_2.x = deckX0 + 0.06 m + 0.24 m;
-    screwSpot_2.y = 0 m - 0.05 m;
-    screwSpot_2.z = inputs.deckHeight + inputs.thickness;
-    module Geometry.Points.PointXYZ screwSpot_3;
-    screwSpot_3.x = deckX0 + 0.06 m + 0.36 m;
-    screwSpot_3.y = 0 m - 0.05 m;
-    screwSpot_3.z = inputs.deckHeight + inputs.thickness;
-    module Geometry.Points.PointXYZ screwSpot_4;
-    screwSpot_4.x = deckX0 + 0.06 m + 0.00 m;
-    screwSpot_4.y = 0.05 m;
-    screwSpot_4.z = inputs.deckHeight + inputs.thickness;
-    module Geometry.Points.PointXYZ screwSpot_5;
-    screwSpot_5.x = deckX0 + 0.06 m + 0.12 m;
-    screwSpot_5.y = 0.05 m;
-    screwSpot_5.z = inputs.deckHeight + inputs.thickness;
-    module Geometry.Points.PointXYZ screwSpot_6;
-    screwSpot_6.x = deckX0 + 0.06 m + 0.24 m;
-    screwSpot_6.y = 0.05 m;
-    screwSpot_6.z = inputs.deckHeight + inputs.thickness;
-    module Geometry.Points.PointXYZ screwSpot_7;
-    screwSpot_7.x = deckX0 + 0.06 m + 0.36 m;
-    screwSpot_7.y = 0.05 m;
-    screwSpot_7.z = inputs.deckHeight + inputs.thickness;
-    // the front neck stands on a plate bolted through the deck at four holes (ScNeck puts the bolts in them)
-    let Length neckFootX = deckX1 - 0.12 m;
-    let Length neckFaceX = (neckFootX - 0.01 m) + ((inputs.deckHeight + inputs.thickness + 0.004 m) - (inputs.deckHeight + inputs.thickness - 0.02 m)) / ((headZ - 0.034 m) - (inputs.deckHeight + inputs.thickness - 0.02 m)) * (headX - neckFootX + 0.01 m);
-    module Geometry.Points.PointXYZ screwSpot_8;
-    screwSpot_8.x = neckFaceX - 0.03925 m;
-    screwSpot_8.y = 0 m - 0.03 m;
-    screwSpot_8.z = inputs.deckHeight + inputs.thickness;
-    module Geometry.Points.PointXYZ screwSpot_9;
-    screwSpot_9.x = neckFaceX + 0.03925 m;
-    screwSpot_9.y = 0 m - 0.03 m;
-    screwSpot_9.z = inputs.deckHeight + inputs.thickness;
-    module Geometry.Points.PointXYZ screwSpot_10;
-    screwSpot_10.x = neckFaceX - 0.03925 m;
-    screwSpot_10.y = 0.03 m;
-    screwSpot_10.z = inputs.deckHeight + inputs.thickness;
-    module Geometry.Points.PointXYZ screwSpot_11;
-    screwSpot_11.x = neckFaceX + 0.03925 m;
-    screwSpot_11.y = 0.03 m;
-    screwSpot_11.z = inputs.deckHeight + inputs.thickness;
+    // Clearance holes (M5, one Hole series): eight for the deck screws into the rails, four for the neck plate's bolts.
+    let List<Point> holeSpots = [];
+    for each i in range(4) {
+      module Geometry.Points.PointXYZ railHoleLeft;
+      railHoleLeft.x = screwFirstX + i * screwPitch; railHoleLeft.y = 0 m - railY; railHoleLeft.z = deckTop;
+      append railHoleLeft.point to holeSpots;
+    }
+    for each i in range(4) {
+      module Geometry.Points.PointXYZ railHoleRight;
+      railHoleRight.x = screwFirstX + i * screwPitch; railHoleRight.y = railY; railHoleRight.z = deckTop;
+      append railHoleRight.point to holeSpots;
+    }
+    for each i in range(2) {
+      module Geometry.Points.PointXYZ plateHoleLeft;
+      plateHoleLeft.x = neckFaceX - 0.03925 m + i * 0.0785 m; plateHoleLeft.y = 0 m - 0.03 m; plateHoleLeft.z = deckTop;
+      append plateHoleLeft.point to holeSpots;
+    }
+    for each i in range(2) {
+      module Geometry.Points.PointXYZ plateHoleRight;
+      plateHoleRight.x = neckFaceX - 0.03925 m + i * 0.0785 m; plateHoleRight.y = 0.03 m; plateHoleRight.z = deckTop;
+      append plateHoleRight.point to holeSpots;
+    }
     module Geometry.Hardware.IsoHoleSeries deckHoles;
     deckHoles.solid = deckSides.solid;
-    deckHoles.at = [screwSpot_0.point, screwSpot_1.point, screwSpot_2.point, screwSpot_3.point, screwSpot_4.point, screwSpot_5.point, screwSpot_6.point, screwSpot_7.point, screwSpot_8.point, screwSpot_9.point, screwSpot_10.point, screwSpot_11.point];
+    deckHoles.at = holeSpots;
     deckHoles.size = "M5";
-    module FoldingScooter.library.ScStrut portHole;
-    portHole.x1 = 0.2 m;
-    portHole.y1 = 0 m - 0.083 m;
-    portHole.z1 = 0.082 m;
-    portHole.x2 = 0.2 m;
-    portHole.y2 = 0 m - 0.072 m;
-    portHole.z2 = 0.082 m;
-    portHole.radius = 0.0085 m;
-    module Geometry.Boolean.BooleanDifference portCut; portCut.target = deckHoles.solid; portCut.tool = portHole.solid;
+    // the charge port's hole in the left flange: PowerPack gives the cutter, so it stays on its port
+    module Geometry.Boolean.BooleanDifference portCut; portCut.target = deckHoles.solid; portCut.tool = power.portHole;
     module Geometry.Operations.AssignMaterial deckAl; deckAl.solid = portCut.solid; deckAl.material = "Aluminium 6061";
 
-    // Under-frame: a welded rectangle of 25 mm SHS bolted under the deck, mitred at its corners.
+    // Under-frame: a welded rectangle of 25 mm SHS under the deck on the rail lines, mitred at its corners.
     module Geometry.Points.PointXYZ u0;
     u0.x = deckX0 + 0.03 m;
-    u0.y = 0 m - 0.05 m;
+    u0.y = 0 m - railY;
     u0.z = inputs.deckHeight - 0.0125 m;
     module Geometry.Points.PointXYZ u1;
     u1.x = deckX1 - 0.03 m;
-    u1.y = 0 m - 0.05 m;
+    u1.y = 0 m - railY;
     u1.z = inputs.deckHeight - 0.0125 m;
     module Geometry.Points.PointXYZ u2;
     u2.x = deckX1 - 0.03 m;
-    u2.y = 0.05 m;
+    u2.y = railY;
     u2.z = inputs.deckHeight - 0.0125 m;
     module Geometry.Points.PointXYZ u3;
     u3.x = deckX0 + 0.03 m;
-    u3.y = 0.05 m;
+    u3.y = railY;
     u3.z = inputs.deckHeight - 0.0125 m;
     module Geometry.Curves.PolylineSegments rim;
     rim.points = [u0.point, u1.point, u2.point, u3.point];
@@ -269,10 +249,10 @@ MT FoldingScooter {
     hinge.topZ = topZ;
     // The neck is a weldment: a tube trimmed to the deck, a bolted base plate, a gusset and fillet welds (ScNeck), set back so it clears the front tyre.
     module FoldingScooter.library.ScNeck neckFrame;
-    neckFrame.footX = deckX1 - 0.12 m;
-    neckFrame.footZ = inputs.deckHeight + inputs.thickness;
+    neckFrame.footX = neckFootX;
+    neckFrame.footZ = deckTop;
     neckFrame.headX = headX;
-    neckFrame.headZ = headZ - 0.034 m;
+    neckFrame.headZ = neckHeadZ;
     let List<Solid> fork = [];
     for each piece in forkParts.parts { append piece to fork; }
     for each piece in hinge.fixedParts { append piece to fork; }
@@ -309,12 +289,9 @@ MT FoldingScooter {
 
     // Cables: runs between ports, not straight struts with typed ends. The ends on the folding column (the lever barrel and a stem clip, from the cockpit) are posed with the
     // fold; the glands on the fixed neck are not. Each cable is computed from those ports, so at every fold angle it still starts and ends where it should.
-    let Length neckX0 = deckX1 - 0.08 m;
-    let Length neckZ0 = inputs.deckHeight + inputs.thickness;
-    let Length neckX1 = headX;
-    let Length neckZ1 = headZ - 0.034 m;
-    let Length glandX = neckX0 + 0.8 * (neckX1 - neckX0);
-    let Length glandZ = neckZ0 + 0.8 * (neckZ1 - neckZ0);
+    // The glands stand on the neck tube's axis, 80 % of the way up it, pointing along it.
+    let Length glandX = neckAxisX0 + 0.8 * (headX - neckAxisX0);
+    let Length glandZ = neckAxisZ0 + 0.8 * (neckHeadZ - neckAxisZ0);
     module FoldingScooter.library.ScStrut brakeGlandBody;
     brakeGlandBody.x1 = glandX;
     brakeGlandBody.y1 = 0 m - 0.0142 m;
@@ -328,9 +305,9 @@ MT FoldingScooter {
     brakeGlandAt.x = glandX;
     brakeGlandAt.y = 0 m - 0.04 m;
     brakeGlandAt.z = glandZ;
-    brakeGlandAt.dx = (neckX1 - neckX0) / 0.1 m;
+    brakeGlandAt.dx = (headX - neckAxisX0) / 0.1 m;
     brakeGlandAt.dy = 0;
-    brakeGlandAt.dz = (neckZ1 - neckZ0) / 0.1 m;
+    brakeGlandAt.dz = (neckHeadZ - neckAxisZ0) / 0.1 m;
     module Geometry.Pipes.PortAt brakeGland;
     brakeGland.solid = brakeGlandBody.solid;
     brakeGland.at = brakeGlandAt.point;
@@ -351,9 +328,9 @@ MT FoldingScooter {
     throttleGlandAt.x = glandX;
     throttleGlandAt.y = 0.04 m;
     throttleGlandAt.z = glandZ;
-    throttleGlandAt.dx = (neckX1 - neckX0) / 0.1 m;
+    throttleGlandAt.dx = (headX - neckAxisX0) / 0.1 m;
     throttleGlandAt.dy = 0;
-    throttleGlandAt.dz = (neckZ1 - neckZ0) / 0.1 m;
+    throttleGlandAt.dz = (neckHeadZ - neckAxisZ0) / 0.1 m;
     module Geometry.Pipes.PortAt throttleGland;
     throttleGland.solid = throttleGlandBody.solid;
     throttleGland.at = throttleGlandAt.point;
@@ -432,14 +409,15 @@ MT FoldingScooter {
     power.z0 = inputs.deckHeight - 0.059 m;
     power.axleX = inputs.wheelbase;
     power.axleZ = inputs.wheelRadius;
+    power.deckWidth = inputs.deckWidth;
     module FoldingScooter.library.Body body;
     body.deckX0 = deckX0;
-    body.deckTop = inputs.deckHeight + inputs.thickness;
+    body.deckTop = deckTop;
     body.axleZ = inputs.wheelRadius;
     module FoldingScooter.library.Fender fender;
     fender.cz = inputs.wheelRadius;
     fender.tyreRadius = inputs.wheelRadius;
     fender.deckX0 = deckX0;
-    fender.deckTop = inputs.deckHeight + inputs.thickness;
+    fender.deckTop = deckTop;
   }
 }

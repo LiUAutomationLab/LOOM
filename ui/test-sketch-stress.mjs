@@ -14,7 +14,7 @@ import {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
-const PYTHON = process.env.MT_PYTHON || 'C:\\Apps\\MT_Studio\\cadagent\\.venv\\Scripts\\python.exe';
+const PYTHON = process.env.MT_PYTHON || 'C:\\LOOM\\.venv\\Scripts\\python.exe';
 
 // ------------------------------------------------------------------ helpers
 function deepFreeze(value) {

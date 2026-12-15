@@ -12,8 +12,7 @@ MT PaperPlaneSpec {
     origin internal;
     issuer "LOOM";
   }
-  about { object PaperPlane; level type; }
-  naturalLanguage { summary "What the A4 paper dart must achieve: its size, its mass and how it is made."; }
+  about { summary "What the A4 paper dart must achieve: its size, its mass and how it is made."; object PaperPlane; level type; }
   document {
     section "1 Scope" {
       paragraph "This specification covers the A4 paper dart PaperPlane. Its span is {PaperPlane.span} and its length is {PaperPlane.length}.";

@@ -1,0 +1,16 @@
+{
+  "skill": "optimise-a-design",
+  "pick": [
+    "Find the lightest bracket that still passes the stress limit.",
+    "Optimise the wall thickness for least mass.",
+    "Which of these sizes matter most for the stiffness?",
+    "Get the weight as low as possible without breaking it.",
+    "Minimise the mass with the deflection under 1 mm."
+  ],
+  "skip": [
+    "Make the bracket 3 mm thinner.",
+    "Turn this brief into requirements.",
+    "How heavy is the part?",
+    "Make it a bit lighter."
+  ]
+}

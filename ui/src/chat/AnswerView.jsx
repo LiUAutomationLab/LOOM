@@ -7,6 +7,16 @@ import ChatMarkdown, { CopyText } from './ChatMarkdown.jsx';
  *  ChatGPT's canvas do. The arrows step through the conversation's answers; Esc closes it. Nothing here changes the model. */
 export default function AnswerView({ anchor, turns, view, onView }) {
   const [box, setBox] = useState(null);
+  const [size, setSize] = useState(null);   // the attached picture's own width and height, once loaded
+  const picture = view?.picture;
+  useEffect(() => {
+    setSize(null);
+    if (!picture) return undefined;
+    const image = new Image();
+    image.onload = () => setSize({ width: image.naturalWidth, height: image.naturalHeight });
+    image.src = picture;
+    return () => { image.onload = null; };
+  }, [picture]);
   useEffect(() => {   // sit to the left of the chat panel, as tall as it
     const place = () => {
       const rect = anchor.current?.getBoundingClientRect();
@@ -23,6 +33,7 @@ export default function AnswerView({ anchor, turns, view, onView }) {
     return () => { observer.disconnect(); window.removeEventListener('resize', place); window.removeEventListener('keydown', close); };
   }, [anchor, onView]);
   if (!box || !view) return null;
+  const style = picture ? pictureBox(box, size) : box;
   const answered = turns.map((turn, index) => ({ turn, index })).filter(item => item.turn.reply);
   const at = answered.findIndex(item => item.index === view.index), turn = turns[view.index];
   const save = () => {
@@ -31,7 +42,7 @@ export default function AnswerView({ anchor, turns, view, onView }) {
     link.download = 'answer.md'; link.click();
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
-  return createPortal(<section className="mtc-side" style={box} role="dialog" aria-label={view.picture ? 'Picture' : 'Answer'}>
+  return createPortal(<section className={picture ? 'mtc-side mtc-side-picture' : 'mtc-side'} style={style} role="dialog" aria-label={view.picture ? 'Picture' : 'Answer'}>
     <header>
       {view.picture ? <strong>Attached picture</strong> : <>
         <button type="button" className="mtc-tool" title="Earlier answer" aria-label="Earlier answer" disabled={at <= 0} onClick={() => onView({ index: answered[at - 1].index })}><ChevronLeft size={16} /></button>
@@ -47,4 +58,15 @@ export default function AnswerView({ anchor, turns, view, onView }) {
       {view.picture ? <img src={view.picture} alt="Attached" /> : turn ? <ChatMarkdown text={turn.reply || ''} /> : null}
     </div>
   </section>, document.body);
+}
+
+/** The pane for a picture: the picture as large as the space beside the chat allows (up to twice its own size), and the pane no
+ *  bigger than the picture plus its header, so a wide drawing does not sit in a tall empty pane (user, 2026-12-11). The pane keeps
+ *  its right edge next to the chat. */
+export function pictureBox(box, size, head = 41, pad = 16) {
+  if (!size?.width || !size?.height) return box;
+  const scale = Math.min((box.width - pad * 2) / size.width, (box.height - head - pad * 2) / size.height, 2);
+  const width = Math.max(240, Math.round(size.width * scale + pad * 2));
+  const height = Math.round(size.height * scale + head + pad * 2);
+  return { top: box.top, left: box.left + box.width - width, width, height };
 }

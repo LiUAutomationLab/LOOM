@@ -38,7 +38,7 @@ test('SK-084: Enter repeats the last drawing tool when the option is on', () => 
 
 test('SK-081: a double-click on an edge with Select takes its chain', () => {
   assert.match(editor, /onDoubleClick=\{event => \{ if \(tool === 'spline'\) finishSpline\(false\); else if \(tool === 'select'\) selectChainAt\(event\); \}\}/);
-  assert.match(editor, /const selectChainAt = event => \{[\s\S]{0,400}chainOf\(edgesOf\(live\.current\.model\), edge\.name\)/);
+  assert.match(editor, /const selectChainAt = event => \{[\s\S]{0,900}chainOf\(edgesOf\(live\.current\.model\), edge\.name, live\.current\.model\.made\?\.parts\)/);
 });
 
 test('SK-050: notes and hints are short; the long words stay in a tooltip', () => {

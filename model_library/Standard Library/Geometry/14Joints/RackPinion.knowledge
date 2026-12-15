@@ -7,7 +7,7 @@ knowledge Geometry.Joints.RackPinion {
   input driverOffset "slide distance of the rack";
   input radius "pinion pitch radius";
   input pitchCircle "profiles giving the pinion pitch circle";
-  input reverse "reverses the direction of the coupled motion";
+  input flip "reverses the direction of the coupled motion";
   input axisSolid "the solid you click to take the axis from";
   input axisAt "clicks that give the axis: a round face, circular edge or straight edge";
   aliases { "rack and pinion"; "rack pinion"; }

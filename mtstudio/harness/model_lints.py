@@ -13,6 +13,7 @@ They read the text being measured (a draft's source, else the file), so an edit 
 """
 from __future__ import annotations
 
+import math
 import re
 from pathlib import Path
 
@@ -56,7 +57,7 @@ def consumed_outputs(elements: list, bindings: list) -> list[dict]:
     source_of = {row['target_path'].split('.', 1)[1]: row['rhs'] for row in bindings if row['kind'] == 'OutputSource'}
     found = []
     for name, port in outputs.items():
-        origin = re.match(r'algorithm\.(\w+)\.', str(source_of.get(name) or ''))
+        origin = re.match(r'(?:steps|algorithm)\.(\w+)\.', str(source_of.get(name) or ''))
         if not origin or not (port.get('mt_type') == 'Solid' or str(port.get('mt_type') or '').replace(' ', '').startswith('List<Solid')):
             continue
         module = origin.group(1)
@@ -102,39 +103,131 @@ def _split_top(text: str) -> list[str]:
     return parts
 
 
-def _number(item: str, parameters: dict):
-    """An item's value in metres, from a literal with a unit or a parameter's literal default; None when it is any other expression."""
-    item = item.strip()
-    if item.startswith('inputs.') and item[7:] in parameters:
-        item = parameters[item[7:]]
-    found = re.fullmatch(r'(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)\s*([A-Za-z]*)', item)
-    if not found:
-        return None
-    value, unit = float(found.group(1)), found.group(2) or 'm'
+_LITERAL = re.compile(r'(?<![\w.])(\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)\s*(mm|cm|m|in|ft|um|km|deg|rad)\b')
+_NAME = re.compile(r'(?:inputs\.)?([A-Za-z_]\w*)')
+
+
+def _arithmetic(text: str):
+    """The value of + - * / and parentheses over numbers, or None for anything else (no names, no calls)."""
+    import ast
     try:
-        return units.convert(value, unit, 'm')
-    except ValueError:
+        tree = ast.parse(text, mode='eval')
+    except SyntaxError:
         return None
+
+    def walk(node):
+        if isinstance(node, ast.Expression):
+            return walk(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+            return float(node.value)
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+            value = walk(node.operand)
+            return None if value is None else (-value if isinstance(node.op, ast.USub) else value)
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div)):
+            left, right = walk(node.left), walk(node.right)
+            if left is None or right is None or isinstance(node.op, ast.Div) and right == 0:
+                return None
+            return {ast.Add: left + right, ast.Sub: left - right, ast.Mult: left * right}.get(type(node.op)) if not isinstance(node.op, ast.Div) else left / right
+        return None
+    return walk(tree)
+
+
+def _evaluate(item: str, values: dict, angle: bool = False):
+    """An item's value from its text: a literal with a unit, a parameter (`inputs.name` or a bare name), or arithmetic over them
+    (`(inputs.toothCount - 1) * inputs.pitch - inputs.centreDistance / 2`). Lengths come back in metres, angles in degrees; None
+    when the text holds anything else (a call, an output of another step), so the sketch stays unchecked rather than guessed."""
+    text = item.strip()
+    if not text:
+        return None
+
+    def literal(found):
+        number, unit = float(found.group(1)), found.group(2)
+        if unit in ('deg', 'rad'):
+            return repr(number if unit == 'deg' else number * 57.29577951308232)
+        return repr(units.convert(number, unit, 'm'))
+    text = _LITERAL.sub(literal, text)
+
+    def name(found):
+        word = found.group(1)
+        return repr(values[word]) if word in values else found.group(0)
+    text = _NAME.sub(name, text)
+    if re.search(r'[A-Za-z_]', text.replace('e-', '').replace('e+', '')):
+        return None
+    value = _arithmetic(text)
+    if value is None and not angle and re.fullmatch(r'-?\d+(?:\.\d+)?', item.strip()):
+        return float(item)          # a bare number in a sketch is metres
+    return value
+
+
+def _number(item: str, values: dict):
+    """An item's value in metres (see _evaluate); None when it cannot be worked out from the text."""
+    return _evaluate(item, values)
+
+
+def parameter_values(elements: list) -> dict:
+    """Each parameter's value from its default: Length in metres, Angle in degrees, Integer and Real as they are. A default that is
+    an expression over other parameters is worked out too (in the order they can be), so `half default centreDistance / 2` has one."""
+    values, pending = {}, []
+    for row in elements:
+        if row['kind'] != 'Parameter':
+            continue
+        if row.get('value_number') is not None:
+            unit = row.get('unit') or ''
+            number = float(row['value_number'])
+            values[row['display_name']] = number if unit in ('', 'deg') else number * 57.29577951308232 if unit == 'rad' else units.convert(number, unit, 'm')
+        elif str(row.get('expression_text') or '').strip():
+            pending.append((row['display_name'], str(row['expression_text']), row.get('mt_type') == 'Angle'))
+    for _ in range(len(pending)):
+        for entry in list(pending):
+            value = _evaluate(entry[1], values, angle=entry[2])
+            if value is not None:
+                values[entry[0]] = value
+                pending.remove(entry)
+    return values
 
 
 def sketches_of(elements: list, bindings: list) -> list[dict]:
     """Every Sketch module with its entity statements, its dimensions in metres (None where an expression cannot be read here) and angles."""
-    parameters = {row['display_name']: str(row.get('source_text') or '') for row in elements if row['kind'] == 'Parameter'}
-    defaults = {}
-    for row in elements:
-        if row['kind'] == 'Parameter' and row.get('value_number') is not None:
-            defaults[row['display_name']] = f'{row["value_number"]} {row.get("unit") or ""}'.strip()
-    del parameters
+    defaults = parameter_values(elements)
     out = []
     for module in (row for row in elements if row['kind'] == 'Module' and row.get('construction_name') == SKETCH):
         name, slots = module['display_name'], {row['target_slot']: row['rhs'] for row in bindings if row['target_path'] == f'algorithm.{module["display_name"]}'}
         entities = re.findall(r'"([^"]*)"', str(slots.get('entities') or ''))
         raw = _split_top(str(slots['dimensions'])) if str(slots.get('dimensions') or '').strip().startswith('[') else []
         angles = _split_top(str(slots['angles'])) if str(slots.get('angles') or '').strip().startswith('[') else []
+        counts = _split_top(str(slots['counts'])) if str(slots.get('counts') or '').strip().startswith('[') else []   # %i: a pattern count from an Integer parameter
         needs_closed = any(re.search(r'(?<![\w.])' + re.escape(name) + r'\.profile\b', str(row['rhs'])) for row in bindings if row['kind'] == 'Assignment')   # an extrude or revolve reads its profile: it must close
-        out.append({'name': name, 'entities': entities, 'raw_dimensions': raw, 'dimensions': [_number(item, defaults) for item in raw],
-                    'angles': [_angle(item) for item in angles], 'needs_closed': needs_closed})
+        row = {'name': name, 'entities': entities, 'raw_dimensions': raw, 'dimensions': [_number(item, defaults) for item in raw],
+               'angles': [_evaluate(item, defaults, angle=True) for item in angles], 'counts': [_count(item, defaults) for item in counts], 'needs_closed': needs_closed}
+        sizes = _split_top(str(slots['sizes'])) if str(slots.get('sizes') or '').strip().startswith('[') else []
+        out.append(_sizes_numbered(row, sizes, defaults) if sizes else row)
     return out
+
+
+def _sizes_numbered(row: dict, sizes: list, defaults: dict) -> dict:
+    """A sketch with named sizes (width = 80 mm), as the numbered entries the solver takes (kernel/sketch_sizes.py)."""
+    from mtstudio.kernel.sketch import SketchError
+    from mtstudio.kernel.sketch_sizes import spread
+    said, entries = {}, []
+    for item in sizes:
+        name, _, text = (part.strip() for part in item.partition('='))
+        text = re.sub(r'(?<![\w.])[A-Za-z_]\w*(?![\w.(])', lambda match: f'({said[match[0]]})' if match[0] in said else match[0], text)
+        said[name] = text
+        turn = re.search(r'\d\s*(?:deg|rad)\b', text)
+        kind = 'Angle' if turn else 'Integer' if _count(text, defaults) is not None and not re.search(r'\d\s*(?:mm|cm|m|in|ft)\b', text) else 'Length'
+        entries.append({'name': name, 'kind': kind, 'value': _evaluate(text, defaults, angle=kind != 'Length'), 'text': text})
+    try:
+        out, made = spread({'entities': row['entities'], 'dimensions': row['dimensions'], 'angles': row['angles'], 'counts': row['counts'], 'sizes': entries})
+    except SketchError as failure:
+        return {**row, 'problem': str(failure)}
+    return {**row, 'entities': out['entities'], 'dimensions': out['dimensions'], 'angles': out['angles'], 'counts': out['counts'], 'names': made,
+            'raw_dimensions': [*row['raw_dimensions'], *(entry['text'] for entry in entries if entry['kind'] == 'Length')]}
+
+
+def _count(item: str, values: dict):
+    """A pattern count: a whole number, from a literal, an Integer parameter or arithmetic over them."""
+    value = _evaluate(item, values, angle=True)          # no unit: counts are plain numbers
+    return None if value is None or abs(value - round(value)) > 1e-9 else int(round(value))
 
 
 def _angle(item: str):
@@ -144,11 +237,13 @@ def _angle(item: str):
 
 def solve_sketch(sketch: dict) -> dict:
     """The editor's own analysis of a sketch: solved or not, closed or not, degrees of freedom and loose points. Dimensions that are expressions this reading cannot evaluate make it unknown."""
-    if any(value is None for value in sketch['dimensions']) or any(value is None for value in sketch['angles']):
+    if sketch.get('problem'):      # a size that is not there, or two of one name
+        return {'name': sketch['name'], 'known': True, 'solved': False, 'message': sketch['problem']}
+    if any(value is None for value in sketch['dimensions']) or any(value is None for value in sketch['angles']) or any(value is None for value in sketch.get('counts', [])):
         return {'name': sketch['name'], 'known': False, 'message': 'A dimension is an expression that is not a number with a unit here, so the sketch cannot be solved from its text alone.'}
     from mtstudio.kernel.sketch import SketchError, editor_state
     try:
-        state = editor_state(sketch['entities'], sketch['dimensions'], angles=sketch['angles'])
+        state = editor_state(sketch['entities'], sketch['dimensions'], angles=sketch['angles'], counts=sketch.get('counts', []))
     except (SketchError, ValueError, KeyError, IndexError) as error:
         return {'name': sketch['name'], 'known': True, 'solved': False, 'closed': False, 'dof': None, 'message': str(error), 'points': {}, 'loose_points': [], 'failed': []}
     return {'name': sketch['name'], 'known': True, 'solved': state['solved'], 'closed': state['closed'], 'path_ok': state['path_ok'], 'dof': state.get('dof'),
@@ -183,22 +278,32 @@ def _feature_volume(context, feature):
     return [measurement('volume', sum(float(row.get('volume') or 0.0) for row in rows), 'm3', note=f'{len(rows)} solid(s) named {feature}.' if len(rows) > 1 else '')]
 
 
-def _sketch_tool(context, source_path, sketch):
+def _sketch_tool(context, sketch=None, source_path=None):
     draft = context.state.get('draft')
+    source_path = source_path or (draft.source_path if draft is not None else None)
+    if not source_path or not sketch:
+        raise ToolError('sketch_solve needs a sketch name, and a source_path when no draft is open.')
     if draft is not None and draft.source_path == source_path:
         text = draft.source   # the draft being worked on, not the file
     else:
         try:
             text = model_path(context, source_path).read_text(encoding='utf-8-sig')
         except OSError as error:
-            raise ToolError(f'Cannot read {source_path}: {error}') from error
+            if draft is None:
+                raise ToolError(f'Cannot read {source_path}: {error}') from error
+            source_path, text = draft.source_path, draft.source   # a path that is not there (a model made one up): the draft being worked on
     try:
         elements, bindings = _graph(context.root, source_path, text)
     except NotApplicable as error:
         raise ToolError(str(error)) from error
     found = {row['name']: row for row in sketches_of(elements, bindings)}
+    if sketch not in found and draft is not None and draft.source_path != source_path:   # the sketch is in the draft being worked on, not the file named
+        drafted = {row['name']: row for row in sketches_of(*_graph(context.root, draft.source_path, draft.source))}
+        if sketch in drafted:
+            return result(solve_sketch(drafted[sketch]), [cite('model', draft.source_path)])
     if sketch not in found:
-        raise ToolError(f'There is no sketch module called {sketch!r}.', hint='Sketches: ' + (', '.join(sorted(found)) or 'none') + '.', suggestions=sorted(found))
+        where = f' in {source_path}' + (f' (the draft you are working on is {draft.source_path}: leave source_path out to use it)' if draft is not None and draft.source_path != source_path else '')
+        raise ToolError(f'There is no sketch module called {sketch!r}{where}.', hint='Sketches: ' + (', '.join(sorted(found)) or 'none') + '.', suggestions=sorted(found))
     return result(solve_sketch(found[sketch]), [cite('model', source_path)])
 
 
@@ -228,7 +333,27 @@ def _modules_and_inputs(elements: list, bindings: list) -> tuple[dict, dict]:
 
 
 def _reads(rhs: str) -> set:
-    return set(re.findall(r'(?<![\w.])(\w+)\.\w+', re.sub(r'(?<![\w.])algorithm\.', '', rhs or '')))
+    return set(re.findall(r'(?<![\w.])(\w+)\.\w+', re.sub(r'(?<![\w.])(?:steps|algorithm)\.', '', rhs or '')))
+
+
+def _sketch_shapes(elements: list, bindings: list) -> dict:
+    """Each sketch's shape wherever it lies: the distances between its points and what is drawn with them. Two 9 mm holes and one 20 mm
+    hole are not the same cut in two places, though both steps only say profile = ... (a real build was told to mirror them, 2026-12-13)."""
+    shapes = {}
+    for sketch in sketches_of(elements, bindings):
+        sizes, drawn = sketch['dimensions'], []
+        for statement in sketch['entities']:
+            words = statement.split()
+            if not words or words[0] in ('point', 'dim'):   # where it is, and what the solved points already say
+                continue
+            values = [str(sizes[int(word[1:])]) if re.fullmatch(r'#\d+', word) and int(word[1:]) < len(sizes) else str(_number(word, {}))
+                      for word in words[1:] if re.match(r'#\d|[-+.]?\d', word)]
+            drawn.append((words[0], *values))
+        solved = solve_sketch(sketch)
+        points = [xy for name, xy in (solved.get('points') or {}).items() if name != 'O'][:60]
+        apart = tuple(sorted(round(math.dist(a, b), 6) for index, a in enumerate(points) for b in points[index + 1:]))
+        shapes[sketch['name']] = (tuple(sorted(drawn)), apart if solved['known'] else tuple(sketch['raw_dimensions']))
+    return shapes
 
 
 def tree_style(elements: list, bindings: list, text: str) -> dict:
@@ -252,12 +377,14 @@ def tree_style(elements: list, bindings: list, text: str) -> dict:
             bends.append(finding(name, 'a torus used as a bend: model a bent bar or tube with BentTube (points + bend radius), ShapedTube '
                                        'or Sweep along a path', symbol_at(f'geometry.{name}')))
     groups: dict = {}
+    shapes = _sketch_shapes(elements, bindings)
     for name, cls in modules.items():
         if not FEATURES.search(cls) or REPEATERS.search(cls):
             continue
         same = tuple(sorted((port, value) for port, value in inputs.get(name, {}).items() if port not in PLACE_PORTS))
-        groups.setdefault((cls, same), []).append(name)
-    for (cls, _), names in groups.items():
+        drawn = tuple(shapes[read] for read in sorted(_reads(inputs.get(name, {}).get('profile', ''))) if read in shapes)
+        groups.setdefault((cls, same, drawn), []).append(name)
+    for (cls, _, _), names in groups.items():
         chained = [name for name in names if _reads(inputs.get(name, {}).get('solid', '')) & set(names)]   # copies made one after another on one body
         if len(names) >= 2 and chained:
             remedy = ('sketch the hole centres as points and make one IsoHoleSeries at SketchPoints.points, or make one and mirror or pattern it'
@@ -267,7 +394,7 @@ def tree_style(elements: list, bindings: list, text: str) -> dict:
                                   *[symbol_at(f'geometry.{name}') for name in names[:2]]))
     features = [name for name, cls in modules.items() if not cls.startswith(HELPERS)]
     points = [name for name, cls in modules.items() if cls.startswith('Geometry.Points.')]
-    configuration = re.search(r'\bconfiguration\s*\{(.*?)\n\s*\}', text, re.S)
+    configuration = re.search(r'\b(?:parameters|configuration)\s*\{(.*?)\n\s*\}', text, re.S)
     parameters = len(re.findall(r'\bparameter\s+\w', configuration.group(1))) if configuration else 0
     return {'built': built, 'cut_with': cut_with, 'bends': bends, 'copies': copies, 'features': len(features), 'points': len(points), 'parameters': parameters}
 
@@ -291,7 +418,7 @@ def _tree_style(context):
                         findings=found['built'] + found['cut_with'] + found['bends'] + found['copies']),
             measurement('feature_steps', found['features'], 'count', note='Steps that are not points or planes. Each should be a feature an engineer would name.'),
             measurement('point_modules', found['points'], 'count'),
-            measurement('parameters', found['parameters'], 'count', note='No driving parameters: put the few numbers that matter (sizes, spacings) in configuration and use inputs.<name>.' if no_parameters else '')]
+            measurement('parameters', found['parameters'], 'count', note='No driving parameters: put the few numbers that matter (sizes, spacings) in parameters and use inputs.<name>.' if no_parameters else '')]
 
 
 def register_lints():
@@ -299,7 +426,7 @@ def register_lints():
                        'repeats mirrored or patterned, bends as bent bars, driving parameters. Flags unions and cuts of primitive solids, torus bends and copied features.',
                        (Output('tree_issues', 'count', 'number', 'Habits an engineer would not have: primitive unions or cuts, torus bends, copied features'),
                         Output('feature_steps', 'count', 'number', 'Steps that are not points or planes'), Output('point_modules', 'count', 'number', 'Point modules'),
-                        Output('parameters', 'count', 'number', 'Driving parameters in configuration')),
+                        Output('parameters', 'count', 'number', 'Driving parameters')),
                        _tree_style, requires=('model',), fidelity=0, cost={'seconds': 0.5, 'money': 0.0}))
     register(Evaluator('model.lint', 'Model lint', 'Outputs that a later operation consumes (a shelled box, the parts of a union): steps listed as results, which double-count.',
                        (Output('consumed_outputs', 'count', 'number', 'Outputs that are used up by a Shell or Boolean'), Output('outputs', 'count', 'number', 'Outputs of the model')),
@@ -313,7 +440,7 @@ def register_lints():
                        (Output('volume', 'm3', 'number', 'Volume of the solid'),), _feature_volume, requires=('model', 'solids'), fidelity=0, cost={'seconds': 3.0, 'money': 0.0},
                        args={'feature': {'type': 'text', 'description': 'The output or solid name, for example hammerHead'}}))
     register_tool(Tool('sketch.solve', 'Solve a sketch', 'Solve one sketch of a model (or of the open draft) and report whether it solves, whether it closes, the degrees of freedom left, which points are loose and every solved point in metres. Use it to verify a sketch instead of trusting the screen.',
-                       (Param('source_path', 'string', 'The model, relative to the library'), Param('sketch', 'string', 'The sketch module name, such as sketch1')), _sketch_tool, access='read',
+                       (Param('sketch', 'string', 'The sketch module name, such as sketch1'), Param('source_path', 'string', 'Another model, relative to the library; leave it out for the open draft', required=False)), _sketch_tool, access='read',
                        returns='{solved, closed, dof, loose_points, failed, message, points}'))
 
 

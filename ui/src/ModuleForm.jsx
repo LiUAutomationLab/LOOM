@@ -1,11 +1,15 @@
+import { rowOfOtherKind } from './kindRows.js';
+import { FAMILY_SIZES, familyChosen, familySizes, lengthUnused } from './standardFamilies.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronRight, Pin, X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 import { toolLabelFor, toolPromptFor } from './toolPrompts.js';
 import MateKindTabs from './MateKindTabs.jsx';   // AS-001: Standard / Advanced / Mechanical tabs
 import { loosePickText, openPickKind } from './pickRows.js';   // Hands-on HS-14 (2026-12-08)
 import { directionMode, loftEnds, vectorIn } from './loftTangentHandles.js';
 import { freshPointName, guideFieldsFor, guideHandlesFor, pointEntries, withPointAfter, withoutPoint } from './guideHandles.js';
-import { avoidBodiesFor, originAlias, isQuietDefault, countPicks, dropLastPick, lastPick, valueHandleFor, lengthMetres, lengthText, restateLength, addPick, changedBindings, choicesFor, defaultBindings, fitsClickedRadius, directionHintFor, edgeWordMeaning, pickPromptFor, previewOutcome, missingRequired, parseDirectedPicks, pickArrowFor, pickedValue, pickOnlyFor, pickLabelFor, pickLimitFor, nextPickField, pickSnapFor, pointFieldKind, selectorWords, shortClass, toggleWord, withUnit, wordsIn, pickKeepsDirection, pickEntityField, fileAcceptFor, browseTitle, pickSetsFlip, typedFrameRow, axisPickRole, pickSetsAxisEnds, framePickRow, framePickText, typedAxisUnused, flipArrowFor, flippedText } from './moduleCommands.js';
+import { namesIn, plainText } from './plainText.js';
+import { pickSortFor, avoidBodiesFor, originAlias, isQuietDefault, countPicks, dropLastPick, lastPick, valueHandleFor, lengthMetres, lengthText, restateLength, addPick, changedBindings, choicesFor, defaultBindings, fitsClickedRadius, directionHintFor, edgeWordMeaning, pickPromptFor, previewOutcome, missingRequired, parseDirectedPicks, pickArrowFor, pickedValue, pickOnlyFor, pickLabelFor, pickLimitFor, nextPickField, pickSnapFor, pointFieldKind, selectorWords, shortClass, toggleWord, withUnit, wordsIn, pickKeepsDirection, pickEntityField, fileAcceptFor, browseTitle, pickSetsFlip, typedFrameRow, axisPickRole, pickSetsAxisEnds, framePickRow, framePickText, typedAxisUnused, flipArrowFor, flippedText } from './moduleCommands.js';
 import { PICK_BODIES, bodyFilledByPick, lineOfClick, explodeTrailClick, explodeTrailBodyRow, referenceStepRow, shellNeedsOpening, withExtraChoices, artworkExpression } from './insertGuesses.js';
 import PlasticRuleChoice from './PlasticRuleChoice.jsx';
 import ReferenceEntities from './ReferenceEntities.jsx';
@@ -18,7 +22,7 @@ import MtCode from './MtCode.jsx';
 import { flipSign, offsetHint } from './offsetHint.js';
 import { secondArrow, secondArrowDrag } from './directionArrows.js';
 import { besideOffset, declaredRoleOf, defaultedPartRow, placementAt } from './assemblyInsert.js';
-import { groupOn as classGroupOn, groupOfRow, layoutRows, panelGroupsFor, rowShown, toggledValues } from './extrudeGroups.js';
+import { groupOn as classGroupOn, groupOfRow, layoutRows, panelGroupsFor, rowShown, toggledValues, withoutUnusedFill } from './extrudeGroups.js';
 import DockedPanel from './DockedPanel.jsx';
 import KernelError from './KernelError.jsx';
 import { fractionLength, lengthEcho } from './format.js';   // Round 3 PF-062
@@ -31,17 +35,19 @@ import { edgeDimensionLines, hasEdgeDims } from './edgeDims.js';
 import { namedFacePoints } from './faceMarks.js';
 import HoleFavourites from './HoleFavourites.jsx';
 import { takesFavourites } from './holeFavourites.js';
-import { setFeaturePanelOpen } from './featurePicking.js';
-import { bodyPickRow, frameChanges, mateClickRow, mateStepRank } from './matePicks.js';
+import { missedPick, setFeaturePanelOpen } from './featurePicking.js';
+import { bodyPickRow, frameChanges, instead, isClickMate, mateClickRow, mateRowUnused, mateStepRank, withMateTarget } from './matePicks.js';
 import { spaced } from './ribbonMenu.js';
 import { api } from './model.js';
 import { ruleOverrides, sheetRowWords, withRule } from './sheetRowWords.js';
 import { useSheetMeasure } from './sheetMeasure.js';
+import { useFastenerFit } from './fastenerFit.js';
 import { placementKey, turnsWhilePlacing } from './formPlacementKeys.js';
 import { flangeHandleFrom } from './flangeHandle.js';
 import { arcCentre, fixedHinge, hingeAxis, hingeFrom } from './arcHandle.js';   // tool guide TG-109: the rotate handle of Place and Place many
-import { withPlaceRows } from './placeBindings.js';   // a part's place rows (placeDx ... placeAngle) on its own panel, AS-014 follow-up
+import { PLACE_KEY_TO_PORT, placeArrowAnchor, placeDefault, placementPorts, placeTransform, withPlaceRows } from './placeBindings.js';   // a part's place rows (placeDx ... placeAngle) on its own panel, AS-014 follow-up
 import { SKETCH_FOR_FEATURE, wantsSketch } from './sketchThenFeature.js';
+import HarnessTableButton from './HarnessTable.jsx';   // TR-127: the wires, segments and connectors of a harness as tables
 import { HarnessBuilder, LeadButton, PortNameChoices, useRoutePicks } from './RoutePickParts.jsx';   // tool guide batch D: ports, routes and harness nodes by clicks
 import { portOnWords } from './routePicks.js';
 import { CONSTRUCTION_BODIES, carriedTo, constructionStep, copiedPick, droppedIndex, fillsOwnBodies, makeFirstFor, mateSetClick, nextPickAfter, oneOfMissing, oneOfUnset, planeWithSketch, sketchRowFor } from './constructionInputs.js';   // tool guide batch I (2026-12-09)
@@ -50,10 +56,12 @@ import './featureGuide.css';
 import { directionSpec, directionChoices, currentDirection, applyDirection, directionRowRole, sketchOfCurve } from './directionControl.js';
 import { ghostInputs, ghostKey } from './inputGhost.js';
 import { evaluateHint, suggestNext, isNumericType } from './expressionHints.js';
-import { plainName } from './plainWords.js';
+import { plainName, zeroWords } from './plainWords.js';
 import { notePreviewSeconds, previewDelay, setLivePreview } from './previewPolicy.js';
 import { useSetting } from './useSettings.js';
-import { guideStep, takenSelections, toggleReference, referenceFor, firstMissingSelection, statusPrompt, endControls, wizardStepsFor, wizardPrompt, hasEndControls, isMerged, mergeValue, isReversed, reverseValue, operationChoices, operationValues, operationWord, defaultTarget, valueWords, defaultWords, planeRowsWithSketch } from './featureGuide.js';
+import { onSetAside } from './panelSave.js';
+import { bodyWords, enterStopsAt, firstRow, handleSaysNothing, mateBodyRow, rowChoices, rowNotUsed, splitPrompt, stillNeeded, toolRowName } from './panelRows.js';   // hand-built assembly, 2026-12-13
+import { guideStep, isSelectRow, takenSelections, toggleReference, referenceFor, firstMissingSelection, statusPrompt, endControls, wizardStepsFor, wizardPrompt, hasEndControls, isMerged, mergeValue, isReversed, reverseValue, operationChoices, operationValues, operationWord, defaultTarget, valueWords, defaultWords, planeRowsWithSketch } from './featureGuide.js';
 import MateKindsList from './MateKindsList.jsx';
 import CouplingDriver from './CouplingDriver.jsx';
 import { isDriverPort } from './couplingDrivers.js';
@@ -61,6 +69,7 @@ import { mateFlipFor, tabFlips } from './mateFlip.js';
 import { trimFlipFor, trimFlipped, trimKeptSide } from './trimFlip.js';
 import PlacementRows, { useCoordinateClick } from './PlacementRows.jsx';   // tool guide batch F (2026-12-09)
 import { clickRowRole, originFillText, originWantType } from './clickPlacement.js';
+import { TRADE_NOTES, needsMoreBodies } from './tradeTools.js';
 
 // The rows that take a click on a body (axisAt: points on a round face or rim) also stand for the line the origin's X, Y and Z give (axis): a circular pattern about Z.
 const AXIS_LINE_OF = { axisAt: 'axis' };
@@ -77,7 +86,6 @@ function HolePositions({ value, units, decimals, onChange }) {
     if (next !== null) { setProblem(''); onChange(next); }
   };
   return <div className="hole-positions" role="group" aria-label="Hole positions">
-    <p className="step-hint">Position from the model origin. Keep the point on the selected face.</p>
     {picks.map((pick, index) => <div key={index} className="hole-position">
       <small>Hole {index + 1}</small>
       {['X', 'Y', 'Z'].map((label, axis) => {
@@ -103,7 +111,7 @@ function EdgeRadii({ at, radii, fallback, onCommit }) {
         onChange={event => setFields(previous => ({ ...previous, [row.index]: event.target.value }))}
         onBlur={event => { if (fields[row.index] !== undefined) onCommit(row.index, event.target.value); }}
         onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); event.currentTarget.blur(); } }} /></label>)}
-    <p className="step-hint">Each picked edge has its own radius; the boxes beside the edges in the 3D view set them too.</p>
+    <p className="step-hint">One radius per edge. <InfoTip about="the radii">The boxes beside the edges in the 3D view set them too.</InfoTip></p>
   </div>;
 }
 
@@ -133,7 +141,7 @@ const BODY_KEPT_AFTER = { seam: 'faceA' };
 // The module a click's body came from, unless it is the tool being filled in (its own preview): null then, and the body row keeps its value.
 export const ownResultOr = (clicked, own) => (clicked && clicked !== own ? clicked : null);
 const BODY_OF_PICK = { GussetAtFaces: { faceA: 'solid', faceB: 'other' }, WeldBeadAtFaces: WELD_BODIES, IntermittentWeldAtFaces: WELD_BODIES, CamFollower: { followerAt: 'solid' }, PathMate: { fromPoint: 'solid', pathAt: 'pathSolid' }, Extrude: { fromAt: 'fromSolid', alongAt: 'alongSolid' }, MateSolids: { fromPoint: 'fromSolid', toPoint: 'parent' },
-  ...Object.fromEntries(['MateSolid', 'MateFaces', 'Constrain', 'RigidJoint', 'RevoluteJoint', 'SliderJoint', 'CylindricalJoint', 'BallJoint', 'PlanarJoint', 'PinSlotJoint'].map(name => [name, MATE_BODIES])),
+  ...Object.fromEntries(['MateSolid', 'MateFaces', 'Constrain', 'RigidJoint', 'RevoluteJoint', 'SliderJoint', 'CylindricalJoint', 'BallJoint', 'PlanarJoint', 'PinSlotJoint', 'UniversalJoint', 'GeneralJoint'].map(name => [name, MATE_BODIES])),
   ...CONSTRUCTION_BODIES, ...PICK_BODIES };   // Align, Fillet solids, Surface intersection, Blend surface: each face click fills its own body (TG re-check batch C, insertGuesses.js)
 
 // Browse beside a field that names a library file (Import STEP, From DXF, Insert mesh ...): the chosen file is sent to the Studio, kept in the open model's project
@@ -177,6 +185,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
   const [activate, setActivate] = useState(false);
   const [configuration, setConfiguration] = useState('');
   const [placement, setPlacement] = useState({});
+  const [placeFocus, setPlaceFocus] = useState('');   // the Component placement value last opened (dx, dy, dz, angle): its handle is in the 3D view
   const [placeOnFace, setPlaceOnFace] = useState(false);   // the next click on a face places the inserted part there (AS-012)
   const namedMaterial = /(?:^|\.)AssignMaterial$/.test(module.class);
   const [materials, setMaterials] = useState([]);
@@ -223,7 +232,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
   const avoidFrom = useRef(undefined);
   if (avoidFrom.current === undefined) avoidFrom.current = suggestions;
   const { units, decimals, angles, dual, fractions } = useDisplayUnits();
-  useEffect(() => { setFeaturePanelOpen(true); return () => setFeaturePanelOpen(false); }, []);     // the Browser tree now picks into this panel
+  useEffect(() => { if (!visible) return undefined; setFeaturePanelOpen(true); return () => setFeaturePanelOpen(false); }, [visible]);   // not while another design tab is in front: a click there would not select     // the Browser tree now picks into this panel
   // The document's units can change while the panel is open (Browser > Document Settings > Units): the lengths typed here follow.
   const lastUnits = useRef(units);
   useEffect(() => {
@@ -232,10 +241,12 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
     setValues(previous => Object.fromEntries(Object.entries(previous).map(([port, text]) => [port, restateLength(text, units)])));
   }, [units]);
   // What is sent: a bare number typed into a Length or Angle field gets its unit (the document's units, or degrees). The fields keep what was typed.
-  const sent = useMemo(() => { const types = Object.fromEntries((info?.parameters || []).map(row => [row.name, row.type])); return Object.fromEntries(Object.entries(values).map(([port, text]) => [port, namedMaterial && port === 'material' ? materialExpression(text, module.bindings?.material) : withUnit(originAlias(artworkExpression(module.class, port, text), types[port]), types[port], units)])); }, [values, info, units, namedMaterial, module.bindings]);
+  const textNames = useMemo(() => namesIn(suggestions), [suggestions]);
+  const sent = useMemo(() => { const types = Object.fromEntries((info?.parameters || []).map(row => [row.name, row.type])); return Object.fromEntries(Object.entries(values).map(([port, text]) => [port, namedMaterial && port === 'material' ? materialExpression(text, module.bindings?.material) : plainText(withUnit(originAlias(artworkExpression(module.class, port, text), types[port]), types[port], units), types[port], textNames, module.bindings?.[port])])); }, [values, info, units, namedMaterial, module.bindings, textNames]);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [expose, setExpose] = useState(inserting ? true : Boolean(module.exposed));
   const [previewError, setPreviewError] = useState('');   // why the last live preview failed (cleared by a change or a preview that works)
-  const [active, setActive] = useState(''), [picked, setPicked] = useState('');
+  const [active, setActive] = useState(module.openRow || ''), [picked, setPicked] = useState('');   // openRow: the row a caller opens first (the Browser's Place...)
+  useEffect(() => { if (active) setPlaceFocus(''); }, [active]);   // a row opened: the Component placement handle gives way to the row's
   const [pinned, setPinned] = useState(false);   // audit PF-053: the edit panel's pushpin keeps it open after OK, as SolidWorks' Keep Visible
   const routePicks = useRoutePicks({ className: module.class, rows: info?.parameters || [], active, values, setValues, setActive, setPicked, moduleOfObject, suggestions, visible, units, decimals });   // tool guide batch D
   // A value the panel guessed (the model's newest output of that type) until the row is opened or the value changed: shown as "guessed:
@@ -262,7 +273,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
   }, [ghostItemsKey, visible, sourcePath]);   // eslint-disable-line react-hooks/exhaustive-deps
   // A new Extrude surface on a sketch goes square to the sketch (as CATIA's Extrude does) until the Direction is chosen by hand
   useEffect(() => {
-    const spec = directionSpec(info?.parameters || []);
+    const spec = directionSpec(info?.parameters || [], info?.class);
     if (!inserting || !spec?.from || looked.current.has('direction') || !sketchOfCurve(values.curve)) return;
     if (currentDirection(spec, values) === 'sketch') return;
     setValues(previous => ({ ...previous, ...applyDirection(spec, 'sketch', previous) }));
@@ -278,7 +289,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
       const picks = rows.find(item => item.name === 'at' && pickOnlyFor(module.class, 'at'));   // Fillet, Chamfer, Press pull ...: once the solid is chosen, the edges or faces are picked next, by clicking them
       const following = picks && row.name !== 'at' && String(next.solid ?? '').trim() && !String(next.at ?? '').trim() ? picks
         : rows.find(item => item.name !== row.name && item.required && !item.default && !String(next[item.name] ?? '').trim());
-      if (following) { setActive(following.name); setTimeout(() => document.querySelector(`.module-form input[aria-label="${following.name} expression"]`)?.focus(), 0); }
+      if (following && !needsMoreBodies(module.class, row.name, value)) { setActive(following.name); setTimeout(() => document.querySelector(`.module-form input[aria-label="${following.name} expression"]`)?.focus(), 0); }
     };
     const onPick = event => {
       const row = rows.find(item => item.name === active) || rows[0], from = event.detail?.module;
@@ -286,7 +297,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
       if (!inserting && from === module.name) { setPicked(`${module.name} is the feature being edited.`); return; }     // it cannot use itself
       const trail = explodeTrailClick(module.class, from, suggestions);   // Explode trail: the exploded part clicked fills both of its rows (TG-102)
       if (trail) { setValues(previous => ({ ...previous, ...trail })); setPicked(`exploded = ${trail.exploded}, solid = ${trail.solid}`); return; }
-      const found = lineOfClick(row, from, suggestions) || referenceFor(from, row.type, suggestions);   // a bend line: the line drawn in the sketch clicked (TG-053)
+      const found = lineOfClick(row, from, suggestions) || referenceFor(from, row.type, suggestions, event.detail?.output);   // a bend line: the line drawn in the sketch clicked (TG-053)
       if (!found) { setPicked(`${from} has no ${row.type || 'matching'} output for ${row.name}.`); return; }
       const result = toggleReference(found, row.type, values[row.name]);   // a List field adds the click to its list; a click on what is already chosen takes it out
       if (result.removed) { setValues(previous => ({ ...previous, [row.name]: result.value })); setPicked(`${from} taken out of ${row.name}`); return; }
@@ -311,9 +322,19 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
   useEffect(() => () => { window.dispatchEvent(new CustomEvent('mt-origin-want', { detail: { type: null } })); }, []);
   useEffect(() => {
     let cancelled = false;
-    describe(module.class).then(result => { if (!cancelled) setInfo(withPlaceRows(withExtraChoices(module.class, result), { inserting, bindings: module.bindings })); }).catch(failure => { if (!cancelled) setError(failure.message); });
+    describe(module.class).then(result => { if (!cancelled) setInfo(withPlaceRows(withMateTarget(module.class, withExtraChoices(module.class, result)), { inserting, bindings: module.bindings, wanted: module.openGroup === 'place' })); }).catch(failure => { if (!cancelled) setError(failure.message); });
     return () => { cancelled = true; };
   }, [module.class, describe]);
+  // A click that opens a row folds the one above it, so the second press of a double-click landed on whatever had moved under the pointer (a tick
+  // box, hand-built stand 2026-12-13). A repeated press counts only where the first one did.
+  const firstPress = useRef(null);
+  const holdRepeatedClick = event => {
+    const spot = event.target.closest?.('button, input, select, textarea, label, .step-row') || event.target;
+    if (event.detail <= 1) { if (event.type === 'mousedown') firstPress.current = spot; return; }
+    const first = firstPress.current;
+    if (first && first !== spot && !first.contains(spot) && !spot.contains(first)) { event.preventDefault(); event.stopPropagation(); }
+  };
+  const filledSizes = useRef({});           // the sizes the panel put in by itself: those of rows it does not show are not written
   const recalledRows = useRef(new Set());   // the rows filled with the values the last feature of this type was given (Audit PF-011)
   // Inserting: lengths whose class default is far out of proportion to the model (a 1 m extrude on a 10 mm plate) start at a size that suits it, and a feature that takes picks
   // (Fillet, Chamfer ...) opens with its edges field ready, so a click on the model is the first thing it expects.
@@ -331,6 +352,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
         if (!(row.name in sizes)) continue;      // a joint limit or a stock length: its class default is written as it stands
         const size = sizes[row.name];
         next[row.name] = size !== null ? lengthText(size, units, decimals) : restateLength(String(row.default), units);   // a class default of 0.005 m is written as 5 mm when the file works in mm
+        filledSizes.current[row.name] = next[row.name];
       }
       // start values that are not lengths (an Angle plane at 45 deg, TG-193): only into a row of the class that opened empty
       for (const [port, text] of Object.entries(insertStarts(module.class))) if ((info.parameters || []).some(row => row.name === port) && !String(next[port] ?? '').trim()) next[port] = text;
@@ -352,7 +374,8 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
   // While a point field has focus, clicking an edge or face in the 3D view adds a point there (the viewer shows a dot under the cursor).
   // a Mate's Part or Parent row open: a face click fills that side's face and its part in one (Hands-on HA-12, matePicks.js)
   const pickTarget = (info?.parameters || []).find(row => row.name === (bodyPickRow(module.class, active) || active) && pointFieldKind(row.type)) || null;
-  const [under, setUnder] = useState('');
+  const [under, setUnder] = useState(''), [missed, setMissed] = useState('');   // missed: what to click instead, at the open row, after a click that named nothing (GAP-079)
+  useEffect(() => { setMissed(''); }, [active, values]);
   useCoordinateClick({ cls: module.class, active, visible, pickTarget, setValues, setActive, setPicked, units, decimals });   // a point, a tube end, a centre: a click fills x, y, z (TG-168 ...)
   // A fillet carries on along every edge that continues smoothly from a picked one (tangentChain, on by default; Open CASCADE always does it): the viewer lights that
   // whole run for each pick and says how many edges it holds, so the extra edges are seen before the fillet is applied, not after.
@@ -366,11 +389,12 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
   }, [reach]);
   useEffect(() => {
     if (!pickTarget || !visible) return undefined;
-    window.dispatchEvent(new CustomEvent('mt-pick-points', { detail: { active: true, reach, only: pickOnlyFor(module.class, pickTarget.name), arrow: pickArrowFor(module.class, pickTarget.name), snap: pickSnapFor(module.class, pickTarget.name), skipNew: axisPickRole(module.class, pickTarget.name) === 'step', plane: regionPlaneFor(module.class, pickTarget.name, values, window.mtGuideTrace),
+    window.dispatchEvent(new CustomEvent('mt-pick-points', { detail: { active: true, reach, only: pickSortFor(module.class, pickTarget.name), arrow: pickArrowFor(module.class, pickTarget.name), snap: pickSnapFor(module.class, pickTarget.name), skipNew: axisPickRole(module.class, pickTarget.name) === 'step', plane: regionPlaneFor(module.class, pickTarget.name, values, window.mtGuideTrace),
       space: pickInSpaceFor(module.class, pickTarget.name) ? { at: lastPick(values[pickTarget.name]) } : null } }));   // plane: a region of the sketch clicked on its own plane (Audit PF-022); space: a click off the model is a point in space (TG-254)
     const onHover = event => setUnder(event.detail ? `${event.detail.kind} at ${event.detail.point.map(value => (value * 1000).toFixed(2)).join(', ')} mm` : '');
-    window.addEventListener('mt-point-hover', onHover);
-    return () => { window.removeEventListener('mt-point-hover', onHover); window.dispatchEvent(new CustomEvent('mt-pick-points', { detail: { active: false } })); setUnder(''); };
+    const onMissed = event => { const text = missedPick(event.detail?.want, event.detail?.mode); if (text) setMissed(text); };   // a click that named nothing is answered (GAP-079)
+    window.addEventListener('mt-point-hover', onHover); window.addEventListener('mt-pick-missed', onMissed);
+    return () => { window.removeEventListener('mt-point-hover', onHover); window.removeEventListener('mt-pick-missed', onMissed); window.dispatchEvent(new CustomEvent('mt-pick-points', { detail: { active: false } })); setUnder(''); };
   }, [reach, pickTarget?.name, visible]);
   // TG-254: a row of measured points (Fit curve ...): the plane a click in space lands on goes through the row's last point, so it follows each click
   const spaceRow = pickTarget && visible && pickInSpaceFor(module.class, pickTarget.name) ? pickTarget.name : null, spaceText = spaceRow ? values[spaceRow] : '';
@@ -385,11 +409,13 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
   // Audit SM-003 (2026-12-08): an Edge flange's bend arrow stays at the last edge clicked and is a button there: the view sends `mt-flange-flip-click`
   // and `flip` turns over; the view is told the flip so the arrow points the way the flange will now bend.
   const mateFlip = mateFlipFor(module.class), flipArrow = flipArrowFor(module.class) || mateFlip, flipText = String(values.flip ?? '');   // a mate's flip too (AS-011)
+  const matePicked = Boolean(String(values.fromPoint ?? '').trim() || String(values.toPoint ?? '').trim());
   useEffect(() => {
     if (!flipArrow || !visible) return undefined;
+    if (mateFlip && !matePicked) { window.dispatchEvent(new CustomEvent('mt-flange-flip-state', { detail: null })); window.dispatchEvent(new CustomEvent('mt-flange-flip-state', { detail: { flip: false, mate: true } })); return undefined; }   // no pick left: no arrow either, until the next one
     window.dispatchEvent(new CustomEvent('mt-flange-flip-state', { detail: { flip: /^\s*true\s*$/i.test(flipText), ...(mateFlip ? { mate: true } : {}) } }));
     return undefined;
-  }, [flipArrow, flipText, visible]);
+  }, [flipArrow, flipText, visible, matePicked]);
   useEffect(() => {
     if (!flipArrow || !visible) return undefined;
     const onFlip = () => setValues(previous => ({ ...previous, flip: flippedText(previous.flip) }));
@@ -434,8 +460,13 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
   const unitsNow = useRef({ units, decimals }); unitsNow.current = { units, decimals };
   const valuesNow = useRef(values); valuesNow.current = values;
   // A size with a handle in the view (a Fillet radius, a Shell thickness): the ring sits at the last edge clicked, or on top of the model, and dragging it sets the field.
-  const sizeHandle = valueHandleFor(module.class, active);
-  const sizeText = sizeHandle ? String(values[sizeHandle.field] ?? '').trim() || String((info?.parameters || []).find(row => row.name === sizeHandle.field)?.default ?? '') : '';
+  // The Insert panel's Component placement box (2026-12-09): the value last opened there has the place rows' handle (an arrow along X, Y or Z, the
+  // ring round the vertical axis), read from and written to the box through the port names (placeBindings.js placementPorts)
+  const placeField = inserting && info?.component && placeFocus ? PLACE_KEY_TO_PORT[placeFocus] || '' : '';
+  const sizeHandle = placeField ? valueHandleFor(module.class, placeField) : valueHandleFor(module.class, active);
+  const handleValues = placeField ? placementPorts(placement) : values;
+  const writeHandle = placeField ? change => setPlacement(old => ({ ...old, ...placeTransform(change(placementPorts(old))) })) : setValues;
+  const sizeText = sizeHandle ? String(handleValues[sizeHandle.field] ?? '').trim() || String((info?.parameters || []).find(row => row.name === sizeHandle.field)?.default ?? placeDefault(sizeHandle.field)) : '';
   const sizeValue = sizeHandle ? (sizeHandle.unit === 'count' ? (/^\s*\d+\s*$/.test(sizeText) ? parseInt(sizeText, 10) : null) : sizeHandle.unit === 'scale' ? (/^\s*\d+(?:\.\d+)?\s*$/.test(sizeText) ? parseFloat(sizeText) : null) : sizeHandle.unit === 'deg' ? (() => { const match = /^\s*(-?\d+(?:\.\d+)?)\s*(deg|rad|°)?\s*$/i.exec(sizeText); return match ? (/rad/i.test(match[2] || '') ? parseFloat(match[1]) * 180 / Math.PI : parseFloat(match[1])) : null; })() : lengthMetres(sizeText, [], units)) : null;
   // A loft's end tangent: the arrow starts at the centre of the end section (read from the build's trace) and runs along the tangent direction, into the loft.
   const [traceTick, setTraceTick] = useState(0);
@@ -463,7 +494,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
     const trace = Array.isArray(window.mtGuideTrace) ? window.mtGuideTrace : [];
     const outputOf = text => { const [owner, port] = String(text ?? '').trim().split('.'); return trace.find(item => String(item?.instance_path || '').split('.').pop() === owner)?.outputs?.[port]; };
     const first = outputOf(values.curve)?.points?.[0], origin = Array.isArray(first) ? first : Array.isArray(first?.coordinates) ? first.coordinates : null;
-    const spec = directionSpec(info?.parameters || []), key = currentDirection(spec, values), flip = /^\s*true\s*$/.test(String(values.reverse ?? '')) ? -1 : 1;
+    const spec = directionSpec(info?.parameters || [], info?.class), key = currentDirection(spec, values), flip = /^\s*true\s*$/.test(String(values.flip ?? '')) ? -1 : 1;
     const direction = key === 'line' ? null : key === 'sketch' || key === 'plane' ? outputOf(values.plane)?.normal?.map(part => flip * part) : (() => {
       const parts = (spec?.fields || []).map((field, index) => { const text = String(values[field] ?? '').trim(); return text === '' ? spec.defaults[index] : Number(text); });
       return parts.length === 3 && parts.every(Number.isFinite) && parts.some(Boolean) ? parts.map(part => flip * part) : null;
@@ -481,21 +512,21 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
     const box = getModelExtent(), middle = box ? box.low.map((low, i) => (low + box.high[i]) / 2) : null;
     return { anchor: arcCentre(hinge, clicked || middle), arc: { axis: hingeAxis(hinge) } };
   })() : null;
-  const sizeAnchor = flangeAim ? flangeAim.anchor : sizeHandle?.anchor === 'hinge' ? hingeArc?.anchor ?? null : sizeHandle?.anchor === 'sweep' ? sweep?.origin ?? null : sizeHandle?.anchor === 'section' ? sectionEnd?.origin ?? null : sizeHandle?.anchor === 'pick' ? lastPick(values.at) : sizeHandle ? (() => { const box = getModelExtent(); return box ? [(box.low[0] + box.high[0]) / 2, (box.low[1] + box.high[1]) / 2, box.high[2]] : null; })() : null;
+  const sizeAnchor = flangeAim ? flangeAim.anchor : sizeHandle?.anchor === 'hinge' ? hingeArc?.anchor ?? null : sizeHandle?.anchor === 'sweep' ? sweep?.origin ?? null : sizeHandle?.anchor === 'section' ? sectionEnd?.origin ?? null : sizeHandle?.anchor === 'place' ? placeArrowAnchor(sizeHandle.field, handleValues, text => lengthMetres(text, [], units)) : sizeHandle?.anchor === 'pick' ? lastPick(values.at) : sizeHandle ? (() => { const box = getModelExtent(); return box ? [(box.low[0] + box.high[0]) / 2, (box.low[1] + box.high[1]) / 2, box.high[2]] : null; })() : null;
   // Press pull moves a face along its own normal: the arrow follows the picked face, not the screen. The normal is the direction the last pick carries.
   const fixedDirection = sweep ? sweep.direction : sizeHandle?.along === 'fixed' ? (sizeHandle.direction || (() => { const parts = sizeHandle.directionFields.map(field => Number(String(values[field] ?? '').trim() || (info?.parameters || []).find(row => row.name === field)?.default)); return parts.every(Number.isFinite) && parts.some(Boolean) ? parts : null; })()) : null;
   const sizeNormal = flangeAim ? flangeAim.direction : sizeHandle?.anchor === 'section' ? sectionEnd?.direction ?? null : sizeHandle?.along === 'normal' ? (parseDirectedPicks(/^\s*\[/.test(String(values.at ?? '')) ? values.at : `[${String(values.at ?? '').trim()}]`)?.at(-1)?.direction?.map(part => (sizeHandle.invert ? -part : part)) ?? null) : fixedDirection;   // a hole's depth runs into the face: against its outward normal
   useEffect(() => {
     if (!sizeHandle || !visible) return undefined;
-    window.dispatchEvent(new CustomEvent('mt-value-handle', { detail: sizeAnchor && Number.isFinite(sizeValue) ? { anchor: sizeAnchor, value: sizeValue, name: sizeHandle.field, ...(sizeNormal ? { direction: sizeNormal } : {}), ...(sizeHandle.unit ? { unit: sizeHandle.unit, min: sizeHandle.min, max: sizeHandle.max } : {}), ...(hingeArc?.arc ? { arc: hingeArc.arc } : {}) } : null }));
+    window.dispatchEvent(new CustomEvent('mt-value-handle', { detail: sizeAnchor && Number.isFinite(sizeValue) && !handleSaysNothing(module.class, sizeHandle, sizeText) ? { anchor: sizeAnchor, value: sizeValue, name: sizeHandle.field, ...(sizeNormal ? { direction: sizeNormal } : {}), ...(sizeHandle.unit ? { unit: sizeHandle.unit, min: sizeHandle.min, max: sizeHandle.max } : {}), ...(hingeArc?.arc ? { arc: hingeArc.arc } : {}) } : null }));
     return () => window.dispatchEvent(new CustomEvent('mt-value-handle', { detail: null }));
   }, [sizeHandle?.field, sizeAnchor?.join(), sizeValue, sizeNormal?.join(), hingeArc?.arc?.axis?.join(), visible]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!sizeHandle || !visible) return undefined;
-    const onDrag = event => setValues(previous => ({ ...previous, [sizeHandle.field]: event.detail.text !== undefined ? event.detail.text : event.detail.count !== undefined ? String(event.detail.count) : event.detail.scale !== undefined ? String(Number(event.detail.scale.toFixed(3))) : event.detail.degrees !== undefined ? `${Math.round(event.detail.degrees)} deg` : lengthText(Math.min(sectionEnd ? sectionEnd.reach * 0.95 : Infinity, Math.max(sizeHandle.min ?? -Infinity, event.detail.metres)), unitsNow.current.units, unitsNow.current.decimals) }));
+    const onDrag = event => writeHandle(previous => ({ ...previous, [sizeHandle.field]: event.detail.text !== undefined ? event.detail.text : event.detail.count !== undefined ? String(event.detail.count) : event.detail.scale !== undefined ? String(Number(event.detail.scale.toFixed(3))) : event.detail.degrees !== undefined ? `${Math.round(event.detail.degrees)} deg` : lengthText(Math.min(sectionEnd ? sectionEnd.reach * 0.95 : Infinity, Math.max(sizeHandle.min ?? -Infinity, event.detail.metres)), unitsNow.current.units, unitsNow.current.decimals) }));
     window.addEventListener('mt-value-drag', onDrag);
     return () => window.removeEventListener('mt-value-drag', onDrag);
-  }, [sizeHandle?.field, visible, sectionKey]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sizeHandle?.field, placeField, visible, sectionKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   // F-m: a feature pattern shows an orb at every instance in the 3D view; a click on one adds it to (or takes it off) the skip list, the field follows and the preview rebuilds.
   // The seed sits where the repeated feature is (read from the model text), else on top of the model; the other copies come from the typed values.
   const orbKind = patternOrbsFor(module.class);
@@ -503,7 +534,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
   const orbNumber = name => { const text = orbValue(name); return /^-?\d+(?:\.\d+)?$/.test(text) ? Number(text) : NaN; };
   const orbLength = name => lengthMetres(orbValue(name), [], units) ?? NaN;
   const orbAngle = name => { const found = /^(-?\d+(?:\.\d+)?)\s*(deg|rad|°)?$/i.exec(orbValue(name)); return found ? (/rad/i.test(found[2] || '') ? Number(found[1]) : Number(found[1]) * Math.PI / 180) : NaN; };
-  const orbSignature = orbKind ? ['count', 'spacing', 'nx', 'ny', 'nz', 'count2', 'spacing2', 'nx2', 'ny2', 'nz2', 'seedOnly', 'angle', 'countA', 'countB', 'dxA', 'dyA', 'dzA', 'dxB', 'dyB', 'dzB', 'alignment', 'reverse', orbKind.skip, orbKind.oldSkip, orbKind.feature].filter(Boolean).map(name => orbValue(name)).join('|') : '';
+  const orbSignature = orbKind ? ['count', 'spacing', 'nx', 'ny', 'nz', 'count2', 'spacing2', 'nx2', 'ny2', 'nz2', 'seedOnly', 'angle', 'countA', 'countB', 'dxA', 'dyA', 'dzA', 'dxB', 'dyB', 'dzB', 'alignment', 'flip', orbKind.skip, orbKind.oldSkip, orbKind.feature].filter(Boolean).map(name => orbValue(name)).join('|') : '';
   useEffect(() => {
     if (!orbKind || !visible) return undefined;
     const box = getModelExtent();
@@ -517,7 +548,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
       ? { count: counts.count, spacing: orbLength('spacing'), n: [orbNumber('nx'), orbNumber('ny'), orbNumber('nz')], count2: orbNumber('count2'), spacing2: orbLength('spacing2'), n2: [orbNumber('nx2'), orbNumber('ny2'), orbNumber('nz2')], seedOnly: orbValue('seedOnly') === 'true' }
       : orbKind.kind === 'circular'
         ? { count: counts.count, angle: orbAngle('angle'), axisPoint, axisDirection }
-        : { countA: counts.countA, countB: counts.countB, a: [orbLength('dxA'), orbLength('dyA'), orbLength('dzA')], b: [orbLength('dxB'), orbLength('dyB'), orbLength('dzB')], alignment: orbValue('alignment').replace(/"/g, ''), reverse: orbValue('reverse') === 'true' }), built?.seed ? built : null);
+        : { countA: counts.countA, countB: counts.countB, a: [orbLength('dxA'), orbLength('dyA'), orbLength('dzA')], b: [orbLength('dxB'), orbLength('dyB'), orbLength('dzB')], alignment: orbValue('alignment').replace(/"/g, ''), reverse: orbValue('flip') === 'true' }), built?.seed ? built : null);
     const skipped = [...(skipList(orbValue(orbKind.skip)) || []), ...(orbKind.oldSkip ? oldSkipInstances(orbValue(orbKind.oldSkip), counts.countA, counts.countB) : [])];
     window.dispatchEvent(new CustomEvent('mt-pattern-orbs', { detail: points.length > 1 ? { orbs: orbsFor(points, skipped), editable: skipList(orbValue(orbKind.skip)) !== null } : null }));
     return () => window.dispatchEvent(new CustomEvent('mt-pattern-orbs', { detail: null }));
@@ -649,7 +680,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
     if (!pickTarget || !visible) return undefined;
     // a mate's click goes to the side it belongs on: with the part's face picked, a click on another part is the parent's face (Hands-on HA-13, matePicks.js)
     const onPoint = event => {
-      const clicked = event.detail.objectId && moduleOfObject?.(event.detail.objectId), clickedBody = clicked && referenceFor(clicked, 'Solid', suggestions);
+      const clicked = event.detail.objectId && moduleOfObject?.(event.detail.objectId), clickedBody = clicked && referenceFor(clicked, 'Solid', suggestions, moduleOfObject.output?.(event.detail.objectId));
       const routed = mateClickRow(module.class, pickTarget.name, values, clickedBody);
       takePick((routed && (info?.parameters || []).find(row => row.name === routed)) || pickTarget, event);
     };
@@ -671,7 +702,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
       // a click on this tool's own result (its preview, drawn in place of the body it works on) is a click on that body: the body row stays,
       // or a Hole Wizard's second position set solid = hole_1.solid, a loop (live check 2026-12-08). Inserting, the tool has no name yet: only
       // the bodies there were at open count.
-      const madeBy = bodyField && event.detail.objectId && ownResultOr(moduleOfObject?.(event.detail.objectId), module.name), body = madeBy && referenceFor(madeBy, (info?.parameters || []).find(row => row.name === bodyField)?.type || 'Solid', inserting ? bodiesAtOpen.current : suggestions);   // Blend surface's row is a Surface
+      const madeBy = bodyField && event.detail.objectId && ownResultOr(moduleOfObject?.(event.detail.objectId), module.name), body = madeBy && referenceFor(madeBy, (info?.parameters || []).find(row => row.name === bodyField)?.type || 'Solid', inserting ? bodiesAtOpen.current : suggestions, moduleOfObject.output?.(event.detail.objectId));   // Blend surface's row is a Surface
       if (body) looked.current.add(bodyField);     // the body comes from the click now: checked, not guessed
       // a mate's two clicks put the faces against each other (flip), as a CAD mate does, unless flip was set by hand: unflipped the part sat
       // flush, sunk into the parent. A hole's axis has no outside, so flip only turns the part end for end there: axisEnds "picks" lets the
@@ -686,11 +717,11 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
         ...(body && !(bodyField !== 'solid' && body === previous.solid) ? { [bodyField]: body } : {}),
         // tool guide batch I: In a hole's wall click also names its opening; a Mate set's click adds the part and its number (constructionInputs.js)
         ...copiedPick(module.class, pickTarget.name, next, previous),
-        ...(mateSetClick(module.class, pickTarget.name, previous, event.detail.objectId ? referenceFor(ownResultOr(moduleOfObject?.(event.detail.objectId), module.name), 'Solid', suggestions) : '') || {}) }));
+        ...(mateSetClick(module.class, pickTarget.name, previous, event.detail.objectId ? referenceFor(ownResultOr(moduleOfObject?.(event.detail.objectId), module.name), 'Solid', suggestions, moduleOfObject.output?.(event.detail.objectId)) : '') || {}) }));
       if (nextPickAfter(module.class, pickTarget.name)) setActive(nextPickAfter(module.class, pickTarget.name));
       const where = event.detail.kind === 'space' ? 'in space (on the plane facing you through the last point)' : `on the ${event.detail.kind}`;   // TG-254
-      setPicked(pointFieldKind(pickTarget.type) === 'single' ? `${pickTarget.name} placed ${where}` : `added a point ${where} to ${pickTarget.name}`);   // one point: the click moved it
-      if (event.detail.reach > 1) setPicked(`added a point on the edge to ${pickTarget.name}. It rounds ${event.detail.reach} edges, lit in the view: this one and ${event.detail.reach - 1} that continue smoothly from it. To round only this one, set tangentChain to false (that works for straight edges; a curved one may be refused)`);
+      setPicked(`Picked ${where}`);      // the row itself counts the picks
+      if (event.detail.reach > 1) setPicked(`Edge added. It rounds ${event.detail.reach} edges, lit in the view: this one and ${event.detail.reach - 1} that continue smoothly from it. To round only this one, set tangentChain to false (that works for straight edges; a curved one may be refused)`);
     };
     window.addEventListener('mt-point-picked', onPoint);
     return () => window.removeEventListener('mt-point-picked', onPoint);
@@ -718,12 +749,15 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
     if (!inserting) return frameChanges(module.class, changedBindings(shownBindings, sent), values, false, shownBindings);   // a clicked face replaces the typed axis rows (Hands-on HA-19)
     const defaults = info?.component ? {} : defaultBindings(info, sent);
     if (needsEdges) delete defaults.selector;
-    return frameChanges(module.class, { ...defaults, ...Object.fromEntries(Object.entries(sent).filter(([, text]) => String(text ?? '').trim()).map(([port, text]) => [port, String(text).trim()])) }, values);   // Hands-on HA-19
+    const typed = Object.fromEntries(Object.entries(sent).filter(([, text]) => String(text ?? '').trim()).map(([port, text]) => [port, String(text).trim()]));
+    const defaultOf = port => values[port] ?? (info?.parameters || []).find(row => row.name === port)?.default ?? '';
+    return frameChanges(module.class, withoutUnusedFill(module.class, { ...defaults, ...typed }, filledSizes.current, defaultOf), values);   // Hands-on HA-19
   }, [inserting, shownBindings, sent, info, needsEdges, values]);
   const missing = useMemo(() => [...missingRequired(info, values), ...(needsEdges && !chosenEdges ? ['edges'] : []), ...(info && shellNeedsOpening(module.class, values, inserting) ? ['at'] : []), ...(info && inserting && oneOfUnset(module.class, values) ? [oneOfUnset(module.class, values)] : [])], [info, values, needsEdges, chosenEdges]);   // eslint-disable-line react-hooks/exhaustive-deps -- a Shell: faces clicked or Open chosen (TG-240)
   const firstRun = useRef(true);
   useEffect(() => { if (firstRun.current) { firstRun.current = false; return; } setError(current => (current && !busy ? '' : current)); setPreviewError(''); }, [values, name, expose]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const ready = (inserting ? info !== null : Object.keys(changes).length > 0 || exposeChanged) && !missing.length && (!inserting || /^[A-Za-z_]\w*$|^$/.test(name));
+  const fitting = useFastenerFit({ cls: module.class, inserting, info, values, setValues, setPicked, currentSource, sourcePath, shown: text => restateLength(text, units) });   // a fastener's size and length from its hole (GAP-106, 107)
+  const ready = (inserting ? info !== null : Object.keys(changes).length > 0 || exposeChanged) && !missing.length && !fitting && (!inserting || /^[A-Za-z_]\w*$|^$/.test(name));
   // Live preview: a moment after a valid change the result is applied to the draft (one undo step, shared with the OK) so the 3D view shows it; Cancel or closing the panel
   // takes it back. OK runs the command on the draft as it was when the panel opened, so nothing is inserted twice.
   const live = useRef({ group: `preview-${Math.random().toString(36).slice(2)}`, base: null, applied: false, token: 0, submitted: false, flight: null });   // flight: the preview being built
@@ -735,6 +769,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
     insertOptions.placement = placementWithUnits(placement, { units, angles });   // a bare 200 is 200 mm (HP-07)
   }
   const changesKey = JSON.stringify([changes, insertOptions]);   // the changes by value: a new object with the same content must not start another preview
+  const [previewAgain, setPreviewAgain] = useState(0);      // put back after a save took the preview out
   const previewOn = useSetting('design.livePreview') !== false;   // PF-031: the preview can be switched off (previewPolicy.js)
   useEffect(() => {
     if (!onPreview || !currentSource || !info || !ready || busy || !previewOn) { if (visible) busyPreview(false); return undefined; }
@@ -758,7 +793,20 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
       if (outcome.error !== null) setPreviewError(outcome.error);
     }, previewDelay());
     return () => { clearTimeout(timer); };
-  }, [changesKey, name, exposeNow, ready, previewOn]);
+  }, [changesKey, name, exposeNow, ready, previewOn, previewAgain]);
+  const asideNow = useRef(null), setAside = useRef(false);
+  asideNow.current = () => {      // a save while the preview is in the text: it comes out first (GAP-014, panelSave.js)
+    const state = live.current;
+    if (!visible || state.submitted) return null;
+    const base = state.base;
+    state.token++; setAside.current = true;      // one still being built is dropped, and started again after
+    if (!state.applied) return null;
+    onRevert?.(state.group);
+    if (state.counted) { state.counted = false; previewingSource(-1); }
+    Object.assign(state, { base: null, applied: false, group: `preview-${Math.random().toString(36).slice(2)}` });
+    return { name: inserting ? spaced(shortClass(module.class)) : module.name, base };
+  };
+  useEffect(() => onSetAside(() => asideNow.current(), () => { if (setAside.current) { setAside.current = false; setPreviewAgain(count => count + 1); } }), []);
   useEffect(() => () => busyPreview(false), []);   // eslint-disable-line react-hooks/exhaustive-deps   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { const state = live.current; state.token++; if (state.applied && !state.submitted) onRevert?.(state.group); if (state.counted) { state.counted = false; previewingSource(-1); } }, []);   // only this panel's own preview   // eslint-disable-line react-hooks/exhaustive-deps
   const submit = async (event, again = false) => {
@@ -789,20 +837,24 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
   // The panel is a short list of steps (Fusion's compact panel with the step logic of a guided tool): each input is a row with a dot (done, current, waiting), the current
   // row is open and takes the next click in the 3D view, Enter moves on, the extras sit under More.
   // Direction, Merge result and the end condition are controls of their own (Reverse is a button, not the sign of a number), so their inputs are not rows.
-  const controls = endControls(info?.parameters || []);
-  const dirSpec = directionSpec(info?.parameters || []), dirKey = currentDirection(dirSpec, values);
+  const labelOf = row => toolLabelFor(module.class, row.name) || pickLabelFor(module.class, row.name) || fieldLabel(row.name);   // Edges, Faces
+  const controls = endControls(info?.parameters || [], info?.class);
+  const dirSpec = directionSpec(info?.parameters || [], info?.class), dirKey = currentDirection(dirSpec, values);
   const dirRole = name => directionRowRole(dirSpec, dirKey, name);
   const handled = new Set([controls.reverse, controls.merge, controls.direction].filter(Boolean));
   // Extrude's rows in groups (From, Direction 1, Direction 2, Draft, Thin feature): a group that is off, and a row its end condition does not use, are not shown (Audit PF-001)
   const classGroups = panelGroupsFor(module.class), [tickedGroups, setTickedGroups] = useState(() => new Set()), [closedGroups, setClosedGroups] = useState(() => new Set());
   const valueOf = port => values[port] ?? (info?.parameters || []).find(row => row.name === port)?.default ?? '';
   const rows = (info?.parameters || Object.keys(values).map(port => ({ name: port, type: '' }))).filter(row => !handled.has(row.name) && dirRole(row.name) !== 'hidden'
+    && !lengthUnused(module.class, row.name, values) && !rowOfOtherKind(module.class, row.name, values)      // Component pattern: only the rows of the kind chosen
+    && !mateRowUnused(module.class, row.name, values) && !(inserting && isClickMate(module.class) && row.name === 'kind' && kinds.length > 1)      // the type of mate is chosen in its own row
+    && !rowNotUsed(module.class, row.name, values, info?.parameters)
     && !typedAxisUnused(module.class, row.name, values)   // a frame's typed axis, once its point is a clicked face or edge (Audit AS-003)
     && (!classGroups || rowShown(module.class, row.name, valueOf, tickedGroups)));
   const hasValue = row => Boolean(String(values[row.name] ?? '').trim());
   const wizardSteps = wizardStepsFor(module.class);   // Hole Wizard keeps to its own steps, in order
   const withSketch = planeRowsWithSketch(rows, values);   // a plane that only repeats the profile's sketch goes under More (Audit PF-005, 2026-12-08)
-  const isPrimary = row => (withSketch.includes(row.name) || bodyFilledByPick(module.class, row.name) || explodeTrailBodyRow(module.class, row.name)) && active !== row.name ? false : constructionStep(module.class, row.name) !== null ? constructionStep(module.class, row.name) : classGroups && groupOfRow(module.class, row.name) ? true : wizardSteps ? wizardSteps.includes(row.name) : clickRowRole(module.class, row.name) ? clickRowRole(module.class, row.name) === 'step' || (clickRowRole(module.class, row.name) === 'typed' && Boolean(String(module.bindings?.[row.name] ?? '').trim())) : dirRole(row.name) ? dirRole(row.name) === 'step' : axisPickRole(module.class, row.name) ? axisPickRole(module.class, row.name) === 'step' || Boolean(String(module.bindings?.[row.name] ?? '').trim()) : typedFrameRow(module.class, row.name) ? Boolean(String(module.bindings?.[row.name] ?? '').trim()) : row.required || !row.default || (row.name === 'at' && pickOnlyFor(module.class, 'at')) || ['Length', 'Angle', 'Integer', 'Real', 'Number'].includes(row.type)
+  const isPrimary = row => (withSketch.includes(row.name) || mateBodyRow(module.class, row.name) || bodyFilledByPick(module.class, row.name) || explodeTrailBodyRow(module.class, row.name)) && active !== row.name ? false : constructionStep(module.class, row.name) !== null ? constructionStep(module.class, row.name) : classGroups && groupOfRow(module.class, row.name) ? true : wizardSteps ? wizardSteps.includes(row.name) : clickRowRole(module.class, row.name) ? clickRowRole(module.class, row.name) === 'step' || (clickRowRole(module.class, row.name) === 'typed' && Boolean(String(module.bindings?.[row.name] ?? '').trim())) : dirRole(row.name) ? dirRole(row.name) === 'step' : axisPickRole(module.class, row.name) ? axisPickRole(module.class, row.name) === 'step' || Boolean(String(module.bindings?.[row.name] ?? '').trim()) : typedFrameRow(module.class, row.name) ? Boolean(String(module.bindings?.[row.name] ?? '').trim()) : row.required || !row.default || (row.name === 'at' && pickOnlyFor(module.class, 'at')) || ['Length', 'Angle', 'Integer', 'Real', 'Number'].includes(row.type)
     || Boolean(choicesFor(row)) || Boolean(String(module.bindings?.[row.name] ?? '').trim()) || referenceStepRow(module.class, row.name)   // Reference sketch: the bodies to bring in (TG-177)
     // a list of what a required row takes (Union's Tools beside Tool): a step of its own, so Enter in Tool goes on to it (hand build item 50)
     || Boolean(/^List<(.+)>$/.exec(row.type || '') && (info?.parameters || []).some(other => other.required && other.type === /^List<(.+)>$/.exec(row.type)[1]));
@@ -810,7 +862,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
   // Rows that belong together sit in a group of their own (Direction 2, From, Limits, Feature scope); an optional one has a tick in its title (Audit PF-010)
   // a class with groups of its own (Extrude, extrudeGroups.js) uses only those
   const groups = wizardSteps || classGroups ? [] : groupsFor(module.class, rows), inGroup = groupedNames(groups);
-  const [groupTicks, setGroupTicks] = useState({});
+  const [groupTicks, setGroupTicks] = useState(() => (module.openGroup ? { [module.openGroup]: true } : {}));   // openGroup: a group a caller opens (Place)
   const groupOpen = group => groupTicks[group.id] ?? (group.optional ? groupOn(group, values) : false);
   const openGroupRows = groups.filter(groupOpen).flatMap(group => group.rows);
   const isStep = row => perEdgeRow(module.class, row.name) || isPrimary(row);   // a multiple-radius fillet's radii: a box per edge, a step of its own (Audit PF-007)
@@ -843,12 +895,12 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
   // Steps counted in the order they are drawn: a class's groups can draw its rows in another order than its inputs (Hole wizard: Type above
   // Positions numbered 5, 6, 1, 7, 8 and the header said 3 of 8 for the first row drawn; SM-006 live check 2026-12-09)
   const drawnSteps = classGroups ? layoutRows(module.class, shownSteps).flatMap(({ rows: inGroup }) => inGroup).filter(row => steps.includes(row)) : steps;
-  const guide = info ? guideStep(drawnSteps, active, picksOf) : null, taken = info ? takenSelections(steps, values, picksOf) : [];
+  const guide = info ? guideStep(drawnSteps, active, picksOf, labelOf) : null, taken = info ? takenSelections(steps, values, picksOf) : [];
   const activeRow = steps.find(row => row.name === active) || null;
   const heading = spaced(shortClass(module.class));
   useEffect(() => {
     if (!visible) { window.dispatchEvent(new CustomEvent('mt-status-prompt', { detail: { text: '' } })); return; }   // another tab in front: its status bar is not ours to fill
-    const text = activeRow ? statusPrompt(activeRow, picksOf(activeRow), heading) : '';
+    const text = activeRow ? statusPrompt(activeRow, picksOf(activeRow), heading, labelOf) : '';
     window.dispatchEvent(new CustomEvent('mt-status-prompt', { detail: { text } }));
   }, [activeRow?.name, info, visible]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => window.dispatchEvent(new CustomEvent('mt-status-prompt', { detail: { text: '' } })), []);
@@ -888,7 +940,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
     // a required input still empty first; then a point to click (a Box corner filled in for you with the origin still takes the next click on the model);
     // then the first value to type (an Extrude's Distance, as SolidWorks puts the cursor in the depth): an optional reference left empty (From plane)
     // took the keys before, so a typed depth went into it and the preview failed
-    const first = steps.find(row => (row.required || (inserting && oneOfUnset(module.class, values) === row.name)) && !hasValue(row)) || (inserting && steps.find(row => pointFieldKind(row.type))) || steps.find(row => isNumericType(row.type)) || steps.find(row => !hasValue(row)) || steps[0];
+    const first = firstRow(module.class, steps, values, { inserting, oneOf: oneOfUnset(module.class, values) });
     if (first) setActive(first.name);
   }, [info]);   // eslint-disable-line react-hooks/exhaustive-deps
   // OK is there as soon as everything required is in (as in SolidWorks).
@@ -929,10 +981,10 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
     const here = event?.target?.closest?.('[data-step]')?.dataset.step || active, index = shownSteps.findIndex(row => row.name === here);
     // Enter applies from the last row, and from any row once only rows not worth a stop are left after it: a later row stops Enter when it is
     // required, the list beside a required pick (Union's Tools, item 50), a Hole Wizard step, or a number whose default is not zero (Angle
-    // plane's 30 deg, items 33/39); Extrude's Start offset (0 mm) does not, so Enter in Distance applies, as OK does (sketch pass 3)
+    // plane's 30 deg, items 33/39) or a zero that stands for something (GAP-030, GAP-039: a cylinder's height, a hole's depth); Extrude's Start
+    // offset (0 mm) does not, so Enter in Distance applies, as OK does (sketch pass 3)
     const listOfRequired = row => Boolean(/^List<(.+)>$/.exec(row.type || '') && (info?.parameters || []).some(other => other.required && other.type === /^List<(.+)>$/.exec(row.type)[1]));
-    const worthStop = row => row.required || listOfRequired(row) || Boolean(wizardSteps?.includes(row.name))
-      || (isNumericType(row.type) && (zero => !zero)(/^[-+]?0+(\.0*)?\s*[a-z°]*$/i.test(String(row.default ?? '').trim())));      // no default counts as worth a stop
+    const worthStop = row => row.required || listOfRequired(row) || Boolean(wizardSteps?.includes(row.name)) || enterStopsAt(module.class, row, values);
     const lastRow = index < 0 || index === shownSteps.length - 1 || !shownSteps.slice(index + 1).some(worthStop);
     if (ready && !busy && (lastRow || event?.ctrlKey || event?.metaKey)) { submit({ preventDefault() {} }); return; }
     const needing = shownSteps.filter(row => missing.includes(row.name) || (row.name === 'at' && missing.includes('edges')));
@@ -944,7 +996,6 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
       (row?.querySelector('input:not([type="checkbox"]), select, textarea') || row?.querySelector('.step-body button') || row?.querySelector('button'))?.focus();
     });
   };
-  const labelOf = row => toolLabelFor(module.class, row.name) || pickLabelFor(module.class, row.name) || fieldLabel(row.name);   // Edges, Faces
   // The edges a Fillet or Chamfer works on can be clicked or named by words (parallel-z): with words chosen the row says so, not "No edges picked yet".
   const chosenWords = row => (edgeClass && row.name === 'at' ? wordsIn(values.selector) || (String(values.selector ?? '').trim() ? [String(values.selector).trim()] : []) : []);
   const pickCountText = (row, kind) => {
@@ -957,7 +1008,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
   };
   // a joint's clicked frame reads "Face of cap1": the face or edge clicked (its Entity field) on the part the click filled (Audit AS-003)
   const framePicked = row => framePickRow(module.class, row.name) && countPicks(values[row.name]) > 0;
-  const framePickWords = row => framePickText(values[pickEntityField(module.class, row.name)], values[BODY_OF_PICK[String(module.class || '').split('.').pop()]?.[row.name] || 'solid']);
+  const framePickWords = row => framePickText(values[pickEntityField(module.class, row.name)], (body => bodyWords(body, suggestions) || body)(values[BODY_OF_PICK[String(module.class || '').split('.').pop()]?.[row.name] || 'solid']));
   const sheetInputs = (info?.parameters || []).map(row => row.name);
   const ruleOverride = row => ruleOverrides(module.class, row.name, values, sheetInputs);
   const sheetWords = row => sheetRowWords(module.class, row.name, values, { inputs: sheetInputs, source: sheetPanel ? (() => { try { return currentSource?.() || ''; } catch { return ''; } })() : '', rules: sheetRules, shown: text => restateLength(text, units), measured: sheetMeasured });
@@ -967,9 +1018,9 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
     if (picks) { const n = countPicks(values[row.name]), words = chosenWords(row); return [n ? `${n} picked` : '', words.join(', ')].filter(Boolean).join(' + '); }
     if (ruleOverride(row)) return sheetWords(row);   // a Sheet rule sets this row (hands-on HS-10)
     if (portOnWords(values[row.name])) return portOnWords(values[row.name]);   // a clicked port reads 'pump: outlet' (tool guide batch D)
-    const text = valueWords(values[row.name]);   // sketch_1.profile reads 'Sketch 1 · profile' (Audit PF-005); the value itself is unchanged
+    const text = bodyWords(values[row.name], suggestions) || valueWords(values[row.name]);   // sketch_1.profile reads 'Sketch 1 · profile' (Audit PF-005); the value itself is unchanged
     if (text) return text.length > 26 ? `${text.slice(0, 25)}…` : text;
-    return sheetWords(row) ?? defaultWords(row, value => (row.type === 'Length' ? restateLength(value, units) : value));
+    return sheetWords(row) ?? zeroWords(module.class, row, values) ?? defaultWords(row, value => (row.type === 'Length' ? restateLength(value, units) : value));
   };
   const promptOf = row => {
     if (wizardSteps && wizardPrompt(row.name, values)) return wizardPrompt(row.name, values);
@@ -981,10 +1032,14 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
     if (row.type === 'Plane') return 'Click a plane in the 3D view or the Browser, or choose one from the list (the origin planes XY, XZ and YZ are there).';   // a face click gives no plane: make one on it first (Plane > On face)
     if (inserting && wantsSketch(row, values, suggestions)) return 'The model has no sketch for this yet: Sketch it now draws one and brings you back here.';   // hands-on HS-08
     if (/Profile|Curve/.test(row.type || '')) return 'Click the sketch in the 3D view or the Browser.';
-    if (row.type === 'Length') return hint && row.name === hint.length ? `Type a value in ${units}, or drag the handle in the 3D view.` : `Type a value in ${units}.`;
-    if (row.type === 'Angle') return 'Type an angle in degrees.';
-    return '';
+    return '';   // a number row needs no prompt: the unit is beside the box
   };
+  // The line under the open row: only a row that waits for a click says what to click; what a typed value means waits behind an icon (TXT-034)
+  const waitsForClick = row => Boolean(pickOnlyFor(module.class, row.name) || ['Solid', 'Plane'].includes(row.type) || pointFieldKind(row.type)) || /Profile|Curve/.test(row.type || '') || /\bclick/i.test(promptOf(row));
+  const promptLine = (row, inline = '') => { const text = promptOf(row); const [first, rest] = splitPrompt(text);   // one line, the rest behind the icon (GAP-020)
+    if (missed && row.name === active) return <p className={`step-hint missed${inline}`} role="status">{missed}.</p>;
+    return !text || !waitsForClick(row) ? null : <p className={`step-hint${inline}`}>{first}{framePickRow(module.class, row.name) && ' Alt + click takes the one behind.'}{rest && <> <InfoTip about={labelOf(row)}>{rest}</InfoTip></>}</p>; };
+  const promptTip = row => { const text = promptOf(row); return text && !waitsForClick(row) ? <InfoTip about={labelOf(row)}>{text}</InfoTip> : null; };
   // Expression fields: what the text works out to ("= 80 mm") and what could come next (a parameter, a function, a constant, a unit), under the open row.
   const documentParameters = useMemo(() => suggestions.filter(item => item.text.startsWith('inputs.')), [suggestions]);
   const exprLine = row => {
@@ -999,7 +1054,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
       {shown?.value && <small className="mf-eval" role="status" aria-label={`${row.name} value`}>{shown.value}</small>}
       {echo && <small className="mf-eval" role="status" aria-label={`${row.name} in other units`}>{echo}</small>}
       {shown?.error && <small className="mf-eval bad" role="status" aria-label={`${row.name} problem`}>{shown.error}</small>}
-      {next.length > 0 && <span className="mf-suggest" role="group" aria-label={`${row.name} suggestions`}>{next.map(item => <button type="button" key={item.label} className="module-word" title={item.note ? `${item.label}: ${item.note}` : item.label}
+      {next.length > 0 && <span className="mf-suggest" role="group" aria-label={`${row.name} suggestions`}>{next.map(item => <button type="button" key={item.label} tabIndex={-1} className="module-word" title={item.note ? `${item.label}: ${item.note}` : item.label}
         onMouseDown={event => event.preventDefault()} onClick={() => setValues(previous => ({ ...previous, [row.name]: item.insert }))}>{item.label}</button>)}</span>}
     </span>;
   };
@@ -1016,13 +1071,20 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
   const keepSelection = event => { if (event.currentTarget.dataset.keepSelection) { event.preventDefault(); delete event.currentTarget.dataset.keepSelection; } };   // the mouseup of the click that focused the box
   const control = row => {
     if (module.class.endsWith('.StandardPart') && row.name === 'family') {
-      const families = ['dowel pin', 'ball bearing', 'GOST 7798-70 hex bolt', 'GOST 5915-70 hex nut'];
+      const families = Object.keys(FAMILY_SIZES);
       return <><select aria-label="Choose hardware family" value={values.family || '"dowel pin"'}
-        onChange={event => setValues({ ...values, family: event.target.value })}>
+        onChange={event => setValues({ ...values, ...familyChosen(event.target.value, values.size ?? '"6"') })}>
         <option value="" disabled>Choose family</option>
         {families.map(family => <option key={family} value={JSON.stringify(family)}>{family}</option>)}
       </select><input aria-label="family expression" value={values.family || ''} placeholder="Family or parameter"
         onChange={event => setValues({ ...values, family: event.target.value })} /></>;
+    }
+    if (module.class.endsWith('.StandardPart') && row.name === 'size' && familySizes(values.family || '"dowel pin"')) {
+      return <><select aria-label="Choose size" value={values.size || '"6"'} onChange={event => setValues({ ...values, size: event.target.value })}>
+        <option value="" disabled>Choose size</option>
+        {familySizes(values.family || '"dowel pin"').map(size => <option key={size} value={JSON.stringify(size)}>{size}</option>)}
+      </select><input aria-label="size expression" value={values.size || ''} placeholder="Size or parameter"
+        onChange={event => setValues({ ...values, size: event.target.value })} /></>;
     }
     if (module.class.endsWith('.MateSet') && row.name === 'kinds') {   // one row per mate with its type, not a JSON list box (Audit AS-024)
       return <MateKindsList value={values.kinds || ''} onChange={kinds => setValues(previous => ({ ...previous, kinds }))} />;
@@ -1039,14 +1101,14 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
       return <PlaneConstraints picks={countPicks(values.at)} value={values.constraints} onChange={text => setValues(previous => ({ ...previous, constraints: text }))} />;
     if (perEdgeRow(module.class, row.name) && countPicks(values.at) > 0 && listItems(values[row.name]) !== null)   // a radius box per picked edge (Audit PF-007)
       return <EdgeRadii at={values.at} radii={values[row.name]} fallback={radiusFallback} onCommit={commitEdgeRadius} />;
-    const options = suggestions.filter(item => !row.type || item.type === row.type), choices = choicesFor(row);
+    const options = suggestions.filter(item => !row.type || item.type === row.type || item.type === `named:${row.type}`), choices = rowChoices(module.class, row);
     return choices ? <select aria-label={`${row.name} expression`} title={rangeOf(row)} value={values[row.name] ?? ''} onFocus={() => setActive(row.name)}
       onChange={event => setValues(previous => (row.name === 'rule' ? withRule(module.class, { ...previous, rule: event.target.value }) : { ...previous, [row.name]: event.target.value }))}>
       <option value="">{defaultWords(row) || 'choose'}</option>
       {choices.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
     </select>
       : <><span className="mf-choice-box"><input aria-label={`${row.name} expression`} title={rangeOf(row)} value={ruleOverride(row) ? '' : values[row.name] ?? ''} readOnly={ruleOverride(row)} spellCheck={false} list={options.length ? `suggest-${row.name}` : undefined}
-        onFocus={event => { setActive(row.name); selectAll(event.target); }} onMouseUp={keepSelection} placeholder={needsEdges && row.name === 'selector' ? 'or a word: all, top ...' : sheetWords(row) ?? (row.default ? defaultWords(row, value => (row.type === 'Length' ? restateLength(value, units) : value)) : row.type === 'Length' ? `number in ${units}, or an expression` : 'expression')}
+        onFocus={event => { setActive(row.name); selectAll(event.target); }} onMouseUp={keepSelection} placeholder={needsEdges && row.name === 'selector' ? 'or a word: all, top ...' : sheetWords(row) ?? zeroWords(module.class, row, values) ?? (row.default ? defaultWords(row, value => (row.type === 'Length' ? restateLength(value, units) : value)) : row.type === 'Length' ? `number in ${units}, or an expression` : 'expression')}
         onChange={event => { const text = event.target.value; setValues(previous => ({ ...previous, [row.name]: text, ...(inserting ? followedRows(module.class, row.name, text, previous, looked.current) : {}) })); /* Extrude two sides: side 2 follows side 1 until opened (TG-209) */ }} />
       {/* the browser's own list shows only entries matching what is typed, so with a value in the box it opened empty (item 33): this one
           lists every choice (the origin planes XY, YZ, XZ among them) whatever the box holds */}
@@ -1068,6 +1130,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
         onClick={() => window.dispatchEvent(new CustomEvent(SKETCH_FOR_FEATURE, { detail: { class: module.class, values } }))}>Sketch it now</button>}   {/* hands-on HS-08 */}
       {inserting && <LeadButton className={module.class} row={row} values={values} suggestions={suggestions} ports={routePicks.ports} />}   {/* tool guide batch D: Make a pipe route first, Add a port first */}
       {/\.PortIn$/.test(module.class) && row.name === 'name' && <PortNameChoices ports={routePicks.ports} moduleOf={routePicks.moduleOf} solid={values.solid} value={values.name} onChoose={text => setValues(previous => ({ ...previous, name: text }))} />}
+      {/\.Cables\.Harness$/.test(module.class) && ['wires', 'segments', 'connectors'].includes(row.name) && <HarnessTableButton values={values} ports={routePicks.ports} moduleOf={routePicks.moduleOf} setValues={setValues} />}
       {/\.Cables\.(Harness|HarnessSegment)$/.test(module.class) && (row.name === 'nodeNames' || row.name === 'segments') && <HarnessBuilder rowName={row.name} values={values} nodes={routePicks.nodes} firstNode={routePicks.firstNode} onFirst={routePicks.setFirstNode} setValues={setValues} />}
       {/* tool guide batch I (2026-12-09): a line, path or curve row gets Sketch it now too, and some rows a lead to the tool that makes their input */}
       {inserting && !wantsSketch(row, values, suggestions) && sketchRowFor(module.class, row.name) && <button type="button" className="module-word" title="Close this panel, draw the lines in a new sketch, and come back here with them when the sketch is finished"
@@ -1077,7 +1140,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
       {oneOfMissing(module.class, row.name, values) && <p className="step-hint" role="status">{oneOfMissing(module.class, row.name, values)}</p>}
       {exprLine(row)}
       {driverLine(row)}
-      {promptOf(row) && <p className="step-hint">{promptOf(row)}</p>}
+      {promptLine(row)}{promptTip(row)}
       {picks && <span className="module-picks" role="group" aria-label={`${row.name} picks`}>
         <small>{pickCountText(row, picks)}</small>
         {countPicks(values[row.name]) > 0 && <>{pointFieldKind(row.type) !== 'single' && <button type="button" className="module-word" onClick={() => setValues(previous => ({ ...previous, [row.name]: dropLastPick(previous[row.name]), ...droppedIndex(module.class, row.name, previous) }))}>Remove last</button>}
@@ -1117,22 +1180,31 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
     if (inlineRow(row)) {   // the value is on the row itself: click it and type, or Tab to it; no stepping needed
       return <div className={`step-row inline${open ? ' now' : guess ? ' guessed' : filled ? ' done' : ''}${short && !open ? ' is-missing' : ''}`} key={row.name} data-step={row.name}>
         <div className="step-head static">{dot}
-          <span className="step-name" onClick={event => { setActive(row.name); const field = event.currentTarget.closest('.step-row')?.querySelector('input:not([type=checkbox]), select, textarea'); field?.focus(); }}>{labelOf(row)}</span>{control(row)}</div>   {/* a click on the label takes the row, as focusing its field does (and so shows the row's 3D handle) */}
+          <span className="step-name" onClick={event => { setActive(row.name); const field = event.currentTarget.closest('.step-row')?.querySelector('input:not([type=checkbox]), select, textarea'); field?.focus(); }}>{labelOf(row)}{open && <> {promptTip(row)}</>}</span>{control(row)}</div>   {/* a click on the label takes the row, as focusing its field does (and so shows the row's 3D handle) */}
         {open && exprLine(row)}
         {open && driverLine(row)}
-        {open && promptOf(row) && <p className="step-hint inline-hint">{promptOf(row)}</p>}
+        {open && promptLine(row, ' inline-hint')}
       </div>;
     }
     return <div className={`step-row${open ? ' now' : guess ? ' guessed' : filled ? ' done' : ''}${short && !open ? ' is-missing' : ''}`} key={row.name} data-step={row.name}>
       <button type="button" className="step-head" aria-expanded={open} onClick={() => setActive(row.name)}>
-        {dot}<span className="step-name">{labelOf(row)}{row.required && !filled && <b title="Required"> *</b>}</span>
-        {!open && <span className="step-value">{summaryOf(row)}{guess && <em className="step-guess"> guessed: check it</em>}</span>}
+        {dot}<span className="step-name">{labelOf(row)}{row.required && !filled && !instead(row, values) && <b title="Required"> *</b>}</span>
+        {!open && <span className="step-value">{summaryOf(row)}{guess && <em className="step-guess" title="Filled in from the model, not chosen by you. Check it.">guessed</em>}</span>}
       </button>
       {open && stepBody(row)}
     </div>;
   };
+  // a mate asks for its two clicks first, then which type of mate it is (GAP-057); any other tool says its kind at the top
+  const mateTool = isClickMate(module.class);
+  const kindRow = inserting && kinds.length > 1 && onKind && <div className="step-row inline kind" data-step="kind">
+    <div className="step-head static"><span className="step-dot">≡</span><span className="step-name">{toolRowName(kinds, info?.parameters)}</span>
+      {kinds.some(kind => kind.tab) ? <MateKindTabs kinds={kinds} cls={module.class} values={values} onKind={onKind} /> : <select aria-label="Kind" value={module.class} onChange={event => onKind(event.target.value, values)}>
+        {kinds.map(kind => <option key={kind.class} value={kind.class}>{kind.label}</option>)}
+      </select>}</div>
+  </div>;
+  const lastPickRow = mateTool ? steps.findLastIndex(row => framePickRow(module.class, row.name) || pointFieldKind(row.type)) : -1;
   return <DockedPanel>
-    <form className="modal module-form step-panel" role="dialog" aria-modal="true" aria-labelledby="module-form-title" onSubmit={submit} ref={panel} style={kindHeight ? { minHeight: kindHeight } : undefined}
+    <form className="modal module-form step-panel" role="dialog" aria-modal="true" aria-labelledby="module-form-title" onSubmit={submit} onMouseDownCapture={holdRepeatedClick} onClickCapture={holdRepeatedClick} ref={panel} style={kindHeight ? { minHeight: kindHeight } : undefined}
       onKeyDown={event => {
         if (event.key === 'Escape' && !busy) onCancel();
         else if (event.key === 'Enter' && !event.shiftKey && /^(INPUT|SELECT)$/.test(event.target.tagName) && event.target.type !== 'checkbox' && !event.target.closest('.module-name')) { event.preventDefault(); goNext(event); }
@@ -1143,12 +1215,12 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
         {inserting && !info && !error && <p className="module-summary" role="status">Loading inputs…</p>}
         {guide && <div className="guide-bar" role="status" aria-label="Guided selection"><b>{guide.text}</b>
           {firstHint && <span className="guide-warn">{firstHint}</span>}
-          {taken.length > 0 && <span className="guide-taken">{taken.map(item => <button type="button" key={item.name} className="guide-chip" title={`${item.name} took ${item.text}. Click to take it out.`}
-            onClick={() => { setValues(previous => ({ ...previous, [item.name]: '' })); setActive(item.name); }}>{fieldLabel(item.name)}: {(text => (text.length > 24 ? `${text.slice(0, 23)}…` : text))(valueWords(item.text))} ×</button>)}</span>}
+          {steps.some(row => isSelectRow(row, picksOf(row))) && <span className="guide-taken">{taken.map(item => <button type="button" key={item.name} className="guide-chip" title={`${labelOf(item)}: ${bodyWords(item.text, suggestions) || valueWords(item.text)}. Click to take it out.`}
+            onClick={() => { setValues(previous => ({ ...previous, [item.name]: '' })); setActive(item.name); }}><span>{labelOf(item)}: {framePicked(item) ? framePickWords(item) : bodyWords(item.text, suggestions) || valueWords(item.text)}</span> ×</button>)}</span>}
         </div>}
         <div className="step-list">
           {info && (hasEndControls(controls) || dirSpec) && <div className="step-row inline direction" data-step="direction">
-            <div className="step-head static"><span className="step-dot">⇄</span><span className="step-name">Direction</span>
+            <div className="step-head static"><span className="step-dot">⇄</span><span className="step-name">{dirSpec || controls.reverse || controls.direction ? 'Direction' : 'Result'}</span>
               <span className="mf-direction">
                 {dirSpec && <select aria-label="Direction to go along" title="Which way it goes: square to the sketch or a plane, along an edge, or along an axis. Reverse turns it." value={dirKey}
                   onChange={event => { const key = event.target.value; looked.current.add('direction'); setValues(previous => ({ ...previous, ...applyDirection(dirSpec, key, previous) }));
@@ -1176,12 +1248,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
                   })} /> Merge result</label>}
               </span></div>
           </div>}
-          {inserting && kinds.length > 1 && onKind && <div className="step-row inline kind" data-step="kind">
-            <div className="step-head static"><span className="step-dot">≡</span><span className="step-name">{kinds.some(kind => /blind|depth|up to|through|mid plane|two sides|revolve/i.test(kind.label)) ? 'End condition' : 'Kind'}</span>
-              {kinds.some(kind => kind.tab) ? <MateKindTabs kinds={kinds} cls={module.class} values={values} onKind={onKind} /> : <select aria-label="Kind" value={module.class} onChange={event => onKind(event.target.value, values)}>
-                {kinds.map(kind => <option key={kind.class} value={kind.class}>{kind.label}</option>)}
-              </select>}</div>
-          </div>}
+          {!mateTool && kindRow}
           {takesFavourites(module.class) && <HoleFavourites values={values} onValues={setValues} />}   {/* Audit PF-006: Hole Wizard favourites */}
           {onKind && radiusToggleFor(module.class) && <div className="step-row inline radius-toggle" data-step="multiple-radius">   {/* Audit PF-007: Multiple radius as a tick of the Fillet panel */}
             <div className="step-head static"><span className="step-dot">R</span>
@@ -1193,9 +1260,11 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
               <option value="">Current model</option>{info.configurations.map(id => <option key={id}>{id}</option>)}</select></label>}
             {Object.entries({ dx: 'X offset', dy: 'Y offset', dz: 'Z offset', angle: 'Rotation about Z' }).map(([key, label]) =>
               <label key={key}><span>{label}</span><input value={placement[key] || ''} placeholder={key === 'angle' ? '0 deg' : '0 mm'}
+                title={key === 'angle' ? 'Type the turn, or drag the ring round the arc in the 3D view (steps of 5 degrees; Alt for single degrees)' : `Type the offset, or drag the arrow along ${key.slice(1).toUpperCase()} in the 3D view`}
+                onFocus={() => { setActive(''); setPlaceOnFace(false); setPlaceFocus(key); }}
                 onChange={event => setPlacement(old => ({ ...old, [key]: event.target.value }))} /></label>)}
             <button type="button" className="module-word" aria-pressed={placeOnFace} title="Click a face of the assembly in the 3D view: the part's origin goes there"
-              onClick={() => { setActive(''); setPlaceOnFace(on => !on); }}>{placeOnFace ? 'Click a face in the 3D view...' : 'Place on a face'}</button>
+              onClick={() => { setActive(''); setPlaceFocus(''); setPlaceOnFace(on => !on); }}>{placeOnFace ? 'Click a face in the 3D view...' : 'Place on a face'}</button>
           </fieldset>}
           {inserting && module.class === 'Geometry.Assembly.Component' && <label><input type="checkbox" checked={activate} onChange={event => setActivate(event.target.checked)} /> Activate component after creation</label>}
           {classGroups ? layoutRows(module.class, shownSteps).map(({ group, rows: inGroup }) => {
@@ -1217,7 +1286,8 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
             </div>;
           }) : <>
           {info && <PlacementRows cls={module.class} info={info} values={values} setValues={setValues} active={active} setActive={setActive} setPicked={setPicked} visible={visible} inserting={inserting} units={units} decimals={decimals} />}
-          {steps.map((row, index) => stepRow(row, index + 1))}
+          {steps.map((row, index) => <React.Fragment key={row.name}>{stepRow(row, index + 1)}{index === lastPickRow && kindRow}</React.Fragment>)}
+          {mateTool && lastPickRow < 0 && kindRow}
           {groups.map(group => {   // Direction 2, From, Limits ...: an optional group is ticked on, a plain one opened (Audit PF-010)
             const on = groupOpen(group), set = group.rows.filter(row => hasValue(row)).length;
             return <div className={`step-group${on ? ' on' : ''}${group.optional ? ' optional' : ''}`} key={group.id} data-group={group.id} role="group" aria-label={group.title}>
@@ -1244,15 +1314,17 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
               {(() => {   // the MT this form writes, as it will appear in the code view
                 const text = inserting ? writesPreview(module.class, changes, name.trim()) : Object.entries(changes).map(([port, value]) => (value === null ? `${module.name}.${port} removed` : `${module.name}.${port} = ${value};`)).join(String.fromCharCode(10));
                 const any = text && (inserting ? Object.keys(changes).length > 0 : true);
-                return <details className="module-code"><summary>MT this writes</summary>{any ? <MtCode className="module-writes" label="MT this writes" text={text} /> : <pre className="module-writes" aria-label="MT this writes">Nothing yet: change a field and the MT it writes shows here.</pre>}</details>;
+                return any ? <details className="module-code"><summary>MT this writes</summary><MtCode className="module-writes" label="MT this writes" text={text} /></details> : null;
               })()}
             </div>}
           </div>}
         </div>
+        {TRADE_NOTES[shortClass(module.class || '')] && <p className="module-pick" role="note">{TRADE_NOTES[shortClass(module.class || '')]}</p>}
         {/OffsetPlane$/.test(module.class || '') && <p className="module-pick" role="status">{offsetHint(values.plane, values.distance)} <button type="button" className="button" onClick={() => setValues(current => ({ ...current, distance: flipSign(current.distance) }))}>Flip</button></p>}
+        {mateFlip && /^\s*-/.test(String(values.offset ?? '')) && <p className="module-pick" role="status">A minus offset goes into the other part. <button type="button" className="button" onClick={() => setValues(current => ({ ...current, offset: flipSign(current.offset) }))}>Flip</button></p>}{/* DM-125 */}
         {suggestions.length > 0 && picked && <p className={`module-pick${pickTarget ? ' picking' : ''}`} role="status">{`${picked}.`}{pickTarget && under ? ` Now: ${under}.` : ''}</p>}
         {showable && <label className="module-expose"><input type="checkbox" checked={expose} onChange={event => setExpose(event.target.checked)} /><span>Show in the 3D view</span></label>}
-        {missing.length > 0 && <p className="three-group-error" role="status">{needsEdges && missing.includes('edges') ? `Choose the edges: click them in the 3D view, or pick a word such as all or top.${missing.length > 1 ? ' Also needs: ' + missing.filter(name => name !== 'edges').join(', ') : ''}` : `Needs a value: ${missing.join(', ')}`}</p>}
+        {missing.length > 0 && <p className="module-needs" role="status">{needsEdges && missing.includes('edges') ? `Choose the edges: click them in the 3D view, or pick a word such as all or top.${missing.length > 1 ? ' Also needs: ' + missing.filter(name => name !== 'edges').map(name => labelOf({ name })).join(', ') : ''}` : `Still needed: ${stillNeeded(module.class, missing, name => labelOf({ name }))}`}</p>}
       </div>
       <div className="modal-actions">{error ? <KernelError className="three-group-error module-action-error" role="alert" text={error} />
         : previewError && <KernelError className="three-group-error module-action-error module-preview-error" role="alert" text={previewError} />}

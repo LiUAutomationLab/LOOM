@@ -1,10 +1,11 @@
+import { studioForTests } from './studioForTests.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
 
 // Helpers asking each other, in the real page with the server's answers stubbed (so it does not depend on what the helper knows today):
 //   STUDIO_URL=http://127.0.0.1:3099/ node test-helper-handoff-browser.mjs
-const base = process.env.STUDIO_URL || 'http://127.0.0.1:3031/';
+const base = studioForTests();
 const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
 const GAP = { mood: 'confused', kind: 'gap', confidence: 'none', title: 'I do not know that one yet', answer: 'Nothing in the tutorials answers this.', sources: [], question: 'blorple', error: null, can_reword: false };

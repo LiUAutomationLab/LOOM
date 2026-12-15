@@ -1,0 +1,14 @@
+/* The Insert shape list and the bar shown while a block is open (SketchBlocks.jsx) */
+.sk-shapes { grid-column: 1 / -1; max-height: 46vh; overflow: auto; padding: 2px; display: grid; gap: 10px; }
+.sk-shapes h3 { margin: 0 0 6px; font-size: var(--sk-font-m, 12px); font-weight: 600; }
+.sk-shapes section > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.sk-shape { display: grid; gap: 4px; justify-items: center; padding: 6px; border: 1px solid var(--sc-line); border-radius: var(--sk-radius-m, 6px); background: none; color: inherit; font: inherit; font-size: var(--sk-font-s, 11px); cursor: pointer; }
+.sk-shape:hover { border-color: var(--sc-border); }
+.sk-shape:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.sk-shape[aria-pressed="true"] { border-color: var(--sk-tone, currentColor); box-shadow: 0 0 0 1px var(--sk-tone, currentColor); }
+.sk-shape:disabled { opacity: 0.55; cursor: default; }
+.sk-shape svg, .sk-shape-none { width: 56px; height: 44px; }
+.sk-shape-none { display: grid; place-items: center; color: var(--sc-dim); }
+.sk-shape path { fill: none; stroke: currentColor; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.sk-shape span:last-child { text-align: center; overflow-wrap: anywhere; }
+.sk-block-bar { position: absolute; top: 44px; left: 50%; transform: translateX(-50%); z-index: var(--sk-z-ask); display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; border: 1px solid var(--sc-border); border-radius: 999px; background: var(--sc-panel, Canvas); color: inherit; }

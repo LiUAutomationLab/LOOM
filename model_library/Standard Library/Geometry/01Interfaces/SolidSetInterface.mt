@@ -1,6 +1,6 @@
 MT SolidSetInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries a variable-length collection of solids as one composite geometric connection.";
     concepts {
       Interfaces.GeometryInterface;

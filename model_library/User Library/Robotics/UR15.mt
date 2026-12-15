@@ -1,30 +1,29 @@
 MT UR15 {
   descriptor { version "0.1"; usage Instance; }
-  naturalLanguage { summary "UR15 six-axis collaborative robot arm built from the Universal Robots DH table (d1, a2, a3, d4, d5, d6). UR15: 1300 mm reach, 15 kg payload (reach and payload from the product listing, not from UR's DH article). Link lengths are exact, the shapes follow the real arm: grey joint housings with blue end caps, a stepped base, a blue shoulder ring, a steel tool flange and the tool connector. Radii and housing lengths are approximate. The base sits on the floor at the origin and the arm points along -X at the zero pose, as in UR's own base frame. Set the six joint angles q1..q6 to move it (UR sign convention, right-hand rule about each joint axis), Poses saves named sets of angles, and the Digital twin tab can send its pose here. The upper arm and forearm are drawn for the usual negative a2 and a3." ; }
-  methodSignature {
-    values configuration;
-    output Solid base source algorithm.base.solid;
-    output Solid link1 source algorithm.link_1.solid;
-    output Solid link2 source algorithm.link_2.solid;
-    output Solid link3 source algorithm.link_3.solid;
-    output Solid link4 source algorithm.link_4.solid;
-    output Solid link5 source algorithm.link_5.solid;
-    output Solid link6 source algorithm.link_6.solid;
-    output Solid link1Ring source algorithm.link1Ring.solid;
-    output Solid link1ShoulderCapA source algorithm.link1ShoulderCapA.solid;
-    output Solid link1ShoulderCapB source algorithm.link1ShoulderCapB.solid;
-    output Solid link2ElbowCapA source algorithm.link2ElbowCapA.solid;
-    output Solid link2ElbowCapB source algorithm.link2ElbowCapB.solid;
-    output Solid link3Wrist1CapA source algorithm.link3Wrist1CapA.solid;
-    output Solid link3Wrist1CapB source algorithm.link3Wrist1CapB.solid;
-    output Solid link4Wrist2CapA source algorithm.link4Wrist2CapA.solid;
-    output Solid link4Wrist2CapB source algorithm.link4Wrist2CapB.solid;
-    output Solid link5Wrist3CapA source algorithm.link5Wrist3CapA.solid;
-    output Solid link5Wrist3CapB source algorithm.link5Wrist3CapB.solid;
-    output Solid link6ConnectorBox source algorithm.link6ConnectorBox.solid;
-    output Solid link6Flange source algorithm.link6Flange.solid;
+  about { summary "UR15 six-axis collaborative robot arm built from the Universal Robots DH table (d1, a2, a3, d4, d5, d6). UR15: 1300 mm reach, 15 kg payload (reach and payload from the product listing, not from UR's DH article). Link lengths are exact, the shapes follow the real arm: grey joint housings with blue end caps, a stepped base, a blue shoulder ring, a steel tool flange and the tool connector. Radii and housing lengths are approximate. The base sits on the floor at the origin and the arm points along -X at the zero pose, as in UR's own base frame. Set the six joint angles q1..q6 to move it (UR sign convention, right-hand rule about each joint axis), Poses saves named sets of angles, and the Digital twin tab can send its pose here. The upper arm and forearm are drawn for the usual negative a2 and a3." ; }
+  outputs {
+    output Solid base source steps.base.solid;
+    output Solid link1 source steps.link_1.solid;
+    output Solid link2 source steps.link_2.solid;
+    output Solid link3 source steps.link_3.solid;
+    output Solid link4 source steps.link_4.solid;
+    output Solid link5 source steps.link_5.solid;
+    output Solid link6 source steps.link_6.solid;
+    output Solid link1Ring source steps.link1Ring.solid;
+    output Solid link1ShoulderCapA source steps.link1ShoulderCapA.solid;
+    output Solid link1ShoulderCapB source steps.link1ShoulderCapB.solid;
+    output Solid link2ElbowCapA source steps.link2ElbowCapA.solid;
+    output Solid link2ElbowCapB source steps.link2ElbowCapB.solid;
+    output Solid link3Wrist1CapA source steps.link3Wrist1CapA.solid;
+    output Solid link3Wrist1CapB source steps.link3Wrist1CapB.solid;
+    output Solid link4Wrist2CapA source steps.link4Wrist2CapA.solid;
+    output Solid link4Wrist2CapB source steps.link4Wrist2CapB.solid;
+    output Solid link5Wrist3CapA source steps.link5Wrist3CapA.solid;
+    output Solid link5Wrist3CapB source steps.link5Wrist3CapB.solid;
+    output Solid link6ConnectorBox source steps.link6ConnectorBox.solid;
+    output Solid link6Flange source steps.link6Flange.solid;
   }
-  configuration {
+  parameters {
     // The Universal Robots DH lengths: change them only to describe another arm of the same family.
     parameter Length d1 domain [0 m, 2 m] default 0.2186 m;
     parameter Length a2 domain [-2 m, 2 m] default -0.6475 m;
@@ -43,7 +42,7 @@ MT UR15 {
     parameter String jointColour default "Aluminium 6061 #7dadcc";
     parameter String toolColour default "Steel";
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ axis1S;
     axis1S.x = 0 m; axis1S.y = 0 m; axis1S.z = 0 m;
     module Geometry.Points.PointXYZ axis1E;

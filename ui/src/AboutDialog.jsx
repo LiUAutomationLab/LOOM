@@ -3,25 +3,18 @@ import { X } from 'lucide-react';
 import Logo from './Logo.jsx';
 import { api } from './model.js';
 import { DEVELOPED_AT, GROUP_RESEARCH, NEXT, PRODUCT_REALISATION, RESEARCH, whereIs } from './aboutContent.js';
+import { OWN, PARTS } from './licences.js';
 import './aboutDialog.css';
 
-// About LOOM, the research behind it and how to contribute: one dialog, three tabs, reached from the Start screen, the File menu and the command palette.
+// About LOOM, the research behind it and how to contribute: one dialog, four tabs, reached from the Start screen, the File menu and the command palette.
 // The text mirrors CONTRIBUTING.md in the repository; change both together.
-const REPOSITORY = 'https://gitlab.liu.se/mehta77/cadagent';
-const PEOPLE = ['Mehdi Tarkian', 'Oscar Ikechukwu', 'Aref Aghaee Hakkak', 'Hamideh Pourrasoul Ouzi'];
-const BUILT_WITH = [
-  ['Open CASCADE', 'through OCP (cadquery-ocp): the solid modelling kernel'],
-  ['three.js', 'the 3D view'],
-  ['React', 'the interface, with React Flow for the node modeller'],
-  ['CodeMirror', 'the MT code editor'],
-  ['Lucide', 'icons'],
-  ['SolidCraft', 'ribbon colour tokens (MIT or Apache-2.0)'],
-];
+const REPOSITORY = 'https://github.com/LiUAutomationLab/LOOM';
+const PEOPLE = [['Mehdi Tarkian', 'MT language'], ['Oscar Ikechukwu', 'LOOM developer'], ['Aref Aghaee Hakkak'], ['Hamideh Pourrasoul Ouzi']];   // [name, what they do]   // [name, what they do] (2026-12-09)
 
-function About({ info, onResearch }) {
+function About({ info, onResearch, onLicence }) {
   const build = info ? [info.version && `Version ${info.version}`, info.commit && `build ${info.commit}${info.commit_date ? ` (${info.commit_date})` : ''}`].filter(Boolean).join(', ') : 'Reading the build…';
   return <div className="about-pane">
-    <div className="about-hero"><Logo size={44} /><div><h3><b className="brand-mt">MT</b> Studio</h3><p>{build}</p></div></div>
+    <div className="about-hero"><Logo size={44} /><div><h3><b className="brand-mt">LOOM</b></h3><p>{build}</p></div></div>
     <p>A local modelling studio where the model is text. Every edit made in the 3D view, the node modeller, a sketch or a
       parameter panel is written back as MT source; the geometry is rebuilt from it by a native solid kernel.</p>
     <p>{DEVELOPED_AT} It is a teaching and research tool; <button type="button" className="about-link" onClick={onResearch}>see the research behind it</button>.</p>
@@ -29,13 +22,11 @@ function About({ info, onResearch }) {
       <dt>Kernel</dt><dd>{!info ? '…' : info.kernel ? `Open CASCADE (OCP ${info.kernel_version || 'installed'})` : 'Not installed: only points and lines evaluate. Run setup again.'}</dd>
       <dt>Python</dt><dd>{info?.python || '…'}</dd>
       {info?.branch && info.branch !== 'HEAD' && <><dt>Branch</dt><dd>{info.branch}</dd></>}
-      <dt>People</dt><dd>{PEOPLE.join(', ')}</dd>
+      <dt>People</dt><dd>{PEOPLE.map(([name, role]) => role ? `${name} (${role})` : name).join(', ')}</dd>
       <dt>Research group</dt><dd>{[...new Set(GROUP_RESEARCH.flatMap(item => item.people.split(/, | and /)))].join(', ')}: digital twins, computer vision, optimisation, agentic documentation and lighting. <button type="button" className="about-link" onClick={onResearch}>Read about their work</button>.</dd>
       <dt>Source</dt><dd><a href={REPOSITORY} target="_blank" rel="noreferrer">{REPOSITORY.replace('https://', '')}</a></dd>
-      <dt>Licence</dt><dd>No licence has been published yet. Ask the maintainers before reusing the code outside the course.</dd>
+      <dt>Licence</dt><dd>None chosen yet. <button type="button" className="about-link" onClick={onLicence}>What that means, and what it is built with</button>.</dd>
     </dl>
-    <h4>Built with</h4>
-    <ul className="about-credits">{BUILT_WITH.map(([name, text]) => <li key={name}><b>{name}</b> {text}</li>)}</ul>
   </div>;
 }
 
@@ -61,16 +52,25 @@ function Research({ onOpen }) {
   </div>;
 }
 
+function Licence() {
+  return <div className="about-pane">
+    <p className="about-rule"><b>LOOM.</b> {OWN}</p>
+    {PARTS.map(([group, note, rows]) => <section key={group} className="about-licences" aria-label={group}><h4>{group}</h4><p className="dialog-hint">{note}</p>
+      <dl>{rows.map(([name, licence, what]) => <div key={name}><dt><b>{name}</b> {what}</dt><dd>{licence}</dd></div>)}</dl></section>)}
+    <p className="dialog-hint">The full text of each licence comes with its package. Language models you run through Ollama, OpenCode or Anthropic have terms of their own.</p>
+  </div>;
+}
+
 function Contributing() {
   return <div className="about-pane">
     <p className="about-rule"><b>The .mt files are the model.</b> Anything you add must end up as MT source; geometry, meshes and
       indexes are derived and may be thrown away.</p>
     <h4>Workflow</h4>
     <ol>
-      <li>Get access to the GitLab project, clone it and run <code>setup.ps1</code> once.</li>
+      <li>Get access to the GitHub project, clone it and run <code>setup.ps1</code> once.</li>
       <li>Make a branch for one change. Do not commit to <code>main</code> directly.</li>
       <li>Keep the supplied examples working; experiment in your own User Library project.</li>
-      <li>Run the checks below, then push the branch and open a merge request that says what you tested by hand.</li>
+      <li>Run the checks below, then push the branch and open a pull request that says what you tested by hand.</li>
     </ol>
     <h4>Checks</h4>
     <pre>.\.venv\Scripts\python.exe -B -m unittest discover -s tests -t .{'\n'}cd ui; node --test; npm.cmd run build</pre>
@@ -89,8 +89,8 @@ function Contributing() {
   </div>;
 }
 
-const TABS = [['about', 'About'], ['research', 'Research'], ['contributing', 'Contributing']];
-const TITLES = { about: 'About LOOM', research: 'Research behind LOOM', contributing: 'Contributing' };
+const TABS = [['about', 'About'], ['research', 'Research'], ['licence', 'Licence'], ['contributing', 'Contributing']];
+const TITLES = { about: 'About LOOM', research: 'Research behind LOOM', licence: 'Licence', contributing: 'Contributing' };
 
 export default function AboutDialog({ tab: startTab = 'about', onClose, onOpenModel }) {
   const [tab, setTab] = useState(startTab), [info, setInfo] = useState(null);
@@ -102,7 +102,7 @@ export default function AboutDialog({ tab: startTab = 'about', onClose, onOpenMo
         <button type="button" className="icon-button" title="Close" aria-label="Close" onClick={onClose}><X size={16} /></button></div>
       <div className="dialog-tabs" role="tablist">{TABS.map(([id, label]) =>
         <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{label}</button>)}</div>
-      <div className="modal-body">{tab === 'about' ? <About info={info} onResearch={() => setTab('research')} /> : tab === 'research' ? <Research onOpen={path => { onClose(); onOpenModel?.(path); }} /> : <Contributing />}</div>
+      <div className="modal-body">{tab === 'about' ? <About info={info} onResearch={() => setTab('research')} onLicence={() => setTab('licence')} /> : tab === 'licence' ? <Licence /> : tab === 'research' ? <Research onOpen={path => { onClose(); onOpenModel?.(path); }} /> : <Contributing />}</div>
     </div>
   </div>;
 }

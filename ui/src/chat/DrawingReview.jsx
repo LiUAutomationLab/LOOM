@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { Check, Loader2, X } from 'lucide-react';
+import InfoTip from '../InfoTip.jsx';
 import { api } from '../model.js';
+import DimensionCheck from './DimensionCheck.jsx';
 import './drawingReview.css';
+
+// The words that tell the Chat these are answers for the drawing reader (chat/agent.py passes the message on as the reader's note).
+export const READER_ANSWERS = "Answers to the drawing reader's questions:";
 
 const VIEW_ORDER = [['top', 'Top'], ['iso', '3D'], ['front', 'Front'], ['right', 'Right']];
 
@@ -14,13 +19,45 @@ const splitOption = label => {
 /** What a part built from a drawing is checked by, on its proposal card: the drawing beside the built part's views (laid out as a
  *  third-angle drawing: top above front), the stated sizes ticked against the built part, and what the drawing left open, asked as
  *  choices. An answer rebuilds the part from the spec without a model (/api/chat/drawing-answer) and replaces the card's proposal. */
+/** What the reader model saw comparing the drawing with the built views (chat/drawing.look_views): one line per view that differs,
+ *  or one line that they match. Nothing when it did not look. */
+/** The card's one answer (chat/check.py verdict): matches the drawing, or does not and why. Above the separate checks, so a lenient one
+ *  can never read as a pass over another's failure. */
+function Verdict({ verdict }) {
+  if (!verdict) return null;
+  if (verdict.ok) return <p className="mtc-drawing-verdict good"><Check size={14} aria-hidden="true" /> <strong>Matches the drawing</strong>
+    {verdict.unchecked ? <span className="mtc-dim"> · {verdict.unchecked} dimensions could not be checked</span> : null}</p>;
+  return <div className="mtc-drawing-verdict bad"><p><X size={14} aria-hidden="true" /> <strong>Does not match the drawing yet</strong></p>
+    <ul>{verdict.reasons.map((text, i) => <li key={i}>{text}</li>)}</ul>
+    <p className="mtc-dim">Answer the reader's questions below, or say “fix it”.</p></div>;
+}
+
+function ViewLook({ look }) {
+  if (!look || !(look.views || []).length) return look?.error ? <p className="mtc-drawing-look mtc-dim">Did not look at the views: {look.error}</p> : null;
+  const differ = (look.views || []).filter(row => row.matches === 'no' && String(row.difference || '').trim());
+  if (!differ.length) return <p className="mtc-drawing-look"><span className="mtc-ok-text">✓</span> Looked at the built views: they match the drawing{look.model ? ` (${look.model})` : ''}.</p>;
+  return <div className="mtc-drawing-look"><p>Looked at the built views{look.model ? ` (${look.model})` : ''}: {differ.length} differ{differ.length === 1 ? 's' : ''} from the drawing</p>
+    <ul>{differ.map((row, i) => <li key={i}><strong>{row.view}</strong>: {row.difference}</li>)}</ul>
+    <p className="mtc-dim">Say “fix it” to rebuild these, or Accept if the drawing is read wrong.</p></div>;
+}
+
 export default function DrawingReview({ review, payload, onRebuilt }) {
   const [answers, setAnswers] = useState(() => Object.fromEntries((review.choices || []).map(row => [row.id, row.current])));
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [zoom, setZoom] = useState(null);
+  const [replies, setReplies] = useState({});   // answers to the reader's own questions (not the placement choices below)
   if (review.error) return <p className="chat-hint">The drawing comparison could not be made: {review.error}</p>;
   const pictures = review.pictures || {}, ticks = review.ticks || [], choices = review.choices || [];
   const failed = ticks.filter(row => !row.ok).length;
   const changed = choices.some(row => answers[row.id] && answers[row.id] !== row.current);
+  // the questions the reader could not settle, even after its closer look: shown open, each with a box, not folded away as notes
+  // (the human test of 2026-12-11: they were in a folded list with no way to answer, and the part was built on the guess)
+  const questions = (review.questions || []).filter(text => String(text || '').trim());
+  const answered = questions.some((_, i) => String(replies[i] || '').trim());
+  const readAgain = () => {
+    const lines = questions.map((text, i) => String(replies[i] || '').trim() ? `- ${text} Answer: ${String(replies[i]).trim()}` : '').filter(Boolean);
+    window.dispatchEvent(new CustomEvent('mt-chat-command', { detail: { mode: 'ask', at: Date.now(), images: review.sheets || [],
+      text: `Build this part from the attached drawing again. ${READER_ANSWERS}\n${lines.join('\n')}` } }));
+  };
   const rebuild = async () => {
     setBusy(true); setError('');
     try {
@@ -32,6 +69,9 @@ export default function DrawingReview({ review, payload, onRebuilt }) {
     finally { setBusy(false); }
   };
   return <div className="mtc-drawing" role="group" aria-label="Built part against the drawing">
+    <Verdict verdict={review.verdict} />
+    <DimensionCheck validation={review.validation} />
+    <ViewLook look={review.look} />
     {choices.length > 0 && <fieldset className="mtc-drawing-choices">
       <legend>Left open by the drawing</legend>
       {choices.map(row => <div key={row.id} className="mtc-drawing-choice">
@@ -64,14 +104,25 @@ export default function DrawingReview({ review, payload, onRebuilt }) {
         <tbody>{ticks.map((row, i) => <tr key={i} data-ok={row.ok ? 'yes' : 'no'}>
           <td>{row.ok ? <Check size={12} className="good" aria-label="matches" /> : <X size={12} className="bad" aria-label="does not match" />}</td>
           <td>{row.name}</td><td>{row.stated}</td><td>{row.measured}{row.note ? <small> · {row.note}</small> : null}</td></tr>)}</tbody></table>
-      <p className="chat-hint">The ticks check the part against the sizes read from the drawing. A size read wrongly, or a feature on the wrong side, still
-        ticks: compare the views with the drawing.</p>
+      <p className="chat-hint">Compare the views with the drawing too. <InfoTip about="the ticks">The ticks check the part against the sizes read from the drawing. A size read wrongly, or a feature on the wrong side, still ticks.</InfoTip></p>
     </details>}
-    {(review.assumptions?.length > 0 || review.questions?.length > 0) && <details className="mtc-drawing-open">
-      <summary>What the reader assumed ({(review.assumptions || []).length}) and asked ({(review.questions || []).length})</summary>
-      {review.assumptions?.length > 0 && <ul>{review.assumptions.map((text, i) => <li key={i}>{text}</li>)}</ul>}
-      {review.questions?.length > 0 && <ul className="asked">{review.questions.map((text, i) => <li key={i}>{text}</li>)}</ul>}
-      <p className="chat-hint">If one is wrong, say so in the Chat (or point at the part with the crosshair) and it is changed.</p>
+    {questions.length > 0 && <fieldset className="mtc-drawing-asked" aria-label="The reader's questions">
+      <legend>The reader is not sure about {questions.length === 1 ? 'one thing' : `${questions.length} things`}</legend>
+      <p className="chat-hint">Answer what you can; it reads the drawing again. <InfoTip about="the answers">The part above is built on its best guess. Answer from the drawing, or say what you mean.</InfoTip></p>
+      {questions.map((text, i) => <label key={i} className="mtc-drawing-ask">
+        <span>{text}</span>
+        <input type="text" value={replies[i] || ''} placeholder="Your answer (leave empty to keep its guess)" aria-label={`Answer: ${text}`}
+          onChange={event => setReplies(current => ({ ...current, [i]: event.target.value }))}
+          onKeyDown={event => { if (event.key === 'Enter' && answered) readAgain(); }} />
+      </label>)}
+      <button type="button" className="button primary" disabled={!answered} onClick={readAgain}
+        title={answered ? 'Send your answers and the drawing to the Chat: it reads the drawing again and rebuilds the part' : 'Answer at least one question first'}>
+        Read the drawing again with my answers</button>
+    </fieldset>}
+    {review.assumptions?.length > 0 && <details className="mtc-drawing-open">
+      <summary>What the reader assumed ({review.assumptions.length})</summary>
+      <ul>{review.assumptions.map((text, i) => <li key={i}>{text}</li>)}</ul>
+      <p className="chat-hint">Wrong? Say so in the Chat. <InfoTip about="correcting it">You can also point at the part with the crosshair.</InfoTip></p>
     </details>}
     {zoom && <div className="mtc-drawing-zoom" role="dialog" aria-label="Picture" onClick={() => setZoom(null)}><img src={zoom} alt="" /></div>}
   </div>;

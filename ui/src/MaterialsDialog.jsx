@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 
 // Materials workspace: browse the built-in and imported materials, show the sustainable ones, and import a table exported
 // from Granta EduPack. The imported rows stay on this machine and only add materials; the built-in defaults never change.
@@ -95,18 +96,18 @@ export default function MaterialsDialog({ command, onClose }) {
         {confirmClear && <p className="dialog-hint" role="alert">Remove all {imported} imported materials from this machine? The built-in materials are not affected.{' '}
           <button type="button" className="button primary" onClick={clear}>Remove</button>{' '}<button type="button" className="button" onClick={() => setConfirmClear(false)}>Cancel</button></p>}
         {proposal && <div role="region" aria-label="Price proposal" style={{ border: '1px solid rgba(128,128,128,.4)', borderRadius: 6, padding: 8, marginBottom: 8 }}>
-          <b>Price proposal</b> <small>{proposal.fx ? `SEK per USD ${proposal.fx} (Riksbank, ${proposal.fx_date}); price index base month ${String(proposal.base_month).replace('M', '-')}. ` : ''}Indicative estimates from the library&apos;s rough cost, not quotes. Nothing is stored until you approve.</small>
+          <b>Price proposal</b> <small>Estimates, not quotes. Nothing is stored until you approve. <InfoTip about="the estimates">Worked out from the library&apos;s rough cost.{proposal.fx ? ` SEK per USD ${proposal.fx} (Riksbank, ${proposal.fx_date}); price index base month ${String(proposal.base_month).replace('M', '-')}.` : ''}</InfoTip></small>
           {proposal.errors.map(text => <p key={text} className="three-group-error" role="alert">{text}</p>)}
           {proposal.items.length > 0 && <table style={{ borderCollapse: 'collapse', fontSize: 12, margin: '6px 0' }}><thead><tr><th style={{ ...cell, textAlign: 'left' }}>Material</th><th style={cell}>Now SEK/kg</th><th style={cell}>Proposed</th></tr></thead>
             <tbody>{proposal.items.map(item => <tr key={item.material} title={`${item.source} · ${item.date}`}><td style={{ ...cell, textAlign: 'left' }}>{item.material}</td><td style={cell}>{item.old == null ? '-' : show(item.old, 2)}</td><td style={cell}><b>{show(item.new, 2)}</b></td></tr>)}</tbody></table>}
           {proposal.kept?.length > 0 && <p className="dialog-hint">Kept your own price for: {proposal.kept.join(', ')}.</p>}
-          <p className="dialog-hint">No live estimate for {proposal.unsupported.join(', ')} (Statistics Sweden publishes no usable copper series) or for materials without a mapped price index; enter your own price with the pencil.</p>
+          <p className="dialog-hint">No live estimate for {proposal.unsupported.join(', ')}. <InfoTip about="missing estimates">Statistics Sweden publishes no usable copper series, and some materials have no price index here. Enter your own price with the pencil.</InfoTip></p>
           <button type="button" className="button primary" disabled={!proposal.items.length || priceBusy} onClick={approvePrices}>Approve {proposal.items.length || ''}</button>{' '}
           <button type="button" className="button" onClick={() => setProposal(null)}>Cancel</button>
         </div>}
         {error && <p className="three-group-error" role="alert">{error}</p>}
         {message && <p className="dialog-hint" role="status">{message}</p>}
-        <p className="dialog-hint">In EduPack, export a table of materials, one datasheet per material (CSV or text), or MatML (XML, Level 3 databases); pick several files at once. Include Density, Young&apos;s modulus, Yield and Tensile strength, Max service temperature, Price, Embodied energy and CO₂. It stays on this machine and never replaces a built-in material. Values are typical, for preliminary design; columns marked ~ (max temperature, cost) are rough. Hover a row for its note and reference.</p>
+        <p className="dialog-hint">Import from EduPack: CSV, text or MatML. <InfoTip about="the import">In EduPack, export a table of materials, one datasheet per material (CSV or text), or MatML (XML, Level 3 databases); pick several files at once. Include Density, Young&apos;s modulus, Yield and Tensile strength, Max service temperature, Price, Embodied energy and CO₂. It stays on this machine and never replaces a built-in material. Values are typical, for preliminary design; columns marked ~ (max temperature, cost) are rough. Hover a row for its note and reference.</InfoTip></p>
         <div style={{ overflow: 'auto', maxHeight: '55vh' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead><tr>

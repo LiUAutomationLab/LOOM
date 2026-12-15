@@ -1,13 +1,13 @@
 MT Conveyor {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Represents a bounded material-handling conveyor assembly.";
     concepts {
       PhysicalArchitecture.Assembly;
     }
   }
 
-  configuration {
+  parameters {
     parameter Length length domain [0.2 m, 500 m] default 5 m;
     parameter Length width domain [0.1 m, 10 m] default 0.8 m;
     parameter Real beltSpeed domain [0, 20] default 1;

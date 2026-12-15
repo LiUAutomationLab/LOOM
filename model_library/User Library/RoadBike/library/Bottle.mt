@@ -2,18 +2,17 @@ MT Bottle {
   // A part of the RoadBike: drawn standing on its base centre, its axis along Z.
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A 750 ml cycling bottle (shorten takes height out of the straight above the grip: 18 mm makes a 620 ml bottle): a 74 mm body revolved from its section and shelled to 1 mm (open at the neck), and a push-pull cap with its nozzle revolved on the neck. Each body has its own material (solids)."; }
+  about { summary "A 750 ml cycling bottle (shorten takes height out of the straight above the grip: 18 mm makes a 620 ml bottle): a 74 mm body revolved from its section and shelled to 1 mm (open at the neck), and a push-pull cap with its nozzle revolved on the neck. Each body has its own material (solids)."; }
 
-  methodSignature {
-    values configuration;
-    output List<Solid> solids source algorithm.parts;
+  outputs {
+    output List<Solid> solids source steps.parts;
   }
 
-  configuration {
+  parameters {
     parameter Length shorten domain [0 m,0.04 m] default 0 m;
   }
 
-  algorithm {
+  steps {
     module Geometry.Planes.StandardPlane front;
     front.orientation = "XZ";
     module Geometry.Points.PointXYZ axisLow;

@@ -6,10 +6,10 @@ const crowded = [
   'MT A {',
   '  // what this is',
   '  descriptor { usage Template; }',
-  '  naturalLanguage { summary "x"; }',
+  '  about { summary "x"; }',
   '  // inputs',
-  '  configuration { }',
-  '  algorithm {',
+  '  parameters { }',
+  '  steps {',
   '    module Geometry.Points.PointXYZ p;',
   '    p.x = 0 m;',
   '  }',
@@ -22,12 +22,12 @@ test('a blank line goes before each block, above its comment, and none right aft
     '  // what this is',
     '  descriptor { usage Template; }',
     '',
-    '  naturalLanguage { summary "x"; }',
+    '  about { summary "x"; }',
     '',
     '  // inputs',
-    '  configuration { }',
+    '  parameters { }',
     '',
-    '  algorithm {',
+    '  steps {',
     '    module Geometry.Points.PointXYZ p;',
     '    p.x = 0 m;',
     '  }',
@@ -37,7 +37,7 @@ test('a blank line goes before each block, above its comment, and none right aft
 
 test('a comment stays attached to its block: the blank line is above the comment, never between', () => {
   const spaced = spaceTopLevelBlocks(crowded).split('\n');
-  assert.equal(spaced[spaced.indexOf('  // inputs') + 1], '  configuration { }');
+  assert.equal(spaced[spaced.indexOf('  // inputs') + 1], '  parameters { }');
   assert.equal(spaced[spaced.indexOf('  // inputs') - 1], '');
 });
 
@@ -52,7 +52,7 @@ test('doing it twice changes nothing', () => {
 });
 
 test('nothing inside a block is touched, and a block named inside a comment or a string is not a block', () => {
-  const inside = 'MT A {\n  algorithm {\n    // configuration { is only a word here\n    let Real x = 1;\n    let String s = "descriptor {";\n    check x > 0;\n  }\n}';
+  const inside = 'MT A {\n  steps {\n    // parameters { is only a word here\n    let Real x = 1;\n    let String s = "descriptor {";\n    check x > 0;\n  }\n}';
   assert.equal(spaceTopLevelBlocks(inside), inside);
 });
 
@@ -62,7 +62,7 @@ test('a document block is spaced like the others', () => {
 });
 
 test('Format spaces the blocks when asked and leaves the old behaviour when not', () => {
-  assert.ok(formatSource(crowded, { spaceBlocks: true }).includes('\n\n  naturalLanguage'));
+  assert.ok(formatSource(crowded, { spaceBlocks: true }).includes('\n\n  about'));
   assert.ok(!formatSource(crowded).includes('\n\n'));
 });
 
@@ -72,11 +72,11 @@ test('Format with spacing is stable: running it again gives the same text', () =
 });
 
 test('several classes in one text are each spaced, even when an earlier one is unbalanced', () => {
-  const broken = ['MT A {', '  descriptor { usage Template; }', '  algorithm {', '    (', '}', 'MT B {', '  descriptor { usage Template; }', '  algorithm {', '  }', '}'].join('\n');
+  const broken = ['MT A {', '  descriptor { usage Template; }', '  steps {', '    (', '}', 'MT B {', '  descriptor { usage Template; }', '  steps {', '  }', '}'].join('\n');
   const out = spaceTopLevelBlocks(broken).split('\n');
-  assert.equal(out[out.lastIndexOf('  algorithm {') - 1], '', 'the second class is spaced although the first is broken');
-  const two = ['MT A {', '  descriptor { usage Template; }', '  algorithm {', '  }', '}', 'MT B {', '  descriptor { usage Template; }', '  algorithm {', '  }', '}'].join('\n');
+  assert.equal(out[out.lastIndexOf('  steps {') - 1], '', 'the second class is spaced although the first is broken');
+  const two = ['MT A {', '  descriptor { usage Template; }', '  steps {', '  }', '}', 'MT B {', '  descriptor { usage Template; }', '  steps {', '  }', '}'].join('\n');
   const spaced = spaceTopLevelBlocks(two).split('\n');
-  assert.equal(spaced[spaced.lastIndexOf('  algorithm {') - 1], '');
+  assert.equal(spaced[spaced.lastIndexOf('  steps {') - 1], '');
   assert.equal(spaced[spaced.indexOf('MT B {') + 1], '  descriptor { usage Template; }', 'no blank line right after an MT line');
 });

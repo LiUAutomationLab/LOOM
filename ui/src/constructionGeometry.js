@@ -1,6 +1,6 @@
 // Construction geometry drawn while you design (2026-11-24): sketches, profiles, curves, lines, planes and points that no feature uses yet,
 // as CATIA and SolidWorks show a sketch until a feature absorbs it. Only declared model outputs used to be drawn, so two rounded rectangles
-// drew nothing. Making each one an `output` would have changed the model's interface (methodSignature) for every caller, so nothing is
+// drew nothing. Making each one an `output` would have changed the model's interface (its outputs) for every caller, so nothing is
 // written to the code: the evaluator's trace already holds every module's result, and this reads it.
 //
 // What shows is kept in the file's descriptor, beside the named views (studio_document.py): `hide_construction [kinds]` hides whole kinds
@@ -8,6 +8,8 @@
 // it (the Browser's eye). A model that has chosen nothing hides all of it and shows only the origin (2026-11-25): a model opens as its
 // bodies, and what you want to see of its sketches and lines you switch on. A used feature is not drawn by default either: the body made
 // from it stands for it.
+
+import { isDatum } from './previewOutputs.js';
 
 export const CONSTRUCTION_KINDS = [
   ['sketches', 'Sketches'], ['profiles', 'Profiles'], ['curves', 'Curves'], ['lines', 'Lines and axes'], ['planes', 'Planes'], ['points', 'Points'],
@@ -65,25 +67,30 @@ const sketchOutputs = outputs => {
 
 // Every top-level module of the open model that has something to draw: {module, cls, kind, used, curves, points, planes}.
 // `modules`: moduleTools.modules (name, class, bindings, suppressed); `exposed`: names drawn already as model outputs.
-export function constructionItems(trace = [], modules = [], exposed = new Set()) {
+// `datums`: names the server draws already as an unused plane or sketch (previewOutputs.datumModules); their row's eye hides that drawing.
+// `fresh`: the text is edited and not saved yet, so its last step is one being worked on.
+export function constructionItems(trace = [], modules = [], exposed = new Set(), datums = new Set(), { fresh = true } = {}) {
   const live = new Map(modules.filter(row => !row.suppressed && row.class).map(row => [row.name, row]));
   // Used: read by a feature that makes a solid or a surface (Extrude, Loft, Sweep): that body stands for it. A line drawn to a profile's
   // corner, or a sketch placed on a plane, does not absorb it, as in CATIA.
   const bodyMakers = new Set((trace || []).filter(entry => String(entry?.instance_path || '').split('.').length === 2 && makesBody(entry.outputs))
     .map(entry => String(entry.instance_path).split('.')[1]));
   const readers = name => { const used = new RegExp(`(^|[^\\w.])${name}\\.`); return modules.some(row => row.name !== name && bodyMakers.has(row.name) && Object.values(row.bindings || {}).some(text => used.test(String(text)))); };
+  // A plane that nothing uses (an agent's offset plane left behind) is drawn until there is a body; then only while it is the step just made.
+  // Its eye in the Browser, or Planes in the view toolbar, shows it again (2026-12-13).
+  const last = [...live.keys()].at(-1), passed = name => bodyMakers.size > 0 && !(fresh && name === last);
   const items = [];
   for (const entry of trace || []) {
     const path = String(entry?.instance_path || '').split('.');
     if (path.length !== 2) continue;                       // make_output.<module>: the open model's own modules, not their insides
     const name = path[1], row = live.get(name);
-    if (!row || exposed.has(name)) continue;
+    if (!row || exposed.has(name) && !datums.has(name)) continue;
     const sketch = isSketch(row.class);
     const found = pieces(sketch ? sketchOutputs(entry.outputs) : Object.values(entry.outputs || {}), { curves: [], points: [], planes: [], kinds: new Set() });
     if (found.curves.length || found.planes.length) found.points = [];   // a profile's corner points are part of it, not points of their own
     if (!found.curves.length && !found.points.length && !found.planes.length) continue;
     const kind = sketch ? 'sketches' : /\.Profiles\./.test(row.class) ? 'profiles' : ['profiles', 'curves', 'lines', 'planes', 'points'].find(id => found.kinds.has(id));
-    items.push({ module: name, cls: row.class, kind, used: readers(name), curves: found.curves, points: found.points, planes: found.planes });
+    items.push({ module: name, cls: row.class, kind, used: readers(name), curves: found.curves, points: found.points, planes: found.planes, ...(datums.has(name) ? { datum: true, ...(kind === 'planes' && passed(name) ? { passed: true } : {}) } : {}) });
   }
   return items;
 }
@@ -92,11 +99,12 @@ export function constructionItems(trace = [], modules = [], exposed = new Set())
 export function isShown(item, display = {}) {
   if ((display.shown || []).includes(item.module)) return true;
   if ((display.hidden || []).includes(item.module)) return false;
+  if (item.datum && !item.passed && !display.explicit) return true;   // drawn until it is used or hidden, also in a model that chose nothing
   if ((display.hide_construction || []).includes(item.kind)) return false;
   return !item.used;
 }
 
-const planeSquare = ({ origin, normal }) => {
+export const planeSquare = ({ origin, normal }) => {
   const length = Math.hypot(...normal) || 1, n = normal.map(value => value / length);
   const seed = Math.abs(n[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -113,17 +121,19 @@ export function withConstruction(wireframe, items = [], display = {}, also = [])
   if (!wireframe) return wireframe;
   // the declared point outputs go with the Points kind only once the file has chosen what to show: a model that chose nothing keeps its own nodes
   const kindsOff = new Set(display.explicit ? display.hide_construction || [] : []);
-  const curves = [], points = [];
+  const curves = [], points = [], datumsOff = new Set();
   for (const item of items) {
-    if (!isShown(item, display) && !also.includes(item.module)) continue;
+    if (!isShown(item, display) && !also.includes(item.module)) { if (item.datum) datumsOff.add(item.module); continue; }
+    if (item.datum) continue;   // the server's own drawing of it stays
     const label = item.module;
     item.curves.forEach((line, index) => curves.push({ id: `construction:${item.module}:${index}`, label, module: item.module, construction: item.kind, points: line }));
     item.planes.forEach((plane, index) => curves.push({ id: `construction:${item.module}:plane${index}`, label, module: item.module, construction: 'planes', points: planeSquare(plane) }));
     item.points.forEach((coordinates, index) => points.push({ id: `construction:${item.module}:point${index}`, label, module: item.module, construction: 'points', coordinates }));
   }
   const keptPoints = kindsOff.has('points') ? [] : wireframe.points || [];
-  if (!curves.length && !points.length && keptPoints === (wireframe.points || [])) return wireframe;
-  return { ...wireframe, curves: [...(wireframe.curves || []), ...curves], points: [...keptPoints, ...points] };
+  const keptCurves = datumsOff.size ? (wireframe.curves || []).filter(row => !(isDatum(row) && datumsOff.has(String(row.provenance.instance_path).split('.')[1]))) : wireframe.curves || [];
+  if (!curves.length && !points.length && !datumsOff.size && keptPoints === (wireframe.points || [])) return wireframe;
+  return { ...wireframe, curves: [...keptCurves, ...curves], points: [...keptPoints, ...points] };
 }
 
 // The lines of named modules, used or not (the Browser lights a picked profile even after a loft took it): [[xyz, ...]].

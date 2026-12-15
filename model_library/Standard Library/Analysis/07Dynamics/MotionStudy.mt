@@ -1,13 +1,13 @@
 MT MotionStudy {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Predicts how a mechanism moves under its joints, drives and contacts.";
     concepts {
       Analysis.MotionStudy;
     }
   }
 
-  configuration {
+  parameters {
     parameter String kind domain ["drop", "sweep"] default "drop";
     parameter String joint default "";
     parameter Time duration domain [0 s, 100000 s] default 1 s;

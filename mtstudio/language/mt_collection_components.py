@@ -36,6 +36,12 @@ def expression_source(node):
     if kind == 'field': return expression_source(node['object']) + '.' + node['field']
     if kind == 'binary': return '(' + expression_source(node['left']) + ' ' + node['operator'] + ' ' + expression_source(node['right']) + ')'
     if kind == 'unary': return node['operator'] + '(' + expression_source(node['operand']) + ')'
+    if kind == 'call' and node['name'] == 'fromSketch':
+        from mtstudio.language.mt_sketch_names import source_of as from_sketch
+        return from_sketch(node)
+    if kind == 'call' and node['name'] == 'namedSize':
+        from mtstudio.language.mt_named_sizes import source_of
+        return source_of(node, expression_source)
     if kind == 'call': return node['name'] + '(' + ', '.join(expression_source(v) for v in node['arguments']) + ')'
     if kind == 'comprehension': return '[' + expression_source(node['body']) + ' for ' + node['variable'] + ' in ' + expression_source(node['sequence']) + ']'
     raise DescriptorError('Unsupported collection binding expression ' + kind)
@@ -202,6 +208,25 @@ def _callable(definition, catalog, stack, memo, index):
         answer, tainted = definition['operation'] in _executable_operations(), False
     if memo is not None and not tainted: memo[definition['id']] = answer
     return answer, tainted
+
+
+def unavailable_because(definition, catalog, depth=0) -> str:
+    """What is wrong inside a class that cannot be used, as ' (it does not build itself: ...)'; '' when nothing is found. An assembly that used a
+    part with one mistake in it only said that the part was unavailable (2026-12-13)."""
+    from mtstudio.language.mt_composites import check_binding_ports, method_class
+    for row in body_statements(definition.get('mt_body') or []):
+        if row.get('kind') not in {'module', 'map'}:
+            continue
+        try:
+            called = method_class(catalog, row['class'], definition.get('type_parameters', []))
+            contract = called['method_signature']
+            check_binding_ports(row, row['class'], {port['name'] for port in [*contract['geometry_inputs'], *contract['value_inputs']]}, contract)
+        except (ValueError, KeyError, TypeError) as wrong:
+            return f" ({definition.get('source_path')} does not build itself: {wrong})"
+        inner = unavailable_because(called, catalog, depth + 1) if depth < 12 else ''
+        if inner:
+            return inner
+    return ''
 
 
 def declare_formal_inputs(descriptor, catalog):

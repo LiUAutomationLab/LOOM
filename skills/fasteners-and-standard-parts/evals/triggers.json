@@ -1,0 +1,39 @@
+{
+  "skill": "fasteners-and-standard-parts",
+  "pick": [
+    "Bolt the two plates together with M8 screws and nuts.",
+    "Add washers under the screw heads.",
+    "Which screw length do I need for the cover?",
+    "Use M6 cap screws to hold the motor.",
+    "Add M5 bolts with nuts to the flange.",
+    "Build me an m10 bolt",
+    "I need an M6 screw 20 mm long.",
+    "Create an M8 bolt with a hex head.",
+    "Put M6 cap screws in the four screw holes.",
+    "add a M10 bolt",
+    "M10 bolt",
+    "add M10 bolts",
+    "Add M6 screws.",
+    "put four M6 bolts in the flange",
+    "Put an M8x30 bolt in each hole.",
+    "Add M6 x 20 screws to the cover.",
+    "Put a bolt through both plates.",
+    "Add four bolts.",
+    "Fasten the flanges with M12 bolts.",
+    "Fit M2.5 screws in the corners.",
+    "Add M10 stainless bolts.",
+    "Drill the holes for the M6 bolts and put the bolts in."
+  ],
+  "skip": [
+    "Weld the two plates together.",
+    "Glue the cover to the box.",
+    "A shaft with a 10 mm journal.",
+    "A plate with four M6 screw holes.",
+    "A bracket that holds a motor with M3 clearance holes.",
+    "drill M6 screw holes",
+    "A plate with holes for four M6 bolts.",
+    "Put a bolt circle of six holes on the disc.",
+    "A bracket that bolts to the wall.",
+    "A cap that screws onto the pipe."
+  ]
+}

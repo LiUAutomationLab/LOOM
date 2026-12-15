@@ -3,7 +3,31 @@
 // for the model and what to try, as SolidWorks' What's Wrong does, and keep the kernel's own text under Details for a bug report.
 // Each rule is [pattern, cause, fix]; the first that matches wins, so the specific ones come before the general ones. The patterns are taken from
 // the messages the kernel raises (test-kernel-errors.mjs checks that each sample is still in mtstudio/kernel).
+// Hand-built assembly GAP-027 (2026-12-13): a value of the wrong sort in a row ("mypart.mt:75: Integer cannot bind to List<Solid> input"): what was given,
+// what the row takes, and no file path. The types in the words the panels use.
+const TYPE_WORDS = { Solid: ['a body', 'bodies'], Surface: ['a surface', 'surfaces'], Curve: ['a curve', 'curves'], Line: ['a line', 'lines'], Profile: ['a closed outline', 'closed outlines'], Plane: ['a plane', 'planes'],
+  Point: ['a point', 'points'], Vector: ['a direction', 'directions'], Length: ['a length', 'lengths'], Angle: ['an angle', 'angles'], Integer: ['a whole number', 'whole numbers'], Real: ['a number', 'numbers'], Number: ['a number', 'numbers'],
+  Boolean: ['yes or no', 'yes or no values'], String: ['a word', 'words'] };
+const typeWords = text => {
+  const list = /^List<(.+)>$/.exec(text), name = (list ? list[1] : text).split('.').pop(), words = TYPE_WORDS[name];
+  return words ? words[list ? 1 : 0] : list ? `a list of ${name}` : name;
+};
+const CLICKED = /Solid|Surface|Curve|Line|Profile|Plane|Point/;
+const WRONG_SORT = /([\w.]+(?:<[\w.<>]+>)?) cannot bind to ([\w.]+(?:<[\w.<>]+>)?)(?: input)?(?: ([A-Za-z_]\w*))?/;
+function wrongSort(body, raw) {
+  const match = WRONG_SORT.exec(body);
+  if (!match) return null;
+  const given = typeWords(match[1]), takes = typeWords(match[2]), row = match[3] && !['method', 'strict'].includes(match[3]) ? ` (${match[3]})` : '';
+  const bodies = /Solid/.test(match[2]);
+  return { cause: `This row${row} takes ${takes}, but it was given ${given}.`, raw,
+    fix: bodies ? 'Click the body in the 3D view, or choose it from the list in the row.' : CLICKED.test(match[2]) ? 'Click it in the 3D view, or choose it from the list in the row.' : `Type ${takes} in the row.` };
+}
+
 const RULES = [
+  // Hand-built assembly HA-004 (2026-12-13): a click for an axis that is on a flat face
+  [/names no straight edge, circular edge or round face|That face is not round|There is no round hole at the click/i,
+    'The click is not on a hole or another round face.',
+    'Click the rim or the wall of the hole, or a round face.'],
   // Hands-on HS-15 (2026-12-08): a vent, slot or tab clicked on a wall of a tray instead of its floor
   [/works on the base flange: put the point on the base sheet/i,
     'The point is on a wall or flange, not on the base sheet these openings are cut in.',
@@ -79,6 +103,7 @@ const RULES = [
     'Check the sizes and picks: a smaller value or a simpler shape often works.'],
 ];
 
+const PLACES = /^(?:[\w .()/\\-]+\.mt:\d+:\s*)+/;
 const RAW_PREFIX = /^Preview failed:\s*/;
 const KEPT_NOTE = /\s*\(the 3D view still shows the last preview that worked\)\s*$/;
 
@@ -88,6 +113,8 @@ export function explainError(text) {
   const raw = String(text ?? '').trim();
   if (!raw) return null;
   const body = raw.replace(RAW_PREFIX, '').replace(KEPT_NOTE, '');
+  const sort = wrongSort(body, raw);
+  if (sort) return sort;
   for (const [pattern, cause, fix] of RULES) if (pattern.test(body)) return { cause, fix, raw };
   // Anything else that names the kernel: its own words without the kernel's name, and the advice after a colon when it gives one
   // ("Open CASCADE could not thicken the wrapped outline: try a smaller height")
@@ -97,7 +124,9 @@ export function explainError(text) {
     const said = what.replace(/\s*\([^)]*\)\s*$/, '').trim();
     return { cause: `${said.charAt(0).toUpperCase()}${said.slice(1)}.`.replace(/\.\.$/, '.'), fix: advice ? `${advice.charAt(0).toUpperCase()}${advice.slice(1)}`.replace(/([^.])$/, '$1.') : 'Check the sizes and picks: a smaller value or a simpler shape often works.', raw };
   }
-  return null;
+  // plain words behind the place in the files: the place goes to Details (HA-004)
+  const plain = body.replace(PLACES, '').replace(/\s*\n\s*Build error in [^\n]*/g, '').trim();
+  return plain && plain !== body && !/\.mt\b/.test(plain) ? { cause: plain.replace(/([^.!?])$/, '$1.'), fix: '', raw } : null;
 }
 
 // The line a panel shows: the cause and the fix, led by "Preview failed." when it was the live preview that failed (the 3D view then still shows the
@@ -106,7 +135,7 @@ export function errorLine(text) {
   const explained = explainError(text);
   if (!explained) return null;
   const preview = RAW_PREFIX.test(explained.raw);
-  return { ...explained, text: `${preview ? 'Preview failed. ' : ''}${explained.cause} ${explained.fix}${preview ? ' The 3D view still shows the last preview that worked.' : ''}` };
+  return { ...explained, text: `${preview ? 'Preview failed. ' : ''}${explained.cause}${explained.fix ? ` ${explained.fix}` : ''}${preview ? ' The 3D view still shows the last preview that worked.' : ''}` };
 }
 
 // Round 3 PF-012 (2026-12-09): the 3D view's message strip shows the build's warnings joined with "; ". Each is put in plain words on its own

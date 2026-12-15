@@ -14,7 +14,7 @@ try {
   const page = await browser.newPage();
   await page.goto(studio.base);
   await openModel(page, SOURCE_PATH);   // the Studio opens on the Start page; the wing is a retired DescriptorReview model
-  await page.locator('.lens-switch button').filter({ hasText: '3D' }).click();
+  await page.locator('.lens-switch button[data-view="three"]').click();
   await page.locator('.three-stats').getByText('7 points').waitFor({ timeout: 90000 });
   const evaluate = source => page.evaluate(async ({ path, source }) => fetch('/api/library/evaluate', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },

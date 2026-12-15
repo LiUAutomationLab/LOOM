@@ -105,6 +105,14 @@ class Camera:
         return replace(self, target=tuple(float(v) for v in point))
 
 
+def see_through(mesh: dict) -> float:
+    """How solid a body is drawn: its opacity, with a little colour left to a very clear one so it can still be seen."""
+    try:
+        return min(1.0, max(0.2, float(mesh.get('opacity', 1) or 1)))
+    except (TypeError, ValueError):
+        return 1.0
+
+
 def _unit(v):
     length = math.sqrt(sum(float(c) * float(c) for c in v)) or 1.0
     return [float(c) / length for c in v]
@@ -118,13 +126,20 @@ def _rotate(vector, axis, angle):
 
 
 # ---- the scene ---------------------------------------------------------------------------------------------------------------------
+def _plane(row: dict) -> bool:
+    """Whether a curve is the square drawn for a reference plane (mt_value_evaluator.project_datums)."""
+    made = row.get('provenance') or {}
+    return bool(made.get('datum')) and made.get('element_type') == 'Plane'
+
+
 def scene_of(wireframe: dict) -> dict:
     """What can be drawn from a build's wireframe: the bodies (with their faces' triangle ranges), the paths (curves) and the points."""
     bodies = []
     for mesh in wireframe.get('meshes') or []:
         if isinstance(mesh, dict) and mesh.get('vertices') and mesh.get('triangles'):
             bodies.append(mesh)
-    paths = [row for row in wireframe.get('curves') or [] if isinstance(row, dict) and len(row.get('points') or []) >= 2]
+    paths = [row for row in wireframe.get('curves') or [] if isinstance(row, dict) and len(row.get('points') or []) >= 2
+             and not (bodies and _plane(row))]   # a plane no feature reads is a 200 mm square over the model, and the view was fitted to it (bug 20261213-ad63fbf0)
     paths += [{'id': row.get('id'), 'points': [row['start'], row['end']]} for row in wireframe.get('edges') or []
               if isinstance(row, dict) and row.get('start') and row.get('end')]
     points = [row for row in wireframe.get('points') or [] if isinstance(row, dict) and (row.get('position') or row.get('point') or row.get('xyz'))]
@@ -167,7 +182,7 @@ def render(scene: dict, camera: Camera, *, width: int = 800, height: int = 600, 
     right, upward, forward = camera.axes()
     target = np.asarray(camera.target, dtype=float)
     scale = big_h / camera.height                   # pixels per metre
-    corners_list, colour_list, owner_list, face_list, drawn = [], [], [], [], []
+    corners_list, colour_list, owner_list, face_list, drawn, solidity = [], [], [], [], [], []      # solidity: 1, or less for a see-through body
     for index, mesh in enumerate(scene['bodies']):
         label = name_of(mesh)
         if label in hidden or mesh.get('id') in hidden or (only and label not in only and mesh.get('id') not in only):
@@ -187,11 +202,14 @@ def render(scene: dict, camera: Camera, *, width: int = 800, height: int = 600, 
             continue
         colour = HIGHLIGHT if (label in highlight or mesh.get('id') in highlight) else _colour(mesh.get('color'))
         corners_list.append(points[faces])
+        solidity.append(1.0 if colour == HIGHLIGHT else see_through(mesh))
         colour_list.append(np.repeat(np.asarray([colour], dtype=float), len(faces), axis=0))
         owner_list.append(np.full(len(faces), index, dtype=np.int64))
         face_list.append(face_of)
         drawn.append(label)
     image = Image.new('RGB', (big_w, big_h), BACKGROUND)
+    glass = Image.new('L', (big_w, big_h), 255) if any(value < 1 for value in solidity) else None      # how solid the body in front is, per pixel
+    behind = image.copy() if glass else None                                                            # the picture without the see-through bodies
     hits = Image.new('RGB', (big_w, big_h), (0, 0, 0))      # triangle number + 1 in 24 bits; 0 is nothing
     triangle_owner = np.zeros(0, dtype=np.int64)
     triangle_face = np.zeros(0, dtype=np.int64)
@@ -246,6 +264,8 @@ def render(scene: dict, camera: Camera, *, width: int = 800, height: int = 600, 
             number = np.concatenate([number[~big], *[number[big]] * 4])
         order = np.argsort(depth.mean(axis=1))
         pen, hit_pen = ImageDraw.Draw(image), ImageDraw.Draw(hits)
+        glass_pen, behind_pen = (ImageDraw.Draw(glass), ImageDraw.Draw(behind)) if glass else (None, None)
+        body_at = {index: at for at, index in enumerate(dict.fromkeys(int(one[0]) for one in owner_list))} if glass else {}
         sx, sy = screen_x.tolist(), screen_y.tolist()
         rgb = [tuple(row) for row in fill.tolist()]
         ids = (number + 1).tolist()
@@ -254,8 +274,15 @@ def render(scene: dict, camera: Camera, *, width: int = 800, height: int = 600, 
             polygon = [(a[0], b[0]), (a[1], b[1]), (a[2], b[2])]
             pen.polygon(polygon, fill=rgb[index], outline=rgb[index])
             code = ids[index]
+            if glass:
+                clear = solidity[body_at[int(triangle_owner[code - 1])]]
+                glass_pen.polygon(polygon, fill=round(clear * 255), outline=round(clear * 255))
+                if clear >= 1:
+                    behind_pen.polygon(polygon, fill=rgb[index], outline=rgb[index])
             hit_pen.polygon(polygon, fill=(code >> 16 & 255, code >> 8 & 255, code & 255))
 
+    if glass:      # what stands behind or inside glass shows through it (a cork in the neck of a jar: the jar was drawn solid, 2026-12-14)
+        image = Image.composite(image, behind, glass)
     pen = ImageDraw.Draw(image)
     shown_paths = []
 

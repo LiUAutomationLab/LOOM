@@ -88,14 +88,14 @@ test('the Browser shows a part just inserted under Components before the server 
   // the server's reading of this very text is shown as it is (it knows parts in context and fasteners the Browser's own reading does not)
   const record = { components: [{ name: 'storage_box_1', class: 'Table.library.StorageBox', state: 'fixed', count: 1 }], mates: [], forSource: 'new text' };
   assert.equal(currentAssembly(record, after, 'new text').components[0].state, 'fixed');
-  assert.match(read('BrowserTree.jsx'), /setAssemblyRecord\(found \? \{ \.\.\.found, forSource: source \} : null\)/);
+  assert.match(read('BrowserTree.jsx'), /const record = found \? \{ \.\.\.found, forSource: source \} : null;[^\n]*if \(live\) setAssemblyRecord\(record\)/);
 });
 
 // Hands-on HA-03 (2026-12-08)
 test('an assembly of joints between bodies of one file does not say it waits for parts', () => {
   assert.match(noComponentsText({ components: [], mates: [{ module: { name: 'flap' } }] }), /^No inserted parts: the joints here move bodies this file makes/);
   assert.match(noComponentsText({ components: [], mates: [] }), /^No parts yet: \+ beside a part/);
-  assert.match(read('BrowserTree.jsx'), /<span>\{noComponentsText\(assembly\)\}<\/span>/);
+  assert.match(read('BrowserTree.jsx'), /<span>\{noComponentsText\(assembly, loading\)\}<\/span>/);
 });
 
 // Hands-on HA-02 (2026-12-08)

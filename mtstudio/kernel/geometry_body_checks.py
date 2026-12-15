@@ -72,6 +72,30 @@ def _row(label, props, density, error, method, area=None):
             'relative_error': error, 'method': method}
 
 
+def body_value(shape, mesh, by):
+    """One plain number of a body (mass, density, volume, area, size) or its material; None when it is not known, such as a mass without a material.
+    The volume is the one the body was built with; without it, and for the area, the shape is integrated to 1 in 100 000 (the plain integration is
+    9 % off on a freeform handle, the adaptive one below takes a second and a half a body)."""
+    from OCP.BRepGProp import BRepGProp
+    from OCP.GProp import GProp_GProps
+    density = mesh.get('density') or None
+    if by == 'material':
+        return str(mesh.get('material') or '') or None
+    if by == 'density' or (by == 'mass' and density is None):
+        return density
+    if by == 'size':
+        from mtstudio.kernel.geometry_analysis import _box_of
+        box = _box_of(shape)
+        return max(box[i + 3] - box[i] for i in range(3))
+    if by == 'area' or not isinstance(mesh.get('volume'), (int, float)):
+        props = GProp_GProps()
+        (BRepGProp.SurfaceProperties_s if by == 'area' else BRepGProp.VolumeProperties_s)(shape, props, 1e-5)
+        value = abs(props.Mass())
+    else:
+        value = mesh['volume']
+    return value * (density if by == 'mass' else 1.0)
+
+
 def mass_properties_full(parts):
     """parts: [(label, shape, density or None)] -> {'bodies': [...], 'assembly': {...}} with everything about the centre of mass, in the model axes.
 
@@ -117,8 +141,8 @@ def _common_volume(a, b):
 
 
 def _distance(a, b):
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-    measure = BRepExtrema_DistShapeShape(a, b)
+    from mtstudio.kernel.true_distance import distance as true_distance
+    measure = true_distance(a, b)
     if not measure.IsDone() or measure.NbSolution() < 1:
         return None, None, None
     return measure.Value(), _xyz(measure.PointOnShape1(1)), _xyz(measure.PointOnShape2(1))
@@ -217,7 +241,7 @@ def _volume(shape):
 def deviation_map(before, after, spacing=None, max_nodes=4000):
     """How far the surface of `after` lies from `before` at each node of a mesh of `after` (nodes about `spacing` apart, metres; automatic: a
     50th of the size): the mesh with a distance per node, the largest and mean distance."""
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from mtstudio.kernel.true_distance import distance as true_distance
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
     from OCP.gp import gp_Pnt
     from mtstudio.kernel.geometry_surface_quality import analysis_mesh, size_of
@@ -225,7 +249,7 @@ def deviation_map(before, after, spacing=None, max_nodes=4000):
     seen = []
 
     def value(node):
-        measure = BRepExtrema_DistShapeShape(BRepBuilderAPI_MakeVertex(gp_Pnt(*node.point)).Vertex(), before)
+        measure = true_distance(BRepBuilderAPI_MakeVertex(gp_Pnt(*node.point)).Vertex(), before)
         gap = measure.Value() if measure.IsDone() else 0.0
         seen.append(gap)
         return gap

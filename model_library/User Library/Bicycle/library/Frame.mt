@@ -1,12 +1,11 @@
 MT Frame {
-  descriptor { generatedBy "tools/models/gen_bicycle.py"; version "0.1"; usage Template; }
-  naturalLanguage { summary "Diamond frame with hollow tubes, bored head tube, seat tube and bottom bracket, tapered stays, dropout plates drilled for the axle, derailleur hanger, seat clamp collar, cable guides and bottle bosses. All tube ends derive from the shared frame parameters."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
+  descriptor { generatedBy "tools/models/gen_bicycle.py"; role Part; version "0.1"; usage Template; }
+  about { summary "Diamond frame with hollow tubes, bored head tube, seat tube and bottom bracket, tapered stays, dropout plates drilled for the axle, derailleur hanger, seat clamp collar, cable guides and bottle bosses. All tube ends derive from the shared frame parameters. body is the welded frame, fittings the parts fixed to it."; }
+  outputs {
+    output Solid body source steps.weldedFrame.solid;
+    output List<Solid> fittings source steps.parts;
   }
-  configuration {
-    parameter Length wheelbase domain [0.8 m,1.3 m] default 1.00 m;
+  parameters {
     parameter Length wheelR domain [0.2 m,0.45 m] default 0.34 m;
     parameter Length bbX domain [0.3 m,0.6 m] default 0.41 m;
     parameter Length bbDrop domain [0 m,0.15 m] default 0.07 m;
@@ -16,13 +15,10 @@ MT Frame {
     parameter Length headTopZ domain [0.6 m,1.0 m] default 0.855 m;
     parameter Angle headAngle domain [60 deg,85 deg] default 73 deg;
     parameter Length headLen domain [0.08 m,0.3 m] default 0.17 m;
-    parameter Length crankLen domain [0.14 m,0.2 m] default 0.1725 m;
-    parameter Angle crankAngle domain [-90 deg,90 deg] default -25 deg;
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     let Length az = inputs.wheelR;
-    let Length fx = inputs.wheelbase;
     let Length bbx = inputs.bbX;
     let Length bbz = inputs.wheelR - inputs.bbDrop;
     let Length stx = inputs.bbX - inputs.seatLen * cos(inputs.seatAngle);
@@ -459,10 +455,9 @@ MT Frame {
     frameBore_27.target = frameFused_20.solid;
     frameBore_27.tool = topTubeBore_21.solid;
     frameBore_27.tools = [downTubeBore_22.solid, frameBore23tool.solid, frameBore24tool.solid, frameBore25tool.solid, frameBore26tool.solid];
-    module Geometry.Operations.BodyAppearance frameBore27Paint;
-    frameBore27Paint.solid = frameBore_27.solid;
-    frameBore27Paint.colour = "#a3161f";
-    append frameBore27Paint.solid to parts;
+    module Geometry.Operations.BodyAppearance weldedFrame;
+    weldedFrame.solid = frameBore_27.solid;
+    weldedFrame.colour = "#a3161f";
     module Geometry.Solids.HollowTube bbCup_28;
     bbCup_28.x1 = bbx;
     bbCup_28.y1 = -0.0345 m;

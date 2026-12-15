@@ -1,0 +1,15 @@
+{
+  "skill": "sketch-language",
+  "pick": [
+    "What is the syntax for an arc in an MT sketch?",
+    "How do I write a tangent rule in the sketch code?",
+    "Which way does an extrude go on the XZ plane?",
+    "Show me the sketch syntax for a slot.",
+    "What entities can I write in a sketch?"
+  ],
+  "skip": [
+    "Make the plate thicker.",
+    "Bolt the plates together.",
+    "Check the assembly for overlaps."
+  ]
+}

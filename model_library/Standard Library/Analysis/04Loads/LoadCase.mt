@@ -1,13 +1,13 @@
 MT LoadCase {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "A named set of loads that act on a design together.";
     concepts {
       Analysis.LoadCase;
     }
   }
 
-  configuration {
+  parameters {
     parameter String name default "LC1";
     parameter Real factor domain [0, 100] default 1;
   }

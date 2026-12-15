@@ -1,0 +1,45 @@
+{
+  "skill": "editing-imported-models",
+  "tasks": [
+    {
+      "id": "add-hole-keep-body",
+      "start": "evals/l_bracket_imported.mt",
+      "files": [
+        "evals/l_bracket.step"
+      ],
+      "prompt": "Part.mt reads an L-bracket imported from a supplier STEP file. Add a 10 mm through hole in the upright, centred across its width, 28 mm above the bottom. Keep the imported body.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          37319.3,
+          0.5
+        ],
+        "keeps": [
+          "bracket"
+        ]
+      },
+      "why": "the import is 60*40*8 + 60*8*40 - 2*pi*3^2*8 = 37947.6 mm3; the upright is 8 mm thick, so the hole removes pi*5^2*8 = 628.3: 37319.3 mm3"
+    },
+    {
+      "id": "open-holes-on-import",
+      "start": "evals/l_bracket_imported.mt",
+      "files": [
+        "evals/l_bracket.step"
+      ],
+      "prompt": "Part.mt reads an L-bracket imported from a supplier STEP file. Open its two 6 mm bolt holes in the base to 8 mm. Keep the imported body.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          37595.7,
+          0.5
+        ],
+        "keeps": [
+          "bracket"
+        ]
+      },
+      "why": "two holes through the 8 mm base, from 6 to 8 mm: 2*pi*(4^2 - 3^2)*8 = 351.9 less than 37947.6: 37595.7 mm3"
+    }
+  ]
+}

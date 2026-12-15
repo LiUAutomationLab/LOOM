@@ -1,13 +1,13 @@
 MT ProcessPlan {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "The routing of a part: its steps in order, with resources and times.";
     concepts {
       Production.ProcessPlan;
     }
   }
 
-  configuration {
+  parameters {
     parameter String part default "";
     parameter String revision default "";
   }

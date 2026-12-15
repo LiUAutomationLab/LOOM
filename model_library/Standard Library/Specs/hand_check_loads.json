@@ -1,0 +1,13 @@
+{
+ "tread load": {"value": 1500, "unit": "N", "confirmed": true, "source": "ISO 14122-3:2001, 4.7.2, as printed in full in GOST R ISO 14122-3-2009 (meganorm.ru): on 100 x 100 mm at the front edge, in the middle of the tread. The 2016 edition was not read"},
+ "wide tread": {"value": 1200, "unit": "mm", "confirmed": true, "source": "ISO 14122-3:2001, 4.7.2, as printed in GOST R ISO 14122-3-2009 (meganorm.ru): from this width two loads stand on the tread"},
+ "wide tread load from stringer": {"value": 600, "unit": "mm", "confirmed": true, "source": "ISO 14122-3:2001, 4.7.2, as printed in GOST R ISO 14122-3-2009 (meganorm.ru)"},
+ "tread bend share": {"value": 300, "unit": "of the span", "confirmed": true, "source": "ISO 14122-3:2001, 4.7.2, as printed in GOST R ISO 14122-3-2009 (meganorm.ru): 1/300 of the span"},
+ "tread bend most": {"value": 6, "unit": "mm", "confirmed": true, "source": "ISO 14122-3:2001, 4.7.2, as printed in GOST R ISO 14122-3-2009 (meganorm.ru)"},
+ "stair load": {"value": 5000, "unit": "N/m2", "confirmed": true, "source": "ISO 14122-3:2001, 4.7.1, as printed in GOST R ISO 14122-3-2009 (meganorm.ru): 1.5 to 5 kN/m2 by use; the highest is taken"},
+ "rail load": {"value": 300, "unit": "N/m", "confirmed": true, "source": "ISO 14122-3:2001, 7.3, as printed in GOST R ISO 14122-3-2009 (meganorm.ru): the least load, times the distance between posts"},
+ "rail bend most": {"value": 30, "unit": "mm", "confirmed": true, "source": "ISO 14122-3:2001, 7.3 and 8.2, as printed in GOST R ISO 14122-3-2009 (meganorm.ru)"},
+ "side rail load": {"value": 3000, "unit": "N", "confirmed": true, "source": "ISO 14122-4:2004, 5.5.1, as printed in GOST R ISO 14122-4-2009 (meganorm.ru): along each side rail of a ladder with two"},
+ "rung load": {"value": 1500, "unit": "N", "confirmed": false, "source": "from memory of EN ISO 14122-4:2016, whose text is not free. The 2004 edition, which can be read (meganorm.ru), sends a ladder with two side rails to EN 131-2, and tests the rungs of one with a single side rail with 2600 N"},
+ "rung bend share": {"value": 300, "unit": "of the span", "confirmed": false, "source": "from memory of EN ISO 14122-4:2016, whose text is not free. The 2004 edition (meganorm.ru) allows 0.3 % of the length, for a ladder with a single side rail"}
+}

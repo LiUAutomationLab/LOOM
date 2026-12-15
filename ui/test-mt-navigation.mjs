@@ -8,10 +8,10 @@ import { blockScopes, longStringFolds, outlineOf, settleSticky, stickyAt } from 
 const SOURCE = [
   'MT Demo {',                                         // 1
   '  descriptor { version "0.1"; usage Instance; }',   // 2  one line: not a scope
-  '  configuration {',                                 // 3
+  '  parameters {',                                 // 3
   '    parameter Length width domain [0.1 m, 2 m] default 0.5 m;',
   '  }',                                               // 5
-  '  algorithm {',                                     // 6
+  '  steps {',                                     // 6
   '    // ---- frame: the outer box',                   // 7
   '    module Geometry.Solids.Box box;',                // 8
   '    // a remark { with a brace } in a comment',      // 9
@@ -46,7 +46,7 @@ test('sticky headers: the blocks still open above the first line showing, outerm
 
 test('long strings fold to their first words; short strings and comments do not', () => {
   const summary = 'word '.repeat(80).trim();
-  const text = `MT A {\n  naturalLanguage { summary "${summary}"; }\n  // "${summary}"\n  descriptor { version "0.1"; }\n}`;
+  const text = `MT A {\n  about { summary "${summary}"; }\n  // "${summary}"\n  descriptor { version "0.1"; }\n}`;
   const [fold, ...rest] = longStringFolds(EditorState.create({ doc: text }));
   assert.equal(rest.length, 0);
   const shown = text.slice(text.indexOf('"') + 1, fold.from);
@@ -57,10 +57,10 @@ test('long strings fold to their first words; short strings and comments do not'
 
 test('the outline: sections, comment-heading groups and declarations', () => {
   const outline = outlineOf(SOURCE, index);
-  assert.deepEqual(outline.map(section => section.name), ['descriptor', 'configuration', 'algorithm']);
+  assert.deepEqual(outline.map(section => section.name), ['descriptor', 'parameters', 'steps']);
   assert.deepEqual(outline[1].children.map(item => `${item.kind} ${item.name}`), ['parameter width']);
   // a comment with nothing declared after it before the next one (a remark between statements) is no group
-  const plain = ['MT B {', '  algorithm {', '    // only words here', '    box.size = 1 m;', '  }', '}'].join('\n');
+  const plain = ['MT B {', '  steps {', '    // only words here', '    box.size = 1 m;', '  }', '}'].join('\n');
   assert.deepEqual(outlineOf(plain, indexSource(plain))[0].children, []);
   const algorithm = outline[2].children;
   // every comment that starts a run opens a group (big files title their parts with plain comments); `// ----` is a strong one
@@ -71,13 +71,16 @@ test('the outline: sections, comment-heading groups and declarations', () => {
   assert.deepEqual(algorithm[2].children.map(item => `${item.kind} ${item.name} ${item.detail}`), ['instance leg Cylinder', 'let height ']);
 });
 
-test('the iPhone model (1,184 lines) outlines by its comment headings', () => {
-  const text = fs.readFileSync(new URL('../model_library/User Library/IPhone18Pro/IPhone18Pro.mt', import.meta.url), 'utf8');
+test('the iPhone model (over 1,000 lines) outlines by its comment headings', () => {
+  const text = fs.readFileSync(new URL('../model_library/User Library/Smartphone/Smartphone.mt', import.meta.url), 'utf8');
   const outline = outlineOf(text, indexSource(text));
-  const algorithm = outline.find(section => section.name === 'algorithm');
+  const algorithm = outline.find(section => section.name === 'steps');
   const headings = algorithm.children.filter(item => item.kind === 'heading');
   assert.ok(headings.length >= 10, headings.length);
   assert.ok(headings.some(item => item.name.startsWith('camera plateau')));
-  const count = entries => entries.reduce((sum, item) => sum + (item.children ? count(item.children) : 1), 0);
-  assert.ok(count(algorithm.children) >= 600);         // every module is somewhere in the outline
+  const listed = new Set(), walk = entries => entries.forEach(item => item.children ? walk(item.children) : listed.add(item.name));
+  walk(algorithm.children);
+  const modules = [...text.matchAll(/^\s*module\s+\S+\s+(\w+)\s*;/gm)].map(match => match[1]);      // counted in the file: a fixed number went stale when the model was tidied
+  assert.ok(modules.length > 100);
+  assert.deepEqual(modules.filter(name => !listed.has(name)), []);         // every module is somewhere in the outline
 });

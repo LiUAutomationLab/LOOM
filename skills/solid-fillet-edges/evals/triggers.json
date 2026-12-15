@@ -1,0 +1,17 @@
+{
+  "skill": "solid-fillet-edges",
+  "pick": [
+    "Round the vertical edges by 5 mm.",
+    "Chamfer the top edges 1 mm.",
+    "Add a fillet between the wall and the base.",
+    "Put a 3 mm radius on all the outer edges.",
+    "Soften the sharp edges of the block."
+  ],
+  "skip": [
+    "A round bar 20 mm in diameter.",
+    "Move the edge of the plate 5 mm.",
+    "Weld along the edges of the plates.",
+    "Add a weld along the edge.",
+    "Select the edges of the plate."
+  ]
+}

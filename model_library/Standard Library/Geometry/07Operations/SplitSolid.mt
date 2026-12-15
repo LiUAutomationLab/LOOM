@@ -1,15 +1,14 @@
 MT SplitSolid {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "Split a solid with a plane into two solids: the part above the plane (the side its normal points to) first, then the part below, built from two TrimByPlane. The plane must cut the solid, or one of the parts is empty and an error says so."; useWhen "Use it to cut a solid into two separate pieces with a plane; for keeping only one side use TrimByPlane."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
+  about { summary "Split a solid with a plane into two solids: the part above the plane (the side its normal points to) first, then the part below, built from two TrimByPlane. The plane must cut the solid, or one of the parts is empty and an error says so."; useWhen "Use it to cut a solid into two separate pieces with a plane; for keeping only one side use TrimByPlane."; }
+  outputs {
+    output List<Solid> parts source steps.parts;
   }
-  configuration {
+  parameters {
     parameter Solid solid required;
     parameter Plane plane required;
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     module Geometry.Operations.TrimByPlane above;
     above.solid = inputs.solid;

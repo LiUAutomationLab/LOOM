@@ -1,12 +1,13 @@
+import { studioForTests } from './studioForTests.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
 
 // The status bar's "Newer code is available" chip. The server's answers are replaced here, so this does not depend on any file being stale. Run against a Studio:
 //   STUDIO_URL=http://127.0.0.1:3061/ node test-stale-notice.mjs
-const base = process.env.STUDIO_URL || 'http://127.0.0.1:3031/';
+const base = studioForTests();
 const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const COMMAND = 'powershell -NoProfile -ExecutionPolicy Bypass -File "C:\\Apps\\MT_Studio\\cadagent\\studio.ps1" update -Port 3081';
+const COMMAND = 'powershell -NoProfile -ExecutionPolicy Bypass -File "C:\\LOOM\\studio.ps1" update -Port 3081';
 
 async function open(browser, answer) {
   const context = await browser.newContext({ viewport: { width: 1500, height: 950 }, permissions: ['clipboard-read', 'clipboard-write'] });

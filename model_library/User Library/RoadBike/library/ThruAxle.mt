@@ -2,18 +2,17 @@ MT ThruAxle {
   // A part of the RoadBike: drawn with the axle centre on the origin and its axis along Y; the head and lever on the left (-Y), the thread on the right.
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A 12 mm thru-axle (M12 x 1.5 thread): a turned shaft and head revolved from one section, a 12 mm threaded end, and a folding lever sketched from the side and rounded. length is head face to thread end: about 123 mm for a 100 mm front hub, 165 mm for a 142 mm rear hub."; }
+  about { summary "A 12 mm thru-axle (M12 x 1.5 thread): a turned shaft and head revolved from one section, a 12 mm threaded end, and a folding lever sketched from the side and rounded. length is head face to thread end: about 123 mm for a 100 mm front hub, 165 mm for a 142 mm rear hub."; }
 
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.tightened.solid;
+  outputs {
+    output Solid solid source steps.tightened.solid;
   }
 
-  configuration {
+  parameters {
     parameter Length length domain [0.1 m,0.2 m] default 0.123 m;
   }
 
-  algorithm {
+  steps {
     let Length half = inputs.length * 0.5;
     module Geometry.Planes.StandardPlane side;
     side.orientation = "YZ";

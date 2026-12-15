@@ -1,0 +1,14 @@
+knowledge Geometry.Operations.MeasuredValue {
+  input solid "the body to measure";
+  input at "the place clicked on it; a second click measures to another place on the same body";
+  input of "what was clicked: the whole body, a face, an edge or a corner";
+  input other "a second body to measure to, such as another part";
+  input otherAt "the place clicked on the second body";
+  input otherOf "what the second click is";
+  input how "the shortest distance, between the centres, or along one axis";
+  aliases { "measured value"; "reference dimension"; "driven dimension"; "kept measurement"; "measure distance"; "mass property"; }
+  works "reads a distance, length, area, volume, mass or angle from the built model, as a value later steps can use";
+  returns "new";
+  effects "volume same, bodies same";
+  shows { kind output; why "reads a value: no change of shape"; }
+}

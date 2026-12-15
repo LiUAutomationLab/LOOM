@@ -33,9 +33,9 @@ defines `house.Components.RibFrame`.
 
 The app scans `.mt` files to build its passive method catalog. It does not copy
 standard classes into projects just because a project references them. A new
-project starts with an empty `library` subfolder. New MT file creates a matching
-project folder by default; an existing project can be chosen
-explicitly. They place project models at the project root; reusable classes and 3D-created
+project starts with an empty `library` subfolder. New MT file makes a part, an
+assembly or a document: a draft in a folder of its own unless a project is
+chosen. Project models sit at the project root; reusable classes and 3D-created
 groups are written to `library`. For example,
 `User Library/MyProject/library/WingRibs.mt` is referenced as
 `MyProject.library.WingRibs`.

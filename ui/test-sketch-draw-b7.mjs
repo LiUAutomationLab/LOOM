@@ -75,17 +75,19 @@ test('SK-074: the inference radius is a Preference, not a Properties field', () 
 
 // Audit SK-033 (2026-12-08)
 import { COMMAND_TABS } from './src/commandMap.js';
-import { shownWhileSketching } from './src/ribbonMenu.js';
+import { usableCommands } from './src/ribbonLayout.js';
 test('SK-033: while sketching the ribbon leaves off the commands that work outside a sketch, Spiral among them', () => {
   const all = COMMAND_TABS.flatMap(tab => tab.panels.flatMap(panel => panel.commands));
   const find = (label, cls) => all.find(command => command.label === label && (!cls || command.class === cls));
   assert.equal(find('Spiral', 'Geometry.Curves.Spiral').idle, true);
   for (const cls of ['Geometry.Curves.Polyline', 'Geometry.Curves.SplineCurve']) assert.ok(all.filter(command => command.class === cls).every(command => command.idle), `${cls} is not idle`);
-  const sketchPanel = COMMAND_TABS.find(tab => tab.id === 'sketch').panels[0].commands;
-  const shown = shownWhileSketching(sketchPanel, true).map(command => command.label);
+  const sketchPanel = COMMAND_TABS.find(tab => tab.id === 'sketch').panels.flatMap(panel => panel.commands);
+  const shown = usableCommands(sketchPanel, true).map(command => command.label);
   assert.ok(shown.includes('Finish') && !shown.includes('Offset plane') && !shown.includes('New sketch'), 'plane tools hidden, Finish kept');
-  assert.equal(shownWhileSketching(sketchPanel, false).length, sketchPanel.length);
-  assert.ok(source('Ribbon.jsx').includes('shownWhileSketching(panel.commands, sketchMode.active)'));
+  // before a sketch is open only what works is there: no grey drawing tools, and the commands that can begin a sketch (2026-12-13)
+  const before = usableCommands(sketchPanel, false);
+  assert.ok(before.every(command => !command.sketching || command.starts) && before.some(command => command.label === 'Insert DXF') && !before.some(command => command.label === 'Line'));
+  assert.ok(source('Ribbon.jsx').includes('usableCommands(panel.commands, sketchMode.active)'));
 });
 
 // Audit SK-067 (2026-12-08)

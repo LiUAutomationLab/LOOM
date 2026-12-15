@@ -1,18 +1,17 @@
 MT SampleGrid {
   descriptor { usage Template; }
-  naturalLanguage { summary "Sample native points and corresponding unit normals on a normalized UV grid. Rows and columns count samples, including both boundaries."; useWhen "Use it to get points and normals on a UV grid; for just cell centers use SampleCellCenters."; }
-  methodSignature {
-    values configuration;
-    output List<List<Point>> points source algorithm.points;
-    output List<List<List<Real>>> normals source algorithm.normals;
-    output List<List<List<Real>>> uv source algorithm.uv;
+  about { summary "Sample native points and corresponding unit normals on a normalized UV grid. Rows and columns count samples, including both boundaries."; useWhen "Use it to get points and normals on a UV grid; for just cell centers use SampleCellCenters."; }
+  outputs {
+    output List<List<Point>> points source steps.points;
+    output List<List<List<Real>>> normals source steps.normals;
+    output List<List<List<Real>>> uv source steps.uv;
   }
-  configuration {
+  parameters {
     parameter Surface surface required;
     parameter Integer rows domain [2,32] default 7;
     parameter Integer columns domain [2,32] default 9;
   }
-  algorithm {
+  steps {
     let List<List<Point>> points = [];
     let List<List<List<Real>>> normals = [];
     let List<List<List<Real>>> uv = [];

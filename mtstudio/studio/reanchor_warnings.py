@@ -50,7 +50,8 @@ def warnings_for(notes, source):
         what = 'face' if note.get('what') == 'face' else 'edge' if note.get('what') == 'edge' else 'pick'
         for module, at in places:
             if all(abs(a - b) <= TOLERANCE for a, b in zip(at, point)):
-                row = (f'{module}: a picked {what} moved after the change and was found again by {HOW.get(note.get("by"), "its shape and place")}; '
+                row = (f'{module}: the picked {what} {note.get("name")} is gone after the change. The {what} at that place is used now: check it, or pick it again'
+                       if note.get('by') == 'gone' else f'{module}: a picked {what} moved after the change and was found again by {HOW.get(note.get("by"), "its shape and place")}; '
                        'check that it still picks the one you meant, or pick it again')
                 if row not in rows:
                     rows.append(row)

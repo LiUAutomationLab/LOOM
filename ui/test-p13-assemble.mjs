@@ -2,7 +2,7 @@
 // picked on faces and edges in the 3D view.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { activeRules, checkRules, columnModules, configurationDiff, evaluateRule, extraCell, extraColumns, setExtraCell, tableCsv, tableSource, withRow } from './src/p6/configTools.js';
+import { activeRules, checkRules, columnModules, configurationChangeRows, configurationDiff, renamedRows, sameAsEarlier, updatedRow, variedFirst, evaluateRule, extraCell, extraColumns, setExtraCell, tableCsv, tableSource, withRow } from './src/p6/configTools.js';
 import { pickEntityField, pickKeepsDirection } from './src/moduleCommands.js';
 
 const PARAMETERS = [{ name: 'width', default: '40 mm' }, { name: 'wall', default: '2 mm' }];
@@ -19,6 +19,20 @@ test('the file table wins over rows a browser kept, which are shown until moved'
   assert.equal(tableSource(file, legacy, []).inFile, true);
   assert.deepEqual(tableSource(file, legacy, []).rows, file.configurations);
   assert.deepEqual(withRow(file.configurations, ' Big ', { width: '80 mm' }).map(row => row.name), ['Small', 'Big']);
+});
+
+test('the window says what a configuration changes, which are twins, and what varies', () => {
+  const rows = [{ name: 'Small', values: { length: '80 mm', width: '50 mm' } }, { name: 'Copy', values: { width: '50 mm', length: '80 mm ' } }, { name: 'Large', values: { length: '120 mm', width: '50 mm' }, features: { rib: true } }];
+  const parameters = [{ name: 'width', default: '50 mm' }, { name: 'length', default: '80 mm' }];
+  assert.deepEqual(configurationChangeRows(rows[0], parameters), []);
+  assert.deepEqual(configurationChangeRows(rows[2], parameters, [{ name: 'rib' }]), [{ kind: 'values', name: 'length', from: '80 mm', to: '120 mm' }, { kind: 'features', name: 'rib', from: 'built', to: 'suppressed' }]);
+  assert.deepEqual(configurationDiff(rows[2], parameters, [{ name: 'rib' }]), ['length → 120 mm', 'suppress rib']);
+  assert.deepEqual(rows.map(row => sameAsEarlier(rows, row.name)), ['', 'Small', '']);
+  assert.deepEqual(variedFirst(rows, ['width', 'length']), ['length', 'width']);
+  assert.deepEqual(updatedRow(rows, 'Large', { length: '130 mm' })[2], { name: 'Large', values: { length: '130 mm' }, features: { rib: true } });   // its place and its features stay
+  assert.match(renamedRows(rows, 'Copy', 'Large').error, /already/);
+  assert.match(renamedRows(rows, 'Copy', '  ').error, /needs a name/);
+  assert.deepEqual(renamedRows(rows, 'Copy', ' Mid ').rows.map(row => row.name), ['Small', 'Mid', 'Large']);
 });
 
 test('feature, material and appearance columns', () => {
@@ -108,8 +122,16 @@ test('mates ask for a face, hole or edge on each part (tool audit 2026-11-21): o
   assert.equal(pickSetsAxisEnds('Geometry.Joints.Constrain'), true);       // a pin into a hole: the clicked ends meet
   assert.equal(pickSetsAxisEnds('Geometry.Joints.MateFaces'), false);      // flat faces only
   assert.equal(typedFrameRow('Geometry.Joints.Constrain', 'fromNx'), false);
-  assert.equal(toolLabelFor('Geometry.Joints.MateFaces', 'kind'), 'Mate type');
+  assert.equal(toolLabelFor('Geometry.Joints.MateFaces', 'kind'), 'Type of mate');
   assert.equal(pickLimitFor('Geometry.Solids.Box', 'corner'), null);
   assert.equal(typedFrameRow('Geometry.Assembly.Component', 'atNz'), true);   // New component asks for its parts; the placement waits under More
   assert.equal(typedFrameRow('Geometry.Assembly.Component', 'name'), false);
+});
+
+test('Physical material lists the features that make a solid, not a plane or a point', async () => {
+  const { paintableModules } = await import('./src/p6/paintBindings.js');
+  const catalog = [{ class: 'Geometry.Planes.OffsetPlane', outputs: [{ name: 'plane', type: 'Plane' }] }, { class: 'Geometry.Solids.Extrude', outputs: [{ name: 'solid', type: 'Solid' }] }];
+  const modules = [{ name: 'body', class: 'Geometry.Solids.Extrude' }, { name: 'P1', class: 'Geometry.Planes.OffsetPlane' }, { name: 'leg', class: 'Demo.library.Leg', outputs: [{ name: 'solid', type: 'Solid' }] },
+    { name: 'off', class: 'Geometry.Solids.Extrude', suppressed: true }, { name: 'unknown', class: 'Demo.Other' }];
+  assert.deepEqual(paintableModules(modules, catalog).map(row => row.name), ['body', 'leg', 'unknown']);
 });

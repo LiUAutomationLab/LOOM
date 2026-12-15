@@ -25,7 +25,7 @@ ABSENCE_WORDS = {'-', '–', '—', 'n/a', 'na', 'not allowed', 'not recommended
 
 IDENT = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
 RESERVED = {'columns', 'row', 'axis', 'values', 'cell', 'rest', 'read', 'grid', 'view', 'look', 'mark', 'means', 'applies', 'review', 'at', 'confidence', 'all', 'by', 'from', 'default', 'when', 'key', 'absent', 'between', 'on',
-            'verifies', 'derivedFrom', 'quotes', 'binds', 'controls', 'limit', 'verify'}
+            'verifies', 'derivedFrom', 'about', 'quotes', 'binds', 'controls', 'limit', 'verify'}
 
 
 def _m(word: str) -> str:

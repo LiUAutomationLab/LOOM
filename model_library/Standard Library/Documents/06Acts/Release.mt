@@ -1,6 +1,6 @@
 MT Release extends Documents.Acts.Act {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L3"; family "13"; }
-  naturalLanguage {
+  about {
     summary "An act that makes a revision the one to use.";
     concepts {
       Documents.Act;

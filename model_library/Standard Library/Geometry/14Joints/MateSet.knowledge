@@ -12,6 +12,7 @@ knowledge Geometry.Joints.MateSet {
   input distances "the gap for each mate, one item per mate";
   input angles "the angle for each mate, one item per mate";
   input flips "whether each mate is flipped, one item per mate";
+  input frames "whether the picks are in the coordinates of their own parts ('parts', as a click writes them) or where the parts stand ('world')";
   aliases { "mate set"; "solve mates together"; "assembly solver"; }
   works "solves several mates between several parts at once, keeping the ground part where it is";
   returns "new";

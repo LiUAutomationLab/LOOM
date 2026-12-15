@@ -4,7 +4,7 @@
 // (['L1']), value ('40 mm', or ''), text ('Horizontal: L1'), statement (the MT line, for the tooltip), status }.
 // Status: 'conflict' (the solver cannot meet it with the rest), 'redundant' (it repeats what the others already hold), 'dangling' (it names
 // a point or shape that is not in the sketch), else 'ok'. Pure, so ui/test-sketch-relation-list.mjs reads it without a browser.
-import { ANGLE_DIMS, ORIGIN, ORIGIN_AXES, angleLabel, dimensionLabel, edgesOf, pointsOf } from './sketchModel.js';
+import { ANGLE_DIMS, ORIGIN, ORIGIN_AXES, TOUCH_SIDES, angleLabel, dimensionLabel, edgesOf, pointsOf } from './sketchModel.js';
 import { RELATION_LABELS, hasRelationIcon } from './sketchRelationIcons.js';
 import { lengthShown } from '../format.js';
 
@@ -22,7 +22,7 @@ const capital = word => word ? word[0].toUpperCase() + word.slice(1) : word;
 // The names a statement holds, in order.
 export function relationEntities(item) {
   if (!item) return [];
-  if (item.refs) return [...item.refs];
+  if (item.refs) return item.refs.filter((ref, i) => !(item.t === 'tangent' && i > 1 && TOUCH_SIDES.includes(ref)));
   if (item.t === 'raw') return item.text.trim().split(/\s+/).slice(1).filter(word => /^[A-Za-z_][\w.]*$/.test(word) && !['at', 'ordinate', 'cw', 'handle', 'fixed'].includes(word));
   if (item.t === 'symmetric') return [item.a, item.b, item.line];
   return [item.a, item.b, item.c, item.edge].filter(Boolean);

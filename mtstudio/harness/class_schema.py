@@ -20,6 +20,9 @@ import ast
 import math
 import re
 import threading
+
+from mtstudio.language.kg2_methods import _block
+from mtstudio.language.mt_words import input_now
 from pathlib import Path
 
 LENGTH = {'m': 1000.0, 'cm': 10.0, 'mm': 1.0, 'um': 0.001, 'in': 25.4, 'ft': 304.8}
@@ -724,13 +727,14 @@ def catalog_words(contract_: dict, entry: dict, call: dict | None = None) -> dic
             return {'words': words, 'many': False, 'fold': True, 'also': 'metric M1.6 to M64, inch such as 1/4 or #10, pipe such as G1/4, R1/4 or NPT1/4'
                     + ('; for form trapezoidal, acme or buttress a diameter such as Tr20' if short == 'ThreadOnFace' else '')}
         if name == 'size' and short == 'StandardPart':
+            from mtstudio.kernel import geometry_standard_families as more
             from mtstudio.kernel import geometry_standard_parts as parts
             by_family = {'dowel pin': list(parts.DOWEL_PINS), 'ball bearing': list(parts.BEARINGS),
-                         'gost 7798-70 hex bolt': list(parts.GOST_HEX), 'gost 5915-70 hex nut': list(parts.GOST_HEX)}
+                         'gost 7798-70 hex bolt': list(parts.GOST_HEX), 'gost 5915-70 hex nut': list(parts.GOST_HEX), **more.family_sizes()}
             default = next((other.get('default') for other in contract_['inputs'] if other['name'] == 'family'), '')
             chosen = str(given.get('family') or default or '').strip().lower()
             words = by_family.get(chosen) or list(dict.fromkeys(word for words in by_family.values() for word in words))
-            return {'words': words, 'many': False, 'fold': False, 'also': 'a dowel pin by its diameter in mm, a bearing by its number, a GOST part by its thread'}
+            return {'words': words, 'many': False, 'fold': False, 'also': 'a dowel pin by its diameter in mm, a bearing by its number, a screw by its thread, others as listed for the family'}
         if family == 'Pipes' and name in ('size', 'branchSize') and any(other['name'] == 'standard' for other in contract_['inputs']):
             from mtstudio.kernel.geometry_specs import optional_pack
             pack = optional_pack('pipe_sizes.json')
@@ -1321,7 +1325,7 @@ def check_mt(text: str, root) -> list[str]:
             continue
         own = '\n'.join(line for line in part.splitlines() if re.match(rf'\s*{re.escape(name)}\.', line))
         inputs = {entry['name']: entry for entry in contract_['inputs']}
-        for port in dict.fromkeys(re.findall(rf'(?<![\w.]){re.escape(name)}\.([A-Za-z_]\w*)\s*=', own)):
+        for port in dict.fromkeys(input_now(contract_['class'], written) for written in re.findall(rf'(?<![\w.]){re.escape(name)}\.([A-Za-z_]\w*)\s*=', own)):
             if port not in inputs:
                 from mtstudio.language import mt_place   # placeDx ... placeAngle on a module that makes a solid (audit AS-014)
                 if mt_place.is_place_port(port):
@@ -1348,11 +1352,11 @@ def check_mt(text: str, root) -> list[str]:
 
 
 # ---- the class's own checks, said before the build (sketch-outline rules, docs/harness/20) --------------------------------------------
-# A class file's `check` lines stop the build with "MT compute check failed: condition" and nothing more (RoundedRectangleProfile's
+# A class file's `check` lines stop the build with "MT compute check failed: <the check>" and not the values (RoundedRectangleProfile's
 # `check 2 * inputs.cornerRadius < inputs.width;` was 14 of the step agent's misses). The ones that compare scalar inputs are checked
 # here first, with the values, so the step agent hears which and why. Read from the class file each time (cached by its hash), so a
 # contract held on disk from before still gets them.
-_OWN_CHECK = re.compile(r'^\s*check\s+(.+?);', re.M)
+_OWN_CHECK = re.compile(r'^\s*check\s+([^;"]+?)\s*(?:,\s*"(?:\\.|[^"\\])*"\s*)?;', re.M)      # without its message: check a > b, "why";
 _own_checks: dict = {}
 _CHECK_NODES = (ast.Expression, ast.BoolOp, ast.And, ast.Or, ast.Compare, ast.BinOp, ast.Add, ast.Sub, ast.Mult, ast.Div, ast.UnaryOp,
                 ast.USub, ast.Constant, ast.Name, ast.Load, ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Eq, ast.NotEq)
@@ -1369,7 +1373,7 @@ def own_checks(contract_: dict) -> list[dict]:
         text = find(contract_['class'], contract_.get('root') or '').read_text(encoding='utf-8-sig')
     except Exception:      # noqa: BLE001  (no file to read: no checks)
         text = ''
-    body = text[text.find('algorithm'):] if 'algorithm' in text else ''
+    body = _block(text, 'algorithm') or ''
     scalar = {entry['name'] for entry in contract_['inputs'] if not entry['list'] and entry['item'] in SCALAR}
 
     def unit(match):

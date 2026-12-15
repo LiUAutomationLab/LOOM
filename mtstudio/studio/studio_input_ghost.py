@@ -43,7 +43,7 @@ def built_with_outputs(root: Path, source_path: str, source: str, items: list[tu
     while re.search(r'\b' + base + r'\d*\b', source):
         base += '_'
     aliases = {f'{base}{index}': item for index, item in enumerate(items)}
-    lines = ''.join(f'\n    output {kind} {alias} source algorithm.{reference};' for alias, (reference, kind) in aliases.items())
+    lines = ''.join(f'\n    output {kind} {alias} source steps.{reference};' for alias, (reference, kind) in aliases.items())
     at = signature['end'] - 1
     source = source[:at] + lines + '\n' + source[at:]
     workspace = authored_workspace(root, source_path, source)
@@ -59,7 +59,7 @@ def output_name(row: dict):
 
 def input_ghost(root: Path, payload: dict) -> dict:
     workspace, aliases = built_with_outputs(root, payload['source_path'], payload['source'], _items(payload))
-    wireframe = workspace['geometry']['wireframe']
+    wireframe = (workspace.get('geometry') or {}).get('wireframe') or {}      # nothing to draw: no ghost, which is no fault of the panel
     named = output_name
     meshes, curves = [], []
     keep = ('vertices', 'triangles', 'closed', 'kind')

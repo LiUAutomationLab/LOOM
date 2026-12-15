@@ -14,15 +14,15 @@ try {
   await page.goto(studio.base);
   // The Studio opens on the Start page: open the retired wing, whose commented geometry Node edits cannot rewrite.
   await openModel(page, SOURCE_PATH);
-  await page.locator('.workspace-warnings').waitFor({ timeout: 90000 });
-  assert.match(await page.locator('.workspace-warnings').innerText(), /Node edits cannot safely rewrite/);
+  await page.locator('.notice-line').waitFor({ timeout: 90000 });
+  assert.match(await page.locator('.notice-line').innerText(), /Node edits cannot safely rewrite/);
   await page.locator('.lens-switch button').filter({ hasText: 'Code' }).click();
   const wing = page.locator(`.library-model-workspace[data-source-path="${SOURCE_PATH}"]`);
   const editor = wing.getByRole('textbox', { name: 'Current model MT source' });
   await editor.waitFor();
   const original = await editor.inputValue();
   const invalid = original.replace(
-    'x = configuration.offsetX + geometry.sectionProfile.airfoil.samples[80][0];',
+    'x = parameters.offsetX + geometry.sectionProfile.airfoil.samples[80][0];',
     'x = 5 deg;',
   );
   assert.notEqual(invalid, original);

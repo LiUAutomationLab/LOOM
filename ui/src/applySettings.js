@@ -73,6 +73,7 @@ const CLASSES = values => ({
   'pref-chat-calm': values['assistant.chatMotion'] === 'reduce',
   'pref-chat-motion': values['assistant.chatMotion'] === 'full',
   'pref-chat-serif': values['assistant.chatFont'] === 'serif',
+  'pref-chat-plain': values['assistant.chatColour'] === 'plain',
   'pref-panel-left': values['layout.panelSide'] === 'left',
   'pref-no-keyhints': values['layout.keyHints'] === false,
 });

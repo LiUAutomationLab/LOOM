@@ -4,7 +4,7 @@
 .p6-form { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; align-items: center; }
 .p6-form label { display: contents; }
 .p6-form input, .p6-form select { min-width: 0; }
-.p6-buttons { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 8px; }
+.p6-buttons { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .p6-rules td, .p6-rules th { white-space: nowrap; }
 .p6-table input:where(:not([type="checkbox"], [type="radio"])) { width: 100%; min-width: 64px; }
 .p6-table td.p6-unset input { opacity: 0.55; font-style: italic; }
@@ -20,7 +20,6 @@
 .p6-graph .p6-dim { opacity: 0.25; }
 .p6-graph path { fill: none; stroke: #8a9aa6; }
 .p6-graph path.p6-lit { stroke: var(--accent, #2878aa); stroke-width: 2; }
-.p6-preview { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--accent, #2878aa); border-radius: 6px; margin: 6px 0; }
 /* Hands-on pass 32: the Table tab's wide table scrolled the whole dialog body sideways (the hint text and the Keep / Back bar slid out of view). It scrolls inside its own box. */
 .p6-table-wrap { max-width: 100%; overflow-x: auto; }
 
@@ -31,3 +30,19 @@
 .explode-steps .explode-step-amount { width: 72px; }
 .explode-steps tr.selected td { background: var(--accent-soft, rgba(80, 140, 255, 0.12)); }
 .explode-steps .explode-step-actions { white-space: nowrap; }
+
+.model-files { max-height: 46vh; overflow: auto; }
+.model-files-check { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+.model-files-check input { width: auto; }
+.model-files-check small { color: var(--text-secondary); }
+
+.exploded-bar { display: flex; gap: 6px; align-items: center; }
+.exploded-bar input { flex: 1; min-width: 60px; }
+.exploded-steps { list-style: none; margin: 6px 0; padding: 0; max-height: 44vh; overflow: auto; }
+.exploded-steps li { padding: 6px 4px; border-top: 1px solid var(--sc-border, #d0d4dc); }
+.exploded-steps li.selected { background: var(--sc-hover, rgba(61, 134, 220, 0.1)); }
+.exploded-steps li > div:first-child { display: flex; gap: 2px; align-items: center; }
+.exploded-steps strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exploded-values { display: flex; gap: 6px; align-items: flex-end; flex-wrap: wrap; }
+.exploded-values label { display: flex; flex-direction: column; gap: 1px; font-size: 11px; }
+.exploded-values input:not([type=checkbox]) { width: 52px; }

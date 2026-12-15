@@ -3,20 +3,19 @@ MT BarTape {
   // on the same centre line as the bar, so it wraps the bar where the joint puts the bar.
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "Cork bar tape, 2.5 mm thick over the 23.8 mm drop bar: on each side one wrap from the drop end up the drop to just under the hood, and one from behind the hood along the tops to the 31.8 mm clamp section, both bent on the bar's own centre line and bend radius; and two bar-end plugs. width, reach and drop are the Handlebar's."; }
+  about { summary "Cork bar tape, 2.5 mm thick over the 23.8 mm drop bar: on each side one wrap from the drop end up the drop to just under the hood, and one from behind the hood along the tops to the 31.8 mm clamp section, both bent on the bar's own centre line and bend radius; and two bar-end plugs. width, reach and drop are the Handlebar's."; }
 
-  methodSignature {
-    values configuration;
-    output List<Solid> solids source algorithm.parts;
+  outputs {
+    output List<Solid> solids source steps.parts;
   }
 
-  configuration {
+  parameters {
     parameter Length width domain [0.36 m,0.46 m] default 0.42 m;
     parameter Length reach domain [0.06 m,0.1 m] default 0.08 m;
     parameter Length drop domain [0.11 m,0.14 m] default 0.125 m;
   }
 
-  algorithm {
+  steps {
     let Length w = inputs.width * 0.5;
     let Length tapeDiameter = 0.0238 m + 0.005 m;
     let List<Solid> parts = [];

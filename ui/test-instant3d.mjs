@@ -5,6 +5,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { dragEditable, drivingFields, featureDragEdit, featurePillRows, ownStep, pillEditBindings, sketchPillRows } from './src/instant3d.js';
 import { rulerPath } from './src/faceDrag.js';
+import { builtPlanes, resolvePlane } from './src/sketchProfiles.js';
 
 const XY = { origin: [0, 0, 0], normal: [0, 0, 1] };
 const extrude = bindings => ({ name: 'boss', class: 'Geometry.Solids.Extrude', bindings: { profile: 'sk.profile', plane: 'sk.plane', ...bindings } });
@@ -20,7 +21,7 @@ test('dragging the far face of a blind extrude edits its distance, not a Press p
 });
 
 test('a cut: pulling the pocket floor up makes the cut shallower', () => {
-  const cut = extrude({ operation: '"cut"', reverse: 'true', distance: '10 mm' });
+  const cut = extrude({ operation: '"cut"', flip: 'true', distance: '10 mm' });
   const out = featureDragEdit(cut, { origin: [0, 0, 0.03], normal: [0, 0, 1] }, drag([0.01, 0.01, 0.02], [0, 0, 1], 0.002), mm);
   assert.deepEqual(out.bindings, { distance: '8 mm' });
 });
@@ -120,4 +121,17 @@ test('wiring: double-click shows the pills, a picked flat face has an arrow and 
   const pills = readFileSync(new URL('./src/FeaturePills.jsx', import.meta.url), 'utf8');
   assert.match(pills, /<ValueBox /);
   assert.match(pills, /event\.key === 'Escape'/);
+});
+
+test('a face of a sketch with an origin and a horizontal of its own is dragged as any other (SK-004)', () => {
+  const at = (x, y, z) => ({ coordinates: [x, y, z] }), trace = inputs => [{ instance_path: 'M.b', operation: 'createSketch', inputs: { plane: { origin: [0, 0, 0.012], normal: [0, 0, 1] }, ...inputs } }];
+  const boss = { name: 'boss', class: 'Geometry.Solids.ExtrudeClosedProfile', bindings: { plane: 'b.plane', distance: '8 mm' } }, drag = { point: [0.02, 0.01, 0.02], direction: [0, 0, 1], metres: 0.0075 };
+  const pulled = inputs => featureDragEdit(boss, resolvePlane('b.plane', [{ name: 'b', bindings: { plane: 'up.plane' } }], builtPlanes({ program_trace: trace(inputs) })), drag, { units: 'mm', decimals: 2 })?.bindings;
+  assert.deepEqual(pulled({}), { distance: '15.5 mm' });
+  assert.deepEqual(pulled({ origin: [at(0.02, 0.01, 0)], horizontal: [{ startPoint: at(0.02, 0.01, 0), endPoint: at(-0.03, 0.02, 0) }] }), { distance: '15.5 mm' });
+});
+test('an arrow drawn longer than its value is moved from where it is (a 7 mm pull of a face gave 21 mm)', () => {
+  const view = readFileSync(new URL('./src/ThreeWireframe.jsx', import.meta.url), 'utf8');
+  assert.match(view, /handleDrag\.lead = handle\.tip[^;]+- handle\.value;/);
+  assert.match(view, /if \(distance !== null\) distance -= handleDrag\.lead \|\| 0;\s+if \(handle\.face &&/);
 });

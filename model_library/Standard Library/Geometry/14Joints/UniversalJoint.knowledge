@@ -8,6 +8,8 @@ knowledge Geometry.Joints.UniversalJoint {
   input angle2 "turn about the cross piece's y direction, which turns with angle1";
   input limit "the largest turn either way of each angle";
   input parent "the solid the part is jointed to";
+  input fromFrame "whether fromPoint is in the part's own coordinates ('part', as a click writes it) or where the part stands ('world')";
+  input toFrame "whether toPoint is in the parent's own coordinates ('parent', as a click writes it, so the mate goes with the parent) or where the parent stands ('world')";
   aliases { "universal joint"; "cardan joint"; "u-joint"; "hooke joint"; }
   works "lets the part bend about two crossed axes through one centre, with no spin of its own";
   leaves "two turns about crossed axes through the shared centre (angle1, angle2), each within limit; no spin";

@@ -1,6 +1,6 @@
 MT PointPairInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries an ordered start and end point as one composite geometric connection.";
     concepts {
       Interfaces.GeometryInterface;

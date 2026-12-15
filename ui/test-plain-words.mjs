@@ -58,7 +58,7 @@ test('X-004: every place that showed raw MT reads it through plainWords', () => 
   assert.match(form, /<option value="">\{defaultWords\(row\) \|\| 'choose'\}<\/option>/);   // a drop-down's empty choice: default point on plane, not default pointOnPlane
   assert.match(form, /defaultWords\(\(info\.parameters \|\| \[\]\)\.find\(row => row\.name === controls\.direction\)\)/);
   assert.match(form, /<b title=\{item\.text\}>\{valueWords\(item\.text\)\}<\/b>/);   // the choice list: words, the MT in the tooltip
-  assert.match(form, /\{fieldLabel\(item\.name\)\}: /);                             // the guide's chips
+  assert.match(form, /title=\{`\$\{labelOf\(item\)\}: /);                            // the guide's chips: the row's own name, as on the row (GAP-016)
   assert.match(source('FeatureValues.jsx'), /<span>\{plainName\(row\.name\)\}<small>/);
   const tree = source('BrowserTree.jsx');
   assert.match(tree, /const classWords = cls => plainName\(shortClass\(cls\)\)/);

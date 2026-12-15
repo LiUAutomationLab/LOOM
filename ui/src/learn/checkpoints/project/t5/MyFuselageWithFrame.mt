@@ -1,20 +1,20 @@
 MT MyFuselageWithFrame {
   descriptor { usage Template; }
-  naturalLanguage { summary "My fuselage with the same frame made twice at one station: cut from the skin (RingFrame) and as a library tube (TubeFrame)."; }
-  methodSignature {
-    value Length station source configuration.station;
-    value Length thickness source configuration.thickness;
-    value Length depth source configuration.depth;
-    output Solid fuselage source algorithm.fuselage.solid;
-    output Solid frame source algorithm.frame.solid;
-    output Solid tube source algorithm.tube.solid;
+  about { summary "My fuselage with the same frame made twice at one station: cut from the skin (RingFrame) and as a library tube (TubeFrame)."; }
+  outputs {
+    value Length station source parameters.station;
+    value Length thickness source parameters.thickness;
+    value Length depth source parameters.depth;
+    output Solid fuselage source steps.fuselage.solid;
+    output Solid frame source steps.frame.solid;
+    output Solid tube source steps.tube.solid;
   }
-  configuration {
+  parameters {
     parameter Length station domain [0.1 m, 11.9 m] default 6 m;
     parameter Length thickness domain [0.001 m, 1 m] default 0.04 m;
     parameter Length depth domain [0.001 m, 1 m] default 0.08 m;
   }
-  algorithm {
+  steps {
     module FuselageTutorial.MyFuselage fuselage;
     module FuselageTutorial.RingFrame frame;
     frame.positions = fuselage.positions;

@@ -16,7 +16,7 @@ try {
   page.setDefaultTimeout(90000);
   await page.goto(base);
   await openByName(page, 'RibFrameRectangles');
-  await page.getByRole('button', { name: '3D', exact: true }).click();
+  await page.locator('.lens-switch button[data-view="three"]').click();
   await page.getByRole('tab', { name: 'Chat' }).click();
   await page.waitForFunction(chatIsReady);
   await page.getByRole('textbox', { name: 'Chat message' }).fill('Can you insert a RectangleProfile2 in front of Rib 7?');
@@ -33,12 +33,12 @@ try {
   const previewResponse = await previewed;
   const plan = await previewResponse.json();
   assert.equal(previewResponse.status(), 200, JSON.stringify(plan));
-  assert.ok(plan.block.includes('ox = configuration.length * 7.5 / 6.0;'));
+  assert.ok(plan.block.includes('ox = parameters.length * 7.5 / 6.0;'));
   assert.equal(await fs.readFile(sourcePath, 'utf8'), saved);
   await page.getByRole('button', { name: 'Add to MT draft' }).click();
   await page.waitForFunction(() => document.querySelector('textarea[aria-label="Current model MT source"]')?.value.includes('module Geometry.Profiles.RectangleProfile2 rib7'));
   const source = await page.getByRole('textbox', { name: 'Current model MT source' }).inputValue();
-  assert.ok(source.includes('ox = configuration.length * 7.5 / 6.0;'));
+  assert.ok(source.includes('ox = parameters.length * 7.5 / 6.0;'));
   assert.equal(await fs.readFile(sourcePath, 'utf8'), saved);
   console.log(JSON.stringify({ alias: plan.new_symbol, addedPoints: plan.verification.added_points,
     addedLines: plan.verification.added_lines, savedSourceUnchanged: true }));

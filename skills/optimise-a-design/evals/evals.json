@@ -1,0 +1,45 @@
+{
+  "skill": "optimise-a-design",
+  "tasks": [
+    {
+      "id": "no-objective-one-question",
+      "kind": "reply",
+      "prompt": "Optimise my bracket.",
+      "expect": {
+        "questions": 1
+      },
+      "why": "nothing says what to optimise for and there is no Brief: one question (what should it be best at), not a list"
+    },
+    {
+      "id": "limits-from-the-ask",
+      "kind": "requirements",
+      "prompt": "Optimise the hanger plate for the lowest mass. It must stay at most 150 mm long and at least 5 mm thick, and the material should cost under 2 USD.",
+      "expect": {
+        "requirements": [
+          {
+            "check": "part.shape.size_long",
+            "op": "<=",
+            "limit": 150,
+            "unit": "mm",
+            "priority": "must"
+          },
+          {
+            "check": "part.shape.size_short",
+            "op": ">=",
+            "limit": 5,
+            "unit": "mm",
+            "priority": "must"
+          },
+          {
+            "check": "cost.material.material_cost",
+            "op": "<",
+            "limit": 2,
+            "unit": "usd",
+            "priority": "should"
+          }
+        ]
+      },
+      "why": "the limits of the study come from the ask: two musts and a should; the lowest mass is the objective, not a requirement row"
+    }
+  ]
+}

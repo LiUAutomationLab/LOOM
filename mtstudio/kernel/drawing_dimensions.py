@@ -31,6 +31,7 @@ ARROWS_INSIDE = 8.0                # mm on paper: a shorter dimension line has i
 ARROW_TAIL = 5.0                   # mm: how far those tails run past the ends of the line
 CHAIN_AFTER = 3                    # more coordinates than this on an axis of a view are chain-dimensioned (one row), not stacked
 CALLOUT_SIZE = 3.5
+UPRIGHT_GAP, UPRIGHT_LEAST = 2.6, 13.0      # ASME: half the break in a vertical dimension line for its size, and the shortest line that is broken
 
 
 def _dot(a, b):
@@ -121,6 +122,8 @@ class Annotator:
         self.deferred = []
         self.problems = []                   # things the source asked for that could not be drawn
         self.ordinate = False                # ordinate dimensions (ISO 129-1): values at extension lines, no dimension lines
+        self.hand_holes = []      # the callouts by hand that stand for an automatic one (drawing_hand_holes.py)
+        self.upright, self._wide = False, 10.0      # ASME: every size reads from the bottom of the sheet (DM-148)
         self.zones = []                      # rectangles (mm) already taken by dimensions and callouts
 
     # ------------------------------------------------------------ bookkeeping
@@ -233,6 +236,8 @@ class Annotator:
             level = y0 - offset if side == 'below' else y1 + offset
             return (lo - 0.5, level - 0.8, hi + 0.5, level + CALLOUT_SIZE + 1.8)
         level = x1 + offset if side == 'right' else x0 - offset
+        if self.upright:      # ASME: the size reads from the bottom, across its line
+            return (level - self._wide / 2 - 1.0, lo - 0.5, level + self._wide / 2 + 1.0, hi + 0.5)
         return (level - CALLOUT_SIZE - 1.8, lo - 0.5, level + 0.8, hi + 0.5)
 
     def taken(self, rect):
@@ -251,11 +256,14 @@ class Annotator:
         from mtstudio.kernel.drawing_sheet import text_width
         title = 1 if frame.kind in ('section', 'detail') else 0     # the first row under a section or detail is its title's
         sides = ('below', 'above') if orientation == 'h' else ('right', 'left')
+        self._wide = text_width(text, CALLOUT_SIZE) + (1.6 if text.startswith('[') else 0.0) if text else 10.0
         if span is not None:
             lo, hi = sorted(span)
             if arrows and 1e-6 < hi - lo < ARROWS_INSIDE:
                 lo, hi = lo - ARROW_TAIL, hi + ARROW_TAIL
             middle, half = (lo + hi) / 2, text_width(text, CALLOUT_SIZE) / 2 if text else 0.0
+            if self.upright and orientation != 'h':
+                half = UPRIGHT_GAP if hi - lo >= UPRIGHT_LEAST else 2 * UPRIGHT_GAP + (hi - lo) / 2
             lo, hi = min(lo, middle - half), max(hi, middle + half)
             for k in range(0, 10):
                 for side in sides:
@@ -302,7 +310,13 @@ class Annotator:
         length = math.dist(pa, pb)
         if length < 1e-6:
             return
-        out.line(pa, pb, narrow, 'dimension', role, part='dim')
+        upright = self.upright and orientation != 'h'
+        if upright and length >= UPRIGHT_LEAST:      # ASME Y14.5: the line is broken for the size
+            low, high = min(pa[1], pb[1]), max(pa[1], pb[1])
+            for ends in ((low, (low + high) / 2 - UPRIGHT_GAP), ((low + high) / 2 + UPRIGHT_GAP, high)):
+                out.line((level, ends[0]), (level, ends[1]), narrow, 'dimension', role, part='dim')
+        else:
+            out.line(pa, pb, narrow, 'dimension', role, part='dim')
         u = ((pb[0] - pa[0]) / length, (pb[1] - pa[1]) / length)
         tail = 0.0
         if length >= ARROWS_INSIDE:
@@ -316,7 +330,21 @@ class Annotator:
             self.arrow(pb, (-u[0], -u[1]), role)
         mid = ((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2)
         from mtstudio.kernel.drawing_sheet import text_width
+        framed = text.startswith('[')         # a theoretically exact size: in a frame (ISO 1101)
+        text = text.strip('[]') if framed else text
         half = text_width(text, CALLOUT_SIZE) / 2
+        if upright:
+            at = mid[1] if length >= UPRIGHT_LEAST else max(pa[1], pb[1]) + tail + UPRIGHT_GAP      # no room between the arrows: above them
+            if framed:
+                out.rect(level - half - 0.8, at - UPRIGHT_GAP, level + half + 0.8, at + UPRIGHT_GAP, narrow, 'dimension', role)
+            self.out.text((level, at - CALLOUT_SIZE / 2), text, CALLOUT_SIZE, 'dimension', role, anchor='middle')
+            self.zones.append((level - half - 1.0, min(pa[1], pb[1]) - tail - 0.5, level + half + 1.0, max(max(pa[1], pb[1]) + tail, at + UPRIGHT_GAP) + 0.5))
+            return
+        if framed:
+            low, high = (mid[0] - half - 0.8, level + 0.4), (mid[0] + half + 0.8, level + CALLOUT_SIZE + 1.4)
+            if orientation != 'h':
+                low, high = (level - CALLOUT_SIZE - 1.4, mid[1] - half - 0.8), (level - 0.4, mid[1] + half + 0.8)
+            out.rect(*low, *high, narrow, 'dimension', role)
         if orientation == 'h':                # the zone the row keeps: line, tails and text (later rows and callouts keep off it)
             self.out.text((mid[0], mid[1] + 1.0), text, CALLOUT_SIZE, 'dimension', role, anchor='middle')
             self.zones.append((min(min(pa[0], pb[0]) - tail, mid[0] - half) - 0.5, level - 0.8,
@@ -363,9 +391,10 @@ class Annotator:
             held = self._segment_index = (key, everyone, near)
         return held[1], held[2]
 
-    def leader_spot(self, frame, centre, radius, width):
+    def leader_spot(self, frame, centre, radius, width, below=0.0):
         """Where a callout can go: the first free place around a round feature, nearest first, in 8 directions, so the
-        leader is short and crosses nothing. Returns (start, corner, text_left, text_right) in mm, or None."""
+        leader is short and crosses nothing. `below`: how far what is drawn reaches under the corner (a frame stands about it).
+        Returns (start, corner, text_left, text_right) in mm, or None."""
         from mtstudio.kernel.drawing_layout import _seg_cross, _seg_hits_rect
         fx0, fy0, fx1, fy1 = self.frame_rect
         segments, near = self.segment_index()    # every view's lines, not only this one's
@@ -377,7 +406,7 @@ class Annotator:
                 corner = (centre[0] + (radius + distance) * ux, centre[1] + (radius + distance) * uy)
                 right = ux >= -1e-9
                 left, right_edge = (corner[0], corner[0] + width + 2) if right else (corner[0] - width - 2, corner[0])
-                box = (left, corner[1], right_edge, corner[1] + CALLOUT_SIZE + 1.5)
+                box = (left, corner[1] - below, right_edge, corner[1] + CALLOUT_SIZE + 1.5)
                 if box[0] < fx0 + 4 or box[2] > fx1 - 4 or box[1] < fy0 + 4 or box[3] > fy1 - 4:
                     continue
                 if any(box[0] < z[2] and z[0] < box[2] and box[1] < z[3] and z[1] < box[3] for z in self.zones + [self.keep_out]):
@@ -537,7 +566,10 @@ class Annotator:
             centre = frame.paper(frame.local(tuple(placed[0]['at'])))
             letter = WELD_LETTER.get(kind, '')
             lead = f'{letter}{size.replace(" mm", "")}'
+            numbers = sorted({w['number'] for w in members if w.get('number')})      # the W numbers of the weld table (audit TR-040)
+            marked = ', '.join(f'W{n}' for n in numbers[:3]) + (f' + {len(numbers) - 3}' if len(numbers) > 3 else '')
             tail = f'{length.replace(" mm", "")}' if (kind in ('fillet', 'square', 'v', 'bevel', 'u', 'j', 'seam') or not known) else ''
+            tail = f'{tail}  {marked}'.strip()
             name = '' if known else kind.upper()
             count = f'{len(members)}X ' if len(members) > 1 else ''
             sides = ('arrow', 'other') if side == 'both' else (side,)
@@ -703,6 +735,11 @@ class Annotator:
             if self.ordinate and entries:
                 self.draw_ordinate(frame, orientation, entries, datum_t)
                 continue
+            for entry in [e for e in entries if e['item'].get('tolerance')]:      # a toleranced size stands as its own dimension, not as a step of a chain
+                self.draw_coordinate(**entry)
+                entries.remove(entry)
+            if not entries:
+                continue
             positions = sorted(abs(e['coordinate'] - datum_t) for e in entries)
             steps = sorted(b - a for a, b in zip([0.0] + positions, positions))
             # a chain only helps if its steps are readable: the typical one long enough to read, and every one it draws long
@@ -765,7 +802,7 @@ class Annotator:
                 self.zones.append((min(start, end - width - 1.5) - 0.5, position - CALLOUT_SIZE, max(start, end + width + 1.5) + 0.5, position + 1.5))
         one(spot(datum_t), edge, '0', f'view:{frame.id}:ord:{entries[0]["item"]["axis"]}:0')
         for entry in ordered:
-            value = _mm(frame.span(entry['coordinate'], datum_t, index))
+            value = _toleranced(entry['item'], _mm(frame.span(entry['coordinate'], datum_t, index)))
             anchors = entry['anchors']
             if isinstance(anchors, tuple):
                 point = frame.paper(anchors)
@@ -830,7 +867,8 @@ class Annotator:
         axis = item['axis']
         spot = (lambda t: frame.paper((t, 0.0))[0]) if orientation == 'h' else (lambda t: frame.paper((0.0, t))[1])
         true = frame.span(coordinate, datum_t, index)
-        side, offset = self.next_row(frame, orientation, (spot(datum_t), spot(coordinate)), _mm(true))
+        text = _toleranced(item, _mm(true))
+        side, offset = self.next_row(frame, orientation, (spot(datum_t), spot(coordinate)), text)
         if isinstance(anchors, tuple):    # a centre: the point itself
             anchor_local = anchors
         else:
@@ -846,7 +884,7 @@ class Annotator:
             edge_x = x1 if side == 'right' else x0
             datum_point = (edge_x, frame.paper((0.0, datum_t))[1])
         role = f'view:{frame.id}:dim:{axis}:{_mm(true)}'
-        self.axis_dimension(frame, datum_point, anchor, orientation, side, offset, _mm(true), role)
+        self.axis_dimension(frame, datum_point, anchor, orientation, side, offset, text, role)
         paper = abs(coordinate - datum_t) * frame.scale
         final = 'small' if status == 'shown' and paper < SMALL_ON_PAPER else status
         detail = detail_note or {'hidden': 'measured on hidden lines: a section view would show it',
@@ -1040,7 +1078,22 @@ class Annotator:
         self.draw_coordinate(frame, orientation, coordinate, anchors, item, status, f'distance {_mm(abs(plane_b[1] - plane_a[1]))}', datum_t,
                              detail_note='between named faces ' + ' and '.join(reference['names']))
 
+    def place_toleranced(self, rows):
+        """Toleranced lengths that do not start at the datum: a dimension of their own between the two faces (drawing_tolerances)."""
+        for row in rows:
+            item = {**(row.get('drawn') or row['item']), 'axis': row['axis'], 'value': row['to'], 'feature': 'toleranced size', 'tolerance': row['tolerance']}
+            chosen, status = self.choose(item)
+            label = f'{row["axis"]} {_mm(row["to"] - row["from"])} {row["tolerance"]}'.strip()
+            if chosen is None:
+                self.record('toleranced size', label, 'missing', detail=f'no view shows the {row["axis"]} direction in the paper')
+                self.problems.append(f'The size {_mm(row["to"] - row["from"])} {row["tolerance"]}'.strip() + ' is not on the sheet: no view shows it.')
+                continue
+            frame, orientation, coordinate, anchors = chosen
+            start = tuple(row['from'] if axis == row['axis'] else value for axis, value in zip('xyz', row['point'] or (0.0, 0.0, 0.0)))
+            self.draw_coordinate(frame, orientation, coordinate, anchors, item, status, label, frame.local(start)[0 if orientation == 'h' else 1])
+
     def place_holes(self, holes):
+        from mtstudio.kernel.drawing_hand_holes import take
         groups = {}
         for hole in holes:
             key = (hole.get('text'), hole.get('axis_name'), round(hole.get('radius') or 0, 9))
@@ -1055,6 +1108,11 @@ class Annotator:
                     for hole in members:
                         if not frame.in_break(hole['start']):
                             self.centre_line(frame, hole['start'], hole['end'], f'view:{frame.id}:centre:{hole["label"]}')
+            by_hand = take(self.hand_holes, label, [(hole['start'], hole['axis'], hole.get('radius')) for hole in members], text) if self.hand_holes else None
+            if circle_view is None and by_hand:
+                for hole in members:
+                    self.record(hole['label'], 'size ' + text, 'shown', by_hand[1], by_hand[0])
+                continue
             if circle_view is None:
                 for hole in members:
                     self.record(hole['label'], 'size ' + text, 'hidden' if axis_name else 'missing',
@@ -1068,6 +1126,10 @@ class Annotator:
                         px, py = circle_view.paper(circle_view.local(hole['start']))
                         reach = (hole.get('radius') or 0.002) * circle_view.scale + 2.5
                         self.out.text((px + reach * 0.7, py - reach * 0.7 - 2.0), hole['tag'], 2.5, 'text', f'view:{circle_view.id}:tag:{hole["label"]}')
+            if by_hand:
+                for hole in members:
+                    self.record(hole['label'], 'size ' + text, 'shown', by_hand[1], by_hand[0])
+                continue
             radius = (first.get('radius') or 0.002) * circle_view.scale
             cx, cy = circle_view.paper(circle_view.local(first['start']))
             start = (cx + radius * math.cos(math.radians(45)), cy + radius * math.sin(math.radians(45)))
@@ -1080,11 +1142,12 @@ class Annotator:
 
     def place_rounds(self, feature):
         """Bosses (circles) and arcs: Ø or R called out in the view looking along their axis."""
+        from mtstudio.kernel.drawing_hand_holes import take
         counter = 0
         for kind, items in (('Ø', feature['circles'] + feature['holes']), ('R', feature['arcs'])):
             for item in items:
                 size = 2 * item['radius'] if kind == 'Ø' else item['radius']
-                text = f'{kind}{_mm(size)}'
+                text = _toleranced(item, f'{kind}{_mm(size)}')
                 frame = next((f for f in [*self.ordered(), *self.aux_frames()] if f.looks_along(item['axis'])), None)
                 if frame is None:
                     self.record(feature['label'], text, 'missing', detail='no view looks along its axis')
@@ -1092,6 +1155,12 @@ class Annotator:
                 cx, cy = frame.paper(frame.local(item['centre']))
                 r = item['radius'] * frame.scale
                 role = f'view:{frame.id}:callout:{feature["label"]}:{counter}'
+                by_hand = take(self.hand_holes, text, [(item['centre'], item['axis'], item['radius'])]) if kind == 'Ø' and self.hand_holes else None
+                if by_hand:
+                    self.centre_mark(frame, item['centre'], item['radius'], role)
+                    self.record(feature['label'], text, 'shown', by_hand[1], by_hand[0])
+                    counter += 1
+                    continue
                 self.leader(frame, (cx + r * 0.7071, cy + r * 0.7071), text, role, self.rows.get((frame.id, 'callouts'), 0), centre=(cx, cy), radius=r)
                 self.rows[(frame.id, 'callouts')] = self.rows.get((frame.id, 'callouts'), 0) + 1
                 if kind == 'Ø':
@@ -1108,7 +1177,7 @@ class Annotator:
         """Turned diameters, as Ø dimensions across the axis in a view where the axis lies in the paper."""
         axis_name = axis_of(feature['axis'])
         for item in sorted(feature['diameters'], key=lambda d: d['radius']):
-            text = f'Ø{_mm(2 * item["radius"])}'
+            text = _toleranced(item, f'Ø{_mm(2 * item["radius"])}')
             candidates = [f for f in self.ordered() if axis_name and f.along(axis_name)]
             frame = next((f for f in candidates if item.get('point') and self._vertex_visible(f, item['point'])), None) or \
                 (candidates[0] if candidates else None)
@@ -1134,6 +1203,11 @@ class Annotator:
                         self.centre_line(frame, lo, hi, f'view:{frame.id}:centre:{feature["label"]}')
 
 
+def _toleranced(item, value):
+    from mtstudio.kernel.drawing_tolerances import shown
+    return shown(item['tolerance'], value) if item.get('tolerance') else value
+
+
 def collect_coordinates(extraction):
     """Every distinct coordinate the features need dimensioned, each with the feature that asks for it."""
     lo, hi = extraction['datum'], extraction['extent']
@@ -1148,6 +1222,9 @@ def collect_coordinates(extraction):
             if feature.get('sheet_thickness'):
                 i = 'xyz'.index(item['axis'])
                 entry['sheet_thickness'], entry['sheet_bounds'] = feature['sheet_thickness'], (lo[i], hi[i])
+            held = next((row for row in extraction.get('toleranced', ()) if row['from'] is None and row['axis'] == entry['axis'] and abs(row['to'] - entry['value']) < 1e-9), None)
+            if held:
+                entry['tolerance'] = held['tolerance']
             key = (entry['axis'], round(entry['value'], 9), bool(entry.get('centre')))
             if key not in seen:
                 seen.add(key)
@@ -1171,10 +1248,14 @@ def hidden_coordinates(extraction, frames, narrow=0.25):
 
 
 def annotate(out, extraction, frames, narrow, keep_out, frame_rect, letters=None, details=True, manual_details=(), auto_details=True,
-             ordinate=False, references=(), extra_rows=(), extra_zones=(), welds=(), mates=()):
+             ordinate=False, references=(), extra_rows=(), extra_zones=(), welds=(), mates=(), marks=((), ()), inspection=False, general='', by_hand=None, standard='ISO', placed=()):
     """Dimension and call out the features on the placed views, sections and details. Returns the redraw report."""
     annotator = Annotator(out, frames, narrow, keep_out, frame_rect)
     annotator.ordinate = bool(ordinate)
+    annotator.upright = standard == 'ASME'
+    if placed:
+        from mtstudio.kernel.drawing_hand_holes import of_rows
+        annotator.hand_holes = of_rows(placed, {frame.id: frame for frame in annotator.ordered()} | frames)
     annotator.report.extend(extra_rows)
     annotator.zones.extend(extra_zones)
     for frame in frames.values():             # the title under a section or auxiliary view is kept clear of dimension rows
@@ -1206,15 +1287,23 @@ def annotate(out, extraction, frames, narrow, keep_out, frame_rect, letters=None
         if (annotator.deferred or manual_details) else []
     annotator.flush_deferred()
     annotator.place_holes(holes)
+    annotator.place_toleranced([row for row in extraction.get('toleranced', ()) if row['from'] is not None])
     for reference in references:
         annotator.place_between(reference, datum)
     if welds:
         annotator.place_welds(welds)
     for mate in mates:
         annotator.place_mate(mate)
+    if marks[0]:      # finish, datums and tolerance frames on the faces of the part
+        from mtstudio.kernel.drawing_face_marks import place
+        place(annotator, *marks)
+    if by_hand:      # what a person put on the sheet (drawing_hand.py)
+        by_hand(annotator)
     report = summarise(annotator.report)
     report['details'] = made
     report['problems'] = annotator.problems
+    from mtstudio.kernel.drawing_inspection import number
+    report['inspection'] = number(annotator, general, draw=inspection)      # the sizes to measure, numbered (DM-150)
     return report
 
 

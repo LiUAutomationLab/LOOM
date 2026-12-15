@@ -1,0 +1,10 @@
+knowledge Geometry.Operations.ShutOffMould {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "The two halves of a mould for a part with openings";
+  input solid "the moulded part";
+  input plane "the parting plane; its normal is the way the mould opens";
+  input margin "steel round the part";
+  input openingEdges "one sharp edge of each opening that runs over more than one face";
+  input pins "the half that gets the steel in the through holes";
+  aliases { "shut-off"; "shut off surfaces"; "mould with holes"; "mold with holes"; }
+}

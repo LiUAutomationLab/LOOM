@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, CircleAlert } from 'lucide-react';
+import { Check, CircleAlert, RotateCcw } from 'lucide-react';
 
 /* Changes the assistant tried that did not pass their checks, as one quiet card instead of one red box per try: what went wrong in
    plain words, how many tries, and the checker's exact words folded underneath. A try that is followed by one that passed is not shown
@@ -9,7 +9,7 @@ import { Check, CircleAlert } from 'lucide-react';
 export function plainProblem(problem) {
   const text = String(problem || '');
   const line = /\.mt:(\d+):/.exec(text)?.[1] || /\bline (\d+)\b/.exec(text)?.[1];
-  const symbol = /Unknown MT symbol (\S+)/.exec(text)?.[1];
+  const symbol = /Unknown MT symbol ([\w.]+)/.exec(text)?.[1];
   const at = line ? ` (line ${line})` : '';
   if (symbol) return `Uses ${symbol}, which MT does not know${at}`;
   if (/SEARCH text is not in the file/i.test(text)) return 'The text it meant to replace is not in the file';
@@ -30,7 +30,7 @@ export function groupFailed(cards) {
   return out;
 }
 
-export function FailedTries({ tries, onInsertDraft, stale }) {
+export function FailedTries({ tries, onInsertDraft, onUndoInsert, stale }) {
   const last = tries[tries.length - 1] || {};
   const reason = plainProblem((last.problems || [])[0]);
   const [opened, setOpened] = useState(false);
@@ -43,10 +43,12 @@ export function FailedTries({ tries, onInsertDraft, stale }) {
       <ol>{tries.map((row, i) => <li key={i}><span>{plainProblem((row.problems || [])[0])}</span>
         <pre>{(row.problems || []).join('\n')}</pre></li>)}</ol></details>
     {draft && onInsertDraft && <div className="mtc-card-foot">
-      <span className="mtc-dim">{opened ? 'In the unsaved draft: fix it in the code, or undo' : 'You can still open it and fix it by hand'}</span>
+      <span className="mtc-dim">{opened ? 'In the unsaved draft: fix it in the code (the Chat waits until it builds), or Undo' : 'You can still open it and fix it by hand'}</span>
       <button type="button" className="button" disabled={opened || stale}
         title={stale ? 'The model changed since: ask again' : 'Put the last try in this file’s unsaved draft and show the code beside the 3D view (Split). It did not pass its checks, so the code shows what is wrong.'}
-        onClick={() => { setOpened(true); onInsertDraft({ proposed_source: draft.proposed_source, label: `${draft.summary || 'The change'} (it did not pass its checks)` }); }}>
-        {opened ? <><Check size={14} /> In the draft</> : 'Open in the draft'}</button></div>}
+        onClick={async () => { if (await onInsertDraft({ proposed_source: draft.proposed_source, label: `${draft.summary || 'The change'} (it did not pass its checks)` })) setOpened(true); }}>
+        {opened ? <><Check size={14} /> In the draft</> : 'Open in the draft'}</button>
+      {opened && onUndoInsert && <button type="button" className="button" title="Put the draft back as it was before this try"
+        onClick={() => { if (onUndoInsert(draft.proposed_source, draft.summary || 'The change')) setOpened(false); }}><RotateCcw size={14} /> Undo</button>}</div>}
   </div>;
 }

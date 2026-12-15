@@ -2,20 +2,19 @@ MT Handlebar {
   // A part of the RoadBike: drawn with the bar clamp centre on the origin, the bar across Y, x forward, z up.
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A 420 mm compact drop bar: one bent 23.8 mm tube (tops, forward bends, drops) with a 31.8 mm clamp section in the middle, and two brake-shift hoods sketched from the side, rounded and set on the bends. Each hood has a brake port and a shift port where the hose and the housing leave it, backwards under the tape."; }
+  about { summary "A 420 mm compact drop bar: one bent 23.8 mm tube (tops, forward bends, drops) with a 31.8 mm clamp section in the middle, and two brake-shift hoods sketched from the side, rounded and set on the bends. Each hood has a brake port and a shift port where the hose and the housing leave it, backwards under the tape."; }
 
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.ported.solid;
+  outputs {
+    output Solid solid source steps.ported.solid;
   }
 
-  configuration {
+  parameters {
     parameter Length width domain [0.36 m,0.46 m] default 0.42 m;
     parameter Length reach domain [0.06 m,0.1 m] default 0.08 m;
     parameter Length drop domain [0.11 m,0.14 m] default 0.125 m;
   }
 
-  algorithm {
+  steps {
     let Length w = inputs.width * 0.5;
     // the bar's centre line: from the left drop end, round the left bend, along the tops and back down the right
     module Geometry.Points.PointXYZ lEnd;

@@ -1,12 +1,12 @@
 MT GridEdges {
   descriptor { usage Template; }
-  naturalLanguage { summary "Straight axes along rectangular grid neighbors. Row-direction members precede column-direction members; each undirected edge occurs once."; useWhen "Use it to create straight lines connecting adjacent points in a rectangular grid of points."; }
-  methodSignature {
-    value List<List<Point>> grid source configuration.grid;
-    output List<Line> lines source algorithm.all.items;
+  about { summary "Straight axes along rectangular grid neighbors. Row-direction members precede column-direction members; each undirected edge occurs once."; useWhen "Use it to create straight lines connecting adjacent points in a rectangular grid of points."; }
+  outputs {
+    value List<List<Point>> grid source parameters.grid;
+    output List<Line> lines source steps.all.items;
   }
-  configuration { parameter List<List<Point>> grid required; }
-  algorithm {
+  parameters { parameter List<List<Point>> grid required; }
+  steps {
     module Collections.Grids.RelativePairs<Point> rowPairs;
     module Collections.Grids.RelativePairs<Point> columnPairs;
     module Geometry.Curves.ConnectPointPairs rowLines;

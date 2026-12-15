@@ -1,0 +1,19 @@
+{
+  "skill": "part-modelling",
+  "pick": [
+    "A plate 100 x 60 x 8 mm with four holes.",
+    "Model a simple bracket from scratch.",
+    "Loft a transition from a square to a circle.",
+    "Draw a flat plate with a slot in the middle.",
+    "Model a bottle with a swept handle.",
+    "add ribs",
+    "Add a stiffening rib under the plate.",
+    "make it more complex. add ribs and spar"
+  ],
+  "skip": [
+    "Make the plate 5 mm thicker.",
+    "Put the pin in the hole.",
+    "Check the assembly for collisions.",
+    "add M10 bolts"
+  ]
+}

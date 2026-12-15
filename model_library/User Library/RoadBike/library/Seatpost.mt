@@ -2,19 +2,18 @@ MT Seatpost {
   // A part of the RoadBike: drawn on its own axis along Z, the origin where it leaves the seat tube.
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A 27.2 mm seatpost: a hollow post running insertion deep into the seat tube, and a saddle clamp cradle across its head. The saddle rails sit on top of the cradle, at z = exposed + 24 mm."; }
+  about { summary "A 27.2 mm seatpost: a hollow post running insertion deep into the seat tube, and a saddle clamp cradle across its head. The saddle rails sit on top of the cradle, at z = exposed + 24 mm."; }
 
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.post.solid;
+  outputs {
+    output Solid solid source steps.post.solid;
   }
 
-  configuration {
+  parameters {
     parameter Length exposed domain [0.08 m,0.3 m] default 0.16 m;
     parameter Length insertion domain [0.08 m,0.2 m] default 0.12 m;
   }
 
-  algorithm {
+  steps {
     module Geometry.Solids.HollowTube tube;
     tube.x1 = 0 m; tube.y1 = 0 m; tube.z1 = 0 m - inputs.insertion;
     tube.x2 = 0 m; tube.y2 = 0 m; tube.z2 = inputs.exposed;

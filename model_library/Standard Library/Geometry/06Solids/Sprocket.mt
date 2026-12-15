@@ -1,11 +1,10 @@
 MT Sprocket {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "Toothed sprocket or gear wheel with a bore, lying in the XZ plane with its axis along Y and extruded in +Y by its thickness. The outline is a real polygon: per tooth two tip points and one root valley, so teeth is limited to 6..42 (126 vertices). Typical roller-chain pitch radius is teeth x 0.0127 m / (2 pi). Use it for chainrings, cassette cogs, jockey wheels and timing pulleys. at (a click on a face of onSolid) lays it on that face instead: its centre at the click and its axis along the face's outward normal, standing out of the face by its thickness; cx, cy, cz are then not used."; useWhen "Insert a toothed sprocket or gear wheel with a bore, positioned in the XZ plane and extruded along Y."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.tagged.solid;
+  about { summary "Toothed sprocket or gear wheel with a bore, lying in the XZ plane with its axis along Y and extruded in +Y by its thickness. The outline is a real polygon: per tooth two tip points and one root valley, so teeth is limited to 6..42 (126 vertices). Typical roller-chain pitch radius is teeth x 0.0127 m / (2 pi). Use it for chainrings, cassette cogs, jockey wheels and timing pulleys. at (a click on a face of onSolid) lays it on that face instead: its centre at the click and its axis along the face's outward normal, standing out of the face by its thickness; cx, cy, cz are then not used."; useWhen "Insert a toothed sprocket or gear wheel with a bore, positioned in the XZ plane and extruded along Y."; }
+  outputs {
+    output Solid solid source steps.tagged.solid;
   }
-  configuration {
+  parameters {
     parameter Length cx default 0 m;
     parameter Length cy default 0 m;
     parameter Length cz default 0 m;
@@ -16,10 +15,11 @@ MT Sprocket {
     parameter Length boreRadius domain [0.0005 m,10 m] default 0.01 m;
     parameter String material default "Steel";
     parameter String colour default "";
+    parameter Angle turn default 0 deg;
     parameter Solid onSolid optional;
     parameter List<Point> at default [];
   }
-  algorithm {
+  steps {
     let List<Point> outline = [];
     let Angle pitch = 360 deg / inputs.teeth;
     // A closed polygon holds at most 128 vertices: up to 42 teeth keep the flat-topped tooth (3 vertices), a bigger ring uses a pointed tooth (2 vertices)
@@ -28,9 +28,9 @@ MT Sprocket {
       module Geometry.Points.PointXYZ tipA;
       module Geometry.Points.PointXYZ tipB;
       module Geometry.Points.PointXYZ valley;
-      let Angle a0 = i * pitch - flank * pitch;
-      let Angle a1 = i * pitch + flank * pitch;
-      let Angle a2 = i * pitch + 0.5 * pitch;
+      let Angle a0 = inputs.turn + i * pitch - flank * pitch;
+      let Angle a1 = inputs.turn + i * pitch + flank * pitch;
+      let Angle a2 = inputs.turn + i * pitch + 0.5 * pitch;
       tipA.x = inputs.cx + inputs.tipRadius * cos(a0);
       tipA.y = inputs.cy;
       tipA.z = inputs.cz + inputs.tipRadius * sin(a0);

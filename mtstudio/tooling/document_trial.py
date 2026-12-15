@@ -20,7 +20,7 @@ from pathlib import Path
 
 from mtstudio.documents import compare, importer, library, links
 
-MODEL = 'MT Trial {\n  descriptor { usage Template; }\n  methodSignature { value Length span source configuration.span; }\n  configuration { parameter Length span domain [0.05 m, 0.5 m] default 0.12 m; }\n  algorithm { }\n}\n'
+MODEL = 'MT Trial {\n  descriptor { usage Template; }\n  outputs { value Length span source parameters.span; }\n  parameters { parameter Length span domain [0.05 m, 0.5 m] default 0.12 m; }\n  steps { }\n}\n'
 
 
 def trial(folder: Path, root: Path) -> dict:

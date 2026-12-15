@@ -1,16 +1,15 @@
 MT JointsDemo {
   descriptor { version "0.1"; usage Instance; }
-  naturalLanguage { summary "A base plate with a flap hinged along its back edge (RevoluteJoint, stops at 0 and 100 deg) and a block on a slide along its top (SliderJoint, stops at 0 and 100 mm). Drive joints gives flapAngle and slide sliders that stop at those limits, and open (the factor of ExplodeSolids) opens the whole assembly into an exploded view: 0 is as designed. Interference in Assemble > Motion checks the parts at any pose."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.view.exploded;
+  about { summary "A base plate with a flap hinged along its back edge (RevoluteJoint, stops at 0 and 100 deg) and a block on a slide along its top (SliderJoint, stops at 0 and 100 mm). Drive joints gives flapAngle and slide sliders that stop at those limits, and open (the factor of ExplodeSolids) opens the whole assembly into an exploded view: 0 is as designed. Interference in Assemble > Motion checks the parts at any pose."; }
+  outputs {
+    output List<Solid> parts source steps.view.exploded;
   }
-  configuration {
+  parameters {
     parameter Angle flapAngle domain [0 deg,100 deg] default 0 deg;
     parameter Length slide domain [0 m,0.1 m] default 0.02 m;
     parameter Real open domain [0,3] default 0;
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ origin;
     origin.x = 0 m;
     origin.y = 0 m;

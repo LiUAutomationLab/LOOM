@@ -1,25 +1,25 @@
 MT ExtrudeSurface {
   descriptor { version "0.2"; usage Template; implementation Primitive; }
-  naturalLanguage { summary "A surface made by sweeping a spline along a straight direction: the spline passes through points (a wing section, a duct profile), and the surface is that curve moved length along (dx, dy, dz). The direction need not be of unit length. Use it for a skin or panel of constant section, then thicken it with ThickenSurface; the thickness becomes a parameter. Give curve instead of points to sweep any curve (a sketch path, a section line, a polyline). extent symmetric sweeps length in all, half each way; two sides sweeps length one way and length2 the other; startOffset moves the start along the direction first. directionFrom picks where the direction comes from: xyz (dx, dy, dz), plane normal (square to plane: a sketch's plane or a datum plane; with no plane, square to the plane the curve lies in) or line or edge (along axis, or a click on a straight edge or round face: axisAt on axisSolid). reverse turns it the other way."; useWhen "Use it to create a surface by moving a spline along a straight direction, unlike SweepSurface which follows a curved path."; }
-  methodSignature {
-    value List<Point> points source configuration.points;
-    value Curve curve source configuration.curve optional;
-    value Real dx source configuration.dx;
-    value Real dy source configuration.dy;
-    value Real dz source configuration.dz;
-    value Length length source configuration.length;
-    value String extent source configuration.extent;
-    value Length length2 source configuration.length2;
-    value Length startOffset source configuration.startOffset;
-    value String directionFrom source configuration.directionFrom;
-    value Plane plane source configuration.plane optional;
-    value Line axis source configuration.axis optional;
-    value Solid axisSolid source configuration.axisSolid optional;
-    value List<Point> axisAt source configuration.axisAt;
-    value Boolean reverse source configuration.reverse;
+  about { summary "A surface made by sweeping a spline along a straight direction: the spline passes through points (a wing section, a duct profile), and the surface is that curve moved length along (dx, dy, dz). The direction need not be of unit length. Use it for a skin or panel of constant section, then thicken it with ThickenSurface; the thickness becomes a parameter. Give curve instead of points to sweep any curve (a sketch path, a section line, a polyline). extent symmetric sweeps length in all, half each way; two sides sweeps length one way and length2 the other; startOffset moves the start along the direction first. directionFrom picks where the direction comes from: xyz (dx, dy, dz), plane normal (square to plane: a sketch's plane or a datum plane; with no plane, square to the plane the curve lies in) or line or edge (along axis, or a click on a straight edge or round face: axisAt on axisSolid). flip turns it the other way."; useWhen "Use it to create a surface by moving a spline along a straight direction, unlike SweepSurface which follows a curved path."; }
+  outputs {
+    value List<Point> points source parameters.points;
+    value Curve curve source parameters.curve optional;
+    value Real dx source parameters.dx;
+    value Real dy source parameters.dy;
+    value Real dz source parameters.dz;
+    value Length length source parameters.length;
+    value String extent source parameters.extent;
+    value Length length2 source parameters.length2;
+    value Length startOffset source parameters.startOffset;
+    value String directionFrom source parameters.directionFrom;
+    value Plane plane source parameters.plane optional;
+    value Line axis source parameters.axis optional;
+    value Solid axisSolid source parameters.axisSolid optional;
+    value List<Point> axisAt source parameters.axisAt;
+    value Boolean flip source parameters.flip;
     output Surface surface;
   }
-  configuration {
+  parameters {
     parameter List<Point> points default [];
     parameter Curve curve optional;
     parameter Real dx domain [-1000,1000] default 1;
@@ -34,9 +34,9 @@ MT ExtrudeSurface {
     parameter Line axis optional;
     parameter Solid axisSolid optional;
     parameter List<Point> axisAt default [];
-    parameter Boolean reverse default false;
+    parameter Boolean flip default false;
   }
-  algorithm {
+  steps {
     operation extrudeSurface;
   }
 }

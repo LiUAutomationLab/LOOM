@@ -261,7 +261,9 @@ def tab(raw):
     piece = _box(corner, _mul(width, d), _mul(length + overlap, o), _mul(-t, n))
     spec = {'op': 'boolean', 'kind': 'union', 'a': spec_of(solid), 'b': piece}
     result = _carry(native_solid(spec), solid)
-    result['sheet'] = sheet
+    from mtstudio.kernel.geometry_sheet import _panel_of
+    from mtstudio.kernel.geometry_sheet_joined import with_tab
+    result['sheet'] = with_tab(sheet, _panel_of(sheet, foot), piece)      # on a flange the tab is laid out with it (it was missing from the flat pattern)
     return result
 
 

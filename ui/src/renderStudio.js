@@ -12,6 +12,7 @@
 //   mt-render-query   detail: { what: 'view' | 'turn' (azimuth, elevation) | 'place' (camera), reply({ camera, selected }) }   read or move the view
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { shapeEdgesGeometry } from './shapeEdges.js';
 import { fetchRetrying } from './networkRetry.js';   // the materials list waits for a server still starting (HP-06)
 
 export const RENDER_SIZES = [['view', 'View size'], ['1280x720', '1280 × 720'], ['1920x1080', '1920 × 1080 (Full HD)'], ['2560x1440', '2560 × 1440'],
@@ -317,7 +318,7 @@ export function attachRenderStudio({ scene, getCamera, renderer, wake = () => {}
       mesh.material = physical;
       let lookEdges = null;
       if (spec) {   // the look's own edges, in its colours: the view's edges are shared by every solid and stay as they are
-        lookEdges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 28), new THREE.LineBasicMaterial({ color: spec.edge.color, transparent: true, opacity: spec.edge.opacity, depthWrite: false }));
+        lookEdges = new THREE.LineSegments(shapeEdgesGeometry(mesh.geometry, mesh.userData.preview?.face_ends), new THREE.LineBasicMaterial({ color: spec.edge.color, transparent: true, opacity: spec.edge.opacity, depthWrite: false }));
         lookEdges.raycast = () => {}; lookEdges.userData.renderStudio = true; mesh.add(lookEdges);
       }
       const tint = spec ? { color: physical.color.clone(), emissive: physical.emissive.clone(), emissiveIntensity: physical.emissiveIntensity } : null;

@@ -5,7 +5,7 @@ one field: the whole field is either picks or words. This module answers, for a 
 pick is named by exactly one word that matches that face and no other face of the operand now. It never changes the model: the dialog
 offers the result as a choice, because a rule matches every face that fits it later too (`normal:+z` names two faces once a boss is added).
 
-The operand is evaluated by swapping the model's outputs for it (`output Solid probe source algorithm.<module>.<port>;`), so it is exactly
+The operand is evaluated by swapping the model's outputs for it (`output Solid probe source steps.<module>.<port>;`), so it is exactly
 the solid the operation will receive. Faces come from the mesh (`face_ends` says which triangles belong to which face), with the same rules
 as the kernel's `_select_faces`.
 """
@@ -26,7 +26,7 @@ MAX_TRIANGLES = 60000
 
 
 def probe_source(source: str, operand: str) -> str | None:
-    """The model with its outputs replaced by one output, the operand; None when the model has no outputs to replace."""
+    """The model with its outputs replaced by one output, the operand; None when the model has no outputs section to replace."""
     section = next((row for row in sections(source) if row['name'] == 'methodSignature'), None)
     if not section:
         return None
@@ -38,7 +38,7 @@ def probe_source(source: str, operand: str) -> str | None:
     for match in reversed(found[1:]):
         out = out[:match.start()] + out[match.end():]
     first = found[0]
-    return out[:first.start()] + f'output Solid probe source algorithm.{operand};' + out[first.end():]
+    return out[:first.start()] + f'output Solid probe source steps.{operand};' + out[first.end():]
 
 
 def _cross(a, b):
@@ -146,7 +146,7 @@ def pick_words(root: Path, source: str, source_path: str, params: dict) -> dict:
     Returns {words: [..], meanings: {word: text}} when every pick is named by one word, else {words: None, reason}."""
     operand = str(params.get('solid') or '').strip()
     picks = params.get('picks') or []
-    if not OPERAND.match(operand) or operand.split('.')[0] in ('inputs', 'configuration', 'algorithm'):
+    if not OPERAND.match(operand) or operand.split('.')[0] in ('inputs', 'parameters', 'configuration', 'steps', 'algorithm'):
         return {'words': None, 'reason': 'the solid is not a plain module output'}
     if not picks:
         return {'words': None, 'reason': 'no picks'}
@@ -296,7 +296,7 @@ def pick_edge_words(root: Path, source: str, source_path: str, params: dict) -> 
     face words names alone, else {words: None, reason}."""
     operand = str(params.get('solid') or '').strip()
     picks = params.get('picks') or []
-    if not OPERAND.match(operand) or operand.split('.')[0] in ('inputs', 'configuration', 'algorithm'):
+    if not OPERAND.match(operand) or operand.split('.')[0] in ('inputs', 'parameters', 'configuration', 'steps', 'algorithm'):
         return {'words': None, 'reason': 'the solid is not a plain module output'}
     if not picks:
         return {'words': None, 'reason': 'no picks'}
@@ -373,7 +373,7 @@ def pick_corner_words(root: Path, source: str, source_path: str, params: dict) -
     import itertools
     operand = str(params.get('solid') or '').strip()
     picks = params.get('picks') or []
-    if not OPERAND.match(operand) or operand.split('.')[0] in ('inputs', 'configuration', 'algorithm'):
+    if not OPERAND.match(operand) or operand.split('.')[0] in ('inputs', 'parameters', 'configuration', 'steps', 'algorithm'):
         return {'words': None, 'reason': 'the solid is not a plain module output'}
     if not picks:
         return {'words': None, 'reason': 'no picks'}

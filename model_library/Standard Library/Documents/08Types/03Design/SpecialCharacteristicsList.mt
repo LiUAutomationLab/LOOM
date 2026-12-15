@@ -1,6 +1,6 @@
 MT SpecialCharacteristicsList extends Documents.Profiles.ListProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "list"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "Characteristics that need special control in production.";
     concepts {
       Documents.Type;

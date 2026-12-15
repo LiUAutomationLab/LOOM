@@ -4,16 +4,19 @@ import { X } from 'lucide-react';
 // Small in-app replacement for window.confirm / window.prompt, so questions look the same everywhere and
 // work where native dialogs are blocked. With `value` defined it asks for text; otherwise it just confirms.
 // `alternative`: { label, onSubmit } adds a second answer beside the main one (Suppress with dependents beside Suppress anyway, audit PF-035).
-export default function AskDialog({ title, message, value, confirmLabel = 'OK', danger = false, onSubmit, onCancel, alternative = null }) {
+// `check`: { label, checked } adds one tick box; its state is the second argument of onSubmit (Also delete absorbed features, 2026-12-10).
+export default function AskDialog({ title, message, value, confirmLabel = 'OK', danger = false, onSubmit, onCancel, alternative = null, check = null }) {
   const [text, setText] = useState(value ?? '');
+  const [ticked, setTicked] = useState(Boolean(check?.checked));
   const asks = value !== undefined;
   return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onCancel(); }}>
     <form className="modal ask-dialog" role="dialog" aria-modal="true" aria-labelledby="ask-title"
-      onSubmit={event => { event.preventDefault(); if (!asks || text.trim()) onSubmit(text.trim()); }} onKeyDown={event => { if (event.key === 'Escape') onCancel(); }}>
+      onSubmit={event => { event.preventDefault(); if (!asks || text.trim()) onSubmit(text.trim(), ticked); }} onKeyDown={event => { if (event.key === 'Escape') onCancel(); }}>
       <div className="modal-heading"><h2 id="ask-title">{title}</h2>
         <button type="button" className="icon-button" title="Close" aria-label="Close" onClick={onCancel}><X size={16} /></button></div>
       <div className="modal-body">
         {message && <p className="ask-message">{message}</p>}
+        {check && <label className="ask-check"><input type="checkbox" checked={ticked} onChange={event => setTicked(event.target.checked)} /> {check.label}</label>}
         {asks && <label className="field"><span>Name</span><input aria-label="Name" autoFocus value={text} spellCheck={false} onChange={event => setText(event.target.value)} /></label>}
       </div>
       <div className="modal-actions"><button type="button" className="button" onClick={onCancel}>Cancel</button>

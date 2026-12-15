@@ -11,6 +11,7 @@ FAMILIES = {
     'length': {'m': 1.0, 'mm': 1e-3, 'cm': 1e-2, 'km': 1e3, 'um': 1e-6, 'in': 0.0254, 'ft': 0.3048},
     'area': {'m2': 1.0, 'mm2': 1e-6, 'cm2': 1e-4},
     'volume': {'m3': 1.0, 'mm3': 1e-9, 'cm3': 1e-6, 'l': 1e-3},
+    'second moment': {'m4': 1.0, 'cm4': 1e-8, 'mm4': 1e-12},      # of area, as a section's stiffness in bending is stated
     'mass': {'kg': 1.0, 'g': 1e-3, 't': 1e3, 'lb': 0.45359237},
     'angle': {'deg': 1.0, 'rad': 57.29577951308232},
     'time': {'s': 1.0, 'ms': 1e-3, 'min': 60.0, 'h': 3600.0, 'day': 86400.0},
@@ -23,7 +24,9 @@ FAMILIES = {
     'frequency': {'hz': 1.0, 'khz': 1e3, 'mhz': 1e6},
     'temperature': {'k': 1.0, 'degc': 1.0},   # differences (dT), not readings: no offset between kelvin and degrees Celsius is applied
     'power': {'w': 1.0, 'kw': 1e3},
-    'speed': {'m/s': 1.0, 'km/h': 1 / 3.6},
+    'speed': {'m/s': 1.0, 'mm/s': 1e-3, 'm/min': 1 / 60, 'km/h': 1 / 3.6, 'ft/s': 0.3048, 'ft/min': 0.3048 / 60},
+    'rotation speed': {'rpm': 1.0, 'r/min': 1.0, '1/min': 1.0},
+    'flow': {'m3/s': 1.0, 'm3/h': 1 / 3600, 'l/s': 1e-3, 'l/min': 1e-3 / 60},
     'density': {'kg/m3': 1.0},
     'count': {'': 1.0, 'count': 1.0},
     'ratio': {'ratio': 1.0, '%': 0.01},

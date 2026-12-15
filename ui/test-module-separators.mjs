@@ -7,7 +7,7 @@ const marked = text => { const rows = text.split('\n'), index = indexSource(text
 
 test('a line goes above each module block, not under the section opening', () => {
   const text = `MT Box {
-  algorithm {
+  steps {
     module Geometry.Sketches.Sketch sketch1;
     sketch1.plane = plane_xy.plane;
     module Geometry.Solids.ExtrudeClosedProfile extrude1;
@@ -25,7 +25,7 @@ test('a line goes above each module block, not under the section opening', () =>
 
 test('runs of one-line modules get no stripes, but a block after them still gets its line', () => {
   const text = `MT Bike {
-  algorithm {
+  steps {
     let Length az = inputs.wheelR;
     module Geometry.Points.PointXYZ hubFrame; hubFrame.x = 0 m; hubFrame.z = 0 m;
     module Geometry.Points.PointXYZ rearAxle; rearAxle.x = 0 m;
@@ -39,7 +39,7 @@ test('runs of one-line modules get no stripes, but a block after them still gets
 
 test('where a "Tool ×3" group header starts, no second line is drawn', () => {
   const text = `MT Plate {
-  algorithm {
+  steps {
     module Geometry.Solids.Box base;
     base.size = 1 m;
     module Hardware.IsoHole h1;
@@ -55,7 +55,7 @@ test('where a "Tool ×3" group header starts, no second line is drawn', () => {
 
 test('the line goes above the comments that belong to a module, not between them', () => {
   const text = `MT Box {
-  algorithm {
+  steps {
     module Geometry.Solids.Box base;
     base.size = 1 m;
 

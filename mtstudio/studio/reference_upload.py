@@ -4,6 +4,7 @@ works; this only saves the user finding where the file has to go (tool guide aud
 from __future__ import annotations
 
 import hashlib
+import io
 import re
 from pathlib import Path
 
@@ -43,6 +44,12 @@ def save_reference(library, source, stream, length, original_name):
     """Save an uploaded file in the model's project folder; {'path': its library path, 'reused': whether the same file was there already}."""
     library = Path(library).resolve()
     suffix = Path(original_name or '').suffix.lower()
+    if suffix == '.dwg':      # kept as the DXF it holds, which is what the classes read
+        from mtstudio.studio import dwg_files
+        if not 0 < length <= dwg_files.MAX_BYTES:
+            raise ValueError('The DWG file is empty or larger than 100 MB')
+        data = dwg_files.to_dxf(stream.read(length))
+        return save_reference(library, source, io.BytesIO(data), len(data), Path(original_name).stem + '.dxf')
     if suffix not in SUFFIXES:
         raise ValueError(f'LOOM does not read {suffix or "files without an extension"} files here')
     if length <= 0 or length > MAX_BYTES:

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CircleCheck, CircleX, Copy, Info, TriangleAlert, X } from 'lucide-react';
-import { KIND_LABELS } from './describeProblem.js';
+import { PLAIN_TITLE } from './describeProblem.js';
 import { isRoutine } from './noticeStore.js';
 import './notices.css';
 
@@ -9,7 +9,7 @@ const FOLD_ANIMATION_MS = 260;
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const clock = time => new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-/** Runs `done` after `ms`, held while `paused`; restarts when `stamp` changes (a repeat of the same notice). */
+/** Runs `done` after `ms`, held while `paused`; restarts when `stamp` changes (a repeat of the same problem). */
 function useTimer(ms, paused, stamp, done) {
   const latest = useRef(done); latest.current = done;
   useEffect(() => {
@@ -43,31 +43,25 @@ function NoticePill({ notice, onFold, onDismiss }) {
   </div>;
 }
 
-// A problem, a warning or a notice with buttons: a card at the bottom right of the 3D view that folds into the status bar's bell
-// after a few seconds. Pointing at it or tabbing into it holds it; closing it marks it read.
-function NoticeCard({ notice, onDismiss, onFold, onAction }) {
+// A problem, a warning or a notice with buttons: the same one line in its colour (user, 2026-12-12: the red card said everything the bell's list
+// then said again). Its first button is here; Details opens the notice list, which has the whole text and every button. When its time is up it
+// goes into the bell, which counts it only from then. Pointing at it or tabbing into it holds it; closing it marks it read.
+const LIST_ONLY = new Set(['help.explain']);
+function ProblemLine({ notice, onDismiss, onFold, onAction, onDetails }) {
   const [paused, setPaused] = useState(false), [folding, setFolding] = useState(false);
-  const Icon = ICONS[notice.kind];
+  const Icon = ICONS[notice.kind], action = notice.actions.find(item => !LIST_ONLY.has(item.id));
   const fold = () => { if (reducedMotion()) { onFold(notice.id); return; } setFolding(true); window.setTimeout(() => onFold(notice.id), FOLD_ANIMATION_MS); };
   useTimer(notice.autoMs, paused, notice.stamp, fold);
-  const heading = notice.title || KIND_LABELS[notice.kind];
-  return <li className={`notice notice-${notice.kind}${folding ? ' is-folding' : ''}`} role={notice.kind === 'error' || notice.kind === 'warning' ? 'alert' : 'status'}
+  return <div className={`notice-pill notice-line notice-${notice.kind}${folding ? ' is-folding' : ''}`} role={notice.kind === 'error' || notice.kind === 'warning' ? 'alert' : 'status'}
     onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}
     onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onDismiss(notice.id); } }}>
-    <header className="notice-head">
-      <span className="notice-icon" aria-hidden="true"><Icon size={15} /></span>
-      <strong>{heading}</strong>
-      {notice.count > 1 && <em className="notice-count" title={`This happened ${notice.count} times`}>×{notice.count}</em>}
-      <button type="button" className="notice-close" aria-label={`Dismiss: ${heading}`} onClick={() => onDismiss(notice.id)}><X size={14} /></button>
-    </header>
-    <div className="notice-body">
-      <p>{notice.message}</p>
-      <Details notice={notice} />
-      {notice.actions.length > 0 && <div className="notice-actions">{notice.actions.map(action =>
-        <button key={action.id} type="button" className="notice-action" onClick={() => { onAction?.(action.id, notice); onDismiss(notice.id); }}>{action.label}</button>)}</div>}
-    </div>
-    {notice.autoMs > 0 && <i className="notice-timer" key={notice.stamp} style={{ animationDuration: `${notice.autoMs}ms`, animationPlayState: paused ? 'paused' : 'running' }} aria-hidden="true" />}
-  </li>;
+    <span className="notice-icon" aria-hidden="true"><Icon size={14} /></span>
+    <span className="notice-pill-text" title={notice.message}>{notice.title && notice.title !== PLAIN_TITLE ? <strong>{notice.title}. </strong> : null}{notice.message}</span>
+    {notice.count > 1 && <em className="notice-count" title={`This happened ${notice.count} times`}>×{notice.count}</em>}
+    {action && <button type="button" className="notice-link" onClick={() => { onAction?.(action.id, notice); onDismiss(notice.id); }}>{action.label}</button>}
+    <button type="button" className="notice-link" onClick={() => { onDetails(notice.id); onDismiss(notice.id); }}>Details</button>
+    <button type="button" className="notice-close" aria-label="Dismiss" onClick={() => onDismiss(notice.id)}><X size={13} /></button>
+  </div>;
 }
 
 /** The session's notice list, opened from the bell in the status bar (or the palette's "Show notices"). */
@@ -106,26 +100,20 @@ function NoticeList({ log, fresh, onClose, onAction, onForget }) {
 let lastRibbonEdge = 120;   // the ribbon's lower edge when last seen (px from the top); 120 until one has been measured
 
 // Where "in the 3D view" is today: the visible viewport's box, and the line above whatever sits along its bottom (the view
-// toolbar, the history strip, the helper) so the pill and cards never cover them. No 3D view (Start page, Code tab): the window.
+// toolbar, the history strip, the helper) so the lines never cover them. No 3D view (Start page, Code tab): the window.
 function placeInView(root) {
   const views = [...window.document.querySelectorAll('.three-viewport')].map(node => node.getBoundingClientRect()).filter(box => box.width > 200 && box.height > 160);
   const view = views.sort((a, b) => b.width * b.height - a.width * a.height)[0];
-  if (!view) { for (const name of ['--nv-bottom', '--nv-centre', '--nv-right', '--nv-width', '--nv-cards-lift', '--nv-pill-max']) root.style.removeProperty(name); return; }
+  if (!view) { for (const name of ['--nv-bottom', '--nv-centre', '--nv-pill-max']) root.style.removeProperty(name); return; }
   const blockers = [...window.document.querySelectorAll('.three-bottom-toolbar, .history-strip, .hb')].map(node => node.getBoundingClientRect())
     .filter(box => box.height > 0 && box.top < view.bottom && box.bottom > view.bottom - 180 && box.right > view.left && box.left < view.right);
   const line = Math.min(view.bottom, ...blockers.map(box => box.top));
   root.style.setProperty('--nv-bottom', `${Math.round(window.innerHeight - line + 10)}px`);
   root.style.setProperty('--nv-centre', `${Math.round((view.left + view.right) / 2)}px`);
-  root.style.setProperty('--nv-right', `${Math.round(window.innerWidth - view.right + 14)}px`);
-  root.style.setProperty('--nv-width', `${Math.round(view.width)}px`);
-  // the centred line and a card side by side when the view is wide (the line stops short of the cards); in a narrower view
-  // the line may use the width and the cards sit one line higher, above it
-  const wide = view.width >= 1200;
-  root.style.setProperty('--nv-cards-lift', wide ? '0px' : '42px');
-  root.style.setProperty('--nv-pill-max', `${Math.round(wide ? Math.min(620, view.width - 2 * 384) : view.width - 40)}px`);
+  root.style.setProperty('--nv-pill-max', `${Math.round(Math.min(620, view.width - 40))}px`);
 }
 
-/** Notices on screen (one routine line and up to two cards) and the notice list. */
+/** Notices on screen (one routine line and one problem line) and the notice list. */
 export default function NoticeCenter({ notices, log = [], onDismiss, onFold, onAction, onSeen, onForget }) {
   const [listOpen, setListOpen] = useState(false), [fresh, setFresh] = useState(new Set());
   const logRef = useRef(log); logRef.current = log;
@@ -159,12 +147,15 @@ export default function NoticeCenter({ notices, log = [], onDismiss, onFold, onA
     window.addEventListener('resize', place);
     return () => { window.clearInterval(every); window.removeEventListener('resize', place); };
   }, [notices.length]);
-  const pill = notices.filter(isRoutine).at(-1), cards = notices.filter(item => !isRoutine(item));
+  const pill = notices.filter(isRoutine).at(-1), problem = notices.filter(item => !isRoutine(item)).at(-1);
+  const details = id => { openRef.current = true; setFresh(new Set([id])); onSeen?.(); setListOpen(true); };
   const close = React.useCallback(() => setListOpen(false), []);
   return <>
     {notices.length > 0 && <section className="notice-stack" aria-label="Notifications">
-      {cards.length > 0 && <ul className="notice-cards">{cards.map(notice => <NoticeCard key={notice.id} notice={notice} onDismiss={onDismiss} onFold={onFold} onAction={onAction} />)}</ul>}
-      {pill && <div className="notice-pill-holder"><NoticePill key={pill.id} notice={pill} onFold={onFold} onDismiss={onDismiss} /></div>}
+      <div className="notice-pill-holder">
+        {problem && <ProblemLine key={problem.id} notice={problem} onDismiss={onDismiss} onFold={onFold} onAction={onAction} onDetails={details} />}
+        {pill && <NoticePill key={pill.id} notice={pill} onFold={onFold} onDismiss={onDismiss} />}
+      </div>
     </section>}
     {listOpen && <NoticeList log={log} fresh={fresh} onClose={close} onAction={onAction} onForget={onForget} />}
   </>;

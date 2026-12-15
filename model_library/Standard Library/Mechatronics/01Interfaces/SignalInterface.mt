@@ -1,6 +1,6 @@
 MT SignalInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries one signal between two elements: what it means, its type and its range.";
     concepts {
       Interfaces.MechatronicsInterface;

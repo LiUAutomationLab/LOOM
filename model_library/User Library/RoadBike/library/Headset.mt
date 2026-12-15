@@ -2,20 +2,19 @@ MT Headset {
   // A part of the RoadBike: drawn with the head tube bottom on the origin, z up the steering axis (the head tube runs from z = 0 to headLen).
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "An integrated IS42/28.6 headset for a 1-1/8 in steerer: a crown race under the head tube, two 41.8 mm cartridge bearings (28.6 mm inner race) at the ends of the 41.8 mm head tube bore, a split compression ring and a dust cover on the upper bearing (stack 6 mm above the head tube), and the top cap with its M6 x 30 bolt on top of the stem. Each body is its own solid with its own material (solids). The head tube is bored 41.8 mm."; }
+  about { summary "An integrated IS42/28.6 headset for a 1-1/8 in steerer: a crown race under the head tube, two 41.8 mm cartridge bearings (28.6 mm inner race) at the ends of the 41.8 mm head tube bore, a split compression ring and a dust cover on the upper bearing (stack 6 mm above the head tube), and the top cap with its M6 x 30 bolt on top of the stem. Each body is its own solid with its own material (solids). The head tube is bored 41.8 mm."; }
 
-  methodSignature {
-    values configuration;
-    output List<Solid> solids source algorithm.parts;
+  outputs {
+    output List<Solid> solids source steps.parts;
   }
 
-  configuration {
+  parameters {
     parameter Length headLen domain [0.1 m,0.22 m] default 0.17 m;
     parameter Length spacers domain [0 m,0.04 m] default 0.02 m;
     parameter Length stemHeight domain [0.035 m,0.045 m] default 0.04 m;
   }
 
-  algorithm {
+  steps {
     let Length stack = 0.006 m;
     let Length capZ = inputs.headLen + stack + inputs.spacers + inputs.stemHeight;
     module Geometry.Planes.StandardPlane front;

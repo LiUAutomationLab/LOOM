@@ -6,9 +6,9 @@ import { indexSource, localDiagnostics, unknownNames } from './src/mtSymbols.js'
 
 const SOURCE = `MT Frame {
   descriptor { version "0.1"; usage Instance; }
-  methodSignature { value Length width source configuration.width; }
-  configuration { parameter Length width domain [0 m,1 m] default 0.5 m; }
-  algorithm {
+  outputs { value Length width source parameters.width; }
+  parameters { parameter Length width domain [0 m,1 m] default 0.5 m; }
+  steps {
     let List<Length> sizes = [];
     for each piece in [1, 2, 3] { append piece * inputs.width + 2 mm to sizes; }
     let Length half = inputs.width / 2 + widht;   // widht is a typo

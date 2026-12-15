@@ -14,6 +14,8 @@ knowledge Geometry.Assembly.Component {
   input angle "the turn of the component about its axis in the assembly";
   input parent "the component this one sits in; empty means top level";
   input grounded "whether the component is fixed so mates cannot move it";
+  input material "the material given to every solid of the component; empty keeps each solid's own";
+  input colour "the colour given to every solid of the component; empty keeps each solid's own";
   aliases { "component"; "sub-assembly"; "subassembly"; "make component"; }
   works "names parts as one component with its own origin and units, and places it rigidly in the assembly";
   shows { section component; kind add; why "a standard part: it goes into an assembly as a component"; }

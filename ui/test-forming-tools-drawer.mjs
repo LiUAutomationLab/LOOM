@@ -1,3 +1,4 @@
+import { studioForTests } from './studioForTests.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
@@ -5,7 +6,7 @@ import { chromium } from 'playwright-core';
 // Sheet > Create > Tool catalogue opens the forming tools drawer; picking a tool opens its feature with the tool set. Run against a Studio
 // (on a scratch library) that has User Library/CadTools/SheetMetalTrayDemo.mt:
 //   STUDIO_URL=http://127.0.0.1:3097/ node test-forming-tools-drawer.mjs
-const base = process.env.STUDIO_URL || 'http://127.0.0.1:3031/';
+const base = studioForTests();
 const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
 test('Forming tools: the drawer lists the catalogue by kind, searches, and a pick opens the feature with that tool', async () => {

@@ -1,11 +1,11 @@
 MT CombinationSpanner {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A 17 mm combination spanner lying flat on the plane z = 0 along +X: a ring end with a twelve-point bore at the origin, an open jaw turned 15 degrees at the far end, and a tapered shank with a recessed panel on both faces (Engrave). The ends are chamfered discs; the outline of the shank flares into them through arcs. One chrome steel body."; }
-  methodSignature {
-    output Solid solid source algorithm.tagged.solid;
+  about { summary "A 17 mm combination spanner lying flat on the plane z = 0 along +X: a ring end with a twelve-point bore at the origin, an open jaw turned 15 degrees at the far end, and a tapered shank with a recessed panel on both faces (Engrave). The ends are chamfered discs; the outline of the shank flares into them through arcs. One chrome steel body."; }
+  outputs {
+    output Solid solid source steps.tagged.solid;
   }
-  configuration { }
-  algorithm {
+  parameters { }
+  steps {
     module Geometry.Planes.StandardPlane ground;
     ground.orientation = "XY";
 

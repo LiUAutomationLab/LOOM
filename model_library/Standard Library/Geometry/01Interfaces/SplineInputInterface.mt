@@ -1,6 +1,6 @@
 MT SplineInputInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries spline points plus optional first- and last-point tangency definitions.";
     concepts {
       Interfaces.GeometryInterface;

@@ -1,20 +1,19 @@
 MT Truss {
   descriptor { version "0.15"; usage Template; }
-  naturalLanguage { summary "B2 truss: declared MT components connected through readable algorithm bindings. Open MovePoints to inspect the ordered point loop."; }
-  methodSignature {
-    values configuration;
-    output List<Curve> beams source algorithm.beams.items;
-    output List<Solid> joints source algorithm.jointSpheres.solids;
-    output List<Point> jointCenters source algorithm.web.results;
+  about { summary "B2 truss: declared MT components connected through readable algorithm bindings. Open MovePoints to inspect the ordered point loop."; }
+  outputs {
+    output List<Curve> beams source steps.beams.items;
+    output List<Solid> joints source steps.jointSpheres.solids;
+    output List<Point> jointCenters source steps.web.results;
   }
-  configuration {
+  parameters {
     parameter Line baseline default {startPoint:{coordinates:[0 m,0 m,0 m]},endPoint:{coordinates:[8 m,0 m,0 m]}};
     parameter Integer runCount domain [2,64] default 8;
     parameter Length height domain [0.001 m,1000 m] default 2 m;
     parameter Length jointRadius domain [0.000001 m,10 m] default 0.08 m;
   }
 
-  algorithm {
+  steps {
     module Collections.Math.MultiplyInteger divisions;
     module Geometry.Curves.DivideLine divided;
     module Collections.Lists.DispatchPattern<Point> alternating;

@@ -1,3 +1,4 @@
+import { studioForTests } from './studioForTests.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
@@ -5,7 +6,7 @@ import { chromium } from 'playwright-core';
 // The helpers (Oscar, Aref, Mehdi, Hamideh): the people button in the panel header picks one, the choice is kept, and each has a flat drawing where
 // WebGL is not available. Run against a Studio:   STUDIO_URL=http://127.0.0.1:3095/ node test-personas-browser.mjs
 // SHOTS=<folder> also saves a picture of each helper.
-const base = process.env.STUDIO_URL || 'http://127.0.0.1:3031/';
+const base = studioForTests();
 const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const IDS = ['oscar', 'aref', 'mehdi', 'hamideh'], NAMES = ['Oscar', 'Aref', 'Mehdi', 'Hamideh'];
 

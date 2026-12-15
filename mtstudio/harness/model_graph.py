@@ -66,7 +66,7 @@ def pages(root, source_path: str, source: str | None = None, build: bool = True)
         page(f'step:{name}', 'step', name, f'{name} is a {qualified.rsplit(".", 1)[-1]} ({qualified}). Given: {shown}.',
              qualified=qualified, inputs=given, words=' '.join(_words(name) + _words(qualified.rsplit('.', 1)[-1])))
         link('model', 'has step', f'step:{name}', 'in')
-    found = re.search(r'\bconfiguration\s*\{(.*?)(?:\balgorithm\s*\{|\Z)', source, re.S)     # the model's own parameters
+    found = re.search(r'\b(?:parameters|configuration)\s*\{(.*?)(?:\b(?:steps|algorithm)\s*\{|\Z)', source, re.S)     # the model's own parameters
     for kind, name, rest in PARAMETER.findall(found.group(1) if found else ''):
         default = re.search(r'\bdefault\s+(.+)$', rest.strip())
         page(f'parameter:{name}', 'parameter', name, f'The parameter {name}: {kind.strip()}' + (f', default {default.group(1).strip()}' if default else '') + '.',
@@ -117,7 +117,7 @@ def _built(root, source_path, source, graph, page, link) -> None:
     if not (measured.get('builds') and meshes):
         return
     try:
-        faces = part_names.name_faces(meshes[0])
+        faces = part_names.name_faces(meshes[0], steps=part_names.steps_of(result))
     except Exception:   # noqa: BLE001
         return
     for row in faces:

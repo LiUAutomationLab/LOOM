@@ -240,11 +240,11 @@ def dimension(root, source_path, source, state, chat):
 
 def _faces_with_normals(root, source_path, source):
     from mtstudio.kernel import face_names as fn
-    from mtstudio.kernel.geometry_export import evaluated_meshes
+    from mtstudio.studio.drawing_stage import subject_meshes
     from mtstudio.kernel.geometry_kernel import build_shape
     from mtstudio.language.mt_drawing import parse_drawing, resolve_subject
     parsed = parse_drawing(source)
-    meshes, _ = evaluated_meshes(root, resolve_subject(root, parsed['subject'], source_path))
+    meshes, _ = subject_meshes(root, resolve_subject(root, parsed['subject'], source_path), parsed)
     faces = []
     for mesh in meshes:
         if mesh.get('build'):
@@ -480,7 +480,7 @@ def roundtrip_drawing(root, source_path=None, source=None, chat=None, model=None
     subject: the same bounding box (0.05 mm) and the same shape: the volume that is in one solid and not the other (a hole
     in the wrong place counts twice) within `tolerance` of the model's volume. A drawing that round-trips is
     reproducible by construction. Returns {'available', 'passed', 'reading', 'answer', 'subject', 'rebuilt', 'differences'}."""
-    from mtstudio.kernel.geometry_export import evaluated_meshes
+    from mtstudio.studio.drawing_stage import subject_meshes
     from mtstudio.language.mt_drawing import parse_drawing, resolve_subject
     from mtstudio.studio import studio_drawings as sd
     root = Path(root).resolve()
@@ -494,7 +494,8 @@ def roundtrip_drawing(root, source_path=None, source=None, chat=None, model=None
         answer = parse_json(chat(READER_SYSTEM, '\n'.join(reading)))
     except RuntimeError as error:
         return {'available': False, 'reason': str(error)}
-    meshes, _ = evaluated_meshes(root, resolve_subject(root, parse_drawing(source)['subject'], source_path))
+    parsed = parse_drawing(source)
+    meshes, _ = subject_meshes(root, resolve_subject(root, parsed['subject'], source_path), parsed)
     builds = [m['build'] for m in meshes if m.get('build')]
     whole = builds[0] if len(builds) == 1 else None            # several solids are the one solid they make together
     for extra in builds[1:]:

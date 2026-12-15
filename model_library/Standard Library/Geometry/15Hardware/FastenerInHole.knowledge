@@ -1,5 +1,7 @@
 knowledge Geometry.Hardware.FastenerInHole {
   source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  input grade "strength class, such as 8.8 or A2-70; it goes on the part number, and nuts and washers get the class that goes with it";
+  input coating "the coating to order, such as zinc plated; it goes on the part number";
   input solid "the part that holds the hole";
   input at "a point on the hole's round wall, used to find the hole axis";
   input opening "a point at the hole opening where the head goes";

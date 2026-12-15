@@ -14,10 +14,13 @@ knowledge Geometry.Joints.RigidJoint {
   input fromEntity "what fromPoint was picked on: point, face or edge, which snaps the part frame onto it";
   input toEntity "what toPoint was picked on: point, face or edge, which snaps the parent frame onto it";
   input relation "coincident puts origin on origin; others only turn or only place the part";
-  input flip "turns the parent axis round, for faces put against each other";
+  input flip "turns the part over, for faces put against each other";
   input axisEnds "picks that choose the way round when both picks are round, instead of flip";
   input angle "a fixed roll about the shared axis";
-  input offset "how far the part is moved along the shared axis from where the frames meet: its seating depth";
+  input offset "gap between the faces: plus moves the part away from the other part, minus into it";
+  input fromFrame "whether fromPoint is in the part's own coordinates ('part', as a click writes it) or where the part stands ('world')";
+  input toFrame "whether toPoint is in the parent's own coordinates ('parent', as a click writes it, so the mate goes with the parent) or where the parent stands ('world')";
+  input parents "every body of the other part, when it has several: the named face says which one (a mate line writes it)";
   aliases { "rigid joint"; "fixed joint"; "lock parts"; }
   works "puts the part frame on the parent frame with no motion left";
   effects "volume same, bodies same";

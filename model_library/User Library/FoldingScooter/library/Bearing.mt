@@ -1,17 +1,16 @@
 MT Bearing {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "A deep-groove ball bearing built along z, centred on z = 0: an outer ring and an inner ring (each a real ring with the bore through it), a ring of balls between them, and two side shields. Bore, outside diameter and width are parameters; the balls fill the gap between the rings."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
+  about { summary "A deep-groove ball bearing built along z, centred on z = 0: an outer ring and an inner ring (each a real ring with the bore through it), a ring of balls between them, and two side shields. Bore, outside diameter and width are parameters; the balls fill the gap between the rings."; }
+  outputs {
+    output List<Solid> parts source steps.parts;
   }
-  configuration {
+  parameters {
     parameter Length bore domain [0.002 m,0.3 m] default 0.008 m;
     parameter Length outer domain [0.006 m,0.4 m] default 0.022 m;
     parameter Length width domain [0.002 m,0.1 m] default 0.007 m;
     parameter Integer balls domain [4,24] default 7;
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     let Length rIn = inputs.bore / 2;
     let Length rOut = inputs.outer / 2;

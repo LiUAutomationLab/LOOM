@@ -1,25 +1,25 @@
 MT KernelShowcase {
   descriptor { version "0.1"; usage Instance; }
-  naturalLanguage { summary "One example of every native kernel operation: box, cone, torus, revolve, pipe, boolean difference and union, fillet and chamfer. A rounded bracket is drilled with a cylinder, a torus and a tapered cone sit beside it, a bent pipe and a turned hub complete the set."; }
-  methodSignature {
-    output Solid bracket source algorithm.bracket.solid;
-    output Solid drilled source algorithm.drill.solid;
-    output Solid joined source algorithm.join.solid;
-    output Solid ring source algorithm.ring.solid;
-    output Solid taper source algorithm.taper.solid;
-    output Solid hub source algorithm.hub.solid;
-    output Solid bend source algorithm.bend.solid;
-    output Solid chamfered source algorithm.chamfer.solid;
-    output Solid steelBracket source algorithm.steel.solid;
-    output Solid mirroredTaper source algorithm.mirrored.solid;
-    output List<Solid> gearTeeth source algorithm.teeth.solids;
-    output Solid hose source algorithm.hoseTube.solid;
-    output Solid cog source algorithm.cog.solid;
-    output Solid chainring source algorithm.ring_42.solid;
-    output Solid frameTube source algorithm.frameTube.solid;
+  about { summary "One example of every native kernel operation: box, cone, torus, revolve, pipe, boolean difference and union, fillet and chamfer. Along the back row: a rounded bracket (size long, half as deep, a quarter as tall), a torus, a tapered cone and its mirror image, a bent pipe, a turned hub, twelve gear teeth patterned round a spindle, a spline hose, a 17-tooth cog, a 42-tooth chainring and a hollow frame tube. In the front row the bracket's later stages stand one behind the other: drilled with a cylinder, joined to a bolt, and given steel; beside them a chamfered cube."; }
+  outputs {
+    output Solid bracket source steps.bracket.solid;
+    output Solid drilled source steps.drilledShown.solid;
+    output Solid joined source steps.joinedShown.solid;
+    output Solid ring source steps.ring.solid;
+    output Solid taper source steps.taper.solid;
+    output Solid hub source steps.hub.solid;
+    output Solid bend source steps.bend.solid;
+    output Solid chamfered source steps.chamfer.solid;
+    output Solid steelBracket source steps.steel.solid;
+    output Solid mirroredTaper source steps.mirrored.solid;
+    output List<Solid> gearTeeth source steps.teeth.solids;
+    output Solid hose source steps.hoseTube.solid;
+    output Solid cog source steps.cog.solid;
+    output Solid chainring source steps.chainring.solid;
+    output Solid frameTube source steps.frameTube.solid;
   }
-  configuration { parameter Length size default 0.2 m; }
-  algorithm {
+  parameters { parameter Length size domain [0.1 m,0.3 m] default 0.2 m; }
+  steps {
     module Geometry.Points.PointXYZ origin;
     module Geometry.Solids.Box block;
     module Geometry.Operations.FilletEdges bracket;
@@ -31,6 +31,8 @@ MT KernelShowcase {
     module Geometry.Curves.TwoPointLine boltAxis;
     module Geometry.Solids.Cylinder bolt;
     module Geometry.Boolean.BooleanUnion join;
+    module Geometry.Operations.TranslateSolid drilledShown;
+    module Geometry.Operations.TranslateSolid joinedShown;
     module Geometry.Points.PointXYZ ringCentre;
     module Geometry.Solids.Torus ring;
     module Geometry.Points.PointXYZ coneStart; module Geometry.Points.PointXYZ coneEnd;
@@ -53,24 +55,31 @@ MT KernelShowcase {
     module Geometry.Solids.Box cube;
     module Geometry.Operations.ChamferEdges chamfer;
 
+    // Bracket: a block size long, rounded on its upright edges (fillet), at the origin.
     origin.x = 0 m; origin.y = 0 m; origin.z = 0 m;
     block.corner = origin.point;
-    block.sizeX = 0.2 m;
-    block.sizeY = 0.1 m;
-    block.sizeZ = 0.05 m;
+    block.sizeX = inputs.size;
+    block.sizeY = inputs.size / 2;
+    block.sizeZ = inputs.size / 4;
     bracket.solid = block.solid; bracket.radius = 0.008 m; bracket.selector = "parallel-z";
 
-    holeStart.x = 0.05 m; holeStart.y = 0.05 m; holeStart.z = -0.01 m;
-    holeEnd.x = 0.05 m; holeEnd.y = 0.05 m; holeEnd.z = 0.06 m;
+    // Drilled (boolean difference) a quarter of the way along, shown 0.15 m in front of the bracket.
+    holeStart.x = inputs.size / 4; holeStart.y = inputs.size / 4; holeStart.z = -0.01 m;
+    holeEnd.x = inputs.size / 4; holeEnd.y = inputs.size / 4; holeEnd.z = inputs.size / 4 + 0.01 m;
     holeAxis.startPoint = holeStart.point; holeAxis.endPoint = holeEnd.point;
     hole.axis = holeAxis.line; hole.radius = 0.015 m;
     drill.target = bracket.solid; drill.tool = hole.solid;
+    drilledShown.solid = drill.solid; drilledShown.dy = -0.15 m;
 
-    boltStart.x = 0.15 m; boltStart.y = 0.05 m; boltStart.z = 0.02 m;
-    boltEnd.x = 0.15 m; boltEnd.y = 0.05 m; boltEnd.z = 0.09 m;
+    // Joined (boolean union) to a bolt standing three quarters of the way along, shown 0.3 m in front.
+    boltStart.x = inputs.size * 3 / 4; boltStart.y = inputs.size / 4; boltStart.z = 0.02 m;
+    boltEnd.x = inputs.size * 3 / 4; boltEnd.y = inputs.size / 4; boltEnd.z = inputs.size / 4 + 0.04 m;
     boltAxis.startPoint = boltStart.point; boltAxis.endPoint = boltEnd.point;
     bolt.axis = boltAxis.line; bolt.radius = 0.01 m;
     join.target = drill.solid; join.tool = bolt.solid;
+    joinedShown.solid = join.solid; joinedShown.dy = -0.3 m;
+
+    // The other primitives along the back row: torus, cone, bent pipe and turned hub.
 
     ringCentre.x = 0.35 m; ringCentre.y = 0.05 m; ringCentre.z = 0.05 m;
     ring.center = ringCentre.point;
@@ -102,15 +111,20 @@ MT KernelShowcase {
     turnAxis.startPoint = axA.point; turnAxis.endPoint = axB.point;
     hub.profile = section.profile; hub.axis = turnAxis.line; hub.angle = 360 deg;
 
-    cube.corner = origin.point;
+    // Chamfered cube in the front row, clear of the bracket stages.
+    module Geometry.Points.PointXYZ cubeCorner;
+    cubeCorner.x = 0.3 m; cubeCorner.y = -0.15 m; cubeCorner.z = 0 m;
+    cube.corner = cubeCorner.point;
     cube.sizeX = 0.04 m;
     cube.sizeY = 0.04 m;
     cube.sizeZ = 0.04 m;
     chamfer.solid = cube.solid; chamfer.distance = 0.005 m; chamfer.selector = "top";
 
-    // Materials ride along: the drilled bracket is steel, and so is everything derived from it.
+    // Materials: the drilled bracket given steel, shown 0.45 m in front of the bracket.
+    module Geometry.Operations.TranslateSolid drilledInFront;
+    drilledInFront.solid = drill.solid; drilledInFront.dy = -0.45 m;
     module Geometry.Operations.AssignMaterial steel;
-    steel.solid = drill.solid; steel.material = "Steel";
+    steel.solid = drilledInFront.solid; steel.material = "Steel";
 
     // Mirror a part instead of recomputing its coordinates.
     module Geometry.Points.PointXYZ mirrorPoint;
@@ -122,7 +136,7 @@ MT KernelShowcase {
     mirrored.ny = 1;
     mirrored.nz = 0;
 
-    // Twelve gear teeth from one tooth.
+    // Twelve gear teeth from one tooth, patterned round a vertical spindle as tall as the tooth.
     module Geometry.Points.PointXYZ toothCorner;
     module Geometry.Solids.Box tooth;
     module Geometry.Points.PointXYZ spindleA; module Geometry.Points.PointXYZ spindleB;
@@ -134,7 +148,7 @@ MT KernelShowcase {
     tooth.sizeY = 0.01 m;
     tooth.sizeZ = 0.02 m;
     spindleA.x = 0.9 m; spindleA.y = 0.05 m; spindleA.z = 0 m;
-    spindleB.x = 0.9 m; spindleB.y = 0.05 m; spindleB.z = 1 m;
+    spindleB.x = 0.9 m; spindleB.y = 0.05 m; spindleB.z = 0.02 m;
     spindle.startPoint = spindleA.point; spindle.endPoint = spindleB.point;
     teeth.solid = tooth.solid; teeth.axis = spindle.line; teeth.count = 12;
 
@@ -163,16 +177,16 @@ MT KernelShowcase {
     cog.thickness = 0.002 m;
     cog.boreRadius = 0.008 m;
     cog.material = "Steel";
-    module Geometry.Solids.Sprocket ring_42;
-    ring_42.cx = 1.8 m;
-    ring_42.cy = 0 m;
-    ring_42.cz = 0.1 m;
-    ring_42.teeth = 42;
-    ring_42.rootRadius = 0.0829 m;
-    ring_42.tipRadius = 0.0879 m;
-    ring_42.thickness = 0.004 m;
-    ring_42.boreRadius = 0.03 m;
-    ring_42.material = "Aluminium 7075";
+    module Geometry.Solids.Sprocket chainring;
+    chainring.cx = 1.8 m;
+    chainring.cy = 0 m;
+    chainring.cz = 0.1 m;
+    chainring.teeth = 42;
+    chainring.rootRadius = 0.0829 m;
+    chainring.tipRadius = 0.0879 m;
+    chainring.thickness = 0.004 m;
+    chainring.boreRadius = 0.03 m;
+    chainring.material = "Aluminium 7075";
 
     // A hollow tube: 32 mm outer diameter, 1.5 mm wall.
     module Geometry.Solids.HollowTube frameTube;

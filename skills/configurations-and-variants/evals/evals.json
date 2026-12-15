@@ -1,0 +1,44 @@
+{
+  "skill": "configurations-and-variants",
+  "tasks": [
+    {
+      "id": "three-lengths",
+      "start": "evals/plate_typed.mt",
+      "prompt": "This plate is needed in three lengths, 80, 120 and 160 mm, always with its two holes 10 mm in from the ends. Make it one design driven by a length parameter named length (default 120 mm) so the outline and the holes follow it, save the three lengths as configurations, and keep the names of the sketch and the plate.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          37595.8,
+          0.1
+        ],
+        "flex": [
+          "length"
+        ],
+        "keeps": [
+          "outline",
+          "plate"
+        ]
+      },
+      "why": "at 120 mm: 120*40*8 - 2*pi*4^2*8 = 37595.8 mm3 (built; L80 24795.8, L160 50395.8); the holes must follow the length, which the flex of length checks"
+    },
+    {
+      "id": "two-thicknesses-for-customers",
+      "kind": "reply",
+      "prompt": "I need this shelf bracket in two versions, 2 mm and 3 mm steel, for two customers; both are made and stocked with their own part numbers.",
+      "expect": {
+        "questions": 0
+      },
+      "why": "one design, sizes differ, kept together: configurations of one file with a part number per row; nothing to ask"
+    },
+    {
+      "id": "alternatives-to-compare",
+      "kind": "reply",
+      "prompt": "Show me two or three alternatives for making the bracket lighter, so I can compare them and choose one.",
+      "expect": {
+        "questions": 0
+      },
+      "why": "alternatives to choose between are variants (/variant, proposals side by side), not configurations; the request is complete"
+    }
+  ]
+}

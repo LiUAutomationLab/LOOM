@@ -3,7 +3,7 @@
 // buttons do), a blue arrow is left at the last face clicked (the Edge flange's flip arrow, SM-003: a click on it turns flip over), and Tab
 // turns it over while the pointer is in the 3D view, as during a SolidWorks SmartMate.
 export const MATE_FLIP_CLASSES = new Set(['MateSolid', 'MateSolids', 'RigidJoint', 'RevoluteJoint', 'SliderJoint', 'CylindricalJoint', 'BallJoint', 'PlanarJoint',
-  'PinSlotJoint', 'Constrain']);
+  'PinSlotJoint', 'UniversalJoint', 'GeneralJoint', 'Constrain']);
 export const mateFlipFor = className => MATE_FLIP_CLASSES.has(String(className || '').split('.').pop());
 
 // What flip true means for the class, in the shared words.

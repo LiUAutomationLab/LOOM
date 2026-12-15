@@ -1,6 +1,6 @@
 MT MaterialInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries one material, named by its grade, as a connection contract.";
     concepts {
       Interfaces.MaterialInterface;

@@ -10,6 +10,7 @@ import { edgesOf, pointsOf, removeSelected } from './sketchModel.js';
 import { dimensionBack } from './sketchDimKinds.js';
 import { DIMENSION_FIRST } from './sketchHints.js';
 import { lockPlacing, lockablePlacing } from './sketchDimBox.js';
+import { inSmallWindow } from '../dialogEscape.js';
 
 export function sketchKeyHandler(ctx) {
   const { menuNow, setMenu, prompt, setPrompt, setProblem, confirmCancel, setConfirmCancel, orbitNow, setOrbit, live, promptBox, tool, typedIntoNothing, typed, setTyped, variants, draft, shownRef, cursorStore, finish, undo, redo, command, previousSelection, setSelection, setInferred, selection, zoomArea, marquee, setBox, lastEscape, finishSpline, setDraft, askDimension, promptClosed, recentTools, setTool, toggleTangentArc, previousView, fit, zoomToSelection, commit } = ctx;
@@ -20,16 +21,19 @@ export function sketchKeyHandler(ctx) {
     if (event.key === 'Escape' && event.type === 'keydown' && menuNow.current) { setMenu(null); event.preventDefault(); event.stopImmediatePropagation(); return; }
     if (event.key === 'Escape' && event.type === 'keydown' && prompt?.pick) { setPrompt(row => ({ ...row, pick: null })); setProblem(''); event.preventDefault(); event.stopImmediatePropagation(); return; }      // back out of a pick, not the whole box
     if (event.key === 'Escape' && event.type === 'keydown' && confirmCancel) { setConfirmCancel(false); event.preventDefault(); event.stopImmediatePropagation(); return; }
-    if (orbitNow.current && event.type === 'keydown' && !typing) {   // SK-019 orbiting: Esc goes back to drawing (it does not cancel the sketch); tool letters wait, Ctrl keys (Finish, undo) still work
+    if (orbitNow.current && event.type === 'keydown' && !typing && !inSmallWindow(event.target)) {   // SK-019 orbiting: Esc goes back to drawing (it does not cancel the sketch); tool letters wait, Ctrl keys (Finish, undo) still work
       if (event.key === 'Escape') { setOrbit(false); event.preventDefault(); event.stopImmediatePropagation(); return; }
       if (!event.ctrlKey && !event.metaKey) return;
     }
     if (event.key === ' ' && event.type === 'keyup') live.current.space = false;   // let go anywhere (even in a text box) ends the Space pan
-    if (event.key === ' ' && !typing) { live.current.space = event.type === 'keydown'; event.preventDefault(); event.stopImmediatePropagation(); return; }
-    if (event.type !== 'keydown' || typing) return;
+    if (event.key === ' ' && !typing && !inSmallWindow(event.target)) { live.current.space = event.type === 'keydown'; event.preventDefault(); event.stopImmediatePropagation(); return; }
+    if (event.type !== 'keydown' || typing || inSmallWindow(event.target)) return;
     // The value box is open but the keyboard focus is not in it yet (it is taken on the next frames: a key pressed straight after the click
     // that opened it, or one the browser's own mouse-down sent to the drawing): the key goes into the box, not to the tools. Typing "40"
     // + Enter right after placing a dimension picked tools and left the box open (sketch pass 3).
+    if (prompt && promptBox.current && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'a') {      // selects the value, not the whole sketch
+      event.preventDefault(); event.stopImmediatePropagation(); promptBox.current.focus(); promptBox.current.select(); return;
+    }
     if (prompt && promptBox.current && !event.ctrlKey && !event.metaKey && !event.altKey && (event.key.length === 1 || event.key === 'Enter' || event.key === 'Backspace')) {
       event.preventDefault(); event.stopImmediatePropagation();
       const box = promptBox.current, fresh = box.selectionStart === 0 && box.selectionEnd === box.value.length;

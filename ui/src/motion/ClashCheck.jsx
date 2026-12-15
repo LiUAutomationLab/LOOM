@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import InfoTip from '../InfoTip.jsx';
 import { StepLink } from './MotionPlayer.jsx';
 
 // Simulation > Motion > Clashes: the saved model rebuilt on the server at poses across each joint's range (mtstudio/motion/clashes.py), and
@@ -84,8 +85,6 @@ export default function ClashCheck({ path, joints, onShowCode }) {
         <ClashList clashes={result.at_rest} onShowCode={onShowCode} /></details>}
       {result.joints.map(j => <JointResult key={j.parameter} joint={j} onShowCode={onShowCode} />)}
     </>}
-    <small>The saved model is rebuilt with each joint at six points across its range (a full turn in sevenths), so cables
-      re-route as they would. The parts that move and every cable are checked against the rest; screw threads, chain on teeth and the bodies of one
-      part are expected overlaps and left out. After a change, save first.</small>
+    <small>Six poses per joint, on the saved model. <InfoTip about="the check">The saved model is rebuilt with each joint at six points across its range (a full turn in sevenths), so cables re-route as they would. The parts that move and every cable are checked against the rest; screw threads, chain on teeth and the bodies of one part are expected overlaps and left out. After a change, save first.</InfoTip></small>
   </section>;
 }

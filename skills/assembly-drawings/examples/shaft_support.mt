@@ -4,23 +4,22 @@
 // expected box: -40 -20 -25 40 20 35 mm
 MT ShaftSupport {
   descriptor { role Assembly; usage Template; }
-  naturalLanguage { summary "Skill example (assembly-drawings): a shaft through a support plate, held by two equal collars, one each side of the plate. The plate is the base; the shaft and the collars are drawn at their own origins and placed on the plate's bore by rigid joints. Each output is one component of the parts list (the two collars are one line, quantity 2), each part carries a part number and a material, so a drawing of it gets its bill of materials, balloons and interface table from the model."; }
+  about { summary "Skill example (assembly-drawings): a shaft through a support plate, held by two equal collars, one each side of the plate. The plate is the base; the shaft and the collars are drawn at their own origins and placed on the plate's bore by rigid joints. Each output is one component of the parts list (the two collars are one line, quantity 2), each part carries a part number and a material, so a drawing of it gets its bill of materials, balloons and interface table from the model."; }
   // the outputs are the assembly's components, in the order they are put together: they are the drawing's BOM lines and balloon numbers
-  methodSignature {
-    values configuration;
-    output Solid plate source algorithm.plate.solid;
-    output Solid shaft source algorithm.shaftInBore.solid;
-    output Solid upperCollar source algorithm.upperCollarOnPlate.solid;
-    output Solid lowerCollar source algorithm.lowerCollarUnderPlate.solid;
+  outputs {
+    output Solid plate source steps.plate.solid;
+    output Solid shaft source steps.shaftInBore.solid;
+    output Solid upperCollar source steps.upperCollarOnPlate.solid;
+    output Solid lowerCollar source steps.lowerCollarUnderPlate.solid;
   }
-  configuration {
+  parameters {
     parameter Length thickness domain [6 mm,20 mm] default 10 mm;
     parameter Length shaftDiameter domain [8 mm,16 mm] default 12 mm;
     parameter Length shaftLength domain [40 mm,100 mm] default 60 mm;
     parameter Length shaftBelow domain [10 mm,40 mm] default 25 mm;
     parameter Length collarWidth domain [4 mm,12 mm] default 8 mm;
   }
-  algorithm {
+  steps {
     module Geometry.Planes.StandardPlane top;
     top.orientation = "XY";
 

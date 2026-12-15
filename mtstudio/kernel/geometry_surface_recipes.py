@@ -213,8 +213,8 @@ def edges_of(shape_):
 
 
 def distance(a, b):
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-    measure = BRepExtrema_DistShapeShape(a, b)
+    from mtstudio.kernel.true_distance import distance as true_distance
+    measure = true_distance(a, b)
     measure.Perform()
     if not measure.IsDone():
         raise ValueError('The distance could not be measured')
@@ -293,6 +293,12 @@ def curve_edges(recipe):
     if recipe.get('mode') == 'chain':      # edges of a body end to end (geometry_surface_options_more.chain_recipe), each part exact
         return [edge for part in recipe['parts'] for edge in curve_edges(part)]
     points, closed = [list(p) for p in recipe['points']], bool(recipe.get('closed'))
+    if recipe.get('mode') in ('arc', 'circle'):      # through three points (ops/part_link.py)
+        from OCP.GC import GC_MakeArcOfCircle, GC_MakeCircle
+        made = (GC_MakeArcOfCircle if recipe['mode'] == 'arc' else GC_MakeCircle)(*(gp_Pnt(*p) for p in points[:3]))
+        if not made.IsDone():
+            raise ValueError('The three points lie on one line, so no arc or circle goes through them')
+        return [BRepBuilderAPI_MakeEdge(made.Value()).Edge()]
     if recipe.get('mode') == 'polyline':
         rows = points + ([points[0]] if closed and math.dist(points[0], points[-1]) > 1e-9 else [])
         return [BRepBuilderAPI_MakeEdge(gp_Pnt(*a), gp_Pnt(*b)).Edge() for a, b in zip(rows, rows[1:])]

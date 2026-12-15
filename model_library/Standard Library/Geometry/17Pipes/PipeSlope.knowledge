@@ -1,0 +1,8 @@
+knowledge Geometry.Pipes.PipeSlope {
+  source "input meanings written by Claude with the class, 2026-12-14; not reviewed by a person";
+  input route "the route the pipe is laid on";
+  input fall "the fall in millimetres per metre; 10 is 1 percent";
+  input hold "start lets the end go down; both ends keeps it and changes the last upright leg";
+  aliases { "pipe slope"; "fall of a pipe"; "drain slope"; }
+  works "a pipe route that falls steadily along the way";
+}

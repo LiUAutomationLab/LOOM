@@ -1,0 +1,19 @@
+{
+  "skill": "check-against-description",
+  "tasks": [
+    {
+      "id": "lug-plate",
+      "prompt": "A plate 70 along x, 30 deep (y -30 to 0), 15 thick. At its right end a lug 15 wide (x 55 to 70), the full depth, from the top of the plate up to z 40. A 10 mm hole through the lug from front to back, its centre at x 62.5, z 30.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          40393.8,
+          0.5
+        ],
+        "tree_issues": 0
+      },
+      "why": "plate 70*30*15 = 31500 + lug 15*30*25 = 11250 - hole pi*5^2*30 = 2356.2 -> 40393.8 mm3. A hole drilled top to bottom instead (pi*5^2*40 through lug and plate) gives 39608.4, and a lug the full plate length a much larger volume: the volume catches the faults the probe check is for"
+    }
+  ]
+}

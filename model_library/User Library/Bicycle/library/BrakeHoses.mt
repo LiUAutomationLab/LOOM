@@ -1,12 +1,11 @@
 MT BrakeHoses {
-  descriptor { generatedBy "tools/models/gen_bicycle.py"; version "0.1"; usage Template; }
-  naturalLanguage { summary "The two flexible brake hoses from the lever blades to the banjos, at their rest route (flexible parts are not on a joint)."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
+  descriptor { generatedBy "tools/models/gen_bicycle.py"; role Part; version "0.1"; usage Template; }
+  about { summary "The two flexible brake hoses from the lever blades to the banjos, at their rest route (flexible parts, drawn in the bike's coordinates; the root fixes them to the frame)."; }
+  outputs {
+    output List<Solid> parts source steps.parts;
   }
-  configuration {
-    parameter Length wheelbase domain [0.8 m,1.3 m] default 1.00 m;
+  parameters {
+    parameter Length rake domain [0.02 m,0.07 m] default 0.0455 m;
     parameter Length wheelR domain [0.2 m,0.45 m] default 0.34 m;
     parameter Length bbX domain [0.3 m,0.6 m] default 0.41 m;
     parameter Length bbDrop domain [0 m,0.15 m] default 0.07 m;
@@ -16,21 +15,18 @@ MT BrakeHoses {
     parameter Length headTopZ domain [0.6 m,1.0 m] default 0.855 m;
     parameter Angle headAngle domain [60 deg,85 deg] default 73 deg;
     parameter Length headLen domain [0.08 m,0.3 m] default 0.17 m;
-    parameter Length crankLen domain [0.14 m,0.2 m] default 0.1725 m;
-    parameter Angle crankAngle domain [-90 deg,90 deg] default -25 deg;
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     let Length az = inputs.wheelR;
-    let Length fx = inputs.wheelbase;
-    let Length bbx = inputs.bbX;
-    let Length bbz = inputs.wheelR - inputs.bbDrop;
     let Length stx = inputs.bbX - inputs.seatLen * cos(inputs.seatAngle);
     let Length stz = inputs.wheelR - inputs.bbDrop + inputs.seatLen * sin(inputs.seatAngle);
     let Length htx = inputs.headTopX;
     let Length htz = inputs.headTopZ;
     let Length hbx = inputs.headTopX + inputs.headLen * cos(inputs.headAngle);
     let Length hbz = inputs.headTopZ - inputs.headLen * sin(inputs.headAngle);
+    let Length axleToCrown = (hbz - az + inputs.rake * cos(inputs.headAngle)) / sin(inputs.headAngle);
+    let Length fx = hbx + axleToCrown * cos(inputs.headAngle) + inputs.rake * sin(inputs.headAngle);
     let Length bx = inputs.headTopX - 0.0415 m * cos(inputs.headAngle) + 0.10 m;
     let Length bz = inputs.headTopZ + 0.0415 m * sin(inputs.headAngle) + 0.012 m;
     module Geometry.Points.PointXYZ hoseFront1p0;

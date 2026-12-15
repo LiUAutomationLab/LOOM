@@ -138,48 +138,37 @@ def _drivers(application, binary):
         XmlXCAFDrivers.DefineFormat_s(application)
 
 
-def build_document(shapes, title, storage=None):
-    """An XCAF document of the parts: one assembly per output group, each part named, coloured, on its layer and with its material."""
-    from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
+def words(text):
+    """Text for an Open CASCADE document. The second argument says the bytes are UTF-8: without it a name with a letter such as \u00e4 was written as two
+    wrong ones."""
     from OCP.TCollection import TCollection_ExtendedString
+    return TCollection_ExtendedString(str(text), True)
+
+
+def set_name(label, text):
     from OCP.TDataStd import TDataStd_Name
-    from OCP.TopLoc import TopLoc_Location
-    from OCP.XCAFDoc import XCAFDoc_ColorGen, XCAFDoc_DocumentTool
-    from mtstudio.kernel import materials
+    TDataStd_Name.Set_s(label, words(text))
+
+
+def build_document(shapes, title, storage=None, root=None):
+    """An XCAF document of the model with its product structure (exchange_structure), each part named, coloured, on its layer and with its material."""
+    from mtstudio.kernel.exchange_structure import product_tree, write_tree
     application, document = _document(storage)
-    main = document.Main()
-    shape_tool, color_tool = XCAFDoc_DocumentTool.ShapeTool_s(main), XCAFDoc_DocumentTool.ColorTool_s(main)
-    root = shape_tool.NewShape()
-    TDataStd_Name.Set_s(root, TCollection_ExtendedString(title))
-    groups = {}
-    for mesh, shape in shapes:
-        group = str(mesh.get('output_port', 'parts')).split('[')[0] or 'parts'
-        if group not in groups:
-            groups[group] = shape_tool.NewShape()
-            TDataStd_Name.Set_s(groups[group], TCollection_ExtendedString(group))
-            shape_tool.AddComponent(root, groups[group], TopLoc_Location())
-        part = shape_tool.AddShape(shape, False)
-        TDataStd_Name.Set_s(part, TCollection_ExtendedString(mesh.get('label') or 'part'))
-        if mesh.get('color'):
-            r, g, b = materials.rgb(mesh['color'])
-            color_tool.SetColor(part, Quantity_Color(r, g, b, Quantity_TOC_RGB), XCAFDoc_ColorGen)
-        annotate_part(main, shape_tool, part, mesh, shape, group, pmi=False)
-        shape_tool.AddComponent(groups[group], part, TopLoc_Location())
-    shape_tool.UpdateAssemblies()
+    write_tree(document.Main(), product_tree(shapes, title, root), pmi=False, material_in_name=False)
     return application, document
 
 
-def export_document(shapes, title, binary=True):
+def export_document(shapes, title, binary=True, root=None):
     """The parts as an OCAF document file (BinXCAF .xbf or XmlXCAF .xml): LOOM's native assembly file, read back with read_document."""
     import os
     import tempfile
     from OCP.PCDM import PCDM_StoreStatus
     from OCP.TCollection import TCollection_ExtendedString
-    application, document = build_document(shapes, title, 'BinXCAF' if binary else 'XmlXCAF')
+    application, document = build_document(shapes, title, 'BinXCAF' if binary else 'XmlXCAF', root)
     handle, path = tempfile.mkstemp(suffix='.xbf' if binary else '.xml')
     os.close(handle)
     try:
-        status = application.SaveAs(document, TCollection_ExtendedString(path))
+        status = application.SaveAs(document, words(path))
         if status != PCDM_StoreStatus.PCDM_SS_OK:
             raise ValueError(f'The document could not be written ({status})')
         with open(path, 'rb') as stream:
@@ -210,7 +199,7 @@ def read_document(path):
         from OCP.XmlXCAFDrivers import XmlXCAFDrivers_DocumentRetrievalDriver as Driver
     document = TDocStd_Document(TCollection_ExtendedString('BinXCAF' if binary else 'XmlXCAF'))
     driver = Driver()
-    driver.Read(TCollection_ExtendedString(str(path)), document, application)
+    driver.Read(words(path), document, application)
     if str(driver.GetStatus()).split('.')[-1] != 'PCDM_RS_OK':
         raise ValueError(f'The document could not be read ({driver.GetStatus()})')
     return _parts(document.Main(), XCAFDoc_DocumentTool.ShapeTool_s(document.Main()))
@@ -260,11 +249,11 @@ def _named_data(data, keys=ATTRIBUTE_KEYS):
     return out
 
 
-def _material_of(main, label):
-    """{'name', 'density'} of the material linked to a part label, or None. Every attribute is looked for with IsAttribute first: OCP's
-    FindAttribute cannot be trusted to leave its argument empty when the attribute is missing."""
+def material_name(label):
+    """The name of the material linked to a part label ('' when the material has none), or None without a material. Every attribute is looked for
+    with IsAttribute first: OCP's FindAttribute cannot be trusted to leave its argument empty when the attribute is missing."""
     from OCP.TDataStd import TDataStd_Name, TDataStd_TreeNode
-    from OCP.XCAFDoc import XCAFDoc, XCAFDoc_MaterialTool
+    from OCP.XCAFDoc import XCAFDoc
     reference = XCAFDoc.MaterialRefGUID_s()
     if not label.IsAttribute(reference):
         return None
@@ -277,7 +266,21 @@ def _material_of(main, label):
         attribute = TDataStd_Name()
         material.FindAttribute(TDataStd_Name.GetID_s(), attribute)
         name = attribute.Get().ToExtString()
-    return {'name': name, 'density': round(XCAFDoc_MaterialTool.GetDensityForShape_s(label) * 1000.0, 9)}     # it answers in g/cm3
+    return name
+
+
+def written_material(label):
+    """The material a STEP file gives a part: the attribute LOOM's own export writes, else the file's material property. None without one."""
+    from OCP.TDataStd import TDataStd_NamedData
+    own = _named_data(TDataStd_NamedData.Set_s(label)).get('mt_material') if label.IsAttribute(TDataStd_NamedData.GetID_s()) else None
+    return own or material_name(label) or None
+
+
+def _material_of(main, label):
+    """{'name', 'density'} of the material linked to a part label, or None."""
+    from OCP.XCAFDoc import XCAFDoc_MaterialTool
+    name = material_name(label)
+    return None if name is None else {'name': name, 'density': round(XCAFDoc_MaterialTool.GetDensityForShape_s(label) * 1000.0, 9)}     # it answers in g/cm3
 
 
 # ---------------------------------------------------------------- AP242 extras of the STEP export (E2)
@@ -290,7 +293,7 @@ def annotate_part(main, shape_tool, part, mesh, shape, group, pmi=True):
     from OCP.TDataStd import TDataStd_NamedData
     from OCP.XCAFDoc import XCAFDoc_DocumentTool
     layer = str(mesh.get('layer') or group)
-    XCAFDoc_DocumentTool.LayerTool_s(main).SetLayer(part, TCollection_ExtendedString(layer), False)
+    XCAFDoc_DocumentTool.LayerTool_s(main).SetLayer(part, words(layer), False)
     material = mesh.get('material')
     density = None
     if material:
@@ -305,21 +308,21 @@ def annotate_part(main, shape_tool, part, mesh, shape, group, pmi=True):
     attributes = TDataStd_NamedData.Set_s(part)
     for key in ('label', 'output_port', 'material', 'representation'):
         if mesh.get(key):
-            attributes.SetString(TCollection_ExtendedString('mt_' + key), TCollection_ExtendedString(str(mesh[key])))
+            attributes.SetString(TCollection_ExtendedString('mt_' + key), words(mesh[key]))
     for key in ('volume', 'area'):
         if isinstance(mesh.get(key), (int, float)):
             attributes.SetString(TCollection_ExtendedString('mt_' + key), TCollection_ExtendedString(f'{mesh[key]:.9g}'))
     if density and isinstance(mesh.get('volume'), (int, float)):
         attributes.SetString(TCollection_ExtendedString('mt_mass_kg'), TCollection_ExtendedString(f"{mesh['volume'] * density:.6g}"))
     for key, value in (mesh.get('attributes') or {}).items():
-        attributes.SetString(TCollection_ExtendedString(str(key)), TCollection_ExtendedString(str(value)))
+        attributes.SetString(words(key), words(value))
     note = mesh.get('note') or mesh.get('summary')
     if note:              # an XCAF note (kept by the native document) and the same text as an attribute (STEP carries attributes, not XCAF notes)
-        attributes.SetString(TCollection_ExtendedString('mt_note'), TCollection_ExtendedString(str(note)))
+        attributes.SetString(TCollection_ExtendedString('mt_note'), words(note))
         import datetime
         tool = XCAFDoc_DocumentTool.NotesTool_s(main)
         made = tool.CreateComment(TCollection_ExtendedString('LOOM'), TCollection_ExtendedString(datetime.datetime.now().isoformat(timespec='seconds')),
-                                  TCollection_ExtendedString(str(note)))
+                                  words(note))
         tool.AddNote(made.Label(), part)
     if pmi:      # each kind of PMI on its own: one that cannot be written leaves the others
         done = []
@@ -331,7 +334,10 @@ def annotate_part(main, shape_tool, part, mesh, shape, group, pmi=True):
             model_notes(main, part, mesh, attributes)
         except Exception:
             pass
-        hole_dimensions(main, shape_tool, part, shape, skip=done)
+        if mesh.get('face_marks'):      # datums, geometric tolerances and finishes on its faces
+            from mtstudio.kernel import step_face_marks
+            step_face_marks.write(main, shape_tool, part, mesh, shape, attributes)
+        hole_dimensions(main, shape_tool, part, shape, skip=done, held=mesh.get('toleranced_rounds') or ())
 
 
 def _hole_callout_text(record):
@@ -416,10 +422,10 @@ def hole_callouts(main, shape_tool, part, mesh, shape):
             dimension = XCAFDimTolObjects_DimensionObject()
             dimension.SetType(XCAFDimTolObjects_DimensionType.XCAFDimTolObjects_DimensionType_Size_Diameter)
             tolerance = record.get('tolerance') or {}
-            if index == 0 and tolerance.get('um'):     # a reamed hole: its nominal size and the fit's band above it (an H fit: 0 to +IT)
+            if index == 0 and 'um' in tolerance:     # a reamed hole: its nominal size and the two deviations of its fit (H7: 0 to +IT, P7: both below)
                 dimension.SetValue(MM * (record.get('nominal') or 2 * radius))
                 dimension.SetUpperTolValue(MM * tolerance['um'] * 1e-6)
-                dimension.SetLowerTolValue(0.0)
+                dimension.SetLowerTolValue(-MM * tolerance.get('lower_um', 0.0) * 1e-6)      # kept as how far BELOW the size: the writer turns the sign for STEP
             else:
                 dimension.SetValue(MM * 2 * radius)
             if index == 0:
@@ -455,16 +461,17 @@ def model_notes(main, part, mesh, attributes):
     tool = XCAFDoc_DocumentTool.NotesTool_s(main)
     stamp = TCollection_ExtendedString(datetime.datetime.now().isoformat(timespec='seconds'))
     for number, note in enumerate(notes, 1):
-        attributes.SetString(TCollection_ExtendedString(f'mt_pmi_note_{number}'), TCollection_ExtendedString(note))
-        tool.AddNote(tool.CreateComment(TCollection_ExtendedString('LOOM'), stamp, TCollection_ExtendedString(note)).Label(), part)
+        attributes.SetString(TCollection_ExtendedString(f'mt_pmi_note_{number}'), words(note))
+        tool.AddNote(tool.CreateComment(TCollection_ExtendedString('LOOM'), stamp, words(note)).Label(), part)
     return notes
 
 
-def hole_dimensions(main, shape_tool, part, shape, skip=()):
+def hole_dimensions(main, shape_tool, part, shape, skip=(), held=()):
     """The diameter of each cylindrical face (a hole or a pin) as an AP242 semantic dimension on that face: how many were written. Faces in
     `skip` (already written with their callout by hole_callouts) are left out."""
     from OCP.BRepAdaptor import BRepAdaptor_Surface
     from OCP.GeomAbs import GeomAbs_Cylinder
+    from OCP.gp import gp_Lin, gp_Pnt
     from OCP.XCAFDimTolObjects import XCAFDimTolObjects_DimensionObject, XCAFDimTolObjects_DimensionType
     from OCP.XCAFDoc import XCAFDoc_Dimension, XCAFDoc_DocumentTool
     from mtstudio.kernel.geometry_surface_recipes import faces
@@ -486,6 +493,12 @@ def hole_dimensions(main, shape_tool, part, shape, skip=()):
         dimension = XCAFDimTolObjects_DimensionObject()
         dimension.SetType(XCAFDimTolObjects_DimensionType.XCAFDimTolObjects_DimensionType_Size_Diameter)
         dimension.SetValue(MM * 2 * surface.Cylinder().Radius())
+        line = surface.Cylinder().Axis()
+        for row in held:      # the tolerance the model gives this size (drawing_tolerances.rounds, audit DM-095)
+            if abs(row['radius'] - surface.Cylinder().Radius()) < 1e-8 and gp_Lin(line).Distance(gp_Pnt(*row['centre'])) < 1e-6:
+                dimension.SetUpperTolValue(MM * row['upper_m'])
+                dimension.SetLowerTolValue(-MM * row['lower_m'])
+                break
         XCAFDoc_Dimension.Set_s(label).SetObject(dimension)
         dimtol.SetDimension(sub, label)
         written += 1
@@ -525,9 +538,11 @@ def step_contents(path):
             text = item.GetPresentationName()
             row = {'type': str(item.GetType()).rsplit('_', 1)[-1], 'value': item.GetValue(), 'text': text.ToCString() if text is not None else ''}
             if item.IsDimWithPlusMinusTolerance():
-                row['upper'], row['lower'] = item.GetUpperTolValue(), item.GetLowerTolValue()
+                row['upper'], row['lower'] = item.GetUpperTolValue(), -item.GetLowerTolValue() or 0.0      # both as deviations: below the size is negative
             pmi.append(row)
-    return {'parts': [{k: v for k, v in p.items() if k != 'shape'} for p in parts], 'layer_count': layers.Length(), 'dimensions': values, 'pmi': pmi,
+    from mtstudio.kernel.step_face_marks import read
+    tolerances, datums = read(main)
+    return {'tolerances': tolerances, 'datums': datums, 'parts': [{k: v for k, v in p.items() if k != 'shape'} for p in parts], 'layer_count': layers.Length(), 'dimensions': values, 'pmi': pmi,
             'notes': notes}
 
 

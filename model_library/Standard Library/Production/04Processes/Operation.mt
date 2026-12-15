@@ -1,13 +1,13 @@
 MT Operation {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "One thing done to a part with one resource: drill, bend, weld, inspect.";
     concepts {
       Production.Operation;
     }
   }
 
-  configuration {
+  parameters {
     parameter String process domain ["machining", "forming", "joining", "additive", "casting", "moulding", "assembly", "surface treatment", "inspection"] default "machining";
     parameter Real cycleTime domain [0, 1000000] default 60;
   }

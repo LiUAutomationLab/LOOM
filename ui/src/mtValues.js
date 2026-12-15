@@ -1,6 +1,7 @@
 import { StateEffect } from '@codemirror/state';
 import { Decoration, ViewPlugin, WidgetType } from '@codemirror/view';
 import { importedClasses } from './mtSymbols.js';
+import { everyParameterIsAnInput, sectionId } from './mtWords.js';
 
 // Value hints: the number a `let` works out to, shown faintly after its line (`= 0.274 m`), like VS Code's inlay hints.
 // It follows MT's own arithmetic (mt_compute.py): Length and Angle carry units, + and - need the same unit, * needs one
@@ -13,7 +14,18 @@ const DIMENSION = { Length: 'length', Area: 'area', Volume: 'volume', Angle: 'an
 const POWER = { scalar: 0, length: 1, area: 2, volume: 3 }, OF_POWER = ['scalar', 'length', 'area', 'volume'];
 const fail = () => { throw new Error('no hint'); };
 
-const NUMBER_OR_WORD = new RegExp(String.raw`\s*(?:((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)(?:\s*(${UNIT_WORDS.join('|')})(?![\w.]))?|([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)|([-+*/(),]))`, 'y');
+const NUMBER_OR_WORD = new RegExp(String.raw`\s*(?:((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)(?:\s*(${UNIT_WORDS.join('|')})(?![\w.]))?|([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)|([<>=!]=|[-+*/(),<>%])|"([^"]*)")`, 'y');
+const WORD_OPS = ['if', 'then', 'else', 'and', 'or', 'not', 'true', 'false'];
+// How tightly each binds, as the MT parser has it (mt_descriptor.py expression): `if a + b > c and d then e else f`.
+const PRECEDENCE = { or: 1, and: 2, '==': 5, '!=': 5, '<': 5, '<=': 5, '>': 5, '>=': 5, '+': 10, '-': 10, '*': 20, '/': 20, '%': 20 };
+const truth = value => ({ value, dimension: 'truth' });      // a yes or no, and a text: what an `if` asks, never a size
+const isTrue = quantity => (quantity.dimension === 'truth' ? quantity.value : fail());
+function compare(op, a, b) {      // two sizes closer than a rounding error are equal (mt_math.compare)
+  if (a.dimension !== b.dimension) fail();
+  if (a.dimension === 'truth' || a.dimension === 'text') return op === '==' ? a.value === b.value : op === '!=' ? a.value !== b.value : fail();
+  const same = Math.abs(a.value - b.value) <= Math.max({ area: 1e-15, volume: 1e-18 }[a.dimension] || 1e-12, 1e-9 * Math.max(Math.abs(a.value), Math.abs(b.value)));
+  return { '==': same, '!=': !same, '<': a.value < b.value && !same, '<=': a.value < b.value || same, '>': a.value > b.value && !same, '>=': a.value > b.value || same }[op];
+}
 function tokenize(text) {
   const out = [], pattern = NUMBER_OR_WORD;
   let at = 0;
@@ -24,15 +36,16 @@ function tokenize(text) {
     if (!match) fail();
     at = pattern.lastIndex;
     if (match[1] !== undefined) out.push({ number: Number(match[1]), unit: match[2] && unitOf(match[2]) });
-    else if (match[3]) out.push({ name: match[3] });
-    else out.push({ op: match[4] });
+    else if (match[3]) out.push(WORD_OPS.includes(match[3]) ? { op: match[3] } : { name: match[3] });
+    else if (match[4]) out.push({ op: match[4] });
+    else out.push({ text: match[5] });
   }
   return out;
 }
 
 // The maths functions, the same table as mtstudio/language/mt_math.py: unit-aware, so a mistake gives no hint (the server says why).
 const ANGLE_IN = ['sin', 'cos', 'tan'], ANGLE_OUT = ['asin', 'acos', 'atan'], NUMBER = ['sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh', 'exp', 'ln', 'log', 'log10', 'sqrt'];
-const SAME = ['abs', 'floor', 'ceil', 'round', 'trunc'], LIKE = ['min', 'max', 'hypot'];
+const WHOLE = ['floor', 'ceil', 'round', 'trunc'], LIKE = ['min', 'max', 'hypot'];
 const out = (value, dimension) => ({ value, dimension });
 function callFunction(name, args) {
   const dims = args.map(arg => arg.dimension), v = args.map(arg => arg.value), n = args.length;
@@ -41,7 +54,11 @@ function callFunction(name, args) {
   if (name === 'sqrt' && n === 1 && dims[0] === 'area') return out(Math.sqrt(v[0]), 'length');
   if (NUMBER.includes(name) && n === 1 && dims[0] === 'scalar') return out({ ln: Math.log, log: Math.log10 }[name]?.(v[0]) ?? Math[name](v[0]), 'scalar');
   if (name === 'sign' && n === 1) return out(Math.sign(v[0]), 'scalar');
-  if (SAME.includes(name) && n === 1) return out(name === 'round' ? Math.floor(v[0] + 0.5) : Math[name](v[0]), dims[0]);
+  if (name === 'abs' && n === 1) return out(Math.abs(v[0]), dims[0]);
+  if (WHOLE.includes(name) && n === 1 && dims[0] === 'scalar') {      // a length is refused: it would round in metres. 0.3 / 0.1 is 2.9999999999999996: it counts as 3
+    const nearest = Math.floor(v[0] + 0.5);
+    return out(name === 'round' || Math.abs(v[0] - nearest) <= 1e-9 * Math.max(1, Math.abs(v[0])) ? nearest : Math[name](v[0]), 'scalar');
+  }
   if (LIKE.includes(name) && n >= 2 && dims.every(d => d === dims[0])) return out(name === 'hypot' ? Math.hypot(...v) : Math[name](...v), dims[0]);
   if (name === 'atan2' && n === 2 && dims[0] === dims[1]) return out(Math.atan2(v[0], v[1]), 'angle');
   if (name === 'mod' && n === 2 && dims[0] === dims[1] && v[1] !== 0) return out(((v[0] % v[1]) + v[1]) % v[1], dims[0]);
@@ -55,9 +72,13 @@ function callFunction(name, args) {
 // Evaluate an MT arithmetic expression to { value (SI), dimension } or throw. `lookup(name)` gives a known quantity.
 export function evaluateExpression(text, lookup) {
   const tokens = tokenize(text);
-  let at = 0;
+  let at = 0, idle = 0;
+  const beside = (skipped, read) => { if (skipped) idle++; const got = read(); if (skipped) idle--; return got; };
   const peek = () => tokens[at], take = op => (tokens[at]?.op === op ? (at++, true) : false);
   const combine = (a, op, b) => {
+    if (op in PRECEDENCE && PRECEDENCE[op] === 5) return truth(compare(op, a, b));
+    if (op === '%') { if (a.dimension !== 'scalar' || b.dimension !== 'scalar' || !Number.isInteger(a.value) || !Number.isInteger(b.value) || b.value <= 0) fail(); return { value: ((a.value % b.value) + b.value) % b.value, dimension: 'scalar' }; }
+    if (a.dimension === 'truth' || b.dimension === 'truth' || a.dimension === 'text' || b.dimension === 'text') fail();
     if (op === '+' || op === '-') { if (a.dimension !== b.dimension) fail(); return { value: op === '+' ? a.value + b.value : a.value - b.value, dimension: a.dimension }; }
     const pa = POWER[a.dimension], pb = POWER[b.dimension];
     if (op === '*') {
@@ -65,7 +86,7 @@ export function evaluateExpression(text, lookup) {
       if (pa === undefined || pb === undefined || pa + pb > 3) fail();
       return { value: a.value * b.value, dimension: OF_POWER[pa + pb] };
     }
-    if (b.value === 0) fail();
+    if (b.value === 0) return idle ? { value: 0, dimension: combine(a, '/', { ...b, value: 1 }).dimension } : fail();
     if (b.dimension === 'scalar') return { value: a.value / b.value, dimension: a.dimension };
     if (a.dimension === b.dimension) return { value: a.value / b.value, dimension: 'scalar' };
     if (pa === undefined || pb === undefined || pa < pb) fail();
@@ -79,22 +100,37 @@ export function evaluateExpression(text, lookup) {
       if (token.unit in ANGLE) return { value: token.number * ANGLE[token.unit], dimension: 'angle' };
       return { value: token.number, dimension: 'scalar' };
     }
-    if (token.op === '(') { const inner = sum(); if (!take(')')) fail(); return inner; }
-    if (token.op === '-') { const inner = primary(); return { value: -inner.value, dimension: inner.dimension }; }
+    if (token.text !== undefined) return { value: token.text, dimension: 'text' };
+    if (token.op === 'true' || token.op === 'false') return truth(token.op === 'true');
+    if (token.op === 'not') return truth(!isTrue(whole(3)));
+    if (token.op === 'if') {      // both sides are read, so a mistake in the one not taken shows too; its numbers are not worked out (10 / n where n is 0)
+      const asked = isTrue(whole()); if (!take('then')) fail();
+      const yes = beside(!asked, whole); if (!take('else')) fail();
+      const no = beside(asked, whole);
+      return yes.dimension === no.dimension ? (asked ? yes : no) : fail();
+    }
+    if (token.op === '(') { const inner = whole(); if (!take(')')) fail(); return inner; }
+    if (token.op === '-') { const inner = primary(); return inner.dimension === 'truth' || inner.dimension === 'text' ? fail() : { value: -inner.value, dimension: inner.dimension }; }
     if (token.name) {
       if (take('(')) {
         const args = [];
-        if (!take(')')) { do args.push(sum()); while (take(',')); if (!take(')')) fail(); }
+        if (!take(')')) { do args.push(whole()); while (take(',')); if (!take(')')) fail(); }
         return callFunction(token.name, args);
       }
       return lookup(token.name) || fail();
     }
     return fail();
   };
-  const product = () => { let left = primary(); while (peek()?.op === '*' || peek()?.op === '/') { const op = tokens[at++].op; left = combine(left, op, primary()); } return left; };
-  const sum = () => { let left = product(); while (peek()?.op === '+' || peek()?.op === '-') { const op = tokens[at++].op; left = combine(left, op, product()); } return left; };
-  const result = sum();
-  if (at !== tokens.length || !Number.isFinite(result.value)) fail();
+  const whole = (least = 0) => {
+    let left = primary();
+    while (peek() && PRECEDENCE[peek().op] >= Math.max(least, 1)) {
+      const op = tokens[at++].op, known = (op === 'and' || op === 'or') && isTrue(left) === (op === 'or'), right = beside(known, () => whole(PRECEDENCE[op] + 1));
+      left = op === 'and' ? truth(isTrue(left) && isTrue(right)) : op === 'or' ? truth(isTrue(left) || isTrue(right)) : combine(left, op, right);
+    }
+    return left;
+  };
+  const result = whole();
+  if (at !== tokens.length || (typeof result.value === 'number' && !Number.isFinite(result.value))) fail();
   return result;
 }
 
@@ -104,13 +140,13 @@ export function formatQuantity({ value, dimension }, lengthUnit = 'm') {
   if (dimension === 'angle') return `${round(value / ANGLE.deg)} deg`;
   if (dimension === 'area') return `${round(value / LENGTH[lengthUnit] ** 2)} ${lengthUnit}²`;
   if (dimension === 'volume') return `${round(value / LENGTH[lengthUnit] ** 3)} ${lengthUnit}³`;
-  return round(value);
+  return typeof value === 'number' ? round(value) : String(value);
 }
 
-// The value of every top-level `let` in `algorithm` that can be worked out: [{ name, at (offset after its `;`), text }].
+// The value of every top-level `let` in `steps` that can be worked out: [{ name, at (offset after its `;`), text }].
 // `index` is indexSource's result.
 export function letValues(index) {
-  const masked = index.masked, algorithm = index.sections.find(section => section.name === 'algorithm');
+  const masked = index.masked, algorithm = index.sections.find(section => section.id === 'algorithm');
   if (!algorithm) return [];
   const body = masked.indexOf('{', algorithm.to);
   const literal = (text, type) => { try { const q = evaluateExpression(text, () => null); return DIMENSION[type] === q.dimension ? q : null; } catch { return null; } };
@@ -119,10 +155,10 @@ export function letValues(index) {
     const q = literal(match[3], match[1]);
     if (q) parameters.set(match[2], q);
   }
-  if (/\bvalues\s+configuration\s*;/.test(masked)) {
+  if (everyParameterIsAnInput(masked)) {
     for (const [name, value] of parameters) inputs.set(name, value);
   }
-  for (const match of masked.matchAll(/\bvalue\s+\w+\s+([A-Za-z_]\w*)\s+source\s+configuration\.([A-Za-z_]\w*)/g)) {
+  for (const match of masked.matchAll(/\bvalue\s+\w+\s+([A-Za-z_]\w*)\s+source\s+(?:parameters|configuration)\.([A-Za-z_]\w*)/g)) {
     if (parameters.has(match[2])) inputs.set(match[1], parameters.get(match[2]));
   }
   // the length unit the file writes most, so hints read like the source
@@ -134,7 +170,7 @@ export function letValues(index) {
     const [head, field, ...rest] = name.split('.');
     if (rest.length) return null;
     if (head === 'inputs' && field) return inputs.get(field) || null;
-    if (head === 'configuration' && field) return parameters.get(field) || null;
+    if (sectionId(head) === 'configuration' && field) return parameters.get(field) || null;
     return field ? null : lets.get(head) || null;
   };
   for (const symbol of index.symbols) {
@@ -152,7 +188,7 @@ export function letValues(index) {
   return out;
 }
 
-class HintWidget extends WidgetType {
+export class HintWidget extends WidgetType {
   constructor(text, className = 'cm-mt-value-hint', title = '') { super(); this.text = text; this.className = className; this.title = title; }
   eq(other) { return other.text === this.text && other.className === this.className; }
   toDOM() {
@@ -192,6 +228,7 @@ export function omittedDefaults(text, index, classes) {
   }
   const out = [];
   for (const symbol of index.instances.values()) {
+    if (symbol.mateLine) continue;      // a mate line says what it is given; the rest stays out of the way
     const row = classes.get(String(symbol.className || '').split('<')[0]);
     if (!row || !Array.isArray(row.inputs)) continue;
     const mine = bound.get(symbol.name) || new Set();

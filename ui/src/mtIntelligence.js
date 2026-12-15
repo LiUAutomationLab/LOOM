@@ -1,11 +1,15 @@
 import { Decoration, EditorView, ViewPlugin, WidgetType, hoverTooltip, keymap, showPanel } from '@codemirror/view';
 import { EditorSelection, StateEffect, StateField } from '@codemirror/state';
 import { snippet } from '@codemirror/autocomplete';
-import { extractParameter, formatSource, importedClasses, indexSource, resolveAt, usesOfDeclarationAt } from './mtSymbols.js';
+import { extractParameter, formatSource, importedClasses, indexSource, occurrencesOf, resolveAt, usesOfDeclarationAt } from './mtSymbols.js';
 import { CONSTANTS, KEYWORDS, NAMESPACES, SECTIONS } from './mtLanguage.js';
+import { MATE_WORDS } from './mtLexicon.js';
+import { sectionId } from './mtWords.js';
 import { semanticHighlights } from './mtSemantics.js';
 import { defaultHints, valueHints } from './mtValues.js';
+import { fixedHint } from './fixedHint.js';
 import { partsPortHint } from './assemblyPartsPort.js';
+import { mateCompletions } from './mtMateLines.js';
 import { getValues } from './settings.js';
 import { buildStatus, codeHoverLink } from './mtBuildStatus.js';
 import { stickyHeaders } from './mtNavigation.js';
@@ -31,7 +35,7 @@ class GroupHeader extends WidgetType {
   ignoreEvent() { return true; }
 }
 export function groupRuns(index, minimum = 3) {
-  const rows = [...index.instances.values()].sort((a, b) => a.line - b.line), runs = [];
+  const rows = [...index.instances.values()].filter(row => !row.mateLine).sort((a, b) => a.line - b.line), runs = [];
   for (let at = 0; at < rows.length;) {
     let end = at + 1;
     while (end < rows.length && rows[end].className === rows[at].className) end++;
@@ -252,10 +256,12 @@ function renameAtCaret(view) {
   let name = null, match;
   while ((match = word.exec(text))) if (pos >= match.index && pos <= match.index + match[0].length) { name = match[0]; break; }
   const maps = [index.instances, index.lets, index.parameters, index.values, index.outputs];
+  const own = index.mateLines.find(line => !line.named && pos >= line.from && pos <= line.to);      // F2 on the word of a mate line names that line
+  if (own) name = own.name;
   if (!name || !maps.some(map => map.has(name))) return false;
   // only what this name means here: renaming the module `top` leaves an output that is also called `top` alone
-  const uses = usesOfDeclarationAt(index, pos);
-  if (!uses.length) return false;
+  const uses = own ? occurrencesOf(index.masked, own.name) : usesOfDeclarationAt(index, pos);
+  if (!uses.length && !own) return false;
   const opened = view.state.doc;   // the places to rename were found in this text
   view.dispatch({ effects: openPanel.of({
     title: `Rename ${name} to`, initial: name,
@@ -264,7 +270,9 @@ function renameAtCaret(view) {
       if (!/^[A-Za-z_]\w*$/.test(next)) return 'A name starts with a letter and uses letters, digits and underscores.';
       if (next === name) return null;
       if (maps.some(map => map.has(next)) || KEYWORDS.includes(next) || SECTIONS.includes(next) || NAMESPACES.includes(next) || CONSTANTS.includes(next)) return `${next} is already in use here.`;
-      view.dispatch({ changes: uses.map(([from, to]) => ({ from, to, insert: next })), userEvent: 'input.rename' });
+      const line = index.instances.get(name), unnamed = line?.mateLine && !line.named ? [{ from: line.end, insert: ` as ${next}` }] : [];      // a mate line without a name of its own gets one
+      for (const row of index.mateLines) if (!row.named && row !== line && row.parts[0]?.name === name && line?.className && !line.mateLine && occurrencesOf(index.masked, row.name).length) unnamed.push({ from: row.end, insert: ` as ${row.name}` });   // the part gets a new name; a line something reads by name keeps its own
+      view.dispatch({ changes: [...uses.map(([from, to]) => ({ from, to, insert: next })), ...unnamed].sort((a, b) => a.from - b.from), userEvent: 'input.rename' });
       return null;
     },
   }) });
@@ -361,12 +369,14 @@ export function intelligentCompletions(getContext) {
       });
       return { from: word.from, options: scaffolded, validFor: /^[\w.<>]*$/ };
     }
+    const mate = mateCompletions(before, [...index.instances.values()].filter(row => !row.mateLine && !/^Geometry\.(?:Points|Sketches)\./.test(row.className)).map(row => row.name));
+    if (mate?.options.length) return { from: context.pos - mate.typed.length, options: mate.options, validFor: /^\w*$/ };
     const dot = /([A-Za-z_]\w*)\.(\w*)$/.exec(before);
     if (dot) {
       const owner = dot[1], from = context.pos - dot[2].length, names = (map, type) => [...map.values()].map(symbol => ({ label: symbol.name, type, detail: symbol.kind }));
       if (owner === 'inputs') return { from, options: names(index.values, 'property'), validFor: /^\w*$/ };
-      if (owner === 'configuration') return { from, options: names(index.parameters, 'property'), validFor: /^\w*$/ };
-      if (owner === 'algorithm') return { from, options: names(index.instances, 'variable'), validFor: /^\w*$/ };
+      if (sectionId(owner) === 'configuration') return { from, options: names(index.parameters, 'property'), validFor: /^\w*$/ };
+      if (sectionId(owner) === 'algorithm' && !index.instances.has(owner)) return { from, options: names(index.instances, 'variable'), validFor: /^\w*$/ };
       const instance = index.instances.get(owner), row = instance && importedClasses(classes, context.state.doc.toString()).get(instance.className.split('<')[0]);
       if (!row) return null;
       const assigning = /^\s*[A-Za-z_]\w*\.\w*$/.test(before);   // the left of an assignment sets an input; elsewhere you read an output
@@ -376,8 +386,8 @@ export function intelligentCompletions(getContext) {
     }
     const locals = map => [...map.values()].map(symbol => ({ label: symbol.name, type: 'variable', detail: symbol.kind, boost: 2 }));
     return { from: word.from, validFor: /^[\w.<>]*$/, options: [...locals(index.instances), ...locals(index.lets),
-      ...['inputs', 'configuration', 'algorithm'].map(label => ({ label, type: 'namespace', boost: 1 })),
-      ...KEYWORDS.map(label => ({ label, type: 'keyword' })), ...SECTIONS.map(label => ({ label, type: 'keyword', boost: -1 })), ...classOptions.map(item => ({ ...item, boost: -2 }))] };
+      ...NAMESPACES.map(label => ({ label, type: 'namespace', boost: 1 })),
+      ...[...KEYWORDS, ...MATE_WORDS].map(label => ({ label, type: 'keyword' })), ...SECTIONS.map(label => ({ label, type: 'keyword', boost: -1 })), ...classOptions.map(item => ({ ...item, boost: -2 }))] };
   };
 }
 
@@ -396,7 +406,7 @@ export function selectAllUses(view) {
 }
 
 export function mtIntelligence(getContext) {
-  return [indexField, groupHeaders, moduleSeparators, panelField, semanticHighlights(state => state.field(indexField).index), valueHints(state => state.field(indexField).index), partsPortHint, defaultHints(state => state.field(indexField).index, () => getContext().classes, () => getValues()['appearance.codeDefaults'] !== false), buildStatus(state => state.field(indexField).index), stickyHeaders(state => state.field(indexField).index), codeHoverLink(state => state.field(indexField).index), definitionLinks(getContext), hover(getContext), occurrences, mtPeek(state => state.field(indexField).index, getContext),
+  return [indexField, groupHeaders, moduleSeparators, panelField, semanticHighlights(state => state.field(indexField).index), valueHints(state => state.field(indexField).index), fixedHint(state => state.field(indexField).index), partsPortHint, defaultHints(state => state.field(indexField).index, () => getContext().classes, () => getValues()['appearance.codeDefaults'] !== false), buildStatus(state => state.field(indexField).index), stickyHeaders(state => state.field(indexField).index), codeHoverLink(state => state.field(indexField).index), definitionLinks(getContext), hover(getContext), occurrences, mtPeek(state => state.field(indexField).index, getContext),
     keymap.of([
       { key: 'F12', run: view => goToDefinition(view, view.state.selection.main.head, getContext) },
       { key: 'F2', run: renameAtCaret },

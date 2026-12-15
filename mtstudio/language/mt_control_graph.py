@@ -3,6 +3,7 @@
 Language blocks retain their source spans. Module nodes are actual MT instances.
 List updates are versioned in execution order so a consumer sees the final list.
 """
+from mtstudio.language.mt_words import word
 from mtstudio.language.mt_collection_components import expression_source
 from mtstudio.language.mt_composites import method_class
 from mtstudio.language.mt_iteration import infer, element_of
@@ -89,7 +90,7 @@ def control_graph(definition,catalog):
         def export(self,key,values,declared=False):
             row=self.add(key,'Declared class outputs' if declared else 'Updated lists','LanguageOutputs',
                 boundary_kind='class_outputs' if declared else 'scope_updates',
-                source_description='These ports are declared by output statements in methodSignature; this boundary is not an MT module instance.' if declared else
+                source_description='These ports are declared by output statements in outputs; this boundary is not an MT module instance.' if declared else
                     'This boundary shows existing local lists after the loop or branch updates them. It does not declare additional class outputs or instantiate an MT.')
             for name,value in values.items():
                 row['inputs'].append({'name':name,'type':value['type']});self.edge(value,row,name)
@@ -191,7 +192,11 @@ def control_graph(definition,catalog):
                                  editable=True,edit_target={'node_id':key,'field':'expression'})
                     self.dependencies(row,s['expression'],namespace,state)
                 elif kind=='module':
-                    called=method_class(catalog,s['class'],definition.get('type_parameters',[]));contract=called['method_signature']
+                    try:called=method_class(catalog,s['class'],definition.get('type_parameters',[]))
+                    except ValueError as exc:
+                        if str(exc).startswith('Unavailable or ambiguous'):raise type(exc)(f"{definition['source_path']}:{s['line']}: {exc}") from exc
+                        raise
+                    contract=called['method_signature']
                     from mtstudio.language.mt_composites import check_binding_ports
                     check_binding_ports(s,s['class'],{p['name'] for p in [*contract['geometry_inputs'],*contract['value_inputs']]},contract)
                     from mtstudio.language.mt_assembly_parts import call_outputs   # with a sub-assembly's `parts` port (HA-07)
@@ -244,11 +249,21 @@ def control_graph(definition,catalog):
     for name,formal in configuration.items():state['configuration',name]=state['inputs',formal]
     from mtstudio.language.mt_dataflow import ordered_body
     graph.walk(ordered_body(definition),state)
+    inside={}      # a module made inside a loop or a branch cannot be an output by its name (MT review E6)
+    def look(rows,block):
+        for row in rows:
+            if block and 'id' in row:inside.setdefault(row['id'],block)
+            for part in ('body','then','else'):look(row.get(part) or [],'a loop'if row['kind']=='forEach' else 'an if')
+    look(definition.get('mt_body') or [],'')
     exports={}
     for p in signature['outputs']:
         expr={'kind':'ref','path':[p.get('source_namespace','geometry'),*p['source'].split('.')]}
         value=graph.resolve(expr,'geometry',state)
-        if not value:raise ValueError('Missing source producer for '+p['name']+(": the output reads "+str(p.get('source_namespace','geometry'))+'.'+str(p['source'])+", which is not there (the module was deleted or renamed?). Remove that output line, or point it at a module that exists." if p.get('source') else ''))
+        made=str(p['source']).split('.')[0]
+        if not value and made in inside:
+            raise ValueError(f"Missing source producer for {p['name']}: {made} is made inside {inside[made]}, so an output cannot read it. Collect it: "
+                             f"let {p['type'] if p['type'].startswith('List<') else 'List<'+p['type']+'>'} {made}List = []; above, append {p['source']} to {made}List; inside, and output steps.{made}List")
+        if not value:raise ValueError('Missing source producer for '+p['name']+(": the output reads "+word(str(p.get('source_namespace','geometry')))+'.'+str(p['source'])+", which is not there (the module was deleted or renamed?). Remove that output line, or point it at a module that exists." if p.get('source') else ''))
         exports[p['name']]=value
     graph.export('body:@outputs',exports,declared=True)
     result=graph.finish();result['execution_mode']=definition.get('execution_mode','Ordered')

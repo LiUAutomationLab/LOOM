@@ -55,7 +55,7 @@ test('SK-007: sketch labels, readouts, chips and Inspect follow the document set
   const found = sketchChecks(open, {}, { display: INCH }).find(row => row.kind === 'open');
   if (found) assert.match(found.message, / in\b/);
   assert.doesNotMatch(editor, /toFixed\(3\)\)\} mm`/, 'no value box opens with a hard-coded 3-decimal mm text');
-  assert.match(editor, /lengthValue\(Number\(item\.value\), displayUnits\)/);
+  assert.match(editor, /lengthValue\(Number\(item\.value\), unitsFor\(item\)\)/);
   assert.match(props, /label=\{`Length \(\$\{unit\}\)`\}/, 'Properties name the document unit');
   assert.match(view3d, /lengthShown\(metres, \{ units: displayUnit\.current, decimals: displayDecimals\.current, dual:/, 'the 3D pill uses the same formatter (with the dual unit and inch fractions, audit PF-062)');
 });

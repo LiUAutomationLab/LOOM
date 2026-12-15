@@ -1,21 +1,20 @@
 MT GamingDesk {
   descriptor { version "0.1"; usage Instance; }
-  naturalLanguage { summary "IKEA UTESPELARE gaming desk, article 805.076.27 (160 x 80 cm, height 68-78 cm): black two-part top with a slot, two trapezoid steel leg frames and a cable tray under the back. Size and height range are from IKEA; tube sections, top thickness, slot and tray are estimated from the product photo. Colours are material names that can be changed."; }
-  methodSignature {
-    values configuration;
-    output Solid topFront source algorithm.topFront.solid;
-    output Solid topBack source algorithm.topBack.solid;
-    output Solid leftBar source algorithm.leftBar.solid;
-    output Solid leftLegFront source algorithm.leftLegFront.solid;
-    output Solid leftLegBack source algorithm.leftLegBack.solid;
-    output Solid rightBar source algorithm.rightBar.solid;
-    output Solid rightLegFront source algorithm.rightLegFront.solid;
-    output Solid rightLegBack source algorithm.rightLegBack.solid;
-    output Solid trayFloor source algorithm.trayFloor.solid;
-    output Solid trayFrontLip source algorithm.trayFrontLip.solid;
-    output Solid trayBackLip source algorithm.trayBackLip.solid;
+  about { summary "IKEA UTESPELARE gaming desk, article 805.076.27 (160 x 80 cm, height 68-78 cm): black two-part top with a slot, two trapezoid steel leg frames and a cable tray under the back. Size and height range are from IKEA; tube sections, top thickness, slot and tray are estimated from the product photo. Colours are material names that can be changed."; }
+  outputs {
+    output Solid topFront source steps.topFront.solid;
+    output Solid topBack source steps.topBack.solid;
+    output Solid leftBar source steps.leftBar.solid;
+    output Solid leftLegFront source steps.leftLegFront.solid;
+    output Solid leftLegBack source steps.leftLegBack.solid;
+    output Solid rightBar source steps.rightBar.solid;
+    output Solid rightLegFront source steps.rightLegFront.solid;
+    output Solid rightLegBack source steps.rightLegBack.solid;
+    output Solid trayFloor source steps.trayFloor.solid;
+    output Solid trayFrontLip source steps.trayFrontLip.solid;
+    output Solid trayBackLip source steps.trayBackLip.solid;
   }
-  configuration {
+  parameters {
     parameter Length deskLength domain [0.8 m,2.5 m] default 1.6 m;   // IKEA: 160 cm
     parameter Length deskDepth domain [0.4 m,1.2 m] default 0.8 m;   // IKEA: 80 cm
     parameter Length deskHeight domain [0.68 m,0.78 m] default 0.73 m;   // IKEA: adjustable 68-78 cm
@@ -35,7 +34,7 @@ MT GamingDesk {
     parameter String trayColour default "Steel #2a2c30";   // material of the cable tray
   }
 
-  algorithm {
+  steps {
     // Top: a front board and a narrow back strip with a slot between them, as on the photo.
     module Geometry.Points.PointXYZ topFrontC;
     topFrontC.x = 0 m; topFrontC.y = 0 m; topFrontC.z = inputs.deskHeight - inputs.topThickness;

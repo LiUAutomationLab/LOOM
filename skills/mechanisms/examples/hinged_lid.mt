@@ -2,12 +2,11 @@
 // Volume = box 200*120*60 - its cavity (shell 3 mm, open top) 194*114*57 + lid 200*120*5 = 1440000 - 1260612 + 120000 = 299388 mm3, at any lid angle (a joint moves a part, it never changes it).
 MT HingedLidBox {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (mechanisms): a box with a lid hinged along its back top edge. The box is the base: it is drawn at the origin, nothing moves it, and it is the parent of the hinge. It gives the hinge as a frame of its own (a JointOrigin on its back top edge, axis along the edge). The lid is drawn flat at its own origin with its own frame on its back bottom edge; one OriginJoint kind revolute puts the lid's frame on the box's and leaves one turn, the opening angle, a configuration parameter with real stops 0 (closed, lid on the rim) to 110 deg (open, resting back). A ContactSet keeps the lid from passing through the box while it turns."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
+  about { summary "Skill example (mechanisms): a box with a lid hinged along its back top edge. The box is the base: it is drawn at the origin, nothing moves it, and it is the parent of the hinge. It gives the hinge as a frame of its own (a JointOrigin on its back top edge, axis along the edge). The lid is drawn flat at its own origin with its own frame on its back bottom edge; one OriginJoint kind revolute puts the lid's frame on the box's and leaves one turn, the opening angle, a configuration parameter with real stops 0 (closed, lid on the rim) to 110 deg (open, resting back). A ContactSet keeps the lid from passing through the box while it turns."; }
+  outputs {
+    output List<Solid> parts source steps.parts;
   }
-  configuration {
+  parameters {
     parameter Length length domain [0.05 m,1 m] default 200 mm;
     parameter Length depth domain [0.05 m,1 m] default 120 mm;
     parameter Length height domain [0.02 m,1 m] default 60 mm;
@@ -15,7 +14,7 @@ MT HingedLidBox {
     parameter Length lidThickness domain [1 mm,20 mm] default 5 mm;
     parameter Angle opening domain [0 deg,110 deg] default 30 deg;
   }
-  algorithm {
+  steps {
     // Base (grounded): the box, drawn at the origin and named as a component (Box). Nothing moves it; it is the parent of the hinge.
     module Geometry.Planes.StandardPlane floor;
     floor.orientation = "XY";

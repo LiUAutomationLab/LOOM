@@ -228,7 +228,7 @@ def write_document(root, project: str, name: str, proposal: dict) -> dict:
     path = f'{library.USER}/{project}/Documents/{slug}.mt'
     facts = '; '.join(f"{f['kind']}: {f.get('meaning') or f.get('text') or ''}".replace('"', "'") for f in proposal['facts'])
     source = (f'MT Import{n} {{\n  descriptor {{ role Document; id {_quote(identifier)}; title {_quote(proposal["title"])}; revision A; status draft; profile norm; genre specification; origin external; }}\n'
-              f'  naturalLanguage {{ summary {_quote("Imported table, proposed by the importer: every row waits for review. " + (("To confirm: " + facts) if facts else ""))}; }}\n'
+              f'  about {{ summary {_quote("Imported table, proposed by the importer: every row waits for review. " + (("To confirm: " + facts) if facts else ""))}; }}\n'
               f'  document {{\n    section "1 Imported table" {{\n' + '\n'.join('      ' + line for line in proposal['source'].split('\n')) + '\n    }\n  }\n}\n')
     library.write_source(root, path, source, create=True)
     return {'path': path, 'id': identifier}

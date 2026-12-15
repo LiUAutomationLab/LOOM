@@ -19,7 +19,7 @@ export function nearestPointOf(points, x, y, toScreen, radius = SNAP_PX, except 
   for (const point of points) {
     if (skip.has(point.name)) continue;
     const [sx, sy] = toScreen([point.u, point.v]), d = Math.hypot(sx - x, sy - y);
-    if (d < bestD) { best = point; bestD = d; }
+    if (d < bestD || (best && point.end && !best.end && d < bestD + 1e-3)) { best = point; bestD = d; }      // at one place: the end of a curve, so that the outline closes there (an equation curve that starts in the origin)
   }
   return best;
 }
@@ -188,10 +188,18 @@ export function toggleSelection(previous, key, additive = false) {
   return next;
 }
 
-const LINE_KINDS = ['line', 'axis'], ROUND_KINDS = ['circle', 'arc'], CURVE_KINDS = [...LINE_KINDS, ...ROUND_KINDS];
+const LINE_KINDS = ['line', 'axis'], ROUND_KINDS = ['circle', 'arc'], BENT_KINDS = ['spline', 'ellipse'], CURVE_KINDS = [...LINE_KINDS, ...ROUND_KINDS, ...BENT_KINDS];
+const isLineKind = kind => LINE_KINDS.includes(kind), isCurveKind = kind => CURVE_KINDS.includes(kind) && !isLineKind(kind);
+// What each two-shape relation takes (gap audit 2026-12-13, SK-058 to SK-064: splines and ellipses were left out)
+const pairFits = { parallel: (a, b) => isLineKind(a) && isLineKind(b) || isLineKind(a) && b === 'ellipse' || a === 'ellipse' && isLineKind(b) || a === 'ellipse' && b === 'ellipse', perpendicular: (a, b) => isLineKind(a) && (isLineKind(b) || isCurveKind(b)) || isLineKind(b) && isCurveKind(a),
+  equal: (a, b) => [LINE_KINDS, ROUND_KINDS, ['ellipse']].some(kinds => kinds.includes(a) && kinds.includes(b)), tangent: (a, b) => CURVE_KINDS.includes(a) && CURVE_KINDS.includes(b) && !(isLineKind(a) && isLineKind(b)) };
+// An ellipse is parallel by its long axis, which the solver knows as E.major
+const refOf = (tool, name, kind) => tool === 'parallel' && kind === 'ellipse' ? `${name}.major` : name;
+const firstFits = { parallel: kind => isLineKind(kind) || kind === 'ellipse', perpendicular: kind => CURVE_KINDS.includes(kind), equal: kind => CURVE_KINDS.includes(kind) && kind !== 'spline', tangent: kind => CURVE_KINDS.includes(kind) };
+const HAS_MIDDLE = [...LINE_KINDS, 'arc', 'spline'], endsOfShape = edge => edge.t === 'spline' && edge.points?.length ? [edge.points[0], edge.points[edge.points.length - 1]] : [edge.a, edge.b];
 // A point can be put on a line, circle or arc (Coincident) unless it already ends that shape or is its centre. `edge` is { t, a, b, c }
 // (a hit edge) or a draft ({ kind, a, b, c }).
-const onCurve = (point, edge) => CURVE_KINDS.includes(edge.t || edge.kind) && ![edge.a, edge.b, edge.c].includes(point);
+const onCurve = (point, edge) => CURVE_KINDS.includes(edge.t || edge.kind) && ![edge.a, edge.b, edge.c, ...((edge.t || edge.kind) === 'spline' ? edge.points || [] : [])].includes(point);
 // A constraint tool taking two items, one click after the other: what a click does. `draft` is the first item remembered ({ point } or
 // { edge, kind }), `hit` what is under the pointer ({ point: name | null, edge: { name, t, a, b } | null }; a point wins over a line).
 // The answer is { draft } (remember this and wait), { apply: { t, refs } | { merge: [keep, drop] } | { midpoint | online: [point, edge] } } (do it,
@@ -209,30 +217,22 @@ export function constraintClick(tool, draft, hit) {
     if (draft?.point && edge) return onCurve(draft.point, edge) ? { apply: { online: [draft.point, edge.name] } } : null;
     if (draft?.edge && point) return onCurve(point, draft) ? { apply: { online: [point, draft.edge] } } : null;
     if (draft?.edge) return null;
-    if (!point) return edge && CURVE_KINDS.includes(edge.t) ? { draft: { edge: edge.name, kind: edge.t, a: edge.a, b: edge.b, c: edge.c } } : null;
+    if (!point) return edge && CURVE_KINDS.includes(edge.t) ? { draft: { edge: edge.name, kind: edge.t, a: edge.a, b: edge.b, c: edge.c, ...(edge.points ? { points: edge.points } : {}) } } : null;
     if (!draft?.point) return { draft: { point } };
     return point === draft.point ? null : { apply: { merge: [draft.point, point] } };
   }
-  if (tool === 'midpoint') {      // a point and a line, in either order
-    if (draft?.point && line && line.a !== draft.point && line.b !== draft.point) return { apply: { midpoint: [draft.point, line.name] } };
+  if (tool === 'midpoint') {      // a point and a line, an arc or a spline, in either order
+    const run = edge && HAS_MIDDLE.includes(edge.t) ? edge : null;
+    if (draft?.point && run && !endsOfShape(run).includes(draft.point)) return { apply: { midpoint: [draft.point, run.name] } };
     if (draft?.edge && point && point !== draft.a && point !== draft.b) return { apply: { midpoint: [point, draft.edge] } };
     if (!draft && point) return { draft: { point } };
-    if (!draft && line) return { draft: { edge: line.name, kind: line.t, a: line.a, b: line.b } };
+    if (!draft && run) { const [a, b] = endsOfShape(run); return { draft: { edge: run.name, kind: run.t, a, b } }; }
     return null;
   }
-  if (tool === 'parallel' || tool === 'perpendicular' || tool === 'equal') {
-    const fits = row => row && (tool === 'equal' ? [...LINE_KINDS, ...ROUND_KINDS] : LINE_KINDS).includes(row.t);
-    if (!fits(edge)) return null;
+  if (pairFits[tool]) {      // two lines cannot be tangent; a line and a curve can be at a right angle; equal takes two of one kind
+    if (!edge || !firstFits[tool](edge.t)) return null;
     if (!draft?.edge) return { draft: { edge: edge.name, kind: edge.t } };
-    const sameKind = ROUND_KINDS.includes(draft.kind) === ROUND_KINDS.includes(edge.t);
-    if (edge.name === draft.edge || (tool === 'equal' && !sameKind)) return null;
-    return { apply: { t: tool, refs: [draft.edge, edge.name] } };
-  }
-  if (tool === 'tangent') {      // a line and a circle or arc, or two circles/arcs: two lines cannot be tangent
-    if (!edge || ![...LINE_KINDS, ...ROUND_KINDS].includes(edge.t)) return null;
-    if (!draft?.edge) return { draft: { edge: edge.name, kind: edge.t } };
-    if (edge.name === draft.edge || (LINE_KINDS.includes(draft.kind) && LINE_KINDS.includes(edge.t))) return null;
-    return { apply: { t: 'tangent', refs: [draft.edge, edge.name] } };
+    return edge.name === draft.edge || !pairFits[tool](draft.kind, edge.t) ? null : { apply: { t: tool, refs: [refOf(tool, draft.edge, draft.kind), refOf(tool, edge.name, edge.t)] } };
   }
   return null;
 }
@@ -246,14 +246,8 @@ export function constraintFromSelection(tool, points = [], edges = []) {
     if (tool === 'coincident') return { merge: points };
   }
   if (points.length === 1 && edges.length === 1 && tool === 'coincident' && onCurve(points[0], edges[0])) return { online: [points[0], edges[0].name] };
-  if (points.length === 1 && edges.length === 1 && tool === 'midpoint' && LINE_KINDS.includes(edges[0].t) && ![edges[0].a, edges[0].b].includes(points[0])) return { midpoint: [points[0], edges[0].name] };
-  if (!points.length && edges.length === 2 && ['parallel', 'perpendicular', 'equal'].includes(tool)) {
-    const kinds = tool === 'equal' ? (edges.every(e => LINE_KINDS.includes(e.t)) || edges.every(e => ROUND_KINDS.includes(e.t))) : edges.every(e => LINE_KINDS.includes(e.t));
-    if (kinds) return { t: tool, refs: edges.map(e => e.name) };
-  }
-  if (!points.length && edges.length === 2 && tool === 'tangent' && edges.every(e => [...LINE_KINDS, ...ROUND_KINDS].includes(e.t)) && !edges.every(e => LINE_KINDS.includes(e.t)) && edges[0].name !== edges[1].name) {
-    return { t: 'tangent', refs: edges.map(e => e.name) };
-  }
+  if (points.length === 1 && edges.length === 1 && tool === 'midpoint' && HAS_MIDDLE.includes(edges[0].t) && !endsOfShape(edges[0]).includes(points[0])) return { midpoint: [points[0], edges[0].name] };
+  if (!points.length && edges.length === 2 && edges[0].name !== edges[1].name && pairFits[tool]?.(edges[0].t, edges[1].t)) return { t: tool, refs: edges.map(e => refOf(tool, e.name, e.t)) };
   return null;
 }
 
@@ -486,7 +480,7 @@ export const POINTER_LABELS = { parallel: 'parallel', perpendicular: 'perpendicu
 // The edges a new line's start point touches, in sketch units: a line (`a`, `b`) or a circle or arc (`c`, the centre). A start point touches an edge when it is one of its
 // end points (`start.name`) or when it was made on it (`start.onEdges`). `edges` are the sketch's edge rows ({ name, t, a, b, c }); `pointOf(name)` gives [u, v] or null.
 export function touchingEdges(edges, start, pointOf) {
-  const out = [], on = new Set(start?.onEdges || []);
+  const out = [], on = new Set((start?.onEdges || []).map(name => name.replace(/^mid:/, '')));
   for (const edge of edges) {
     const touches = on.has(edge.name) || (start?.name && (edge.a === start.name || edge.b === start.name));
     if (!touches) continue;

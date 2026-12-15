@@ -1,13 +1,13 @@
 MT Motor {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "An electric machine that turns power into rotation.";
     concepts {
       Mechatronics.Motor;
     }
   }
 
-  configuration {
+  parameters {
     parameter Real ratedPower domain [0, 10000000] default 100;
     parameter Real ratedSpeed domain [0, 100000] default 3000;
   }

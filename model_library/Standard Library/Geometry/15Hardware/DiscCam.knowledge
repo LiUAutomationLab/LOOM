@@ -1,0 +1,19 @@
+knowledge Geometry.Hardware.DiscCam {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "A disc cam from a table: angles and lifts list where the follower has to stand, and the outline is worked out for the follower that rides on it (roller, knife or flat), so the follower moves as the table says";
+  input angles "the cam angles of the table, going up, less than one turn";
+  input lifts "how far the follower is lifted at each of them";
+  input law "how it moves between two rows";
+  input baseRadius "the radius of the cam where the lift is 0";
+  input follower "what rides on the cam";
+  input rollerRadius "the radius of the roller";
+  input width "the width along the axis";
+  input bore "the hole for the shaft; 0 for none";
+  input angle "how far the cam is turned";
+  input material "the material, for the weight";
+  input axis "the axis line: starts where the part begins and runs the way it goes";
+  input axisSolid "the body whose round face, rim or edge is clicked for the axis";
+  input axisAt "a click on that round face, rim or edge";
+  aliases { "plate cam"; "cam profile"; "cam disc"; "lift table"; }
+  shows { section component; kind add; why "a machine part of its own"; }
+}

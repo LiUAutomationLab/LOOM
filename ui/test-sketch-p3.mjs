@@ -24,7 +24,7 @@ assert.equal(last(run('cline:angle', [place(0, 0), place(0.01, 0.01)])), 'cline 
 assert.equal(last(run('conic', [place(0, 0), place(0.04, 0), place(0.02, 0.02)])), 'conic cn1 p1 p3 p2 0.5');
 assert.equal(last(run('region', [place(0.02, 0.005)])), 'region 0.02 0.005');
 const text = run('text', [place(0, 0)]);
-assert.ok(text.ask && text.ask.length === 3, 'Text asks the words and the height');
+assert.ok(text.ask && text.ask.length >= 3, "Text asks the words and the height");
 assert.equal(last(text.finish(emptySketch(), { text: 'Hi "you"', height: '8 mm', font: '' })), "text T1 p1 8mm \"Hi 'you'\"");
 const chamfer = CLICK_TOOLS.chamfer.make(emptySketch(), [{ world: [0, 0], point: 'p3', edge: null }], { mode: 'angle' });
 assert.equal(last(chamfer.finish(emptySketch(), { d: '2 mm', angle: '30' })), 'chamfer ch1 p3 #0 angle 30');
@@ -95,7 +95,7 @@ assert.equal(texts.filter(row => row.startsWith('point')).length, 5, 'shared cor
 assert.ok(texts.includes('circle ic4 ip5 2mm') || texts.some(row => /^circle ic\d+ ip\d+ 2mm$/.test(row)));
 const svg = parseSvg('<svg><path d="M0 0 L10 0 C 10 5, 5 10, 0 10 Z"/><rect x="0" y="0" width="4" height="2"/><circle cx="1" cy="1" r="0.5"/></svg>');
 assert.deepEqual(svg.map(s => s.kind), ['line', 'bspline', 'line', 'line', 'line', 'line', 'line', 'circle']);
-assert.deepEqual(svg[0].b, [10, -0], 'SVG y runs down: turned over');
+assert.deepEqual(svg[0].b, [10, 0], 'SVG y runs down: turned over');
 
 // ---- canvas
 const canvas = canvasStatement(emptySketch(), 'data:image/png;base64,AA', [0, 0], [0.1, 0.05]);

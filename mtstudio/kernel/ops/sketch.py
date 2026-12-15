@@ -79,7 +79,7 @@ def _curve_wire(curve):
 def _plane_axes(plane):
     from mtstudio.kernel.sketch import plane_basis
     origin = [float(c) for c in plane.get('origin') or [0.0, 0.0, 0.0]]
-    u, v, n = plane_basis(plane['normal'])
+    u, v, n = plane_basis(plane['normal'], plane.get('xDirection'))
     return origin, u, v, n
 
 
@@ -314,6 +314,46 @@ def outline_edges(shape, plane, hidden=False):
     return out
 
 
+def outer_edges(shape, plane):
+    """Those of outline_edges that bound the shadow of the shape on the plane: its outline and its through holes, no folds inside it (audit SK-075).
+    The visible edges are parted where they cross; a part is kept when the line of sight meets the shape on one side of it and not on the other."""
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_BuilderAlgo
+    from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
+    from OCP.gp import gp_Dir, gp_Lin, gp_Pnt, gp_Vec
+    from mtstudio.kernel.geometry_section_curves import _edges
+    from mtstudio.kernel.occ_compat import list_of_shape
+    edges = outline_edges(shape, plane)
+    if len(edges) > 1:
+        listed, builder = list_of_shape(), BRepAlgoAPI_BuilderAlgo()
+        for edge in edges:
+            listed.Append(edge)
+        builder.SetArguments(listed)
+        builder.Build()
+        if builder.IsDone():
+            edges = _edges(builder.Shape())
+    world, n = _local_to_world(plane), _plane_axes(plane)[3]
+    meets = IntCurvesFace_ShapeIntersector()
+    meets.Load(shape, 1e-7)
+
+    def covered(p):
+        meets.Perform(gp_Lin(gp_Pnt(*world(p)), gp_Dir(*n)), -1e6, 1e6)
+        return meets.NbPnt() > 0
+    out, seen = [], set()
+    for edge in edges:
+        curve, p, along = BRepAdaptor_Curve(edge), gp_Pnt(), gp_Vec()
+        curve.D1(curve.FirstParameter() + (curve.LastParameter() - curve.FirstParameter()) * 0.4637, p, along)
+        size = math.hypot(along.X(), along.Y())
+        spot = (round(p.X(), 8), round(p.Y(), 8))
+        if size < 1e-12 or spot in seen:
+            continue
+        seen.add(spot)
+        step = (-along.Y() / size * 2e-6, along.X() / size * 2e-6)
+        if covered((p.X() + step[0], p.Y() + step[1])) != covered((p.X() - step[0], p.Y() - step[1])):
+            out.append(edge)
+    return out
+
+
 def _local_to_world(plane):
     origin, u, v, _ = _plane_axes(plane)
     return lambda p: [origin[i] + p[0] * u[i] + p[1] * v[i] for i in range(3)]
@@ -402,9 +442,63 @@ def op_outline_projection(raw):
 
 
 # ---------------------------------------------------------------- spun profile (SC279)
+def _reach_along(segments, low, high, stations):
+    """How far from the axis the furthest of `segments` [((along, across u, across v), (...))] is, all the way from `low` to `high`:
+    [(along, reach)], with two places where it jumps (a shoulder). Between two corners of the mesh the furthest point lies on an edge of it,
+    so the edges are followed, not only their ends: a plain cylinder has no corner between its two end faces and read as nothing there."""
+    import bisect
+    near = max((high - low) * 1e-9, 1e-12)
+    marks = []
+    for along in sorted({end[0] for segment in segments for end in segment} | {low + (high - low) * k / stations for k in range(stations + 1)}):
+        if not marks or along - marks[-1] > near:
+            marks.append(along)
+    right, left, level = [0.0] * len(marks), [0.0] * len(marks), [0.0] * len(marks)      # just past a mark, just before it, and at it
+    for a, b in segments:
+        if a[0] > b[0]:
+            a, b = b, a
+        first, last = bisect.bisect_left(marks, a[0] - near), bisect.bisect_right(marks, b[0] + near) - 1
+        if first >= last:
+            level[first] = max(level[first], math.hypot(*a[1:]), math.hypot(*b[1:]))
+            continue
+        for k in range(first, last + 1):
+            part = min(1.0, max(0.0, (marks[k] - a[0]) / (b[0] - a[0])))
+            reach = math.hypot(a[1] + (b[1] - a[1]) * part, a[2] + (b[2] - a[2]) * part)
+            if k < last:
+                right[k] = max(right[k], reach)
+            if k > first:
+                left[k] = max(left[k], reach)
+    out = []
+    for k, along in enumerate(marks):
+        before, after = left[k] if k else 0.0, right[k] if k + 1 < len(marks) else 0.0
+        for reach in (before, max(level[k], before, after), after):
+            if not out or out[-1] != (along, reach):
+                out.append((along, reach))
+    return out
+
+
+def _fewest(spots, near):
+    """The polyline with the places left out that lie within `near` of the straight run between the ones kept."""
+    keep, todo = {0, len(spots) - 1}, [(0, len(spots) - 1)]
+    while todo:
+        first, last = todo.pop()
+        (au, av), (bu, bv) = spots[first], spots[last]
+        size = math.hypot(bu - au, bv - av)
+        def off(k):
+            pu, pv = spots[k][0] - au, spots[k][1] - av
+            if size < 1e-12:
+                return math.hypot(pu, pv)
+            part = min(1.0, max(0.0, (pu * (bu - au) + pv * (bv - av)) / size ** 2))
+            return math.hypot(pu - part * (bu - au), pv - part * (bv - av))
+        worst = max(range(first + 1, last), key=off, default=None)
+        if worst is not None and off(worst) > near:
+            keep.add(worst)
+            todo += [(first, worst), (worst, last)]
+    return [spots[k] for k in sorted(keep)]
+
+
 def op_spun_profile(raw):
-    """The outline of a solid spun about an axis, on the plane through the axis: for each station along the axis, the furthest the solid
-    reaches from it (and the nearest, for a bore), from a fine mesh of the solid."""
+    """The outline of a solid spun about an axis, on the plane through the axis: the furthest the solid reaches from the axis, all the way
+    along it, from a fine mesh of the solid. Straight runs are one line each (a plain cylinder gives three), and `corners` are their ends."""
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.BRep import BRep_Tool
     from OCP.TopLoc import TopLoc_Location
@@ -420,34 +514,38 @@ def op_spun_profile(raw):
         raise ValueError('The axis must lie in the plane')
     side = [n[1] * d[2] - n[2] * d[1], n[2] * d[0] - n[0] * d[2], n[0] * d[1] - n[1] * d[0]]      # in the plane, square to the axis
     BRepMesh_IncrementalMesh(shape, 2e-4, False, 0.1, True)
-    stations = int(raw.get('stations') or 200)
-    spots = []
+    segments = []
     for face in _faces(shape):
         location = TopLoc_Location()
         mesh = BRep_Tool.Triangulation_s(face, location)
         if mesh is None:
             continue
-        trsf = location.Transformation()
+        trsf, spots = location.Transformation(), [None]
         for i in range(1, mesh.NbNodes() + 1):
             p = mesh.Node(i).Transformed(trsf)
             w = [p.X() - start[0], p.Y() - start[1], p.Z() - start[2]]
-            t = sum(a * b for a, b in zip(w, d))
-            r = math.sqrt(max(sum(c * c for c in w) - t * t, 0.0))
-            spots.append((t, r))
-    if not spots:
+            spots.append((sum(a * b for a, b in zip(w, d)), sum(a * b for a, b in zip(w, side)), sum(a * b for a, b in zip(w, n))))
+        pairs = set()
+        for i in range(1, mesh.NbTriangles() + 1):
+            a, b, c = mesh.Triangle(i).Get()
+            pairs |= {(min(x, y), max(x, y)) for x, y in ((a, b), (b, c), (c, a))}
+        segments += [(spots[a], spots[b]) for a, b in pairs]
+    if not segments:
         raise ValueError('The solid could not be meshed')
-    low, high = min(s[0] for s in spots), max(s[0] for s in spots)
-    width = (high - low) / stations or 1e-6
-    reach = [0.0] * (stations + 1)
-    for t, r in spots:
-        k = min(stations, int((t - low) / width))
-        reach[k] = max(reach[k], r)
-    outline = [[start[i] + (low + k * width) * d[i] + reach[k] * side[i] for i in range(3)] for k in range(stations + 1)]
-    outline = [[start[i] + low * d[i] for i in range(3)]] + outline + [[start[i] + high * d[i] for i in range(3)]]
+    low, high = min(end[0] for s in segments for end in s), max(end[0] for s in segments for end in s)
+    reaches = _reach_along(segments, low, high, int(raw.get('stations') or 200))
+    corners = _fewest([(low, 0.0), *(spot for k, spot in enumerate(reaches) if 0 < k < len(reaches) - 1 or spot[1] > 0), (high, 0.0)], 2e-6)
+    corners = [p for k, p in enumerate(corners) if not k or math.dist(p, corners[k - 1]) > 1e-9]
+    place = lambda along, reach: [start[i] + along * d[i] + reach * side[i] for i in range(3)]
+    outline = []      # what is drawn: the corners, with places between them
+    for (a, r), (b, s) in zip(corners, corners[1:]):
+        pieces = max(1, min(50, round(math.dist((a, r), (b, s)) / max(high - low, 1e-9) * 50)))
+        outline += [place(a + (b - a) * k / pieces, r + (s - r) * k / pieces) for k in range(pieces)]
+    outline.append(place(*corners[-1]))
     total = sum(math.dist(a, b) for a, b in zip(outline, outline[1:]))
-    curve = {'backend': 'Open CASCADE', 'status': 'valid', 'valid': True, 'kind': 'spun profile', 'length': total, 'closed': False, 'segment_count': len(outline) - 1,
+    curve = {'backend': 'Open CASCADE', 'status': 'valid', 'valid': True, 'kind': 'spun profile', 'length': total, 'closed': False, 'segment_count': len(corners) - 1,
              'points': [{'coordinates': outline[0]}, {'coordinates': outline[-1]}], 'samples': outline}
-    return {'curve': curve, 'radius': max(reach)}
+    return {'curve': curve, 'radius': max(reach for _, reach in corners), 'corners': [place(*corner) for corner in corners]}
 
 
 # ---------------------------------------------------------------- fitting smooth curves to a mesh section (SC281)
@@ -514,20 +612,35 @@ def op_fit_mesh_file_section(raw):
 
 
 # ---------------------------------------------------------------- a sketch that reads solids (SC274, SC275, SC276)
-REFERENCE_WORDS = ('project', 'intersect', 'include', 'silhouette', 'spun', 'face')
+REFERENCE_WORDS = ('project', 'intersect', 'include', 'silhouette', 'spun', 'face', 'sketch', 'derived', 'curve', 'pierce', 'datum', 'spot')
 
 
-def reference_statements(entities, references, plane):
+LISTED = ('sketches', 'curves', 'axes', 'marks')      # the lists beside `references`: kernel.sketch_datums
+
+
+def reference_statements(entities, references, plane, notes=None, corners=None, links=None, names=None, sketch=None, sizes=None, near=None, lost=None, others=None):
     """The statements with each reference statement written out as fixed construction (or, with `profile` last, profile) geometry:
 
         project NAME I [profile]       the outline of reference solid I seen square onto the sketch plane (visible edges and silhouettes)
         silhouette NAME I [profile]    the same, hidden edges too
+        silhouette NAME I outer [profile]   only its outline and its through holes, no folds inside it (SK-075)
         intersect NAME I [profile]     where the sketch plane cuts reference I
         include NAME I [profile]       every edge of reference I, flattened straight onto the sketch plane
         face NAME I [profile]          the edges of reference I that lie in the sketch plane: the outline of the face the sketch is on
                                        (SolidWorks' Convert Entities): exact lines and arcs that follow the part when it changes
         spun NAME I AXIS [profile]     the outline reference I sweeps spinning about the sketch's line AXIS
+
+    `others`: {'sketches', 'curves', 'axes', 'marks'}: the lists the statements sketch, curve, pierce, datum and spot read (kernel.sketch_datums).
+    `... only e3 p7` takes the named edges and corners of those alone. `near`: the editor's click, which chooses them (_nearest), or with 'for' the edge that
+    takes the place of a lost one. `lost`: a list the lost names are added to, whose last known places the sketch goes on with (SK-079).
+    `... was e1:line:... e2:...` last says what the names stood for when the statement was written, so they stay on those
+    edges when the solid's edges are numbered another way (kernel.sketch_links, audit SK-078). Three lists are added to when given: `notes`
+    (what is not certain, in words), `corners` (the places of points kept for corners the solid no longer has), `links` (each statement as
+    it is to be kept, with what its names stand for now). `names`: the editor's question, one statement at a time: the names the rest of the
+    sketch uses; one nothing stands for now is then said in `notes`, so the sketch still opens and can be put right. `sketch`:
+    the whole sketch's statements then, where spun looks for its axis. `sizes`: the sketch's (dimensions, angles, counts), which place that axis.
     """
+    from mtstudio.kernel import sketch_datums, sketch_links
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
     from OCP.gp import gp_Dir, gp_Pln, gp_Pnt
     from mtstudio.kernel.geometry_section_curves import _edges, _section
@@ -536,25 +649,39 @@ def reference_statements(entities, references, plane):
     local = _world_to_local(plane)
     out, shapes = [], {}
     for number, text in enumerate(entities, 1):
-        tokens = str(text).split()
+        tokens, only = str(text).split(), []
         if not tokens or tokens[0] not in REFERENCE_WORDS:
             out.append(text)
             continue
-        where = f'Sketch statement {number} ("{text}")'
+        was = tokens[tokens.index('was') + 1:] if 'was' in tokens[3:] else []
+        if was:
+            tokens = tokens[:tokens.index('was', 3)]
+        kept = list(tokens)
+        if 'only' in tokens[3:]:      # some of the edges and corners, by name (SK-073)
+            at = tokens.index('only', 3)
+            tokens, only = tokens[:at], tokens[at + 1:]
+        where = f'Sketch statement {number} ("{" ".join(tokens)}")'
         profile = tokens[-1] == 'profile'
         words = tokens[:-1] if profile else tokens
         if len(words) < 3:
             raise SketchError(f'{where}: write {tokens[0]} NAME I' + (' AXIS' if tokens[0] == 'spun' else '') + ' [profile]')
+        listed = sketch_datums.LISTS.get(tokens[0], 'references')
+        values = references if listed == 'references' else (others or {}).get(listed) or []
         try:
             index = int(words[2])
-            solid = references[index]
+            solid = values[index]
         except (ValueError, IndexError):
-            raise SketchError(f'{where}: {words[2]} is not in the references list ({len(references)} entries)') from None
-        if index not in shapes:
+            raise SketchError(f'{where}: {words[2]} is not in the {listed} list ({len(values)} entries)') from None
+        if listed == 'references' and index not in shapes:
             shapes[index] = _kernel().shape_of(solid)
-        shape, name = shapes[index], words[1]
-        if tokens[0] in ('project', 'silhouette'):
-            edges = outline_edges(shape, plane, hidden=tokens[0] == 'silhouette')
+        shape, name = shapes.get(index), words[1]
+        if listed != 'references':
+            try:
+                rows = sketch_datums.statement_rows(tokens[0], name, solid, plane, profile, words[3:])
+            except ValueError as failure:
+                raise SketchError(f'{where}: {failure}') from None
+        elif tokens[0] in ('project', 'silhouette'):
+            edges = outer_edges(shape, plane) if words[3:] == ['outer'] else outline_edges(shape, plane, hidden=tokens[0] == 'silhouette')
             rows = sketch_statements(edges, name, lambda p: [p[0], p[1]], construction=not profile)
         elif tokens[0] == 'intersect':
             edges = _edges(_section(shape, BRepBuilderAPI_MakeFace(gp_Pln(gp_Pnt(*origin), gp_Dir(*n))).Face()))
@@ -566,24 +693,149 @@ def reference_statements(entities, references, plane):
         else:
             if len(words) != 4:
                 raise SketchError(f'{where}: write spun NAME I AXIS [profile], AXIS a line of this sketch')
-            axis = _axis_of(entities, words[3], where)
+            axis = _axis_of(sketch or entities, words[3], where, sizes)
             world = _local_to_world(plane)
             spun = op_spun_profile({'solid': solid, 'axis': {'startPoint': {'coordinates': world(axis[0])}, 'endPoint': {'coordinates': world(axis[1])}},
                                     'plane': plane})
-            spots = [local(p) for p in spun['curve']['samples']]
             rows, labels = [], []
-            for i, s in enumerate(spots[::max(1, len(spots) // 60)] + [spots[-1]]):
-                if labels and math.dist(s, [float(x) for x in rows[-1].split()[2:4]]) < 1e-9:
-                    continue
-                labels.append(f'{name}.p{i + 1}')
+            for i, s in enumerate(map(local, spun['corners']), 1):
+                labels.append(f'{name}.p{i}')
                 rows.append(f'point {labels[-1]} {s[0]!r} {s[1]!r} fixed')
             rows += [f'line {name}.e{i} {a} {b}' for i, (a, b) in enumerate(zip(labels, labels[1:]), 1)]
             if not profile:
                 rows.append('construction ' + ' '.join(f'{name}.e{i}' for i in range(1, len(labels))))
         if not rows:
             raise SketchError(f'{where}: reference {index} gives nothing to bring into this sketch')
-        out += rows
+        if near is not None and not near.get('for'):      # the editor's click: the edge, loop or corner there (SK-073)
+            only, was = _nearest(rows, name, near), []
+            kept = [*tokens, 'only', *only]
+        spots, remember = [], []
+        spoken = [word for other in entities if other is not text for word in str(other).split()[1:]] if names is None else names
+        used = {word[len(name) + 1:] for word in spoken if word.startswith(name + '.')} | set(only)
+        if was:
+            try:
+                rows, said, gone, spots = sketch_links.keep_names(rows, name, was, used)
+            except ValueError as failure:
+                raise SketchError(f'{where}: "{failure}" after `was` cannot be read. Take out `was` and all after it, then open the sketch and finish it: '
+                                  'it is written again') from None
+            if gone and near is not None and near.get('for') in gone:      # Pick the new edge (SK-079): it takes the lost one's name
+                picked = _nearest(rows, name, {**near, 'reach': 0})[0]
+                try:
+                    rows = sketch_links.relabel(rows, name, was, picked, near['for'], gone)
+                except ValueError:
+                    raise SketchError('The lost edge and the one you picked are not alike: pick a circle for a circle, and an open edge for an open one') from None
+                gone = {one for one in gone if f'{name}.{one}' not in {row.split()[1] for row in rows}}
+            if gone:      # the sketch goes on with the shape it had, and says so (SK-079)
+                old, remember = sketch_links.last_known(was, name, gone, rows, not profile)
+                rows += old
+                if lost is not None:
+                    lost += [f'{name}.{one}' for one in sorted(gone)]
+                said.append(f'{" and ".join(f"{name}.{one}" for one in sorted(gone))} {"is" if len(gone) == 1 else "are"} no longer on the solid: the sketch uses '
+                            f'the place {"it" if len(gone) == 1 else "they"} had. Open the sketch, right-click the brown edge and choose "Pick the new edge"')
+            if notes is not None:
+                notes += said
+            if corners is not None:
+                corners += [place for _, place in spots]
+        elif used and notes is not None and names is None and listed == 'references':
+            first = sorted(used)[0]
+            notes.append(f'{name}.{first} is known only by its number, and the solid can number its edges another way when it changes. '
+                         'Choose "Keep edges by place" in the Problems list, or open this sketch and finish it once: its edges are then kept by where they are')
+        if links is not None and listed != 'references' and tokens[0] != 'curve':      # these names do not move: nothing to remember
+            links.append(' '.join(kept))
+        elif links is not None:
+            links.append(' '.join([*kept, 'was', *sketch_links.memory(rows, name, only), *(word for word, _ in spots if word), *remember]))
+        if only and corners is not None:      # a corner brought in to measure to is not a point drawn (a hole's place)
+            corners += [tuple(float(x) for x in row.split()[2:4]) for row in rows if row.split()[0] == 'point' and row.split()[1][len(name) + 1:] in only]
+        out += _only(rows, name, only, where) if only else rows
     return out
+
+
+def _only(rows, name, only, where):
+    """The rows of the named edges and corners, and the points those edges need."""
+    from mtstudio.kernel.sketch import SketchError
+    wanted, made = {f'{name}.{label}' for label in only}, {row.split()[1] for row in rows}
+    absent = sorted(wanted - made)
+    if absent:
+        raise SketchError(f'{where}: {"that sketch has" if where.split(chr(34))[1].startswith("sketch ") else "there is"} no {" or ".join(absent)} now. Choose another edge')
+    need = set(wanted)
+    for row in rows:
+        words = row.split()
+        if words[0] not in ('point', 'construction', 'dim') and words[1] in wanted:
+            need |= set(words[2:])
+    out = []
+    for row in rows:
+        words = row.split()
+        if words[0] == 'construction':
+            words = ['construction', *(word for word in words[1:] if word in wanted)]
+            if len(words) > 1:
+                out.append(' '.join(words))
+        elif words[2 if words[0] == 'dim' else 1] in (need if words[0] == 'point' else wanted):
+            out.append(row)
+    return out
+
+
+def picked_reference(statement, solid, plane, near, **lists):
+    """The linked statement and rows for a click on the part in the editor (SK-073): (rows, statement). The edges in the sketch's own plane are tried first, then
+    what is seen through it, then every edge of the solid."""
+    from mtstudio.kernel.sketch import SketchError
+    from mtstudio.kernel.sketch_datums import LISTS
+    words, failure = statement.split(), None
+    listed = LISTS.get(words[0])
+    for kind in (words[0],) if listed else ('face', 'project', 'include'):
+        links = []
+        try:
+            return reference_statements([' '.join([kind, *words[1:]])], [solid], plane, near=near, links=links, others={listed: [solid]} if listed else None, **lists), links[0]
+        except SketchError as refused:
+            failure = failure if failure and 'branch' in str(failure) else refused
+    raise SketchError(str(failure) if 'branch' in str(failure) else 'There is no edge of that body there. Click closer to one')
+
+
+def _nearest(rows, name, near):
+    """The names of the edge, the closed loop or the corner a click at near['at'] (u, v in metres) means. near['take']: 'edge' (a corner when the click is
+    within near['reach'] of one), 'loop' (all that joins up with the edge, end to end)."""
+    from mtstudio.kernel import sketch_links
+    from mtstudio.kernel.sketch import SketchError, edge_samples, parse
+    sketch, at, reach = parse(list(rows)), tuple(near['at']), float(near.get('reach') or 0)
+    points = sketch['points']
+    short = lambda label: label[len(name) + 1:]
+    shapes = sketch_links.shapes_of(rows, name)
+    if near.get('take') != 'loop':
+        ends = [label for s in shapes for label in ([*s['ends'], *(x for x, _ in s['others'])] if s['kind'] != 'curve' else s['ends'])]
+        corner = min(ends, key=lambda label: math.dist(points[f'{name}.{label}'], at), default=None)
+        if corner and math.dist(points[f'{name}.{corner}'], at) <= reach:
+            return [corner]
+
+    def away(label):
+        run = edge_samples(sketch['edges'][f'{name}.{label}'], points, {f'{name}.{s["label"]}': s['radius'] for s in shapes if s['kind'] == 'circle'})
+        edge, best, inner = sketch['edges'][f'{name}.{label}'], math.inf, False
+        for step, (a, b) in enumerate(zip(run, run[1:])):
+            d = (b[0] - a[0], b[1] - a[1])
+            long = d[0] * d[0] + d[1] * d[1]
+            t = 0 if long == 0 else max(0.0, min(1.0, ((at[0] - a[0]) * d[0] + (at[1] - a[1]) * d[1]) / long))
+            gap = math.dist(at, (a[0] + t * d[0], a[1] + t * d[1]))
+            if gap < best:
+                best, inner = gap, (step > 0 or t > 0) and (step < len(run) - 2 or t < 1)
+        if edge['kind'] == 'circle' or edge['kind'] == 'arc' and inner:      # the samples are short straight pieces, inside the true round edge
+            centre = points[edge['center']]
+            return abs(math.dist(at, centre) - math.dist(run[0], centre))
+        return best
+    if not shapes:
+        raise SketchError('There is no edge there')
+    first = min((s['label'] for s in shapes), key=away)
+    if reach and away(first) > 2 * reach:
+        raise SketchError('There is no edge of that body there. Click closer to one')
+    if near.get('take') != 'loop':
+        return [first]
+    loop, grown = {first}, True
+    ends = {s['label']: set(s['ends']) for s in shapes}
+    while grown:
+        tips = set().union(*(ends[label] for label in loop))
+        more = {label for label, its in ends.items() if its & tips} - loop
+        loop, grown = loop | more, bool(more)
+    meets = [label for one in loop for label in ends[one]]
+    if any(meets.count(label) > 2 for label in meets):
+        raise SketchError('The edges there branch, so there is no one loop. Click them one at a time')
+    return [s['label'] for s in shapes if s['label'] in loop]
 
 
 def _unique_edges(shape):
@@ -632,23 +884,77 @@ def _in_loop_order(edges, tolerance=1e-7):
     return ordered
 
 
-def _axis_of(entities, name, where):
-    from mtstudio.kernel.sketch import SketchError, parse
-    sketch = parse([text for text in entities if str(text).split()[:1] and str(text).split()[0] not in REFERENCE_WORDS])
+def _axis_of(entities, name, where, sizes=None):
+    """The two ends of the sketch's line `name`, where its own sizes put it (`sizes`: the dimensions, angles and counts). What is tied to the
+    linked edges is left out: they come after the axis, so nothing of theirs can place it."""
+    from mtstudio.kernel.sketch import SketchError, parse, solve, with_counts
+    linked = tuple(f'{text.split()[1]}.' for text in map(str, entities) if text.split()[:1] and text.split()[0] in REFERENCE_WORDS and len(text.split()) > 1)
+    own = [text for text in entities if str(text).split()[:1] and str(text).split()[0] not in REFERENCE_WORDS
+           and not any(word.startswith(linked) for word in str(text).split()[1:] if linked)]
+    dimensions, angles, counts = sizes or ([], [], [])
+    try:
+        sketch = parse(with_counts(own, counts), dimensions, angles)
+    except (SketchError, IndexError) as failure:      # some other part of the sketch does not read: the build says so; here only the axis is wanted
+        points = [text for text in own if str(text).split()[0] in ('point', 'line', 'axis')]
+        try:
+            sketch = parse(points, dimensions, angles)
+        except SketchError:
+            raise SketchError(f'{where}: the axis {name} cannot be placed: {failure}') from None
     edge = sketch['edges'].get(name)
     if edge is None or edge['kind'] not in ('line', 'axis'):
         raise SketchError(f'{where}: {name} is not a line of this sketch')
-    return [sketch['points'][p] for p in edge['points']]
+    places = sketch['points']
+    if sizes and (dimensions or angles or not any('#' in str(text) or '@' in str(text) for text in own)):
+        solved = solve(sketch, dimensions, angles=angles)
+        places = {**places, **solved['points']} if solved['solved'] else places
+    return [places[p] for p in edge['points']]
+
+
+HELD_ROWS = ' | '
+
+
+def held_still(raw):
+    """The inputs of a locked sketch (studio/sketch_lock.py, SK-140): its plane and its linked edges as they were, whatever the part does now."""
+    held, raw = [str(text) for text in raw['held']], {key: value for key, value in raw.items() if key not in ('held', 'origin', 'horizontal')}
+    kept = {}
+    for text in held:
+        if text.startswith('plane '):
+            at = [float(word) for word in text.split()[1:]]
+            raw['plane'] = {'origin': at[:3], 'normal': at[3:6], 'xDirection': at[6:9]}
+        else:
+            name, _, rows = text.partition(' = ')
+            kept[name] = [row for row in rows.split(HELD_ROWS) if row]
+    out = []
+    for text in raw['entities']:
+        words = str(text).split()
+        out += kept[words[1]] if len(words) > 1 and words[0] in REFERENCE_WORDS and words[1] in kept else [text]
+    return {**raw, 'entities': out}
 
 
 def op_reference_sketch(raw):
+    from mtstudio.kernel import sketch_sizes
+    raw, names = sketch_sizes.spread(raw)
+    with sketch_sizes.named(names):
+        return sketch_sizes.told(_reference_sketch(raw), names)
+
+
+def _reference_sketch(raw):
     from mtstudio.kernel.sketch import SketchError, build
     try:
-        entities = reference_statements(list(raw['entities']), list(raw.get('references') or []), raw['plane'])
-        made = build(raw['plane'], entities, raw.get('dimensions') or [], raw.get('angles') or [], allow_construction=True)
+        notes, corners = [], []
+        entities = reference_statements(list(raw['entities']), list(raw.get('references') or []), raw['plane'], notes, corners, others={key: raw.get(key) for key in LISTED},
+                                        sizes=(raw.get('dimensions') or [], raw.get('angles') or [], raw.get('counts') or []))
+        made = build(raw['plane'], entities, raw.get('dimensions') or [], raw.get('angles') or [], counts=raw.get('counts') or [], allow_construction=True)
     except SketchError as failure:
         raise ValueError(str(failure)) from None
     made['entities'] = entities
+    if notes:
+        said_on = made.get('profile') if isinstance(made.get('profile'), dict) else made.get('path')
+        if isinstance(said_on, dict):
+            said_on['warnings'] = [*said_on.get('warnings', []), *notes]
+    if corners and (made.get('plane') or {}).get('sketchPoints'):      # a corner kept for its size only is not a point drawn (a hole's place)
+        places = [_local_to_world(raw['plane'])(p) for p in corners]
+        made['plane']['sketchPoints'] = [p for p in made['plane']['sketchPoints'] if min(math.dist(p, q) for q in places) > 1e-9]
     from mtstudio.kernel.geometry_surface_recipes import edges_of, curve_value
     from mtstudio.kernel.geometry_surface_options_more import chain_recipe
     from OCP.BRep import BRep_Tool
@@ -661,7 +967,8 @@ def op_reference_sketch(raw):
                 if not BRep_Tool.Degenerated_s(edge):
                     included.append(curve_value(edge, chain_recipe([edge]), 'included edge'))
     made['included'] = included
-    return made
+    from mtstudio.kernel.geometry_kernel import _with_points   # the same outputs as Sketch: its lines and its points (the builder makes lines since ad8231f2)
+    return _with_points(made)
 
 
 # ---------------------------------------------------------------- 3D sketch (SC289)
@@ -672,19 +979,34 @@ def op_sketch_3d(raw):
         line NAME P Q         straight from P to Q
         arc NAME P M Q        the circular arc from P through M to Q
         spline NAME P1 ... Pn a smooth curve through the points
-    The edges, in the order written, must join end to end; the path runs from the first point of the first edge."""
+    The edges, in the order written, must join end to end; the path runs from the first point of the first edge. A sketch with sizes,
+    relations, rounded corners or places on a part (audit SK-108 to SK-111) is made by kernel.sketch3d."""
+    from mtstudio.kernel import sketch3d
+    if sketch3d.ruled(raw['entities']):
+        from mtstudio.kernel.sketch3d_links import finder
+        path = sketch3d.build(raw['entities'], raw.get('dimensions') or [], raw.get('angles') or [], finder(*(raw.get(key) for key in ('references', 'picks', 'planes', 'axes', 'marks'))))
+        return {'path': path, 'length': path['length']}
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeWire
     from OCP.GC import GC_MakeArcOfCircle
     from OCP.gp import gp_Pnt
-    from mtstudio.kernel.sketch import SketchError, _number, _spline_curve
+    from mtstudio.kernel.sketch import SketchError, _number, _spline_curve, no_point
     points, maker, count, order = {}, BRepBuilderAPI_MakeWire(), 0, []
+    ends = []      # (place, the edge's name, its point's name): where two edges already meet a third one is a branch, which no path can follow
+
+    def join(edge_name, *spots):
+        for place, point_name in spots:
+            here = [other for spot, other, _ in ends if math.dist(spot, place) < 1e-7]
+            if len(here) >= 2:
+                raise SketchError(f'{where}: {edge_name} branches off at point {point_name}, where {here[0]} and {here[1]} already meet. A 3D sketch is one path: '
+                                  f'draw {edge_name} in a 3D sketch of its own')
+            ends.append((place, edge_name, point_name))
     try:
         for number, text in enumerate(raw['entities'], 1):
             tokens, where = str(text).split(), f'3D sketch statement {number} ("{text}")'
             if not tokens:
                 continue
             kind = tokens[0]
-            at = lambda name: points[name] if name in points else (_ for _ in ()).throw(SketchError(f'{where}: there is no point {name}'))
+            at = lambda name: points[name] if name in points else (_ for _ in ()).throw(no_point(name, where, points, space=True))
             if kind == 'point':
                 if len(tokens) not in (5, 7):
                     raise SketchError(f'{where}: write point NAME X Y Z, optionally followed by an axis or plane and a reference point')
@@ -699,18 +1021,22 @@ def op_sketch_3d(raw):
                 continue
             if kind == 'line' and len(tokens) == 4:
                 a, b = at(tokens[2]), at(tokens[3])
+                join(tokens[1], (a, tokens[2]), (b, tokens[3]))
                 edge = BRepBuilderAPI_MakeEdge(gp_Pnt(*a), gp_Pnt(*b)).Edge()
                 order += [a, b]
             elif kind == 'arc' and len(tokens) == 5:
                 a, m, b = (at(t) for t in tokens[2:5])
+                join(tokens[1], (a, tokens[2]), (b, tokens[4]))
                 edge = BRepBuilderAPI_MakeEdge(GC_MakeArcOfCircle(gp_Pnt(*a), gp_Pnt(*m), gp_Pnt(*b)).Value()).Edge()
                 order += [a, b]
             elif kind == 'spline' and len(tokens) >= 4:
                 spots = [at(t) for t in tokens[2:]]
+                join(tokens[1], (spots[0], tokens[2]), (spots[-1], tokens[-1]))
                 edge = BRepBuilderAPI_MakeEdge(_spline_curve([tuple(p) for p in spots], False)).Edge()
                 order += [spots[0], spots[-1]]
             else:
-                raise SketchError(f'{where}: write point NAME X Y Z, line NAME P Q, arc NAME P M Q or spline NAME P1 P2 ...')
+                from mtstudio.kernel import sketch_grammar
+                raise SketchError(f'{where}: {sketch_grammar.usage_3d()}')
             maker.Add(edge)
             count += 1
             if not maker.IsDone():
@@ -846,12 +1172,15 @@ KERNEL_OPS = {
                         op_fit_section_curve, 'A smooth B-spline (GeomAPI_PointsToBSpline) fitted through the section of a faceted solid by a plane'),
     'fitMeshFileSection': ({'file': 'String', 'plane': 'Plane'}, {'curve': 'Curve', 'length': 'Length', 'deviation': 'Length'}, _routing('file', 'plane'),
                            op_fit_mesh_file_section, 'A smooth B-spline fitted through the section of an STL mesh by a plane'),
-    'referenceSketch': ({'plane': 'Plane', 'entities': 'List<String>', 'dimensions': 'List<Length>', 'angles': 'List<Angle>', 'references': 'List<Solid>'},
-                        {'profile': 'ClosedProfile', 'path': 'Curve', 'paths': 'List<Curve>', 'axis': 'Line', 'plane': 'Plane', 'entities': 'List<String>', 'included': 'List<Curve>'},
-                        _routing('plane', 'entities', 'dimensions', 'angles', 'references'), op_reference_sketch,
+    'referenceSketch': ({'plane': 'Plane', 'entities': 'List<String>', 'dimensions': 'List<Length>', 'angles': 'List<Angle>', 'counts': 'List<Integer>', 'sizes': 'List<Size>', 'references': 'List<Solid>',
+                      'sketches': 'List<Plane>', 'curves': 'List<Curve>', 'axes': 'List<Line>', 'marks': 'List<Point>'},
+                        {'profile': 'ClosedProfile', 'path': 'Curve', 'paths': 'List<Curve>', 'axis': 'Line', 'plane': 'Plane', 'entities': 'List<String>', 'included': 'List<Curve>', 'lines': 'List<Line>', 'points': 'List<Point>'},
+                        _routing('plane', 'entities', 'dimensions', 'angles', 'counts', 'sizes', 'references', 'sketches', 'curves', 'axes', 'marks'), op_reference_sketch,
                         'A constrained sketch that also reads solids: project, silhouette, intersect, include and spun statements bring their edges in'),
-    'sketch3D': ({'entities': 'List<String>'}, {'path': 'Curve', 'length': 'Length'}, _routing('entities'), op_sketch_3d,
-                 'A 3D sketch: points in space joined by lines, arcs and splines into one path'),
+    'sketch3D': ({'entities': 'List<String>', 'dimensions': 'List<Length>', 'angles': 'List<Angle>', 'references': 'List<Solid>', 'picks': 'List<Point>',
+                  'planes': 'List<Plane>', 'axes': 'List<Line>', 'marks': 'List<Point>'},
+                 {'path': 'Curve', 'length': 'Length'}, _routing('entities', 'dimensions', 'angles', 'references', 'picks', 'planes', 'axes', 'marks'), op_sketch_3d,
+                 'A 3D sketch: points in space held by sizes and relations, joined by lines, arcs and splines into one path'),
     'filletProfile2d': ({'profile': 'ClosedProfile', 'radius': 'Length'}, {'profile': 'ClosedProfile'}, _routing('profile', 'radius'), op_fillet_profile_2d,
                         'Open CASCADE ChFi2d_FilletAPI: every corner of a closed profile rounded (lines, arcs and splines)'),
     'chamferProfile2d': ({'profile': 'ClosedProfile', 'distance': 'Length'}, {'profile': 'ClosedProfile'}, _routing('profile', 'distance'), op_chamfer_profile_2d,

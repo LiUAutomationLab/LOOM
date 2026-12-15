@@ -1,5 +1,7 @@
 // Small panels of the sketch editor added by work package P3: the box a tool asks its values in, the Sketch Constrainer (every rule and
 // dimension in one list, the ones the solver flags marked), and Inspect Sketch (degrees of freedom, loose ends, crossings, suggestions).
+import { USES } from './sketchFeatureChecks.js';
+import { smallGaps } from './sketchAreas.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { stepFor, stepText } from './sketchTyped.js';
 import { StepButtons, ValueBox, ValueField } from '../ValueBox.jsx';
@@ -63,8 +65,9 @@ export function ConstrainerPanel({ rows, selectedNames = [], onRemove, onPick, o
 }
 
 // Inspect Sketch: what is left free, what does not join, what crosses.
-export function InspectPanel({ solved, onApply, onClose, checks = [], onShow, say = text => text, docked = false }) {      // say: a solver statement in words (sketchRelationList.readableStatement)
+export function InspectPanel({ solved, onApply, onClose, use = 'extrude', onUse, checks = [], onShow, say = text => text, docked = false, onCloseGaps }) {      // say: a solver statement in words (sketchRelationList.readableStatement)
   const look = solved?.inspect || {};
+  const [reach, setReach] = useState('0.1'), gaps = smallGaps(solved, Number(reach) > 0 ? Number(reach) / 1000 : 0);      // audit SK-095
   const lines = [
     ['Solved', solved ? (solved.solved ? 'yes' : 'no: ' + (solved.failed || []).slice(0, 2).map(say).join('; ')) : '...'],
     ['Degrees of freedom', solved?.dof ?? '...'],
@@ -73,12 +76,16 @@ export function InspectPanel({ solved, onApply, onClose, checks = [], onShow, sa
     ['Branch points', (look.branches || []).join(', ') || 'none'],
     ['Crossing or overlapping', (look.crossings || []).map(row => row.edges.join(' x ')).join(', ') || 'none'],
     ['Repeated relations', (solved?.redundant || []).map(say).join('; ') || 'none'],
+    ...(solved?.notes?.length ? [['Check', solved.notes.join('; ')]] : []),
   ];
   return <div className={`sk-side-panel${docked ? ' docked' : ''}`} role="dialog" aria-label="Inspect sketch" onPointerDown={event => event.stopPropagation()}>
     <div className="sk-side-head"><strong>Inspect sketch</strong><button type="button" className="sk-pill" onClick={onClose} aria-label="Close">Close</button></div>
+    {onUse && <label className="sk-ask-row">Check it for <select value={use} aria-label="Check it for" onChange={event => onUse(event.target.value)}>{USES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>}
     <dl className="sk-inspect">{lines.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{String(value)}</dd></div>)}</dl>
-    {checks.length > 0 && <ul className="sk-inspect-findings" aria-label="Where the problems are">{checks.slice(0, 12).map((row, index) => <li key={index}><button type="button" className="sk-pill" onClick={() => onShow?.(row)}>{row.kind === 'open' ? 'Open end' : row.kind === 'cross' ? 'Crossing' : 'Overlap'}</button> {row.message}</li>)}
+    {checks.length > 0 && <ul className="sk-inspect-findings" aria-label="Where the problems are">{checks.slice(0, 12).map((row, index) => <li key={index}><button type="button" className="sk-pill" onClick={() => onShow?.(row)}>{row.kind === 'open' ? 'Open end' : row.kind === 'cross' ? 'Crossing' : row.kind === 'use' ? USES.find(([id]) => id === use)[1] : 'Overlap'}</button> {row.message}</li>)}
       {checks.length > 12 && <li>and {checks.length - 12} more</li>}</ul>}
+    {onCloseGaps && look.loose_ends?.length > 1 && <div className="sk-side-suggest"><label>Close gaps up to <input value={reach} size={5} inputMode="decimal" aria-label="Largest gap to close (mm)" onChange={event => setReach(event.target.value)} /> mm</label>
+      <button type="button" className="sk-pill done" disabled={!gaps.length} onClick={() => onCloseGaps(gaps)}>{gaps.length ? `Close ${gaps.length} (largest ${Number((gaps[gaps.length - 1].gap * 1000).toPrecision(2))} mm)` : 'None this small'}</button></div>}
     {solved?.suggest?.length > 0 && <div className="sk-side-suggest"><span>{solved.suggest.length} relation{solved.suggest.length === 1 ? '' : 's'} the drawing nearly keeps: {solved.suggest.slice(0, 6).join('; ')}</span>
       <button type="button" className="sk-pill done" onClick={onApply}>AutoConstrain</button></div>}
   </div>;

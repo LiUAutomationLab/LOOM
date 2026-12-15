@@ -39,7 +39,7 @@ test('only a generated port with members counts as a sub-assembly', () => {
 
 test('the Browser draws the fold under the row, read only', () => {
   const browser = read('./src/BrowserTree.jsx'), fold = read('./src/SubAssemblyParts.jsx');
-  assert.match(browser, /row\.parts \? <React\.Fragment[^]*<SubAssemblyParts name=\{row\.module\.name\} parts=\{row\.parts\} \/>/);
+  assert.match(browser, /row\.parts \? <React\.Fragment[^]*<SubAssemblyParts name=\{module\.name\} parts=\{row\.parts\}/);
   assert.match(fold, /aria-expanded=\{open\}/);
   assert.doesNotMatch(fold, /onDoubleClick|onContextMenu|draggable/);       // nothing to edit there
 });
@@ -48,23 +48,23 @@ test('the Code view shows the generated port as a dim line after the outputs', (
   const text = read('../model_library/User Library/Table/TableAssembly.mt');
   const port = assemblyPartsPort(text);
   assert.deepEqual(port.members, TABLE);
-  assert.match(text.slice(0, port.at), /output Solid cup source algorithm\.cupOnTop\.solid;$/);
+  assert.match(text.slice(0, port.at), /output Solid cup source (?:steps|algorithm)\.cupOnTop\.solid;$/);
   assert.equal(partsPortText(port.members), '// parts: top, leg1, leg2, leg3, leg4, box, cup (Assembly)');
   assert.match(read('./src/mtIntelligence.js'), /partsPortHint/);
 });
 
 test('no hint for a part, or where the author wrote their own parts output', () => {
-  assert.equal(assemblyPartsPort('MT P { descriptor { role Part; } methodSignature { output Solid solid source algorithm.a.solid; } }'), null);
+  assert.equal(assemblyPartsPort('MT P { descriptor { role Part; } outputs { output Solid solid source steps.a.solid; } }'), null);
   assert.equal(assemblyPartsPort(read('./starters/assembly.mt')), null);
-  assert.equal(assemblyPartsPort('MT A { descriptor { role Assembly; } methodSignature { // output Solid hidden source x;\n output Solid a source algorithm.a.solid; } }').members.join(), 'a');
+  assert.equal(assemblyPartsPort('MT A { descriptor { role Assembly; } outputs { // output Solid hidden source x;\n output Solid a source steps.a.solid; } }').members.join(), 'a');
 });
 
 test('the Assembly starter stays valid with no parts and says where the parts port comes from', () => {
   const starter = read('./starters/assembly.mt');
-  assert.match(starter, /output List<Solid> parts source algorithm\.parts;/);      // a file needs one output; it goes with the first part
+  assert.match(starter, /output List<Solid> parts source (?:steps|algorithm)\.parts;/);      // a file needs one output; it goes with the first part
   assert.match(starter, /let List<Solid> parts = \[\];/);
-  assert.match(starter, /The Assembly role also gives the file a `parts` port/);
-  assert.match(read('./src/newFileStarters.js'), /The Assembly role also gives the file a `parts` port/);
+  assert.match(starter, /Another assembly that\n  \/\/ inserts this one gets them together, as its `parts`/);
+  assert.match(read('./src/newFileStarters.js'), /gets them together, as its `parts`/);
 });
 
 // Live check 2026-12-08 (HA-07): the insert panel showed a result only for a class with one shown output, so TableAssembly went in unshown.

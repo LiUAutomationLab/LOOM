@@ -114,7 +114,7 @@ def update_log(repo: Path = REPO, lines: int = 25) -> str:
     return chr(10).join(text.strip().splitlines()[-lines:])[-3000:]
 
 
-def start_update(port: int, repo: Path = REPO, launch=subprocess.Popen, platform: str = sys.platform) -> dict:
+def start_update(port: int, repo: Path = REPO, launch=subprocess.Popen, platform: str = sys.platform, force: bool = False) -> dict:
     """Run the update (pull, rebuild, restart) detached from this server, which the update stops and starts again.
     It runs studio_ctl directly with the project Python, with no shell script in between: a script started without a console loses what it prints
     on Windows, and the report is what tells the window why an update stopped. The same report goes to output/update-studio.log."""
@@ -127,7 +127,7 @@ def start_update(port: int, repo: Path = REPO, launch=subprocess.Popen, platform
         raise ValueError(studio_ctl.UPDATE_BUSY)
     log = Path(repo) / 'output' / 'update-studio.log'
     log.parent.mkdir(parents=True, exist_ok=True)
-    command = [str(python), '-B', '-m', 'mtstudio.studio.studio_ctl', 'update', '--port', str(int(port))]
+    command = [str(python), '-B', '-m', 'mtstudio.studio.studio_ctl', 'update', '--port', str(int(port)), *(['--force'] if force else [])]
     environment = {**os.environ, studio_ctl.HANDOVER: '1'}       # the updater takes the lock over: it outlives this server
     try:
         out = open(log, 'wb')

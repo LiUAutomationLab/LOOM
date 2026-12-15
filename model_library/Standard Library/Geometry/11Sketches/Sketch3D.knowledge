@@ -1,6 +1,13 @@
 knowledge Geometry.Sketches.Sketch3D {
   source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
-  input entities "the point, line, arc and spline statements, joined end to end in the order written";
+  input entities "the point, line, arc and spline statements, joined end to end in the order written, and the sizes, relations and rounded corners that hold them";
+  input dimensions "lengths the statements read as #0, #1: give a model parameter here and the route follows it";
+  input angles "angles the statements read as @0, @1";
+  input references "the parts whose corners, edges and faces the points are held to";
+  input picks "the places clicked on those parts, read by the corner, edge and face statements, or a face or a joint origin by its name";
+  input planes "work planes the points are held to, read by the plane statement";
+  input axes "axes and lines the points and lines are held to, read by the datum statement";
+  input marks "points of the model the sketch passes through, read by the spot statement";
   aliases { "3d sketch"; "3d path"; "space curve"; }
-  works "joins points, lines, arcs and splines end to end into one path through space";
+  works "joins points, lines, arcs and splines end to end into one path through space, held by sizes and relations and to places on other parts";
 }

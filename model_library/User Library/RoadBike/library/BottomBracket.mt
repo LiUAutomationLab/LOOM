@@ -2,16 +2,15 @@ MT BottomBracket {
   // A part of the RoadBike: drawn with the crank axis on the origin along Y, like the frame's bottom-bracket shell around it.
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A threaded BSA bottom bracket for a 24 mm crank spindle in a 68 mm shell: two bearing cups revolved from one section, each pressed into the 34.8 mm bore and flanged against the shell face."; }
+  about { summary "A threaded BSA bottom bracket for a 24 mm crank spindle in a 68 mm shell: two bearing cups revolved from one section, each pressed into the 34.8 mm bore and flanged against the shell face."; }
 
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.bracket.solid;
+  outputs {
+    output Solid solid source steps.bracket.solid;
   }
 
-  configuration { }
+  parameters { }
 
-  algorithm {
+  steps {
     module Geometry.Planes.StandardPlane side;
     side.orientation = "YZ";
     module Geometry.Points.PointXYZ axisA;

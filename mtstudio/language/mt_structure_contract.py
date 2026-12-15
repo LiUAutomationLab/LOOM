@@ -29,7 +29,7 @@ def validate_structure(source, *, catalog=None):
     for port in signature['value_inputs']:
         parameter=configured.get((port.get('source') or '').removeprefix('configuration.'))
         if not (port.get('source') or '').startswith('configuration.') or not parameter or parameter['type']!=port['type']:
-            raise ValueError('Each public value input must have a matching configuration parameter: '+port['name'])
+            raise ValueError('Each public value input must have a matching parameter: '+port['name'])
     if 'primitive' in blocks or definition.get('algorithm_operation'):
         role='primitive'
         if any(port.get('source') for port in signature['outputs']):

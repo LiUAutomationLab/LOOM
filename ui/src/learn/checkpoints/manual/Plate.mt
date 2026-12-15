@@ -1,26 +1,26 @@
 MT Plate {
   descriptor { usage Template; }
-  naturalLanguage { summary "A plate drawn by hand: a sketch, named dimensions, an extrusion, rounded corners and holes."; }
-  methodSignature {
-    value Length width source configuration.width;
-    value Length depth source configuration.depth;
-    value Length thickness source configuration.thickness;
-    value Length corner source configuration.corner;
-    value Length inset source configuration.inset;
-    value Length hole source configuration.hole;
-    output Point origin source algorithm.origin.point;
-    output Solid plate source algorithm.plate.solid;
-    output Solid rounded source algorithm.rounded.solid;
-    output Solid drilled source algorithm.drilled.solid;
+  about { summary "A plate drawn by hand: a sketch, named dimensions, an extrusion, rounded corners and holes."; }
+  outputs {
+    value Length width source parameters.width;
+    value Length depth source parameters.depth;
+    value Length thickness source parameters.thickness;
+    value Length corner source parameters.corner;
+    value Length inset source parameters.inset;
+    value Length hole source parameters.hole;
+    output Point origin source steps.origin.point;
+    output Solid plate source steps.plate.solid;
+    output Solid rounded source steps.rounded.solid;
+    output Solid drilled source steps.drilled.solid;
   }
-  configuration {
+  parameters {
     parameter Length width default 100 mm;
     parameter Length depth default 60 mm;
     parameter Length thickness default 10 mm;
     parameter Length corner default 8 mm;
     parameter Length inset default 15 mm;
     parameter Length hole default 6 mm; }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ origin;
     origin.x = 0 m;
     origin.y = 0 m;

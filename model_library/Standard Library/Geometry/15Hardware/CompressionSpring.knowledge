@@ -1,0 +1,21 @@
+knowledge Geometry.Hardware.CompressionSpring {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "A compression spring by its wire, mean diameter, active turns and free length";
+  input wire "the wire diameter";
+  input diameter "the mean coil diameter, from wire middle to wire middle";
+  input turns "active turns, without the dead turns of closed ends";
+  input free "the length without load";
+  input length "the length as fitted; 0 for the free length";
+  input ends "how the ends are made";
+  input startSolid "the part it stands on";
+  input startAt "a click on the flat face it stands on, at its middle";
+  input endSolid "the part it pushes against";
+  input endAt "a click on the facing flat face";
+  input leftHand "wound left-handed";
+  input material "the material, for the weight";
+  input axis "the axis line: starts where the part begins and runs the way it goes";
+  input axisSolid "the body whose round face, rim or edge is clicked for the axis";
+  input axisAt "a click on that round face, rim or edge";
+  aliases { "coil spring"; "pressure spring"; "helical spring"; "spring rate"; }
+  shows { section component; kind add; why "a machine part of its own"; }
+}

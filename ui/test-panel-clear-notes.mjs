@@ -33,7 +33,7 @@ test('HA-22: the wiring: every shown part counts, picks are remembered per panel
   const module = read('./src/viewFreeArea.js');
   assert.match(module, /if \(panelClearMove\(here, there, bodies\)\) slot\.dataset\.side = onLeft \? 'right' : 'left';/);
   assert.match(module, /for \(const \[key, mesh\] of meshes\(\)\) \{ const rect = shown\(mesh\) \? outline\(mesh\) : null; if \(rect\) bodies\.push\(\{ rect, picked: pickedIds\.has\(key\), last: key === id \}\); \}/);
-  assert.match(module, /if \(slot\.firstElementChild !== panelNow\) \{ panelNow = slot\.firstElementChild; pickedIds\.clear\(\); \}/, 'a new panel starts with no picks');
+  assert.match(module, /panelNow = slot\.firstElementChild; pickedIds\.clear\(\);/, 'a new panel starts with no picks');
   assert.match(module, /\['mt-point-picked', 'mt-face-picked'\]/);
   const view3d = read('./src/ThreeWireframe.jsx');
   assert.match(view3d, /new CustomEvent\('mt-point-picked', \{ detail: \{ kind: found\.kind, point: found\.point, direction: found\.direction, objectId:/, 'face and edge picks name the part');
@@ -55,7 +55,7 @@ test('HA-23: the note goes below the bars at the top of the view', () => {
 
 test('HA-23: the wiring: placeNote reads the top bars and sets the top; the note wraps inside its width', () => {
   const module = read('./src/viewFreeArea.js');
-  assert.match(module, /':scope > \.model-crumbs, :scope > \.selection-bar, :scope > \.entity-modes, :scope > \.workspace-warnings'/);
+  assert.match(module, /':scope > \.model-crumbs, :scope > \.selection-bar, :scope > \.entity-modes'/);
   assert.match(module, /const top = noteTop\(view, viewTopBars\(viewport\), /);
   assert.match(module, /note\.style\.top = `\$\{Math\.round\(top\)\}px`;/);
   assert.match(read('./src/styles.css'), /\.preview-tint-note \{ white-space: normal; width: max-content; box-sizing: border-box;/);

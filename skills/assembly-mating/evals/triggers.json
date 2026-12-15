@@ -1,0 +1,18 @@
+{
+  "skill": "assembly-mating",
+  "pick": [
+    "Put the pin in the hole of the bracket.",
+    "Seat the bearing in the housing bore.",
+    "Mate the lid to the box.",
+    "Fit the wheel onto its axle.",
+    "Place the bearing on the shaft so it can spin."
+  ],
+  "skip": [
+    "Make an assembly drawing with a parts list.",
+    "Drill a hole for a pin in the plate.",
+    "Make the lid 2 mm thicker."
+  ],
+  "known_misses": [
+    "skip: Make the pin hole 6 mm."
+  ]
+}

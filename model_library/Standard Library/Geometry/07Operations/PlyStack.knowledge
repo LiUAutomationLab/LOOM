@@ -1,0 +1,8 @@
+knowledge Geometry.Operations.PlyStack {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "A laminate of plies on a surface";
+  input surface "the surface the plies lie on";
+  input plies "one line for each ply: name|material|thickness|angle";
+  input side "the side of the surface the plies are laid on";
+  aliases { "plies"; "laminate"; "lay-up"; "composite"; "ply table"; }
+}

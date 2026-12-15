@@ -18,7 +18,7 @@ function Cut({ label, row, box, onChange, onRemove, axisButtons }) {
   </div>;
 }
 
-export default function SectionPanel({ state, box, onChange }) {
+export default function SectionPanel({ state, box, onChange, uncut = { fasteners: true, parts: [] }, selected = [], onUncut }) {
   const extra = state.extra || [];
   const setExtra = (index, change) => onChange({ extra: extra.map((row, i) => (i === index ? { ...row, ...change } : row)) });
   const axisButtons = (current, pick, label) => <div className="three-section-axes" role="radiogroup" aria-label={label}>{['x', 'y', 'z'].map(axis =>
@@ -34,6 +34,10 @@ export default function SectionPanel({ state, box, onChange }) {
         axisButtons={axisButtons(state.axis, axis => window.dispatchEvent(new CustomEvent('mt-view-command', { detail: { action: `view:section:${axis}` } })), 'Cut across')} />}
     {extra.map((row, index) => <Cut key={index} label={`Section ${index + 2}`} row={row} box={box} onChange={change => setExtra(index, change)}
       onRemove={() => onChange({ extra: extra.filter((_, i) => i !== index) })} axisButtons={axisButtons(row.axis, axis => setExtra(index, { axis }), `Section ${index + 2} across`)} />)}
+    {onUncut && <div className="three-section-row three-section-uncut"><b>Do not cut</b>
+      <label><input type="checkbox" checked={uncut.fasteners} onChange={event => onUncut({ ...uncut, fasteners: event.target.checked })} /> Fasteners</label>
+      {uncut.parts.map(name => <button type="button" key={name} title={`Cut ${name} again`} onClick={() => onUncut({ ...uncut, parts: uncut.parts.filter(row => row !== name) })}>{name} ×</button>)}
+      <button type="button" disabled={!selected.some(name => !uncut.parts.includes(name))} title="Select parts in the 3D view first" onClick={() => onUncut({ ...uncut, parts: [...new Set([...uncut.parts, ...selected])] })}>Add selected</button></div>}
     <div className="three-section-row">
       {more && extra.length < MAX_EXTRA_SECTIONS && <button type="button" onClick={() => onChange({ extra: [...extra, more] })}>Add a cut</button>}
       <button type="button" onClick={() => onChange({ active: false })}>Close</button>

@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { escCloses } from './dialogEscape.js';
 import { X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 import { EXPORT_FORMATS, LENGTH_UNITS, STL_KINDS, currentSelection, exportRequest } from './exchangeModel.js';
 
 // Exchange > Export: one dialog for every exchange format instead of nine buttons. It fires the same mt-action the buttons did, so the
@@ -17,12 +19,12 @@ export default function ExportDialog({ onClose, initial = 'step' }) {
     window.dispatchEvent(new CustomEvent('mt-action', { detail: request }));
     onClose();
   };
-  return <div className="modal-backdrop"><form className="modal export-dialog" role="dialog" aria-modal="true" aria-labelledby="export-title" onSubmit={submit}>
+  return <div className="modal-backdrop" onKeyDown={escCloses}><form className="modal export-dialog" role="dialog" aria-modal="true" aria-labelledby="export-title" onSubmit={submit}>
     <div className="modal-heading"><h2 id="export-title">Export</h2><button type="button" className="icon-button" title="Close" onClick={onClose}><X size={16} /></button></div>
     <div className="modal-body">
       <div className="export-formats" role="radiogroup" aria-label="Format">{EXPORT_FORMATS.map(item =>
         <button key={item.id} type="button" role="radio" aria-checked={item.id === format} className={item.id === format ? 'active' : ''} onClick={() => { setFormat(item.id); setError(''); }}>{item.label}</button>)}</div>
-      <p className="dialog-hint">{spec.note}</p>
+      <p className="dialog-hint">{spec.note}{spec.about && <> <InfoTip about={spec.label}>{spec.about}</InfoTip></>}</p>
       {format === 'stl' && <>
         <label className="field"><span>STL file</span><select aria-label="STL kind" value={stlKind} onChange={event => setStlKind(event.target.value)}>{STL_KINDS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
         <label className="field"><span>Numbers in the file are</span><select aria-label="Unit of the file" value={unit} onChange={event => setUnit(event.target.value)}>{LENGTH_UNITS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>

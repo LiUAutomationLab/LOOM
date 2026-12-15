@@ -1,11 +1,10 @@
 MT ScWheel {
   descriptor { version "0.2"; usage Template; }
-  naturalLanguage { summary "A scooter wheel with its axle along y through (cx, 0, cz). Tyre: a hollow torus with a ring of tread blocks and a valve. Rim: a revolved U-section. Axle: a steel shaft with two bearings, two washers and two nuts. motor = 1 builds a hub motor in it (two housing covers with eight screws each, a stator, twenty magnets, a cable gland); motor = 0 builds a hub with five cast spokes. brake = 1 adds a drilled brake disc on a carrier with six bolts. detail 1 trims the repeats."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
+  about { summary "A scooter wheel with its axle along y through (cx, 0, cz). Tyre: a hollow torus with a ring of tread blocks and a valve. Rim: a revolved U-section. Axle: a steel shaft with two bearings, two washers and two nuts. motor = 1 builds a hub motor in it (two housing covers with eight screws each, a stator, twenty magnets, a cable gland); motor = 0 builds a hub with five cast spokes. brake = 1 adds a drilled brake disc on a carrier with six bolts. detail 1 trims the repeats."; }
+  outputs {
+    output List<Solid> parts source steps.parts;
   }
-  configuration {
+  parameters {
     parameter Length cx default 0 m;
     parameter Length cz default 0.108 m;
     parameter Length radius domain [0.03 m,0.4 m] default 0.108 m;
@@ -14,7 +13,7 @@ MT ScWheel {
     parameter Integer brake domain [0,1] default 0;
     parameter Integer detail domain [1,3] default 3;
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     let Length a = inputs.radius - inputs.tyreWidth;
     let Integer treadCount = if inputs.detail >= 3 then 36 else 12;

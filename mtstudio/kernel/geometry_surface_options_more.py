@@ -352,8 +352,9 @@ def _solid_faces(r):
     from mtstudio.kernel.geometry_kernel import _select_faces, build_shape
     base = build_shape(r['solid'])
     chosen = []
-    for point in r['near']:
-        for face in _select_faces(base, '', [point], None):
+    for index, point in enumerate(r['near']):
+        way = (r.get('facing') or [])[index:index + 1]
+        for face in _select_faces(base, '', [point], way if way and way[0] else None):
             if not any(face.IsSame(f) for f in chosen):
                 chosen.append(face)
     if r.get('chain'):      # and every face joined to them across a smooth (tangent) edge
@@ -378,7 +379,7 @@ def offset_faces_wrap(impl):
         distance_ = _num(raw['distance'], 'distance')
         if abs(distance_) < 1e-9:
             raise ValueError('distance must not be zero')
-        source = {'kind': 'solid faces', 'solid': spec['solid'], 'near': spec['near'], 'chain': chain}
+        source = {'kind': 'solid faces', 'solid': spec['solid'], 'near': spec['near'], 'chain': chain, **({'facing': spec['facing']} if spec.get('facing') else {})}
         recipe = {'kind': 'offset', 'surface': source, 'distance': distance_}
         if tolerance:
             recipe['tolerance'] = tolerance

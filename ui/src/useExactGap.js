@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { currentSource } from './help/sourceProvider.js';
+import { measureContext } from './inPlace.js';
 
 // Audit PF-056 (2026-12-08): the selection bar's distance between two selected bodies came from their bounding boxes (a lower bound). This asks
 // the kernel's exact measure (the Measure analysis, BRepExtrema) for the two bodies, a moment after the selection settles, on the model text on
@@ -12,7 +13,7 @@ export default function useExactGap(path, ids = []) {
     let gone = false;
     const timer = window.setTimeout(async () => {
       try {
-        const options = { picks: ids.map(id => ({ body: id, kind: 'body' })) }, source = currentSource();
+        const options = { picks: ids.map(id => ({ body: id, kind: 'body' })), ...measureContext(path) }, source = currentSource();
         const response = await fetch('/api/library/analysis', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, kind: 'measure', options, ...(source ? { source } : {}) }) });
         const data = response.ok ? await response.json() : null;
         const distance = data?.report?.between?.distance_m;

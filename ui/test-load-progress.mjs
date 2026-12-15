@@ -35,3 +35,10 @@ test('the solid count is remembered per file and survives missing storage', () =
   assert.equal(rememberedSolids('a.mt', null), null);
   rememberSolids('a.mt', 5, null);
 });
+
+test('Cancel has its own corner of the loading card, so the stage names do not move it', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('./src/loading/modelLoading.css', import.meta.url), 'utf8');
+  assert.match(css, /\.ml-card \{ position: relative; \}/);
+  assert.match(css, /\.ml-card \.build-progress-cancel \{ position: absolute; top: [^;]+; right: /);
+});

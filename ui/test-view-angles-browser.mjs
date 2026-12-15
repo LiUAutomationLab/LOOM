@@ -1,10 +1,11 @@
+import { studioForTests } from './studioForTests.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
 
 // Spin and tilt: the small round view button goes to isometric and opens a strip (spin) and an arc (tilt) that follow the camera and can turn it.
 // Run against a Studio that has User Library/Table/SimpleTable.mt:   STUDIO_URL=http://127.0.0.1:3100/ node test-view-angles-browser.mjs
-const base = process.env.STUDIO_URL || 'http://127.0.0.1:3031/';
+const base = studioForTests();
 const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const MODEL = 'User Library/Table/SimpleTable.mt';
 

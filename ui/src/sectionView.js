@@ -84,11 +84,25 @@ export function sectionFromView(saved) {
   return { active: true, plane: null, axis: AXES.includes(saved.axis) ? saved.axis : 'y', position: fraction(saved.position), flip: Boolean(saved.flip), extra };
 }
 
-export function createSectionView({ renderer, meshes, lineMaterials, box }) {
+// `uncut(mesh)`: whether the cut leaves this body whole (fasteners, and the Do not cut list: uncutParts.js, AS-144).
+export function createSectionView({ renderer, meshes, lineMaterials, box, uncut = () => false }) {
   let state = { ...SECTION_OFF, extra: [] };
   const planes = [new THREE.Plane(), new THREE.Plane(), new THREE.Plane()], caps = new Map();
   let live = [];   // the planes in use: the main cut first
   renderer.localClippingEnabled = true;
+
+  // the lines of a body that is not cut: the same line material without the cut, in the same colour
+  const whole = new Map();
+  function dress(line, keep) {
+    if (!line) return;
+    if (keep && !whole.has(line.material) && lineMaterials.includes(line.material)) {
+      const twin = line.material.clone();
+      twin.color = line.material.color; twin.clippingPlanes = null;
+      whole.set(line.material, twin);
+    }
+    const base = [...whole].find(([, twin]) => twin === line.material)?.[0] || line.material;
+    line.material = keep ? whole.get(base) || base : base;
+  }
 
   function remove(mesh, rows) {
     for (const row of rows) for (const item of [row.back, row.front, row.cap]) { mesh.remove(item); item.material.dispose(); if (item === row.cap) item.geometry.dispose(); }
@@ -144,10 +158,16 @@ export function createSectionView({ renderer, meshes, lineMaterials, box }) {
     }
     const clip = state.active ? live : null;
     const size = box().getSize(new THREE.Vector3()).length() * 2 || 1;
-    const same = material => (clip ? material.clippingPlanes === clip : !material.clippingPlanes);
+    const same = (material, planes = clip) => (planes ? material.clippingPlanes === planes : !material.clippingPlanes);
     list.forEach((mesh, index) => {
-      if (!same(mesh.material)) { mesh.material.clippingPlanes = clip; mesh.material.needsUpdate = true; }
-      if (state.active && mesh.userData.isNativeSolid) cover(mesh, index, size);
+      const keep = Boolean(clip) && uncut(mesh);
+      mesh.userData.uncut = keep;
+      const planes = keep ? null : clip;
+      if (!same(mesh.material, planes)) { mesh.material.clippingPlanes = planes; mesh.material.needsUpdate = true; }
+      dress(mesh.userData.edges, keep); dress(mesh.userData.edges?.userData.hiddenLines, keep);
+      const open = keep || Boolean(mesh.userData.preview?.ghost);      // a faded body (or a part for reference only) is cut but not filled: its cut face would hide what is behind
+      if (open && caps.has(mesh)) remove(mesh, caps.get(mesh));
+      if (state.active && mesh.userData.isNativeSolid && !open) cover(mesh, index, size);
     });
     for (const material of lineMaterials) if (!same(material)) { material.clippingPlanes = clip; material.needsUpdate = true; }
   }
@@ -157,6 +177,6 @@ export function createSectionView({ renderer, meshes, lineMaterials, box }) {
     refresh: apply,
     get: () => state,
     box: () => box(),
-    keeps: point => !state.active || live.every(plane => plane.distanceToPoint(point) >= 0),   // picking skips what the cuts have removed
+    keeps: (point, object) => !state.active || object?.userData?.uncut || live.every(plane => plane.distanceToPoint(point) >= 0),   // picking skips what the cuts have removed
   };
 }

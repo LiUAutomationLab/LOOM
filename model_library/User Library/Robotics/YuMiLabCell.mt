@@ -1,68 +1,67 @@
 MT YuMiLabCell {
   descriptor { version "0.1"; usage Instance; }
-  naturalLanguage { summary "ABB YuMi (IRB 14000) dual-arm collaborative robot, 7 joints per arm and a two-finger gripper on each arm. On a lab table with a microscope-slide tray, a tray for the sorted slides and a depth camera on a post: the cell of the digital-twin papers by Nambiar et al. (Machines 2025, Production and Manufacturing Research 2026). Every joint origin, orientation and limit is taken from the published YuMi URDF, so the zero pose and the reach are the real robot's. Housings, links, torso and gripper are simple solids with approximate sizes, and the right arm is assumed to have the same joint chain as the left. The arms are chained J1, J2, J7, J3, J4, J5, J6 as in ABB's numbering, so Q1 to Q7 of an arm are J1, J2, J7, J3, J4, J5, J6. Forward is +X, the robot stands on its base plate at the origin. Set the joint angles to pose it, and the grip openings (0 to 25 mm each finger)." ; }
-  methodSignature {
-    values configuration;
-    output Solid body source algorithm.body.solid;
-    output Solid basePlate source algorithm.basePlate.solid;
-    output Solid leftLink1 source algorithm.leftLink_1.solid;
-    output Solid leftLink2 source algorithm.leftLink_2.solid;
-    output Solid leftLink3 source algorithm.leftLink_3.solid;
-    output Solid leftLink4 source algorithm.leftLink_4.solid;
-    output Solid leftLink5 source algorithm.leftLink_5.solid;
-    output Solid leftLink6 source algorithm.leftLink_6.solid;
-    output Solid leftLink7 source algorithm.leftLink_7.solid;
-    output Solid leftGripperBase source algorithm.leftGripperBase.solid;
-    output Solid leftFingerA source algorithm.leftFingerA.solid;
-    output Solid leftFingerB source algorithm.leftFingerB.solid;
-    output Solid rightLink1 source algorithm.rightLink_1.solid;
-    output Solid rightLink2 source algorithm.rightLink_2.solid;
-    output Solid rightLink3 source algorithm.rightLink_3.solid;
-    output Solid rightLink4 source algorithm.rightLink_4.solid;
-    output Solid rightLink5 source algorithm.rightLink_5.solid;
-    output Solid rightLink6 source algorithm.rightLink_6.solid;
-    output Solid rightLink7 source algorithm.rightLink_7.solid;
-    output Solid rightGripperBase source algorithm.rightGripperBase.solid;
-    output Solid rightFingerA source algorithm.rightFingerA.solid;
-    output Solid rightFingerB source algorithm.rightFingerB.solid;
-    output Solid tableTop source algorithm.tableTop.solid;
-    output Solid tableLegA source algorithm.tableLegA.solid;
-    output Solid tableLegB source algorithm.tableLegB.solid;
-    output Solid tableLegC source algorithm.tableLegC.solid;
-    output Solid tableLegD source algorithm.tableLegD.solid;
-    output Solid trayBase source algorithm.trayBase.solid;
-    output Solid trayWallA source algorithm.trayWallA.solid;
-    output Solid trayWallB source algorithm.trayWallB.solid;
-    output Solid trayWallC source algorithm.trayWallC.solid;
-    output Solid trayWallD source algorithm.trayWallD.solid;
-    output Solid holderA source algorithm.holderA.solid;
-    output Solid holderB source algorithm.holderB.solid;
-    output Solid cameraPost source algorithm.cameraPost.solid;
-    output Solid cameraArm source algorithm.cameraArm.solid;
-    output Solid cameraBody source algorithm.cameraBody.solid;
-    output Solid cameraGlass source algorithm.cameraGlass.solid;
-    output Solid cameraLensLeft source algorithm.cameraLensLeft.solid;
-    output Solid cameraProjector source algorithm.cameraProjector.solid;
-    output Solid cameraLensRight source algorithm.cameraLensRight.solid;
-    output Solid cameraRgb source algorithm.cameraRgb.solid;
-    output Solid slideA1 source algorithm.slideA1.solid;
-    output Solid slideA2 source algorithm.slideA2.solid;
-    output Solid slideA3 source algorithm.slideA3.solid;
-    output Solid slideA4 source algorithm.slideA4.solid;
-    output Solid slideA5 source algorithm.slideA5.solid;
-    output Solid labelA1 source algorithm.labelA1.solid;
-    output Solid labelA2 source algorithm.labelA2.solid;
-    output Solid labelA3 source algorithm.labelA3.solid;
-    output Solid labelA4 source algorithm.labelA4.solid;
-    output Solid labelA5 source algorithm.labelA5.solid;
-    output Solid slideB1 source algorithm.slideB1.solid;
-    output Solid slideB2 source algorithm.slideB2.solid;
-    output Solid slideB3 source algorithm.slideB3.solid;
-    output Solid labelB1 source algorithm.labelB1.solid;
-    output Solid labelB2 source algorithm.labelB2.solid;
-    output Solid labelB3 source algorithm.labelB3.solid;
+  about { summary "ABB YuMi (IRB 14000) dual-arm collaborative robot, 7 joints per arm and a two-finger gripper on each arm. On a lab table with a microscope-slide tray, a tray for the sorted slides and a depth camera on a post: the cell of the digital-twin papers by Nambiar et al. (Machines 2025, Production and Manufacturing Research 2026). Every joint origin, orientation and limit is taken from the published YuMi URDF, so the zero pose and the reach are the real robot's. Housings, links, torso and gripper are simple solids with approximate sizes, and the right arm is assumed to have the same joint chain as the left. The arms are chained J1, J2, J7, J3, J4, J5, J6 as in ABB's numbering, so Q1 to Q7 of an arm are J1, J2, J7, J3, J4, J5, J6. Forward is +X, the robot stands on its base plate at the origin. Set the joint angles to pose it, and the grip openings (0 to 25 mm each finger)." ; }
+  outputs {
+    output Solid body source steps.body.solid;
+    output Solid basePlate source steps.basePlate.solid;
+    output Solid leftLink1 source steps.leftLink_1.solid;
+    output Solid leftLink2 source steps.leftLink_2.solid;
+    output Solid leftLink3 source steps.leftLink_3.solid;
+    output Solid leftLink4 source steps.leftLink_4.solid;
+    output Solid leftLink5 source steps.leftLink_5.solid;
+    output Solid leftLink6 source steps.leftLink_6.solid;
+    output Solid leftLink7 source steps.leftLink_7.solid;
+    output Solid leftGripperBase source steps.leftGripperBase.solid;
+    output Solid leftFingerA source steps.leftFingerA.solid;
+    output Solid leftFingerB source steps.leftFingerB.solid;
+    output Solid rightLink1 source steps.rightLink_1.solid;
+    output Solid rightLink2 source steps.rightLink_2.solid;
+    output Solid rightLink3 source steps.rightLink_3.solid;
+    output Solid rightLink4 source steps.rightLink_4.solid;
+    output Solid rightLink5 source steps.rightLink_5.solid;
+    output Solid rightLink6 source steps.rightLink_6.solid;
+    output Solid rightLink7 source steps.rightLink_7.solid;
+    output Solid rightGripperBase source steps.rightGripperBase.solid;
+    output Solid rightFingerA source steps.rightFingerA.solid;
+    output Solid rightFingerB source steps.rightFingerB.solid;
+    output Solid tableTop source steps.tableTop.solid;
+    output Solid tableLegA source steps.tableLegA.solid;
+    output Solid tableLegB source steps.tableLegB.solid;
+    output Solid tableLegC source steps.tableLegC.solid;
+    output Solid tableLegD source steps.tableLegD.solid;
+    output Solid trayBase source steps.trayBase.solid;
+    output Solid trayWallA source steps.trayWallA.solid;
+    output Solid trayWallB source steps.trayWallB.solid;
+    output Solid trayWallC source steps.trayWallC.solid;
+    output Solid trayWallD source steps.trayWallD.solid;
+    output Solid holderA source steps.holderA.solid;
+    output Solid holderB source steps.holderB.solid;
+    output Solid cameraPost source steps.cameraPost.solid;
+    output Solid cameraArm source steps.cameraArm.solid;
+    output Solid cameraBody source steps.cameraBody.solid;
+    output Solid cameraGlass source steps.cameraGlass.solid;
+    output Solid cameraLensLeft source steps.cameraLensLeft.solid;
+    output Solid cameraProjector source steps.cameraProjector.solid;
+    output Solid cameraLensRight source steps.cameraLensRight.solid;
+    output Solid cameraRgb source steps.cameraRgb.solid;
+    output Solid slideA1 source steps.slideA1.solid;
+    output Solid slideA2 source steps.slideA2.solid;
+    output Solid slideA3 source steps.slideA3.solid;
+    output Solid slideA4 source steps.slideA4.solid;
+    output Solid slideA5 source steps.slideA5.solid;
+    output Solid labelA1 source steps.labelA1.solid;
+    output Solid labelA2 source steps.labelA2.solid;
+    output Solid labelA3 source steps.labelA3.solid;
+    output Solid labelA4 source steps.labelA4.solid;
+    output Solid labelA5 source steps.labelA5.solid;
+    output Solid slideB1 source steps.slideB1.solid;
+    output Solid slideB2 source steps.slideB2.solid;
+    output Solid slideB3 source steps.slideB3.solid;
+    output Solid labelB1 source steps.labelB1.solid;
+    output Solid labelB2 source steps.labelB2.solid;
+    output Solid labelB3 source steps.labelB3.solid;
   }
-  configuration {
+  parameters {
     // Joint angles in degrees, zero is the YuMi's home pose in the URDF. Limits are the robot's.
     parameter Angle leftQ1 domain [-168.5 deg,168.5 deg] default 40 deg;   // J1
     parameter Angle leftQ2 domain [-143.5 deg,43.5 deg] default 0 deg;   // J2
@@ -90,7 +89,7 @@ MT YuMiLabCell {
     parameter String cameraColour default "Aluminium 6061 #c4c7cc";
     parameter String cameraGlassColour default "Polycarbonate #16171a";
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ basePlateC;
     basePlateC.x = -0.22000 m; basePlateC.y = -0.26000 m; basePlateC.z = inputs.tableHeight + 0.00000 m;
     module Geometry.Solids.Box basePlateRaw;

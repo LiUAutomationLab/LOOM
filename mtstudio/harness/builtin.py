@@ -39,7 +39,9 @@ def _interference(context, clearance):
     if not parts:
         raise NotApplicable('The model produced no solids to measure.')
     from mtstudio.kernel.geometry_analysis import interference
-    found = interference(parts, clearance=max(float(clearance), 0.0))
+    from mtstudio.kernel.mesh_origin import mark_parts
+    marked = mark_parts([mesh for mesh, _ in parts], context.root)      # the bodies of one part are not a clash; parts of one sub-assembly are (AS-124)
+    found = interference([(mesh, shape) for mesh, (_, shape) in zip(marked, parts)], clearance=max(float(clearance), 0.0))
     from mtstudio.harness import allowances
     from mtstudio.harness.physics_evaluators import _project_of
     project = _project_of(context.source_path)
@@ -50,12 +52,15 @@ def _interference(context, clearance):
     else:
         damaged = ''
     real, allowed = allowances.split(found['interferences'], permitted)
+    allowed, real = [*allowed, *({**row, 'reason': row['meant']} for row in real if row.get('meant'))], [row for row in real if not row.get('meant')]      # threads, a chain on its teeth
     if found['truncated'] and not real:   # a search that stopped at its limit and found nothing has not shown there is nothing
         raise Unavailable('The overlap search stopped at its time or pair limit before it finished, so it cannot say there are no overlaps. Measure a smaller part of the model.')
     mm = lambda box: ' x '.join(f'{(box[i + 3] - box[i]) * 1000:.3g}' for i in range(3)) + ' mm'
     named = '; '.join(f'{row["a"]} x {row["b"]}: {row["overlap_m3"] * 1e9:.3g} mm3, a box of {mm(row["box_m"])} at ({row["centre_m"][0] * 1000:.0f}, {row["centre_m"][1] * 1000:.0f}, {row["centre_m"][2] * 1000:.0f}) mm'
                       for row in real[:4] if row.get('box_m')) or ('; '.join(f'{row["a"]} x {row["b"]}' for row in real[:4]))
-    note = ' '.join(part for part in (named, 'The search stopped at its time or pair limit, so there may be more.' if found['truncated'] else '', damaged) if part)
+    note = ' '.join(part for part in (named, 'The search stopped at its time or pair limit, so there may be more.' if found['truncated'] else '',
+        f'{found["same_group_pairs_left_out"]} pair(s) inside one part were not checked.' if found['same_group_pairs_left_out'] else '',
+        f'{found["reference_parts_left_out"]} reference part(s) were left out.' if found['reference_parts_left_out'] else '', damaged) if part)
     worst = max((row['overlap_m3'] for row in real), default=0.0)
     overlaps = sorted(real, key=lambda row: -row['overlap_m3'])
     return [measurement('interference_count', len(real), 'count', note=note + (f' ({len(allowed)} allowed engagement(s) not counted.)' if allowed else ''),
@@ -63,7 +68,7 @@ def _interference(context, clearance):
             measurement('interference_volume', sum(row['overlap_m3'] for row in real), 'm3'),
             measurement('worst_overlap', worst, 'm3', note=f'The largest real overlap: {max(real, key=lambda row: row["overlap_m3"])["a"]} x {max(real, key=lambda row: row["overlap_m3"])["b"]}.' if real else ''),
             measurement('allowed_count', len(allowed), 'count', note='; '.join(f'{row["a"]} x {row["b"]} ({row["reason"] or "allowed"})' for row in allowed[:4])),
-            measurement('too_close_count', len(found.get('too_close', [])), 'count')]
+            measurement('too_close_count', sum(1 for row in found.get('too_close', []) if allowances.judge(row, permitted)[0] != 'accepted'), 'count')]
 
 
 def _stability(context):
@@ -79,6 +84,23 @@ def _stability(context):
         return [measurement('upright', False, '', note=report['reason']), measurement('tip_angle', 0.0, 'deg')]
     return [measurement('upright', bool(report['inside']), '', note=' '.join(report['notes']) or 'Statics only: a rigid body on a flat floor, no friction.'),
             measurement('tip_angle', report['tip_angle_deg'], 'deg')]
+
+
+def _hole_alignment(context):
+    parts, _ = context.parts()
+    if not parts:
+        raise NotApplicable('The model produced no solids to measure.')
+    from mtstudio.kernel.geometry_hole_alignment import hole_alignment
+    report = hole_alignment([(str(mesh.get('label') or mesh.get('id')), shape) for mesh, shape in parts])
+    rows = report['misaligned']
+    if not rows and not report['aligned']:
+        raise NotApplicable('No hole of one part carries on in another part, so there is nothing to line up.')
+    mm = lambda vector: '(' + ', '.join(f'{c * 1000:.3g}' for c in vector) + ') mm'
+    say = lambda row: (f'{row["offset_m"] * 1000:.3g} mm off' + (f', {row["angle_deg"]:.2g} deg tilted' if row['angle_deg'] > 0.1 else '')
+                       + f' at {mm(row["at_m"])}; move the second part\'s hole by {mm([-c for c in row["shift_m"]])}')
+    return [measurement('misaligned_holes', len(rows), 'count', note='; '.join(f'{row["a"]} x {row["b"]}: {say(row)}' for row in rows[:4]),
+                        findings=[finding(f'{row["a"]} x {row["b"]}', say(row), solid_at(row['a'])) for row in rows]),
+            measurement('worst_hole_offset', max((row['offset_m'] for row in rows), default=0.0), 'm'), measurement('aligned_holes', report['aligned'], 'count')]
 
 
 def _fasteners(context):
@@ -137,7 +159,7 @@ def _material_cost(context):
 
 
 def _parameter(context, name):
-    """A configuration parameter as saved in the model source (its default), with its unit. Requirements in documents use it."""
+    """A parameter as saved in the model source (its default), with its unit. Requirements in documents use it."""
     from mtstudio.language.mt_descriptor import parse_descriptor
     text = context.source if context.source is not None else (context.root / context.source_path).read_text(encoding='utf-8-sig')   # a draft is measured as written
     model = parse_descriptor(text)
@@ -153,7 +175,7 @@ def _parameter(context, name):
 
 
 def register_builtin():
-    register(Evaluator('model.parameter', 'Model parameter', 'A configuration parameter of the model as saved in its source, with its unit.',
+    register(Evaluator('model.parameter', 'Model parameter', 'A parameter of the model as saved in its source, with its unit.',
                        (Output('value', '', 'number', 'The parameter value'),),
                        _parameter, requires=('model',), fidelity=0, cost={'seconds': 0.1, 'money': 0.0},
                        args={'name': {'type': 'text', 'description': 'The parameter name, for example span'}}))
@@ -174,6 +196,10 @@ def register_builtin():
     register(Evaluator('geometry.stability', 'Static stability', 'Whether the model stands upright on the ground under its own weight, and the angle it takes to tip.',
                        (Output('upright', '', 'bool', 'The centre of mass is over the footprint'), Output('tip_angle', 'deg', 'number', 'Tilt needed to tip over')),
                        _stability, requires=('model', 'solids'), fidelity=1, cost={'seconds': 5.0, 'money': 0.0}))
+    register(Evaluator('assembly.holes', 'Holes line up', 'Holes of neighbouring parts that should be on one line and are not: how far off, where, and the move that mends it.',
+                       (Output('misaligned_holes', 'count', 'number', 'Pairs of holes out of line'), Output('worst_hole_offset', 'm', 'number', 'The largest distance between two axes'),
+                        Output('aligned_holes', 'count', 'number', 'Pairs of holes in line')),
+                       _hole_alignment, requires=('model', 'solids'), fidelity=0, cost={'seconds': 4.0, 'money': 0.0}))
     register(Evaluator('fasteners.fit', 'Fastener fit', 'ISO screws, bolts and nuts: clearance holes, thread engagement, nut and grip checks.',
                        (Output('fastener_failures', 'count', 'number', 'Fit checks that fail'), Output('fastener_warnings', 'count', 'number', 'Fit checks that warn'),
                         Output('fastener_checks', 'count', 'number', 'Fit checks made')),
@@ -206,3 +232,5 @@ from mtstudio.harness import table_tools  # noqa: E402,F401  (registers table.re
 from mtstudio.harness import part_grade  # noqa: E402,F401  (registers part.shape: bodies, round holes, sorted bounding-box sides)
 from mtstudio.harness import part_topology  # noqa: E402,F401  (registers part.topology: faces, edges, vertices by kind, round holes)
 from mtstudio.harness import motion_evaluators  # noqa: E402,F401  (registers motion.tip_margin, motion.stands, motion.joint_reach, motion.sweep_clear and motion.joint_load)
+from mtstudio.harness import check_evaluators  # noqa: E402,F401  (registers section.properties, tolerance.stack, print.check, shape.symmetry, geometry.gap, geometry.wall, bodies.values and watch.values)
+from mtstudio.harness import build_quality  # noqa: E402,F401  (registers model.quality)

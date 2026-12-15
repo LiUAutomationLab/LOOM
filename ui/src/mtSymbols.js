@@ -1,11 +1,13 @@
-import { CONSTANTS, KEYWORDS, NAMESPACES, SECTIONS } from './mtLanguage.js';
+import { CONSTANTS, KEYWORDS, NAMESPACES, OLD_SECTIONS, SECTIONS } from './mtLanguage.js';
 import { LENGTH_UNITS as LENGTH_FACTORS, NESTED_BLOCKS } from './mtLexicon.js';
+import { mateLines } from './mtMateLines.js';
+import { everyParameterIsAnInput, sectionId } from './mtWords.js';
 import { isPlacePort, placeableRow } from './placeBindings.js';
 // A light index of an MT source for the editor: what is declared where, what a dotted name refers to, which names are unknown.
 // It works on text with comments and strings blanked out, so it never reads a declaration out of a comment.
 // Offsets are UTF-16 positions in the text, which is what the editor uses.
 
-export const SECTION_NAMES = [...SECTIONS, ...NESTED_BLOCKS];
+export const SECTION_NAMES = [...SECTIONS, ...Object.keys(OLD_SECTIONS), ...NESTED_BLOCKS];
 
 export function maskSource(text) {
   const out = text.split('');
@@ -59,7 +61,7 @@ function buildIndex(text) {
     const section = /^\s*([A-Za-z_]\w*)\s*\{/.exec(line);
     if (section && SECTION_NAMES.includes(section[1])) {
       const from = start + line.indexOf(section[1]);
-      index.sections.push({ name: section[1], line: number, from, to: from + section[1].length });
+      index.sections.push({ name: section[1], id: sectionId(section[1]), line: number, from, to: from + section[1].length });
       index.symbols.push({ kind: 'section', name: section[1], line: number, from, to: from + section[1].length });
     }
   });
@@ -71,6 +73,9 @@ function buildIndex(text) {
       found.push({ kind, name, line: lineOf(from), from, to: from + name.length, ...(kind === 'instance' ? { className: match[2], classFrom, classTo: classFrom + match[2].length } : {}) });
     }
   }
+  index.mateLines = mateLines(masked, new Set(found.filter(symbol => symbol.kind === 'instance').map(symbol => symbol.name)));      // `hinge door.pin in frame.barrel;` is a step too
+  index.mateWords = new Set(index.mateLines.flatMap(line => line.words.map(([from]) => from)));
+  for (const line of index.mateLines) found.push({ ...line, line: lineOf(line.from) });
   found.sort((a, b) => a.from - b.from);
   // the block each declaration sits in, so `if` and `else` branches can reuse a name without it counting as a duplicate
   const open = [];
@@ -87,8 +92,8 @@ function buildIndex(text) {
     index.symbols.push(symbol);
   }
   index.symbols.sort((a, b) => a.from - b.from);
-  // `values configuration;` in the signature: every parameter without a value line of its own is an input of the same name (it points at its parameter)
-  if (/(?:^|[;{}\s])values[ 	]+configuration[ 	]*;/.test(masked)) {
+  // `outputs { }` (or `values configuration;` in an older file): every parameter without a value line of its own is an input of the same name (it points at its parameter)
+  if (everyParameterIsAnInput(masked)) {
     for (const [name, symbol] of index.parameters) if (!index.values.has(name)) index.values.set(name, { ...symbol, kind: 'value', implied: true });
   }
   return index;
@@ -144,7 +149,7 @@ export function resolveAt(text, offset, index, classes) {
   // a class path: the whole dotted name
   const classAt = (path, from, to) => classes.get(path) ? { kind: 'class', range: [from, to], row: classes.get(path), name: path } : null;
   if (classes.has(full)) return classAt(full, hit.from, hit.to);
-  const first = parts[0].name, seg = parts[part];
+  const first = index.instances.has(parts[0].name) ? parts[0].name : sectionId(parts[0].name), seg = parts[part];
   const decl = (map, name) => map.get(name);
   const local = (kind, symbol, range) => symbol && { kind, range, name: symbol.name, local: symbol, ...(symbol.className ? { className: symbol.className } : {}) };
   if (part === 0) {
@@ -153,7 +158,7 @@ export function resolveAt(text, offset, index, classes) {
   }
   if (first === 'inputs' && part === 1) return local('value', decl(index.values, seg.name), [seg.from, seg.to]);
   if (first === 'configuration' && part === 1) return local('parameter', decl(index.parameters, seg.name), [seg.from, seg.to]);
-  // `algorithm.name` may also be a let (output Boolean less source algorithm.less;)
+  // `steps.name` may also be a let (output Boolean less source steps.less;)
   if (first === 'algorithm' && part === 1 && !index.instances.has(seg.name)) return local('let', decl(index.lets, seg.name), [seg.from, seg.to]);
   const instanceIndex = first === 'algorithm' ? 1 : 0;
   if (part >= instanceIndex) {
@@ -173,6 +178,7 @@ export function resolveAt(text, offset, index, classes) {
 // declared name. Two declarations of one kind and name (the branches of an `if`) count as one.
 export function declarationAt(index, offset) {
   if (blockPorts(index).some(([from, to]) => offset >= from && offset <= to)) return null;   // `module X b { width = ...; }`: `width` is b's input, not a local
+  if (index.mateLines?.some(line => line.words.some(([from, to]) => offset >= from && offset <= to))) return null;   // `on`, `top` of edge(top, front): words of a mate line, whatever else has that name
   const own = index.symbols.find(symbol => symbol.kind !== 'section' && symbol.kind !== 'class' && offset >= symbol.from && offset <= symbol.to);
   if (own) return `${own.kind}:${own.name}`;
   const hit = resolveAt('', offset, index, new Map());
@@ -204,7 +210,7 @@ export function usesOfDeclarationAt(index, offset) {
   const target = declarationAt(index, offset);
   if (!target) return [];
   const name = target.slice(target.indexOf(':') + 1);
-  // with `values configuration;` a value without a line of its own IS its parameter: renaming either renames both, or
+  // where every parameter is an input, a value without a line of its own IS its parameter: renaming either renames both, or
   // `inputs.name` would point at a value that no longer exists
   const targets = new Set([target]);
   if ((target.startsWith('value:') || target.startsWith('parameter:')) && index.values.get(name)?.implied) {
@@ -213,9 +219,9 @@ export function usesOfDeclarationAt(index, offset) {
   return occurrencesOf(index.masked, name).filter(([from]) => targets.has(declarationAt(index, from)));
 }
 
-// Every use of a declared name: `name`, `algorithm.name`, `inputs.name`, `configuration.name`, never `other.name`.
+// Every use of a declared name: `name`, `steps.name`, `inputs.name`, `parameters.name`, never `other.name`.
 export function occurrencesOf(masked, name) {
-  const found = [], pattern = new RegExp(`(?<![\\w.])${name}\\b|(?<=\\b(?:algorithm|inputs|configuration)\\.)${name}\\b`, 'g');
+  const found = [], pattern = new RegExp(`(?<![\\w.])${name}\\b|(?<=\\b(?:steps|algorithm|inputs|parameters|configuration)\\.)${name}\\b`, 'g');
   let match;
   while ((match = pattern.exec(masked))) found.push([match.index, match.index + name.length]);
   return found;
@@ -233,6 +239,9 @@ export function localDiagnostics(text, index, classes) {
     }
   }
   for (const symbol of index.duplicates.filter(item => item.kind === 'instance')) found.push({ from: symbol.from, to: symbol.to, severity: 'warning', message: `${symbol.name} is already declared in this file` });
+  for (const line of index.mateLines) for (const part of line.parts) {
+    if (!index.instances.has(part.name)) found.push({ from: part.from, to: part.to, severity: 'warning', message: `There is no part called ${part.name} in this file` });
+  }
   const lines = index.masked.split('\n');
   lines.forEach((line, number) => {
     const match = /^(\s*)([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*=(?!=)/.exec(line);
@@ -260,6 +269,7 @@ export function localDiagnostics(text, index, classes) {
     for (const match of index.masked.slice(at + 1, close).matchAll(/(?:^|[;{\s])([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*=(?!=)/g)) assigned.get(symbol.name)?.add(match[1]);
   }
   for (const symbol of index.instances.values()) {
+    if (symbol.mateLine) continue;      // a mate line gives its joint everything it needs
     const row = classes.get(symbol.className.split('<')[0]);
     // `required unless solids` (a joint given several bodies): the other input set is enough
     const missing = row ? row.inputs.filter(item => item.required && !assigned.get(symbol.name).has(item.name) && !(item.unless && assigned.get(symbol.name).has(item.unless))) : [];
@@ -269,7 +279,7 @@ export function localDiagnostics(text, index, classes) {
   return found;
 }
 
-// Where the caret sits: MT Table > algorithm > legs, for the breadcrumb.
+// Where the caret sits: MT Table > steps > legs, for the breadcrumb.
 export function breadcrumbAt(index, offset) {
   const line = Math.max(0, index.lineStarts.findLastIndex(start => start <= offset));
   const trail = [];
@@ -307,10 +317,10 @@ export function formatSource(text, { indentBindings = true, alignEquals = true, 
   return spaceBlocks ? spaceTopLevelBlocks(formatted) : formatted;
 }
 
-// One blank line before each top-level block (descriptor, naturalLanguage, methodSignature, configuration, algorithm, knowledge, document ...), above the `//` comment
+// One blank line before each top-level block (descriptor, about, outputs, parameters, steps, knowledge, document ...), above the `//` comment
 // that sits directly over it, so a comment stays attached to its block. A run of blank lines there becomes one; the first block follows the `MT Name {` line closely, and
 // nothing inside a block is touched. Whitespace only, and doing it twice changes nothing.
-const BLOCK_HEADS = new Set([...SECTIONS, 'document']);
+const BLOCK_HEADS = new Set([...SECTIONS, ...Object.keys(OLD_SECTIONS), 'document']);
 export function spaceTopLevelBlocks(text) {
   const lines = text.split('\n'), masked = maskSource(text).split('\n'), heads = [];
   let depth = 0;
@@ -354,12 +364,12 @@ function alignBindings(lines, maskedLines) {
   return result;
 }
 
-// Names used in an algorithm expression that nothing in the file declares: a typo, or a name from another file.
+// Names used in an expression of the steps that nothing in the file declares: a typo, or a name from another file.
 // Only expressions are read (right of `=`, `if` conditions, `for ... in` sequences, `append ... to` values), and only
-// inside `algorithm`, so the words of descriptors, interfaces and documents are never mistaken for names.
+// inside `steps`, so the words of descriptors, interfaces and documents are never mistaken for names.
 const NOT_NAMES = new Set([...KEYWORDS, ...SECTIONS, ...SECTION_NAMES, ...NAMESPACES, ...CONSTANTS, 'each', 'to', 'then', 'and', 'or', 'not']);
 export function unknownNames(index) {
-  const algorithm = index.sections.find(section => section.name === 'algorithm');
+  const algorithm = index.sections.find(section => section.id === 'algorithm');
   if (!algorithm) return [];
   const masked = index.masked, open = masked.indexOf('{', algorithm.to);
   if (open < 0) return [];
@@ -367,6 +377,7 @@ export function unknownNames(index) {
   for (; close < masked.length; close++) { if (masked[close] === '{') depth++; else if (masked[close] === '}' && --depth === 0) break; }
   const known = new Set([index.instances, index.lets, index.parameters, index.values, index.outputs, index.loops].flatMap(map => [...map.keys()]));
   const body = masked.slice(open + 1, close), found = [], seen = new Set();
+  const sized = namedSizes(body);
   const spans = [/(?<![=!<>])=(?!=)([^;{}]*)/g, /\bin\b([^{;]*)\{/g, /\bif\b([^{;]*)\{/g, /\bappend\b([^;]*?)\bto\b/g];
   for (const pattern of spans) {
     for (const match of body.matchAll(pattern)) {
@@ -374,6 +385,7 @@ export function unknownNames(index) {
       for (const word of match[1].matchAll(/(?<![\w.])([A-Za-z_]\w*)(?!\s*[\w(.])/g)) {
         const name = word[1], from = start + word.index;
         if (seen.has(from) || known.has(name) || NOT_NAMES.has(name) || /^[A-Z]/.test(name)) continue;
+        if (sized.some(list => from > open + list.from && from <= open + 1 + list.to && list.names.has(name))) continue;
         if (/\d\s*$/.test(masked.slice(Math.max(0, from - 24), from))) continue;   // a unit: 0.5 m, 90 deg
         seen.add(from);
         found.push({ from, to: from + name.length, severity: 'warning', message: `${name} is not declared in this file` });
@@ -383,10 +395,16 @@ export function unknownNames(index) {
   return found.sort((a, b) => a.from - b.from);
 }
 
+// The lists of named sizes of the sketches in `body`, `plate.sizes = [width = 80 mm, half = width / 2]`: [{ from, to, names }]. Their names hold inside the list.
+function namedSizes(body) {
+  return [...body.matchAll(/(?<!\w)sizes\s*=\s*\[([^\]]*)\]/g)].map(match => ({ from: match.index, to: match.index + match[0].length,
+    names: new Set([...match[1].matchAll(/(?:^|,)\s*([A-Za-z_]\w*)\s*=(?!=)/g)].map(name => name[1])) })).filter(list => list.names.size);
+}
+
 const LENGTH_UNITS = new Set(Object.keys(LENGTH_FACTORS));
 const RESERVED = new Set([...KEYWORDS, ...SECTIONS, ...NAMESPACES, ...CONSTANTS]);   // names the parser reads as the language itself
 
-// Turn the selected length (`5 mm`) into a parameter: a `parameter` line in `configuration`, a `value` line in `methodSignature`, and `inputs.name` in its place.
+// Turn the selected length (`5 mm`) into a parameter: a `parameter` line in `parameters`, a `value` line in an older file's `methodSignature`, and `inputs.name` in its place.
 // Returns { changes: [{ from, to?, insert }] } for the editor, or { problem } when the selection is not a plain length or the file has no such sections.
 export function extractParameter(text, from, to, name) {
   const selected = text.slice(from, to).trim(), found = /^(-?\d+(?:\.\d+)?)\s*([a-z]+)$/.exec(selected);
@@ -395,8 +413,8 @@ export function extractParameter(text, from, to, name) {
   const index = indexSource(text), taken = [index.parameters, index.values, index.instances, index.lets, index.outputs, index.loops].some(map => map.has(name));
   if (taken) return { problem: `${name} is already in use here.` };
   if (RESERVED.has(name)) return { problem: `${name} is a word of the MT language; choose another name.` };
-  const algorithm = index.sections.find(section => section.name === 'algorithm');
-  if (!algorithm || from < algorithm.from) return { problem: 'Select a length inside the algorithm.' };
+  const algorithm = index.sections.find(section => section.id === 'algorithm');
+  if (!algorithm || from < algorithm.from) return { problem: 'Select a length inside the steps.' };
   const closeOf = section => {
     if (!section) return -1;
     const open = index.masked.indexOf('{', section.to);
@@ -404,17 +422,17 @@ export function extractParameter(text, from, to, name) {
     for (let at = open; at >= 0 && at < index.masked.length; at++) { if (index.masked[at] === '{') depth++; else if (index.masked[at] === '}' && --depth === 0) return at; }
     return -1;
   };
-  const signature = closeOf(index.sections.find(section => section.name === 'methodSignature')), configuration = closeOf(index.sections.find(section => section.name === 'configuration'));
-  if (signature < 0 || configuration < 0) return { problem: 'The file needs a methodSignature and a configuration section to hold a parameter.' };
+  const signature = closeOf(index.sections.find(section => section.id === 'methodSignature')), configuration = closeOf(index.sections.find(section => section.id === 'configuration'));
+  if (signature < 0 || configuration < 0) return { problem: 'The file needs an outputs and a parameters section to hold a parameter.' };
   const amount = Number(found[1]), unit = found[2], high = Math.abs(amount) * 10 || 1, low = amount < 0 ? -high : 0;
-  // before the closing brace: on a line of its own the new line goes above it; a section written on one line (`configuration { }`) gets
+  // before the closing brace: on a line of its own the new line goes above it; a section written on one line (`parameters { }`) gets
   // it just before the brace, or it would land above the section's first line, outside the section
   const before = (close, line) => {
     const start = text.lastIndexOf('\n', close - 1) + 1;
     return text.slice(start, close).trim() === '' ? { from: start, insert: `    ${line}\n` } : { from: close, insert: `\n    ${line}\n  ` };
   };
   const adds = [
-    before(signature, `value Length ${name} source configuration.${name};`),
+    ...(everyParameterIsAnInput(index.masked) ? [] : [before(signature, `value Length ${name} source parameters.${name};`)]),
     before(configuration, `parameter Length ${name} domain [${low} ${unit},${high} ${unit}] default ${amount} ${unit};`),
   ];
   const changes = [...adds, { from, to, insert: `inputs.${name}` }].sort((a, b) => a.from - b.from);

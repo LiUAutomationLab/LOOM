@@ -1,13 +1,13 @@
 MT SystemInterface {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Where two system elements meet and what passes between them.";
     concepts {
       Systems.Interface;
     }
   }
 
-  configuration {
+  parameters {
     parameter String passes domain ["force", "energy", "material", "signal", "information"] default "signal";
   }
 

@@ -1,3 +1,4 @@
+import { studioForTests } from './studioForTests.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
@@ -6,7 +7,7 @@ import { openModel } from './test-helpers.mjs';
 // The ten ideas that came from VS Code, in a real browser: Problems and quick fixes, History, Peek, multiple cursors, preview tabs, Zen mode,
 // breadcrumbs, Get started and ready-made profiles. Run against a Studio whose User Library has the Table and HandBuilt projects:
 //   STUDIO_URL=http://127.0.0.1:3191/ node test-vscode-ideas-live.mjs
-const base = process.env.STUDIO_URL || 'http://127.0.0.1:3031/';
+const base = studioForTests();
 const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const TABLE = 'User Library/Table/SimpleTable.mt';
 
@@ -137,16 +138,16 @@ test('preview tabs: one click replaces the earlier preview, a double-click keeps
     await page.getByTitle(/HandBuilt[\\/]MountingBracket\.mt$/).first().click();
     await page.locator('.doc-tab.preview').waitFor();
     assert.deepEqual(await tabs(), ['Table', 'MountingBracket*'].reverse());
-    await page.getByLabel('Search library').fill('PillowBlock');
-    await page.getByTitle(/HandBuilt[\\/]PillowBlock\.mt$/).first().click();
-    await page.waitForFunction(() => /PillowBlock/.test(document.querySelector('.doc-tab.preview')?.innerText || ''));
-    assert.deepEqual(await tabs(), ['PillowBlock*', 'Table']);
+    await page.getByLabel('Search library').fill('BearingHousing');
+    await page.getByTitle(/HandBuilt[\\/]BearingHousing\.mt$/).first().click();
+    await page.waitForFunction(() => /BearingHousing/.test(document.querySelector('.doc-tab.preview')?.innerText || ''));
+    assert.deepEqual(await tabs(), ['BearingHousing*', 'Table']);
     await page.locator('.doc-tab.preview .doc-tab-label').dblclick();
-    assert.deepEqual(await tabs(), ['PillowBlock', 'Table'], 'double-click on the tab keeps it');
+    assert.deepEqual(await tabs(), ['BearingHousing', 'Table'], 'double-click on the tab keeps it');
     await page.getByLabel('Search library').fill('MountingBracket');
     await page.getByTitle(/HandBuilt[\\/]MountingBracket\.mt$/).first().click();
     await page.waitForFunction(() => document.querySelectorAll('.doc-tab').length === 3);
-    assert.deepEqual(await tabs(), ['MountingBracket*', 'PillowBlock', 'Table']);
+    assert.deepEqual(await tabs(), ['MountingBracket*', 'BearingHousing', 'Table']);
     await context.close();
   } finally { await browser.close(); }
 });

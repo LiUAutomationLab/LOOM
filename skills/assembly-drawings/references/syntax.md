@@ -6,9 +6,11 @@
 | Assembled view | `view V1 front;` (+ `top`, `left`, ...) | works |
 | Pictorial | `view V4 iso;` | works |
 | Exploded view | `view V4 exploded;` (replaces iso; labelled EXPLODED VIEW) | works: parts move along their joint axis (`drawing_exploded.offsets`) |
+| A pipe line as an isometric | `views { piping "CW-001"; }` | works: lengths, welds, spools, parts and cut lengths; one line on a sheet |
 | Parts list (BOM) | `annotations { bom components; }` | works: ITEM, QTY, PART, MATERIAL, KG |
 | Balloons | automatic with the BOM | works; hand-placed `balloon ...` is planned (warning) |
 | Overall sizes | `dimensions overall;` | works |
+| Sizes and notes by hand | in `annotations`: `dim D1 between (0, 0, 0) and (60, 0, 0) in V1;`, `datum A at ...;`, `leader "text" at ...;`, `hole H1 at ...;`, `edge "-0.3" at ...;`, `balloon B1 at ...;` | works: places are on the part, in mm |
 | Mates and fits | automatic: INTERFACES table (`interfaces off;` removes it) | table only, see gaps |
 | Assembly sequence | `sequence on;` | works |
 | Section through the joints | `section A of V1 at y 0 mm;` in `views` | drawn only with `dimensions auto`, see gaps |

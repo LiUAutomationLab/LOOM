@@ -1,0 +1,8 @@
+knowledge Geometry.Sketches.DrivenSize {
+  input plane "the plane output of the sketch that has the size";
+  input name "the name given to the driven size in the sketch";
+  aliases { "driven size"; "reference dimension value"; "sketch measurement"; }
+  works "reads a named driven dimension of a sketch, as a value later steps can use";
+  returns "new";
+  shows { kind output; why "reads a value: no change of shape"; }
+}

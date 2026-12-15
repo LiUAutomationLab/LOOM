@@ -2,18 +2,17 @@ MT CompareReal {
   descriptor {
     version "0.12"; usage Template;
   }
-  naturalLanguage { summary "Exact comparisons after unit normalization. No implicit geometric tolerance."; }
-  methodSignature {
-    values configuration;
-    output Boolean less source algorithm.less;
-    output Boolean equal source algorithm.equal;
-    output Boolean greater source algorithm.greater;
+  about { summary "Compares two values in any units. Values that agree to one part in 1e9 are equal, as with == in an expression."; }
+  outputs {
+    output Boolean less source steps.less;
+    output Boolean equal source steps.equal;
+    output Boolean greater source steps.greater;
   }
-  configuration {
+  parameters {
     parameter Real left required;
     parameter Real right required;
   }
-  algorithm {
+  steps {
     let Boolean less = inputs.left < inputs.right;
     let Boolean equal = inputs.left == inputs.right;
     let Boolean greater = inputs.left > inputs.right;

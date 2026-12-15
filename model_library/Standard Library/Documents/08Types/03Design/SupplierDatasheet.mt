@@ -1,6 +1,6 @@
 MT SupplierDatasheet extends Documents.Profiles.ListProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "list"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "A supplier's statement of a part's properties.";
     concepts {
       Documents.Type;

@@ -70,3 +70,21 @@ test('the box stays where typing started, and Tab goes round its boxes', () => {
   assert.match(editor, /const cursor = typedCursor\(shown\)/);                          // the preview runs to the typed point
   assert.match(readFileSync(new URL('./src/sketch/sketchFinishTyped.js', import.meta.url), 'utf8'), /readLineAngle\(second/);                                          // Enter reads the angle as the preview does (readDegrees, in sketchRelAngle.js since SK-068)      // moved out of the editor (audit SK-046)
 });
+
+test('a rectangle placed by typing is held as a clicked one is: the centre one to its centre, a snapped corner to its edge', async () => {
+  const { runFinishTyped } = await import('./src/sketch/sketchFinishTyped.js');
+  const { ORIGIN, addCentreRectangle, emptySketch, evalDimension } = await import('./src/sketch/sketchModel.js');
+  const place = (variants, draft) => {
+    let made = null;
+    runFinishTyped({ typed: { fields: ['120', '70'] }, tool: 'rect', variants, draft, parameters: [], dimText: text => `${text} mm`, live: { current: { model: emptySketch() } },
+      cursorStore: { get: () => ({ world: [0.05, 0.03] }) }, setProblem: text => { throw new Error(text); }, setDraft: () => {}, setTyped: () => {}, commit: model => { made = model; },
+      holdCorner: (model, name) => [model, name] });
+    return made;
+  };
+  assert.ok(evalDimension('120 mm', []) > 0);
+  const rules = model => model.items.filter(item => !['point', 'line', 'dim'].includes(item.t)).map(item => item.t).sort();
+  const typed = place({ rect: 'centre' }, { corner: [0, 0], name: ORIGIN });
+  assert.deepEqual(rules(typed), rules(addCentreRectangle(emptySketch(), [0, 0], [0.06, 0.035], ORIGIN)));
+  assert.equal(typed.dims.length, 2);
+  assert.match(readFileSync(new URL('./src/sketch/sketchFinishTyped.js', import.meta.url), 'utf8'), /holdCorner\(cur, draft\.name, draft\.corner, draft\.onEdges\)/);
+});

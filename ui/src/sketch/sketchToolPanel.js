@@ -6,7 +6,7 @@ import { edgesOf, setConstruction } from './sketchModel.js';
 
 // The panel's title for each tool.
 export const TOOL_TITLES = { line: 'Line', axis: 'Centre line', rect: 'Rectangle', circle: 'Circle', arc: 'Arc', polygon: 'Polygon', slot: 'Slot', ellipse: 'Ellipse',
-  spline: 'Spline', mirror: 'Mirror', cline: 'Construction line', chamfer: 'Chamfer', blend: 'Blend curve', extend: 'Extend', dimension: 'Dimension', trim: 'Trim' };
+  spline: 'Spline', mirror: 'Mirror', cline: 'Construction line', chamfer: 'Chamfer', blend: 'Blend curve', extend: 'Extend', dimension: 'Dimension', trim: 'Trim', text: 'Text' };
 
 // Tools that draw new lines or curves: these can draw them as construction (the switch in the panel).
 export const CONSTRUCTION_TOOLS = ['line', 'rect', 'circle', 'arc', 'polygon', 'slot', 'ellipse', 'spline'];
@@ -17,7 +17,7 @@ const SHORT = {
   circle: { centre: 'Centre', three: '3 pt', two: '2 pt', tan2: '2 tan', tan3: '3 tan' },
   arc: { three: '3 pt', centre: 'Centre', tangent: 'Tangent' },
   polygon: { 6: '6', 3: '3', 4: '4', 5: '5', 8: '8' },
-  slot: { straight: 'Straight', centre: 'Centre', overall: 'Overall', arc: 'Arc', three: '3 pt arc' },
+  slot: { straight: 'Straight', centre: 'Centre', overall: 'Overall', arc: 'Arc', three: '3 pt arc', along: 'Along' },
   line: { line: 'Line', midpoint: 'Mid' },
   spline: { through: 'Through', control: 'Control', control5: 'Deg 5' },
   mirror: { linked: 'Linked', copy: 'Copy' },
@@ -25,8 +25,9 @@ const SHORT = {
   chamfer: { equal: 'Equal', two: '2 dist', angle: 'Dist ∠' },
   blend: { g1: 'G1', g2: 'G2', g3: 'G3', g4: 'G4' },
   extend: { next: 'Next', surface: 'Surface' },
-  dimension: { smart: 'Smart', chain: 'Chain', baseline: 'Base', ordinate: 'Ord' },
+  dimension: { smart: 'Smart', chain: 'Chain', baseline: 'Baseline', ordinate: 'Ordinate' },
   trim: { closest: 'Closest', power: 'Power', corner: 'Corner', inside: 'Inside', outside: 'Outside' },
+  text: { line: 'Straight', path: 'On curve' },
   polygonMode: { inscribed: 'In', circumscribed: 'Out', edge: 'Edge' },
 };
 // At most this many characters on a button: the panel is narrow, the long text is the tooltip.
@@ -59,12 +60,13 @@ export function asConstruction(before, after) {
 // The ways of each tool ([id, long label]), the way each starts on, and the polygon's modes. Moved from SketchEditor.jsx (audit SK-046).
 export const VARIANTS = { mirror: [['linked', 'Linked'], ['copy', 'Copy only']], rect: [['corner', 'Corner'], ['centre', 'Centre'], ['three', '3 points'], ['round', 'Rounded']],
   circle: [['centre', 'Centre'], ['three', '3 points'], ['two', '2 points'], ['tan2', '2 tangents'], ['tan3', '3 tangents']], arc: [['three', '3 points'], ['centre', 'Centre'], ['tangent', 'Tangent']],
-  polygon: [['6', '6 sides'], ['3', '3'], ['4', '4'], ['5', '5'], ['8', '8']], slot: [['straight', 'Two centres'], ['centre', 'Centre'], ['overall', 'Overall'], ['arc', 'Centre arc'], ['three', '3-point arc']],
+  polygon: [['6', '6 sides'], ['3', '3'], ['4', '4'], ['5', '5'], ['8', '8']], slot: [['straight', 'Two centres'], ['centre', 'Centre'], ['overall', 'Overall'], ['arc', 'Centre arc'], ['three', '3-point arc'], ['along', 'Along a shape']],
   line: [['line', 'Line'], ['midpoint', 'Midpoint']], spline: [['through', 'Through points'], ['control', 'Control points'], ['control5', 'Control, degree 5']],
   cline: [['free', 'Free'], ['horizontal', 'Horizontal'], ['vertical', 'Vertical'], ['angle', 'At angle'], ['parallel', 'Parallel'], ['perpendicular', 'Perpendicular'], ['tangent', 'Tangent through point'], ['tangentat', 'Tangent at point'], ['common', 'Common tangent'], ['bisector', 'Bisector']],
   chamfer: [['equal', 'Equal'], ['two', 'Two distances'], ['angle', 'Distance and angle']], blend: [['g1', 'Smooth (G1)'], ['g2', 'Curvature (G2)'], ['g3', 'G3'], ['g4', 'G4']],
   extend: [['next', 'To next shape'], ['surface', 'To a surface']],
+  text: [['line', 'Straight'], ['path', 'Along a curve']],
   dimension: [['smart', 'Smart'], ['chain', 'Chain'], ['baseline', 'Baseline'], ['ordinate', 'Ordinate']],
   trim: [['closest', 'Trim to closest (drag an end to extend)'], ['power', 'Power trim (drag across)'], ['corner', 'Corner'], ['inside', 'Inside'], ['outside', 'Outside']] };
-export const DEFAULT_VARIANT = { rect: 'corner', circle: 'centre', arc: 'three', mirror: 'linked', polygon: '6', slot: 'straight', line: 'line', spline: 'through', cline: 'free', chamfer: 'equal', blend: 'g1', extend: 'next', trim: 'closest', dimension: 'smart' };
+export const DEFAULT_VARIANT = { rect: 'corner', circle: 'centre', arc: 'three', mirror: 'linked', polygon: '6', slot: 'straight', line: 'line', spline: 'through', cline: 'free', chamfer: 'equal', blend: 'g1', extend: 'next', trim: 'closest', dimension: 'smart', text: 'line' };
 export const POLYGON_MODES = [['inscribed', 'Inscribed'], ['circumscribed', 'Circumscribed'], ['edge', 'Edge']];

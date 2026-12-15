@@ -1,0 +1,17 @@
+knowledge Geometry.Weldments.EndPlateJoint {
+  source "written by Claude with the class, gap audit 2026-12-13 (TR-029); not reviewed by a person";
+  works "I beams and square, rectangular and round tubes cut square, against a flat face they touch";
+  notFor "a welded plate only: use EndCap or BasePlate";
+  input member "the beam; the click fills it";
+  input endAt "a click on the end of the beam";
+  input support "the part it is bolted to";
+  input kind "flush, or a row of bolts past one flange or both";
+  input thickness "of the plate";
+  input width "of the plate; 0 is the width of the beam, or what the bolts of a tube need";
+  input rows "rows of two bolts between the flanges";
+  input gauge "between the two columns of bolts; 0 fits it";
+  input bolt "the size of the bolts";
+  input grade "the strength class of the bolts";
+  input material "of the plates; empty takes the beam's";
+  aliases { "end plate"; "bolted end plate"; "header plate"; "moment end plate"; "beam to column"; }
+}

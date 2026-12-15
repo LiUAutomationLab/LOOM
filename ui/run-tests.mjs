@@ -14,7 +14,7 @@ import { join, resolve } from 'node:path';
 const args = process.argv.slice(2);
 const browserAt = args.indexOf('--browser');
 const url = browserAt >= 0 ? (args[browserAt + 1] || process.env.STUDIO_URL || 'http://127.0.0.1:3031/') : null;
-const picked = args.filter((arg, index) => index !== browserAt && index !== browserAt + 1 && arg.endsWith('.mjs'));
+const picked = args.filter((arg, index) => (browserAt < 0 || (index !== browserAt && index !== browserAt + 1)) && arg.endsWith('.mjs'))      // without --browser the first file named was left out;
 const files = (picked.length ? picked : readdirSync('.').filter(name => /^test-.*\.mjs$/.test(name))).sort();
 const usesBrowser = name => /from 'playwright(-core)?'/.test(readFileSync(name, 'utf8'));
 

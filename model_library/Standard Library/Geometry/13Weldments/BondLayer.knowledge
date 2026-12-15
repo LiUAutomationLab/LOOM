@@ -1,0 +1,14 @@
+knowledge Geometry.Weldments.BondLayer {
+  source "written by Claude with the class, gap audit 2026-12-13 (TR-045); not reviewed by a person";
+  works "two flat faces a gap apart, or a round part in a bore on one axis";
+  notFor "fillet and butt welds: use the weld tools";
+  input solid "the first part; the click fills it";
+  input faceA "the face of the first part the layer lies on";
+  input other "the second part; the click fills it";
+  input faceB "the face of the second part that looks at it";
+  input kind "what fills the joint";
+  input product "the name or number of the glue or filler, shown in tables and drawings";
+  input density "in kg/m3; 0 takes a usual value for the kind";
+  input colour "colour of the part (a name, #rrggbb or a material); empty keeps its own";
+  aliases { "adhesive"; "glue"; "bond line"; "brazing"; "soldering"; "sealant"; "glued joint"; }
+}

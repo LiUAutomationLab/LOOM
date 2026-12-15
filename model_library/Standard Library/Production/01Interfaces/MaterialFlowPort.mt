@@ -1,6 +1,6 @@
 MT MaterialFlowPort {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries the flow of parts between two production elements.";
     concepts {
       Interfaces.ProductionInterface;

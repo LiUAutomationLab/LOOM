@@ -19,7 +19,10 @@ const isPlace = row => row.options.some(option => option.at_mm);   // its answer
 // A label as the row shows it: a trailing "(explanation)" moves to the tooltip, so the row stays a few words.
 const splitLabel = label => { const m = /^(.{3,}?)\s*\(([^()]+)\)\s*$/.exec(label || ''); return m ? [m[1], m[2]] : [label || '', '']; };
 
-export default function QuestionCard({ result, canSend, onAsk, resolvePick, answered }) {
+// Someone is typing: the box, a field or an editor has the keys, and a card that appears must not take them (its number keys pick answers).
+const typing = () => { const at = document.activeElement; return Boolean(at && (['TEXTAREA', 'INPUT', 'SELECT'].includes(at.tagName) || at.isContentEditable)); };
+
+export default function QuestionCard({ result, canSend, onAsk, resolvePick, answered, fresh = false }) {
   const questions = result.questions || [];
   // Each answer: { option, sug } for a chosen answer (sug: filled in from the suggestion, not looked at yet), { pins: true }, or { typed }.
   const [answers, setAnswers] = useState(() => Object.fromEntries(questions
@@ -27,9 +30,12 @@ export default function QuestionCard({ result, canSend, onAsk, resolvePick, answ
   const [open, setOpen] = useState(() => (questions.find(row => !answers[row.id]) || questions[0] || {}).id || '');
   const [picks, setPicks] = useState({}), [pointing, setPointing] = useState(''), [hover, setHover] = useState(null);
   const [typed, setTyped] = useState(''), [sent, setSent] = useState(Boolean(answered)), [problem, setProblem] = useState('');
+  const [sentHere, setSentHere] = useState(false);   // the answers were picked on this card; else a later message answered it (typed, or before a reload)
+  useEffect(() => { if (answered) setSent(true); }, [answered]);
   const timer = useRef(0), card = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
-  useEffect(() => { if (!answered) card.current?.focus({ preventScroll: true }); }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- the keys work at once
+  // the keys work at once on a card that just arrived, unless the person is typing (their '1' would pick an answer); never on a remount
+  useEffect(() => { if (!answered && fresh && !typing()) card.current?.focus({ preventScroll: true }); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const answerOf = row => {
     const got = answers[row.id];
@@ -95,7 +101,7 @@ export default function QuestionCard({ result, canSend, onAsk, resolvePick, answ
   };
   const send = () => {
     if (waiting.length) { setProblem(`Answer “${waiting[0].text}” first, or point at the part.`); setOpen(waiting[0].id); return; }
-    setPointing(''); setSent(true); setOpen(''); showMarks([]);
+    setPointing(''); setSent(true); setSentHere(true); setOpen(''); showMarks([]);
     onAsk?.(['My answers:', ...questions.map(row => `- ${row.text} → ${answerOf(row)}`)].join('\n'));
   };
 
@@ -117,6 +123,9 @@ export default function QuestionCard({ result, canSend, onAsk, resolvePick, answ
     <Check size={13} aria-hidden="true" /><span className="mtc-qline-text">{row.text}</span>
     <span className="mtc-qline-answer">{shortAnswer(row)}</span>{answers[row.id]?.sug && <small className="mtc-rec">suggested</small>}</button>;
 
+  if (sent && !sentHere) return <div className="chat-methods mtc-questions sent" role="group" aria-label="Questions answered">   {/* not guessed answers (CU-017) */}
+    {questions.map(row => <p key={row.id} className="mtc-qline done"><Check size={13} aria-hidden="true" /><span className="mtc-qline-text">{row.text}</span></p>)}
+    <p className="mtc-dim mtc-small">Answered in the next message.</p></div>;
   if (sent) return <div className="chat-methods mtc-questions sent" role="group" aria-label="Your answers">
     {questions.map(row => folded(row, false))}</div>;
 
@@ -129,8 +138,8 @@ export default function QuestionCard({ result, canSend, onAsk, resolvePick, answ
       const got = answers[row.id], pinned = picks[row.id] || [];
       return <section key={row.id} className="mtc-question">
         <p className="mtc-question-text">{row.text}{questions.length > 1 && <span className="mtc-dim">{at + 1}/{questions.length}</span>}</p>
-        <div className="mtc-qrows" role="radiogroup" aria-label={row.text}>
-          {row.options.map((option, index) => <button key={index} type="button" role="radio" aria-checked={got?.option === index}
+        <div className="mtc-qrows" role="group" aria-label={row.text}>   {/* toggle buttons: Tab moves between them, keys 1-n pick */}
+          {row.options.map((option, index) => <button key={index} type="button" aria-pressed={got?.option === index}
             className={`mtc-qrow${got?.option === index ? ' on' : ''}${option.at_mm ? ' place' : ''}`}
             onMouseEnter={() => option.at_mm && setHover({ id: row.id, index })} onMouseLeave={() => setHover(null)}
             onFocus={() => option.at_mm && setHover({ id: row.id, index })} onBlur={() => setHover(null)}
@@ -155,7 +164,7 @@ export default function QuestionCard({ result, canSend, onAsk, resolvePick, answ
     <div className="mtc-proposal-actions">
       {waiting.length && fillable.length
         ? <button type="button" className="mtc-link" onClick={useSuggested}>Use suggested</button>
-        : waiting.length ? <span className="mtc-dim">Pick in 3D or type an answer</span> : <span />}
+        : waiting.length ? <span className="mtc-dim">{waiting.some(row => row.point) ? 'Pick in 3D or type an answer' : 'Pick or type an answer'}</span> : <span />}
       {!waiting.length && <button type="button" className="button primary" disabled={!canSend} onClick={send}>Go on</button>}
     </div>
   </div>;

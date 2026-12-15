@@ -1,0 +1,16 @@
+knowledge Geometry.SheetMetal.TabsAndSlotsAtPoints {
+  source "written with the class by Claude, 2026-12-14; not reviewed by a person";
+  input solid "the part that gets the tabs or the slots";
+  input kind "tabs are added, slots are cut";
+  input at "the middle of each tab or slot, where it starts";
+  input along "a point beside the first one, along the joint";
+  input out "a point straight out from the first one, the way the tabs point or the slots go in";
+  input width "the width of each, along the joint";
+  input thickness "the thickness of each, across the joint";
+  input length "how far each tab reaches or each slot is cut";
+  input corners "the two free corners of each tab: sharp, round or chamfer";
+  input cornerSize "radius or chamfer of the tab corners";
+  input slotRelief "radius of a round hole at each corner of a slot; 0 for none";
+  aliases { "tabs at points"; "slots at points"; }
+  works "Tab and slot of an assembly writes it into the part files";
+}

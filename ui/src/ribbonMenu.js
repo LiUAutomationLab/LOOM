@@ -7,26 +7,22 @@ const P = 'Geometry.';
 const OPS = name => `${P}Operations.${name}`;
 
 // Which library classes (by class-name prefix) each panel offers. A panel not listed has no menu. Reference > Planes and Insert > Library are gone (Audit X-003, 2026-12-08: their commands
-// went into Construct's Plane button, Assemble > Components and Solid > Parts).
+// went into the Plane button, Assemble > Make and Solid > Make).
 export const PANEL_SOURCES = {
-  'model/Construct': [`${P}Planes.`, `${P}Points.`, `${P}Curves.TwoPointLine`, `${P}Curves.LineAlongX`, `${P}Planes.`, `${P}Points.`, `${P}Curves.Axis`, `${P}Curves.Arc3D`, `${P}Curves.SurfaceIntersection`],
-  'model/Create': [`${P}Solids.`, OPS('FeatureExtrude'), OPS('FeatureRevolve'), OPS('FeatureSweep'), OPS('ExtrudeCut'), OPS('RevolveCut'), OPS('ExtrudeCutThroughAll'), OPS('CutToFace'), OPS('CutUpToNext'), `${P}Boolean.BooleanDifference`, OPS('HoleAtPoints'), OPS('HoleSolid')],
-  'model/Modify': [OPS('FilletEdges'), OPS('Knurl'), OPS('Indent'), OPS('ChamferVertex'), OPS('JunctionBlend'), OPS('FlexSolid'), OPS('ChamferEdges'), OPS('ShellSolid'), OPS('PressPullFaces'), OPS('DraftFaces'), OPS('DeleteFaces'), OPS('OffsetSolid'), OPS('ScaleSolid'), OPS('ScaleSolids'), OPS('RepairSolid'), OPS('FilletLaw'), OPS('OffsetFace'), OPS('ReplaceFace'), OPS('ReshapeFace'), OPS('SplitFace'), `${P}Surfaces.OffsetFaceSurface`, OPS('RemoveBody'), `${P}Boolean.`, OPS('TrimByPlane'), OPS('SplitSolid'), OPS('VolumeSplitter'), OPS('ProfileProjector'), OPS('HalfSpaceTrim'), OPS('GlueSolids')],
-  'model/Place': [OPS('TranslateSolid'), OPS('PatternAtPoints'), OPS('FillPattern'), OPS('RotateSolid'), OPS('MirrorSolid'), OPS('MirrorFeature'), OPS('MirrorFeatures'), OPS('LinearPattern'), OPS('CircularPattern'), OPS('LinearFeaturePattern'), OPS('CircularFeaturePattern'), OPS('PatternOnPath'), OPS('PlaceOnPath'), OPS('PlaceSolid'), `${P}Assembly.MateSolid`, OPS('MoveCopy'), OPS('AlignSolid'), OPS('RectangularPattern')],
-  'model/Structure': [`${P}Solids.Rib`, `${P}Solids.RectBeam`, `${P}Solids.HollowTube`, `${P}Solids.ShapedTube`, `${P}SheetMetal.SheetMetalFlange`, `${P}Solids.Sprocket`, `${P}Assembly.`],
-  'model/Properties': [OPS('AssignMaterial')],
-  'geometry/Points': [`${P}Points.`],
-  'geometry/Lines': [`${P}Curves.`],
+  'model/Make': [`${P}Solids.`, OPS('FeatureExtrude'), OPS('FeatureRevolve'), OPS('FeatureSweep'), OPS('ExtrudeCut'), OPS('RevolveCut'), OPS('ExtrudeCutThroughAll'), OPS('CutToFace'), OPS('CutUpToNext'), `${P}Boolean.BooleanDifference`, OPS('HoleAtPoints'), OPS('HoleSolid'), `${P}Solids.Rib`, `${P}Solids.RectBeam`, `${P}Solids.HollowTube`, `${P}Solids.ShapedTube`, `${P}SheetMetal.SheetMetalFlange`, `${P}Solids.Sprocket`, `${P}Assembly.`],
+  'model/Change': [OPS('FilletEdges'), OPS('Knurl'), OPS('Indent'), OPS('ChamferVertex'), OPS('JunctionBlend'), OPS('FlexSolid'), OPS('ChamferEdges'), OPS('ShellSolid'), OPS('PressPullFaces'), OPS('DraftFaces'), OPS('DeleteFaces'), OPS('OffsetSolid'), OPS('ScaleSolid'), OPS('ScaleSolids'), OPS('RepairSolid'), OPS('FilletLaw'), OPS('OffsetFace'), OPS('ReplaceFace'), OPS('ReshapeFace'), OPS('SplitFace'), `${P}Surfaces.OffsetFaceSurface`, OPS('RemoveBody'), `${P}Boolean.`, OPS('TrimByPlane'), OPS('SplitSolid'), OPS('VolumeSplitter'), OPS('ProfileProjector'), OPS('HalfSpaceTrim'), OPS('GlueSolids')],
+  'model/Arrange': [OPS('TranslateSolid'), OPS('PatternAtPoints'), OPS('FillPattern'), OPS('RotateSolid'), OPS('MirrorSolid'), OPS('MirrorFeature'), OPS('MirrorFeatures'), OPS('LinearPattern'), OPS('CircularPattern'), OPS('LinearFeaturePattern'), OPS('CircularFeaturePattern'), OPS('PatternOnPath'), OPS('PlaceOnPath'), OPS('PlaceSolid'), `${P}Assembly.MateSolid`, OPS('MoveCopy'), OPS('AlignSolid'), OPS('RectangularPattern')],
+  'model/Set up': [OPS('AssignMaterial')],
+  'geometry/Make': [`${P}Planes.`, `${P}Points.`, `${P}Curves.Axis`],
+  'geometry/Curves': [`${P}Curves.`],
   'geometry/Profiles': [`${P}Profiles.`],
-  'surface/Create': [`${P}Surfaces.LoftSurface`, `${P}Surfaces.SmoothLoftSurface`, `${P}Surfaces.SectionLoftSurface`, `${P}Surfaces.FillSurface`, `${P}Surfaces.ExtrudeSurface`, ...['RevolveSurface', 'SweepSurface', 'BoundarySurface', 'RuledSurface', 'RuledSurfaceFromEdges', 'BlendSurface'].map(name => `${P}Surfaces.${name}`), `${P}Surfaces.ThickenSurface`, `${P}Surfaces.SectionSolid`, `${P}Curves.SectionCurve`, `${P}Curves.IntersectionCurve`, `${P}Surfaces.MultiSectionSurface`, `${P}Surfaces.PlanarFace`, `${P}Surfaces.BilinearPatch`, `${P}Surfaces.RectangularPatch`, `${P}Surfaces.SaddleSurface`],
-  'surface/Edit': [...['TrimSurface', 'UntrimSurface', 'ExtendSurface', 'OffsetSurface', 'SewSurfaces', 'StitchSurfaces', 'Unstitch', 'UnstitchSurface', 'ReverseNormal', 'FairSurface', 'SurfaceFiller', 'MatchSurface', 'SurfaceFillet', 'SurfaceFilletSolids'].map(name => `${P}Surfaces.${name}`)],
-  'surface/Convert': [...['ConvertToNurbs', 'ConvertMesh', 'PointCloudSurface', 'InsertMesh', 'InsertPointCloud', 'ImportSurfaceFile'].map(name => `${P}Surfaces.${name}`), `${P}Curves.FitCurve`, `${P}Curves.FairedCurve`, `${P}Curves.JoinCurves`, OPS('DivideFaces'), OPS('RestrictGeometry')],
-  'surface/Sample': [`${P}Surfaces.Sample`, `${P}Surfaces.SurfacePointNormal`, `${P}Surfaces.OffsetTriangles`],
-  'assemble/Joints': [`${P}Assembly.MateSolid`, `${P}Assembly.MateSolids`, `${P}Joints.`],
-  'assemble/Present': [`${P}Assembly.ExplodeSolid`, `${P}Assembly.ExplodeSolids`],
-  'assemble/Position': [OPS('PlaceSolid')],
-  'assemble/Structure': [`${P}Assembly.`],
-  'insert/Files': [`${P}Solids.Import`, `${P}Surfaces.InsertMesh`, `${P}Surfaces.MeshFromSolid`, `${P}Surfaces.MeshCombine`, `${P}Surfaces.MeshReduce`, `${P}Surfaces.MeshSmooth`, `${P}Surfaces.MeshRemesh`, `${P}Surfaces.MeshPlaneCut`, `${P}Surfaces.InsertPointCloud`, `${P}Surfaces.ImportSurfaceFile`],
+  'surface/Make': [`${P}Surfaces.LoftSurface`, `${P}Surfaces.SmoothLoftSurface`, `${P}Surfaces.SectionLoftSurface`, `${P}Surfaces.FillSurface`, `${P}Surfaces.ExtrudeSurface`, ...['RevolveSurface', 'SweepSurface', 'BoundarySurface', 'RuledSurface', 'RuledSurfaceFromEdges', 'BlendSurface'].map(name => `${P}Surfaces.${name}`), `${P}Surfaces.ThickenSurface`, `${P}Surfaces.SectionSolid`, `${P}Curves.SectionCurve`, `${P}Curves.IntersectionCurve`, `${P}Surfaces.MultiSectionSurface`, `${P}Surfaces.PlanarFace`, `${P}Surfaces.BilinearPatch`, `${P}Surfaces.RectangularPatch`, `${P}Surfaces.SaddleSurface`],
+  'surface/Change': [...['TrimSurface', 'UntrimSurface', 'ExtendSurface', 'OffsetSurface', 'SewSurfaces', 'StitchSurfaces', 'Unstitch', 'UnstitchSurface', 'ReverseNormal', 'FairSurface', 'SurfaceFiller', 'MatchSurface', 'SurfaceFillet', 'SurfaceFilletSolids'].map(name => `${P}Surfaces.${name}`), ...['ConvertToNurbs', 'ConvertMesh', 'PointCloudSurface', 'InsertMesh', 'InsertPointCloud', 'ImportSurfaceFile'].map(name => `${P}Surfaces.${name}`), `${P}Curves.FitCurve`, `${P}Curves.FairedCurve`, `${P}Curves.JoinCurves`, OPS('DivideFaces'), OPS('RestrictGeometry')],
+  'surface/Reference': [`${P}Surfaces.Sample`, `${P}Surfaces.SurfacePointNormal`, `${P}Surfaces.OffsetTriangles`],
+  'assemble/Make': [`${P}Assembly.`],
+  'assemble/Change': [`${P}Assembly.MateSolid`, `${P}Assembly.MateSolids`, `${P}Joints.`],
+  'assemble/Arrange': [OPS('PlaceSolid'), `${P}Assembly.ExplodeSolid`, `${P}Assembly.ExplodeSolids`],
+  'insert/Bring in': [`${P}Solids.Import`, `${P}Surfaces.InsertMesh`, `${P}Surfaces.MeshFromSolid`, `${P}Surfaces.MeshCombine`, `${P}Surfaces.MeshReduce`, `${P}Surfaces.MeshSmooth`, `${P}Surfaces.MeshRemesh`, `${P}Surfaces.MeshPlaneCut`, `${P}Surfaces.InsertPointCloud`, `${P}Surfaces.ImportSurfaceFile`],
 };
 
 // A module name as a button label: SheetMetalFlange -> "Sheet Metal Flange".
@@ -34,10 +30,6 @@ export const spaced = name => String(name).split('').map((letter, index, all) =>
 
 // Commands that share a `group` ("Extrude": Extrude, Extrude both ways) are one split button: the ribbon shows the one used last (else the first) and a small arrow
 // opens the others. Commands without a group stay as they are. The commands themselves are untouched, so shortcuts, search and pins still see each one.
-// Audit SK-033 (2026-12-08): while a sketch is open the commands that only work outside one (`idle`: new plane, 3D curves) are left off the
-// ribbon instead of greyed out, so the Sketch tab shows sketch tools only, as SolidWorks' CommandManager does in a sketch.
-export const shownWhileSketching = (commands, sketching) => sketching ? commands.filter(command => !command.idle) : commands;
-
 export function groupCommands(commands, picked = {}) {
   const out = [];
   for (const command of commands) {
@@ -47,11 +39,11 @@ export function groupCommands(commands, picked = {}) {
   return out.map(item => ({ ...item, main: item.members.find(member => member.label === picked[item.group]) || item.members[0] }));
 }
 
-// A panel shows at most this many columns of buttons (a stacked panel has two buttons a column); the rest are in the panel's own drop-down
-// (its name), so a tab stays short. The panel's order decides which show; a command in use (`keep`) is swapped into the last place shown.
+// A panel shows at most this many buttons; the rest are in the panel's own drop-down (its name), so a tab stays short. The panel's order decides
+// which show; a command in use (`keep`) is swapped into the last place shown.
 export const RIBBON_COLUMNS = 5;
-export function visibleItems(items, { stacked = false, columns = RIBBON_COLUMNS, keep = () => false } = {}) {
-  const limit = Math.max(1, columns) * (stacked ? 2 : 1);
+export function visibleItems(items, { columns = RIBBON_COLUMNS, keep = () => false } = {}) {
+  const limit = Math.max(1, columns);
   if (items.length <= limit) return { shown: items, hidden: 0 };
   const shown = items.slice(0, limit);
   const kept = items.slice(limit).find(item => item.members.some(keep));
@@ -59,7 +51,10 @@ export function visibleItems(items, { stacked = false, columns = RIBBON_COLUMNS,
   return { shown, hidden: items.length - limit };
 }
 
-export const panelKey =(tabId, label) => `${tabId}/${label}`;
+// The groups got one set of names on 2026-12-13 (ribbonLayout.js): a pin kept under an old name goes to the group that took its place.
+const OLD_PANELS = { 'model/Create': 'model/Make', 'model/Structure': 'model/Make', 'model/Modify': 'model/Change', 'model/Place': 'model/Arrange', 'model/Properties': 'model/Set up', 'geometry/Points': 'geometry/Make', 'geometry/Lines': 'geometry/Curves', 'surface/Create': 'surface/Make', 'surface/Edit': 'surface/Change', 'surface/Convert': 'surface/Change', 'surface/Sample': 'surface/Reference', 'assemble/Structure': 'assemble/Make', 'assemble/Joints': 'assemble/Change', 'assemble/Position': 'assemble/Arrange', 'assemble/Present': 'assemble/Arrange', 'insert/Files': 'insert/Bring in', 'model/Parts': 'model/Make', 'geometry/Construct': 'geometry/Make' };
+
+export const panelKey = (tabId, label) => `${tabId}/${label}`;
 export const hasMenu = key => Boolean(PANEL_SOURCES[key]);
 
 // Every catalog entry the panel offers, in name order.
@@ -76,7 +71,8 @@ export function cleanPins(raw) {
   if (!raw || typeof raw !== 'object') return pins;
   for (const [key, value] of Object.entries(raw)) {
     const add = cleanList(value?.add), hide = cleanList(value?.hide);
-    if (add.length || hide.length) pins[key] = { add, hide };
+    const at = OLD_PANELS[key] || key, there = pins[at] || { add: [], hide: [] };
+    if (add.length || hide.length) pins[at] = { add: [...new Set([...there.add, ...add])], hide: [...new Set([...there.hide, ...hide])] };
   }
   return pins;
 }
@@ -92,7 +88,7 @@ export function applyPins(tabs, pins, catalog = []) {
       if (!mine) return panel;
       const kept = panel.commands.filter(command => !command.class || !mine.hide.includes(command.class));
       const present = new Set(kept.map(command => command.class));
-      const added = mine.add.filter(cls => known.has(cls) && !present.has(cls)).map(cls => ({ label: spaced(known.get(cls).name), icon: iconFor(cls), class: cls, entry: known.get(cls) }));
+      const added = mine.add.filter(cls => known.has(cls) && !present.has(cls)).map(cls => ({ label: spaced(known.get(cls).name), icon: iconFor(cls), class: cls, entry: known.get(cls), pinned: true }));
       return { ...panel, commands: [...kept, ...added] };
     }),
   }));

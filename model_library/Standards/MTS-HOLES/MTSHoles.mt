@@ -10,7 +10,7 @@ MT MTSHoles {
     genre description;
     origin internal;
   }
-  naturalLanguage { summary "Hole wizard sizes of LOOM: the values LOOM uses, as a typed table."; }
+  about { summary "Hole wizard sizes of LOOM: the values LOOM uses, as a typed table."; }
   document {
     section "1 Values used by LOOM" {
       paragraph "These are the values the hole wizard of LOOM uses.";

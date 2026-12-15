@@ -18,8 +18,8 @@ assert.ok(/pendingEdit\.current=\{control,change,resolve,reject\}/.test(library)
 assert.ok(/if\(parameterBusy \|\| !pendingEdit\.current\) return;/.test(library));
 assert.ok(!/throw new Error\('Wait for the current MT edit to finish\.'\)[^]{0,40}\n\s*parameterRequest\.current=true;setParameterBusy\(true\);\n\s*const basis=\{sourcePath,source:editing\.source\}/.test(library));
 
-// 3. the 3D view's parameter fields ignore a running parameter edit, and the note about it is not the red one
+// 3. the 3D view's parameter fields ignore a running parameter edit, and the note about it is not the code's
 assert.ok(/locked=\{saving\|\|lockedByEdit\}/.test(three));
-assert.ok(/three-edit-working/.test(three));
+assert.ok(/parameterBusy && !lockedByEdit && <div className="three-edit-status"/.test(three));
 assert.ok(!/editingLocked=\{[^}]*parameterBusy/.test(library), 'parameterBusy must not be folded into editingLocked');
 console.log('live parameter field: ok');

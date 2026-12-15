@@ -1,16 +1,16 @@
 MT GeometryGroup {
   descriptor { implementation Primitive; }
-  naturalLanguage {
+  about {
     summary "Groups an ordered set of existing geometry objects without changing their geometry."; useWhen "Group an ordered set of existing geometry objects into a geometric assembly without changing their geometry.";
     concepts { Geometry.GeometryCollection; }
   }
 
-  methodSignature {
+  outputs {
     input GeometryMember members cardinality [1, *];
     output GeometricAssembly assembly;
   }
 
-  algorithm {
+  steps {
     operation groupGeometry;
     arguments {
       members = inputs.members;

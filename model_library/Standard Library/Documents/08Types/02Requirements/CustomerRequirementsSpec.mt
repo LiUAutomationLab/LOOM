@@ -1,6 +1,6 @@
 MT CustomerRequirementsSpec extends Documents.Profiles.NormativeProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "norm"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "What the customer requires of the product.";
     concepts {
       Documents.Type;

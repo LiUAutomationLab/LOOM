@@ -6,10 +6,14 @@ import './extend.css';
 import './theme-warm.css';   // the warm dark theme (theme.js: data-palette="warm")
 import App from './App.jsx';
 import { installSettings } from './applySettings.js';
+import { installWebAccess } from './webAccess.js';
 import { installLensSlide } from './lensSlide.js';
+import { installDialogEscape } from './dialogEscape.js';
 
 installSettings();
+installWebAccess();
 installLensSlide();   // the view switcher's highlight slides between views
+installDialogEscape();   // Esc closes the topmost small window, wherever the keyboard is
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode><App /></React.StrictMode>,

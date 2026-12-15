@@ -2,15 +2,14 @@ MT LegacyMap {
   descriptor {
     version "0.5"; usage Template;  implementation Primitive;
   }
-  naturalLanguage { summary "Legacy compiler-specialized mapping retained for explicit migration. Apply a selected MT method to each ordered item. Item/Result are compiler type parameters; outputs specialize to named lists from the selected method."; }
-  methodSignature {
-    values configuration;
+  about { summary "Legacy compiler-specialized mapping retained for explicit migration. Apply a selected MT method to each ordered item. Item/Result are compiler type parameters; outputs specialize to named lists from the selected method."; }
+  outputs {
     output List<Result> results;
   }
-  algorithm {
+  steps {
     operation collectionMap;
   }
-  configuration {
+  parameters {
 
     parameter List<Item> items required;
     parameter Type itemType required;

@@ -8,11 +8,12 @@ const NUMBER = /^(\s*)(\d+)[.)]\s+(.*)$/;
 
 // a citation of the turn's tool results: [2], [1, 3]; not a link "[1](...)" nor an index "x[1]" (the server's studio_chat_cite.CITE)
 const CITE = /^\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\](?!\()/;
+const REF = /^\[([^[\]\n]*[@#][^[\]\n]*)\](?!\()/;   // a line of a document: [DRW-1120@B#N-4a] (the server's documents.cite_lines)
 const LINK = /^\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)]{1,500})\)/;   // [text](https://...)
 const URL_AT = /^https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"]/;               // a bare web address, without the full stop after it
 const QUOTE = /^\s{0,3}>\s?(.*)$/;
 
-/** Inline text -> [{ t: 'text' | 'bold' | 'italic' | 'code' | 'cite' | 'link', v | children | href }]. An unclosed marker stays literal text. */
+/** Inline text -> [{ t: 'text' | 'bold' | 'italic' | 'code' | 'cite' | 'ref' | 'link', v | children | href }]. An unclosed marker stays literal text. */
 export function parseInline(text, allowBold = true) {
   const out = [];
   let rest = String(text), buffer = '';
@@ -20,6 +21,8 @@ export function parseInline(text, allowBold = true) {
   while (rest) {
     const cite = rest[0] === '[' && !/[\w`]$/.test(buffer) ? CITE.exec(rest) : null;
     if (cite) { flush(); out.push({ t: 'cite', v: cite[1].split(',').map(Number) }); rest = rest.slice(cite[0].length); continue; }
+    const ref = rest[0] === '[' && !/[\w`]$/.test(buffer) ? REF.exec(rest) : null;
+    if (ref) { flush(); out.push({ t: 'ref', v: ref[1] }); rest = rest.slice(ref[0].length); continue; }
     const link = rest[0] === '[' ? LINK.exec(rest) : null;
     if (link) { flush(); out.push({ t: 'link', href: link[2], children: parseInline(link[1], allowBold) }); rest = rest.slice(link[0].length); continue; }
     const address = rest[0] === 'h' && !/[\w/]$/.test(buffer) ? URL_AT.exec(rest) : null;
@@ -118,7 +121,7 @@ export function parseBlocks(source) {
 
 /** The text of parsed inline parts, without markers. */
 export function plainText(parts) {
-  return (parts || []).map(part => part.t === 'bold' || part.t === 'italic' || part.t === 'link' ? plainText(part.children) : part.t === 'cite' ? `[${part.v.join(', ')}]` : part.v).join('');
+  return (parts || []).map(part => part.t === 'bold' || part.t === 'italic' || part.t === 'link' ? plainText(part.children) : part.t === 'cite' ? `[${part.v.join(', ')}]` : part.t === 'ref' ? `[${part.v}]` : part.v).join('');
 }
 
 const number = text => {   // "12.5 mm", "-3", "1 234" read as numbers; anything else is text

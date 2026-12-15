@@ -147,3 +147,18 @@ test('a body made by one module and passed through another (a material) links to
   assert.equal(objectForLocationKey('body:algorithm.top', links), 'tabletop');      // the caret on `module ... top;` selects it
   assert.equal(objectForLocationKey('body:algorithm.topWood', links), 'tabletop');
 });
+
+test('a click on one body of a step with several takes that body, not the first one (Side core, Split, Shut-offs; 2026-12-14)', async () => {
+  const { outputOfRow } = await import('./src/sourceLinks.js'), { referenceFor } = await import('./src/featureGuide.js');
+  const slider = chainRow('s', [['Standard Library/SideCore.mt', 'make_output.slide', 'slider'], [FILE, 'make_output', 'slider']]);
+  assert.equal(outputOfRow(slider, FILE), 'slide.slider');
+  assert.equal(outputOfRow(beam, FILE), 'truss.beams');
+  assert.equal(outputOfRow(chainRow('e', [['Standard Library/Box.mt', 'make_output.many.each_at[2]', 'solid'], [FILE, 'make_output', 'many']]), FILE), null);
+  assert.equal(outputOfRow({ id: 'x' }, FILE), null);
+  assert.equal(sourceLinkIndex({ meshes: [slider] }, FILE).outputById.get('s'), 'slide.slider');
+  const rows = [{ text: 'slide.half', type: 'Solid' }, { text: 'slide.slider', type: 'Solid' }, { text: 'slide.stroke', type: 'Length' }];
+  assert.equal(referenceFor('slide', 'Solid', rows, 'slide.slider'), 'slide.slider');
+  assert.equal(referenceFor('slide', 'List<Solid>', rows, 'slide.slider'), 'slide.slider');
+  assert.equal(referenceFor('slide', 'Solid', rows), 'slide.half');
+  assert.equal(referenceFor('slide', 'Length', rows, 'slide.slider'), 'slide.stroke');
+});

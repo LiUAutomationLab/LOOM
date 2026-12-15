@@ -4,8 +4,7 @@ MT FrameDrawing {
     id "FRAME"; title "Frame"; revision A; status draft; date "2026-11-26";
     drawnBy ""; approvedBy ""; documentType "Weldment drawing";
   }
-  about { object RoadBike.library.Frame; level type; }
-  naturalLanguage { summary "Weldment drawing of the welded frame: its members with the bill of materials and cut list, every weld with its ISO 2553 symbol and the weld table, and its overall sizes."; }
+  about { summary "Weldment drawing of the welded frame: its members with the bill of materials and cut list, every weld with its ISO 2553 symbol and the weld table, and its overall sizes."; object RoadBike.library.Frame; level type; }
   sheet { size auto; standard ISO; projection first; scale auto; template TitleBlock.ISO7200; units mm; generalTolerance "ISO 2768-m"; hidden on; }
   part { material from subject; mass from subject; }
   views { view V1 front; view V2 top; view V3 left; view V4 iso; }

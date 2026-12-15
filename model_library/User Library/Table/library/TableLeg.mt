@@ -2,19 +2,18 @@ MT TableLeg {
   // A part of the TableAssembly: drawn standing on the origin, its axis along Z.
   descriptor { role Part; version "0.1"; usage Template; }
 
-  naturalLanguage { summary "A round table leg: a cylinder standing on the ground, as tall as the table's underside."; }
+  about { summary "A round table leg: a cylinder standing on the ground, as tall as the table's underside."; }
 
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.column.solid;
+  outputs {
+    output Solid solid source steps.column.solid;
   }
 
-  configuration {
+  parameters {
     parameter Length height domain [0.1 m,3 m] default 0.72 m;
     parameter Length radius domain [0.005 m,0.3 m] default 0.04 m;
   }
 
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ foot;
     foot.x = 0 m; foot.y = 0 m; foot.z = 0 m;
     module Geometry.Points.PointXYZ head;

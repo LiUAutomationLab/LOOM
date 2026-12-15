@@ -1,6 +1,6 @@
 MT DesignCalculation extends Documents.Profiles.CalculationProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "calc"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "A calculation that shows a design meets a requirement.";
     concepts {
       Documents.Type;

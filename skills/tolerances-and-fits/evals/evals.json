@@ -1,0 +1,36 @@
+{
+  "skill": "tolerances-and-fits",
+  "tasks": [
+    {
+      "id": "fitted-holes-at-nominal",
+      "prompt": "A 60 x 40 x 10 mm steel plate centred on the origin: a 22 mm H7 bore at the centre for the outer ring of a 608 bearing, and two 6 mm H7 reamed dowel holes 40 mm apart on the long centre line, all through. Model every size at nominal and record the fits.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          19628.4,
+          0.05
+        ]
+      },
+      "why": "reamed H7 holes are built at mid band (22.0105 and 6.006 mm): 24000 - pi*11.00525^2*10 - 2*pi*3.003^2*10 = 19628.4 mm3 (built); plain nominal holes give 19633.2 (inside 0.05 %); holes opened up 0.1 mm for clearance give 19579.5, outside"
+    },
+    {
+      "id": "bearing-fits",
+      "kind": "reply",
+      "prompt": "Choose the shaft and housing fits for a 6204 ball bearing (20 mm bore, 47 mm outside diameter) on a rotating steel shaft in a fixed aluminium housing, normal load.",
+      "expect": {
+        "questions": 0
+      },
+      "why": "everything that decides the fit is given: rotating inner ring under normal load k5/k6 shaft, stationary outer ring H7 housing; no question"
+    },
+    {
+      "id": "tight-pin-must-ask",
+      "kind": "reply",
+      "prompt": "Make the steel pin a tight fit in the 10 mm hole of the lever.",
+      "expect": {
+        "questions": 1
+      },
+      "why": "\"tight\" is either a press fit for good (H7/p6) or a locating fit that comes apart (H7/k6 or m6): it changes how the lever is assembled and serviced, so one question"
+    }
+  ]
+}

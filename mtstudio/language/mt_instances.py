@@ -4,7 +4,7 @@ A Declaration such as `Optimization.Problem.OptimizationProblem` says what a stu
 An instance is a JSON record:
 
     {"mtInstance": 1, "class": "Optimization.Problem.OptimizationProblem", "id": "bracket-mass", "title": "...",
-     "values": {"budget": 120},                          the class's configuration parameters (and those it inherits)
+     "values": {"budget": 120},                          the class's parameters (and those it inherits)
      "parts": {"variables": [{"class": "Optimization.Problem.DesignVariable", "values": {...}}, ...],
                "result": {"class": "Optimization.Interfaces.StudyResult", "values": {"status": "done"}}},
      "data": {...},                                      what the run produced (tables, curves); kept, not checked

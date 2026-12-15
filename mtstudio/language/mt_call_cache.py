@@ -35,7 +35,8 @@ def reuse_calls(enabled=True):
 # is filed under the frozen part of the model: the file, the call's path and the marks (own lines) of every module kept in this file, so a
 # change to any frozen line builds them again (in memory only the module's own lines count, as before).
 _light=ContextVar('mt_lightweight',default=None)
-_last_light=OrderedDict()      # (file, instance path) -> (results, trace) of its last real build
+_last_light=OrderedDict()      # (file, instance path, own lines, class text) -> (results, trace, the call's key) of its last real build
+_stale=ContextVar('mt_lightweight_stale',default=None)
 MAX_LIGHT=256
 ROOT_CALL='make_output.'
 
@@ -43,11 +44,11 @@ ROOT_CALL='make_output.'
 @contextmanager
 def lightweight(file,names):
     """Builds inside use the kept results for these top-level modules of `file` (see above). names: {module: mark} (the text of its own
-    lines), or a list of names (no mark)."""
+    lines), or a list of names (no mark). Gives the list of those shown out of date: what they read has changed since (filled by light_is_old)."""
     marks=dict(names) if isinstance(names,dict) else {name:'' for name in names or ()}
-    token=_light.set((str(file),marks) if marks else None)
-    try:yield
-    finally:_light.reset(token)
+    token=_light.set((str(file),marks) if marks else None);stale=[];noting=_stale.set(stale)
+    try:yield stale
+    finally:_light.reset(token);_stale.reset(noting)
 
 
 def _light_name(path):
@@ -57,71 +58,85 @@ def _light_name(path):
     return (scope,name) if name in scope[1] else (None,None)
 
 
-LIGHT_HELD='kept-v1'
+LIGHT_HELD='kept-v2'     # v2: with the call's key, so a part shown out of date is known after a restart too
 _light_held=OrderedDict()      # held keys this process has written (or read): each is written once
 
 
-def light_held_key(scope,path):
+def light_held_key(scope,path,version=''):
     """The key of a kept call's copy in the project: the file, the call's path and the marks of every module kept in that file (the
     frozen part of the model). Never the absolute path of the library, so a copied project finds it."""
-    return hashlib.sha256(key_bytes([LIGHT_HELD,scope[0],path,sorted(scope[1].items())])).digest()
+    return hashlib.sha256(key_bytes([LIGHT_HELD,scope[0],path,sorted(scope[1].items()),version])).digest()
 
 
-def _hold_light(scope,path,kept):
+def _hold_light(scope,path,kept,version=''):
     """Write a kept call to the project once per held key (pickled now: it is done once per file and frozen part, not per build)."""
     if not held_results.active():return
-    key=light_held_key(scope,path)
+    key=light_held_key(scope,path,version)
     with _lock:
         if key in _light_held:return
         _light_held[key]=True
         while len(_light_held)>4*MAX_LIGHT:_light_held.popitem(last=False)
-    data=_pickled((kept[0],list(kept[1])),held_results.MAX_ENTRY)
+    data=_pickled((kept[0],list(kept[1]),kept[2]),held_results.MAX_ENTRY)
     if data is not None:held_results.write_kept(key,data)
 
 
-def _read_light(scope,path):
-    """(results, trace) of a kept call held in the project, or None."""
+def _read_light(scope,path,version=''):
+    """(results, trace, key) of a kept call held in the project, or None."""
     if not held_results.active():return None
-    key=light_held_key(scope,path)
+    key=light_held_key(scope,path,version)
     data=held_results.read_kept(key)
     if data is None:return None
     try:
-        results,trace=pickle.loads(data)
+        results,trace,call_key=pickle.loads(data)
     except Exception:          # from another version: only a cache
         return None
     with _lock:_light_held[key]=True
-    return results,tuple(trace)
+    return results,tuple(trace),call_key
 
 
-def light_hit(path):
+def light_hit(path,version=''):
     """(results, trace) for a lightweight module's call, a private copy of what it gave last; None when it is not lightweight or has not been built.
+    `version`: the text of its class and of the classes under it, so an edit of the part's own file opens it (gap audit AS-149).
     Not in this process (a restart): the copy held in the project for the same frozen part of the model, if there is one."""
     scope,name=_light_name(path)
     if scope is None:return None
-    memory_key=(scope[0],path,scope[1][name])
+    memory_key=(scope[0],path,scope[1][name],version)
     with _lock:kept=_last_light.get(memory_key)
     if kept is None:
-        kept=_read_light(scope,path)
+        kept=_read_light(scope,path,version)
         if kept is None:return None
         with _lock:
             _last_light[memory_key]=kept
             while len(_last_light)>MAX_LIGHT:_last_light.popitem(last=False)
     else:
-        _hold_light(scope,path,kept)      # another frozen line changed since it was held: held again under the new frozen part
+        _hold_light(scope,path,kept,version)      # another frozen line changed since it was held: held again under the new frozen part
     return private_copy(kept[0]),kept[1]
 
 
-def remember_light(path,results,trace):
+def is_light(path):
+    return _light_name(path)[0] is not None
+
+
+def light_is_old(path,key,version=''):
+    """Note a part shown as last built while what it reads has changed since (its call has another key now). key None: not known, not noted."""
+    scope,name=_light_name(path)
+    held=getattr(key,'held',None);noted=_stale.get()
+    if scope is None or held is None or noted is None:return
+    with _lock:kept=_last_light.get((scope[0],path,scope[1][name],version))
+    if kept is not None and kept[2] is not None and kept[2]!=held and name not in noted:noted.append(name)
+
+
+def remember_light(path,results,trace,key=None,version=''):
     """Keep what a lightweight module's call gave (its first build after it was marked, or a build while it was not kept yet)."""
     scope,name=_light_name(path)
     if scope is None:return
-    key=(scope[0],path,scope[1][name])
-    kept=(private_copy(results),tuple(trace))
+    memory_key=(scope[0],path,scope[1][name],version)
+    kept=(private_copy(results),tuple(trace),getattr(key,'held',None))
     with _lock:
-        _last_light[key]=kept
-        _last_light.move_to_end(key)
+        _last_light[memory_key]=kept
+        _last_light.move_to_end(memory_key)
         while len(_last_light)>MAX_LIGHT:_last_light.popitem(last=False)
-    _hold_light(scope,path,kept)
+    _hold_light(scope,path,kept,version)
 
 
 def clear():
@@ -289,8 +304,8 @@ class CallReuse:
         digest=hashlib.sha256((own+'|'+ '|'.join(hashes)).encode()).hexdigest()
         self.fingerprints[name]=digest;return digest
 
-    def key(self,definition,inputs,path,declared_at):
-        if not self.enabled:return None
+    def key(self,definition,inputs,path,declared_at,always=False):
+        if not self.enabled and not always:return None      # always: for a graphics-only part, told out of date by its key
         # A call given a list of solids is not kept: hashing the list costs more than gathering it again from its producing calls,
         # which are kept. A call that makes a list of solids is (a chain pitch's plates, roller and pin): its key is only its inputs,
         # and a hit shares the solids' mesh lists and build specs (private_copy). Leaving those out made a bicycle edit run 112 chain

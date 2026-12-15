@@ -63,7 +63,7 @@ export function createOriginRig(THREE) {
     const letter = spriteFor(labelTexture(THREE, axis.id, axis.color), 18); letter.position.copy(dir).multiplyScalar(AXIS_LENGTH + 15); letter.raycast = () => {};
     const unit = new THREE.Group(); unit.add(bar, negative, handle, letter); group.add(unit);
     bar.userData.pick = handle.userData.pick = `Origin.${axis.id}`;
-    return { ...axis, unit, bar, handle, material };
+    return { ...axis, unit, bar, handle, material, negative, letter };
   });
   // Tiles: a faint fill and an outline in the colour of the axis the plane faces, with a small label.
   const tiles = TILES.map(tile => {
@@ -81,6 +81,9 @@ export function createOriginRig(THREE) {
   const marker = spriteFor(normal, MARKER); marker.renderOrder = 7; marker.userData.pick = 'Origin.O'; group.add(marker);
 
   let want = null, hover = null, visible = {}, selected = null, choosing = false;   // choosing: a sketch is asking for a plane
+  // quiet: the file has bodies. The origin sits inside most parts and is drawn over them, so it is drawn faint there unless something
+  // asks for it (the user, 2026-12-11: 'too visible when a part is there')
+  let quiet = false;
   const apply = () => {
     const planeWanted = want === 'Plane' || choosing, lineWanted = want === 'Line', pointWanted = want === 'Point';
     const masterAxes = visible['graphics.axes'] !== false;
@@ -88,7 +91,10 @@ export function createOriginRig(THREE) {
       axis.unit.visible = masterAxes && visible[axis.setting] !== false;
       const radius = lineWanted ? 2.4 : 1.1;
       axis.bar.scale.set(radius, AXIS_LENGTH, radius);
-      axis.material.opacity = lineWanted ? 1 : planeWanted || pointWanted ? 0.45 : 0.95;
+      const hush = quiet && !want && !choosing;
+      axis.material.opacity = lineWanted ? 1 : planeWanted || pointWanted ? 0.45 : hush ? 0.28 : 0.95;
+      axis.negative.material.opacity = hush ? 0.1 : 0.3;
+      axis.letter.material.opacity = hush ? 0.35 : 1;
       axis.handle.visible = lineWanted;
     });
     tiles.forEach(tile => {
@@ -109,13 +115,14 @@ export function createOriginRig(THREE) {
       tile.outline.material.needsUpdate = true;
     });
     marker.visible = visible['graphics.origin'] !== false || pointWanted;
-    marker.material.map = pointWanted ? pulsing : normal; marker.material.needsUpdate = true;
+    marker.material.map = pointWanted ? pulsing : normal; marker.material.opacity = quiet && !want && !choosing ? 0.4 : 1; marker.material.needsUpdate = true;
   };
   apply();
   return {
     group,
     planes: tiles.map(tile => tile.fill),
     setValues(values) { visible = values; apply(); },
+    setQuiet(value) { if (!!value !== quiet) { quiet = !!value; apply(); } },
     setWant(type) { const next = ['Plane', 'Line', 'Point'].includes(type) ? type : null; if (next !== want) { want = next; apply(); } },
     get want() { return want; },
     setChoosing(active) { if (!!active !== choosing) { choosing = !!active; apply(); } },

@@ -9,7 +9,12 @@ moments of inertia, the head end from its centre of mass, the extent along the a
   thread tapped right through, and when it is held by less thread than its material needs (steel 1 d, cast iron and brass 1.25 d,
   aluminium and magnesium 1.5 d, plastics 2 d), counted from the face it goes in at.
 - nut: a bolt through a nut must match its size and pitch and stand at least one pitch beyond the nut's far face; warn when it stops short or flush.
-- grip: a bolt's unthreaded shank must not run into its nut's threads (the thread starts 2 d + 6 mm from the tip): warn when it does.
+  It warns too when the next shorter standard length would still do.
+- grip: a bolt's unthreaded shank must not run into its nut's threads: warn when it does. An ISO 4017 bolt is threaded up to the head, an ISO 4762 screw
+  over its last 2 d + 12 mm.
+- head: the head must stand on a part or a washer, and not inside a part it is threaded into (2026-12-13).
+- length: a length that is not made as standard: warn.
+- place: a nut or washer inside a part: fail. One that touches nothing: warn (2026-12-13, a nut in a plate made thicker passed every check).
 
 Rows are CSV: part, check, status (ok, warn, fail), detail."""
 from __future__ import annotations
@@ -19,6 +24,8 @@ import io
 import math
 
 FASTENERS = {'ISO 4762': 'screw', 'ISO 4017': 'bolt', 'ISO 4032': 'nut'}
+WASHER = 'ISO 7089'
+TOUCH = 2.5e-4      # two faces this close together touch: parts are often drawn a tenth of a millimetre apart
 
 
 def _vertices(shape):
@@ -152,22 +159,25 @@ def fastener_check(meshes):
     """CSV of the fit checks (see the module text), one row per check per fastener; a model with no ISO fasteners is refused."""
     from mtstudio.kernel.geometry_export import _shapes
     pairs, _ = _shapes(meshes)
-    fasteners = []
+    fasteners, washers = [], []
     for mesh, shape in pairs:
         props = mesh.get('properties') or {}
+        if props.get('Standard') == WASHER:
+            washers.append({'mesh': mesh, 'shape': shape, 'kind': 'washer', 'label': str(mesh.get('label') or mesh.get('output_port') or props.get('Part number') or 'washer')})
         kind = FASTENERS.get(str(props.get('Standard', '')))
         if kind and props.get('Thread'):
             located = locate(shape)
             if located:
                 fasteners.append({'mesh': mesh, 'shape': shape, 'kind': kind, 'thread': props['Thread'], 'located': located, 'span': _span(located),
                                   'label': str(mesh.get('label') or mesh.get('output_port') or props.get('Part number') or kind)})
-    if not fasteners:
+    if not fasteners and not washers:
         raise ValueError('The model has no ISO screws, bolts or nuts to check: add Threads > Screw, Bolt or Stack')
-    others = [(mesh, shape) for mesh, shape in pairs if str((mesh.get('properties') or {}).get('Standard', '')) not in (*FASTENERS, 'ISO 7089')]
+    others = [(mesh, shape) for mesh, shape in pairs if str((mesh.get('properties') or {}).get('Standard', '')) not in (*FASTENERS, WASHER)]
     rows = []
     for part in fasteners:
         if part['kind'] in ('screw', 'bolt'):
-            rows += _check_bolt(part, others, fasteners)
+            rows += _check_bolt(part, others, fasteners, washers)
+    rows += _check_seats([*(f for f in fasteners if f['kind'] == 'nut'), *washers], others)
     out = io.StringIO()
     writer = csv.writer(out, lineterminator=chr(10))
     writer.writerow(['part', 'check', 'status', 'detail'])
@@ -175,7 +185,68 @@ def fastener_check(meshes):
     return out.getvalue().encode('utf-8')
 
 
-def _check_bolt(part, others, fasteners):
+def _distance(first, second):
+    from mtstudio.kernel.true_distance import distance as true_distance
+    measure = true_distance(first, second)
+    return measure.Value() if measure.IsDone() else math.inf
+
+
+def _check_seats(hardware, others):
+    """Where the nuts and washers stand: inside a part (the part was made thicker, or the hole moved) is a fault. One that touches no part, and no nut or
+    washer that stands on one, clamps nothing. The bolt or rod it is on does not count. A model with no other parts has nothing to test."""
+    parts = [(mesh, shape) for mesh, shape in others if not (mesh.get('properties') or {}).get('Thread')]
+    if not parts:
+        return []
+    found = [_stands_on(part, parts) for part in hardware]
+    standing = [bool(rows) or touched for rows, touched in found]
+    waiting = [k for k, item in enumerate(standing) if item]
+    while waiting:
+        on = hardware[waiting.pop()]
+        for k, part in enumerate(hardware):
+            if not standing[k] and _boxes_touch(part['mesh'].get('bounds') or [0] * 6, on['mesh'].get('bounds') or [0] * 6, TOUCH) and _distance(part['shape'], on['shape']) <= TOUCH:
+                standing[k] = True
+                waiting.append(k)
+    out = []
+    for part, (rows, _), stands in zip(hardware, found, standing):
+        out += rows or [[part['label'], 'place', 'ok', f"the {part['kind']} stands on a face"] if stands else
+                        [part['label'], 'place', 'warn', f"the {part['kind']} stands on no part: it clamps nothing. Check the grip"]]
+    return out
+
+
+def _stands_on(part, parts):
+    """(fail rows, whether it touches one of the parts) of one nut or washer."""
+    rows, label = [], part['label']
+    box, volume, touched = part['mesh'].get('bounds') or [0] * 6, _volume(part['shape']), False
+    for mesh, shape in parts:
+        if not _boxes_touch(box, mesh.get('bounds') or [0] * 6, TOUCH):
+            continue
+        touched = touched or _distance(part['shape'], shape) <= TOUCH
+        common = _overlap(part['shape'], shape)
+        if common > 0.005 * volume:
+            rows.append([label, 'place', 'fail', f"the {part['kind']} is inside {mesh.get('label') or mesh.get('output_port') or 'a part'}: they overlap by {common * 1e9:.1f} mm3. "
+                                                 'Check the grip, or the thickness of the parts it clamps'])
+    return rows, touched
+
+
+def _head_size(kind, size):
+    """(radius, height) of a screw's round head or a bolt's hexagon (the circle inside it), in metres."""
+    from mtstudio.kernel.geometry_hardware import BOLTS, SCREWS
+    width, height = (BOLTS if kind == 'bolt' else SCREWS)[size][:2]
+    return width / 2000, height / 1000
+
+
+def _ring(part, radius, hole, low, high):
+    """A round ring about a bolt's axis, from `low` to `high` measured from the top of the head towards the tip."""
+    from mtstudio.kernel.geometry_hardware import _cylinder
+    from mtstudio.kernel.geometry_kernel import _boolean_shape
+    axis, _, head, centre = part['located']
+    top = [c + head * a for c, a in zip(centre, axis)]
+    ring = _cylinder(top, axis, low, high, radius)
+    return _boolean_shape('difference', ring, _cylinder(top, axis, low - 1e-4, high + 1e-4, hole)) if hole else ring
+
+
+def _check_bolt(part, others, fasteners, washers=()):
+    from mtstudio.kernel.geometry_hardware import LENGTHS, is_standard_length, nearest_lengths, thread_length
     from mtstudio.kernel.geometry_thread import thread_spec
     rows = []
     label, axis = part['label'], part['located'][0]
@@ -184,13 +255,23 @@ def _check_bolt(part, others, fasteners):
     box = part['mesh'].get('bounds') or [0] * 6
     volume = _volume(part['shape'])
     head, tip = part['span']
-    length = abs(tip - head)
+    head_radius, head_height = _head_size(part['kind'], size)
+    length = abs(tip - head) - head_height                          # the nominal length: from under the head to the tip
+    measured = round(length * 1000, 1)                              # from the drawn body: a modelled thread ends a few micrometres off
+    if not is_standard_length(measured, size):
+        rows.append([label, 'length', 'warn', f'{measured:g} mm is not a standard length: take {nearest_lengths(measured, size)}'])
+    met = False                                                     # whether it goes through or into anything
     for mesh, shape in others:
         if not _boxes_touch(box, mesh.get('bounds') or [0] * 6):
             continue
         name = str(mesh.get('label') or mesh.get('output_port') or 'part')
         taps = _tapped(mesh)
         if taps:
+            met = True
+            inside = _overlap(_ring(part, head_radius, 0.0, 0.0, head_height), shape)
+            if inside > 0.005 * volume:
+                rows.append([label, 'head', 'fail', f'the head is inside {name}: they overlap by {inside * 1e9:.1f} mm3. Check which way the screw points'])
+                continue
             host_size, host_pitch = _diameter_pitch(taps[0])
             if (host_size, host_pitch) != (size, pitch):
                 rows.append([label, 'thread', 'fail', f"{part['thread']} screw in {name}'s {taps[0]} tapped hole: size or pitch does not match"])
@@ -215,6 +296,7 @@ def _check_bolt(part, others, fasteners):
                 rows.append([label, 'thread', 'ok', f"{part['thread']} threaded into {name}: {thread * 1000:.1f} mm of thread"
                                                     + (f' of a {depth * 1000:g} mm thread' if depth is not None else '')])
             continue
+        met = True
         common = _overlap(part['shape'], shape)
         if common > 0.005 * volume:
             rows.append([label, 'clearance', 'fail', f'overlaps {name} by {common * 1e9:.0f} mm3: no clearance hole, or one too small for {size}'])
@@ -224,6 +306,7 @@ def _check_bolt(part, others, fasteners):
         nut_axis = nut['located'][0]
         if abs(sum(a * b for a, b in zip(axis, nut_axis))) < 0.999 or _lateral(part['located'][3], nut['located'][3], axis) > d / 2:
             continue
+        met = True
         nut_size, nut_pitch = _diameter_pitch(nut['thread'])
         if (nut_size, nut_pitch) != (size, pitch):
             rows.append([label, 'nut', 'fail', f"{part['thread']} bolt with a {nut['thread']} nut: size or pitch does not match"])
@@ -234,13 +317,24 @@ def _check_bolt(part, others, fasteners):
         if beyond < pitch / 1000 - 1e-9:
             rows.append([label, 'nut', 'warn', f'tip stands {beyond * 1000:.1f} mm beyond the nut: needs at least one pitch ({pitch:g} mm)'])
         else:
-            rows.append([label, 'nut', 'ok', f'tip stands {beyond * 1000:.1f} mm beyond the nut'])
-        thread_start = (tip - (2 * d + 0.006)) if tip > head else (tip + 2 * d + 0.006)
+            made = [item / 1000 for item in LENGTHS]
+            enough = [item for item in made if item < length - 1e-6 and beyond - (length - item) >= 2 * pitch / 1000 - 1e-9]
+            if enough:
+                rows.append([label, 'nut', 'warn', f'tip stands {beyond * 1000:.1f} mm beyond the nut: longer than it needs, {min(enough) * 1000:g} mm is long enough'])
+            else:
+                rows.append([label, 'nut', 'ok', f'tip stands {beyond * 1000:.1f} mm beyond the nut'])
+        threaded = thread_length(part['kind'], size, length)
+        thread_start = tip - threaded if tip > head else tip + threaded
         near = n0 if tip > head else n1
         if (tip > head and near < thread_start - 1e-9) or (tip < head and near > thread_start + 1e-9):
-            rows.append([label, 'grip', 'warn', f'the unthreaded shank runs into the nut: the thread starts {(2 * d + 0.006) * 1000:g} mm from the tip; use a longer thread or a shorter grip'])
+            rows.append([label, 'grip', 'warn', f'the unthreaded shank runs into the nut: the thread starts {threaded * 1000:g} mm from the tip; use a longer thread or a shorter grip'])
         else:
             rows.append([label, 'grip', 'ok', 'the nut sits on the threaded part of the shank'])
+    if met:                                                         # the thinnest ring under the head: does anything lie there?
+        under = _ring(part, head_radius, 0.55 * d, head_height, head_height + TOUCH)
+        seats = [(mesh, shape) for mesh, shape in (*others, *((w['mesh'], w['shape']) for w in washers)) if _boxes_touch(box, mesh.get('bounds') or [0] * 6, TOUCH)]
+        if not any(_overlap(under, shape) > 0.02 * _volume(under) for _, shape in seats) and not any(row[1] == 'head' for row in rows):
+            rows.append([label, 'head', 'warn', 'nothing lies under the head: it clamps nothing. Check which way the screw points and where it starts'])
     return rows or [[label, 'fit', 'ok', 'touches nothing to check']]
 
 

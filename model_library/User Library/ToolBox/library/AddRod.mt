@@ -1,24 +1,24 @@
 MT AddRod {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "Joins a round bar to a solid: the bar runs between two points given by their coordinates and must overlap the solid. One statement per rolled rim, hinge knuckle, boss or pin. Material is kept."; }
-  methodSignature {
-    value Solid solid source configuration.solid;
-    value Length x1 source configuration.x1;
-    value Length y1 source configuration.y1;
-    value Length z1 source configuration.z1;
-    value Length x2 source configuration.x2;
-    value Length y2 source configuration.y2;
-    value Length z2 source configuration.z2;
-    value Length radius source configuration.radius;
-    output Solid solid source algorithm.joined.solid;
+  about { summary "Joins a round bar to a solid: the bar runs between two points given by their coordinates and must overlap the solid. One statement per rolled rim, hinge knuckle, boss or pin. Material is kept."; }
+  outputs {
+    value Solid solid source parameters.solid;
+    value Length x1 source parameters.x1;
+    value Length y1 source parameters.y1;
+    value Length z1 source parameters.z1;
+    value Length x2 source parameters.x2;
+    value Length y2 source parameters.y2;
+    value Length z2 source parameters.z2;
+    value Length radius source parameters.radius;
+    output Solid solid source steps.joined.solid;
   }
-  configuration {
+  parameters {
     parameter Solid solid required;
     parameter Length x1 default 0 mm; parameter Length y1 default 0 mm; parameter Length z1 default 0 mm;
     parameter Length x2 default 0 mm; parameter Length y2 default 0 mm; parameter Length z2 default 10 mm;
     parameter Length radius domain [0.000001 m,10 m] default 2 mm;
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ start;
     start.x = inputs.x1; start.y = inputs.y1; start.z = inputs.z1;
     module Geometry.Points.PointXYZ end;

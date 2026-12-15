@@ -31,7 +31,7 @@ def configuration_parameters(source, definition, catalog):
                        'optional':optional,
                        'expression':parameter['default'] or '', 'symbolic':symbolic,
                        'target':{'parameter':parameter['name']},
-                       'binding_label':'configuration.'+parameter['name'],
+                       'binding_label':'parameters.'+parameter['name'],
                        'options':options})
     return result
 
@@ -45,7 +45,8 @@ def parameter_default_span(source, symbol):
             parser=Parser(statement)
             parser.take('parameter'); kind=parser.type_name(); name=parser.name()
             if parser.peek()=='domain': parser.take('domain'); parser.expression()
-            start=parser.tokens[parser.index][2]
+            parser.tolerance()
+            start=parser.next_offset()
             if parser.peek() in {'required','optional'}: parser.take()
             else: parser.take('default'); parser.expression()
             previous=parser.tokens[parser.index-1]

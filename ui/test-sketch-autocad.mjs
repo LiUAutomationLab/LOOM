@@ -1,7 +1,7 @@
 // The sketch tools added from the AutoCAD comparison (docs/sketching/AUTOCAD_SKETCH_COMPARISON_2026-12-05.md): their clicks become statements.
 import assert from 'node:assert/strict';
 import { CLICK_TOOLS } from './src/sketch/sketchTools.js';
-import { readSketch } from './src/sketch/sketchModel.js';
+import { writeSketch, readSketch } from './src/sketch/sketchModel.js';
 
 const at = (u, v) => ({ world: [u, v] });
 const rawTexts = model => model.items.filter(i => i.t === 'raw').map(i => i.text);
@@ -9,10 +9,11 @@ const empty = readSketch([]);
 
 // Elliptical arc: centre at the origin, long axis 30 mm along u, 20 mm wide, from the top of the u axis round to the top of the v axis
 const arc = CLICK_TOOLS.earc.make(empty, [{ point: 'O', world: [0, 0] }, at(0.03, 0), at(0.01, 0.02), at(0.05, 0), at(0, 0.05)]);
-assert.deepEqual(rawTexts(arc), ['earc ea1 O 30mm 20mm 0 0 90'], 'a quarter of an ellipse');
+assert.deepEqual(rawTexts(arc), ['earc ea1 O 30mm 20mm 0 p1 p2'], 'a quarter of an ellipse, between two points of the sketch');
+assert.deepEqual(writeSketch(arc).slice(0, 2), ['point p1 30mm 0mm', 'point p2 0mm 20mm'], 'its ends are on the ellipse');
 // a turned axis: the angles are the ellipse's own, not the screen's
 const turned = CLICK_TOOLS.earc.make(empty, [{ point: 'O', world: [0, 0] }, at(0, 0.03), at(-0.02, 0), at(0, 0.05), at(-0.05, 0)]);
-assert.deepEqual(rawTexts(turned), ['earc ea1 O 30mm 20mm 90 0 90'], 'an ellipse turned a quarter');
+assert.deepEqual(rawTexts(turned), ['earc ea1 O 30mm 20mm 90 p1 p2'], 'an ellipse turned a quarter');
 assert.ok(CLICK_TOOLS.earc.make(empty, [{ point: 'O', world: [0, 0] }, at(0.03, 0), at(0.03, 0), at(0.05, 0), at(0, 0.05)]).error, 'no width');
 
 // Chamfered rectangle

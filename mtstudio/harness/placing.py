@@ -27,7 +27,7 @@ HOLE_SOLID = 'Geometry.Operations.HoleSolid'
 EXTRUDE = 'Geometry.Solids.ExtrudeClosedProfile'
 FACE_PLANE = 'Geometry.Planes.PlaneFromFace'
 SKETCH = 'Geometry.Sketches.Sketch'
-EXTRUDE_PLACED = ('plane', 'distance', 'reverse', 'fromPlane', 'startOffset')   # the extrude inputs the extent replaces
+EXTRUDE_PLACED = ('plane', 'distance', 'flip', 'fromPlane', 'startOffset')   # the extrude inputs the extent replaces
 SPEC_RELATIONS = ('inside', 'beyond', 'at', 'centred')       # what fixes a hole along one direction on its face
 STANDARD = {'XY': (2, 1), 'XZ': (1, 1), 'YZ': (0, 1)}        # a standard plane: (its normal axis, way); it lies at 0
 THROUGH_MM = relations.THROUGH_MM
@@ -341,17 +341,17 @@ def extrude_inputs(extent: dict, plane: dict, role: str | None, refs: dict, part
             reverse = inward and (1 if middle >= at else -1) != way
         else:
             reverse = inward             # a face's normal points out of the part
-        return {'distance': float(extent['depth']), 'reverse': bool(reverse)}
+        return {'distance': float(extent['depth']), 'flip': bool(reverse)}
     if extent.get('through'):
         if part_box is None:
             raise Refused('through: there is no part yet to go through.')
         low, high = part_box[axis] - THROUGH_MM, part_box[axis + 3] + THROUGH_MM
         far_up, far_down = (high - at) * way, (low - at) * way          # along the normal: how far each side reaches
         if far_up > 0 and far_down < 0 and not plane.get('standard'):
-            return {'distance': round(-far_down, 6), 'reverse': True}    # a face of the part: through goes into it
+            return {'distance': round(-far_down, 6), 'flip': True}    # a face of the part: through goes into it
         if abs(far_up) >= abs(far_down):
-            return {'distance': round(abs(far_up), 6), 'reverse': far_up < 0}
-        return {'distance': round(abs(far_down), 6), 'reverse': far_down > 0}
+            return {'distance': round(abs(far_up), 6), 'flip': far_up < 0}
+        return {'distance': round(abs(far_down), 6), 'flip': far_down > 0}
     if 'up_to' in extent:
         face = refs.get(extent['up_to'])
         if face is None or face['kind'] != 'face' or face['axis'] != axis:
@@ -359,7 +359,7 @@ def extrude_inputs(extent: dict, plane: dict, role: str | None, refs: dict, part
         along = (face['at'] - at) * way
         if abs(along) < 1e-6:
             raise Refused(f'up_to {extent["up_to"]}: the sketch lies on that face already.')
-        return {'distance': round(abs(along), 6), 'reverse': along < 0}
+        return {'distance': round(abs(along), 6), 'flip': along < 0}
     raise Refused('extent must be a depth, through, or up_to a face.')
 
 

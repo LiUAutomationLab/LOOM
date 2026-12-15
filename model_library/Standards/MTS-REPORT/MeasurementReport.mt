@@ -1,6 +1,6 @@
 MT MeasurementReport {
   descriptor { role Document; id "MTS-REPORT"; title "Touch current measurement report"; revision A; status draft; profile norm; genre report; origin internal; }
-  naturalLanguage { summary "Invented measurements of the touch current of three samples, written in English with a Swedish translation."; }
+  about { summary "Invented measurements of the touch current of three samples, written in English with a Swedish translation."; }
   languages {
     written en;
     sv {

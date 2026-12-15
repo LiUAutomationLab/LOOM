@@ -2,22 +2,21 @@ MT FractionAtIndex {
   descriptor {
     version "0.8"; usage Template;
   }
-  methodSignature {
-    values configuration;
-    output Real result source algorithm.operation.quotient;
+  outputs {
+    output Real result source steps.operation.quotient;
   }
-  configuration {
+  parameters {
     parameter Integer item required;
     parameter Integer context required;
   }
 
-  algorithm {
+  steps {
     module Collections.Math.DivideInteger operation;
 
     operation.numerator = inputs.item;
     operation.denominator = inputs.context;
   }
-  naturalLanguage {
+  about {
     summary "Divide an integer item by its shared integer context."; useWhen "Use it to divide an integer by a shared context value, returning a real result.";
   }
 }

@@ -1,21 +1,21 @@
 MT MyFuselage {
   descriptor { usage Template; }
-  naturalLanguage { summary "A simple fuselage: four round sections from three lists, a lofted skin and one solid."; }
-  methodSignature {
-    value Length length source configuration.length;
-    value Length radius source configuration.radius;
-    value Length noseLength source configuration.noseLength;
-    value Length tailLength source configuration.tailLength;
-    value Length tailRadius source configuration.tailRadius;
-    value Length tailUpsweep source configuration.tailUpsweep;
-    output Solid solid source algorithm.volume.solid;
-    output Surface skin source algorithm.skin.surface;
-    output List<Profile> sections source algorithm.sections;
-    output List<Length> positions source algorithm.positions;
-    output List<Length> radii source algorithm.radii;
-    output List<Length> heights source algorithm.heights;
+  about { summary "A simple fuselage: four round sections from three lists, a lofted skin and one solid."; }
+  outputs {
+    value Length length source parameters.length;
+    value Length radius source parameters.radius;
+    value Length noseLength source parameters.noseLength;
+    value Length tailLength source parameters.tailLength;
+    value Length tailRadius source parameters.tailRadius;
+    value Length tailUpsweep source parameters.tailUpsweep;
+    output Solid solid source steps.volume.solid;
+    output Surface skin source steps.skin.surface;
+    output List<Profile> sections source steps.sections;
+    output List<Length> positions source steps.positions;
+    output List<Length> radii source steps.radii;
+    output List<Length> heights source steps.heights;
   }
-  configuration {
+  parameters {
     parameter Length length domain [1 m, 100 m] default 12 m;
     parameter Length radius domain [0.1 m, 10 m] default 1 m;
     parameter Length noseLength domain [0.1 m, 50 m] default 2.5 m;
@@ -23,7 +23,7 @@ MT MyFuselage {
     parameter Length tailRadius domain [0.01 m, 10 m] default 0.2 m;
     parameter Length tailUpsweep domain [-5 m, 5 m] default 0.6 m;
   }
-  algorithm {
+  steps {
     // The cabin needs some length left between the nose and the tail.
     check inputs.noseLength + inputs.tailLength < inputs.length;
     let Length noseRadius = 0.25 * inputs.radius;

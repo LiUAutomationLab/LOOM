@@ -4,7 +4,9 @@
 //   it only inside a report you choose to save, where you see it first.
 // - Signals are counts of errors and friction (the same error twice, an undo right after a command). They are sent to this
 //   computer's feedback folder only when "Record errors to improve LOOM" is on in Preferences, Assistant.
-// - Never recorded: what you type, model text, file contents, chat questions.
+// - Never recorded: what you type in the Chat or the code, model text, file contents, chat questions. The names of files, bodies and features you
+//   open or pick are (a report that says "opened the part" without which body was picked and which file came up has to be reproduced by guessing:
+//   report 20261213-b7e1ffe6, 2026-12-13).
 import { getSetting } from '../settings.js';
 
 const MAX = 60;
@@ -60,6 +62,16 @@ export function recordUndo() {
   record('action', 'undo');
 }
 
+let picked = null;
+/** What is picked in the 3D view now ({label, made}, or null): `made` is the features its body went through, newest first. Noted once per pick. */
+export function notePick(next) {
+  const label = next?.label || '';
+  if (label === (picked?.label || '')) { picked = next; return; }
+  picked = next;
+  if (label) record('pick', label);
+}
+export const currentPick = () => picked;
+
 export const recentTrail = () => trail.slice();
 export const recentErrors = () => errors.slice().reverse().map(row => row.text);
 export const lastError = () => errors[errors.length - 1]?.text || '';
@@ -76,6 +88,11 @@ export function startRecorder(send) {
   window.addEventListener('unhandledrejection', event => recordError(event.reason?.message || String(event.reason || 'Unhandled promise rejection'), 'promise'));
   let workspace = '';
   window.addEventListener('mt-workspace-change', event => { const next = event.detail?.space; if (next && next !== workspace) { workspace = next; record('workspace', next); } });   // only real changes: Agentic commands re-announce their workspace
+  window.addEventListener('mt-open-model', event => { if (event.detail?.path) record('open', event.detail.path); });
+  window.addEventListener('click', event => {   // a command of a right-click menu in the 3D view: it goes to its handler, past runAction
+    const item = event.target?.closest?.('.scene-context-menu [role="menuitem"]');
+    if (item) record('menu', item.textContent.trim().slice(0, 60));
+  }, true);
   window.addEventListener('keydown', event => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !event.shiftKey) recordUndo(); }, true);
   window.setInterval(() => {
     if (!pending.length) return;

@@ -4,7 +4,12 @@ knowledge Geometry.Sketches.ReferenceSketch {
   input entities "the sketch statements as written out, including project, silhouette, intersect, include, face and spun";
   input dimensions "lengths used by the statements, entries #0, #1 ... in order";
   input angles "angles used by the statements, entries @0, @1 ... in order";
+  input sizes "named sizes the statements use by name, [width = 80 mm, corner = 6 mm]: lengths, angles and whole numbers";
   input references "the solids the project, silhouette, intersect, include, face and spun statements read, numbered 0, 1 ";
+  input sketches "other sketches the sketch and derived statements read, each given as its plane output, numbered 0, 1 ";
+  input curves "curves the curve and pierce statements read, numbered 0, 1 ";
+  input axes "axes and lines the datum statement reads, numbered 0, 1 ";
+  input marks "points the spot statement reads, numbered 0, 1 ";
   aliases { "reference sketch"; "project geometry"; "sketch with references"; "silhouette sketch"; }
   works "a constrained sketch that brings in edges of solids (project, silhouette, intersect, face) and updates when they change";
 }

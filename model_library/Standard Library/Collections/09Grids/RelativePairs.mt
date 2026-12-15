@@ -1,19 +1,18 @@
 MT RelativePairs<T> {
   descriptor { usage Template; }
-  naturalLanguage { summary "Select corresponding grid items at an explicit row and column offset. Out-of-grid neighbors are excluded, never wrapped."; useWhen "Select corresponding grid items at an explicit row and column offset."; }
-  methodSignature {
-    values configuration;
-    output List<T> first source algorithm.first;
-    output List<T> second source algorithm.second;
-    output List<List<Integer>> addresses source algorithm.addresses;
-    output List<List<Integer>> neighborAddresses source algorithm.neighborAddresses;
+  about { summary "Select corresponding grid items at an explicit row and column offset. Out-of-grid neighbors are excluded, never wrapped."; useWhen "Select corresponding grid items at an explicit row and column offset."; }
+  outputs {
+    output List<T> first source steps.first;
+    output List<T> second source steps.second;
+    output List<List<Integer>> addresses source steps.addresses;
+    output List<List<Integer>> neighborAddresses source steps.neighborAddresses;
   }
-  configuration {
+  parameters {
     parameter List<List<T>> grid required;
     parameter Integer rowOffset default 1;
     parameter Integer columnOffset default 1;
   }
-  algorithm {
+  steps {
     let List<T> first = [];
     let List<T> second = [];
     let List<List<Integer>> addresses = [];

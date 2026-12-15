@@ -1,0 +1,10 @@
+knowledge Geometry.Hardware.RingGroove {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "A retaining ring in its groove: click the round face of a shaft or of a bore";
+  input solid "the shaft or the housing";
+  input at "a click on its round face";
+  input position "distance from the nearer end to the groove; 0 puts it at the click";
+  input material "the material, for the weight";
+  aliases { "circlip groove"; "snap ring"; "retaining ring groove"; "seeger ring"; "DIN 471"; "DIN 472"; }
+  shows { kind cut; why "cuts the groove and adds the ring"; }
+}

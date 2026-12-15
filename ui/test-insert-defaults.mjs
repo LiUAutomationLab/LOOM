@@ -44,7 +44,7 @@ test('a typed value wins, and lists and references are never defaulted', () => {
 
 test('inputs that name a library file get a Browse button with the file types their class reads (audit 2026-11-21, fix 4)', () => {
   assert.equal(fileAcceptFor('Geometry.Import.ImportStep', 'path'), '.step,.stp');
-  assert.equal(fileAcceptFor('Geometry.SheetMetal.SheetFromDxf', 'path'), '.dxf');
+  assert.equal(fileAcceptFor('Geometry.SheetMetal.SheetFromDxf', 'path'), '.dxf,.dwg');
   assert.equal(fileAcceptFor('Geometry.Surfaces.InsertMesh', 'path'), '.stl,.obj,.gltf,.glb');
   assert.equal(fileAcceptFor('Geometry.Curves.FitMeshFileSection', 'file'), '.stl');
   assert.match(fileAcceptFor('Geometry.Import.PcbFromGerber', 'drills'), /\.drl/);

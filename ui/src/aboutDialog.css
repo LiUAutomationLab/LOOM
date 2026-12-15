@@ -26,3 +26,8 @@
 .about-where { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12px; }
 .about-where span { padding: 1px 8px; border: 1px solid var(--sc-border); border-radius: 999px; color: var(--sc-dim); }
 .about-rule { padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--sc-accent) 45%, var(--sc-border)); border-radius: 8px; background: color-mix(in srgb, var(--sc-accent) 9%, var(--sc-panel)); }
+.about-licences { display: grid; gap: 4px; }
+.about-licences dl { display: grid; gap: 0; margin: 0; }
+.about-licences dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 190px); gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--sc-border); }
+.about-licences dt { color: var(--sc-dim); } .about-licences dt b { color: var(--sc-text); font-weight: 600; }
+.about-licences dd { margin: 0; overflow-wrap: anywhere; }

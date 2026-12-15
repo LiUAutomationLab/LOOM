@@ -5,6 +5,7 @@ geometry factories, class-name dispatch, or canvas-owned definitions.
 """
 from mtstudio.language.mt_descriptor import DescriptorError
 from mtstudio.language.mt_component_sections import RESERVED
+from mtstudio.language.mt_words import input_now
 
 
 def finish_algorithm(result):
@@ -25,15 +26,27 @@ def finish_algorithm(result):
                 qualify(value['sequence'],shadow);qualify(value['body'],shadow|{value['variable']});return
             for child in value.values():qualify(child,shadow)
 
+    made=[]      # every module and value of the algorithm, whatever loop or branch it is in, for the messages
+    def collect(rows):
+        for row in rows:
+            if row['kind'] in {'module','let'}:made.append(row['id'])
+            for part in ('body','then','else'):collect(row.get(part) or [])
+    collect(result['body'])
+
     def region(rows,span,scope='algorithm',shadow=frozenset(),root=False):
         names={};modules={}
         for row in rows:
             if row['kind'] in {'module','let'}:
                 name=row['id']
-                if name in names or name in RESERVED:raise DescriptorError('Duplicate or reserved algorithm symbol '+name)
+                if name in names or name in RESERVED:raise DescriptorError('Duplicate or reserved name in steps: '+name)
                 names[name]=row
                 if row['kind']=='module':modules[name]=row
         local_shadow=shadow | (set(names) if not root else set())
+        for row in rows:
+            if row['kind']=='append' and len(row['target']['path'])==1:
+                name=row['target']['path'][0]
+                if name not in names and name not in shadow and name not in global_symbols and name not in RESERVED and name not in objects:
+                    raise DescriptorError(f"Line {row['line']}: There is no list called {name} here. Make it first, above the loop that fills it: let List<Solid> {name} = [];")
         for row in rows:
             if row['kind']!='binding':continue
             path=list(row['target']);namespace=None
@@ -44,11 +57,23 @@ def finish_algorithm(result):
                 result['bindings'].append({'target':'.'.join(path),'expression':row['expression']});continue
             module=modules.get(name)
             if not module or namespace and namespace!=module.get('scope',scope):
-                raise DescriptorError('Binding must target a component declared in the same lexical scope: '+'.'.join(row['target']))
+                where=f"Line {row['line']}: "if row.get('line') else ''
+                if module:raise DescriptorError(where+'Binding must target a component declared in the same lexical scope: '+'.'.join(row['target']))
+                if names.get(name,{}).get('kind')=='let':raise DescriptorError(where+f"{name} is a let value, not a module, so it has no input {port}")
+                if name in made:raise DescriptorError(where+f"{name}.{port} is given outside the block that makes {name}: write an input in the same loop, branch or block as the module line of {name}")
+                import difflib
+                near=difflib.get_close_matches(name,sorted(modules),1)
+                raise DescriptorError(where+f"There is no module called {name} ({name}.{port} = ...)."+(f" Did you mean {near[0]}?" if near else f" Make it first: module <Class> {name};"))
+            written,port=port,input_now(module['class'],port)      # an input that had another name before 2026-12-14
+            if port!=written:
+                if port in module['bindings']:continue      # an older cable has `color` and `colour`: what is drawn is `colour`
+                module.setdefault('older_names',[]).append(port)
+            elif port in module.get('older_names',()):module['older_names'].remove(port);del module['bindings'][port]
             if port in module['bindings']:raise DescriptorError('Duplicate component input binding '+name+'.'+port)
             module['bindings'][port]=row['expression']
             module['binding_spans'][port]=row['expression_span']
             module.setdefault('binding_statement_spans',{})[port]=row['span']
+            module.setdefault('binding_lines',{})[port]=row.get('line')
         clean=[]
         for row in rows:
             kind=row['kind']
@@ -65,7 +90,7 @@ def finish_algorithm(result):
                 for branch in ['then','else']:
                     row[branch]=region(row[branch],row.get(branch+'_span',span),row.get('scope',scope),local_shadow)
             elif kind in {'let','check','append'}:qualify(row['expression'],local_shadow)
-            else:raise DescriptorError('Unsupported statement in a unified algorithm: '+kind)
+            else:raise DescriptorError('Unsupported statement in steps: '+kind)
             clean.append(row)
         return clean
     result['body']=region(result['body'],root_span,root=True)
@@ -74,6 +99,34 @@ def finish_algorithm(result):
         from mtstudio.language.mt_component_sections import finish_components
         finish_components(result)
     result['unified_algorithm']=True
+
+
+def _leads_to(reads,start,goal):
+    seen,queue={start},[start]
+    while queue:
+        for needed in reads[queue.pop()]:
+            if needed==goal:return True
+            if needed not in seen:seen.add(needed);queue.append(needed)
+    return False
+
+
+def _read_too_early(planned,reads,done,procedures):
+    """`let p = q * 2; let q = 3 mm;`: let, append, check, for each and if run in the order written, so q is not made yet. There is no cycle (MT review C6)."""
+    for first in sorted(procedures-done):
+        through={first:None};queue=[first]
+        while queue:
+            here=queue.pop(0)
+            for needed in sorted(reads[here]-done):
+                if needed in through:continue
+                through[needed]=here
+                if needed in procedures:
+                    if needed<=first or planned[needed]['kind']!='let' or _leads_to(reads,needed,first):continue      # a true cycle is said as one
+                    row,late=planned[first],planned[needed];reader=row.get('id') if row['kind']=='let' else f"the {dict(forEach='for each').get(row['kind'],row['kind'])} line"
+                    via=f" (through {planned[here]['id']})" if here!=first else ''
+                    return (f"Line {row['line']}: {late['id']} is used before it is made: {reader} reads it{via}, and it is made on line {late['line']}. "
+                            f"let, append, check, for each and if lines run in the order they are written; move let {late['id']} above")
+                queue.append(needed)
+    return ''
 
 
 def ordered_algorithm(rows,scope='algorithm'):
@@ -93,7 +146,7 @@ Loops/branches are atomic to their parent; their own bodies are planned locally.
         planned.append(row)
         if row['kind'] in {'module','let'}:
             key=namespace,row['id']
-            if key in producers:raise DescriptorError('Duplicate algorithm producer '+'.'.join(key))
+            if key in producers:raise DescriptorError('Given twice in steps: '+'.'.join(key))
             producers[key]=index
         if row['kind']!='module':procedures.append(index)
 
@@ -124,7 +177,7 @@ Loops/branches are atomic to their parent; their own bodies are planned locally.
             if kind=='append':result|=references(row['target'],current,locals_)
         return result
 
-    dependencies={i:set() for i in range(len(planned))}
+    dependencies={i:set() for i in range(len(planned))};reads={i:set() for i in range(len(planned))}      # reads: without the order of the lines
     for previous,current in zip(procedures,procedures[1:]):dependencies[current].add(previous)
     for index,row in enumerate(planned):
         namespace=row.get('scope',scope);kind=row['kind']
@@ -141,11 +194,13 @@ Loops/branches are atomic to their parent; their own bodies are planned locally.
         for key in refs:
             candidates=writers.get(key,[]) if kind=='module' else [v for v in writers.get(key,[]) if v<index]
             producer=candidates[-1] if candidates else producers.get(key)
-            if producer is not None:dependencies[index].add(producer)
+            if producer is not None:dependencies[index].add(producer);reads[index].add(producer)
     done=set();result=[]
     while len(done)<len(planned):
         ready=[i for i in range(len(planned)) if i not in done and dependencies[i]<=done]
         if not ready:
+            early=_read_too_early(planned,reads,done,set(procedures))
+            if early:raise DescriptorError(early)
             names=[planned[i].get('id',planned[i]['kind']) for i in range(len(planned)) if i not in done]
             raise DescriptorError('Cyclic component dependencies or procedural read before its value is available: '+', '.join(names))
         for index in ready:done.add(index);result.append(planned[index])

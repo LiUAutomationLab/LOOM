@@ -1,15 +1,14 @@
 MT TrussArray {
   descriptor { usage Template; }
-  naturalLanguage { summary "Repeat the actual B2 Truss at MT-authored Y stations and heights. Preserve each truss branch; explicitly gather flat geometry for preview."; }
-  methodSignature {
-    values configuration;
-    output List<List<Curve>> beamRows source algorithm.beamRows;
-    output List<List<Point>> jointRows source algorithm.jointRows;
-    output List<List<Solid>> jointSolids source algorithm.solidRows;
-    output List<Curve> beams source algorithm.flatBeams.items;
-    output List<Solid> joints source algorithm.flatJoints.items;
+  about { summary "Repeat the actual B2 Truss at MT-authored Y stations and heights. Preserve each truss branch; explicitly gather flat geometry for preview."; }
+  outputs {
+    output List<List<Curve>> beamRows source steps.beamRows;
+    output List<List<Point>> jointRows source steps.jointRows;
+    output List<List<Solid>> jointSolids source steps.solidRows;
+    output List<Curve> beams source steps.flatBeams.items;
+    output List<Solid> joints source steps.flatJoints.items;
   }
-  configuration {
+  parameters {
     parameter Integer trussCount domain [2,16] default 5;
     parameter Integer runCount domain [2,32] default 8;
     parameter Length length domain [0.01 m,100 m] default 8 m;
@@ -19,7 +18,7 @@ MT TrussArray {
     parameter Length jointRadius domain [0.000001 m,1 m] default 0.04 m;
   }
 
-  algorithm {
+  steps {
     module Collections.Lists.Flatten<Curve> flatBeams;
     module Collections.Lists.Flatten<Solid> flatJoints;
 
@@ -41,7 +40,7 @@ MT TrussArray {
       append truss.jointCenters to jointRows;
       append truss.joints to solidRows;
     }
-    flatBeams.rows = algorithm.beamRows;
-    flatJoints.rows = algorithm.solidRows;
+    flatBeams.rows = steps.beamRows;
+    flatJoints.rows = steps.solidRows;
   }
 }

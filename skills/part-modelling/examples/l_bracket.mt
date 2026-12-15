@@ -7,12 +7,11 @@
 // Tree: L outline -> extrude -> hole. Driving parameters in configuration; the sketch's dimensions read them.
 MT LBracket {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (part-modelling): an L bracket from one L-shaped side profile extruded once, and one hole feature, driven by parameters."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.bracket.solid;
+  about { summary "Skill example (part-modelling): an L bracket from one L-shaped side profile extruded once, and one hole feature, driven by parameters."; }
+  outputs {
+    output Solid solid source steps.bracket.solid;
   }
-  configuration {
+  parameters {
     parameter Length length domain [0.01 m,1 m] default 80 mm;
     parameter Length depth domain [0.01 m,1 m] default 40 mm;
     parameter Length height domain [0.01 m,1 m] default 60 mm;
@@ -20,7 +19,7 @@ MT LBracket {
     parameter Length holeDiameter domain [0.001 m,0.1 m] default 10 mm;
     parameter Length holeFromFront domain [0.001 m,1 m] default 20 mm;
   }
-  algorithm {
+  steps {
     // Base feature: the L section, on the side plane (u = y, v = z), extruded along +x
     module Geometry.Planes.StandardPlane side;
     side.orientation = "YZ";

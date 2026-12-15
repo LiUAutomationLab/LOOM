@@ -1,6 +1,6 @@
 MT WiringHarness {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "The wires and connectors that carry signals and power; its routed geometry is a Geometry cable.";
     concepts {
       Mechatronics.Harness;

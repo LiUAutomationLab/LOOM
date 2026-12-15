@@ -13,7 +13,7 @@ knowledge Geometry.Surfaces.ExtrudeSurface {
   input length2 "distance swept the other way when extent is two sides";
   input plane "the plane whose normal is the direction when directionFrom is plane normal";
   input points "points the spline passes through, which is swept along the direction";
-  input reverse "turns the direction the other way";
+  input flip "turns the direction the other way";
   input startOffset "how far along the direction the sweep starts";
   needs "axisAt: axisSolid";
   aliases { "extrude surface"; "extruded surface"; "surface extrude"; }

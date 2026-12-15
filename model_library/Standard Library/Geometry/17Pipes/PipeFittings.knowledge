@@ -1,7 +1,7 @@
 knowledge Geometry.Pipes.PipeFittings {
   source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
   input route "the route the fitted pipeline follows";
-  input bendCount "how many bends the route has, as Pipe route gives it";
+  input bendCount "0 reads the bends from the route; a number that is not the route's own is refused";
   input outsideDiameter "the pipe outside diameter";
   input wall "the pipe wall thickness";
   input radius "the elbow bend radius";
@@ -9,6 +9,8 @@ knowledge Geometry.Pipes.PipeFittings {
   input size "the nominal pipe size in that standard, for example DN50";
   input material "the pipe material";
   input line "the line tag put on the parts";
+  input longest "the longest piece of pipe you buy; longer straights are cut; 0 takes it from the Line class";
+  input join "butt weld or coupling between two lengths";
   aliases { "pipe fittings"; "pipe spool"; "elbows and straights"; "fitted pipeline"; }
   works "splits a route into straight pieces and elbows, each a separate part";
   input colour "display colour of the part; empty uses the default";

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, BookOpen, ExternalLink, X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 import { openStudy } from './studyOpen.js';
 import './StudiesDialog.css';
 import { plainName } from './plainWords.js';   // class names in words (Audit X-004)
@@ -51,7 +52,7 @@ export default function StudiesDialog({ project, onClose }) {
         <button type="button" className="icon-button" aria-label="Close" onClick={onClose}><X size={16} /></button></div>
       <div className="modal-body studies-body">
         {error && <p role="alert" className="three-group-error">{error}</p>}
-        {list && !list.length && <p className="dialog-hint">No studies yet. Run Optimise, Motion, Flight, Forming or the robot twin on a model of this project and press Save as study.</p>}
+        {list && !list.length && <p className="dialog-hint">No studies yet. Press Save as study after a run. <InfoTip about="studies">You can save a run of Optimise, Motion, Flight, Forming or the robot twin, on a model of this project.</InfoTip></p>}
         {list?.length > 0 && <>
           <ul className="studies-list" role="listbox" aria-label="Saved studies">{list.map(row =>
             <li key={row.path} role="option" aria-selected={row.path === picked} className={row.path === picked ? 'active' : ''} onClick={() => setPicked(row.path)}

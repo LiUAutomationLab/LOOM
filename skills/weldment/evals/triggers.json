@@ -1,0 +1,20 @@
+{
+  "skill": "weldment",
+  "pick": [
+    "A welded frame from 40 x 40 square tube.",
+    "A bench frame of steel angles with gussets.",
+    "Join the beams with fillet welds and add end caps.",
+    "Weld a stand from 50 mm box section.",
+    "A chassis of welded rectangular tube.",
+    "A welded rack of steel tube for pipes."
+  ],
+  "skip": [
+    "Bolt the two plates together.",
+    "A grab handle bent from one bar.",
+    "Round the edges with a 3 mm fillet.",
+    "Stand the part upright.",
+    "Bolt the stand to the floor.",
+    "Design a phone stand for my desk.",
+    "Make a rack and a pinion."
+  ]
+}

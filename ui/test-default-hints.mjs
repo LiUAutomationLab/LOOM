@@ -13,7 +13,7 @@ const classes = new Map([['Geometry.Hardware.HoleWizard', { inputs: [
 ] }]]);
 
 const text = [
-  'MT M {', '  algorithm {',
+  'MT M {', '  steps {',
   '    module Geometry.Hardware.HoleWizard hole2;',
   '    hole2.solid = plate.solid;',
   '    hole2.size = "M8";',

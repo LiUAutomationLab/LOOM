@@ -8,7 +8,7 @@ knowledge Geometry.Operations.CircularPattern {
   input axisSolid "the solid a round face or edge is picked on to give the axis";
   input axisAt "picks on axisSolid that give the axis";
   input alignment "left makes the original the first copy of the arc, centre the middle, right the last";
-  input reverse "turns the copies the other way";
+  input flip "turns the copies the other way";
   input skip "copy numbers to leave out; the original is 0 and cannot be skipped";
   aliases { "circular pattern"; "polar array"; "circular array"; "rotate copies"; }
   works "copies of a whole solid turned about an axis line";

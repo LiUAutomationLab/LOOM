@@ -17,6 +17,7 @@ export default function useModuleCommands({ sourcePath, source, editSource, undo
   const listed = useRef(null);   // the source whose modules, parameters and document a command reply already gave
   const [modulesFor, setModulesFor] = useState(null);   // the model the module list belongs to: the ribbon tells a model just opened from features just added
   const [modules, setModules] = useState([]), [parameters, setParameters] = useState([]), [catalog, setCatalog] = useState([]), [symbols, setSymbols] = useState([]);
+  const listsFor = useRef({});   // the file each list was last read from: code that does not read keeps them, as the 3D view keeps its model (2026-12-13)
   const [fileDoc, setFileDoc] = useState({ units: null, precision: null, properties: {}, views: [] });   // what the file says about itself
   const post = useCallback((command, params = {}, withSource = true, from) => api('/api/library/command', {
     method: 'POST',
@@ -27,9 +28,16 @@ export default function useModuleCommands({ sourcePath, source, editSource, undo
     if (source === listed.current) { listed.current = null; return undefined; }   // the command that made this text sent its lists with it (once: an undo back to it asks again)
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      post('module.list').then(result => { if (!cancelled) { setModules(result.modules || []); setModulesFor(sourcePath); } }).catch(() => { if (!cancelled) { setModules([]); setModulesFor(null); } });
+      const keep = kind => listsFor.current[kind] === sourcePath;
+      const reads = post('module.list').then(result => { if (!cancelled) { listsFor.current.modules = sourcePath; setModules(result.modules || []); setModulesFor(sourcePath); } return true; })
+        .catch(() => { if (!cancelled && !keep('modules')) { setModules([]); setModulesFor(null); } return false; });
       post('document.get').then(result => { if (!cancelled && result.document) setFileDoc(result.document); }).catch(() => {});
-      post('parameter.list').then(result => { if (!cancelled) setParameters(result.parameters || []); }).catch(() => { if (!cancelled) setParameters([]); });
+      // text that does not read answers "no parameters" instead of failing: that is told from a file without any by the module list
+      Promise.all([reads, post('parameter.list').then(result => result.parameters || [], () => null)]).then(([read, rows]) => {
+        if (cancelled || ((!read || !rows) && keep('parameters'))) return;
+        if (read && rows) listsFor.current.parameters = sourcePath;
+        setParameters(rows || []);
+      });
     }, 250);
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [enabled, source, post]);

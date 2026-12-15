@@ -91,10 +91,11 @@ def fabrication_svg(meshes, compound, title, diagonal):
     bend notes for each sheet-metal part, and a title block."""
     import datetime
     import math
-    from mtstudio.kernel.geometry_export import bom_groups
+    from mtstudio.kernel.geometry_export import bom_groups, without_flats
     from mtstudio.kernel.geometry_sheet import _direction, _flat_drawing, _parts, flat_layout
-    groups = bom_groups(meshes)
     flats = _parts(meshes)
+    meshes = without_flats(meshes)
+    groups = bom_groups(meshes)
     margin = 20.0
     flat_height = 215.0 if flats else 0.0
     area = (margin + 40.0, margin + 10.0, TABLE_X - 20.0, SHEET_H - margin - 40.0 - flat_height)   # x0, y0, x1, y1 of the views
@@ -176,18 +177,21 @@ def fabrication_svg(meshes, compound, title, diagonal):
     out.append(f'<text x="{TABLE_X + 4}" y="{y + 14}" font-weight="bold">TOTAL {sum(r["quantity"] for _, r in groups)} parts · {total_mass:.4g} kg</text>')
     y += 26
     # frame cut list and weld summary
+    from mtstudio.kernel.geometry_frame import plain_ends
+    from mtstudio.kernel.same_shape import group_same
     members, welds = {}, {}
     for mesh in meshes:
         props = mesh.get('properties') or {}
         if 'Stock' in props and 'Cut length' in props:
-            members[(props['Stock'], props['Cut length'])] = members.get((props['Stock'], props['Cut length']), 0) + 1
+            members.setdefault((props['Stock'], props['Cut length'], plain_ends(props.get('End cuts'))), []).append((mesh, mesh))
         if 'Weld size' in props:
             welds[(props['Weld size'], props.get('Weld length', ''), props.get('Process', ''))] = welds.get((props['Weld size'], props.get('Weld length', ''), props.get('Process', '')), 0) + 1
     if members:
         out.append(f'<text x="{TABLE_X}" y="{y}" font-weight="bold" font-size="12">CUT LIST</text>')
         y += 14
-        for (stock, length), count in sorted(members.items())[:14]:
-            out.append(f'<text x="{TABLE_X + 4}" y="{y}">{count} x {escape(_fit(stock, 28))}  {escape(length)}</text>')
+        lines = [(stock, length, f'{ends} ({how})' if how else ends, len(same)) for (stock, length, ends), alike in sorted(members.items()) for how, same in group_same(alike)]
+        for stock, length, ends, count in lines[:14]:      # bars of one length with other end cuts are other parts (audit TR-022)
+            out.append(f'<text x="{TABLE_X + 4}" y="{y}">{count} x {escape(_fit(stock, 28))}  {escape(length)}  {escape(ends)}</text>')
             y += 14
         y += 8
     if welds:

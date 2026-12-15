@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, Bookmark, Check, FileSymlink, Pencil, X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 import { canReview, cardCommand, cardGroups } from './knowledgeMarks.js';
 
 // What the bookmark on a feature says (2026-11-24): each knowledge object on it as name = value, what governs it, how far it is trusted, and what is wrong with it,
@@ -56,7 +57,7 @@ export function KnowledgeList({ element, data, run, onError, onOpenPart, onDone 
     <header><span>{group.group === 'own' ? 'Written on this feature' : `Carried by the part ${group.part}`}</span>
       {group.group === 'part' && onOpenPart && <button type="button" className="icon-button" title={`Open ${group.part} in its own tab`} aria-label={`Open ${group.part}`} onClick={() => onOpenPart(group.file)}><FileSymlink size={13} /></button>}</header>
     {group.rows.map(row => <Row key={`${group.file}:${row.id}`} row={row} run={run} onError={onError} onDone={onDone} />)}
-    {group.group === 'part' && <footer>Edits {group.part}.mt, used by every placement of it. The file is saved at once, with a backup.</footer>}
+    {group.group === 'part' && <footer>Saves {group.part}.mt at once, for every placement. <InfoTip about="saving">A backup of the file is kept.</InfoTip></footer>}
   </section>)}</div>;
 }
 

@@ -6,15 +6,15 @@ test('unsaved work comes first, newest edit first, and is not listed twice', () 
   const recent = [
     { path: 'User Library/Table/SimpleTable.mt', openedAt: 50 },
     { path: 'User Library/Robotics/UR10e.mt', openedAt: 90 },
-    { path: 'User Library/CokeBottle/CokeBottle.mt', openedAt: 70 },
+    { path: 'User Library/Bottle/Bottle.mt', openedAt: 70 },
   ];
   const drafts = [
-    { path: 'User Library/CokeBottle/CokeBottle.mt', savedAt: 10, characters: 5 },
+    { path: 'User Library/Bottle/Bottle.mt', savedAt: 10, characters: 5 },
     { path: 'User Library/Hej/testing.mt', savedAt: 20, characters: 7 },     // a draft of a model not in Recent still shows
   ];
   const rows = workRows(recent, drafts);
   assert.deepEqual(rows.map(row => row.path), [
-    'User Library/Hej/testing.mt', 'User Library/CokeBottle/CokeBottle.mt',
+    'User Library/Hej/testing.mt', 'User Library/Bottle/Bottle.mt',
     'User Library/Robotics/UR10e.mt', 'User Library/Table/SimpleTable.mt',
   ]);
   assert.equal(rows[0].draft.characters, 7);
@@ -24,7 +24,7 @@ test('unsaved work comes first, newest edit first, and is not listed twice', () 
 
 test('the project is shown only when it differs from the file name', () => {
   assert.equal(projectOf('User Library/Robotics/UR10e.mt'), 'Robotics');
-  assert.equal(projectOf('User Library/IPhone18Pro/IPhone18Pro.mt'), '');
+  assert.equal(projectOf('User Library/Smartphone/Smartphone.mt'), '');
   assert.equal(projectOf('User Library/Hej/testing.mt'), 'Hej');
   assert.equal(projectOf('Loose.mt'), '');
 });

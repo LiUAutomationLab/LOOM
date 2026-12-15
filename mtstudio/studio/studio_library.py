@@ -1,6 +1,7 @@
 from __future__ import annotations
 import hashlib
 import os
+import shutil
 import pickle
 import re
 import threading
@@ -231,7 +232,7 @@ def library_folder_details(root: Path, folder: str) -> list[dict[str, Any]]:
 
 def library_projects(root: Path) -> list[str]:
     user = root.resolve() / 'User Library'
-    return sorted(path.name for path in user.iterdir() if path.is_dir() and path.name!='old') if user.is_dir() else []
+    return sorted(path.name for path in user.iterdir() if path.is_dir() and path.name not in ('old', *SCRATCH_FOLDERS)) if user.is_dir() else []
 
 
 def library_modified(root: Path) -> dict[str, float]:
@@ -309,15 +310,29 @@ def reveal_folder(root: Path, section: str) -> dict:
     return {'opened': str(folder)}
 
 
+SCRATCH_FOLDERS = ('_SpecBuild', '_StepBuild')   # where the Chat's builds try a part before it is saved
+
+
+def clear_scratch(folder: Path) -> None:
+    """Remove a scratch folder no build is using (no model left in it), with the results held for it: those kept it from going, so it
+    came back in the library after every build (the user, 2026-12-12)."""
+    if folder.name in SCRATCH_FOLDERS and folder.is_dir() and not any(folder.glob('*.mt')):
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def library_folders(root: Path) -> list[str]:
     root = root.resolve()
     user = root / 'User Library'
     if not user.is_dir():
         return []
     # Hidden folders (.mt-held: results held with a project, .git, editor folders) are not library folders, and are not walked.
+    # A project's harness folder (agent runs, pictures sent to them, drawing readings) holds no models: it stood there as a tree of empty
+    # folders, each counting 0 (the user, 2026-12-12). The builds' scratch folders are Studio's own, made again by the next build: not listed.
     found = []
     for folder, names, _files in os.walk(user):
-        names[:] = sorted(name for name in names if not name.startswith('.'))
+        inside = Path(folder).parent == user
+        names[:] = sorted(name for name in names if not name.startswith('.') and not (inside and name == 'harness')
+                          and not (Path(folder) == user and name in SCRATCH_FOLDERS))
         for name in list(names):
             path = Path(folder) / name
             if not path.is_symlink() and not (hasattr(path, 'is_junction') and path.is_junction()) and path.resolve().is_relative_to(user):

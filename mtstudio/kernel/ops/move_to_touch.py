@@ -15,7 +15,7 @@ TOUCH_M = 1e-7
 
 
 def op_move_to_touch(raw):
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from mtstudio.kernel.true_distance import distance as true_distance
     from mtstudio.kernel import geometry_construct as gc
     from mtstudio.kernel.geometry_arrange import _frame_move, _translation
     from mtstudio.kernel.geometry_kernel import _num
@@ -30,7 +30,7 @@ def op_move_to_touch(raw):
     fixed = gc.shape_of_input(raw.get('target'), 'target')
 
     def gap(travel):
-        measure = BRepExtrema_DistShapeShape(moved_shape(moving, _translation([c * travel for c in way])), fixed)
+        measure = true_distance(moved_shape(moving, _translation([c * travel for c in way])), fixed)
         if not measure.IsDone():
             raise ValueError('The distance between the two solids could not be measured')
         return measure.Value()

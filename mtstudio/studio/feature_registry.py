@@ -3,8 +3,8 @@
     search('zoom to selection')           the records that match, best first, any kind
     search('angle', kinds=('behaviour',)) only the behaviours
     search('rapid sketch', kinds=('gap', 'todo')) what is still open about it (the plans are left out unless asked for)
-    get('ribbon:model:create:extrude')    one record, with what it is related to
-    where(id)                             the readable place of a record: 'Design > Solid > Create > Extrude (key E)'
+    get('ribbon:model:make:extrude')    one record, with what it is related to
+    where(id)                             the readable place of a record: 'Design > Solid > Make > Extrude (key E)'
 
 The bot, the agent tools and the docs all read this, so a feature is described once. The file is generated, so a record never says what the app does not.
 
@@ -118,7 +118,7 @@ def get(identifier: str) -> dict | None:
 
 
 def where(row: dict) -> str:
-    """'Design > Solid > Create / Extrude > Extrude (key E)': where a person finds it."""
+    """'Design > Solid > Make / Extrude > Extrude (key E)': where a person finds it."""
     kind = row['kind']
     if kind == 'ribbon':
         place = ' > '.join(part for part in (row['workspace'], row['tab'], row['block'], row['name']) if part)

@@ -1,14 +1,14 @@
 MT PolylineRows {
   descriptor { usage Template; }
-  naturalLanguage { summary "Build one native curve through each ordered row; preserve row and point order."; }
-  methodSignature {
-    value List<List<Point>> rows source configuration.rows;
-    output List<Curve> curves source algorithm.curves;
+  about { summary "Build one native curve through each ordered row; preserve row and point order."; }
+  outputs {
+    value List<List<Point>> rows source parameters.rows;
+    output List<Curve> curves source steps.curves;
   }
-  configuration {
+  parameters {
     parameter List<List<Point>> rows required;
   }
-  algorithm {
+  steps {
     let List<Curve> curves = [];
     for each row in inputs.rows {
       module Geometry.Curves.Polyline curve;

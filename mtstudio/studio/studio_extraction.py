@@ -1,7 +1,7 @@
 """Create MT class: turn some modules of an algorithm into a reusable class of their own.
 
 The chosen ``module`` statements (with their bindings) move into a new file ``User Library/<project>/library/<Name>.mt``. What
-they read from outside becomes inputs of the class: configuration parameters keep their name, another module's output becomes an
+they read from outside becomes inputs of the class: parameters keep their name, another module's output becomes an
 input called ``<module>_<port>``. What the rest of the model reads from them becomes outputs, and the caller then holds one
 instance of the new class in their place. Nothing is kept unless the caller evaluates to the same model as before: the same
 points, edges and curves, and the same solid volumes. Otherwise the new file is removed again and the problem is reported.
@@ -52,14 +52,19 @@ def extract_modules(root: Path, source: str, params: dict) -> tuple[str, str, di
         raise ValueError('A class is created in a project: open a model under User Library')
     relative = f'User Library/{parts[1]}/library/{name}.mt'
     qualified = f'{parts[1]}.library.{name}'   # how a class in a project's library folder is named in a `module` statement
-    if any((Path(root) / 'User Library' / parts[1]).rglob(f'{name}.mt')):   # the model's own class counts: two classes of one name in a project confuse every reference
+    # An extraction is replayed when an agent's proposal is applied (or a draft step undone): the class it made is then already there, with
+    # the same text. That is the one case an existing class is not refused (checked once the text is known, below).
+    existing = (Path(root) / relative)
+    clash = any(path != existing for path in (Path(root) / 'User Library' / parts[1]).rglob(f'{name}.mt'))   # the model's own class counts: two classes of one name in a project confuse every reference
+    if clash:
         raise ValueError('That MT class already exists in this project; choose a new name')
-    try:
-        sc._method(root, qualified)
-    except ValueError:
-        pass
-    else:
-        raise ValueError('That MT class already exists; choose a new name')
+    if not existing.is_file():
+        try:
+            sc._method(root, qualified)
+        except ValueError:
+            pass
+        else:
+            raise ValueError('That MT class already exists; choose a new name')
 
     rows = sc._rows(source)
     for item in asked:
@@ -117,7 +122,7 @@ def extract_modules(root: Path, source: str, params: dict) -> tuple[str, str, di
                 head, tail = match[1], match[2]
                 if head == 'inputs':
                     if tail not in parameters:
-                        raise ValueError(f"'inputs.{tail}' is not a configuration parameter of this model")
+                        raise ValueError(f"'inputs.{tail}' is not a parameter of this model")
                     if tail not in inputs:
                         taken_inputs.add(tail)
                         parameter = parameters[tail]
@@ -140,7 +145,7 @@ def extract_modules(root: Path, source: str, params: dict) -> tuple[str, str, di
         for match in re.finditer(r'(?<![\w.])' + re.escape(item) + r'\.(\w+)', masked[:section['end'] - 1]):
             if section['open'] < match.start() and not in_chosen(match.start()):
                 uses.setdefault((item, match[1]), []).append((match.start(), match.end(), 'reference'))
-        for match in re.finditer(r'(?<![\w.])algorithm\.' + re.escape(item) + r'\.(\w+)', masked):   # `output Solid x source algorithm.<module>.<port>;`
+        for match in re.finditer(r'(?<![\w.])(?:steps|algorithm)\.' + re.escape(item) + r'\.(\w+)', masked):   # `output Solid x source steps.<module>.<port>;`
             if not section['open'] < match.start() < section['end']:
                 uses.setdefault((item, match[1]), []).append((match.start(), match.end(), 'output'))
     if not uses:   # nothing reads them yet: the class still needs an output, so offer the last module's first one
@@ -153,19 +158,23 @@ def extract_modules(root: Path, source: str, params: dict) -> tuple[str, str, di
     outputs: dict[tuple[str, str], str] = {}
     per_module = {item: [port for (module, port) in uses if module == item] for item in chosen}
     for (item, port) in uses:
-        outputs[(item, port)] = _taken_name(taken_outputs, item if len(per_module[item]) == 1 else f'{item}_{port}')
+        outputs[(item, port)] = _taken_name(taken_outputs, (params.get('labels') or {}).get(item, item) if len(per_module[item]) == 1 else f'{item}_{port}')
 
     # --- the new class file
     summary = f"Made from {', '.join(chosen)} of {Path(source_path).stem}."
-    signature = [f"    value {spec['type']} {label} source configuration.{label};" for label, spec in inputs.items()]
+    signature = [f"    value {spec['type']} {label} source parameters.{label};" for label, spec in inputs.items()]
     for (item, port), label in outputs.items():
         kind = outputs_of(item).get(port)
         if kind is None:
             raise ValueError(f"'{item}' has no output '{port}'")
-        signature.append(f'    output {kind} {label} source algorithm.{item}.{port};')
+        signature.append(f'    output {kind} {label} source steps.{item}.{port};')
     configuration = [f"    parameter {spec['type']} {label} " + (f"default {spec['default']};" if spec['default'] and not spec['required'] else 'required;') for label, spec in inputs.items()]
-    text = ('MT ' + name + ' {\n  descriptor { usage Template; }\n  naturalLanguage { summary "' + summary + '"; }\n  methodSignature {\n' + '\n'.join(signature)
-            + '\n  }\n  configuration {\n' + '\n'.join(configuration) + ('\n' if configuration else '') + '  }\n  algorithm {\n' + '\n'.join('    ' + line for line in body) + '\n  }\n}\n')
+    role = f'role {params["role"]}; ' if params.get('role') in ('Assembly', 'Part') else ''      # Make sub-assembly (assembly_levels.py)
+    text = ('MT ' + name + ' {\n  descriptor { ' + role + 'usage Template; }\n  about { summary "' + summary + '"; }\n  outputs {\n' + '\n'.join(signature)
+            + '\n  }\n  parameters {\n' + '\n'.join(configuration) + ('\n' if configuration else '') + '  }\n  steps {\n' + '\n'.join('    ' + line for line in body) + '\n  }\n}\n')
+
+    if params.get('finish'):      # the last word on the text of the new file (Make sub-assembly writes its mates as lines)
+        text = params['finish'](relative, text)
 
     # --- the caller: the chosen modules out, one instance in, and every outside reader pointed at it
     instance = _taken_name(set(rows) | set(sc._suppressed(source)), name[0].lower() + name[1:])
@@ -177,13 +186,18 @@ def extract_modules(root: Path, source: str, params: dict) -> tuple[str, str, di
     edits = [(start, end, '') for start, end in cuts] + [(where, where, insert)]
     for key, spans in uses.items():
         for start, end, kind in spans:
-            edits.append((start, end, ('algorithm.' if kind == 'output' else '') + f'{instance}.{outputs[key]}'))
+            edits.append((start, end, ('steps.' if kind == 'output' else '') + f'{instance}.{outputs[key]}'))
     changed = sc._apply(source, edits)
 
     def evaluate(src: str) -> dict:
         return evaluate_library_workspace(root, {'source_path': source_path, 'source': src, 'parameter_values': {}})
     before = evaluate(source)
-    create_file(root, relative, text)
+    replay = existing.is_file()
+    if replay:
+        if existing.read_text(encoding='utf-8').replace('\r\n', '\n') != text:
+            raise ValueError('That MT class already exists in this project; choose a new name')
+    else:
+        create_file(root, relative, text)
     try:
         after = evaluate(changed)
         if after.get('compilation_error') or (after.get('evaluation_error') and not before.get('evaluation_error')):
@@ -191,6 +205,7 @@ def extract_modules(root: Path, source: str, params: dict) -> tuple[str, str, di
         if _signature(before) != _signature(after):
             raise ValueError('the model would change (points, edges, curves or solid volumes differ)')
     except Exception as failure:
-        (Path(root) / relative).unlink(missing_ok=True)
+        if not replay:      # a class that was already there (a replay) is not this attempt's to remove
+            (Path(root) / relative).unlink(missing_ok=True)
         raise ValueError(f'Class extraction was undone: {failure}. Nothing was created') from failure
     return changed, f"Created {relative} from {', '.join(chosen)}", {'class_path': relative, 'class': qualified, 'instance': instance}

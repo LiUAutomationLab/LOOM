@@ -16,5 +16,6 @@ knowledge Geometry.Weldments.IntermittentWeldAtFaces {
   aliases { "intermittent weld at faces"; "stitch weld between faces"; "chain weld"; }
   works "intermittent fillet beads along the line where two clicked flat faces meet";
   input colour "display colour of the part; empty uses the default";
+  input simple "draws a thin line in place of the bead; its size, length and mass stay in the weld table";
   shows { kind add; why "a weld adds material"; }
 }

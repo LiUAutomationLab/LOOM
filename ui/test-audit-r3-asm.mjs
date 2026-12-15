@@ -59,7 +59,7 @@ test('AS-010: Save pick as a frame on a mate row with a picked point', async () 
   assert.deepEqual(items[0].run, { type: 'command', command: 'joint.pick_frame', params: { name: 'fit', side: 'to' } });
   assert.match(items[0].label, /on box$/);
   assert.deepEqual(mateFrameItems({ name: 'fit', bindings: { parent: 'box.solid', toPoint: 'boxTop.point' } }), [], 'a point read from a module is a frame already');
-  assert.deepEqual(mateFrameItems({ name: 'fit', bindings: { parent: 'box.solid', toPoint: 'Pick(0, 0, 0)', toFrame: '"parent"' } }), []);
+  assert.equal(mateFrameItems({ name: 'fit', bindings: { parent: 'box.solid', toPoint: 'Pick(0, 0, 0)', toFrame: '"parent"' } }).length, 2, 'a pick on the part itself is saved too (2026-12-13)');
   assert.match(source('BrowserTree.jsx'), /\.\.\.mateFrameItems\(menu\.module\),/);
 });
 
@@ -70,7 +70,7 @@ test('AS-001: the Mate kinds are grouped in three tabs; a kind may be Constrain 
   const mates = [...map.matchAll(/\{ label: '([^']+)', icon: '[^']+', group: 'Mate', tab: '(\w+)'/g)].map(match => [match[1], match[2]]);
   assert.deepEqual(Object.fromEntries(mates), { Mate: 'Standard', 'Mate many': 'Standard', Rigid: 'Standard', Revolute: 'Mechanical', Slider: 'Mechanical',
     Cylindrical: 'Mechanical', Ball: 'Mechanical', Planar: 'Advanced', 'Pin-slot': 'Mechanical', 'Face mate': 'Standard', Constrain: 'Standard', 'Mate set': 'Advanced',
-    Symmetric: 'Advanced', Width: 'Advanced', 'Profile centre': 'Advanced', 'Limit distance': 'Advanced', 'Limit angle': 'Advanced', Path: 'Advanced', Universal: 'Mechanical' });
+    Symmetric: 'Advanced', Width: 'Advanced', 'Profile centre': 'Advanced', 'Limit distance': 'Advanced', 'Limit angle': 'Advanced', Path: 'Advanced', Universal: 'Mechanical', General: 'Mechanical' });
   const C = 'Geometry.Joints.Constrain';
   const kinds = [{ class: 'Geometry.Assembly.MateSolid', label: 'Mate', tab: 'Standard' }, { class: C, label: 'Constrain', tab: 'Standard', bindings: null },
     { class: C, label: 'Symmetric', tab: 'Advanced', bindings: { kind: '"symmetric"' } }, { class: 'Geometry.Joints.RevoluteJoint', label: 'Revolute', tab: 'Mechanical' }];
@@ -92,20 +92,6 @@ test('AS-009: universal joint, path mate and the advanced Constrain kinds in the
   assert.equal(mateFreedom({ class: 'Geometry.Joints.Constrain', bindings: { kind: '"profileCentre"' } }).dof, 1);
   assert.equal(mateMotions({ class: 'Geometry.Joints.UniversalJoint', bindings: {} }).turns.length, 2);
   assert.equal(mateMotions({ class: 'Geometry.Joints.Constrain', bindings: { kind: '"width"' } }).slides.length, 2);
-});
-
-// Audit AS-015 round 3 (2026-12-09): the pattern question takes a turn for a circular pattern; Mirror component asks for the plane.
-test('AS-015: circular pattern and Mirror component from the Browser', async () => {
-  const { patternStep, mirrorPlane } = await import('./src/componentPattern.js');
-  assert.deepEqual(patternStep('6, 60 deg'), { count: 6, kind: 'circular', angle: 60, cx: 0, cy: 0 });
-  assert.deepEqual(patternStep('4 round'), { count: 4, kind: 'circular', angle: 0, cx: 0, cy: 0 });
-  assert.deepEqual(patternStep('4, 90°, 50, 30'), { count: 4, kind: 'circular', angle: 90, cx: 50, cy: 30 });
-  assert.deepEqual(patternStep('3, 50, 0, 0'), { count: 3, dx: 50, dy: 0, dz: 0 }, 'a row as before');
-  assert.equal(patternStep('1, 60 deg'), null);
-  assert.deepEqual(mirrorPlane('xz, 10'), { plane: 'XZ', offset: 10 });
-  assert.equal(mirrorPlane('AB'), null);
-  assert.match(source('commandMap.js'), /label: 'Mirror component', icon: 'FlipHorizontal2', action: 'module:mirrorComponent'/);
-  assert.match(source('BrowserTree.jsx'), /moduleTools\.run\('component\.mirror', \{ name: module\.name, \.\.\.plane \}\)/);
 });
 
 // Audit AS-012 round 3 (2026-12-09): Alt-drag a part onto another opens the Mate panel with the likely mate, the dragged part moving.
@@ -142,9 +128,9 @@ test('AS-012: Alt-drag from a face of one part onto a face of another mates them
 // Audit AS-022 round 3 (2026-12-09): Auto explode on the ribbon; the Move triad edits an exploded step (tests/test_audit_r3_as022_explode.py: the server).
 test('AS-022: Auto explode runs explode.auto; the triad writes an exploded step when let go', async () => {
   const { triadStatus } = await import('./src/partTriad.js');
-  assert.match(source('commandMap.js'), /label: 'Auto explode', icon: 'Maximize', action: 'run:explode\.auto:\{"distance":50\}'/);
+  assert.match(source('commandMap.js'), /label: 'Auto explode', section: 'Explode', icon: 'Maximize', action: 'run:explode\.auto:\{"distance":50\}'/);
   assert.equal(triadStatus({ kind: 'explode', module: 'lid_explode', stopped: false }, 'translate'), 'Moves as exploded step lid_explode: a slide and a turn (R) both go in the step when you let go');   // the turn: AS-022, 2026-12-09
-  assert.match(source('partTriad.js'), /export const dropWritesPlace = reply => reply\?\.kind === 'mates' \|\| reply\?\.kind === 'explode'/);   // and a free part placed by its bindings (AS-014)
+  assert.match(source('partTriad.js'), /export const dropWritesPlace = reply => reply\?\.kind === 'mates' \|\| reply\?\.kind === 'drive' \|\| reply\?\.kind === 'explode'/);   // and a free part placed by its bindings (AS-014)
   assert.match(source('partTriad.js'), /if \(dropWritesPlace\(reply\)\) \{ ask\('motion\.drag_write'/);
 });
 

@@ -89,8 +89,14 @@ def agent_status(root: Path, preferred: str = '') -> dict:
 
 
 def run_start(root: Path, project: str, source_path: str, task: str, budget: dict | None = None, objective: dict | None = None, model: str = '', escalate: bool = False, variants: int = 1, safe: bool = False,
-              attachments: list | None = None, spec: bool = False, agent: str = '') -> dict:
+              attachments: list | None = None, spec: bool = False, agent: str = '', plan_first: bool = False, variant_models: list | None = None, goal: str = '', show_thinking: bool = False) -> dict:
+    """Start an agent run, or 2-3 variants of one. `variant_models` (the Arena) names a model per variant, in order; '' keeps the agent model.
+    `goal` (/goal in the Chat) is a requirement id of the Brief: the run stops when it passes."""
     from mtstudio.harness import design_agent, model_answerer
+    if goal and int(variants or 1) > 1:
+        raise ValueError('A goal run is one run: start variants with /variant instead.')
+    if plan_first and int(variants or 1) > 1:
+        raise ValueError('Plan first works with one variant: a plan is read and approved for one run.')
     if agent:   # an agent written for the project (harness/agents/<name>.md): its model, limits and instructions
         from mtstudio.harness import agents
         settings = agents.run_settings(agents.read_agent(root, project, agent), task, budget, model, safe)
@@ -100,15 +106,55 @@ def run_start(root: Path, project: str, source_path: str, task: str, budget: dic
         raise ValueError(status['note'])
     client = model_answerer.OllamaClient(status['endpoint'], status['model'])
     if int(variants or 1) > 1:   # the same task from up to three angles, one after the other; each is its own proposal
-        members = design_agent.start_variants(root, project, source_path=source_path, task=task, client=client, model=status['model'], count=int(variants), budget=budget, objective=objective, mode='safe' if safe else '')
-        return {'id': members[0]['id'], 'status': members[0]['status'], 'job': members[0].get('job'), 'group': members[0]['group'], 'ids': [member['id'] for member in members]}
+        choices = _variant_choices(root, variant_models, status['model'])
+        members = design_agent.start_variants(root, project, source_path=source_path, task=task, client=client, model=status['model'], count=int(variants), budget=budget, objective=objective, mode='safe' if safe else '',
+                                              choices=choices)
+        return {'id': members[0]['id'], 'status': members[0]['status'], 'job': members[0].get('job'), 'group': members[0]['group'], 'ids': [member['id'] for member in members], 'models': [member['model'] for member in members]}
     ladder = []
     if escalate:   # a stuck run goes to a bigger installed model on its own, up to two steps up
         from mtstudio.studio import studio_helper_model as roles
         ladder = [(model_answerer.OllamaClient(row['base_url'], row['model']), row['model']) for row in roles.escalation_ladder(root, {'base_url': status['endpoint'], 'model': status['model']})]
     run = design_agent.start(root, project, source_path=source_path, task=task, client=client, model=status['model'], budget=budget, objective=objective, ladder=ladder, mode='safe' if safe else '',
-                             attachments=attachments, spec=spec, agent=agent)
+                             attachments=attachments, spec=spec, agent=agent, plan_first=plan_first, goal=goal, show_thinking=show_thinking, report={})   # a fault of Studio it meets: drafted on its card
     return {key: run.get(key) for key in ('id', 'status', 'job')}
+
+
+def _variant_choices(root: Path, names, default: str) -> list | None:
+    """The Arena: a (client, model) pair per variant that names a model other than the agent's, None for the others. None when no variant does."""
+    from mtstudio.harness import model_answerer
+    if not names:
+        return None
+    if not isinstance(names, list) or len(names) > 3:
+        raise ValueError('Name at most one model per variant.')
+    choices = []
+    for name in names:
+        name = str(name or '').strip()
+        if len(name) > 80:
+            raise ValueError('That is not a model name.')
+        if not name or name == default:
+            choices.append(None)
+            continue
+        status = agent_status(root, name)
+        if not status['ready']:
+            raise ValueError(status['note'])
+        choices.append((model_answerer.OllamaClient(status['endpoint'], status['model']), status['model']))
+    return choices if any(choices) else None
+
+
+def run_build_plan(root: Path, project: str, run_id: str, plan: str, model: str = '', by: str = '') -> dict:
+    """A person builds a plan-first run's plan, as written or edited: the same run continues with it as its guide, on the agent model from Preferences."""
+    from mtstudio.harness import design_agent, model_answerer
+    status = agent_status(root, model)
+    if not status['ready']:
+        raise ValueError(status['note'])
+    client = model_answerer.OllamaClient(status['endpoint'], status['model'])
+    run = design_agent.build_plan(root, project, run_id, plan=str(plan or ''), client=client, model=status['model'], by=(by or 'A person').strip()[:80] or 'A person')
+    return {key: run.get(key) for key in ('id', 'status', 'job', 'plan')}
+
+
+def run_discard_plan(root: Path, project: str, run_id: str, by: str = '') -> dict:
+    from mtstudio.harness import runs
+    return runs.discard_plan(root, project, run_id, (by or 'A person').strip()[:80] or 'A person')
 
 
 def run_resume(root: Path, project: str, run_id: str, model: str = '', carry: bool = True) -> dict:
@@ -120,14 +166,47 @@ def run_resume(root: Path, project: str, run_id: str, model: str = '', carry: bo
     earlier = runs.resume_plan(root, project, run_id)
     client = model_answerer.OllamaClient(status['endpoint'], status['model'])
     run = design_agent.start(root, project, source_path=earlier['source_path'], task=earlier['task'], client=client, model=status['model'], budget=earlier.get('budget'),
-                             objective=earlier.get('objective'), parent=run_id, seed=earlier.get('script') if carry and design_agent.carryable(earlier) else None, mode=earlier.get('mode') or '')
+                             objective=earlier.get('objective'), parent=run_id, seed=earlier.get('script') if carry and design_agent.carryable(earlier) else None, mode=earlier.get('mode') or '',
+                             goal=earlier.get('goal') or '')
     return {key: run.get(key) for key in ('id', 'status', 'job')} | {'model': status['model'], 'carried': len(run.get('seed') or [])}
+
+
+_QUEUE_SEEN: dict = {}
+
+
+def gpu_queue_state(ttl: float = 10.0) -> dict:
+    """What the GPU queue (tools/gpu_queue.py) runs and holds now, read from its tickets: an agent run started here waits while a queued job
+    holds the GPUs (harness/gpu_gate.py), and Proposals says so beside Start (audit AW-022). This Studio's own runs (holding the queue) are not
+    listed: they share the slot. Read at most every `ttl` seconds."""
+    import time
+    from mtstudio.harness import run_cli
+    if _QUEUE_SEEN.get('at', 0) > time.monotonic() - ttl:
+        return _QUEUE_SEEN['state']
+    folder = run_cli.queue_folder()
+    running, waiting = [], 0
+    try:
+        tickets = sorted(folder.glob('*.json'), key=lambda path: path.stat().st_mtime, reverse=True)[:200]
+    except OSError:
+        tickets = []
+    for path in tickets:
+        found = run_cli.ticket(path.stem)
+        if not found:
+            continue
+        if found['state'] == 'running':
+            if str(found.get('name') or '').startswith('Studio run '):
+                continue
+            running.append(str(found.get('name') or found.get('id')))
+        elif found['state'] == 'waiting':
+            waiting += 1
+    state = {'running': running, 'waiting': waiting, 'paused': (folder / 'paused.pause').is_file()}
+    _QUEUE_SEEN.update(at=time.monotonic(), state=state)
+    return state
 
 
 def run_list(root: Path, project: str, model: str = '') -> dict:
     from mtstudio.harness import runs
     runs.recover(root, project)   # runs left working by a Studio that has since restarted are marked failed; live ones are left alone
-    return {'runs': runs.listing(root, project), 'agent': agent_status(root, model)}
+    return {'runs': runs.listing(root, project), 'agent': agent_status(root, model), 'gpu_queue': gpu_queue_state()}
 
 
 def _run_baseline(root: Path, project: str, run: dict):
@@ -151,7 +230,9 @@ def _variants(root: Path, project: str, run: dict):
 def run_read(root: Path, project: str, run_id: str) -> dict:
     from mtstudio.harness import runs
     run = runs.read(root, project, run_id)
-    return {**run, 'freshness': runs.freshness(root, run), 'baseline': _run_baseline(root, project, run), 'variants': _variants(root, project, run)}   # a proposal made on a model that has changed since says so
+    asked = runs.cancel_requested(root, run)   # Cancel was pressed: the page says it stops after the current model turn (audit AW-020)
+    return {**run, **({'cancel_requested': True, 'message': CANCEL_NOTE} if asked else {}), 'freshness': runs.freshness(root, run), 'baseline': _run_baseline(root, project, run),
+            'variants': _variants(root, project, run)}   # a proposal made on a model that has changed since says so
 
 
 def run_recheck(root: Path, project: str, run_id: str) -> dict:
@@ -189,17 +270,36 @@ def run_scratch(root: Path, project: str, run_id: str) -> dict:
     return {'id': run['id'], 'scratch': run['scratch']}
 
 
-def run_cancel(root: Path, project: str, run_id: str) -> dict:
+CANCEL_NOTE = 'Cancel requested: it stops after the model turn it is in (a large model can take a minute or two)'
+
+
+def run_cancel(root: Path, project: str, run_id: str, every: bool = False) -> dict:
+    """Stop a working run. A variant stops alone (its marker); `every` cancels the whole ask (every variant, and a ladder's later rungs).
+    A run that another Studio on this library or a command-line run works on gets the marker, which that process reads between model turns."""
     from mtstudio.harness import jobs, runs
     run = runs.read(root, project, run_id)
     if run['status'] not in {'queued', 'running', 'checking'}:
         raise ValueError(f'This run is {run["status"]}; there is nothing to cancel.')
+    marker = runs.cancel_marker(root, project, run_id)
+    if run.get('kind') == 'helper':   # a building helper stops alone at its marker; the agent that asked it carries on (design_agent._build_piece)
+        marker.write_text('cancel\n', encoding='utf-8')
+        return {**run, 'message': 'The helper stops before its next model turn; the agent that asked carries on.', 'cancel_requested': True}
+    if runs.headless_alive(run) or runs.foreign_owner(run):   # a command-line run (harness/run_cli.py) or another Studio stops at the marker before its next model turn
+        marker.write_text('cancel\n', encoding='utf-8')
+        return {**run, 'message': CANCEL_NOTE, 'cancel_requested': True}
     try:
-        jobs.MANAGER.cancel(run.get('job') or '')
-        return runs.cancel_queued(root, project, run_id)   # a queued run never reaches the agent, so it is cancelled here
+        job = jobs.MANAGER.get(run.get('job') or '')
     except ValueError:   # the Studio restarted and the job is gone: the run can only be marked failed
         runs.recover(root, project)
-    return runs.read(root, project, run_id)
+        return runs.read(root, project, run_id)
+    if run.get('group') and job.kind == 'agent-variants' and not every:   # this variant only: the others of the ask carry on (audit AW-002)
+        marker.write_text('cancel\n', encoding='utf-8')
+        if run['status'] == 'queued':
+            return runs.cancel_queued(root, project, run_id)
+        return {**run, 'message': CANCEL_NOTE, 'cancel_requested': True}
+    jobs.MANAGER.cancel(job.id)
+    done = runs.cancel_queued(root, project, run_id)   # a queued run never reaches the agent, so it is cancelled here
+    return {**done, **({'message': CANCEL_NOTE, 'cancel_requested': True} if done['status'] in runs.WORKING else {})}
 
 
 # ---- evidence --------------------------------------------------------------------------------------------------------------------
@@ -237,6 +337,47 @@ def rules_read(root: Path, project: str) -> dict:
     """What a person has fenced off for agents: protected values and allowed engagements."""
     from mtstudio.harness import allowances, lessons, protected
     return {'protected': protected.read(root, project), 'allow': allowances.read(root, project), 'lessons': lessons.read(root, project)}
+
+
+def clash_accept(root: Path, payload: dict) -> dict:
+    """Review > Interference: a person accepts overlaps or gaps, or takes one back ({'forget': true}, named by the rule's own patterns)."""
+    from mtstudio.harness import allowances, guards
+    project = guards.project_of(str(payload.get('path') or ''))
+    if not project:
+        raise ValueError('Accepted pairs are kept with a User Library project: save this model in one first.')
+    if payload.get('forget'):
+        return {'allow': allowances.forget(root, project, str(payload.get('a') or ''), str(payload.get('b') or ''))}
+    pairs = payload.get('pairs')
+    if not isinstance(pairs, list) or not pairs or not all(isinstance(pair, dict) for pair in pairs):
+        raise ValueError('Send the pairs to accept.')
+    allow = allowances.accept(root, project, pairs, reason=str(payload.get('reason') or ''))
+    return {'allow': allow, 'rules': [[allowances._exactly(pair['a']), allowances._exactly(pair['b'])] for pair in pairs], 'on': allow[-1].get('on', '')}
+
+
+def stack_keep(root: Path, payload: dict) -> dict:
+    """Review > Tolerance stack-up: a person saves a stack with the project, or removes one ({'forget': true, 'name'})."""
+    from mtstudio.harness import guards, tolerance_stack
+    project = guards.project_of(str(payload.get('path') or ''))
+    if not project:
+        raise ValueError('Tolerance stacks are kept with a User Library project: save this model in one first.')
+    if payload.get('forget'):
+        return {'stacks': tolerance_stack.remove(root, project, str(payload.get('name') or ''))}
+    return {'stacks': tolerance_stack.save(root, project, payload.get('stack'))}
+
+
+def watch_keep(root: Path, payload: dict) -> dict:
+    """Review > Watched values: a person adds or changes a watched value of a model, or drops one ({'forget': true, 'name'})."""
+    from mtstudio.harness import guards, watches
+    path = str(payload.get('path') or '')
+    project = guards.project_of(path)
+    if not project:
+        raise ValueError('Watched values are kept with a User Library project: save this model in one first.')
+    if payload.get('forget'):
+        return {'rows': watches.remove(root, project, path, str(payload.get('name') or ''))}
+    row = payload.get('row')
+    if not isinstance(row, dict):
+        raise ValueError('Send the value to watch.')
+    return {'rows': watches.save(root, project, {**row, 'file': path})}
 
 
 def rules_save(root: Path, project: str, rules, allow) -> dict:

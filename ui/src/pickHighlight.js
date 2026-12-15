@@ -1,6 +1,6 @@
 // What a point-pick hover lights up: the whole B-rep face under the cursor, or the whole edge.
 // The kernel sends `face_ends` with each solid mesh: the triangles of face k end at face_ends[k], so a hit triangle maps to its exact face
-// (no guessing from normals). Edges are the drawn segments (pairs of points, EdgesGeometry); an edge is the chain of segments that
+// (no guessing from normals). Edges are the drawn segments (pairs of points, shapeEdges.js); an edge is the chain of segments that
 // join end to end without a sharp turn.
 
 // The [start, end) triangle range of the face that holds triangle `triangle`, or null when the mesh carries no face ranges.

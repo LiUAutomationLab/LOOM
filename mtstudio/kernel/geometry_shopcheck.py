@@ -15,6 +15,7 @@ CHECKS = (
     ('holes', 'Hole check', 'geometry_holes', 'hole_check', 'holecheck'),
     ('routes', 'Route check', 'geometry_routecheck', 'route_check', 'routecheck'),
     ('fasteners', 'Fit check', 'geometry_fasteners_check', 'fastener_check', 'fastenercheck'),
+    ('strength', 'Strength check', 'geometry_strength', 'strength_check', 'strengthcheck'),
 )
 
 
@@ -44,7 +45,7 @@ def shop_check(meshes):
         status = 'fail' if counts['fail'] else 'warn' if counts['warn'] else 'ok'
         rows.append([title, status, counts['ok'], counts['warn'], counts['fail'], first, export])
     if not rows:
-        raise ValueError('None of the checks applies to this model: it has no sheet metal, welds, plastic walls, holes, pipe or cable runs or fasteners to check')
+        raise ValueError('None of the checks applies to this model: it has no sheet metal, welds, plastic walls, holes, pipe or cable runs, fasteners or strength checks')
     out = io.StringIO()
     writer = csv.writer(out, lineterminator=chr(10))
     writer.writerow(['check', 'status', 'ok', 'warnings', 'failures', 'first', 'export'])

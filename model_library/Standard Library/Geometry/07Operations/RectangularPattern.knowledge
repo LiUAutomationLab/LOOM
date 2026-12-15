@@ -13,7 +13,7 @@ knowledge Geometry.Operations.RectangularPattern {
   input skipInstances "places left empty by instance number, row by row; the original is 0";
   input join "on fuses copies that touch or overlap into one solid";
   input alignment "left keeps the original first; centre centres the grid on it; right makes it last";
-  input reverse "runs both directions the other way";
+  input flip "runs both directions the other way";
   notFor "a grid of pockets or holes cut into a part on its own: leave join off and give the copies to BooleanDifference as its tools list, one cut for all";
   aliases { "rectangular pattern"; "grid pattern"; "grid array"; }
   shows { kind pattern; why "copies features or solids in a pattern"; }

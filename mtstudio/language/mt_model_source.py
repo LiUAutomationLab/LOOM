@@ -138,7 +138,7 @@ def model_source(architecture: dict, geometry: dict | None, recipe: dict | None,
             text = re.sub(r"__unit_(m|rad)\(([^()]+)\)", r"\2 \1", text)
         except (SyntaxError, RecursionError):
             pass
-        return re.sub(r"\b[A-Za-z_]\w*\b", lambda match: "configuration." + parameters[match[0]] if match[0] in parameters else match[0], text)
+        return re.sub(r"\b[A-Za-z_]\w*\b", lambda match: "parameters." + parameters[match[0]] if match[0] in parameters else match[0], text)
 
     def quoted(value):
         return json.dumps(value, ensure_ascii=True)
@@ -147,7 +147,7 @@ def model_source(architecture: dict, geometry: dict | None, recipe: dict | None,
         return "[" + ", ".join(str(value) for value in values) + "]"
 
     lines = [f"MT {symbol(architecture.get('product', {}).get('id', 'Product'))} {{", "  descriptor { version \"0.4\"; usage Instance; }",
-             "  naturalLanguage { summary " + json.dumps(architecture.get('product', {}).get('role', ''), ensure_ascii=True) + "; }", "  configuration {"]
+             "  about { summary " + json.dumps(architecture.get('product', {}).get('role', ''), ensure_ascii=True) + "; }", "  parameters {"]
     for item in geometry.get("parameters", []):
         kind = item.get("type", "Real")
         bounds = f" domain [{item['minimum']} {item.get('unit', '')}, {item['maximum']} {item.get('unit', '')}]" if "minimum" in item and "maximum" in item else ""

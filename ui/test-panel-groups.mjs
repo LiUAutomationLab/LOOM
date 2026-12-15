@@ -63,13 +63,13 @@ test('the feature panel draws the groups and keeps their rows out of the steps a
 // added to either class shows up here.
 const classRows = file => {
   const text = readFileSync(new URL(`../model_library/Standard Library/Geometry/12SheetMetal/${file}.mt`, import.meta.url), 'utf8');
-  const config = text.slice(text.indexOf('configuration {'));
+  const config = text.slice(text.indexOf('parameters {'));
   return [...config.matchAll(/parameter (\S+) (\w+)([^;]*);/g)].map(([, type, name, rest]) => ({ name, type, required: /\brequired\b/.test(rest), default: /default (.+?)(?:$| optional)/.exec(rest)?.[1] }));
 };
 
 test('Edge flange and Hem fold their relief, insets, position, corner and other rows away, leaving the common case', () => {
   const flange = classRows('EdgeFlange'), hem = classRows('Hem');
-  assert.equal(flange.length, 24);   // + kFactor, reliefRatio, lengths, upTo (audit SM-008, SM-017, SM-018)
+  assert.equal(flange.length, 27);   // + kFactor, reliefRatio, lengths, upTo (audit SM-008, SM-017, SM-018), upToFace, upToSolid, merge (TR-049)
   const left = (cls, rows) => { const grouped = groupedNames(groupsFor(cls, rows)); return rows.filter(row => !grouped.has(row.name)).map(row => row.name); };
   assert.deepEqual(left('Geometry.SheetMetal.EdgeFlange', flange), ['sheet', 'at', 'length', 'angle', 'bendRadius']);
   assert.deepEqual(left('Geometry.SheetMetal.Hem', hem), ['sheet', 'at', 'length', 'gap', 'style']);

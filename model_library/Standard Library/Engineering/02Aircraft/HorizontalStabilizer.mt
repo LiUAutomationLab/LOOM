@@ -1,6 +1,6 @@
 MT HorizontalStabilizer {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "Represents one horizontal tail surface providing pitch stability and trim authority.";
     concepts {
       PhysicalArchitecture.LiftingSurface;
@@ -8,7 +8,7 @@ MT HorizontalStabilizer {
     }
   }
 
-  configuration {
+  parameters {
     parameter Length span domain [0.5 m, 30 m] default 5 m;
     parameter Length rootChord domain [0.2 m, 10 m] default 1.5 m;
     parameter Angle sweep domain [-10 deg, 60 deg] default 30 deg;

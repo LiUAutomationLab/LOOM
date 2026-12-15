@@ -132,7 +132,7 @@ def preview_reuse(root, index: KnowledgeIndex, payload):
     project, path, template = payload.get('project'), payload.get('source_path'), payload.get('template_path')
     if not all(isinstance(value, str) for value in (project, path, template)):
         raise ValueError('Choose a project, MT file, and reusable class')
-    if path not in index.allowed_paths(project) or template not in index.allowed_paths(project):
+    if not index.has_path(project, path) or not index.has_path(project, template):
         raise ValueError('MT file or reusable class is outside the active project')
     if not template.startswith(f'User Library/{project}/') or '/library/' not in template:
         raise ValueError('Choose a reusable class in this project library')
@@ -251,7 +251,7 @@ def undo_reuse(root, index: KnowledgeIndex, payload):
         if not receipt or receipt[:3] != (str(Path(root).resolve()), payload.get('project'), payload.get('source_path')):
             raise ValueError('This undo receipt is unavailable or belongs to another MT file')
         _, project, path, applied_hash, backup_path = receipt
-        if path not in index.allowed_paths(project):
+        if not index.has_path(project, path):
             raise ValueError('MT file is outside the active project')
         backup = Path(backup_path).resolve()
         backup_root = Path(root).resolve().parent / 'output' / 'backups'

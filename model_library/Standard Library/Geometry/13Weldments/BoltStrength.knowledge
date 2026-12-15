@@ -1,0 +1,25 @@
+knowledge Geometry.Weldments.BoltStrength {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person; where each formula was read stands in mtstudio/physics/hand_checks.py";
+  works "bolts in clearance holes, the load through the middle of the group";
+  notFor "slip of tightened bolts, prying, the head pulled through the plate, fatigue, loads that turn the group: not checked";
+  input joint "the bolts that share the load; nuts, washers and plates among them are left out";
+  input shear "the whole force along the joint, in kN, with your load factors in it";
+  input tension "the whole force that pulls the parts apart, in kN, with your load factors in it";
+  input grade "the strength class; empty reads it from the bolts";
+  input shearPlanes "how many cuts go through each one: 1 in a lap joint, 2 with a plate on both sides";
+  input threadInShear "off when the plain shank stands where the plates meet";
+  input plateThickness "of the thinnest plate that carries the load; with a plate on both sides, half of the middle one if that is less";
+  input plateMaterial "a material of the app that has an ultimate strength; or give plateStrength";
+  input plateStrength "the ultimate strength of that plate in MPa";
+  input edgeDistance "from the middle of the hole to the edge the load points at";
+  input sideDistance "from the middle of the hole to the edge beside it; 0 takes the same as edgeDistance";
+  input pitch "from hole to hole along the load; 0 when there is one, or they stand at least 3.75 holes apart";
+  input partialFactor "1.25 is the value EN 1993-1-8 recommends; your country may ask another";
+  input hole "its diameter; 0 takes the usual clearance hole";
+  input size "such as M12; empty reads it from the bolts";
+  input count "how many bolts share the load; 0 counts the ones clicked";
+  returns "changed";
+  effects "volume same, bodies same";
+  shows { kind output; why "a check: the joint stays as it was"; }
+  aliases { "bolt strength"; "screw strength"; "bolt shear"; "bolted joint check"; "bearing"; "tear-out"; }
+}

@@ -1,0 +1,22 @@
+{
+ "ladder rung pitch": {"least": 225, "most": 300, "unit": "mm", "confirmed": true, "source": "EN ISO 14122-4 as given in Praxishandbuch A 3.4 Steigleitern (res.jedermann.de)"},
+ "ladder width": {"least": 400, "most": 600, "unit": "mm", "confirmed": true, "source": "between the side rails: EN ISO 14122-4 as given in Praxishandbuch A 3.4 Steigleitern (res.jedermann.de)"},
+ "ladder wall gap": {"least": 200, "unit": "mm", "confirmed": true, "source": "ISO 14122-4:2016, free sample pages (standards.iteh.ai); 150 where a pipe or tray crosses"},
+ "ladder above landing": {"least": 1100, "unit": "mm", "confirmed": true, "source": "BG BAU B 133 and DGUV Information 208-032"},
+ "ladder without fall protection": {"most": 3000, "unit": "mm", "confirmed": true, "source": "EN ISO 14122-4 as given in DGUV Information 208-032 (publikationen.dguv.de) and BG BAU B 133; 5000 on buildings"},
+ "ladder with a cage": {"most": 10000, "unit": "mm", "confirmed": true, "source": "DGUV Information 208-032 and BG BAU B 133"},
+ "ladder rest platforms": {"most": 6000, "unit": "mm", "confirmed": true, "source": "EN ISO 14122-4 as given in DGUV Information 208-032, for ladders over 10000 in all"},
+ "cage start": {"least": 2200, "most": 3000, "unit": "mm", "confirmed": true, "source": "DGUV Information 208-032"},
+ "cage above landing": {"least": 1000, "unit": "mm", "confirmed": true, "source": "DGUV Information 208-032, ladders on buildings"},
+ "cage hoop pitch": {"most": 1500, "unit": "mm", "confirmed": false, "source": "from memory of EN ISO 14122-4, whose text is not free"},
+ "cage bar pitch": {"most": 300, "unit": "mm", "confirmed": false, "source": "from memory of EN ISO 14122-4, whose text is not free"},
+ "cage depth": {"least": 650, "most": 800, "proposed": 700, "unit": "mm", "confirmed": false, "source": "from memory of EN ISO 14122-4, whose text is not free; from the rungs to the back of the cage"},
+ "stair slope": {"least": 30, "most": 38, "unit": "degrees", "confirmed": true, "source": "EN ISO 14122-3 as given by Suva, Sichere Treppen an Maschinen (suva.ch)"},
+ "stair width": {"least": 800, "unit": "mm", "confirmed": true, "source": "EN ISO 14122-3 as given by Suva; the standard has exceptions"},
+ "stair step": {"least": 600, "most": 660, "unit": "mm", "confirmed": true, "source": "two risers and a going: EN ISO 14122-3 as given by Suva"},
+ "stair flight": {"most": 3000, "unit": "mm", "confirmed": true, "source": "EN ISO 14122-3 as given by Suva"},
+ "stair of one flight": {"most": 4000, "unit": "mm", "confirmed": true, "source": "EN ISO 14122-3 as given by Suva"},
+ "stair landing": {"least": 800, "unit": "mm", "confirmed": true, "source": "EN ISO 14122-3 as given by Suva, and never less than the stair is wide"},
+ "rail height": {"least": 1100, "unit": "mm", "confirmed": true, "source": "asked on machines: Suva, Geländer - auf die Höhe kommt es an (suva.ch)"},
+ "toe board": {"least": 100, "unit": "mm", "confirmed": true, "source": "EN ISO 14122-3 as given by makers of guard rails (axelent.de); starts at most 10 above the floor"}
+}

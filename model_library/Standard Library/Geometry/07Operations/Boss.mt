@@ -1,15 +1,14 @@
 MT Boss {
   descriptor { version "0.2"; usage Template; }
-  naturalLanguage { summary "A screw boss: a round post standing up (+Z) from a flat face with a blind hole down its middle, for a self-tapping screw or a heat-set insert. x, y, z is the centre of the post where it meets the face. The post is joined to the part (it starts 1% of its height inside, so no coplanar faces remain) and the hole starts at the top of the post and goes holeDepth down; keep holeDepth no deeper than the height plus the wall below. draft leans the outside of the post inward by that angle so it leaves the mould (the diameter is at the foot); rootFillet rounds the edge where the post meets the face; ribs adds that many support ribs (gussets) round the post, ribThickness thick, reaching ribLength out from the post and ribHeight up it (sloping down to the face), the first along +X. Place several with Linear pattern or one Boss per point. at (a pick on any face of the solid) stands the boss on that face at the pick, along its outward normal, instead of on a +Z face at x, y, z (spin turns it, and its ribs, about the normal). useRule true takes the draft (at least the rule's least draft) and the rib thickness (the rule's rib ratio times its typical wall) from the part's plastic rule (Assign plastic rule; default otherwise)."; useWhen "Add a round post with a blind hole to a flat face for a self-tapping screw or heat-set insert."; }
-  methodSignature {
-    value Solid solid source configuration.solid;
-    value Length x source configuration.x;
-    value Length y source configuration.y;
-    value Length z source configuration.z;
-    values configuration;
-    output Solid solid source algorithm.placed.solid;
+  about { summary "A screw boss: a round post standing up (+Z) from a flat face with a blind hole down its middle, for a self-tapping screw or a heat-set insert. x, y, z is the centre of the post where it meets the face. The post is joined to the part (it starts 1% of its height inside, so no coplanar faces remain) and the hole starts at the top of the post and goes holeDepth down; keep holeDepth no deeper than the height plus the wall below. draft leans the outside of the post inward by that angle so it leaves the mould (the diameter is at the foot); rootFillet rounds the edge where the post meets the face; ribs adds that many support ribs (gussets) round the post, ribThickness thick, reaching ribLength out from the post and ribHeight up it (sloping down to the face), the first along +X. Place several with Linear pattern or one Boss per point. at (a pick on any face of the solid) stands the boss on that face at the pick, along its outward normal, instead of on a +Z face at x, y, z (spin turns it, and its ribs, about the normal). useRule true takes the draft (at least the rule's least draft) and the rib thickness (the rule's rib ratio times its typical wall) from the part's plastic rule (Assign plastic rule; default otherwise)."; useWhen "Add a round post with a blind hole to a flat face for a self-tapping screw or heat-set insert."; }
+  outputs {
+    value Solid solid source parameters.solid;
+    value Length x source parameters.x;
+    value Length y source parameters.y;
+    value Length z source parameters.z;
+    output Solid solid source steps.placed.solid;
   }
-  configuration {
+  parameters {
     parameter Solid solid required;
     parameter Length x default 0 m; parameter Length y default 0 m; parameter Length z default 0 m;
     parameter Length diameter domain [0.0001 m,10 m] default 6 mm;
@@ -26,7 +25,7 @@ MT Boss {
     parameter Angle spin domain [-360 deg,360 deg] default 0 deg;
     parameter Boolean useRule default false;
   }
-  algorithm {
+  steps {
     module Geometry.Operations.FaceFrame local;
     local.solid = inputs.solid;
     local.at = inputs.at;

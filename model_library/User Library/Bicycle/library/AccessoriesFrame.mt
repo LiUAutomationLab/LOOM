@@ -1,12 +1,10 @@
 MT AccessoriesFrame {
-  descriptor { generatedBy "tools/models/gen_bicycle.py"; version "0.1"; usage Template; }
-  naturalLanguage { summary "Bottle on a cage bolted to down-tube bosses (base bar, tabs, rails and two hoops), tail light, rear reflectors, rear mudguard with its stays. Built at the bottom bracket, mated to the frame."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> parts source algorithm.parts;
+  descriptor { generatedBy "tools/models/gen_bicycle.py"; role Part; version "0.1"; usage Template; }
+  about { summary "Bottle on a cage bolted to down-tube bosses (base bar, tabs, rails and two hoops), tail light, rear reflectors, rear mudguard with its stays. Built at the bottom bracket, mated to the frame."; }
+  outputs {
+    output List<Solid> parts source steps.parts;
   }
-  configuration {
-    parameter Length wheelbase domain [0.8 m,1.3 m] default 1.00 m;
+  parameters {
     parameter Length wheelR domain [0.2 m,0.45 m] default 0.34 m;
     parameter Length bbX domain [0.3 m,0.6 m] default 0.41 m;
     parameter Length bbDrop domain [0 m,0.15 m] default 0.07 m;
@@ -16,13 +14,10 @@ MT AccessoriesFrame {
     parameter Length headTopZ domain [0.6 m,1.0 m] default 0.855 m;
     parameter Angle headAngle domain [60 deg,85 deg] default 73 deg;
     parameter Length headLen domain [0.08 m,0.3 m] default 0.17 m;
-    parameter Length crankLen domain [0.14 m,0.2 m] default 0.1725 m;
-    parameter Angle crankAngle domain [-90 deg,90 deg] default -25 deg;
   }
-  algorithm {
+  steps {
     let List<Solid> parts = [];
     let Length az = inputs.wheelR;
-    let Length fx = inputs.wheelbase;
     let Length bbx = inputs.bbX;
     let Length bbz = inputs.wheelR - inputs.bbDrop;
     let Length stx = inputs.bbX - inputs.seatLen * cos(inputs.seatAngle);
@@ -31,8 +26,6 @@ MT AccessoriesFrame {
     let Length htz = inputs.headTopZ;
     let Length hbx = inputs.headTopX + inputs.headLen * cos(inputs.headAngle);
     let Length hbz = inputs.headTopZ - inputs.headLen * sin(inputs.headAngle);
-    let Length bx = inputs.headTopX - 0.0415 m * cos(inputs.headAngle) + 0.10 m;
-    let Length bz = inputs.headTopZ + 0.0415 m * sin(inputs.headAngle) + 0.012 m;
     module Collections.Math.SquareRootReal dtLen;
     dtLen.value = (((hbx + (htx - hbx) * 0.28) - bbx) / 1 m) * (((hbx + (htx - hbx) * 0.28) - bbx) / 1 m) + (((hbz + (htz - hbz) * 0.28) - bbz) / 1 m) * (((hbz + (htz - hbz) * 0.28) - bbz) / 1 m);
     let Real tx = (((hbx + (htx - hbx) * 0.28) - bbx) / 1 m) / dtLen.root;
@@ -42,12 +35,12 @@ MT AccessoriesFrame {
     let Real axx = tx;
     let Real axz = tz;
     module Bicycle.library.Strut cageBar_1;
-    cageBar_1.x1 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + -0.04 m * tx + 0.036500000000000005 m * nx) - bbx);
+    cageBar_1.x1 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + -0.04 m * tx + 0.0365 m * nx) - bbx);
     cageBar_1.y1 = 0 m;
-    cageBar_1.z1 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + -0.04 m * tz + 0.036500000000000005 m * nz) - bbz);
-    cageBar_1.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.04 m * tx + 0.036500000000000005 m * nx) - bbx);
+    cageBar_1.z1 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + -0.04 m * tz + 0.0365 m * nz) - bbz);
+    cageBar_1.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.04 m * tx + 0.0365 m * nx) - bbx);
     cageBar_1.y2 = 0 m;
-    cageBar_1.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.04 m * tz + 0.036500000000000005 m * nz) - bbz);
+    cageBar_1.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.04 m * tz + 0.0365 m * nz) - bbz);
     cageBar_1.radius = 0.004 m;
     cageBar_1.material = "Aluminium 6061";
     module Geometry.Operations.BodyAppearance cageBar1Paint;
@@ -71,9 +64,9 @@ MT AccessoriesFrame {
     cageRail_3.x1 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + -0.032 m * tx + 0.0265 m * nx) - bbx);
     cageRail_3.y1 = 0.0392 m;
     cageRail_3.z1 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + -0.032 m * tz + 0.0265 m * nz) - bbz);
-    cageRail_3.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + -0.032 m * tx + 0.07530000000000002 m * nx) - bbx);
+    cageRail_3.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + -0.032 m * tx + 0.0753 m * nx) - bbx);
     cageRail_3.y2 = 0.0392 m;
-    cageRail_3.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + -0.032 m * tz + 0.07530000000000002 m * nz) - bbz);
+    cageRail_3.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + -0.032 m * tz + 0.0753 m * nz) - bbz);
     cageRail_3.radius = 0.0022 m;
     cageRail_3.material = "Aluminium 6061";
     module Geometry.Operations.BodyAppearance cageRail3Paint;
@@ -84,9 +77,9 @@ MT AccessoriesFrame {
     cageRail_4.x1 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + -0.032 m * tx + 0.0265 m * nx) - bbx);
     cageRail_4.y1 = -0.0392 m;
     cageRail_4.z1 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + -0.032 m * tz + 0.0265 m * nz) - bbz);
-    cageRail_4.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + -0.032 m * tx + 0.07530000000000002 m * nx) - bbx);
+    cageRail_4.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + -0.032 m * tx + 0.0753 m * nx) - bbx);
     cageRail_4.y2 = -0.0392 m;
-    cageRail_4.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + -0.032 m * tz + 0.07530000000000002 m * nz) - bbz);
+    cageRail_4.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + -0.032 m * tz + 0.0753 m * nz) - bbz);
     cageRail_4.radius = 0.0022 m;
     cageRail_4.material = "Aluminium 6061";
     module Geometry.Operations.BodyAppearance cageRail4Paint;
@@ -110,9 +103,9 @@ MT AccessoriesFrame {
     cageRail_6.x1 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.032 m * tx + 0.0265 m * nx) - bbx);
     cageRail_6.y1 = 0.0392 m;
     cageRail_6.z1 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.032 m * tz + 0.0265 m * nz) - bbz);
-    cageRail_6.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.032 m * tx + 0.07530000000000002 m * nx) - bbx);
+    cageRail_6.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.032 m * tx + 0.0753 m * nx) - bbx);
     cageRail_6.y2 = 0.0392 m;
-    cageRail_6.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.032 m * tz + 0.07530000000000002 m * nz) - bbz);
+    cageRail_6.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.032 m * tz + 0.0753 m * nz) - bbz);
     cageRail_6.radius = 0.0022 m;
     cageRail_6.material = "Aluminium 6061";
     module Geometry.Operations.BodyAppearance cageRail6Paint;
@@ -123,9 +116,9 @@ MT AccessoriesFrame {
     cageRail_7.x1 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.032 m * tx + 0.0265 m * nx) - bbx);
     cageRail_7.y1 = -0.0392 m;
     cageRail_7.z1 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.032 m * tz + 0.0265 m * nz) - bbz);
-    cageRail_7.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.032 m * tx + 0.07530000000000002 m * nx) - bbx);
+    cageRail_7.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.032 m * tx + 0.0753 m * nx) - bbx);
     cageRail_7.y2 = -0.0392 m;
-    cageRail_7.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.032 m * tz + 0.07530000000000002 m * nz) - bbz);
+    cageRail_7.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.032 m * tz + 0.0753 m * nz) - bbz);
     cageRail_7.radius = 0.0022 m;
     cageRail_7.material = "Aluminium 6061";
     module Geometry.Operations.BodyAppearance cageRail7Paint;
@@ -133,12 +126,12 @@ MT AccessoriesFrame {
     cageRail7Paint.colour = "#1b1c1e";
     append cageRail7Paint.solid to parts;
     module Bicycle.library.Strut cageRail_8;
-    cageRail_8.x1 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.07750000000000001 m * nx + -0.032 m * axx) - bbx);
+    cageRail_8.x1 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.0775 m * nx + -0.032 m * axx) - bbx);
     cageRail_8.y1 = 0.0392 m;
-    cageRail_8.z1 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.07750000000000001 m * nz + -0.032 m * axz) - bbz);
-    cageRail_8.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.07750000000000001 m * nx + 0.058199999999999995 m * axx) - bbx);
+    cageRail_8.z1 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.0775 m * nz + -0.032 m * axz) - bbz);
+    cageRail_8.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.0775 m * nx + 0.0582 m * axx) - bbx);
     cageRail_8.y2 = 0.0392 m;
-    cageRail_8.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.07750000000000001 m * nz + 0.058199999999999995 m * axz) - bbz);
+    cageRail_8.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.0775 m * nz + 0.0582 m * axz) - bbz);
     cageRail_8.radius = 0.0022 m;
     cageRail_8.material = "Aluminium 6061";
     module Geometry.Operations.BodyAppearance cageRail8Paint;
@@ -146,12 +139,12 @@ MT AccessoriesFrame {
     cageRail8Paint.colour = "#1b1c1e";
     append cageRail8Paint.solid to parts;
     module Bicycle.library.Strut cageRail_9;
-    cageRail_9.x1 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.07750000000000001 m * nx + -0.032 m * axx) - bbx);
+    cageRail_9.x1 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.0775 m * nx + -0.032 m * axx) - bbx);
     cageRail_9.y1 = (0 m - 0.0392 m);
-    cageRail_9.z1 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.07750000000000001 m * nz + -0.032 m * axz) - bbz);
-    cageRail_9.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.07750000000000001 m * nx + 0.058199999999999995 m * axx) - bbx);
+    cageRail_9.z1 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.0775 m * nz + -0.032 m * axz) - bbz);
+    cageRail_9.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.0775 m * nx + 0.0582 m * axx) - bbx);
     cageRail_9.y2 = (0 m - 0.0392 m);
-    cageRail_9.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.07750000000000001 m * nz + 0.058199999999999995 m * axz) - bbz);
+    cageRail_9.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.0775 m * nz + 0.0582 m * axz) - bbz);
     cageRail_9.radius = 0.0022 m;
     cageRail_9.material = "Aluminium 6061";
     module Geometry.Operations.BodyAppearance cageRail9Paint;
@@ -159,9 +152,9 @@ MT AccessoriesFrame {
     cageRail9Paint.colour = "#1b1c1e";
     append cageRail9Paint.solid to parts;
     module Geometry.Points.PointXYZ hoopC6;
-    hoopC6.x = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.07750000000000001 m * nx + 0.06 m * axx) - bbx);
+    hoopC6.x = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.0775 m * nx + 0.06 m * axx) - bbx);
     hoopC6.y = 0 m;
-    hoopC6.z = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.07750000000000001 m * nz + 0.06 m * axz) - bbz);
+    hoopC6.z = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.0775 m * nz + 0.06 m * axz) - bbz);
     module Geometry.Solids.Torus hoop_6;
     hoop_6.center = hoopC6.point;
     hoop_6.nx = axx;
@@ -176,9 +169,9 @@ MT AccessoriesFrame {
     hoopMat6Paint.colour = "#1b1c1e";
     append hoopMat6Paint.solid to parts;
     module Geometry.Points.PointXYZ hoopC14;
-    hoopC14.x = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.07750000000000001 m * nx + 0.14 m * axx) - bbx);
+    hoopC14.x = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.0775 m * nx + 0.14 m * axx) - bbx);
     hoopC14.y = 0 m;
-    hoopC14.z = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.07750000000000001 m * nz + 0.14 m * axz) - bbz);
+    hoopC14.z = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.0775 m * nz + 0.14 m * axz) - bbz);
     module Geometry.Solids.Torus hoop_14;
     hoop_14.center = hoopC14.point;
     hoop_14.nx = axx;
@@ -193,12 +186,12 @@ MT AccessoriesFrame {
     hoopMat14Paint.colour = "#1b1c1e";
     append hoopMat14Paint.solid to parts;
     module Geometry.Solids.HollowTube bottle_10;
-    bottle_10.x1 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.07750000000000001 m * nx + 0.001 m * axx) - bbx);
+    bottle_10.x1 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.0775 m * nx + 0.001 m * axx) - bbx);
     bottle_10.y1 = 0 m;
-    bottle_10.z1 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.07750000000000001 m * nz + 0.001 m * axz) - bbz);
-    bottle_10.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.07750000000000001 m * nx + 0.17 m * axx) - bbx);
+    bottle_10.z1 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.0775 m * nz + 0.001 m * axz) - bbz);
+    bottle_10.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.0775 m * nx + 0.17 m * axx) - bbx);
     bottle_10.y2 = 0 m;
-    bottle_10.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.07750000000000001 m * nz + 0.17 m * axz) - bbz);
+    bottle_10.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.0775 m * nz + 0.17 m * axz) - bbz);
     bottle_10.radius = 0.037 m;
     bottle_10.wall = 0.001 m;
     bottle_10.material = "Polyethylene";
@@ -207,12 +200,12 @@ MT AccessoriesFrame {
     bottle10Paint.colour = "#f1f1ee";
     append bottle10Paint.solid to parts;
     module Bicycle.library.Strut bottleBase_11;
-    bottleBase_11.x1 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.07750000000000001 m * nx + 0.0 m * axx) - bbx);
+    bottleBase_11.x1 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.0775 m * nx + 0.0 m * axx) - bbx);
     bottleBase_11.y1 = 0 m;
-    bottleBase_11.z1 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.07750000000000001 m * nz + 0.0 m * axz) - bbz);
-    bottleBase_11.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.07750000000000001 m * nx + 0.001 m * axx) - bbx);
+    bottleBase_11.z1 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.0775 m * nz + 0.0 m * axz) - bbz);
+    bottleBase_11.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.0775 m * nx + 0.001 m * axx) - bbx);
     bottleBase_11.y2 = 0 m;
-    bottleBase_11.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.07750000000000001 m * nz + 0.001 m * axz) - bbz);
+    bottleBase_11.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.0775 m * nz + 0.001 m * axz) - bbz);
     bottleBase_11.radius = 0.037 m;
     bottleBase_11.material = "Polyethylene";
     module Geometry.Operations.BodyAppearance bottleBase11Paint;
@@ -220,13 +213,13 @@ MT AccessoriesFrame {
     bottleBase11Paint.colour = "#f1f1ee";
     append bottleBase11Paint.solid to parts;
     module Geometry.Points.PointXYZ shoulderA;
-    shoulderA.x = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.07750000000000001 m * nx + 0.17 m * axx) - bbx);
+    shoulderA.x = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.0775 m * nx + 0.17 m * axx) - bbx);
     shoulderA.y = 0 m;
-    shoulderA.z = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.07750000000000001 m * nz + 0.17 m * axz) - bbz);
+    shoulderA.z = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.0775 m * nz + 0.17 m * axz) - bbz);
     module Geometry.Points.PointXYZ shoulderB;
-    shoulderB.x = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.07750000000000001 m * nx + 0.2 m * axx) - bbx);
+    shoulderB.x = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.0775 m * nx + 0.2 m * axx) - bbx);
     shoulderB.y = 0 m;
-    shoulderB.z = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.07750000000000001 m * nz + 0.2 m * axz) - bbz);
+    shoulderB.z = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.0775 m * nz + 0.2 m * axz) - bbz);
     module Geometry.Curves.TwoPointLine shoulderAxis;
     shoulderAxis.startPoint = shoulderA.point;
     shoulderAxis.endPoint = shoulderB.point;
@@ -242,12 +235,12 @@ MT AccessoriesFrame {
     bottleShoulderMatPaint.colour = "#f1f1ee";
     append bottleShoulderMatPaint.solid to parts;
     module Bicycle.library.Strut bottleNeck_12;
-    bottleNeck_12.x1 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.07750000000000001 m * nx + 0.2 m * axx) - bbx);
+    bottleNeck_12.x1 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.0775 m * nx + 0.2 m * axx) - bbx);
     bottleNeck_12.y1 = 0 m;
-    bottleNeck_12.z1 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.07750000000000001 m * nz + 0.2 m * axz) - bbz);
-    bottleNeck_12.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.07750000000000001 m * nx + 0.222 m * axx) - bbx);
+    bottleNeck_12.z1 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.0775 m * nz + 0.2 m * axz) - bbz);
+    bottleNeck_12.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.0775 m * nx + 0.222 m * axx) - bbx);
     bottleNeck_12.y2 = 0 m;
-    bottleNeck_12.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.07750000000000001 m * nz + 0.222 m * axz) - bbz);
+    bottleNeck_12.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.0775 m * nz + 0.222 m * axz) - bbz);
     bottleNeck_12.radius = 0.0125 m;
     bottleNeck_12.material = "Polyethylene";
     module Geometry.Operations.BodyAppearance bottleNeck12Paint;
@@ -255,12 +248,12 @@ MT AccessoriesFrame {
     bottleNeck12Paint.colour = "#f1f1ee";
     append bottleNeck12Paint.solid to parts;
     module Bicycle.library.Strut bottleCap_13;
-    bottleCap_13.x1 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.07750000000000001 m * nx + 0.222 m * axx) - bbx);
+    bottleCap_13.x1 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.0775 m * nx + 0.222 m * axx) - bbx);
     bottleCap_13.y1 = 0 m;
-    bottleCap_13.z1 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.07750000000000001 m * nz + 0.222 m * axz) - bbz);
-    bottleCap_13.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.07750000000000001 m * nx + 0.232 m * axx) - bbx);
+    bottleCap_13.z1 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.0775 m * nz + 0.222 m * axz) - bbz);
+    bottleCap_13.x2 = (((bbx + ((hbx + (htx - hbx) * 0.28) - bbx) * 0.40) + 0.0775 m * nx + 0.232 m * axx) - bbx);
     bottleCap_13.y2 = 0 m;
-    bottleCap_13.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.07750000000000001 m * nz + 0.232 m * axz) - bbz);
+    bottleCap_13.z2 = (((bbz + ((hbz + (htz - hbz) * 0.28) - bbz) * 0.40) + 0.0775 m * nz + 0.232 m * axz) - bbz);
     bottleCap_13.radius = 0.0115 m;
     bottleCap_13.material = "ABS Plastic";
     module Geometry.Operations.BodyAppearance bottleCap13Paint;

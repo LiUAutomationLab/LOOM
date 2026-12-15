@@ -1,6 +1,6 @@
 MT Requirement {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L2"; keyword "requirement"; }
-  naturalLanguage {
+  about {
     summary "What must be so: a prescribed statement with its modality and how it is verified.";
     concepts {
       Documents.Statement;

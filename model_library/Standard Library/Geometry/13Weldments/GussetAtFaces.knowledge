@@ -1,8 +1,8 @@
 knowledge Geometry.Weldments.GussetAtFaces {
   source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
   input clip "how much the corner is cut back for the weld";
-  input faceA "a point on the first flat face, such as a column's side";
-  input faceB "a point on the second flat face, such as the base plate";
+  input faceA "a point on the first face, such as the side of a column or of a round tube";
+  input faceB "a point on the second face, such as the base plate";
   input legA "how far the leg runs along the first face; 0 fits it";
   input legB "how far the leg runs along the second face; 0 fits it";
   input material "material of the part, kept for the cut list";
@@ -10,7 +10,7 @@ knowledge Geometry.Weldments.GussetAtFaces {
   input solid "the body with the first face";
   input thickness "plate thickness";
   aliases { "gusset at faces"; "gusset between faces"; "stiffener plate"; }
-  works "a triangular plate joining two clicked flat faces";
+  works "a triangular plate joining two clicked faces, each flat or a round tube";
   input colour "display colour of the part; empty uses the default";
   shows { kind add; why "a weld adds material"; }
 }

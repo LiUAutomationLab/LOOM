@@ -1,6 +1,6 @@
 MT DocumentInterface {
   descriptor { role Interface; spsMapping "placeholder"; layer "L0"; }
-  naturalLanguage {
+  about {
     summary "Carries one document as a whole: its id, revision, profile and status.";
     concepts {
       Interfaces.DocumentInterface;

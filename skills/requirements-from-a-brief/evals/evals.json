@@ -1,0 +1,67 @@
+{
+  "skill": "requirements-from-a-brief",
+  "tasks": [
+    {
+      "id": "shelf-bracket-brief",
+      "kind": "requirements",
+      "prompt": "Design brief: a wall bracket for a small shelf. It must weigh no more than 0.5 kg, fit in a space 120 mm long, and its plate must be at least 4 mm thick. Ideally the material costs under 3 USD. It has to carry the shelf.",
+      "expect": {
+        "requirements": [
+          {
+            "check": "geometry.mass.mass",
+            "op": "<=",
+            "limit": 0.5,
+            "unit": "kg",
+            "priority": "must"
+          },
+          {
+            "check": "part.shape.size_long",
+            "op": "<=",
+            "limit": 120,
+            "unit": "mm",
+            "priority": "must"
+          },
+          {
+            "check": "part.shape.size_short",
+            "op": ">=",
+            "limit": 4,
+            "unit": "mm",
+            "priority": "must"
+          },
+          {
+            "check": "cost.material.material_cost",
+            "op": "<",
+            "limit": 3,
+            "unit": "usd",
+            "priority": "should"
+          }
+        ]
+      },
+      "why": "four measurable rows; \"carry the shelf\" has no load, so it is a note or a question, not a row"
+    },
+    {
+      "id": "one-sentence",
+      "kind": "requirements",
+      "prompt": "Keep it lighter than 2 kg and no taller than 300 mm.",
+      "expect": {
+        "requirements": [
+          {
+            "check": "geometry.mass.mass",
+            "op": "<",
+            "limit": 2,
+            "unit": "kg",
+            "priority": "must"
+          },
+          {
+            "check": "geometry.mass.size_z",
+            "op": "<=",
+            "limit": 300,
+            "unit": "mm",
+            "priority": "must"
+          }
+        ]
+      },
+      "why": "one sentence, two limits"
+    }
+  ]
+}

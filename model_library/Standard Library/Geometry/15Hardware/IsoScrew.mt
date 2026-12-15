@@ -1,11 +1,10 @@
 MT IsoScrew {
   descriptor { version "0.2"; usage Template; }
-  naturalLanguage { summary "ISO 4762 socket head cap screw along the line axis: the head bears on the start of the axis and the shank runs length along it. Pick a standard size and length; the part number, description and standard are recorded for the bill of materials. axisAt (a click on axisSolid) takes the axis from what you click instead of an axis line: a hole's rim gives one starting on the rim and going into the hole (the screw seated in it); a round face or a straight edge, from the end nearest the click along it."; useWhen "Insert a single ISO 4762 socket head cap screw along a line axis, choosing it over a hex head bolt or a plain threaded rod."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.fastener.solid;
+  about { summary "ISO 4762 socket head cap screw along the line axis: the head bears on the start of the axis and the shank runs length along it. Pick a standard size and length; the part number, description and standard are recorded for the bill of materials. axisAt (a click on axisSolid) takes the axis from what you click instead of an axis line: a hole's rim gives one starting on the rim and going into the hole (the screw seated in it); a round face or a straight edge, from the end nearest the click along it."; useWhen "Insert a single ISO 4762 socket head cap screw along a line axis, choosing it over a hex head bolt or a plain threaded rod."; }
+  outputs {
+    output Solid solid source steps.fastener.solid;
   }
-  configuration {
+  parameters {
     parameter String size domain ["M3", "M4", "M5", "M6", "M8", "M10", "M12", "M16", "M20", "1/4", "5/16", "3/8", "7/16", "1/2", "5/8", "3/4"] default "M6";
     parameter Length length domain [0.006 m,0.2 m] default 0.02 m;
     parameter Line axis optional;
@@ -16,7 +15,7 @@ MT IsoScrew {
     parameter Solid axisSolid optional;
     parameter List<Point> axisAt default [];
   }
-  algorithm {
+  steps {
     module Geometry.Hardware.FastenerPart fastener;
     fastener.part = "screw";
     fastener.size = inputs.size;

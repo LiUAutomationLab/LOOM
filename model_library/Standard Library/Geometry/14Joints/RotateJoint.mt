@@ -1,11 +1,10 @@
 MT RotateJoint {
   descriptor { version "0.1"; usage Template; }
-  naturalLanguage { summary "One revolute joint of a chain: turns the parts it carries about an axis by an angle, passing them on to the next joint. angleMin and angleMax are its stops: an angle outside them is an error that names the limit (a fold that opens 0 to 80 deg, an arm joint), so a drive or a sweep reports where the mechanism stops."; useWhen "Use it as one step in a chain to rotate carried parts about an axis before passing them to the next joint."; }
-  methodSignature {
-    values configuration;
-    output List<Solid> posed source algorithm.posed;
+  about { summary "One revolute joint of a chain: turns the parts it carries about an axis by an angle, passing them on to the next joint. angleMin and angleMax are its stops: an angle outside them is an error that names the limit (a fold that opens 0 to 80 deg, an arm joint), so a drive or a sweep reports where the mechanism stops."; useWhen "Use it as one step in a chain to rotate carried parts about an axis before passing them to the next joint."; }
+  outputs {
+    output List<Solid> posed source steps.posed;
   }
-  configuration {
+  parameters {
     parameter List<Solid> solids required;
     parameter List<Solid> carried default [];
     parameter Line axis optional;
@@ -15,7 +14,7 @@ MT RotateJoint {
     parameter Solid axisSolid optional;
     parameter List<Point> axisAt default [];
   }
-  algorithm {
+  steps {
     let List<Solid> posed = [];
     for each item in inputs.solids {
       module Geometry.Joints.AsBuiltJoint own;   // the turn with its stops (an angle outside them is the joint's limit error)

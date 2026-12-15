@@ -24,7 +24,9 @@ const GROUPS = {
   // Revolve's Thin feature (Audit PF-023, 2026-12-08): ticked on as Extrude's is
   RevolveProfile: [
     { id: 'thin', label: 'Thin feature', rows: ['wall', 'wallSide', 'wall2'], toggle: { row: 'thin', on: 'true', off: 'false' } },
+    { id: 'contours', label: 'Selected contours', rows: ['contours'] },     // gap audit SK-106
   ],
+  Sweep: [{ id: 'contours', label: 'Selected contours', rows: ['contours'] }],
   // Loft's Thin feature (Audit PF-025) moved to panelGroups.js with the Loft's other groups (tool guide re-check TG-221, 2026-12-09)
   // Hole Wizard as SolidWorks has it (Audit PF-006, 2026-12-08): the Type part (what hole) and the Positions part (the face and every point it goes
   // at). Both always on; the rest of the wizard's inputs stay under More.
@@ -77,6 +79,13 @@ export function toggledValues(group, on, values) {
   if (group.toggle?.row) next[group.toggle.row] = on ? group.toggle.on : '';
   if (!on) for (const name of group.toggle?.rows || group.rows) if (name !== group.toggle?.row) next[name] = '';
   return next;
+}
+
+// What a new feature writes: the sizes the panel filled in by itself for rows it does not show (Direction 2's depth, a Thin feature's wall) are
+// left out, so the code says only what the feature uses. `filled`: { row: the text the panel put there }; a value changed by hand is kept.
+export function withoutUnusedFill(className, changes, filled, valueOf, ticked = new Set()) {
+  if (!panelGroupsFor(className)) return changes;
+  return Object.fromEntries(Object.entries(changes).filter(([name, text]) => !(name in filled && filled[name] === text && !rowShown(className, name, valueOf, ticked))));
 }
 
 // Is the row shown? Not when its group is off, nor when its end condition does not use it.

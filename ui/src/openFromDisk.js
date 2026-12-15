@@ -12,12 +12,12 @@ const classOf = text => (/^﻿?\s*MT\s+([A-Za-z_]\w*)/m.exec(text || '') || [])[
 export async function chooseMtFiles() {
   if (supported()) {
     try {
-      const handles = await globalThis.showOpenFilePicker({ multiple: true, types: [{ description: 'MT files', accept: { 'text/plain': ['.mt'] } }] });
+      const handles = await globalThis.showOpenFilePicker({ multiple: true, types: [{ description: 'MT and STEP files', accept: { 'text/plain': ['.mt'], 'model/step': ['.step', '.stp'] } }] });
       return await Promise.all(handles.map(async handle => ({ file: await handle.getFile(), path: handle.name, handle })));
     } catch (failure) { if (failure?.name === 'AbortError') return []; /* anything else: the ordinary chooser below */ }
   }
   return new Promise(resolve => {
-    const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.mt', multiple: true });
+    const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.mt,.step,.stp', multiple: true });
     input.style.display = 'none';
     input.addEventListener('change', () => { resolve([...(input.files || [])].map(file => ({ file, path: file.name }))); input.remove(); }, { once: true });
     input.addEventListener('cancel', () => { resolve([]); input.remove(); }, { once: true });

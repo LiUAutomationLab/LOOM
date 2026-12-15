@@ -1,3 +1,5 @@
+import { noteOpenWork } from './openWork.js';
+import { LIST_NAMES } from './sketch/linkedEdges.js';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { arrowLengths } from './directionArrows.js';
 import { useMoveArrow } from './useMoveArrow.js';   // tool guide batch F (2026-12-09)
@@ -8,6 +10,8 @@ import { replayFeatures } from './featureReplay.js';
 import { PanelTopClose, RefreshCw, Save } from 'lucide-react';
 import { ActiveContext, useSlots } from './Slots.jsx';
 import { api } from './model.js';
+import { bringIn } from './InPlaceBar.jsx';
+import { isNeighbour, useInPlace, withNeighbours } from './inPlace.js';
 import { lengthMetres, lengthSign } from './moduleCommands.js';
 import useInstant3D from './useInstant3D.js';
 import { useDisplayUnits } from './documentSettings.js';
@@ -15,6 +19,8 @@ import { faceBoundarySegments, faceSketchOrigin, planeAxes } from './sketch/sket
 import { setModelReach } from './modelScale.js';
 import { setPortRules } from './portRules.js';
 import { friendlyWarning } from './workspaceMessages.js';
+import ModelWarnings from './notices/ModelWarnings.jsx';
+import PendingNote, { hasSolids } from './PendingNote.jsx';
 import PanelHandle from './PanelHandle.jsx';
 import usePanelSize from './usePanelSize.js';
 import { limitFor } from './panelSize.js';
@@ -25,14 +31,18 @@ import { CHAT_ROOM_EVENT, chatRoom, roomyWidth, setChatRoom } from './chat/chatR
 import ModelSource, { ModelHistoryButtons } from './ModelSource.jsx';
 import useModelEditing from './useModelEditing.js';
 import useModuleCommands from './useModuleCommands.js';
+import { WatchChip } from './MoreChecks.jsx';
 import AnalysisPanel, { analysisKindOf } from './AnalysisPanel.jsx';   // P5: measure, sections, surface quality, checks, history
 import { exportUrl } from './actions.js';
 import ProblemsPanel from './ProblemsPanel.jsx';
+import { resumePanel, savedWithout, setPanelAside } from './panelSave.js';
 import ModelBreadcrumbs from './ModelBreadcrumbs.jsx';
 import { breadcrumbTrail } from './breadcrumbs.js';
 import { featureKind } from './browserColours.js';
+import { modelKind, modelViewName } from './modelKind.js';
 import TimelinePanel from './TimelinePanel.jsx';
 import { applyEdits, collectProblems, countProblems } from './mtProblems.js';
+import { readTimes, showTimes } from './buildTimes.js';
 import { indexSource } from './mtSymbols.js';
 import { IDLE_MS, addSnapshot, ago } from './localHistory.js';
 import { downloadFile } from './downloadFile.js';
@@ -47,7 +57,7 @@ function sheetQuery(format) {
   return query;
 }
 
-const EXPORT_EXTENSION = { step: 'step', stl: 'stl', stlbinary: 'stl', stlfine: 'stl', stlbodies: 'zip', bomjson: 'json', iges: 'igs', vrml: 'wrl', brep: 'brep', xbf: 'xbf', glb: 'glb', geocheck: 'csv', svg: 'svg', pdf: 'pdf', bom: 'csv', analysis: 'json', dxf: 'dxf', dxfnotes: 'dxf', dxfsingle: 'dxf', dxfarcs: 'dxf', dxfparts: 'zip', bends: 'csv', cutlist: 'csv', weldtable: 'csv', cutplan: 'csv', sheetcheck: 'csv', cost: 'csv', fabdrawing: 'svg', tubebends: 'csv', nest: 'svg', nestcsv: 'csv', threadtable: 'csv', fastenercheck: 'csv', decals: 'csv', routecheck: 'csv', linelist: 'csv', pcf: 'pcf', wirelist: 'csv', harnessbill: 'csv', nailboard: 'svg', kbl: 'kbl', shopcheck: 'csv', moldcheck: 'csv', weldcheck: 'csv', vec: 'vec', holetable: 'csv', holecheck: 'csv', holegcode: 'nc', holeexcellon: 'zip', holetools: 'csv', drillchart: 'csv' };
+const EXPORT_EXTENSION = { step: 'step', stl: 'stl', stlbinary: 'stl', stlfine: 'stl', stlbodies: 'zip', bomjson: 'json', iges: 'igs', vrml: 'wrl', brep: 'brep', xbf: 'xbf', glb: 'glb', geocheck: 'csv', svg: 'svg', pdf: 'pdf', bom: 'csv', analysis: 'json', dxf: 'dxf', dxfnotes: 'dxf', dxfsingle: 'dxf', dxfarcs: 'dxf', dxfparts: 'zip', bends: 'csv', cutlist: 'csv', cutlistparts: 'csv', weldpoints: 'csv', weldtable: 'csv', cutplan: 'csv', sheetcheck: 'csv', cost: 'csv', fabdrawing: 'svg', tubebends: 'csv', nest: 'svg', nestcsv: 'csv', threadtable: 'csv', fastenercheck: 'csv', decals: 'csv', routecheck: 'csv', linelist: 'csv', pcf: 'pcf', spoollist: 'csv', supportlist: 'csv', linecompare: 'csv', isometric: 'svg', wirelist: 'csv', harnessbill: 'csv', nailboard: 'svg', harnesssheet: 'svg', harnesspdf: 'pdf', plytable: 'csv', plyshear: 'csv', kbl: 'kbl', shopcheck: 'csv', moldcheck: 'csv', weldcheck: 'csv', strengthcheck: 'csv', vec: 'vec', holetable: 'csv', holecheck: 'csv', holegcode: 'nc', holeexcellon: 'zip', holetools: 'csv', drillchart: 'csv' };
 import { useSetting } from './useSettings.js';
 import { getValues } from './settings.js';
 import { locationForObject, objectForLocationKey, sourceLinkIndex } from './sourceLinks.js';
@@ -67,9 +77,11 @@ import { newLoadId, rememberSolids, rememberedSolids } from './loading/loadProgr
 import { stopwatch } from './perf.js';
 import { runAtMarker } from './historyMarker.js';
 import defer from './defer.jsx';
-import { builtPlanes, describePlane, resolvePlane } from './sketchProfiles.js';
+import { builtPlanes, describePlane, resolvePlane, sketchPlane } from './sketchProfiles.js';
+import { pickOnce } from './pickOnce.js';
 import { asClassOf, classOf } from './draftClass.js';
 import { toggleSheetFlat } from './sheetFlat.js';
+import { LIVE_EVENT } from './chat/LiveBuildCard.jsx';
 const NodeModeller = defer(() => import('./NodeModeller.jsx'));
 const MTBodyGraph = defer(() => import('./MTBodyGraph.jsx'));
 const KnowledgeExplorer = defer(() => import('./KnowledgeExplorer.jsx'));
@@ -117,6 +129,7 @@ export function sketchFrame(plane, bounds) {
 }
 
 export default function LibraryWorkspace({
+  onKind = null,
   sourcePath,
   initialWorkspace,
   mode,
@@ -132,7 +145,7 @@ export default function LibraryWorkspace({
   onViewDock,
   onViewFocus,
   setNotice,
-  setProblems,
+  setProblems, notify, clearNotices,
   onDirtyChange,
   onModuleTools,
   active = true,
@@ -158,6 +171,19 @@ export default function LibraryWorkspace({
     [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState({ stage: 'waiting' }), [loader, setLoader] = useState('shown');   // shown -> leaving -> gone once the model is drawn
   const [parameterBusy,setParameterBusy]=useState(false);
+  const [liveBuild, setLiveBuild] = useState(() => window.mtLiveBuild?.path === sourcePath);   // /live working on this file: its code is read-only meanwhile
+  useEffect(() => {
+    setLiveBuild(window.mtLiveBuild?.path === sourcePath);
+    const follow = event => {
+      if (event.detail?.path !== sourcePath) return;
+      setLiveBuild(Boolean(event.detail.running));
+      if (!event.detail.running && event.detail.steps) setNotice('Live build finished: the code can be edited again. Save the file to keep the result.');
+    };
+    const refused = event => { if (event.detail?.path === sourcePath) setNotice('A live build is changing this model: wait for it to finish, or press Stop on its card in the Chat, then edit.'); };
+    window.addEventListener(LIVE_EVENT, follow);
+    window.addEventListener('mt-live-locked', refused);   // an edit from 3D, Inspect, a command or Undo while it builds (useModelEditing)
+    return () => { window.removeEventListener(LIVE_EVENT, follow); window.removeEventListener('mt-live-locked', refused); };
+  }, [sourcePath]);
   const parameterRequest=useRef(false), parameterSource=useRef({});
   const sourceLinksRef = useRef(null);   // the object -> module links, read by selectObject (which is defined before they are)
   const [selectedObjectId, setSelectedObjectId] = useState(null),
@@ -209,6 +235,7 @@ export default function LibraryWorkspace({
       symbols.has(fullGeometrySymbol(object.definition?.mt_symbol))).map(object => object.id);
   }, [geometry?.geometry_objects, reviewSelectedSymbols]);
   const recipe = preview?.recipe || document?.recipe;
+  const place = useInPlace();      // the assembly this part is edited in, if any
   const [sketch, setSketch] = useState(null), [choosingPlane, setChoosingPlane] = useState(false), [wireframe, setWireframe] = useState(null);
   const editing = useModelEditing({
     scopeKey: `${sourcePath}:${refresh}`,
@@ -231,9 +258,12 @@ export default function LibraryWorkspace({
     }
   });
   const saveRef = useRef(null), stateRef = useRef({});
+  const [docInspect, setDocInspect] = useState(null);   // the Inspect tab's place while Documents is open: the workspace draws the chosen line there
+  const docSave = useRef(null), [docOwnsSave, setDocOwnsSave] = useState(false);   // the Documents workspace shows a document: Save, Undo and Redo are the document's
   useEffect(() => {   // Ctrl+S (the Save command) saves the model that is on screen, once the MT has finished validating
     if (!active) return undefined;
     const save = async () => {
+      if (docSave.current) { docSave.current(); return; }
       // waits for the MT check and for a rebuild under way (an OK just pressed): saveFile did nothing while the model was locked, so a
       // Ctrl+S straight after a feature's OK was lost (sketch pass 5)
       const busy = () => stateRef.current.pending || stateRef.current.locked;
@@ -245,6 +275,7 @@ export default function LibraryWorkspace({
       const open = stateRef.current.sketchOpen;
       if (open) {
         const out = sketchSave.current?.();
+        if (!sketchSave.current) setNotice('Saved without the open sketch: go back to the 3D view and save there to save it too.');
         if (out?.problem) setNotice(`Saved without the open sketch: ${out.problem}`);
         else if (out) {
           let written;
@@ -254,7 +285,13 @@ export default function LibraryWorkspace({
           for (let waited = 0; (busy() || !landed()) && waited < 600; waited++) await new Promise(resolve => window.setTimeout(resolve, 100));
         }
       }
-      saveRef.current?.();
+      // a feature panel's preview is not part of the model until OK: it comes out for the save and goes back after (GAP-014)
+      const aside = setPanelAside();
+      if (aside) for (let waited = 0; (busy() || stateRef.current.source !== aside.base) && waited < 600; waited++) await new Promise(resolve => window.setTimeout(resolve, 100));
+      if (aside && stateRef.current.source !== aside.base) { resumePanel(); setNotice(`Not saved: press OK or Cancel in the open ${aside.name} panel first.`); return; }
+      const saved = await saveRef.current?.();
+      resumePanel();
+      if (aside && saved) setNotice(savedWithout(aside.name));
     };
     window.addEventListener('mt-save', save);
     return () => window.removeEventListener('mt-save', save);
@@ -264,9 +301,15 @@ export default function LibraryWorkspace({
   sourceForHelp.current = editing.source || document?.source || '';
   useEffect(() => { if (active) setSourceProvider(() => sourceForHelp.current); }, [active]);   // a bug report may attach the open model's text
   // which module of this file made a clicked body (the one nearest the output), so a panel can fill its body field from a click on one of its faces
-  const moduleOfObject = useCallback(objectId => (sourceLinksRef.current?.keysById.get(objectId) || []).map(key => /^body:algorithm\.(\w+)$/.exec(key)?.[1]).find(Boolean) || null, []);
+  // (`moduleOfObject.output` says which output of it, `slide.slider`: a step can make more than one body)
+  const moduleOfObject = useMemo(() => Object.assign(objectId => (sourceLinksRef.current?.keysById.get(objectId) || []).map(key => /^body:algorithm\.(\w+)$/.exec(key)?.[1]).find(Boolean) || null,
+    { output: objectId => sourceLinksRef.current?.outputById.get(objectId) || null }), []);
   // every panel gets it: the ribbon in the 3D view as well as the one the App shows (a Weld bead's face click filled no body: only the App's had it)
-  const moduleTools = useMemo(() => commandTools && { ...commandTools, moduleOfObject }, [commandTools, moduleOfObject]);
+  const moduleTools = useMemo(() => commandTools && { ...commandTools, moduleOfObject, source: editing.source }, [commandTools, moduleOfObject, editing.source]);
+  // the view of the model is named after what the file is: Part, Assembly or Document (App.jsx has the buttons)
+  const kindText = editing.source || document?.source || '';
+  const fileKind = useMemo(() => (kindText.trim() ? modelKind({ source: kindText, classes: (moduleTools?.modules || []).map(row => row.class) }).kind : ''), [kindText, moduleTools?.modules]);
+  useEffect(() => { onKind?.(sourcePath, fileKind); }, [sourcePath, fileKind]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (active) onModuleTools?.(moduleTools); }, [moduleTools, active]);
   // The file's own units, precision and saved views: shown while this model's tab is the active one.
   useEffect(() => {
@@ -300,7 +343,7 @@ export default function LibraryWorkspace({
   useEffect(() => { const on = event => { selectedPlane.current = event.detail?.plane || null; }; window.addEventListener('mt-origin-selected', on); return () => window.removeEventListener('mt-origin-selected', on); }, []);
   // audit SK-044: also kept on window, so a 3D view that mounts after the event (New sketch opens the view first) still lights the planes
   useEffect(() => { window.mtPlaneChoosing = choosingPlane; window.dispatchEvent(new CustomEvent('mt-plane-choosing', { detail: { active: choosingPlane } })); return () => { window.mtPlaneChoosing = false; window.dispatchEvent(new CustomEvent('mt-plane-choosing', { detail: { active: false } })); }; }, [choosingPlane]);
-  const facePurpose = useRef(null), sketchContext = useRef({}), selectedSketch = useRef('');
+  const facePurpose = useRef(null), touching = useRef(null), framing = useRef(null), sketchContext = useRef({}), selectedSketch = useRef('');
   useEffect(() => {   // the feature picked in the Browser: the ribbon's Edit sketch opens it when it is a sketch
     const picked = event => { selectedSketch.current = event.detail?.name || ''; };
     window.addEventListener('mt-feature-selected', picked);
@@ -310,7 +353,7 @@ export default function LibraryWorkspace({
   sketchContext.current = { wireframe, moduleTools, sketch };
   // F10 + Instant3D (audit PF-014, PF-015): a dragged face edits the size of the feature that made it (else a Press pull); a double-clicked face shows its maker's sizes as pills
   const faceUnits = useDisplayUnits();
-  useInstant3D({ active, moduleTools, wireframe, units: faceUnits.units, decimals: faceUnits.decimals, setNotice });
+  useInstant3D({ active, moduleTools, wireframe, units: faceUnits.units, decimals: faceUnits.decimals, setNotice, notify });
   // The way a plane-and-length feature being made will grow (the form reports `mt-direction-hint`): the typed plane resolved to its origin and normal, turned by the
   // sign of the length. The viewer draws it (`mt-direction-arrow`); an unresolved plane (a pick, an expression) draws nothing.
   useEffect(() => {
@@ -356,19 +399,44 @@ export default function LibraryWorkspace({
         if (choice.orientation) begin({ orientation: choice.orientation }, `${choice.orientation} plane`, { origin: [0, 0, 0], normal: ORIGIN_PLANES[choice.orientation] });
         else if (choice.ref) { const plane = planeOfBinding(choice.ref); if (plane) begin({ ref: choice.ref }, choice.ref.split('.')[0], plane); else setNotice(NO_PLANE); }
         else { setChoosingPlane(false); facePurpose.current = { sketch: true, ...choice }; setNotice('Click a face of a solid to sketch on it. Esc cancels.'); window.dispatchEvent(new CustomEvent('mt-pick-face')); }
-      } else if (command === 'edit') {
+      } else if (command === 'set-origin' || command === 'set-along') {      // gap audit SK-004
+        const along = command === 'set-along', only = along ? 'edge' : null;
+        framing.current?.(); setNotice(along ? `Click the straight edge ${name}'s horizontal runs along. Esc cancels.` : `Click the corner, or the round edge, ${name}'s origin goes on. Esc cancels.`);
+        framing.current = pickOnce({ only, snap: along ? null : 'vertex' }, detail => {
+          const made = (sourceLinksRef.current?.keysById.get(detail.objectId) || []).map(key => /^body:algorithm\.(\w+)$/.exec(key)?.[1]).find(Boolean) || null;
+          sketchContext.current.moduleTools.run('sketch.set_frame', { name, [along ? 'along' : 'origin']: { point: detail.point, kind: detail.kind, module: made } }).catch(failure => setProblems([failure.message]));
+        }, () => { framing.current = null; setNotice(''); });
+      } else if (command === 'to-face') { facePurpose.current = { move: name }; setNotice(`Click the flat face ${name} goes to. Esc cancels.`); window.dispatchEvent(new CustomEvent('mt-pick-face')); }      // gap audit SK-006
+      else if (command === 'edit') {
         // the ribbon's Edit sketch names none: the selected sketch, else the only one
         const sketches = (sketchContext.current.moduleTools?.modules || []).filter(item => item.class === 'Geometry.Sketches.Sketch' && !item.suppressed);
         if (!name) name = sketches.find(item => item.name === selectedSketch.current)?.name || (sketches.length === 1 ? sketches[0].name : '');
         if (!name) { setNotice(sketches.length ? 'Select the sketch to edit in the Browser (or double-click it there).' : 'This model has no sketch yet: Sketch > New sketch starts one.'); return; }
         const module = sketchContext.current.moduleTools?.modules.find(item => item.name === name);
-        const plane = module && planeOfBinding(module.bindings.plane);
-        if (module && !plane) setNotice(NO_PLANE);
-        else if (module) setSketch({ name, editPath: sourcePath, title: name, plane, planeLabel: describePlane(module.bindings.plane, sketchContext.current.moduleTools?.modules || [], builtPlanes(sketchContext.current.wireframe)), entities: stringsIn(module.bindings.entities), references: listItems(module.bindings.references), dimensions: listItems(module.bindings.dimensions), angles: listItems(module.bindings.angles) });
+        const plane = module && sketchPlane(module, sketchContext.current.moduleTools?.modules || [], builtPlanes(sketchContext.current.wireframe));
+        if (module?.bindings.held) setNotice(`${name} is locked. Right-click it in the Browser and choose Unlock to change it.`);      // SK-140
+        else if (module && !plane) setNotice(NO_PLANE);
+        else if (module) setSketch({ name, editPath: sourcePath, title: name, plane, planeLabel: describePlane(module.bindings.plane, sketchContext.current.moduleTools?.modules || [], builtPlanes(sketchContext.current.wireframe)), entities: stringsIn(module.bindings.entities), references: listItems(module.bindings.references), dimensions: listItems(module.bindings.dimensions), angles: listItems(module.bindings.angles), counts: listItems(module.bindings.counts), sizes: listItems(module.bindings.sizes), ...Object.fromEntries(LIST_NAMES.map(list => [list, listItems(module.bindings[list])])) });
       }
     };
-    const onFace = event => {
+    const onFace = async event => {
       const purpose = facePurpose.current, { point, normal, objectId } = event.detail;
+      if (purpose && isNeighbour(objectId) && event.detail.planar !== false) {      // a face of another part of the assembly: it comes in as a plane first (SK-135)
+        facePurpose.current = null; setNotice('');
+        try {
+          const brought = await bringIn({ mesh: objectId, point, kind: 'face' });
+          if (purpose.sketch) begin({ ref: brought.reference }, brought.words, { origin: brought.points[0], normal });
+          else if (purpose.move) await sketchContext.current.moduleTools.run('module.edit', { name: purpose.move, bindings: { plane: brought.reference } });
+        } catch (failure) { setProblems([failure.message]); }
+        return;
+      }
+      if (purpose && event.detail.planar === false) {      // a hole's wall took a sketch on the plane touching it at the click, without a word (hand trial 2026-12-13)
+        const made = (sourceLinksRef.current?.keysById.get(objectId) || []).map(key => /^body:algorithm\.(\w+)$/.exec(key)?.[1]).find(Boolean) || null;
+        touching.current = made ? { purpose, face: { point, normal, module: made, curved: true } } : null;      // SK-003: one click more makes the plane that touches it there
+        window.dispatchEvent(new CustomEvent('mt-notify', { detail: { kind: 'info', key: 'curved-face', title: '', message: 'That face is curved: click a flat one. Esc cancels.', source: 'notice',
+          actions: made ? [{ id: 'sketch.tangent-plane', label: purpose.sketch ? 'Make a tangent plane here and sketch on it' : purpose.move ? `Put ${purpose.move} on a tangent plane here` : 'Make a tangent plane here' }] : [] } }));
+        window.dispatchEvent(new CustomEvent('mt-pick-face')); return;
+      }
       facePurpose.current = null; setNotice('');
       // the module that made the clicked solid (the one nearest the output): the server writes Plane from face on its solid with the click as a
       // Pick, so the plane follows the face when the part changes (Plane on face with numbers if the object is not one of this file's modules)
@@ -387,12 +455,32 @@ export default function LibraryWorkspace({
         begin({ face: attachment }, 'the picked face', plane);
         if (segments.length) setSketch(previous => ({ ...previous, entities: writeSketch(addConverted(readSketch(), segments, false)) }));
       }
+      else if (purpose?.move) sketchContext.current.moduleTools.run('sketch.move_to_face', { name: purpose.move, face }).catch(failure => setProblems([failure.message]));
       else if (purpose === 'plane') runAtMarker(sketchContext.current.moduleTools, 'module.plane_on_face', face).catch(failure => setProblems([failure.message]));
     };
-    const onPickCancelled = () => { facePurpose.current = null; setNotice(''); };
+    const onPickCancelled = () => { facePurpose.current = null; touching.current = null; setNotice(''); };
+    const onTangent = async () => {
+      const asked = touching.current, tools = sketchContext.current.moduleTools;
+      if (!asked) { setNotice('Click the curved face again first.'); return; }
+      const { purpose, face } = asked;
+      window.dispatchEvent(new CustomEvent('mt-pick-face', { detail: { active: false } })); touching.current = null; facePurpose.current = null; setNotice('');
+      try {
+        if (purpose.sketch) begin({ face }, 'the plane touching the picked face', await api('/api/library/command', { method: 'POST', body: JSON.stringify({ command: 'face.tangent', params: face, source: tools.source, source_path: sourcePath }) }));
+        else if (purpose.move) await tools.run('sketch.move_to_face', { name: purpose.move, face });
+        else await runAtMarker(tools, 'module.plane_on_face', face);
+      } catch (failure) { setProblems([failure.message]); }
+    };
+    window.addEventListener('mt-tangent-plane', onTangent);
     window.addEventListener('mt-sketch-command', onCommand); window.addEventListener('mt-face-picked', onFace); window.addEventListener('mt-face-pick-cancelled', onPickCancelled);
-    return () => { window.removeEventListener('mt-sketch-command', onCommand); window.removeEventListener('mt-face-picked', onFace); window.removeEventListener('mt-face-pick-cancelled', onPickCancelled); };
+    return () => { framing.current?.(); window.removeEventListener('mt-tangent-plane', onTangent); window.removeEventListener('mt-sketch-command', onCommand); window.removeEventListener('mt-face-picked', onFace); window.removeEventListener('mt-face-pick-cancelled', onPickCancelled); };
   }, [active, sourcePath, setNotice, setProblems]);
+  useEffect(() => {      // a face clicked while the plane is asked for: the same as Pick a face, with its two options, and the click itself is the pick
+    if (!choosingPlane) return undefined;
+    const onClick = () => window.dispatchEvent(new CustomEvent('mt-sketch-command', { detail: { command: 'begin', choice: { face: true, ...faceOptions } } }));
+    window.addEventListener('mt-sketch-face-click', onClick);
+    return () => window.removeEventListener('mt-sketch-face-click', onClick);
+  }, [choosingPlane, faceOptions]);
+  const stopChoosing = () => window.dispatchEvent(new CustomEvent('mt-sketch-command', { detail: { command: 'stop-choosing' } }));   // an event, so the ribbon drops the command that was waiting for the sketch
   useEffect(() => { setSketch(null); setChoosingPlane(false); }, [sourcePath]);
   // The model's numbers (status bar, Inspect) are greyed and marked while an edit or a panel's preview is still being built, so the result of
   // the value typed before is not read as the new one, nor OK pressed on it (hand build item 49)
@@ -505,6 +593,14 @@ export default function LibraryWorkspace({
     api('/api/library/graph?path=' + encodeURIComponent(sourcePath)).then(result => { if (!cancelled) setGraphPreview(result); }).catch(() => {});
     return () => { cancelled = true; };
   }, [mode, sourcePath, Boolean(document)]);
+  // A saved file with an error in its code opens on the code, where the error is and can be put right (2026-12-13). Once per opening: the view is then the person's.
+  const shownBroken = useRef(null);
+  useEffect(() => {
+    if (!document) { shownBroken.current = null; return; }
+    if (!active || shownBroken.current) return;
+    shownBroken.current = 'done';
+    if (document.compilation_error && document.source === document.saved_source && mode === 'three') onShowSource?.();
+  }, [active, document]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!document && graphPreview?.port_rules) setPortRules(graphPreview.port_rules);   // the node editor's type rules: the server's, held before any child renders
   useEffect(() => {   // the 3D scene is built in the commit that shows the model; two frames later it has been drawn, so the loader fades
     if (!document || !geometry || loader !== 'shown') return undefined;
@@ -575,12 +671,16 @@ export default function LibraryWorkspace({
   const selectObject = useCallback(id => {
     if (id) {   // an open Insert or Edit dialog fills the field being edited from this click
       const module = (sourceLinksRef.current?.keysById.get(id) || []).map(key => /^body:algorithm\.(\w+)$/.exec(key)?.[1]).find(Boolean);
-      if (module) window.dispatchEvent(new CustomEvent('mt-object-picked', { detail: { module } }));
+      if (module) window.dispatchEvent(new CustomEvent('mt-object-picked', { detail: { module, output: sourceLinksRef.current?.outputById.get(id) || null } }));
     }
     setSelectedObjectId(id);
     setSelectedMtSymbol(null);
     if (id && rightPanel !== 'chat' && !popoutTargets['panel:chat']) onRightPanelChange('inspector');
   }, [onRightPanelChange, rightPanel, popoutTargets]);
+  const inspectDocument = useCallback(asked => {   // a line chosen in a document: Inspect comes forward unless the person is in the Chat, as for a feature; `asked` is a button that names it
+    if (!asked && (rightPanel === 'chat' && !dockHidden)) return;
+    onRightPanelChange?.('inspector'); if (asked) onDockHidden?.(false);
+  }, [onRightPanelChange, onDockHidden, rightPanel, dockHidden]);
   const selectSymbol = symbol => {
     const normalized = fullGeometrySymbol(symbol);
     const object = geometry?.geometry_objects?.find(item => fullGeometrySymbol(item.definition?.mt_symbol) === normalized);
@@ -655,6 +755,12 @@ export default function LibraryWorkspace({
   const problems = useMemo(() => document ? collectProblems({ text: problemText, index: problemIndex, classes: classMap, validationError: editing.error || document.compilation_error || '', evaluation: built?.path === sourcePath ? built.value : document, modules: moduleTools?.modules || [], sourcePath, hints: true, warnings: [document.node_edit_error, ...(document.warnings || [])], assemblyFindings: assemblyFindings.path === sourcePath ? assemblyFindings.findings : [] }) : [],
     [document, problemText, problemIndex, classMap, editing.error, built, moduleTools?.modules, sourcePath, assemblyFindings]);
   const problemCounts = useMemo(() => countProblems(problems), [problems]);
+  const timedBuild = built?.path === sourcePath ? built.value : document;
+  useEffect(() => {   // the Browser's and the status bar's build times (buildTimes.js)
+    if (!active) return undefined;
+    showTimes(readTimes(sourcePath, timedBuild));
+    return () => showTimes(null);
+  }, [active, sourcePath, timedBuild]);
   useEffect(() => {   // the status bar's chip
     if (!active) return undefined;
     window.dispatchEvent(new CustomEvent('mt-problems-count', { detail: { path: sourcePath, errors: problemCounts.errors, warnings: problemCounts.warnings } }));
@@ -663,9 +769,9 @@ export default function LibraryWorkspace({
   useEffect(() => {   // the chip, Ctrl+Shift+M and the palette bring the tab forward; the History command does the same for the timeline
     if (!active) return undefined;
     const show = panel => () => { onRightPanelChange?.(panel); onDockHidden?.(false); };
-    const problemsOn = show('problems'), historyOn = show('timeline');
-    window.addEventListener('mt-open-problems', problemsOn); window.addEventListener('mt-open-history', historyOn);
-    return () => { window.removeEventListener('mt-open-problems', problemsOn); window.removeEventListener('mt-open-history', historyOn); };
+    const problemsOn = show('problems'), historyOn = show('timeline'), inspectorOn = show('inspector');      // the last: the sketch's Relations and Inspect lists
+    window.addEventListener('mt-open-problems', problemsOn); window.addEventListener('mt-open-history', historyOn); window.addEventListener('mt-open-inspector', inspectorOn);
+    return () => { window.removeEventListener('mt-open-problems', problemsOn); window.removeEventListener('mt-open-history', historyOn); window.removeEventListener('mt-open-inspector', inspectorOn); };
   }, [active, onRightPanelChange, onDockHidden]);
   // Recover: autosave unsaved source edits to this browser so a closed tab or crash
   // does not lose them. Cleared on Save or an explicit discard, never on load.
@@ -701,7 +807,7 @@ export default function LibraryWorkspace({
   // Apply a draft chosen on the start screen once the file has loaded.
   const restored = useRef(null), sketchCheckpoint = useRef(null), sketchSave = useRef(null);
   const [savedSketchName, setSavedSketchName] = useState(null);     // the name a new sketch got when Ctrl+S wrote it while still open
-  useEffect(() => { if (!sketch) setSavedSketchName(null); }, [sketch]);
+  useEffect(() => { if (!sketch) { setSavedSketchName(null); noteOpenWork(sourcePath, '2d', ''); } }, [sketch]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const capture = ({ detail }) => {
       if (active && detail.path === sourcePath) {
@@ -732,10 +838,11 @@ export default function LibraryWorkspace({
   const saveThumbnailOnce = useCallback(url => { if (!readThumbnail(sourcePath)) saveThumbnail(sourcePath, url); }, [sourcePath]);
   useLayoutEffect(() => {
     const view = viewRef.current;
-    const tabs = view?.querySelector('.dock-tabs');
-    const panel = tabs?.parentElement;
-    if (!view || !tabs || !panel) return;
+    let tabs = view?.querySelector('.dock-tabs'), panel = tabs?.parentElement;
+    if (mode === 'documents' && !tabs) setDockBounds(null);      // a page without the dock: the chat lay over it, where the dock was last
+    if (!view || (mode !== 'documents' && (!tabs || !panel))) return;
     const measure = () => {
+      if (!tabs?.isConnected || !panel) return;
       const container = view.getBoundingClientRect();
       const header = tabs.getBoundingClientRect();
       const body = panel.getBoundingClientRect();
@@ -745,9 +852,13 @@ export default function LibraryWorkspace({
     };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(view); observer.observe(panel); observer.observe(tabs);
+    const watch = () => { observer.disconnect(); observer.observe(view); if (tabs) { observer.observe(panel); observer.observe(tabs); } };
+    watch();
     window.addEventListener('resize', measure);
-    return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
+    // Documents draws its panel again when the view changes (Document, Split): without this the chat stayed where the old panel was
+    const redrawn = mode === 'documents' ? new MutationObserver(() => { if (tabs?.isConnected) return; const next = view.querySelector('.dock-tabs'); if (!next) return; tabs = next; panel = next.parentElement; watch(); measure(); }) : null;
+    redrawn?.observe(view, { childList: true, subtree: true });
+    return () => { observer.disconnect(); redrawn?.disconnect(); window.removeEventListener('resize', measure); };
   }, [mode, document?.entry?.source_path, Boolean(popoutTargets.dock)]);
   useLayoutEffect(() => {
     const panelTarget = popoutTargets['panel:chat'];
@@ -784,6 +895,13 @@ export default function LibraryWorkspace({
     window.addEventListener('mt-file-action', onFile);
     return () => window.removeEventListener('mt-file-action', onFile);
   }, [active]);
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  useEffect(() => {   // a proposal applied on Agents > Proposals wrote this file: reload it when nothing is unsaved, so the next save is not refused (audit AW-019)
+    const onChanged = event => { if (event.detail?.path === sourcePath && !dirtyRef.current) reloadRef.current(true); };
+    window.addEventListener('mt-file-changed-on-disk', onChanged);
+    return () => window.removeEventListener('mt-file-changed-on-disk', onChanged);
+  }, [sourcePath]);
   if ((!document || !geometry) && mode === 'recipe' && !error && graphPreview?.source_path === sourcePath && graphPreview.body_graph) {
     const done = loading?.built || 0, expected = loading?.expected;
     return <section className="library-model-workspace model-loading-host"><div className="graph-preview-host">
@@ -837,7 +955,7 @@ export default function LibraryWorkspace({
   const commitSketch = async out => {
     const name = sketch.name || savedSketchName;
     const run = name ? moduleTools.run.bind(moduleTools) : (cmd, params) => runAtMarker(moduleTools, cmd, params);
-    const result = await run('sketch.commit', { ...(name ? { name } : { plane: sketch.source }), entities: out.entities, dimensions: out.dims, angles: out.angles, ...(out.references?.length ? { references: out.references } : {}) });
+    const result = await run('sketch.commit', { ...(name ? { name } : { plane: sketch.source }), entities: out.entities, dimensions: out.dims, angles: out.angles, ...(out.counts ? { counts: out.counts } : {}), ...(out.sizes ? { sizes: out.sizes, renamed: out.renamed || {} } : {}), ...(out.references?.length || sketch.references?.length ? { references: out.references || [] } : {}), ...Object.fromEntries(Object.entries(out.others || {}).filter(([list, values]) => values?.length || sketch[list]?.length)) });
     if (!name && result?.name) setSavedSketchName(result.name);
     window.dispatchEvent(new CustomEvent('mt-walkthrough', { detail: { step: 'sketch' } }));   // the Get-started list
     return result;
@@ -848,7 +966,7 @@ export default function LibraryWorkspace({
     geometry_ids: (geometry?.geometry_objects || []).filter(object =>
       profileFocus.symbols.includes(fullGeometrySymbol(object.definition?.mt_symbol))).map(object => object.id)
   } : reusePlan?.steps.find(step => step.id === reuseStep) || null;
-  const warnings = [...new Set([validationError, document.node_edit_error, ...(document.warnings || [])].filter(Boolean).map(friendlyWarning))];
+  const told = [validationError, document.node_edit_error, ...(document.warnings || [])].filter(Boolean), warnings = [...new Set(told.map(friendlyWarning))];
   // a click on a problem: the feature is selected, and the code shows the place (the Split view opens when the code is not on screen)
   const goProblem = problem => {
     if (problem.module) window.dispatchEvent(new CustomEvent('mt-select-feature', { detail: { name: problem.module } }));
@@ -868,7 +986,8 @@ export default function LibraryWorkspace({
         const names = (moduleTools?.modules || []).filter(row => !row.suppressed).map(row => row.name), at = names.indexOf(fix.rollBefore);
         if (at > 0) { rollTo(sourcePath, names[at - 1]); setNotice(`Rolled back to ${names[at - 1]}, the feature before ${fix.rollBefore}. Roll to end in the History strip builds everything again.`); }
         else setNotice(`${fix.rollBefore} is the first feature: there is nothing before it to roll back to.`);
-      } else if (fix.ask) window.dispatchEvent(new CustomEvent('mt-help', { detail: { error: fix.ask } }));
+      } else if (fix.event) window.dispatchEvent(new CustomEvent(fix.event, { detail: fix.detail }));      // Mate, Fix in place (unmatedParts.js)
+      else if (fix.ask) window.dispatchEvent(new CustomEvent('mt-help', { detail: { error: fix.ask } }));
     } catch (failure) { setProblems([failure.message]); }
   };
   const restoreSnapshot = (text, row) => {   // History > Restore: that text as an unsaved draft
@@ -878,7 +997,7 @@ export default function LibraryWorkspace({
   };
   const problemsPanel = <ProblemsPanel problems={problems} onGo={goProblem} onFix={fixProblem} />;
   const timelinePanel = <TimelinePanel path={sourcePath} current={editing.source || document.source} onRestore={restoreSnapshot} />;
-  const sourceFor = detached => <ModelSource problems={detached ? null : problems} architecture={document.architecture} editor={editing} validationError={validationError} setNotice={setNotice} selectedObjectId={selectedObjectId} onSelectObject={detached ? undefined : selectObject} locationFor={locationFor} objectForKey={objectForKey} title={document.entry.name} filename={sourcePath.split('/').pop()} onSave={saveFile} onReloadFromDisk={() => reloadFile(true)} saving={saving || parameterBusy} readOnly={detached} saveLabel="Save MT file" moduleTools={moduleTools} onOpenFile={onOpenInCode} baseline={document.saved_source} evaluation={built?.path === sourcePath ? built.value : document} sourcePath={sourcePath} />;
+  const sourceFor = (detached, followSteps = false) => <ModelSource followSteps={followSteps} problems={detached ? null : problems} architecture={document.architecture} editor={editing} validationError={validationError} setNotice={setNotice} selectedObjectId={selectedObjectId} onSelectObject={detached ? undefined : selectObject} locationFor={locationFor} objectForKey={objectForKey} filename={sourcePath.split('/').pop()} onSave={saveFile} onReloadFromDisk={() => reloadFile(true)} saving={saving || parameterBusy} following={liveBuild} readOnly={detached || liveBuild} readOnlyWhy={liveBuild ? 'An agent is building this model. You can edit again when it is done.' : detached ? 'This window only shows the code. Edit it in the main window.' : ''} saveLabel="Save MT file" moduleTools={moduleTools} onOpenFile={onOpenInCode} baseline={document.saved_source} evaluation={built?.path === sourcePath ? built.value : document} sourcePath={sourcePath} />;
   const product = <div className="library-file-details"><h2>{document.entry.name}</h2><p className="library-path">{document.entry.source_path}</p>
     <p>{document.entry.summary}</p><span>{document.entry.kind}</span></div>;
   const structure = <StructureList groups={[{
@@ -889,8 +1008,9 @@ export default function LibraryWorkspace({
     items: geometry.parameters
   }]} onSelect={item => selectObject(item.id)} />;
   const dock = <DockTabs value={rightPanel} onChange={onRightPanelChange} onPopout={onDockPopout} onPanelPopout={onPanelPopout} detachedPanels={popoutTargets} detached={Boolean(popoutTargets.dock)} problemCounts={problemCounts} />;
-  const rightContent = rightPanel === 'structure' ? structure : rightPanel === 'product' ? product : rightPanel === 'problems' ? problemsPanel : rightPanel === 'timeline' ? timelinePanel : null;
-  const panelContent = panel => panel === 'product' ? product : panel === 'structure' ? structure : panel === 'problems' ? problemsPanel : panel === 'timeline' ? timelinePanel : panel === 'inspector'
+  const docInspectPlace = <div className="dc-inspect-place" ref={setDocInspect} />;
+  const rightContent = rightPanel === 'structure' ? structure : rightPanel === 'product' ? product : rightPanel === 'problems' ? problemsPanel : rightPanel === 'timeline' ? timelinePanel : mode === 'documents' && rightPanel === 'inspector' ? docInspectPlace : null;
+  const panelContent = panel => mode === 'documents' && panel === 'inspector' ? docInspectPlace : panel === 'product' ? product : panel === 'structure' ? structure : panel === 'problems' ? problemsPanel : panel === 'timeline' ? timelinePanel : panel === 'inspector'
     ? renderMode('recipe', true)
     : null;
   const dockTarget = popoutTargets.dock;
@@ -903,20 +1023,21 @@ export default function LibraryWorkspace({
     if (view === 'agentic') return <main className="workspace agentic-workspace">{moduleTools && moduleTools.catalog.length > 0 && <Ribbon tools={moduleTools} home="agentic" />}
       <AgenticWorkspace sourcePath={sourcePath} source={editing.source || document.source} setNotice={setNotice} setProblems={setProblems} onRestoreDraft={detached ? null : restoreDraft} onLocate={detached ? null : locatePlace} onOpenModel={detached ? null : onOpenSource} />
       {detached ? null : target ? createPortal(side, target) : side}</main>;   // the chat stays docked beside it
-    if (view === 'drawingcheck') return <main className="workspace documents-workspace">{moduleTools && moduleTools.catalog.length > 0 && <Ribbon tools={moduleTools} home="review" initialTab="drawing_check" />}
-      <DrawingWorkspace sourcePath={sourcePath} setNotice={setNotice} setProblems={setProblems} mode="check" /></main>;
-    if (view === 'documents') return <main className="workspace documents-workspace">{moduleTools && moduleTools.catalog.length > 0 && <Ribbon tools={moduleTools} home="documents" />}
-      <DocumentsWorkspace sourcePath={sourcePath} setNotice={setNotice} setProblems={setProblems} assistant={detached || target ? null : side} />
-      {detached || !target ? null : createPortal(side, target)}</main>;   // the dock (chat, inspect) is the Assistant tab of the right column, unless it is popped out
+    if (view === 'drawingcheck') return <main className="workspace agentic-workspace drawing-check-page">{moduleTools && moduleTools.catalog.length > 0 && <Ribbon tools={moduleTools} home="review" initialTab="drawing_check" />}
+      <DrawingWorkspace sourcePath={sourcePath} setNotice={setNotice} setProblems={setProblems} />
+      {detached ? null : target ? createPortal(side, target) : side}</main>;   // the dock has a column of its own: the Chat lay over the report
+    if (view === 'documents') return <><DocumentsWorkspace sourcePath={sourcePath} setNotice={setNotice} setProblems={setProblems} assistant={detached || target ? null : side} saveRef={docSave} onOwnSave={setDocOwnsSave} inspectHost={docInspect} onInspect={inspectDocument}
+      ribbon={openTab => moduleTools && moduleTools.catalog.length > 0 ? <Ribbon tools={moduleTools} home="documents" initialTab={openTab} /> : null} />
+      {detached || !target ? null : createPortal(side, target)}</>;   // the dock (chat, inspect) has a column of its own, as in the other workspaces; the ribbon goes over the document, so Split keeps the code beside it
     if (view === 'camera') return <main className="workspace twin-workspace">{moduleTools && moduleTools.catalog.length > 0 && <Ribbon tools={moduleTools} home="robotics" />}<CameraView meshes={geometry?.wireframe?.meshes} modelName={document.entry.name} /></main>;
     if (view === 'twin') return <main className="workspace twin-workspace">{moduleTools && moduleTools.catalog.length > 0 && <Ribbon tools={moduleTools} home="robotics" />}<TwinView tools={moduleTools} modelName={document.entry.name} sourcePath={document.entry.source_path || ''} /></main>;
     if (view === 'split' && optimiseSpace) return <SplitView storageKey="mt-split-ratio-optimise" initial={0.55} leftLabel="Optimise" rightLabel="3D" left={optimiseScreen} right={renderMode('three', false, true)} />;   // the Optimise ribbon stays, so the 3D pane drops its own
-    if (view === 'split') return <SplitView leftLabel="Code" rightLabel="3D" left={sourceFor(false)} right={renderMode('three')} />;
+    if (view === 'split') return <SplitView leftLabel="Code" rightLabel="3D" left={sourceFor(false, true)} right={renderMode('three')} />;   // Split: the code marks the step picked in the Browser or the 3D view (selectedStep.js)
     if (view === 'source') return <main className="workspace source-workspace">{sourceFor(detached)}{detached ? null : target ? createPortal(side, target) : side}</main>;
-    if (view === 'three') return <ThreeWireframe viewportOverlay={!detached && active && sketch ? <ErrorBoundary key={sketch.restoreKey || sketch.name || sketch.title} label="The sketch editor" closeText="Close the sketch" onClose={() => { setSketch(null); endSketchView(false); }}><SketchEditor checkpointRef={sketchCheckpoint} session={sketch} modelSource={editing.source || document.source} sourcePath={sourcePath} parameters={moduleTools.parameters} meshes={wireframe?.meshes} onCancel={() => { window.dispatchEvent(new CustomEvent('mt-sketch-cancelled')); setSketch(null); endSketchView(false); }}
+    if (view === 'three') return <ThreeWireframe viewportOverlay={!detached && active && sketch ? <ErrorBoundary key={sketch.restoreKey || sketch.name || sketch.title} label="The sketch editor" closeText="Close the sketch" onClose={() => { setSketch(null); endSketchView(false); }}><SketchEditor checkpointRef={sketchCheckpoint} session={sketch} modelSource={editing.source || document.source} sourcePath={sourcePath} parameters={moduleTools.parameters} meshes={withNeighbours(wireframe, place, sourcePath)?.meshes} onCancel={() => { window.dispatchEvent(new CustomEvent('mt-sketch-cancelled')); setSketch(null); endSketchView(false); }}
       saveRef={sketchSave} savedAs={savedSketchName}
-      onFinish={async (entities, dimensions, angles, bounds, references) => { const made = await commitSketch({ entities, dims: dimensions, angles, references }); const finished = sketch.name || made?.name; if (finished) window.dispatchEvent(new CustomEvent('mt-select-feature', { detail: { name: finished } })); const framed = sketchFrame(sketch.plane, bounds); setSketch(null);
-        endSketchView(true, framed); }} /></ErrorBoundary> : null} onWireframe={detached ? undefined : setWireframe} onEvaluated={detached ? undefined : rememberBuild} designId={workspaceId} componentId={geometry.component_id} geometryScope="component" geometry={geometry} geometryRevision={0} recipePreview={preview || {
+      onFinish={async (entities, dimensions, angles, bounds, references, counts, others, named) => { const made = await commitSketch({ entities, dims: dimensions, angles, references, counts, others, ...named }); const finished = sketch.name || made?.name; if (finished) window.dispatchEvent(new CustomEvent('mt-select-feature', { detail: { name: finished } })); const framed = sketchFrame(sketch.plane, bounds); setSketch(null);
+        endSketchView(true, framed); }} /></ErrorBoundary> : null} onWireframe={detached ? undefined : setWireframe} onEvaluated={detached ? undefined : rememberBuild} told={told} designId={workspaceId} componentId={geometry.component_id} geometryScope="component" geometry={geometry} geometryRevision={0} recipePreview={preview || {
       designId: workspaceId, recipe: document.recipe
     }} libraryPreviewPath={sourcePath} sourceWorkspace={document} librarySource={editing.source} configurationParameters={document.configuration_parameters || []} moduleTools={detached || !active ? null : moduleTools} ribbonTools={detached ? null : moduleTools} showRibbon={!embedded} active={active} onModuleError={message => setProblems([message])} onModuleNotice={setNotice} onParameterEdit={detached ? null : editParameter} onParameterChange={detached ? () => {} : changeParameter} onReset={() => setGeometry(document.geometry)} saving={saving} catalog={document.catalog} selectedObjectId={selectedObjectId} reviewSelectedObjectIds={reviewSelectedObjectIds} onObjectSelect={selectObject} onCreateGroup={!detached && sourcePath.startsWith('User Library/') ? createGroup : null} previewGeometry={editing.hasSourceEdits} editingLocked={detached || editing.locked || editing.pending || saving} parameterBusy={parameterBusy} onShowSource={() => onShowSource?.()} onOpenMTDefinition={onOpenSource} dockHeader={detached ? null : dock} rightPanelContent={detached ? null : rightContent} dockTarget={target} planFocus={planFocus} locationFor={locationFor} onThumbnail={detached ? null : saveThumbnailOnce} />;
     const nodeView = <NodeModeller onOpenMTDefinition={onOpenSource} beside3d={detached ? null : { on: nodes3d, toggle: toggleNodes3d }} designId={workspaceId} componentId={geometry.component_id} setNotice={setNotice} setProblems={setProblems} onRecipeChange={detached ? () => {} : setPreview} initialRecipePreview={preview} workspacePreview={document} initialPreviewLayout={positions} onPreviewLayoutChange={detached ? () => {} : rememberLayout} sourcePanel={sourceFor(detached)} rightPanel={detached ? 'inspector' : rightPanel} onRightPanelChange={detached ? () => {} : onRightPanelChange} onDockPopout={detached ? null : onDockPopout} onPanelPopout={detached ? null : onPanelPopout} detachedPanels={popoutTargets} dockTarget={target} productPanel={product} problemsPanel={problemsPanel} timelinePanel={timelinePanel} problemCounts={problemCounts} geometryRevision={0} geometryParameters={geometry.parameters} onParameterChange={detached ? () => {} : changeParameter} geometry={geometry} selectedObjectId={selectedObjectId} reviewSelectedObjectIds={reviewSelectedObjectIds} focusRequest={nodeFocusRequest} onObjectSelect={selectObject} modelEpoch={editing.modelEpoch} editingLocked={detached || editing.locked || saving || Boolean(validationError || document.node_edit_error || document.body_graph)} extractionBlocked={detached || editing.pending || Boolean(validationError || document.node_edit_error || document.body_graph) || saving} bodyEditingLocked={detached || editing.locked || editing.pending || saving || Boolean(validationError)} onSourceEdit={detached ? null : editing.editSource} onParameterEdit={detached ? null : editParameter} workingSource={editing.source} onExtractionSaved={detached ? () => {} : editing.acceptSaved} />;
@@ -925,45 +1046,48 @@ export default function LibraryWorkspace({
   return <ActiveContext.Provider value={active}><section className={`library-model-workspace ${warnings.length ? 'with-warnings' : ''}`} aria-label="Library MT workspace" data-source-path={sourcePath}>
     {loader !== 'gone' && <ModelLoading key={sourcePath} path={sourcePath} progress={loading} leaving={loader === 'leaving'} />}
     {choosingPlane && createPortal(<DockedPanel>   {/* docked at the side: the origin planes light up in the 3D view and a click on one starts the sketch */}
-      <div className="modal module-form" role="dialog" aria-modal="false" aria-labelledby="sketch-plane-title" onKeyDown={event => { if (event.key === 'Escape') setChoosingPlane(false); }}>
+      <div className="modal module-form" role="dialog" aria-modal="false" aria-labelledby="sketch-plane-title" onKeyDown={event => { if (event.key === 'Escape') stopChoosing(); }}>
         <div className="modal-heading"><h2 id="sketch-plane-title">Sketch on which plane?</h2></div>
-        <div className="modal-body"><p className="module-summary">Pick one below, or click a lit-up plane in the 3D view.</p><div className="sk-chooser">
+        <div className="modal-body"><p className="module-summary">Click a flat face or a lit-up plane in the 3D view, or pick one here.</p><div className="sk-chooser">
           {[['XZ', 'Front'], ['XY', 'Top'], ['YZ', 'Side']].map(([orientation, label], index) => <button key={orientation} type="button" autoFocus={index === 0} onClick={() => window.dispatchEvent(new CustomEvent('mt-sketch-command', { detail: { command: 'begin', choice: { orientation } } }))}><b>{orientation}</b><span>{label}</span><small>origin plane</small></button>)}
           {builtPlanes(wireframe).filter(row => !/^plane_(xy|xz|yz)$/.test(row.module) && !/\.Sketch(?:3D)?$/.test(moduleTools?.modules?.find(item => item.name === row.module)?.class || '')).map(row => <button key={row.id || row.module} type="button" onClick={() => window.dispatchEvent(new CustomEvent('mt-sketch-command', { detail: { command: 'begin', choice: { ref: `${row.module}.${row.port || 'plane'}` } } }))}><b>{row.module}</b><small>reference plane</small></button>)}
-          {(wireframe?.meshes || []).length > 0 && <><button type="button" onClick={() => window.dispatchEvent(new CustomEvent('mt-sketch-command', { detail: { command: 'begin', choice: { face: true, ...faceOptions } } }))}><b>Pick a face</b><small>click a solid</small></button>
-            <label><input type="checkbox" checked={faceOptions.fixed} onChange={event => setFaceOptions({ ...faceOptions, fixed: event.target.checked })} />Fix plane at picked location</label>
-            <label><input type="checkbox" checked={faceOptions.outline} onChange={event => setFaceOptions({ ...faceOptions, outline: event.target.checked })} />Start with editable face outline</label></>}
+          {(wireframe?.meshes || []).length > 0 && <><button type="button" onClick={() => window.dispatchEvent(new CustomEvent('mt-sketch-command', { detail: { command: 'begin', choice: { face: true, ...faceOptions } } }))}><b>Pick a face</b><small>click a solid</small></button><div className="sk-face-options">
+            <label><input type="checkbox" checked={faceOptions.fixed} onChange={event => setFaceOptions({ ...faceOptions, fixed: event.target.checked })} />Keep the plane where I click</label>
+            <label><input type="checkbox" checked={faceOptions.outline} onChange={event => setFaceOptions({ ...faceOptions, outline: event.target.checked })} />Start with the face's outline</label></div></>}
         </div></div>
-        <div className="modal-actions"><button type="button" className="button" onClick={() => setChoosingPlane(false)}>Cancel</button></div>
+        <div className="modal-actions"><button type="button" className="button" onClick={stopChoosing}>Cancel</button></div>
       </div></DockedPanel>, window.document.body)}
     {inspect && createPortal(<InspectDialog path={sourcePath} startTab={inspect} onClose={() => setInspect(null)} />, window.document.body)}
     {lca && createPortal(<LcaDialog path={sourcePath} onClose={() => setLca(false)} />, window.document.body)}
-    {analysis && active && createPortal(<AnalysisPanel key={sourcePath} path={sourcePath} request={analysis} unsaved={dirty} draft={editing.source && editing.source !== document.saved_source ? editing.source : null} onClose={() => setAnalysis(null)} />, window.document.body)}
-    {active && slots.actions && createPortal(<>
+    {analysis && active && createPortal(<AnalysisPanel key={sourcePath} path={sourcePath} request={analysis} tools={moduleTools} unsaved={dirty} draft={editing.source && editing.source !== document.saved_source ? editing.source : null} onClose={() => setAnalysis(null)} />, window.document.body)}
+    {active && slots.status && createPortal(<WatchChip path={sourcePath} draft={editing.source && editing.source !== document.saved_source ? editing.source : null} built={built?.value} notify={setNotice}
+      onOpen={() => setAnalysis({ kind: 'watched', target: null, at: Date.now() })} />, slots.status)}
+    {active && slots.status && (editing.locked || editing.pending || validationError) && createPortal(<PendingNote error={Boolean(validationError) && !editing.pending} seen={mode === 'three' || mode === 'split' || (mode === 'recipe' && nodes3d)} built={hasSolids(built?.path === sourcePath ? built.value : null)} />, slots.status)}
+    {active && !(docOwnsSave && mode === 'documents') && slots.actions && createPortal(<>
       <ModelHistoryButtons editor={editing} />
       <button className={`icon-button save-button${dirty ? ' is-dirty' : ''}`} title={dirty ? 'Save (Ctrl+S): there are unsaved changes' : 'Save (Ctrl+S)'} aria-label="Save" disabled={saving || parameterBusy || editing.locked || editing.pending || Boolean(validationError)} onClick={saveFile}><Save size={16} />{dirty && <i className="save-dot" aria-hidden="true" />}</button></>, slots.actions)}
     {warnHost && createPortal(<button type="button" className="view-rebuild" title="Rebuild the 3D view from the code as it is now (including unsaved changes)" aria-label="Rebuild the 3D view"
       onClick={() => { if (editing.source && dirty) editing.editSource(editing.source); else setRefresh(value => value + 1); }}><RefreshCw size={12} /></button>, warnHost)}
     {warnHost && mode === 'three' && createPortal(<ModelBreadcrumbs trail={breadcrumbTrail({ sourcePath, libraryPaths, modules: moduleTools?.modules || [], selectedFeature, classes: classMap, kindOf: featureKind })} onOpen={path => window.dispatchEvent(new CustomEvent('mt-open-model', { detail: { path } }))} onSelect={name => window.dispatchEvent(new CustomEvent('mt-select-feature', { detail: { name } }))} />, warnHost)}
-    {warnings.length > 0 && warnHost && createPortal(<div className="workspace-warnings" role="alert">{warnings.map(warning => <div key={warning}>{warning}</div>)}</div>, warnHost)}
+    <ModelWarnings active={active} error={validationError ? friendlyWarning(validationError) : ''} warnings={warnings.filter(row => row !== friendlyWarning(validationError || ''))}
+      codeShown={mode === 'source' || mode === 'split'} notify={notify} clear={clearNotices} />
     <div ref={viewRef} className={`library-view ${rightPanel === 'chat' ? 'chat-dock-active' : ''}${dockTarget ? ' dock-detached' : ''}${dockHidden && !dockTarget ? ' dock-hidden' : ''}`} style={{ '--dock-width': `${dockHidden && !dockTarget ? 0 : dockWidth.size}px` }}>
       {!dockTarget && !dockHidden && !popoutTargets[`view:${mode}`] && <PanelHandle panel={dockWidth} direction={-1} label="Resize the right panel" className="dock-handle" />}
-      {popoutTargets[`view:${mode}`] ? <div className="popout-placeholder"><strong>{mode === 'recipe' ? 'Node modeller' : mode === 'three' ? '3D' : mode === 'source' ? 'Code' : mode === 'split' ? 'Code and 3D' : 'Knowledge graph'} is in another window</strong><button className="button" onClick={() => onViewFocus?.(mode)}>Show window</button><button className="button secondary" onClick={() => onViewDock?.(mode)}>Dock here</button></div> : renderMode(mode)}
+      {popoutTargets[`view:${mode}`] ? <div className="popout-placeholder"><strong>{mode === 'recipe' ? 'Node modeller' : mode === 'three' ? modelViewName(fileKind) : mode === 'source' ? 'Code' : mode === 'split' ? 'Code and 3D' : 'Knowledge graph'} is in another window</strong><button className="button" onClick={() => onViewFocus?.(mode)}>Show window</button><button className="button secondary" onClick={() => onViewDock?.(mode)}>Dock here</button></div> : renderMode(mode)}
       <div ref={chatHostRef} />
-      {warnings.length > 0 && !warnHost && <div className="workspace-warnings" role="alert">{warnings.map(warning => <div key={warning}>{warning}</div>)}</div>}
     </div>
     {Object.entries(popoutTargets).filter(([id]) => id.startsWith('view:')).map(([id, target]) => createPortal(<div className="popout-view library-view" key={id}>
-      <div className="popout-heading"><strong>{document.entry.name} · {id.slice(5) === 'recipe' ? 'Node modeller' : id.slice(5) === 'three' ? '3D' : id.slice(5) === 'source' ? 'Code' : 'Knowledge graph'}</strong><button className="icon-button" title="Dock view" onClick={() => onViewDock?.(id.slice(5))}><PanelTopClose size={16} /></button></div>
+      <div className="popout-heading"><strong>{document.entry.name} · {id.slice(5) === 'recipe' ? 'Node modeller' : id.slice(5) === 'three' ? modelViewName(fileKind) : id.slice(5) === 'source' ? 'Code' : 'Knowledge graph'}</strong><button className="icon-button" title="Dock view" onClick={() => onViewDock?.(id.slice(5))}><PanelTopClose size={16} /></button></div>
       {renderMode(id.slice(5), true)}</div>, target))}
     {Object.entries(popoutTargets).filter(([id]) => id.startsWith('panel:')).map(([id, target]) => createPortal(<div className={`popout-panel popout-panel-${id.slice(6)}`} key={id}>
       <div className="popout-heading"><strong>{document.entry.name} · {id.slice(6)}</strong><button className="icon-button" title="Dock panel" onClick={() => onPanelDock?.(id.slice(6))}><PanelTopClose size={16} /></button></div>
       <div className="popout-panel-content">{panelContent(id.slice(6))}</div></div>, target))}
-    {createPortal(<ChatPanel visible={rightPanel === 'chat' || Boolean(popoutTargets['panel:chat'])} compact workspace={mode} sourcePath={sourcePath} source={editing.source || document.source}
+    {createPortal(<ChatPanel active={active} visible={rightPanel === 'chat' || Boolean(popoutTargets['panel:chat'])} onShowDraft={() => (onShowSplit || onShowSource)?.()} compact workspace={mode} sourcePath={sourcePath} source={editing.source || document.source}
       selectedSymbol={selectedMtSymbol || fullGeometrySymbol(geometry.geometry_objects?.find(object => object.id === selectedObjectId)?.definition?.mt_symbol)}
       geometryItems={chatGeometryItems}
       onGeometrySelectionChange={setReviewSelectedSymbols}
       onSelectSymbol={selectSymbol}
-      blocked={editing.pending || Boolean(validationError)}
+      blocked={editing.pending} draftError={validationError || ''}
       reusePlan={reusePlan} onReusePlan={value => { setReusePlan(value); setReuseStep(value?.steps[0]?.id || null); }} onReuseStep={setReuseStep}
       onReuseApplied={(result, alias) => { editing.acceptSaved(result.workspace); locateReuse(alias, null, result.workspace.geometry.geometry_objects); setReusePlan(null); setReuseStep(null); setNotice('Reusable group applied and MT file saved.'); window.dispatchEvent(new Event('mt-library-changed')); }}
       onReuseUndone={result => { editing.acceptSaved(result.workspace); setSelectedObjectId(null); setSelectedMtSymbol(null); setNodeFocusRequest(null); setNotice('Reusable group change undone.'); window.dispatchEvent(new Event('mt-library-changed')); }}
@@ -971,8 +1095,10 @@ export default function LibraryWorkspace({
       onProfileFocus={setProfileFocus}
       onInsertDraft={plan => {   // the text takes this file's class name: a Chat part (MT Small_Box) put in as it was could not be built here (draftClass.js)
         const source = asClassOf(plan.proposed_source, sourcePath), was = classOf(plan.proposed_source), now = classOf(source);
-        setProfileFocus(null); editing.editSource(source);
-        setNotice(`${plan.label} added to the unsaved MT draft${was && was !== now ? ` as ${now} (this file's class; it was ${was})` : ''}. Review it in MT source and save when ready.`); (onShowSplit || onShowSource)?.(); }}   // Split: the new text and the part it builds, side by side
+        setProfileFocus(null); editing.editSource(source, plan.group ? { group: plan.group } : undefined);   // a live build's steps: one undo step in the editor
+        if (plan.live) { setNotice(`${plan.label}. The code is read-only until the live build finishes.`); return; }
+        setNotice(`${plan.label} added to the unsaved MT draft${was && was !== now ? ` as ${now} (this file's class; it was ${was})` : ''}. Review it in MT source and save when ready.`);
+        if (!plan.auto) (onShowSplit || onShowSource)?.(); }}   // Split: the new text and the part it builds, side by side; a change the Chat put in by itself keeps the view (the Chat's receipt has Show)
       moduleOfObject={moduleOfObject}
       onShowObject={symbol => {
         const object = geometry.geometry_objects?.find(item => fullGeometrySymbol(item.definition?.mt_symbol) === symbol);

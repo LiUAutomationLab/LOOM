@@ -114,10 +114,10 @@ def extract_class(root: Path, payload: dict, catalog: dict) -> dict:
     body['geometry'] += f'\n    object GeometricAssembly {class_root} {{ origin Derived; state Resolved; members [' + ', '.join(symbols['objects'][key] for key in sorted(visible_selected)) + ']; }\n'
     ports = {key: identifier(symbols['objects'][key].replace('.', '_')) for key in sorted(selected_objects)}
     signature = [f'    input {objects[key]["type"]} {port} cardinality [1, 1];' for key, port in input_ports.items()]
-    signature += [f'    value {row["type"]} {symbols["parameters"][row["id"]]} source configuration.{symbols["parameters"][row["id"]]};' for row in parameters]
+    signature += [f'    value {row["type"]} {symbols["parameters"][row["id"]]} source parameters.{symbols["parameters"][row["id"]]};' for row in parameters]
     signature += [f'    output GeometryCollection {class_root};']
     signature += [f'    expose {objects[key]["type"]} {port} source geometry.{symbols["objects"][key]};' for key, port in ports.items()]
-    source = f'MT {name} {{\n  naturalLanguage {{ summary "Reusable extracted geometry."; }}\n  descriptor {{ version "0.4"; usage Template; }}\n  methodSignature {{\n' + '\n'.join(signature) + '\n  }\n'
+    source = f'MT {name} {{\n  about {{ summary "Reusable extracted geometry."; }}\n  descriptor {{ version "0.4"; usage Template; }}\n  outputs {{\n' + '\n'.join(signature) + '\n  }\n'
     for section in ('configuration', 'geometry'):
         source += f'  {section} {{\n' + body[section]
         if section == 'geometry': source += f'\n    output GeometryCollection {class_root} {{ realization auto; }}\n    operation compositePointLine;\n'

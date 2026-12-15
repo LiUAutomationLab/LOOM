@@ -1,0 +1,13 @@
+knowledge Geometry.Hardware.ORingGroove {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "An O-ring (ISO 3601-1) in its groove: click a round face of a shaft or a bore, or a flat face for a face seal round the click";
+  input solid "the part the groove goes in";
+  input at "a click on its round face, or on a flat face at the middle of the ring";
+  input size "the ISO 3601 number, such as 016, 114 or 214";
+  input squeeze "part of the section pressed flat";
+  input fill "part of the groove the ring fills";
+  input position "distance from the nearer end to the groove; 0 puts it at the click";
+  input material "the material of the ring";
+  aliases { "o-ring groove"; "oring"; "seal groove"; "gland"; "static seal"; }
+  shows { kind cut; why "cuts the groove and adds the ring"; }
+}

@@ -1,0 +1,15 @@
+{
+  "skill": "write-from-the-product",
+  "pick": [
+    "Write a specification for this part from the model.",
+    "Write a design note about the bracket.",
+    "Document this part: what each feature is for.",
+    "Write up the part notes for the housing.",
+    "Write the design documentation of this assembly from the model."
+  ],
+  "skip": [
+    "Read this old specification into the project.",
+    "Turn this brief into requirements.",
+    "Make an assembly drawing."
+  ]
+}

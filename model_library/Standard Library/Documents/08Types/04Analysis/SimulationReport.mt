@@ -1,6 +1,6 @@
 MT SimulationReport extends Documents.Profiles.NarrativeProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "narr"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "What a simulation was, what it found and what it means.";
     concepts {
       Documents.Type;

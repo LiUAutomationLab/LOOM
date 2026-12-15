@@ -1,0 +1,15 @@
+{
+  "skill": "machined-part",
+  "pick": [
+    "A milled aluminium block with two pockets.",
+    "A CNC machined mounting plate with tapped holes.",
+    "Mill a 10 mm slot in a steel block 80 x 40 x 20.",
+    "Mill a fixture block from aluminium plate.",
+    "A block milled from steel with a stepped pocket."
+  ],
+  "skip": [
+    "A turned shaft with two steps.",
+    "A bracket bent from 2 mm sheet.",
+    "An injection-moulded cover."
+  ]
+}

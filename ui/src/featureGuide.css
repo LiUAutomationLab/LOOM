@@ -2,7 +2,11 @@
 .guide-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 11.5px; color: var(--sc-dim, #8a9ba0); }
 .guide-bar > b { color: var(--sc-accent, #3bb28f); font-weight: 600; }
 .guide-bar .guide-warn { color: #e0a030; font-weight: 600; }
-.guide-bar .guide-taken { display: flex; flex-wrap: wrap; gap: 4px; }
+.guide-bar, .module-form .modal-body > *, .module-form .modal-body { min-width: 0; }
+.module-form .modal-body { grid-template-columns: minmax(0, 1fr); }      /* a long pick name is cut, it does not widen the panel */
+.guide-bar .guide-taken { display: flex; flex: 1 1 100%; min-width: 0; gap: 4px; height: 20px; overflow: hidden; }   /* one line, always there: the rows under it do not move when something is picked (GAP-038) */
+.guide-bar .guide-chip { display: inline-flex; gap: 4px; min-width: 0; align-items: center; }
+.guide-bar .guide-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .guide-bar .guide-chip { font: inherit; font-size: 11px; padding: 1px 7px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--sc-accent, #3bb28f) 45%, transparent); background: color-mix(in srgb, var(--sc-accent, #3bb28f) 12%, transparent); color: inherit; cursor: pointer; }
 .guide-bar .guide-chip:hover { background: color-mix(in srgb, #d05050 22%, transparent); }
 .mf-direction { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }

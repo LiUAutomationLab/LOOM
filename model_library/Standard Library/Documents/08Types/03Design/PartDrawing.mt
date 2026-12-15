@@ -1,6 +1,6 @@
 MT PartDrawing extends Documents.Profiles.DrawingProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "draw"; family ""; catalogue ""; }
-  naturalLanguage {
+  about {
     summary "The drawing that defines one part: its views, dimensions, tolerances, material and notes, as released for making and checking.";
     concepts {
       Documents.Type;

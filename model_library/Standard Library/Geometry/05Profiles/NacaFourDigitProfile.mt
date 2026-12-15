@@ -1,12 +1,11 @@
 MT NacaFourDigitProfile {
   descriptor { version "0.2"; usage Template; }
-  naturalLanguage { summary "NACA four-digit airfoil, or the part of it between two chord fractions, as a closed planar polygon at a given leading edge. Cosine-like spacing, closed trailing edge, thickness added normal to the chord line. The part can be deflected about its forward end on the camber line (a control surface; positive moves the trailing edge down), twist rotates the section about its leading edge (positive is nose up), roll turns the section plane about the chord (x) axis (0 deg: thickness along +z, as for a wing; 90 deg: thickness along -y, as for a fin) and side -1 mirrors the section offsets to negative y."; useWhen "Use it to generate a NACA four-digit airfoil polygon, or a segment between two chord fractions, at a specific leading edge."; }
-  methodSignature {
-    values configuration;
-    output List<Point> points source algorithm.points;
-    output ClosedProfile profile source algorithm.outline.profile;
+  about { summary "NACA four-digit airfoil, or the part of it between two chord fractions, as a closed planar polygon at a given leading edge. Cosine-like spacing, closed trailing edge, thickness added normal to the chord line. The part can be deflected about its forward end on the camber line (a control surface; positive moves the trailing edge down), twist rotates the section about its leading edge (positive is nose up), roll turns the section plane about the chord (x) axis (0 deg: thickness along +z, as for a wing; 90 deg: thickness along -y, as for a fin) and side -1 mirrors the section offsets to negative y."; useWhen "Use it to generate a NACA four-digit airfoil polygon, or a segment between two chord fractions, at a specific leading edge."; }
+  outputs {
+    output List<Point> points source steps.points;
+    output ClosedProfile profile source steps.outline.profile;
   }
-  configuration {
+  parameters {
     parameter Length chord domain [0.001 m,100 m] default 1 m;
     parameter Real maxCamber domain [0,0.095] default 0.02;
     parameter Real camberPosition domain [0.1,0.9] default 0.4;
@@ -22,7 +21,7 @@ MT NacaFourDigitProfile {
     parameter Angle roll domain [-180 deg,180 deg] default 0 deg;
     parameter Real side domain [-1,1] default 1;
   }
-  algorithm {
+  steps {
     check inputs.startFraction < inputs.endFraction;
     check inputs.side * inputs.side == 1;
     module Geometry.Profiles.ClosedPolygonProfile outline;

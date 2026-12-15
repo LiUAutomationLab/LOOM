@@ -1,10 +1,11 @@
+import { studioForTests } from './studioForTests.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
 
 // Run against a Studio that has User Library/Table/SimpleTable.mt:
 //   STUDIO_URL=http://127.0.0.1:3061/ node test-code-split.mjs
-const base = process.env.STUDIO_URL || 'http://127.0.0.1:3031/';
+const base = studioForTests();
 const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
 test('Code + 3D: both panes, linked selection both ways, live edits, keyboard divider', async () => {
@@ -55,7 +56,7 @@ test('Code + 3D: both panes, linked selection both ways, live edits, keyboard di
     await divider.focus();
     await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
     assert.equal(Number(await divider.getAttribute('aria-valuenow')), before + 4);
-    await page.locator('.lens-switch').getByRole('button', { name: '3D', exact: true }).click();
+    await page.locator('.lens-switch button[data-view="three"]').click();
     await page.locator('.lens-switch').getByRole('button', { name: 'Code and 3D side by side: select in one and the other follows', exact: true }).click();
     assert.equal(Number(await page.getByRole('separator', { name: 'Resize the panes' }).getAttribute('aria-valuenow')), before + 4);
     await page.getByRole('separator', { name: 'Resize the panes' }).dblclick();

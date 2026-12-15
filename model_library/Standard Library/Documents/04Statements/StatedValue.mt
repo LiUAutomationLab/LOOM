@@ -1,6 +1,6 @@
 MT StatedValue {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L2"; keyword "value"; }
-  naturalLanguage {
+  about {
     summary "A value a document states, with its role: computed, nominal, cited, measured or asserted.";
     concepts {
       Documents.Statement;

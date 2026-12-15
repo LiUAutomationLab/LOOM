@@ -13,7 +13,7 @@ test('every Inspect command of the panel opens an analysis the server knows', ()
   assert.equal(analysisKindOf('inspect:measure'), 'measure');
   assert.equal(analysisKindOf('inspect:centre-of-mass'), 'mass');
   assert.equal(analysisKindOf('inspect:properties'), null);   // the Inspect dialog keeps its own tabs
-  assert.deepEqual(inspect.panels.map(panel => panel.label), ['Section', 'Measure', 'Check', 'Surface Quality', 'History']);   // Report went to Make (Bill of materials, Drawing): Audit X-003
+  assert.deepEqual(inspect.panels.map(panel => panel.label), ['Measure', 'Check', 'Surface', 'History']);   // Report went to Make (Bill of materials, Drawing): Audit X-003
 });
 
 test('options go to the server in SI units', () => {

@@ -6,12 +6,11 @@
 // mirror across XZ -> U bar (BentTube on 4 points) -> weld (union). 8 features where a primitives-and-booleans build takes 37.
 MT PadEye {
   descriptor { usage Template; }
-  naturalLanguage { summary "Skill example (part-modelling): a pad eye built as an engineer would: one plate sketch extruded, one hole mirrored twice, a bent bar, and driving parameters."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.padEye.solid;
+  about { summary "Skill example (part-modelling): a pad eye built as an engineer would: one plate sketch extruded, one hole mirrored twice, a bent bar, and driving parameters."; }
+  outputs {
+    output Solid solid source steps.padEye.solid;
   }
-  configuration {
+  parameters {
     parameter Length length domain [0.01 m,1 m] default 35 mm;
     parameter Length width domain [0.01 m,1 m] default 30 mm;
     parameter Length thickness domain [0.001 m,0.05 m] default 2.5 mm;
@@ -23,7 +22,7 @@ MT PadEye {
     parameter Length bendRadius domain [0.002 m,0.25 m] default 6 mm;
     parameter Length height domain [0.005 m,0.5 m] default 19 mm;
   }
-  algorithm {
+  steps {
     // Base feature: the plate outline, sketched once and extruded
     module Geometry.Planes.StandardPlane top;
     top.orientation = "XY";

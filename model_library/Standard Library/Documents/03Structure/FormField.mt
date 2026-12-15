@@ -1,6 +1,6 @@
 MT FormField {
   descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; }
-  naturalLanguage {
+  about {
     summary "One field of a form: its label, value and who filled it.";
     concepts {
       Documents.Structure;

@@ -17,7 +17,7 @@ const tipsOf = cls => commands.filter(command => command.class === cls).map(comm
 const LIB = new URL('../model_library/Standard Library/Geometry/', import.meta.url);
 const fileOf = name => { for (const dir of readdirSync(LIB)) { try { return readFileSync(new URL(`${dir}/${name}.mt`, LIB), 'utf8'); } catch { /* next folder */ } } throw new Error(name); };
 const classRows = name => {
-  const text = fileOf(name), config = text.slice(text.indexOf('configuration {'));
+  const text = fileOf(name), config = text.slice(text.indexOf('parameters {'));
   return [...config.matchAll(/parameter (\S+) (\w+)([^;]*);/g)].map(([, type, row, rest]) => ({ name: row, type, required: /\brequired\b/.test(rest), default: /default (.+?)(?:$| optional)/.exec(rest)?.[1] }));
 };
 
@@ -130,10 +130,10 @@ test('TG-205, 212, 221, 245, 272: panels with many options keep the common case 
   assert.deepEqual(openRows('ExtrudeDrafted'), ['profile', 'plane', 'distance', 'angle', 'operation', 'targets']);
   assert.deepEqual(titles('ExtrudeDrafted'), ['Direction 2', 'Corners when widening']);
   assert.equal(groupsFor('ExtrudeDrafted', classRows('ExtrudeDrafted'))[0].optional, true);   // ticked on: unticked it writes nothing
-  assert.deepEqual(openRows('FeatureExtrude'), ['solid', 'profile', 'plane', 'operation', 'extent', 'at', 'distance', 'reverse']);
+  assert.deepEqual(openRows('FeatureExtrude'), ['solid', 'profile', 'plane', 'operation', 'extent', 'at', 'distance', 'flip']);
   assert.deepEqual(titles('FeatureExtrude'), ['Draft', 'Stop face on another body']);
   assert.deepEqual(openRows('LoftOptions'), ['profiles', 'operation', 'targets', 'centreline']);   // thin is the tick of Thin feature
-  assert.deepEqual(titles('LoftOptions'), ['Skin', 'Ends', 'Thin feature']);
+  assert.deepEqual(titles('LoftOptions'), ['Selected contours', 'Skin', 'Ends', 'Thin feature']);
   assert.equal(panelGroupsFor('Geometry.Solids.LoftOptions'), null);   // its Thin feature moved here with its other groups (Audit PF-025)
   const thin = groupsFor('LoftOptions', classRows('LoftOptions')).find(group => group.title === 'Thin feature');
   assert.equal(thin.switch, 'thin');

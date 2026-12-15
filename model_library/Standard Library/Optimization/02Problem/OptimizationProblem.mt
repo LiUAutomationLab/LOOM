@@ -1,13 +1,13 @@
 MT OptimizationProblem {
   descriptor { role Declaration; }
-  naturalLanguage {
+  about {
     summary "What a study varies, what it seeks and what it must keep, over one evaluator.";
     concepts {
       Optimization.Problem;
     }
   }
 
-  configuration {
+  parameters {
     parameter Integer budget domain [1, 1000000] default 100;
   }
 

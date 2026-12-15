@@ -1,31 +1,35 @@
 MT ChainLinks {
   // A part of the RoadBike: drawn with the rear axle on the origin, x forward, z up, the chain on its chainline y = 44.2 mm.
-  descriptor { role Part; version "0.1"; usage Template; }
+  descriptor { role Part; version "0.2"; usage Template; }
 
-  naturalLanguage { summary "A 110-link 1/2 x 11/128 in road chain, link by link: 55 inner links (two figure-8 inner plates and two 7.75 mm rollers) and 55 outer links (two outer plates and two 3.6 mm pins), laid on the real chain path: round the 50 tooth ring and the 19 tooth cog, then down through the rear derailleur's upper jockey wheel (wrapped the other way) and lower jockey wheel and forward to the ring. The path is one sketch of arcs and tangent lines; the lower jockey wheel sits where the loop is exactly 110 pitches long. The inner links are a pattern on the path two pitches apart, the outer links are placed on it at the odd pitches between them."; }
+  about { summary "A 1/2 x 11/128 in road chain, link by link, on the bike's drive: inner links (two figure-8 inner plates and two 7.75 mm rollers) and outer links (two outer plates and two 3.6 mm pins) alternating round the real chain path: round the chainring (ring teeth, its centre chainstay forward of and bbDrop below the rear axle) and the cog (cog teeth, on the axle), then down through the rear derailleur's upper jockey wheel (wrapped the other way) and lower jockey wheel and forward to the ring. The path is one sketch of arcs and tangent lines driven by those four inputs; the jockey wheels sit where RearDerailleur holds them. The link count is the even number of 12.7 mm pitches nearest the path's length (110 on the default bike), spread evenly round it."; }
 
-  methodSignature {
-    values configuration;
-    output List<Solid> solids source algorithm.links;
-    output Integer count source algorithm.linkCount;
-    output Curve path source algorithm.loop.path;
+  outputs {
+    output List<Solid> solids source steps.links;
+    output Integer count source steps.linkCount;
+    output Curve path source steps.loop.path;
   }
 
-  configuration { }
+  parameters {
+    parameter Length chainstay domain [0.38 m,0.46 m] default 0.41 m;
+    parameter Length bbDrop domain [0.05 m,0.09 m] default 0.07 m;
+    parameter Integer ring domain [44,56] default 50;
+    parameter Integer cog domain [11,21] default 19;
+  }
 
-  algorithm {
-    let Integer linkCount = 110;
-    let Integer pairs = 55;
+  steps {
     module Geometry.Planes.StandardPlane front;
     front.orientation = "XZ";
 
     // ---- the chain path (pin centres): ring (centre c, the bottom bracket), cog (the axle, O), upper jockey ju (wrapped clockwise),
     //      lower jockey jl; every straight run tangent to the wheels at its ends. Pitch radii: teeth x 2.02 mm, as Cranks and Wheel draw them.
+    //      The jockeys are RearDerailleur's: its bolt 12 mm behind and 30 mm below the axle, the upper jockey 3 mm behind and 42 mm below the
+    //      bolt, the lower one 12 mm ahead of and 111.965 mm below it (its 11 tooth wheels, pitch radius 22.22 mm).
     module Geometry.Sketches.Sketch loop;
     loop.plane = front.plane;
     loop.entities = [
       "point c 410mm -70mm", "point ju -15mm -72mm", "point jl 0mm -141.96mm",
-      "dim dx O c 410mm", "dim dy O c -70mm", "dim dx O ju -15mm", "dim dy O ju -72mm", "dim dx O jl 0mm", "dim dy O jl -141.965mm",
+      "dim dx O c #0", "dim dy O c #1", "dim dx O ju -15mm", "dim dy O ju -72mm", "dim dx O jl 0mm", "dim dy O jl -141.965mm",
       "point ft 411.82mm 30.98mm", "point fb 408.33mm -170.99mm",
       "point rt 0.69mm 38.37mm", "point rx -27.74mm -26.53mm",
       "point ja 1.06mm -56.64mm", "point jb 4.92mm -81.84mm",
@@ -34,8 +38,22 @@ MT ChainLinks {
       "line upper ft rt", "line drop rx ja", "line cage jb la", "line lower lb fb",
       "tangent upper ring", "tangent upper cog", "tangent drop cog", "tangent drop upperJockey",
       "tangent cage upperJockey", "tangent cage lowerJockey", "tangent lower lowerJockey", "tangent lower ring",
-      "dim radius ring 101mm", "dim radius cog 38.38mm", "dim radius upperJockey 22.22mm", "dim radius lowerJockey 22.22mm"
+      "dim radius ring #2", "dim radius cog #3", "dim radius upperJockey 22.22mm", "dim radius lowerJockey 22.22mm"
     ];
+    loop.dimensions = [inputs.chainstay, 0 m - inputs.bbDrop, inputs.ring * 0.00202 m, inputs.cog * 0.00202 m];
+
+    // ---- how many links: the even number of pitches nearest the path's length (a chain is inner and outer links in pairs), and the
+    //      pitch they are spread at round it (12.7 mm when the path is a whole number of pitches long, as on the default bike)
+    module Geometry.Curves.DivideCurve stations;
+    stations.curve = loop.path; stations.count = 220;
+    let Length loopLength = stations.step * 220;
+    let List<Integer> pairsShorter = [];   // the pair counts at least half a pair shorter than the path: their count is the nearest whole number of pairs
+    for each k in range(1, 100) {
+      if (k - 0.5) * 0.0254 m < loopLength { append k to pairsShorter; }
+    }
+    let Integer pairs = count(pairsShorter);
+    let Integer linkCount = 2 * pairs;
+    let Length pitch = loopLength / linkCount;
 
     // ---- one inner link and one outer link, drawn centred on the origin along +x (pins 12.7 mm apart), the chain's mid-plane at y = 0
     module Geometry.Sketches.Sketch innerOutline;
@@ -115,10 +133,8 @@ MT ChainLinks {
     outerLink.solid = outerShaped.solid; outerLink.material = "Steel 4140";
 
     // ---- round the path: inner links every two pitches from the start, outer links at the odd pitches between them. The pattern tools
-    //      rebuild a path from its points, so the sketch's loop is divided every half pitch (6.35 mm) and a smooth curve run through the points:
+    //      rebuild a path from its points, so the sketch's loop is divided about every half pitch (into 220) and a smooth curve run through the points:
     //      on the sketch path itself the copies turn chord by chord and the pins of neighbouring links miss each other.
-    module Geometry.Curves.DivideCurve stations;
-    stations.curve = loop.path; stations.count = 220;
     let List<Point> openStations = [];
     for each k in range(220) { append stations.points[k] to openStations; }   // the loop closes on its start: leave the repeated end point out
     module Geometry.Curves.InterpolatedCurve smoothPath;
@@ -140,12 +156,12 @@ MT ChainLinks {
     outerAtStart.solid = outerOnPath.solid; outerAtStart.dy = 0.0442 m;
 
     module Geometry.Operations.PatternOnPath innerLinks;
-    innerLinks.solid = innerAtStart.solid; innerLinks.path = smoothPath.curve; innerLinks.count = pairs; innerLinks.spacing = 0.0254 m;
+    innerLinks.solid = innerAtStart.solid; innerLinks.path = smoothPath.curve; innerLinks.count = pairs; innerLinks.spacing = 2 * pitch;
     let List<Solid> links = [];
     for each piece in innerLinks.solids { append piece to links; }
     for each k in range(pairs) {
       module Geometry.Operations.PlaceOnPath outer;
-      outer.solid = outerAtStart.solid; outer.path = smoothPath.curve; outer.index = 2 * k + 1; outer.count = linkCount; outer.spacing = 0.0127 m;
+      outer.solid = outerAtStart.solid; outer.path = smoothPath.curve; outer.index = 2 * k + 1; outer.count = linkCount; outer.spacing = pitch;
       append outer.solid to links;
     }
   }

@@ -8,7 +8,7 @@ const panel = readFileSync(new URL('./src/AnalysisPanel.jsx', import.meta.url), 
 test('the analysis panel warns that it reads the saved file', () => {
   assert.match(panel, /AnalysisPanel\(\{[^}]*unsaved/);
   assert.match(panel, /unsaved && draft == null && <p[^>]*analysis-unsaved/);
-  assert.match(panel, /Save \(Ctrl\+S\), then Run/);
+  assert.match(panel, /Saved file only: save first to include your changes/);
 });
 test('the workspace passes the unsaved state', () => {
   assert.match(workspace, /<AnalysisPanel [^>]*unsaved=\{dirty\}/);

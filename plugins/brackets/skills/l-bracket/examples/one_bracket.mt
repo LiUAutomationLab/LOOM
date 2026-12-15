@@ -1,14 +1,13 @@
 // expected volume: 23000 mm3
 MT OneBracketExample {
   descriptor { version "0.1"; usage Instance; }
-  naturalLanguage { summary "One L bracket with its defaults: the plugin's check that the class builds."; }
-  methodSignature {
-    values configuration;
-    output Solid bracket source algorithm.bracket.solid;
+  about { summary "One L bracket with its defaults: the plugin's check that the class builds."; }
+  outputs {
+    output Solid bracket source steps.bracket.solid;
   }
-  configuration {
+  parameters {
   }
-  algorithm {
+  steps {
     module Plugins.Brackets.LBracket bracket;
   }
 }

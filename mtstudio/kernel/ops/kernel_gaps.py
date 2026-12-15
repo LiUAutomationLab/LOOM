@@ -178,12 +178,13 @@ def op_extend_curve_to_surface(raw):
 
 
 def op_extend_curve_to_face(raw):
-    from mtstudio.kernel.geometry_kernel import _nearest_shapes, _point, _unique_faces, shape_of
+    from mtstudio.kernel.geometry_kernel import _nearest_shapes, _point, _unique_faces, picked_point, shape_of
     picks = raw.get('at') or []
     if not picks:
         raise ValueError('Extend to a face needs a point on the face to run to (at)')
     solid = shape_of(raw['solid'])
-    face = _nearest_shapes(solid, _unique_faces(solid), [_point(picks[0], 'at')], 'face')[0]
+    to = picked_point(picks[0])
+    face = _nearest_shapes(solid, _unique_faces(solid), [to], 'face', [to.facing] if to.facing else None)[0]
     near = raw.get('near') or []
     point = list(_point(near[0] if isinstance(near, list) else near, 'near')) if near else None
     curve, added = extend_curve(raw['curve'], [face], point)

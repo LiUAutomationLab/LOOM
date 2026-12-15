@@ -50,7 +50,7 @@ class SpannedParser(Parser):
     def __init__(self,source):
         super().__init__(source); self.spans={}
     def expression(self,minimum=0):
-        start=self.tokens[self.index][2]
+        start=self.next_offset()
         result=super().expression(minimum)
         token=self.tokens[self.index-1]
         self.spans[id(result)]=(start,token[2]+len(token[1]))
@@ -123,7 +123,7 @@ def input_controls(definition,catalog,parameters):
             if len(path)==2 and path[0]=='configuration':parameter=by_name.get(path[1])
         if parameter:
             control=copy.deepcopy(parameter)
-            control['binding_label']='configuration.'+parameter['name']
+            control['binding_label']='parameters.'+parameter['name']
         else:
             literal=not any_refs(expression)
             control={**value_control(kind,expression),'name':statement['id'],'expression':expression_source(expression),

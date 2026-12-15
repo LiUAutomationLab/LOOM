@@ -16,7 +16,7 @@ export const SAMPLES = [
   ['User Library/GrasshopperBenchmarks/B1VariableThicknessPipe.mt', 'B1 Variable pipe', 'Circular stations and a native ruled loft.'],
   ['User Library/KernelShowcase/KernelShowcase.mt', 'Kernel showcase', 'Every native operation: booleans, fillets, sweeps, revolves.'],
   ['User Library/Bicycle/Bicycle.mt', 'Bicycle', 'A parametric road bike of about 930 solids.'],
-  ['User Library/IPhone18Pro/IPhone18Pro.mt', 'iPhone 18 Pro', 'A phone built up from its enclosure to its fasteners.'],
+  ['User Library/Smartphone/Smartphone.mt', 'Smartphone', 'A phone built up from its enclosure to its fasteners.'],
   ['User Library/CadTools/ShellTrayDemo.mt', 'Shell tray', 'A block shelled open at the top, with filleted corners and a drilled hole.'],
   ['User Library/CadTools/SheetMetalBracketDemo.mt', 'Sheet-metal bracket', 'Base leg, true bend and upright flange, with a mounting hole.'],
   ['User Library/CadTools/WeldedFrameDemo.mt', 'Welded frame', 'Hollow rectangular tubes fused into one frame body.'],
@@ -26,16 +26,16 @@ export const SAMPLES = [
 export const FEATURED = [
   // [path, title, tag, one line, accent colour, facts shown on hover (counted from the MT file)]
   ['User Library/Robotics/UR10e.mt', 'UR10e', 'Robotics', 'Pose and simulate a six-joint arm.', '#4f8cff', '15 parameters · 484 lines of MT'],
-  ['User Library/IPhone18Pro/IPhone18Pro.mt', 'iPhone 18 Pro', 'Product', 'Enclosure to fasteners, four finishes.', '#d0566c', '3 parameters · 1,005 lines of MT'],
+  ['User Library/Smartphone/Smartphone.mt', 'Smartphone', 'Product', 'Enclosure to fasteners, four finishes.', '#d0566c', '3 parameters · 1,005 lines of MT'],
   ['User Library/Bicycle/Bicycle.mt', 'Bicycle', 'Assembly', 'About 930 parametric solids.', '#e0a43a', '18 parameters · 233 lines of MT'],
-  ['User Library/CokeBottle/CokeBottle.mt', 'Coke bottle', 'Assembly', 'Four revolved parts from a few numbers.', '#3fb58a', '5 parameters · 5 linked MT files'],
-  ['User Library/DielessFolding/DielessFolding.mt', 'Dieless folding', 'Forming', 'A flat sheet folded step by step.', '#9b7bff', '5 parameters · 124 lines of MT'],
+  ['User Library/Bottle/Bottle.mt', 'Soda bottle', 'Assembly', 'Four revolved parts from a few numbers.', '#3fb58a', '5 parameters · 5 linked MT files'],
+  ['User Library/DielessFolding/DielessFolding.mt', 'Dieless folding', 'Forming', 'A flat sheet folded step by step.', '#9b7bff', '3 parameters · 102 lines of MT'],
   ['User Library/GamingSet/GamingSetup.mt', 'Gaming setup', 'Furniture', 'Desk, chair and cabinet as one setup.', '#ff6b4a', '9 parameters · 3 linked MT files'],
   ['User Library/KernelShowcase/KernelShowcase.mt', 'Kernel showcase', 'Kernel', 'Booleans, fillets, sweeps, revolves.', '#38bdf8', '41 operations · 141 lines of MT'],
   ['User Library/B5WovenCurves/B5WovenCurves.mt', 'Woven curves', 'Generative', 'Curves woven over a sampled surface.', '#f472b6', '9 parameters · 49 lines of MT'],
   ['User Library/B3SlopedRoof/B3SlopedRoof.mt', 'Sloped roof', 'Architecture', 'Repeated trusses with varying pitch.', '#a3e635', '7 parameters · 45 lines of MT'],
   ['User Library/CadTools/SheetMetalBracketDemo.mt', 'Sheet-metal bracket', 'Sheet metal', 'A true bend with a flange and hole.', '#94a3b8', '6 parameters · 26 lines of MT'],
-  ['User Library/CadTools/WeldedFrameDemo.mt', 'Welded frame', 'Structure', 'Hollow tubes fused into one frame.', '#fbbf24', '6 parameters · 58 lines of MT'],
+  ['User Library/CadTools/WeldedFrameDemo.mt', 'Welded frame', 'Structure', 'Hollow tubes fused into one frame.', '#fbbf24', '6 parameters · 73 lines of MT'],
   ['User Library/B4DiagonalPanels/B4DiagonalPanels.mt', 'Diagonal panels', 'Facade', 'Grid topology and planar faces.', '#2dd4bf', '5 parameters · 37 lines of MT'],
 ];
 

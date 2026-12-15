@@ -1,6 +1,6 @@
 MT ControllerInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries what a robot controller gives and takes: joint values, commands and its state.";
     concepts {
       Interfaces.RoboticsInterface;

@@ -117,7 +117,7 @@ test('Trim/extend takes a body as well as a plane', async () => {
   const mt = library('13Weldments/TrimExtendMember.mt');
   assert.match(mt, /parameter Plane plane optional;/);
   assert.match(mt, /parameter Solid body optional;/);
-  assert.match(TOOL_PROMPTS.TrimExtendMember.body, /ends on its face/);
+  assert.match(TOOL_PROMPTS.TrimExtendMember.body, /click the body to run the end to/);
   assert.equal(TOOL_LABELS.TrimExtendMember.body, 'Up to body');
 });
 

@@ -10,7 +10,7 @@ const commands = label => assemble.panels.find(panel => panel.label === label).c
 
 // Audit AS-028 (2026-12-08): switching contact on or off is not mistaken for making a set; a study says why it stopped
 test('AS-028: contact on/off wording and the stopped-by-contact status', async () => {
-  const labels = commands('Contact').map(command => command.label);
+  const labels = commands('Check').map(command => command.label);
   assert.ok(labels.includes('Turn all contact sets on') && labels.includes('Turn all contact sets off'));
   assert.ok(!labels.some(label => /^Enable contact sets$|^Disable contact$/.test(label)));
   const tabs = read('./src/AssemblyTabs.jsx');
@@ -26,7 +26,7 @@ test('AS-029: saved positions are Revert rows of the Positions menu', async () =
   assert.deepEqual(members.map(row => [row.label, row.planned]), [['Revert to Open', false], ['Revert to Home', true], ['Revert to Old', true]]);
   assert.equal(members[0].action, 'run:position.revert:{"name":"Open"}');
   assert.match(members[0].tip, /flapAngle → 90 deg/);
-  const menu = withPositions({ group: 'Positions', members: commands('Position').filter(command => command.group === 'Positions') }, rows);
+  const menu = withPositions({ group: 'Positions', members: commands('Arrange').filter(command => command.group === 'Positions') }, rows);
   assert.deepEqual(menu.members.slice(0, 2).map(row => row.label), ['Capture position', 'Revert position']);
   assert.equal(menu.members.length, 5);
   assert.equal(withPositions(menu, rows).members.length, 5);   // opened again: not listed twice
@@ -66,11 +66,11 @@ test('AS-018: a value past a joint stop gets a fix that writes the stop', async 
   const { applyEdits, fixesFor } = await import('./src/mtProblems.js');
   assert.deepEqual(readLimit('flap: The joint angle 120 deg is outside its limits 0 to 100 deg'), { what: 'joint angle', input: 'angle', value: 120, unit: 'deg', stop: 100 });
   assert.equal(readLimit('The slot offset -5 mm is outside its limits 0 to 40 mm').stop, 0);
-  const typed = 'algorithm {\n    flap.angle = 120 deg; flap.angleMin = 0 deg; flap.angleMax = 100 deg;\n}';
+  const typed = 'steps {\n    flap.angle = 120 deg; flap.angleMin = 0 deg; flap.angleMax = 100 deg;\n}';
   const fix = limitFix('The joint angle 120 deg is outside its limits 0 to 100 deg', 'flap', typed);
   assert.equal(fix.label, 'Set flap.angle to its stop (100 deg)');
   assert.match(applyEdits(typed, fix.edits), /flap\.angle = 100 deg; flap\.angleMin = 0 deg;/);
-  const bound = 'parameter Angle flapAngle domain [0 deg,100 deg] default 120 deg;\n  algorithm {\n    flap.angle = inputs.flapAngle;\n  }';
+  const bound = 'parameter Angle flapAngle domain [0 deg,100 deg] default 120 deg;\n  steps {\n    flap.angle = inputs.flapAngle;\n  }';
   const viaParameter = limitFix('The joint angle 120 deg is outside its limits 0 to 100 deg', 'flap', bound);
   assert.match(applyEdits(bound, viaParameter.edits), /domain \[0 deg,100 deg\] default 100 deg;/);
   assert.equal(limitFix('The joint angle 120 deg is outside its limits 0 to 100 deg', 'gear', 'gear.angle = 2 * inputs.a;'), null);   // coupled: no one place
@@ -144,37 +144,49 @@ test('AS-011: mate flip wording, arrow and Tab', async () => {
 
 // Audit AS-021 (2026-12-08): one Interference button with its kinds (this pose / across the range), and a way from one to the other
 test('AS-021: interference now and across the range are one button', async () => {
-  const kinds = commands('Motion').filter(command => command.group === 'Interference').map(command => [command.kind, command.action]);
+  const kinds = commands('Check').filter(command => command.group === 'Interference').map(command => [command.kind, command.action]);
   assert.deepEqual(kinds, [['This pose', 'inspect:interference'], ['Across the range of every joint', 'motion:clashes']]);
   const run = COMMAND_TABS.find(tab => tab.id === 'sim_motion').panels.find(panel => panel.label === 'Run').commands.filter(command => command.group === 'Interference');
   assert.deepEqual(run.map(command => command.action), ['motion:clashes', 'parameters:study']);
-  assert.match(read('./src/InspectDialog.jsx'), /runAction\('motion:clashes'\)/);
+  assert.match(read('./src/AnalysisPanel.jsx'), /runAction\('motion:clashes'\)/);   // the review is a panel beside the 3D view since 2026-12-13
 });
 
 // Audit AS-016 (2026-12-08): Replace component on the ribbon asks the Browser for the selected module and the new class (module.replace)
 test('AS-016: Replace component swaps the class of the selected module', async () => {
-  const replace = commands('Components').find(command => command.label === 'Replace component');
+  const replace = commands('Make').find(command => command.label === 'Replace component');
   assert.equal(replace.action, 'module:replaceClass');
   const tree = read('./src/BrowserTree.jsx');
   assert.match(tree, /action === 'replaceClass'/);
-  assert.match(tree, /moduleTools\.run\('module\.replace'/);
+  assert.match(tree, /startPartWork\(\{ mode: 'replace'/);      // a list of the parts and the mates to click again (AS-017, 2026-12-14)
   const { hintFor } = await import('./src/hints.js');
   assert.match(hintFor('noSelection', 'replaceClass'), /click the command again/);
   assert.match(hintFor('noSelection', 'rename'), /press F2/);
   assert.match(hintFor('noSelection', 'delete'), /press Delete/);
 });
 
-// Audit AS-015 (2026-12-08): Component pattern on the ribbon asks the count and step and runs component.pattern
-test('AS-015: Component pattern reads the count and step', async () => {
-  const pattern = commands('Components').find(command => command.label === 'Component pattern');
-  assert.equal(pattern.action, 'module:patternComponent');
-  const { patternStep } = await import('./src/componentPattern.js');
-  assert.deepEqual(patternStep('3, 50, 0, 0'), { count: 3, dx: 50, dy: 0, dz: 0 });
-  assert.deepEqual(patternStep('4 0 25'), { count: 4, dx: 0, dy: 25, dz: 0 });
-  assert.equal(patternStep('1, 50'), null);
-  assert.equal(patternStep('3, 0, 0, 0'), null);
-  assert.equal(patternStep('three'), null);
-  assert.match(read('./src/BrowserTree.jsx'), /moduleTools\.run\('component\.pattern'/);
+// Audit AS-015, one step since the gap audit of 2026-12-13: Component pattern and Mirror component are tools with a panel of their own
+test('AS-015: Component pattern and Mirror component open a panel with the rows of the kind chosen', async () => {
+  const arrange = commands('Arrange'), by = label => arrange.find(command => command.label === label);
+  assert.equal(by('Component pattern').class, 'Geometry.Assembly.ComponentPattern');
+  assert.equal(by('Mirror component').class, 'Geometry.Assembly.ComponentMirror');
+  const { rowOfOtherKind } = await import('./src/kindRows.js');
+  const shown = kind => ['solids', 'kind', 'count', 'dx', 'angle', 'axisAt', 'points', 'holeAt', 'skip'].filter(port => !rowOfOtherKind('Geometry.Assembly.ComponentPattern', port, { kind }));
+  assert.deepEqual(shown(''), ['solids', 'kind', 'count', 'dx', 'skip'], 'a row is the first choice');
+  assert.deepEqual(shown('"round"'), ['solids', 'kind', 'count', 'angle', 'axisAt', 'skip']);
+  assert.deepEqual(shown('"holes"'), ['solids', 'kind', 'holeAt', 'skip']);
+  assert.equal(rowOfOtherKind('Geometry.Solids.Box', 'count', {}), false, 'other tools keep every row');
+  const { CONSTRUCTION_BODIES, constructionPickFor } = await import('./src/constructionInputs.js');
+  assert.equal(constructionPickFor('Geometry.Assembly.ComponentPattern', 'holeAt'), 'face');
+  assert.equal(CONSTRUCTION_BODIES.ComponentMirror.faceAt, 'faceSolid');
+});
+
+test('AS-015: the parts list counts the copies of a pattern and a mirror', async () => {
+  const { assemblyTree } = await import('./src/assemblyTree.js');
+  const part = { name: 'a', class: 'Asm.Cfg.Variant_4c6f6e67', bindings: {}, line: 1, part: true };
+  const list = (cls, bindings) => assemblyTree([part, { name: 'p', class: `Geometry.Assembly.${cls}`, bindings: { solids: '[a.solid]', ...bindings }, line: 2 }], '').partsList;
+  assert.deepEqual(list('ComponentPattern', { count: '4', skip: '[2]' }), [{ part: 'Cfg · Long', class: 'Asm.Cfg.Variant_4c6f6e67', count: 3 }]);
+  assert.equal(list('ComponentMirror', {})[0].count, 2);
+  assert.deepEqual([list('ComponentPattern', { kind: '"holes"' })[0]].map(row => [row.count, row.more]), [[1, true]], 'the holes are counted in the build');
 });
 
 // Audit AS-022 (2026-12-08): Exploded views has a Play button; its frames step the progress of an ordered explosion, else the factor
@@ -219,7 +231,7 @@ test('AS-027: motion trace shows speed and acceleration', () => {
 
 // Audit AS-014 (2026-12-08): Rigid / flexible on the ribbon toggles a sub-assembly's lifted joints
 test('AS-014: rigid / flexible sub-assembly', async () => {
-  const command = commands('Components').find(row => row.label === 'Rigid / flexible');
+  const command = commands('Change').find(row => row.label === 'Rigid / flexible');
   assert.equal(command.action, 'module:flexible');
   const { isFlexible } = await import('./src/componentPattern.js');
   assert.equal(isFlexible({ name: 'legs', bindings: { fold: 'inputs.legs_fold' } }), true);

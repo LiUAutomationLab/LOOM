@@ -6,7 +6,7 @@ takes the current MT source text and returns the new source text. It never reser
 exact spans of the module statements it touches, so comments and layout elsewhere survive. The result is
 checked by compiling it before it is returned, so a command either gives valid source or raises ValueError.
 
-Commands act on the ``algorithm`` section, where a model is a list of ``module`` instances:
+Commands act on the ``steps`` section, where a model is a list of ``module`` instances:
 
     module Geometry.Operations.ShellSolid tray;
     tray.solid = rounded.solid; tray.thickness = inputs.wall; tray.open = "top";
@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 
@@ -26,6 +27,7 @@ from mtstudio.language.mt_control_graph import statement_paths
 from mtstudio.language.mt_descriptor import class_parts, parse_descriptor
 from mtstudio.language.mt_place import PORTS as PLACE_PORTS, is_place_port
 from mtstudio.language.mt_source_document import mask, sections, statements
+from mtstudio.language.mt_words import every_parameter_is_an_input, inputs_now, word
 from mtstudio.studio.studio_body_editing import parse_expression
 
 NAME = re.compile(r'^[A-Za-z_]\w*$')
@@ -37,13 +39,23 @@ PASS_THROUGH_INPUTS = ('solid', 'target')
 def _algorithm(source: str) -> dict:
     section = next((row for row in sections(source) if row['name'] == 'algorithm'), None)
     if not section:
-        raise ValueError('This MT file has no algorithm section; module commands edit algorithm bodies')
+        raise ValueError('This MT file has no steps section; module commands edit its statements')
     return section
 
 
 def _rows(source: str) -> dict[str, dict]:
     parsed = parse_descriptor(source)['body']
     return {row['id']: row for _, scope, row in statement_paths(parsed) if row['kind'] == 'module' and scope == 'algorithm'}
+
+
+def _repeated(source: str) -> dict[str, list[int]]:
+    """Modules that share a name, each in a branch or a loop of its own (`if ... { module X b; } else { module X b; }`): name -> their lines.
+    _rows keeps one row per name, so a command that changes one module must not pick one of them by itself (MT review A6, 2026-12-13)."""
+    lines: dict[str, list[int]] = {}
+    for _, scope, row in statement_paths(parse_descriptor(source)['body']):
+        if row['kind'] == 'module' and scope == 'algorithm':
+            lines.setdefault(row['id'], []).append(row['line'])
+    return {name: found for name, found in lines.items() if len(found) > 1}
 
 
 def _ranges(source: str, row: dict) -> list[tuple[int, int]]:
@@ -65,8 +77,18 @@ def _suppressed(source: str) -> dict[str, list[re.Match]]:
     return found
 
 
-def _row(source: str, name: str) -> dict:
+def _row(source: str, name: str, line: int | None = None) -> dict:
+    """The module called `name`. When branches or loops hold several of that name, `line` (any line of it) says which one."""
     rows = _rows(source)
+    several = _repeated(source).get(name)
+    if several:
+        for _, scope, row in statement_paths(parse_descriptor(source)['body']):
+            if line and row['kind'] == 'module' and scope == 'algorithm' and row['id'] == name:
+                held = [(source.count('\n', 0, start) + 1, source.count('\n', 0, end) + 1) for start, end in _ranges(source, row)]
+                if any(first <= int(line) <= last for first, last in held):
+                    return row
+        raise ValueError(f"There are {len(several)} modules called '{name}', each in its own branch or loop (lines {', '.join(map(str, several))}). "
+                         f"Say which one (line: {several[0]}), change it in the code, or rename them apart")
     if name not in rows:
         if name in _suppressed(source):
             raise ValueError(f"Module '{name}' is suppressed; unsuppress it first")
@@ -107,7 +129,8 @@ def _binding_extra(source: str, rows: dict, row: dict | None = None) -> str:
 
 
 def _line_cut(source: str, start: int, end: int) -> tuple[int, int]:
-    """Widen a deletion to the whole line when nothing else shares it."""
+    """Widen a deletion to the whole line when nothing else shares it. The statement's own `// comment` at the end of the line goes with it: left
+    behind, it stood alone or above another statement (MT review D3, 2026-12-13)."""
     left = start
     while left > 0 and source[left - 1] in ' \t':
         left -= 1
@@ -115,6 +138,8 @@ def _line_cut(source: str, start: int, end: int) -> tuple[int, int]:
     while right < len(source) and source[right] in ' \t':
         right += 1
     at_line_start = left == 0 or source[left - 1] == '\n'
+    if at_line_start and source.startswith('//', right):
+        right = past_comment(source, right)
     at_line_end = right >= len(source) or source[right] in '\r\n'
     if at_line_start and at_line_end:
         if source.startswith('\r\n', right):
@@ -123,6 +148,31 @@ def _line_cut(source: str, start: int, end: int) -> tuple[int, int]:
             right += 1
         return left, right
     return start, end
+
+
+def _with_note_above(source: str, cut: tuple[int, int]) -> tuple[int, int]:
+    """A whole-line cut, with the comment lines right above it when they are only about it: the line that follows is blank, another comment or the
+    end of the block. A comment above a row of statements is a heading of the rest too, and stays."""
+    start, end = cut
+    if start and source[start - 1] != '\n' or end and source[end - 1] != '\n':
+        return cut
+    follows = source[end:].split('\n', 1)[0].strip()
+    if follows and not follows.startswith(('//', '}')):
+        return cut
+    while start:
+        above = source.rfind('\n', 0, start - 1) + 1
+        if not source[above:start].strip().startswith('//'):
+            break
+        start = above
+    return start, end
+
+
+def _tidy_inline(source: str, name: str, line: int | None = None) -> str:
+    """After inputs were taken out of `module Class name(a: 1, b: 2);`: no comma left before the bracket, and no empty brackets."""
+    start, end = _row(source, name, line)['span']
+    header = source[start:end]
+    tidy = re.sub(r'\(\s*\)(\s*;)$', r'\1', re.sub(r'\s*,\s*(\)\s*;)$', r'\1', header))
+    return source[:start] + tidy + source[end:]
 
 
 def _apply(source: str, edits: list[tuple[int, int, str]]) -> str:
@@ -149,8 +199,8 @@ def _references(source: str, name: str, rows: dict) -> dict[str, list[tuple[int,
             continue
         owner = next((key for start, end, key in owners if start <= match.start() < end), '(other statement)')
         hits.setdefault(owner, []).append((match.start(), match.end()))
-    outputs = re.compile(r'(?<![\w.])algorithm\.' + re.escape(name) + r'\.\w+')
-    for match in outputs.finditer(masked):   # `output Solid solid source algorithm.<module>.<port>;`
+    outputs = re.compile(r'(?<![\w.])(?:steps|algorithm)\.' + re.escape(name) + r'\.\w+')
+    for match in outputs.finditer(masked):   # `output Solid solid source steps.<module>.<port>;`
         if not section['open'] < match.start() < section['end']:
             hits.setdefault('(model output)', []).append((match.start(), match.end()))
     return hits
@@ -188,7 +238,25 @@ def _catalog(root: str, signature: tuple) -> dict:
 _catalog_lock = threading.RLock()
 
 
+_held_key = threading.local()
+
+
+@contextmanager
+def one_library(root: Path):
+    """Inside it this thread takes the library as it is now for every class it asks for: a command that writes many steps (Find mates) walked all
+    the library's files for each of them."""
+    before = getattr(_held_key, 'key', None)
+    _held_key.key = (str(root), _library_key(root))
+    try:
+        yield
+    finally:
+        _held_key.key = before
+
+
 def _library_key(root: Path) -> tuple[str, tuple]:
+    held = getattr(_held_key, 'key', None)
+    if held and held[0] == str(root):
+        return held[1]
     return str(Path(root).resolve()), _library_signature(root)
 
 
@@ -224,7 +292,14 @@ def _shown_port(method: dict) -> dict | None:
     """The one result of a class that insert draws: its one shown output, or for an assembly with several, its `parts` port (the generated
     one, or the author's own `output List<Solid> parts`, which wins), so a sub-assembly is one output line and moves as one unit (HA-07).
     None when there is no single result to show."""
+    from mtstudio.studio.shown_pairs import main_result, own_result, together
     outputs = method.get('outputs', [])
+    if main_result(method):      # an end cap kept apart: the member, with the cap beside it (show_beside)
+        return main_result(method)
+    if own_result(method):      # a tee: not the header it gives back cut
+        return own_result(method)
+    if together(method):      # the first of them; _expose_output draws the others beside it
+        return together(method)[0]
     produced = [o for o in outputs if o['type'] in SHOWN_TYPES and not o.get('generated')]
     if len(produced) == 1:
         return produced[0]
@@ -271,7 +346,7 @@ def _no_input(class_name: str, port: str, known, module: str = '') -> str:
 
 def _geometry_inputs(method: dict) -> list[dict]:
     """Inputs declared as `input Point startPoint cardinality [1, 1];`. They are bound with `name.port = expression;` like value
-    inputs but are not configuration parameters, so they are listed apart and are always required."""
+    inputs but are not parameters, so they are listed apart and are always required."""
     seen = {p['name'] for p in method.get('parameters', [])}
     return [{'name': row['name'], 'type': row['type'], 'default': None, 'required': True, 'domain': None, 'geometry': True}
             for row in (method.get('method_signature') or {}).get('geometry_inputs', []) if row['name'] not in seen]
@@ -317,7 +392,12 @@ def list_modules(source: str) -> list[dict]:
     rows = _rows(source)
     exposed = _exposed_names(source)
     modules = [{'name': name, 'class': row['class'], 'line': row['line'], 'suppressed': False, 'exposed': name in exposed,
-                'bindings': {port: source[start:end] for port, (start, end) in row['binding_spans'].items()}} for name, row in rows.items()]
+                **({'mate_line': source[slice(*row['span'])]} if row.get('mate_line') else {}),
+                'bindings': row.get('binding_texts') or {port: source[start:end] for port, (start, end) in row['binding_spans'].items()}} for name, row in rows.items()]
+    repeated = _repeated(source)
+    for row in modules:
+        if row['name'] in repeated:
+            row['lines'] = repeated[row['name']]      # the same name in several branches or loops: this row is the last of them
     for name, blocks in _suppressed(source).items():
         modules.append({'name': name, 'class': None, 'line': source.count('\n', 0, blocks[0].start()) + 1, 'suppressed': True, 'bindings': {}})
     return sorted(modules, key=lambda row: row['line'])
@@ -388,22 +468,36 @@ def _unique(source: str, wanted: str | None, class_name: str) -> str:
 # Results drawn in 3D: solids (a list of them too: a pattern, a split) and surfaces. A surface that is not a model output was built but never
 # shown, so an Extrude surface or Fill surface stayed invisible until something thickened it.
 SHOWN_TYPES = ('Solid', 'List<Solid>', 'Surface')
-OUTPUT_LINE = re.compile(r'(output\s+(List<Solid>|\w+)\s+(\w+)\s+source\s+algorithm\.)(\w+)\.(\w+)(\s*;)')
+OUTPUT_LINE = re.compile(r'(output\s+(List<Solid>|\w+)\s+(\w+)\s+source\s+(?:steps|algorithm)\.)(\w+)\.(\w+)(\s*;)')
 
 
 # Modules whose `solid` input is only a body to stop at or measure from, not one they change: Extrude up to a body or a face makes a new body
 # beside it. Reading it must not take it off the model's outputs (found in a browser pass: the body the extrusion stopped at vanished).
 # Solid inputs a class only reads (to find a face on), so inserting it does not take the model's output over: a gusset is a part of its own,
 # drawn beside the column it braces, not in its place
-REFERENCE_SOLID_PORTS = {'Geometry.Solids.ExtrudeToBody': {'solid'}, 'Geometry.Solids.ExtrudeToFace': {'solid'}, 'Geometry.Solids.Extrude': {'upTo'},   # Audit PF-001: the body an end stops at
+REFERENCE_SOLID_PORTS = {'Geometry.Weldments.BondLayer': {'solid', 'other'}, 'Geometry.Solids.ExtrudeToBody': {'solid'}, 'Geometry.Solids.ExtrudeToFace': {'solid'}, 'Geometry.Solids.Extrude': {'upTo'},   # Audit PF-001: the body an end stops at
                          'Geometry.Weldments.GussetAtFaces': {'solid', 'other'},
+                         # the rail a member is trimmed to (or the body whose face it goes to) stays drawn beside it (audit TR-007)
+                         'Geometry.Weldments.TrimExtendMember': {'body', 'faceSolid'},
                          # a mate or joint moves its part onto the parent: the parent (and the part a Mate many pick lies on) is only read, so it stays drawn
                          **{name: {'parent', 'fromSolid'} for name in ('Geometry.Assembly.MateSolid', 'Geometry.Assembly.MateSolids', 'Geometry.Joints.MateFaces',
                                                                        'Geometry.Joints.Constrain', 'Geometry.Joints.RigidJoint', 'Geometry.Joints.RevoluteJoint',
                                                                        'Geometry.Joints.SliderJoint', 'Geometry.Joints.CylindricalJoint', 'Geometry.Joints.BallJoint',
-                                                                       'Geometry.Joints.PlanarJoint', 'Geometry.Joints.PinSlotJoint')},
+                                                                       'Geometry.Joints.PlanarJoint', 'Geometry.Joints.PinSlotJoint', 'Geometry.Joints.UniversalJoint',
+                                                                       'Geometry.Joints.GeneralJoint')},
+                         # copies stand beside the parts they are made from, which stay drawn (the pattern took the first part out of the model)
+                         'Geometry.Joints.MateSet': {'ground'}, 'Geometry.Joints.CamFollower': {'cam'}, 'Geometry.Joints.ContactSet': {'solids'},
+                         # a screw stands in its parts and a spring between its two; the key's shaft and hub come back through shown_pairs
+                         'Geometry.Hardware.FastenersInHoles': {'joined', 'holeSolid'}, 'Geometry.Hardware.CompressionSpring': {'startSolid', 'endSolid'},
+                         'Geometry.Operations.SnapPocket': {'hook'}, 'Geometry.Hardware.BeltDrive': {'pulleys'},
+                         # a harness runs between its connectors, a tray holds its cables, a side core is taken out beside the moulded part
+                         'Geometry.Cables.Harness': {'parts'}, 'Geometry.Cables.CableTray': {'cables'}, 'Geometry.Operations.SideCore': {'part'}, 'Geometry.Operations.MouldLifter': {'part'},
+                         'Geometry.Assembly.ComponentPattern': {'solids', 'holeSolid'}, 'Geometry.Assembly.ComponentMirror': {'solids', 'faceSolid'},
                          # a weld only reads the bodies it stops at (avoid: the gussets in the corner), so they stay drawn
                          'Geometry.Weldments.WeldBeadAtFaces': {'solid', 'other', 'avoid'}, 'Geometry.Weldments.IntermittentWeldAtFaces': {'solid', 'other', 'avoid'},
+                         'Geometry.Weldments.SpotWelds': {'solid', 'others'}, 'Geometry.SheetMetal.EdgeFlange': {'upToSolid'},
+                         # the parts a bolted joint measures its grip from (TR-064): it stands on them
+                         'Geometry.Hardware.IsoFastenerStack': {'axisSolid', 'clamped'}, 'Geometry.Hardware.FastenerPart': {'axisSolid', 'clamped'},
                          # the body an axis was clicked on (axisAt): a pin made in a plate's hole or a part turned about a shaft leaves the plate or shaft drawn
                          **{name: {'axisSolid'} for name in ('Geometry.Solids.Cylinder', 'Geometry.Solids.Cone', 'Geometry.Operations.RotateSolid',
                                                              'Geometry.Operations.CircularPattern', 'Geometry.Operations.CircularFeaturePattern',
@@ -411,23 +505,171 @@ REFERENCE_SOLID_PORTS = {'Geometry.Solids.ExtrudeToBody': {'solid'}, 'Geometry.S
                                                              'Geometry.Operations.FeatureRevolve', 'Geometry.Operations.RevolvedRib', 'Geometry.Surfaces.RevolveSurface',
                                                              'Geometry.Joints.AsBuiltJoint', 'Geometry.Joints.GearCoupling', 'Geometry.Joints.ScrewJoint',
                                                              'Geometry.Joints.RackPinion', 'Geometry.Joints.CamFollower', 'Geometry.Hardware.StandardPart',
-                                                             'Geometry.Hardware.IsoFastenerStack', 'Geometry.Hardware.IsoScrew', 'Geometry.Hardware.IsoHexBolt',
+                                                             'Geometry.Hardware.IsoScrew', 'Geometry.Hardware.IsoHexBolt',
                                                              'Geometry.Hardware.IsoNut', 'Geometry.Hardware.IsoWasher', 'Geometry.Hardware.IsoThreadedRod',
-                                                             'Geometry.Hardware.FastenerPart', 'Geometry.Planes.PerpendicularPlane', 'Geometry.Curves.SpunProfile',
+                                                             'Geometry.Planes.PerpendicularPlane', 'Geometry.Curves.SpunProfile',
                                                              'Geometry.Operations.PlaceSolid', 'Geometry.Joints.RotateJoint')}}
 
 
-def _consumed_results(found, name, method, bindings):
+# Classes whose result holds the solid they were given (its first copy, or the part itself): the result stands for it, so it is not drawn and
+# weighed a second time under it (LEGO house, 2026-12-13: a layer and its pattern, a wall and its Component).
+HOLDS_ITS_INPUT = {'Geometry.Operations.' + name for name in ('ScaleSolids', 'LinearPattern', 'CircularPattern', 'RectangularPattern')} | {
+    'Geometry.Assembly.' + name for name in ('Component', 'SolidGroup', 'MateSolids', 'AssemblyCut')} | {'Geometry.Hardware.HoleThroughParts', 'Geometry.Operations.SnapPocket', 'Geometry.Operations.WallVent', 'Geometry.Operations.LivingHinge'}
+
+
+# Joints that hand on the part they moved and a value beside it (the lift of a follower, the freedom a mate set leaves). The moved part stands for the
+# part as it was, so it takes its place in the view: a hinge put on a part left the part drawn where it was before (2026-12-13).
+MOVES_A_PART = {'Geometry.Joints.' + name for name in ('RigidJoint', 'RevoluteJoint', 'SliderJoint', 'CylindricalJoint', 'BallJoint', 'PlanarJoint', 'PinSlotJoint',
+                'UniversalJoint', 'GeneralJoint', 'ScrewJoint', 'CamFollower', 'GearCoupling', 'RackPinion', 'MateSet', 'Constrain', 'JointOrigin', 'ContactSet')} | {
+                'Geometry.Assembly.MateSolid', 'Geometry.Construction.CoordinateSystem'}
+
+
+def moved_output(method, bindings):
+    """The output that stands for what a joint moved: `solids` when a list went in (a sub-assembly, the parts of a mate set), else `solid`."""
+    rows = {row['name']: row for row in method.get('outputs', [])}
+    if 'solids' in rows and any(str(bindings.get(port) or '').strip() not in ('', '[]') for port in ('solids', 'parts')):
+        return rows['solids']
+    return rows.get('solid')
+
+
+def _shown_result(method, bindings):
+    """The output drawn in the place of the bodies a step used: its one output, or the moved part of a joint. None when there is no single one."""
     outputs = method.get('outputs', [])
-    if len(outputs) != 1:
+    if method.get('qualified_class') in MOVES_A_PART:
+        return moved_output(method, bindings)
+    if method.get('qualified_class') in HOLDS_ITS_INPUT:
+        outputs = [row for row in outputs if row['type'] in ('Solid', 'List<Solid>')]      # not the count beside it
+    from mtstudio.studio.shown_pairs import main_result
+    if main_result(method):
+        return main_result(method)
+    return outputs[0] if len(outputs) == 1 else None
+
+
+def whole_sub_assembly(root, source, class_name, method, bindings):
+    """A mate or joint on one part of a sub-assembly moves the whole sub-assembly, as in any CAD program (gap audit AS-003, 2026-12-13): only the part
+    clicked went over, and the rest stayed behind. `solids` names every body of it, as it stands after its earlier mates."""
+    if class_name == 'Geometry.Joints.MateSet':      # it moves one body for each part: the rest of a sub-assembly would stay behind
+        for item in re.findall(r'[A-Za-z_]\w*\.\w+(?:\[\d+\])?', str(bindings.get('parts') or '')):
+            whole = _whole_of(root, source, item)
+            if whole:
+                raise ValueError(f"{item} is one part of the sub-assembly {item.split('.')[0]}, and a mate set moves single parts only: the rest would stay behind. "
+                                 f"Use a Mate on it instead, which moves the whole sub-assembly, or let {item.split('.')[0]} be the fixed part of the set")
+        return bindings
+    ports = {row['name'] for row in _all_inputs(method)}
+    if class_name not in MOVES_A_PART or not {'solid', 'solids'} <= ports or str(bindings.get('solids') or '').strip() not in ('', '[]'):
+        return bindings
+    whole = _whole_of(root, source, str(bindings.get('solid') or ''))
+    return {**bindings, 'solids': whole} if whole else bindings
+
+
+def _lists_given(root, source, bindings):
+    """The mate's part or parent given as a whole list of bodies (a sub-assembly's `parts`)."""
+    rows, out = _rows(source), set()
+    for port in ('solid', 'parent'):
+        found = re.fullmatch(r'\s*([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s*', str(bindings.get(port) or ''))
+        if not found or found.group(1) not in rows:
+            continue
+        try:
+            outputs = _interface(_method(root, rows[found.group(1)]['class'])).get('outputs', [])
+        except (LookupError, ValueError):
+            continue
+        if any(row['name'] == found.group(2) and row['type'] == 'List<Solid>' for row in outputs):
+            out.add(found.group(0).strip())
+    return out
+
+
+GROUPS = ('Geometry.Assembly.SolidGroup', 'Geometry.Assembly.Component')
+
+
+def in_its_group(source, class_name, bindings):
+    """A mate on a part that a Group or a New component holds is made on that group, so its parts stay together (gap audit AS-067): `pin.solid`, the
+    second of the group's parts, is `pair.parts[1]`."""
+    if class_name not in MOVES_A_PART:
+        return bindings
+    held = {}
+    for name, row in _rows(source).items():
+        span = row.get('binding_spans', {}).get('solids')
+        if row['class'] not in GROUPS or not span:
+            continue
+        listed = re.fullmatch(r'\s*\[(.*)\]\s*', source[slice(*span)], re.S)
+        for number, item in enumerate(listed.group(1).split(',') if listed else []):
+            held[re.sub(r'\s+', '', item)] = f"{name}.parts[{number}]"
+    return {**bindings, **{port: held[str(bindings[port]).strip()] for port in ('solid', 'parent') if str(bindings.get(port) or '').strip() in held}}
+
+
+def _whole_of(root, source, reference):
+    """The list a body belongs to, when it is one of several that are one part: a sub-assembly's `parts`, the bodies an earlier mate moved, a list."""
+    found = re.fullmatch(r'\s*([A-Za-z_]\w*)\s*\.\s*([A-Za-z_]\w*)\s*(\[[^\]]*\])?\s*', reference)
+    if not found:
+        return None
+    owner, port, item = found.groups()
+    row = _rows(source).get(owner)
+    if not row:
+        return None
+    if item:
+        return f'{owner}.{port}'      # one body of a frame or of a set of copies: they are one part, so all of it moves
+    try:
+        outputs = _interface(_method(root, row['class'])).get('outputs', [])
+    except (LookupError, ValueError):
+        return None
+    if port == 'solid' and row['class'] in MOVES_A_PART and 'solids' in row.get('binding_spans', {}) and any(output['name'] == 'solids' for output in outputs):
+        return f'{owner}.solids'
+    parts = next((output for output in outputs if output.get('generated') and output['name'] == 'parts'), None)
+    return f'{owner}.parts' if parts and port in (parts.get('members') or []) and len(parts['members']) > 1 else None
+
+
+def _whole_after_edit(root, source, row, method, bindings):
+    """The same when the part a mate moves is changed in its panel: `solids` goes with the new part, and goes away when that is a part of its own."""
+    if row['class'] not in MOVES_A_PART or not bindings.get('solid') or 'solids' in bindings:
+        return bindings
+    wanted = whole_sub_assembly(root, source, row['class'], method, bindings)
+    if 'solids' in wanted:
+        return wanted
+    now = {port: source[slice(*span)].strip() for port, span in row.get('binding_spans', {}).items()}
+    before = whole_sub_assembly(root, source, row['class'], method, {'solid': now.get('solid')})
+    return {**bindings, 'solids': None} if now.get('solids') and before.get('solids') == now['solids'] else bindings
+
+
+def _give_part_back(source, name, bindings, line=None):
+    """A mate given another part to move: the part it moved until now is drawn where it was before the mate. Its output went on showing the mate, so
+    the first part was lost from the assembly."""
+    row = _row(source, name, line)
+    now = {port: source[slice(*span)].strip() for port, span in row.get('binding_spans', {}).items()}
+    if row['class'] not in MOVES_A_PART or not now.get('solid') or bindings.get('solid') in (None, now['solid']):
+        return source
+    section = next((item for item in sections(source) if item['name'] == 'methodSignature'), None)
+    edits = []
+    for m in OUTPUT_LINE.finditer(mask(source), section['open'], section['end']) if section else []:
+        before = now.get('solids') if m.group(5) == 'solids' else now['solid'] if m.group(5) == 'solid' else None
+        if m.group(4) == name and before and re.fullmatch(r'\w+\.\w+', before):
+            edits.append((m.start(4), m.end(5), before))
+    return _apply(source, edits) if edits else source
+
+
+def _point_at_moved(source, name, method):
+    """The output that shows a joint reads `solids` when the joint moves several bodies and `solid` when it moves one."""
+    section = next((row for row in sections(source) if row['name'] == 'methodSignature'), None)
+    if method.get('qualified_class') not in MOVES_A_PART or not section or name not in _rows(source):
+        return source
+    wanted = moved_output(method, {port: source[slice(*span)] for port, span in _rows(source)[name].get('binding_spans', {}).items()})
+    edits = [edit for m in OUTPUT_LINE.finditer(mask(source), section['open'], section['end'])
+             if wanted and m.group(4) == name and m.group(5) in ('solid', 'solids') and m.group(5) != wanted['name']
+             for edit in ((*m.span(2), wanted['type']), (*m.span(5), wanted['name']))]
+    return _apply(source, edits) if edits else source
+
+
+def _consumed_results(found, name, method, bindings):
+    result = _shown_result(method, bindings)
+    if result is None:
         return []
+    outputs = [result]
     types = {outputs[0]['type']}
-    if method.get('qualified_class') == 'Geometry.Operations.ScaleSolids':
-        types.add('Solid')
+    if method.get('qualified_class') in HOLDS_ITS_INPUT or outputs[0]['name'] == 'solids':
+        types |= {'Solid', 'List<Solid>'}
     if types & {'Solid', 'List<Solid>'}:
         types.add('Surface')        # a solid made from a shown surface (Thicken, Close) takes its place: the surface is not drawn inside it
     # axisSolid is only ever the body an axis was clicked on, whatever the tool (a Torus round a shaft, a pattern along a plate's edge): never consumed
-    reference = REFERENCE_SOLID_PORTS.get(method.get('qualified_class'), set()) | {'axisSolid'}
+    reference = REFERENCE_SOLID_PORTS.get(method.get('qualified_class'), set()) | {'axisSolid', 'parent', 'parentRest', 'fitTo'}      # nor the part a joint holds this one on (AsBuiltJoint took its parent out of the drawing)
     read = [value for port, value in bindings.items() if port not in reference]
     return [m for m in found if m.group(2) in types and m.group(4) != name and
             any(re.search(r'(?<![\w.])' + re.escape(m.group(4) + '.' + m.group(5)) + r'\b', str(value))
@@ -437,7 +679,18 @@ def _consumed_results(found, name, method, bindings):
 def _retarget_output(source: str, name: str, method: dict, bindings: dict) -> tuple[str, bool]:
     """The preview shows only what the model's `output`s point at. When the new module reads a result that is a model output and makes
     a value of the same type, it consumes that result: the first such output moves to the new module, so the edit is visible, and any
-    other output it consumes is dropped, so a solid used by a later feature is not drawn on top of the result."""
+    other output it consumes is dropped, so a solid used by a later feature is not drawn on top of the result. A module that changes one
+    body of a shown list takes its place in the list (shown_members.py)."""
+    from mtstudio.studio.shown_members import take_place
+    from mtstudio.studio.shown_pairs import PAIRS, own_result, take_over
+    if method.get('qualified_class') in PAIRS:      # it gives back the parts it was given, changed: each takes its part's place
+        taken = take_over(source, name, method, bindings)
+        return taken, taken != source and own_result(method) is None
+    stands = take_place(source, name, method, bindings)
+    if stands is not None:
+        section = next(row for row in sections(stands) if row['name'] == 'methodSignature')
+        used = _consumed_results(OUTPUT_LINE.finditer(mask(stands), section['open'], section['end']), name, method, bindings)
+        return _apply(stands, [(*_line_cut(stands, m.start(), m.end()), '') for m in used if m.group(2) != 'List<Solid>']), True
     section = next((row for row in sections(source) if row['name'] == 'methodSignature'), None)
     if not section:
         return source, False
@@ -446,7 +699,7 @@ def _retarget_output(source: str, name: str, method: dict, bindings: dict) -> tu
     if not consumed:
         return source, False
     first, others = consumed[0], consumed[1:]
-    output = method['outputs'][0]
+    output = _shown_result(method, bindings)
     edits = [(first.start(4), first.end(5), f'{name}.{output["name"]}')]
     if first.group(2) != output['type']:
         edits.append((first.start(2), first.end(2), output['type']))
@@ -460,6 +713,14 @@ def _consume_outputs(source: str, name: str, method: dict, bindings: dict) -> tu
     to it. Without this, a body added to a union's `tools` stayed drawn and counted beside the union."""
     if not bindings:
         return source, ''
+    from mtstudio.studio.shown_members import give_back, stands_in
+    from mtstudio.studio.shown_pairs import PAIRS, take_over
+    if method.get('qualified_class') in PAIRS:
+        return take_over(source, name, method, bindings), ''
+    if stands_in(source, name):      # it stands in a list for the item it was made from: the new item, if that is what changed
+        every = {port: source[slice(*span)].strip() for port, span in _rows(source)[name]['binding_spans'].items()}
+        changed, moved = _retarget_output(give_back(source, name), name, method, every)
+        return (changed, '') if moved else (_expose_output(changed, name, method)[0], '')
     if name not in _exposed_names(source):
         changed, moved = _retarget_output(source, name, method, bindings)
         return changed, (' (now the model output)' if moved else '')
@@ -473,7 +734,7 @@ def _consume_outputs(source: str, name: str, method: dict, bindings: dict) -> tu
 
 
 def _exposed_names(source: str) -> set[str]:
-    """The modules that have a result declared as a model output (`output Solid x source algorithm.<module>.<port>;`): the ones drawn in 3D."""
+    """The modules that have a result declared as a model output (`output Solid x source steps.<module>.<port>;`): the ones drawn in 3D."""
     section = next((row for row in sections(source) if row['name'] == 'methodSignature'), None)
     if not section:
         return set()
@@ -489,7 +750,7 @@ def _unexpose_output(source: str, name: str) -> str:
     return _apply(source, [(*_line_cut(source, line.start(), line.end()), '') for line in lines])
 
 
-_EMPTY_PARTS_OUTPUT = re.compile(r'\n[ \t]*output List<Solid> parts source algorithm\.parts;[^\n]*')
+_EMPTY_PARTS_OUTPUT = re.compile(r'\n[ \t]*output List<Solid> parts source (?:steps|algorithm)\.parts;[^\n]*')
 _EMPTY_PARTS_LET = re.compile(r'\n[ \t]*let List<Solid> parts = \[\];[^\n]*')
 
 
@@ -499,15 +760,21 @@ def _drop_empty_parts(source: str) -> str:
     if len(_EMPTY_PARTS_LET.findall(source)) != 1 or len(_EMPTY_PARTS_OUTPUT.findall(source)) != 1:
         return source
     rest = re.sub(r'//[^\n]*', '', _EMPTY_PARTS_LET.sub('', _EMPTY_PARTS_OUTPUT.sub('', source)))
-    if re.search(r'[=,(\[+]\s*parts\b|\bparts\s*[\[.+]', rest):
+    if re.search(r'[=,(\[+]\s*parts\b|\bparts\s*[\[.+]|\bto\s+parts\b', rest):   # `append x to parts;` fills it (a report, 2026-12-13)
         return source        # something reads the list
     return _EMPTY_PARTS_LET.sub('', _EMPTY_PARTS_OUTPUT.sub('', source, count=1), count=1)
 
 
-def _expose_output(source: str, name: str, method: dict) -> tuple[str, bool]:
-    """A solid or surface only shows in 3D when it is a model output. Add `output Solid <name> source algorithm.<name>.<port>;` after the
+def past_comment(source: str, at: int) -> int:
+    """The end of the `// ...` that follows `at` on its line, or `at`: a line added after a statement goes after the statement's comment too, or the
+    comment ends up on the new line (2026-12-13)."""
+    return at + len(re.match(r'(?:[ \t]*//[^\r\n]*)?', source[at:]).group(0))
+
+
+def _expose_output(source: str, name: str, method: dict, bindings: dict | None = None) -> tuple[str, bool]:
+    """A solid or surface only shows in 3D when it is a model output. Add `output Solid <name> source steps.<name>.<port>;` after the
     model's last output, with a name no other output has. A sub-assembly shows through its `parts` port (_shown_port)."""
-    produced = _shown_port(method)
+    produced = moved_output(method, bindings or {}) if method.get('qualified_class') in MOVES_A_PART else _shown_port(method)
     section = next((row for row in sections(source) if row['name'] == 'methodSignature'), None)
     if not section or not produced:
         return source, False
@@ -516,13 +783,20 @@ def _expose_output(source: str, name: str, method: dict) -> tuple[str, bool]:
     if not outputs:
         return source, False
     taken = {found.group(1) for found in (re.search(r'\boutput\s+[\w<>, ]+?\s+(\w+)\s*(?:source\b|;)', m.group(0)) for m in outputs) if found}
-    label, count = name, 2
+    from mtstudio.studio.file_words import result_name
+    base = result_name(source, name, produced['type'])      # a part's result is its body, whatever step made it (GAP-011)
+    label, count = base, 2
     while label in taken:
-        label, count = f'{name}{count}', count + 1
+        label, count = f'{base}{count}' if base == name else f'{base}_{count}', count + 1
     last = outputs[-1]
-    indent = source[source.rfind('\n', 0, last.start()) + 1:last.start()]
-    line = f'output {produced["type"]} {label} source algorithm.{name}.{produced["name"]};'
-    return source[:last.end()] + '\n' + indent + line + source[last.end():], True
+    indent = re.match(r'\s*', source[source.rfind('\n', 0, last.start()) + 1:last.start()]).group(0)      # two outputs may stand on one line
+    line = f'output {produced["type"]} {label} source steps.{name}.{produced["name"]};'
+    from mtstudio.studio.shown_pairs import together
+    for other in together(method)[1:]:      # the cavity beside the core
+        label = next(text for text in (f'{name}_{other["name"]}', *(f'{name}_{other["name"]}_{k}' for k in range(2, 999))) if text not in taken)
+        line += f'\n{indent}output {other["type"]} {label} source steps.{name}.{other["name"]};'
+    end = past_comment(source, last.end())
+    return source[:end] + '\n' + indent + line + source[end:], True
 
 
 # ------------------------------------------------------------------ the built-in origin
@@ -834,6 +1108,8 @@ def _expand_picks(source: str, params: dict) -> tuple[str, int]:
             return source, changed
         name, row, start, end, inside = found
         values = [part.strip() for part in inside.split(',')]
+        if len(values) in (4, 7) and values[-1].startswith('"'):
+            values = values[:-1]       # a point module has no place for the face's name
         if len(values) not in (3, 6):
             raise ValueError(f'A Pick needs three coordinates, or three and a direction: Pick({inside})')
         values[:3] = [value if re.search(r'[A-Za-z]', value) else f'{value} m' for value in values[:3]]   # a plain number in a Pick is metres
@@ -857,13 +1133,13 @@ def expand_source(root: Path, source: str, params: dict) -> tuple[str, str, dict
     source, picks = _expand_picks(source, params)
     source, values = expand_values(source) if not params.get('name') else (source, 0)
     if not series and not picks and not values:
-        raise ValueError('Nothing to expand: no merged hole list, no inline Pick(...) and no "values configuration;"')
-    parts = ([f'"values configuration;" written as {values} value lines'] if values else []) + ([f'{series} hole module{"s" if series != 1 else ""} split out'] if series else []) + ([f'{picks} pick{"s" if picks != 1 else ""} written as modules'] if picks else [])
+        raise ValueError('Nothing to expand: no merged hole list, no inline Pick(...) and no parameter without a value line')
+    parts = ([f'{values} value lines written'] if values else []) + ([f'{series} hole module{"s" if series != 1 else ""} split out'] if series else []) + ([f'{picks} pick{"s" if picks != 1 else ""} written as modules'] if picks else [])
     return source, '; '.join(parts), {'series': series, 'picks': picks}
 
 
-VALUE_LINE = re.compile(r'(?m)^([ \t]*)value\s+([\w<>, ]+?)\s+(\w+)\s+source\s+configuration\.(\w+)(\s+optional)?\s*;[ \t]*\r?\n')
-# a parameter declared `optional` (no default) is an optional input, written out as `value T x source configuration.x optional;`
+VALUE_LINE = re.compile(r'(?m)^([ \t]*)value\s+([\w<>, ]+?)\s+(\w+)\s+source\s+(?:parameters|configuration)\.(\w+)(\s+optional)?\s*;[ \t]*\r?\n')
+# a parameter declared `optional` (no default) is an optional input, written out as `value T x source parameters.x optional;`
 OPTIONAL_PARAMETER = re.compile(r'(?m)(?:^|;)[ \t]*parameter\s+[\w<>, ]+?\s+(\w+)\s+(?:domain\s+\[[^\]]*\]\s+)?optional\s*;')
 PARAMETER_LINE = re.compile(r'(?m)(?:^|;)[ \t]*parameter\s+([\w<>, ]+?)\s+(\w+)\b')   # several declarations may share a line
 SHORT_VALUES = re.compile(r'(?m)^([ \t]*)values\s+configuration\s*;[ \t]*\r?\n')
@@ -881,8 +1157,8 @@ def _optional_parameters(source: str) -> set[str]:
 
 
 def tidy_values(source: str) -> tuple[str, int]:
-    """Replace the run of ``value <Type> x source configuration.x;`` lines that only repeat the parameters (1,990 of the library's 2,006 value lines do) with the
-    one line ``values configuration;``. Only when no parameter is deliberately left out of the signature (the short form exposes every parameter that has no
+    """Replace the run of ``value <Type> x source parameters.x;`` lines that only repeat the parameters (1,990 of the library's 2,006 value lines do) with the
+    one line ``values configuration;`` of an older file, or with nothing in an ``outputs { }``, which says it by itself. Only when no parameter is deliberately left out of the signature (the short form exposes every parameter that has no
     line of its own), and only for a run at the end of the value lines that is in the parameters' order, so the inputs keep their order."""
     try:
         signature, parameters = _signature_and_parameters(source)
@@ -890,6 +1166,7 @@ def tidy_values(source: str) -> tuple[str, int]:
         return source, 0
     body_start, body_end = signature['open'] + 1, signature['end'] - 1
     body = source[body_start:body_end]
+    implied = signature['word'] == 'outputs'
     if SHORT_VALUES.search(body) or not parameters:
         return source, 0
     types, optional = dict(parameters), _optional_parameters(source)
@@ -910,7 +1187,7 @@ def tidy_values(source: str) -> tuple[str, int]:
     order = [name for name, _ in parameters]
     while suffix and [name for _, name in suffix] != [name for name in order if name in {item[1] for item in suffix}]:
         suffix.pop(0)                         # the part that is not in the parameters' order stays as written
-    if len(suffix) < 2:
+    if len(suffix) < (1 if implied else 2):
         return source, 0
     removed = {name for _, name in suffix}
     if removed != set(types) - {match[3] for match in simple.values() if match and match[3] not in removed and match[3] == match[4]}:
@@ -919,11 +1196,11 @@ def tidy_values(source: str) -> tuple[str, int]:
     indent = re.match(r'[ \t]*', first.group(0))[0]
     newline = '\r\n' if first.group(0).endswith('\r\n') else '\n'
     start, end = body_start + first.start(), body_start + last.end()
-    return source[:start] + f'{indent}values configuration;{newline}' + source[end:], len(suffix)
+    return source[:start] + ('' if implied else f'{indent}values configuration;{newline}') + source[end:], len(suffix)
 
 
 def expand_values(source: str) -> tuple[str, int]:
-    """The reverse: ``values configuration;`` becomes one ``value`` line for each parameter that has none of its own, in the parameters' order."""
+    """The reverse: what ``values configuration;`` (or an ``outputs { }``) says becomes one ``value`` line for each parameter that has none of its own, in the parameters' order."""
     try:
         signature, parameters = _signature_and_parameters(source)
     except ValueError:
@@ -931,13 +1208,24 @@ def expand_values(source: str) -> tuple[str, int]:
     body_start, body_end = signature['open'] + 1, signature['end'] - 1
     body = source[body_start:body_end]
     short = SHORT_VALUES.search(body)
-    if not short:
+    implied = signature['word'] == 'outputs'
+    first = 'parameters' if implied else 'configuration'      # the file's own words
+    if not short and not implied:
         return source, 0
     named = set(re.findall(r'(?m)(?:^|;)[ \t]*(?:value|static)\s+[\w<>, ]+?\s+(\w+)\b', body))
-    newline = '\r\n' if short.group(0).endswith('\r\n') else '\n'
+    sourced = set(re.findall(r'\bsource\s+(?:parameters|configuration)\.(\w+)', body)) if implied else set()      # an input under another name already
+    newline = '\r\n' if '\r\n' in source else '\n'
     optional = _optional_parameters(source)
-    lines = ''.join(f'{short[1]}value {kind} {name} source configuration.{name}{" optional" if name in optional else ""};{newline}'
-                    for name, kind in parameters if name not in named)
+    lines = ''.join(f'{short[1] if short else "    "}value {kind} {name} source {first}.{name}{" optional" if name in optional else ""};{newline}'
+                    for name, kind in parameters if name not in named and name not in sourced)
+    if not lines:
+        return source, 0
+    if not short:      # after the value lines that are there, else first in the section
+        values = list(re.finditer(r'(?m)^[ \t]*(?:value|static)\b[^\n]*\n', body))
+        first = re.match(r'[ \t]*(?:\r?\n)?', body).end()
+        at = body_start + (values[-1].end() if values else first)
+        lead = '' if source[at - 1] == '\n' else newline
+        return source[:at] + lead + lines + source[at:], len(lines.splitlines())
     start, end = body_start + short.start(), body_start + short.end()
     # The parser puts the implied inputs after every value line written out, wherever the short form stands, so the lines go after the last one
     # (a joint with `values configuration;` first and `value Solid parent ... optional;` after it keeps parent as its first input).
@@ -959,7 +1247,7 @@ def tidy_source(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
             pass
     source, folded = tidy_values(source)
     if folded:
-        notes.append(f'{folded} value lines folded into "values configuration;"')
+        notes.append(f'{folded} value lines that only repeat a parameter taken out')
     if not notes:
         raise ValueError('Nothing to tidy: no old pick modules and no chains of identical holes')
     return source, '; '.join(notes), {}
@@ -975,22 +1263,40 @@ def insert_module(root: Path, source: str, params: dict) -> tuple[str, str, dict
     method = _method(root, class_name)
     rows = _rows(source)
     name = _unique(source, params.get('name'), params['class'])
-    bindings = dict(params.get('bindings') or {})
+    bindings = inputs_now(params['class'], params.get('bindings') or {})
     known = {p['name']: p for p in method.get('parameters', [])} | {p['name']: p for p in _geometry_inputs(method)}
     unknown = sorted(set(bindings) - set(known) - _place_ports(method))
     if unknown:
         raise ValueError(_no_input(class_name, unknown[0], known))
+    from mtstudio.studio.fixed_base import fix_first, turn_round
+    from mtstudio.studio.mate_line_text import on_parts
+    bindings = on_parts(source, bindings)      # the result of a mate line is the part itself
+    from mtstudio.studio.extrude_sign import turned as length_up
+    bindings = length_up(params['class'], bindings)      # DM-114
+    bindings = in_its_group(source, class_name, bindings)
+    bindings, turned = turn_round(source, class_name, bindings, known)      # the fixed part does not move: the other one does
     if params.get('framePicks'):     # face picks named (audit AS-010, pick_names.py); picks on a moving parent go on the parent (audit AS-020, joint_frames.py)
-        from mtstudio.studio.joint_frames import on_parent
-        from mtstudio.studio.pick_names import named_picks
+        from mtstudio.studio.joint_frames import in_own_frames
+        from mtstudio.studio.pick_names import body_clicked, named_picks
+        bindings = body_clicked(root, str(params['framePicks']), source, _lists_given(root, source, bindings), bindings)
         bindings = named_picks(root, str(params['framePicks']), source, set(known), {}, bindings)
-        bindings = on_parent(root, str(params['framePicks']), source, class_name, set(known), {}, bindings)
+        bindings = in_own_frames(root, str(params['framePicks']), source, set(known), {}, bindings)
+        from mtstudio.studio.hole_side import head_side
+        bindings = head_side(root, str(params['framePicks']), source, class_name, {}, bindings)      # which end of the hole a screw's head is on (TR-068)
+    if params.get('pickNames'):
+        from mtstudio.studio.pick_names import feature_picks
+        bindings = feature_picks(root, str(params['pickNames']), source, {port: p.get('type') for port, p in known.items()}, {}, bindings,
+                                 corner=str(params.get('class') or '').endswith('PointAtVertex'))
+    if not params.get('after'):
+        from mtstudio.studio.shown_pairs import fill_header
+        bindings = fill_header(source, class_name, bindings)      # the pipe a branch stands on is cut for it (TR-102)
     before = source
     source, bindings = resolve_origin(root, source, bindings)
     if source != before:   # helper modules were added at the end, so the new module goes after them
         params = {key: value for key, value in params.items() if key != 'after'}
         name = _unique(source, params.get('name'), class_name)
     source, bindings = _lift_named_values(root, source, class_name, bindings)
+    bindings = whole_sub_assembly(root, source, class_name, method, bindings)
     if params.get('driveParameter'):
         source, bindings = _drive_parameter(source, class_name, name, bindings)
     if not params.get('separate') and not params.get('after'):
@@ -1021,9 +1327,9 @@ def insert_module(root: Path, source: str, params: dict) -> tuple[str, str, dict
     lines = [f'{indent}module {class_name} {name};'] + [f'{indent}{extra}{name}.{port} = {str(text).strip()};' for port, text in bindings.items()]
     after = params.get('after')
     if after:
-        at = _ranges(source, _row(source, after))[-1][1]
+        at = past_comment(source, _ranges(source, _row(source, after, params.get('afterLine')))[-1][1])
         changed = source[:at] + '\n' + '\n'.join(lines) + source[at:]
-    elif _one_line(source, _algorithm(source)):      # `algorithm { }`: its closing brace goes on a line of its own (HA-20)
+    elif _one_line(source, _algorithm(source)):      # `steps { }`: its closing brace goes on a line of its own (HA-20)
         changed = _append_line(source, _algorithm(source), '\n'.join(lines).lstrip(), indent)
     else:
         section = _algorithm(source)
@@ -1035,11 +1341,28 @@ def insert_module(root: Path, source: str, params: dict) -> tuple[str, str, dict
     changed, retargeted = (changed, False) if params.get('keepOutputs') else _retarget_output(changed, name, method, {port: text for port, text in bindings.items() if not is_place_port(port)})
     exposed = False
     if params.get('expose') and not retargeted:
-        changed, exposed = _expose_output(changed, name, method)
+        changed, exposed = _expose_output(changed, name, method, bindings)
         if exposed:
             changed = _drop_empty_parts(changed)
+    from mtstudio.studio.line_route import follow
+    changed, moved = (changed, []) if params.get('keepOutputs') else follow(changed, name, class_name, bindings)      # a slope on a route that pipes run on already
+    from mtstudio.studio.shown_pairs import show_beside
+    changed = show_beside(changed, name)
+    from mtstudio.studio.fixed_base import without_old_place
+    changed = without_old_place(changed, name, class_name, bindings)      # where the part was set down before the mate says nothing now (GAP-067)
     note = ' (now the model output)' if retargeted else ' (added as a model output)' if exposed else ''
-    return changed, f'Inserted {class_name} as {name}{note}', {'name': name, 'output_moved': retargeted, 'output_added': exposed}
+    note += f" ({', '.join(moved)} now run{'s' if len(moved) == 1 else ''} on it)" if moved else ''
+    if params.get('framePicks') and not params.get('after'):      # two faces clicked: one line of MT, when both can be named for certain
+        from mtstudio.studio.mate_line_text import insert_as_line
+        changed, as_one = insert_as_line(root, str(params['framePicks']), changed, name)
+        if as_one:
+            name, retargeted, note = as_one, False, ''
+    if not params.get('keepOutputs') and not params.get('after'):
+        changed, first = fix_first(root, source, changed, name)
+        note += first
+    from mtstudio.studio.layout_parts import mark_skeleton
+    changed = mark_skeleton(root, changed, name, method)      # SK-138
+    return changed, f'Inserted {class_name} as {name}{note}{turned}', {'name': name, 'output_moved': retargeted, 'output_added': exposed}
 
 
 def _insert_in_component(root, source, params):
@@ -1095,16 +1418,37 @@ def _insert_in_component(root, source, params):
     return changed[:at] + '\n'.join(indent + line for line in statements.splitlines()) + '\n' + changed[at:], message, result
 
 
+def _line_after(before: str, after: str, line: int) -> int:
+    """Where line `line` of `before` is in `after`, when lines were added above it."""
+    import difflib
+    for tag, a1, a2, b1, _ in difflib.SequenceMatcher(None, before.split('\n'), after.split('\n'), autojunk=False).get_opcodes():
+        if a1 <= line - 1 < a2:
+            return b1 + (line - 1 - a1 if tag == 'equal' else 0) + 1
+    return line
+
+
 def edit_module(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
     switched = ''
-    if params.get('class') and params['class'] != _row(source, params['name'])['class']:
+    if params.get('class') and params['class'] != _row(source, params['name'], params.get('line'))['class']:
         # the edit panel's Multiple radius tick (Audit PF-007, round 3): the class is switched in the same edit, as Replace component does,
         # and the bindings below are those of the new class
-        source, switched, _ = replace_module(root, source, {'name': params['name'], 'class': params['class']})
-    row = _row(source, params['name'])
+        source, switched, _ = replace_module(root, source, {'name': params['name'], 'class': params['class'], 'line': params.get('line')})
+    row = _row(source, params['name'], params.get('line'))
     method = _method(root, row['class'])
     known = {p['name'] for p in [*method.get('parameters', []), *_geometry_inputs(method)]}
-    bindings = params.get('bindings') or {}
+    from mtstudio.studio.mate_line_text import on_parts
+    bindings = on_parts(source, inputs_now(row['class'], params.get('bindings') or {}))
+    from mtstudio.studio.extrude_sign import turned as length_up
+    bindings = length_up(row['class'], bindings, {port: source[a:b].strip() for port, (a, b) in row.get('binding_spans', {}).items()})      # DM-114
+    if row.get('mate_line') and bindings:      # a mate line: its words are changed, or it is written as a module first
+        from mtstudio.studio.mate_line_text import edit_line
+        unknown = sorted(set(bindings) - known)
+        if unknown:
+            raise ValueError(_no_input(row['class'], unknown[0], sorted(known), params['name']))
+        changed, in_words = edit_line(root, source, params, bindings)
+        if in_words:
+            return changed, f"Edited {params['name']}", {}
+        source, row = changed, _row(changed, params['name'])
     expose = params.get('expose')      # True shows the module's result in 3D (a model output), False stops drawing it
     if not bindings and expose is None:
         if switched:
@@ -1114,14 +1458,30 @@ def edit_module(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
     if unknown:
         raise ValueError(_no_input(row['class'], unknown[0], sorted(known), params['name']))
     if params.get('framePicks'):     # face picks named (audit AS-010, pick_names.py); picks on a moving parent go on the parent (audit AS-020, joint_frames.py)
-        from mtstudio.studio.joint_frames import on_parent
-        from mtstudio.studio.pick_names import named_picks
+        from mtstudio.studio.joint_frames import in_own_frames
+        from mtstudio.studio.pick_names import body_clicked, named_picks
         current = {port: source[a:b].strip() for port, (a, b) in row.get('binding_spans', {}).items()}
+        bindings = body_clicked(root, str(params['framePicks']), source, _lists_given(root, source, bindings), bindings)
         bindings = named_picks(root, str(params['framePicks']), source, known, current, bindings)
-        bindings = on_parent(root, str(params['framePicks']), source, row['class'], known, current, bindings)
+        bindings = in_own_frames(root, str(params['framePicks']), source, known, current, bindings, params['name'])
+        from mtstudio.studio.hole_side import head_side
+        bindings = head_side(root, str(params['framePicks']), source, row['class'], current, bindings)
+    if params.get('pickNames'):
+        from mtstudio.studio.pick_names import feature_picks
+        bindings = feature_picks(root, str(params['pickNames']), source, {p['name']: p.get('type') for p in [*method.get('parameters', []), *_geometry_inputs(method)]},
+                                 {port: source[a:b].strip() for port, (a, b) in row.get('binding_spans', {}).items()}, bindings,
+                                 corner=row['class'].endswith('PointAtVertex'))
+    original = source
     source, bindings = resolve_origin(root, source, bindings)
-    source, bindings = _lift_named_values(root, source, row['class'], bindings)
-    row = _row(source, params['name'])
+    source, bindings = _lift_named_values(root, source, row['class'], bindings, params['name'])
+    bindings = _whole_after_edit(root, source, row, method, bindings)
+    if params.get('expose') is not False:      # two modules of one name, each in its own branch: the line says which
+        source = _give_part_back(source, params['name'], bindings, params.get('line') and _line_after(original, source, int(params['line'])))
+    from mtstudio.studio.shown_pairs import PAIRS, give_back as parts_back
+    if set((PAIRS.get(row['class']) or {}).values()) & set(bindings):      # a branch or a tab and slot given another part: the one before is shown as it was
+        source = parts_back(source, params['name'])
+    line = params.get('line') and _line_after(original, source, int(params['line']))      # a helper or a parameter added above moves it down
+    row = _row(source, params['name'], line)
     all_rows = _rows(source)
     indent = _indent(source, all_rows) + _binding_extra(source, all_rows, row)
     edits, additions = [], []
@@ -1137,11 +1497,15 @@ def edit_module(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
             additions.append(f"\n{indent}{params['name']}.{port} = {str(text).strip()};")
     if additions:
         last = max([row['span'][1]] + [end for _, end in row.get('binding_statement_spans', {}).values()])
+        last = past_comment(source, last)
         edits.append((last, last, ''.join(additions)))
     changed, note = _apply(source, edits), ''
+    if any(text is None for text in bindings.values()):
+        changed = _tidy_inline(changed, params['name'], line and _line_after(source, changed, line))
     changed, consumed_note = _consume_outputs(changed, params['name'], method, {port: text for port, text in bindings.items()
                                                                               if text is not None and not is_place_port(port)})
     note += consumed_note
+    changed = _point_at_moved(changed, params['name'], method) if 'solids' in bindings else changed
     if expose is True and params['name'] not in _exposed_names(changed):
         changed, added = _expose_output(changed, params['name'], method)
         note = ' (now shown in 3D)' if added else ''
@@ -1149,7 +1513,23 @@ def edit_module(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
         if _exposed_names(changed) == {params['name']}:
             raise ValueError('A model needs at least one result shown in 3D: show another result first, then hide this one')
         changed, note = _unexpose_output(changed, params['name']), ' (no longer drawn)'
+    from mtstudio.studio.shown_pairs import show_beside
+    changed = show_beside(changed, params['name'])
     return changed, f"Edited {params['name']}{note}" + (f' ({switched})' if switched else ''), {}
+
+
+LINE_WORDS = frozenset('fix hinge slide mate on in by from to turn at along near flush with tangent parallel square flipped as'.split())
+
+
+def _names_module(text: str, match: re.Match) -> bool:
+    """Whether a word that reads like a module's name is that module: not the label of an input (`f(solid: a.solid)`) and not a function (`max(`)
+    of the same name (MT review C2, 2026-12-13)."""
+    rest = text[match.end():].lstrip()
+    if rest.startswith(':'):
+        return False
+    if match.group(0) in LINE_WORDS and not rest.startswith('.') and not re.search(r'(?:\bmodule\s+[\w.]+|=|\(|,|\[)\s*$', text[:match.start()]):      # a word of a mate line
+        return False
+    return not rest.startswith('(') or bool(re.search(r'\bmodule\s+[\w.]+(?:\s*<[^;(){}]*>)?\s+$', text[:match.start()]))
 
 
 def rename_module(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
@@ -1159,20 +1539,46 @@ def rename_module(root: Path, source: str, params: dict) -> tuple[str, str, dict
     if new == old:
         raise ValueError('The new name is the same as the old one')
     _unique(source, new, 'x')
+    if (_rows(source).get(old) or {}).get('mate_line'):
+        from mtstudio.studio.mate_line_text import renamed
+        source = renamed(source, old, new)
     section = _algorithm(source)
     masked = mask(source)
     pattern = re.compile(r'(?<![\w.])' + re.escape(old) + r'\b')
-    edits = [(m.start(), m.end(), new) for m in pattern.finditer(masked, section['open'] + 1, section['end'] - 1)]
-    for match in re.finditer(r'(?<![\w.])algorithm\.' + re.escape(old) + r'(?=\.\w)', masked):   # `output Solid x source algorithm.<module>.<port>;`
-        edits.append((match.start() + len('algorithm.'), match.end(), new))
+    edits = [(m.start(), m.end(), new) for m in pattern.finditer(masked, section['open'] + 1, section['end'] - 1) if _names_module(masked, m)]
+    for match in re.finditer(r'(?<![\w.])(?:steps|algorithm)\.(' + re.escape(old) + r')(?=\.\w)', masked):   # `output Solid x source steps.<module>.<port>;`
+        edits.append((*match.span(1), new))
     for match in SUPPRESSED.finditer(source):   # suppressed text is a comment, so masked search skips it
         header = match.start(1) if match[1] == old else None
         if header is not None:
             edits.append((match.start(1), match.end(1), new))
-        edits += [(match.start(3) + m.start(), match.start(3) + m.end(), new) for m in pattern.finditer(match[3])]
+        edits += [(match.start(3) + m.start(), match.start(3) + m.end(), new) for m in pattern.finditer(match[3]) if _names_module(match[3], m)]
+    for match in re.finditer(r'\bPick\([^()"]*,\s*"([^"]*)"', source):      # the face name of a pick, Pick(..., "lid.pad"), follows the module that made the face (MT review C3)
+        if masked[match.start()] == 'P':      # not in a comment or a text
+            edits += [(match.start(1) + one.start(1), match.start(1) + one.end(1), new)      # both faces of an edge, "lid.pad+lid.hole" (SK-125)
+                      for one in re.finditer(r'(?:^|\+)\s*(' + re.escape(old) + r')(?=$|[.#\[:+])', match[1])]
     edits += _knowledge_selector_edits(source, masked, old, new)   # a flag or note `onto` the module follows it to its new name
     from mtstudio.studio.studio_document import rename_rollback
-    return rename_rollback(_apply(source, edits), old, new), f'Renamed {old} to {new}', {'name': new}   # the roll-back bar follows it too
+    from mtstudio.studio.output_names import rename_output
+    changed, kept = rename_output(root, str(params.get('source_path') or ''), _apply(source, edits), old, new)      # and the output that shows it (AS-100)
+    return rename_rollback(changed, old, new), f'Renamed {old} to {new}{kept}', {'name': new}   # the roll-back bar follows it too
+
+
+def _write_mate_lines(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
+    from mtstudio.studio.mate_line_text import write_lines
+    return write_lines(root, source, params)
+
+
+def _add_mate_line(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
+    from mtstudio.studio.mate_line_text import add_line
+    return add_line(root, source, params)
+
+
+def _write_mate_long(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
+    from mtstudio.studio.mate_line_text import long_form
+    if not _row(source, params['name']).get('mate_line'):
+        raise ValueError(f"{params['name']} is in the long form already")
+    return long_form(source, [params['name']]), f"Wrote {params['name']} in the long form", {'name': params['name']}
 
 
 def replace_module(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
@@ -1180,13 +1586,13 @@ def replace_module(root: Path, source: str, params: dict) -> tuple[str, str, dic
     on its `module <Class> <name>;` line changes. Input lines the new class has stay; the ones it has not are taken out and named in the message, and
     ports other modules read that the new class does not give are named too (those lines then fail to build and show in Problems)."""
     name, new_class = params['name'], str(params.get('class') or '').strip()
-    row = _row(source, name)
+    row = _row(source, name, params.get('line'))
     if not new_class:
         raise ValueError('Give the class of the part that replaces it')
     if new_class == row['class']:
         raise ValueError(f'{name} is already a {new_class}')
     method = _method(root, new_class)
-    known = {p['name'] for p in [*method.get('parameters', []), *_geometry_inputs(method)]}
+    known = {p['name'] for p in [*method.get('parameters', []), *_geometry_inputs(method)]} | _place_ports(method)     # the new part stands where the old one did
     ports = {p['name'] for p in method.get('outputs', [])}
     start, end = row['span']
     header = source[start:end]
@@ -1197,8 +1603,10 @@ def replace_module(root: Path, source: str, params: dict) -> tuple[str, str, dic
     dropped = sorted(port for port in row.get('binding_statement_spans', {}) if port not in known)
     edits += [(*_line_cut(source, *row['binding_statement_spans'][port]), '') for port in dropped]
     changed = _apply(source, edits)
+    if dropped:
+        changed = _tidy_inline(changed, name, params.get('line') and _line_after(source, changed, int(params['line'])))
     masked = mask(changed)
-    read = set(re.findall(r'(?<![\w.])' + re.escape(name) + r'\.(\w+)', masked)) | set(re.findall(r'algorithm\.' + re.escape(name) + r'\.(\w+)', masked))
+    read = set(re.findall(r'(?<![\w.])' + re.escape(name) + r'\.(\w+)', masked)) | set(re.findall(r'(?:steps|algorithm)\.' + re.escape(name) + r'\.(\w+)', masked))
     missing = sorted(port for port in read - known if ports and port not in ports)
     note = f'Replaced {name} ({row["class"]}) by {new_class}'
     if dropped:
@@ -1208,20 +1616,120 @@ def replace_module(root: Path, source: str, params: dict) -> tuple[str, str, dic
     return changed, note, {'name': name, 'dropped': dropped, 'missing': missing}
 
 
+def standing_body(root: Path, source: str, name: str) -> tuple[str, str]:
+    """(`module.port`, its type) of component `name` where it stands: its own result followed on through the mates, joints and placements that
+    read it, so what is made from it (a pattern, a mirror, an axis on it) is made from the part in its place. A part moved in a list with others
+    is named by its place in the list (`m.mated[1]`)."""
+    from mtstudio.studio.assembly_mates import MATE, PLACEMENT
+    method = _method(root, _row(source, name)['class'])
+    shown = _shown_port(method) or next((row for row in method.get('outputs', []) if row['type'] in ('Solid', 'List<Solid>')), None)
+    if not shown or shown['type'] not in ('Solid', 'List<Solid>'):
+        raise ValueError(f'{name} has no solid')
+    reference, kind, seen = f'{name}.{shown["name"]}', shown['type'], {name}
+    rows = _rows(source)
+    while True:
+        for other, row in rows.items():
+            if other in seen or not (MATE.match(row['class']) or PLACEMENT.match(row['class'])):
+                continue
+            at = None
+            for port in ('solid', 'solids', 'parts'):
+                text = source_binding(source, row, port)
+                if text == reference:
+                    at = ''
+                else:
+                    items = _list_items(text) if text.startswith('[') else None
+                    if items and reference in items:
+                        at = f'[{items.index(reference)}]' if kind == 'Solid' else None
+                if at is not None:
+                    break
+            if at is None:
+                continue
+            moved = next((row for row in _method(root, row['class']).get('outputs', []) if row['type'] == ('List<Solid>' if at else kind)), None)
+            if not moved:
+                continue
+            reference = f'{other}.{moved["name"]}{at}'
+            seen.add(other)
+            break
+        else:
+            return reference, kind
+
+
+def _as_list(reference: str, kind: str) -> str:
+    return reference if kind == 'List<Solid>' else f'[{reference}]'
+
+
 def pattern_component(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
-    """Component pattern, in a row (audit AS-015, first step): `count` instances of the component in all, each copy the same class with the same
-    inputs (so the bill of materials counts one part file) and its own placement (its place bindings, placeDx ..., AS-014) moved on by
-    (dx, dy, dz) mm from the one before. When the component is already placed (its bindings, or a PlaceSolid on it), the copies start from that placement. Mates and joints on the first are not copied:
-    the copies are placed parts."""
-    name = params['name']
-    row = _row(source, name)
-    count = int(params.get('count') or 0)
-    if count < 2 or count > 200:
-        raise ValueError('A component pattern needs 2 to 200 instances in all')
-    if str(params.get('kind') or 'row') == 'circular':      # round an axis (audit AS-015 round 3)
-        if params.get('axisAt'):                            # round any axis: a clicked edge or round face (audit AS-015, 2026-12-09)
-            return _axis_pattern(root, source, params, name, row, count)
-        return _circular_pattern(root, source, params, name, row, count)
+    """Component pattern (audit AS-015; one step that follows the first part since the gap audit of 2026-12-13): a ComponentPattern that reads the
+    part where it stands, after its mates, so the copies follow its mate, its place and its sizes, and the count and the step are changed in its
+    panel. kind row (dx, dy, dz, or `along` with `spacing`), circular (about a clicked axis, axisAt on axisBody, or the upright axis through
+    cx, cy), holes (holeAt on holeBody: a copy in every other hole of that size) or curve (path, with spacing). With `linked` false the copies are written out as parts of
+    their own instead, each with its own inputs and place (_separate_copies)."""
+    if params.get('linked') in (False, 'false', 0):
+        return _separate_copies(root, source, params)
+    name, kind = params['name'], str(params.get('kind') or 'row')
+    body, body_kind = standing_body(root, source, name)
+    bindings = {'solids': _as_list(body, body_kind)}
+    if kind == 'holes':
+        if not params.get('holeAt') or not params.get('holeBody'):
+            raise ValueError('Click the hole the part stands in')
+        bindings |= {'kind': '"holes"', 'holeSolid': _standing_reference(root, source, params['holeBody']), 'holeAt': _pick_list(params['holeAt'])}
+        told = f'one in every hole like the one clicked on {params["holeBody"]}'
+    else:
+        count = int(params.get('count') or 0)
+        if count < 2 or count > 500:
+            raise ValueError('A component pattern needs 2 to 500 instances in all')
+        bindings['count'] = str(count)
+        if kind == 'circular':
+            angle = float(params.get('angle') or 0.0)
+            bindings |= {'kind': '"round"', 'angle': f'{angle:g} deg'}
+            if params.get('axisAt'):
+                bindings |= {'axisSolid': _standing_reference(root, source, params.get('axisBody') or ''), 'axisAt': _pick_list(params['axisAt'])}
+                where = f'the axis clicked on {params["axisBody"]}'
+            else:
+                cx, cy = float(params.get('cx') or 0.0), float(params.get('cy') or 0.0)
+                where = f'the upright axis through ({cx:g}, {cy:g}) mm'
+                if cx or cy:
+                    bindings['centre'] = f'Pick({cx / 1000:g}, {cy / 1000:g}, 0)'
+            told = f'{count} round {where}, ' + (f'{angle:g} deg apart' if angle else 'evenly round')
+        elif kind == 'row':
+            bindings |= {key: f'{value:g} mm' for key, value in zip(('dx', 'dy', 'dz'), _row_step(params)) if value}
+            told = f'{count} in a row'
+        elif kind == 'curve':
+            if not params.get('path'):
+                raise ValueError('Choose the curve the copies go along (path)')
+            bindings |= {'kind': '"curve"', 'path': str(params['path'])}
+            if float(params.get('spacing') or 0.0):
+                bindings['spacing'] = f'{float(params["spacing"]):g} mm'
+            told = f'{count} along {params["path"]}'
+        else:
+            raise ValueError('kind is row, circular, holes or curve')
+    if params.get('skip'):
+        bindings['skip'] = '[' + ', '.join(str(int(number)) for number in params['skip']) + ']'
+    changed, _, result = insert_module(root, source, {'class': 'Geometry.Assembly.ComponentPattern', 'name': _free_name(source, f'{name}_pattern'), 'bindings': bindings,
+                                                      'separate': True, 'keepOutputs': True, 'expose': True})
+    return changed, f'Patterned {name}: {told} ({result["name"]} added; the copies follow {name})', {'name': result['name']}
+
+
+def _pick_list(pick) -> str:
+    text = str(pick).strip()
+    return text if text.startswith('[') else f'[{text}]'
+
+
+def _standing_reference(root: Path, source: str, body: str) -> str:
+    """`name.port` of a clicked body where it stands: as given when it names a port, else the module's solid after its mates."""
+    body = str(body or '').strip()
+    if re.fullmatch(r'[A-Za-z_]\w*\.[A-Za-z_]\w*(?:\[\d+\])?', body):
+        return body
+    if not re.fullmatch(r'[A-Za-z_]\w*', body):
+        raise ValueError('Name the body the click is on (the module clicked)')
+    reference, kind = standing_body(root, source, body)
+    if kind != 'Solid':
+        raise ValueError(f'{body} is a set of bodies: name the one clicked, for example {reference}[0]')
+    return reference
+
+
+def _row_step(params: dict) -> list[float]:
+    """The step between the copies of a row, in mm: dx, dy, dz, or the spacing along a clicked edge."""
     step = [float(params.get(key) or 0.0) for key in ('dx', 'dy', 'dz')]
     if params.get('along') not in (None, '', []):           # a row along a clicked edge: its direction times the spacing (audit AS-015, 2026-12-09)
         way = _direction_of(params['along'])
@@ -1231,6 +1739,28 @@ def pattern_component(root: Path, source: str, params: dict) -> tuple[str, str, 
         step = [round(spacing * value, 6) + 0.0 for value in way]
     if not any(step):
         raise ValueError('Give the step between instances (dx, dy or dz, in mm)')
+    return step
+
+
+def _separate_copies(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
+    """Copies that are parts of their own (audit AS-015, first step): `count` instances of the component in all, each copy the same class with the
+    same inputs (so the bill of materials counts one part file) and its own placement (its place bindings, placeDx ..., AS-014) moved on by
+    (dx, dy, dz) mm from the one before. When the component is already placed (its bindings, or a PlaceSolid on it), the copies start from that
+    placement. A mated part stands where its mate puts it, not where its inputs do, so it is copied by the linked pattern only."""
+    name = params['name']
+    row = _row(source, name)
+    from mtstudio.studio.assembly_mates import MATE
+    standing = standing_body(root, source, name)[0].split('.')[0]
+    if standing != name and MATE.match(_row(source, standing)['class']):
+        raise ValueError(f'{name} is held by {standing}: pattern it with copies that follow it, or mate each copy itself')
+    count = int(params.get('count') or 0)
+    if count < 2 or count > 200:
+        raise ValueError('A component pattern needs 2 to 200 instances in all')
+    if str(params.get('kind') or 'row') == 'circular':      # round an axis (audit AS-015 round 3)
+        if params.get('axisAt'):                            # round any axis: a clicked edge or round face (audit AS-015, 2026-12-09)
+            return _axis_pattern(root, source, params, name, row, count)
+        return _circular_pattern(root, source, params, name, row, count)
+    step = _row_step(params)
     texts = {port: source[a:b].strip() for port, (a, b) in row.get('binding_spans', {}).items() if not is_place_port(port)}   # its place is given apart
     placed = _placement_of(source, name)   # the placement already on the first instance, if any
     exposed = name in _exposed_names(source) or any(word.startswith(name + '_place_') for word in _exposed_names(source))
@@ -1369,32 +1899,32 @@ MIRROR_PLANES = {'YZ': ('1', '0', '0'), 'XZ': ('0', '1', '0'), 'XY': ('0', '0', 
 
 
 def mirror_component(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
-    """Mirror component (audit AS-015 round 3): the component's mirror image across an origin plane (YZ, XZ or XY) moved `offset` mm along its
-    normal, as a MirrorSolid on the component (on its placement when it is placed), shown as a model output. The image is the opposite hand: its own
-    part in the bill of materials, built from the first, so it follows every change to it."""
+    """Mirror component (audit AS-015 round 3; a step of its own since the gap audit of 2026-12-13): a ComponentMirror that reads the part, or the
+    whole sub-assembly, where it stands after its mates. The first stays; the image follows it. Across an origin plane (YZ, XZ or XY) moved
+    `offset` mm out, or a flat face clicked (faceAt on faceBody). hand: opposite (the mirror image), copy or turned (the same part)."""
     name = params['name']
-    row = _row(source, name)
-    plane = str(params.get('plane') or 'YZ').upper()
-    if plane not in MIRROR_PLANES:
-        raise ValueError('Mirror across YZ, XZ or XY')
-    method = _method(root, row['class'])
-    shown = _shown_port(method)
-    if not shown or shown['type'] != 'Solid':
-        raise ValueError(f'{name} has no single solid to mirror')
-    target = f'{name}.{shown["name"]}'
-    for other_name, other in _rows(source).items():      # the placed instance, when it is placed
-        spans = other.get('binding_spans', {})
-        if other['class'] == 'Geometry.Operations.PlaceSolid' and 'solid' in spans and source[slice(*spans['solid'])].strip() == target:
-            target = f'{other_name}.solid'
-            break
-    nx, ny, nz = MIRROR_PLANES[plane]
+    body, kind = standing_body(root, source, name)
+    hand = str(params.get('hand') or 'opposite')
+    if hand not in ('opposite', 'copy', 'turned'):
+        raise ValueError('hand is opposite, copy or turned')
     offset = float(params.get('offset') or 0.0)
-    point = [offset if axis == '1' else 0.0 for axis in (nx, ny, nz)]
-    bindings = {'solid': target, 'point': 'Pick(' + ', '.join(f'{value / 1000:g}' for value in point) + ')', 'nx': nx, 'ny': ny, 'nz': nz}   # metres, written in mm
-    copy = _free_name(source, f'{name}_mirror')
-    changed, _, result = insert_module(root, source, {'class': 'Geometry.Operations.MirrorSolid', 'name': copy, 'after': name, 'bindings': bindings,
-                                                      'expose': True})
-    return changed, f'Mirrored {name} across {plane}' + (f' {offset:g} mm out' if offset else '') + f' ({result["name"]} added)', {'name': result['name']}
+    bindings = {'solids': _as_list(body, kind)}
+    if params.get('faceAt'):
+        bindings |= {'faceSolid': _standing_reference(root, source, params.get('faceBody') or ''), 'faceAt': _pick_list(params['faceAt'])}
+        across = f'the face clicked on {params["faceBody"]}'
+    else:
+        plane = str(params.get('plane') or 'YZ').upper()
+        if plane not in MIRROR_PLANES:
+            raise ValueError('Mirror across YZ, XZ or XY, or click a flat face')
+        bindings |= dict(zip(('nx', 'ny', 'nz'), MIRROR_PLANES[plane]))
+        across = plane
+    if offset:
+        bindings['offset'] = f'{offset:g} mm'
+    if hand != 'opposite':
+        bindings['hand'] = f'"{hand}"'
+    changed, _, result = insert_module(root, source, {'class': 'Geometry.Assembly.ComponentMirror', 'name': _free_name(source, f'{name}_mirror'), 'bindings': bindings,
+                                                      'separate': True, 'keepOutputs': True, 'expose': True})
+    return changed, f'Mirrored {name} across {across}' + (f' {offset:g} mm out' if offset else '') + f' ({result["name"]} added; it follows {name})', {'name': result['name']}
 
 
 def _cable_travel(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
@@ -1470,15 +2000,18 @@ def _knowledge_selector_edits(source: str, masked: str, old: str, new: str) -> l
 
 
 def _output_statements(source: str, name: str) -> list[tuple[int, int, str]]:
-    """The `output <type> <name> source algorithm.<module>.<port>;` lines of the signature that read this module: (start, end, text without the line break)."""
+    """The `output <type> <name> source steps.<module>.<port>;` lines of the signature that read this module: (start, end, text without the line break)."""
     from mtstudio.language.mt_source_document import sections
     found = []
     for row in sections(source):
         if row['name'] != 'methodSignature':
             continue
-        for match in re.finditer(r'(?m)(?:^[ \t]*|(?<=;)[ \t]*)output\s+[\w<>, ]+?\s+\w+\s+source\s+algorithm\.' + re.escape(name) + r'\.\w+\s*;[ \t]*\r?\n?', row['body']):
-            start = row['open'] + 1 + match.start()
-            found.append((start, start + len(match.group(0)), match.group(0).strip()))
+        for match in re.finditer(r'(?m)(?:^[ \t]*|(?<=;)[ \t]*)(output\s+[\w<>, ]+?\s+\w+\s+source\s+(?:steps|algorithm)\.' + re.escape(name) + r'\.\w+\s*;)', row['body']):
+            start, stop = (row['open'] + 1 + at for at in match.span(1))
+            cut = _line_cut(source, start, stop)      # with its comment
+            if cut == (start, stop) and source[row['open'] + match.start()] == ';':     # after another statement on its line: the space before it goes too
+                cut = (row['open'] + 1 + match.start(), stop)
+            found.append((*cut, match.group(1)))
     return found
 
 
@@ -1488,7 +2021,7 @@ def _only_outputs(users: dict) -> bool:
 
 def _hand_back_outputs(source: str, row: dict, name: str, rows: dict) -> tuple[str, list[str]] | None:
     """Deleting the module that makes the model's only output (the last feature, as in a CAD tree): each of its output lines is pointed at the
-    result it read instead (`plastic.solid = block.solid;` -> `output Solid solid source algorithm.block.solid;`), so the model is left as it was
+    result it read instead (`plastic.solid = block.solid;` -> `output Solid solid source steps.block.solid;`), so the model is left as it was
     before that feature. A binding that is one plain `module.port` reference with the same port name is taken first, then one of the same kind
     (solid/solids). None when an output line has nothing to go back to (the module reads no such result): the delete then refuses."""
     plain = []
@@ -1498,14 +2031,14 @@ def _hand_back_outputs(source: str, row: dict, name: str, rows: dict) -> tuple[s
             plain.append(found.groups())
     edits, given = [], []
     for start, end, text in _output_statements(source, name):
-        port = re.search(r'algorithm\.' + re.escape(name) + r'\.(\w+)', text).group(1)
+        port = re.search(r'(?:steps|algorithm)\.' + re.escape(name) + r'\.(\w+)', text).group(1)
         kind = 'solids' if port.endswith('solids') else 'solid' if port.endswith('solid') else port
         pick = next((ref for ref in plain if ref[1] == port), None) or next((ref for ref in plain if ref[1].endswith(kind)), None)
         if not pick:
             return None
-        target = f'algorithm.{name}.{port}'
+        target = next(text for text in (f'steps.{name}.{port}', f'algorithm.{name}.{port}') if text in source[start:end])
         at = source.index(target, start, end)
-        edits.append((at, at + len(target), f'algorithm.{pick[0]}.{pick[1]}'))
+        edits.append((at, at + len(target), f'steps.{pick[0]}.{pick[1]}'))
         given.append(f'{pick[0]}.{pick[1]}')
     return (_apply(source, edits), given) if edits else None
 
@@ -1539,14 +2072,98 @@ def _dependants(source: str, name: str, rows: dict) -> list[str]:
     return [key for key in reversed(finished) if key != name]
 
 
-def delete_plan(source: str, params: dict) -> dict:
+def _solid_kind(port: str) -> str | None:
+    """'solids' for a list of bodies, 'solid' for one body, None for any other result (a face, a sketch, a point ...)."""
+    if port.endswith(']'):      # one body of a list (frame.members[0])
+        return 'solid'
+    if port.endswith('solids') or port.endswith('bodies'):
+        return 'solids'
+    if port.endswith('solid') or port.endswith('body'):
+        return 'solid'
+    return None
+
+
+def _bridge(source: str, name: str, rows: dict) -> dict:
+    """Delete one feature in the middle of the history, as a CAD tree does (SolidWorks, Fusion, Onshape): the next feature works on what the
+    deleted one worked on. Possible when every reader reads only solid-like results of the module (solid/solids/body) and the module reads a
+    result of the same kind from an earlier module (its main input: `solid` or `target` first). Returns {possible, rewires: [{reader, from, to}],
+    reason, edits}; the edits rewire each reader (and a model output that shows the module) to that input, the module itself is left in."""
+    row = rows[name]
+    users = _references(source, name, rows)
+    hidden = _suppressed_readers(source, r'(?<![\w.])' + re.escape(name) + r'\.\w+', skip=name)
+    plan = {'possible': False, 'rewires': [], 'reason': '', 'edits': []}
+    if hidden:
+        plan['reason'] = f"{', '.join(hidden)} {'is' if len(hidden) == 1 else 'are'} suppressed and read{'s' if len(hidden) == 1 else ''} it"
+        return plan
+    if not any(key != '(model output)' for key in users):
+        plan['reason'] = 'nothing reads it'
+        return plan
+    inputs = []     # (input port, module, port) of the plain `module.port` bindings that read a solid-like result, the main input first
+    for port, (start, end) in row['binding_spans'].items():
+        found = re.fullmatch(r'\s*([A-Za-z_]\w*)\.([A-Za-z_]\w*(?:\[\d+\])?)\s*', source[start:end])      # frame.members[0]: one body of a list
+        if found and found.group(1) in rows and found.group(1) != name and (_solid_kind(found.group(2)) or port in (*PASS_THROUGH_INPUTS, 'member') and found.group(2).endswith(']')):
+            inputs.append((port, found.group(1), found.group(2)))
+    inputs.sort(key=lambda ref: (ref[0] not in PASS_THROUGH_INPUTS, PASS_THROUGH_INPUTS.index(ref[0]) if ref[0] in PASS_THROUGH_INPUTS else 0))
+    def counterpart(port):
+        kind = _solid_kind(port)
+        if not kind:
+            return None
+        same = [ref for ref in inputs if _solid_kind(ref[2]) == kind]
+        return next((ref for ref in same if ref[0] in PASS_THROUGH_INPUTS), None) or next((ref for ref in same if ref[2] == port), None) or (same[0] if same else None)
+    taken = {f'{module}.{port}' for row_ in sections(source) if row_['name'] == 'methodSignature'
+             for module, port in re.findall(r'source\s+(?:steps|algorithm)\.([A-Za-z_]\w*)\.(\w+)', row_['body'])}
+    edits, problems = [], {}     # (reader, why) -> the ports it reads that have nothing to go back to
+    for reader, spans in users.items():
+        for start, end in spans:
+            found = re.fullmatch(r'(?:(?:steps|algorithm)\.)?' + re.escape(name) + r'\.(\w+)', source[start:end])
+            port = found.group(1)
+            pick = counterpart(port)
+            if not pick:
+                ports = problems.setdefault((reader, 'made' if not _solid_kind(port) else _solid_kind(port)), [])
+                if f'{name}.{port}' not in ports:
+                    ports.append(f'{name}.{port}')
+                continue
+            target = f'{pick[1]}.{pick[2]}'
+            if reader == '(model output)' and target.endswith(']'):      # an output cannot name one item: the list it is in is shown already, or is when it goes
+                edits.append((*next((s, e) for s, e, _ in _output_statements(source, name) if s <= start < e), ''))
+            elif reader == '(model output)':
+                line = next((s, e) for s, e, _ in _output_statements(source, name) if s <= start < e)
+                edits.append((*line, '') if target in taken else (start, end, f'steps.{target}'))
+            else:
+                edits.append((start, end, target))
+            entry = {'reader': reader, 'from': f'{name}.{port}', 'to': target}
+            if entry not in plan['rewires']:
+                plan['rewires'].append(entry)
+    if problems:
+        said = []
+        for (reader, why), ports in problems.items():
+            what = {'(model output)': 'the model output', '(other statement)': 'a statement'}.get(reader, reader)
+            many = len(ports) > 1
+            said.append(f"{what} reads {' and '.join(ports)}, which {'are not solids' if many else 'is not a solid'} {name} passes on" if why == 'made'
+                        else f"{what} reads {' and '.join(ports)}, and {name} reads no {why} from an earlier module")
+        plan['reason'] = '; '.join(said)
+        plan['rewires'] = []
+        return plan
+    plan.update(possible=True, edits=edits)
+    return plan
+
+
+def delete_plan(source: str, params: dict, root: Path | None = None) -> dict:
     """Delete, dry run (SolidCraft's Delete lists what goes before it goes): what deleting the module would take out of the draft and why a
     plain delete would refuse. Nothing is changed. module: the one asked for; dependants: the modules that read it, directly or through
     others (joints and features on it among them), which delete with cascade takes too; outputs: the model outputs that go with them;
-    blocked: why a plain delete refuses (empty when it would go ahead)."""
+    blocked: why a plain delete refuses (empty when it would go ahead); bridge: whether the module can go on its own, the next feature working on
+    what it worked on ({possible, rewires: [{reader, from, to}], reason}; module.delete with bridge: true)."""
+    from mtstudio.studio.shown_members import give_back
+    from mtstudio.studio.shown_pairs import give_back as parts_back
     name = str(params.get('name') or '')
-    rows = _rows(source)
+    source = parts_back(give_back(source, name), name, rewire=True)
     _row(source, name)
+    from mtstudio.studio.link_delete import links_given_up, part_goes
+    kept = []
+    if part_goes(root, source, name):      # what follows this part keeps a fixed copy and stays
+        source, kept = links_given_up(root, source, name, readers=True)
+    rows = _rows(source)
     dependants = _dependants(source, name, rows)
     outputs = [text for key in [name, *dependants] for _, _, text in _output_statements(source, key)]
     users = _references(source, name, rows)
@@ -1561,18 +2178,125 @@ def delete_plan(source: str, params: dict) -> dict:
     if outputs and len(outputs) >= every and handed is None:
         blocked = (blocked + '; ' if blocked else '') + "it would take the model's last output"
     classes = {key: rows[key].get('class') for key in [name, *dependants] if key in rows}
-    return {'module': name, 'class': classes.get(name), 'dependants': [{'name': key, 'class': classes.get(key)} for key in dependants],
+    bridge = _bridge(source, name, rows)
+    absorbed = []
+    if bridge['possible'] or not blocked:    # what the main answer (bridge, or the plain delete) leaves with nothing to do
+        try:
+            after = _delete_one(root, source, {'name': name, 'bridge': bridge['possible']})[0]
+            shown = lambda text: len(re.findall(r'(?m)^[ \t]*output\s', next((row['body'] for row in sections(text) if row['name'] == 'methodSignature'), '')))
+            # without the library (root None) the solids a deleted output used are not drawn again (_restore_consumed), so they would look unused
+            absorbed = [] if root is None and shown(after) < shown(source) else _absorbed(source, after)
+        except ValueError:
+            pass
+    return {'module': name, 'class': classes.get(name), 'links_kept': kept, 'dependants': [{'name': key, 'class': classes.get(key)} for key in dependants],
             'outputs': outputs, 'suppressed_readers': list(hidden), 'blocked': blocked,
-            'handed_back': handed[1] if handed else []}   # the last feature: the results the output goes back to (delete_module)
+            'handed_back': handed[1] if handed else [],   # the last feature: the results the output goes back to (delete_module)
+            'bridge': {key: bridge[key] for key in ('possible', 'rewires', 'reason')},   # a feature in the middle: delete it alone (delete_module bridge)
+            'absorbed': [{'name': key, 'class': rows[key].get('class')} for key in absorbed]}   # used only by it: delete_module absorbed takes them too
+
+
+def _absorbed(before: str, after: str) -> list[str]:
+    """The absorbed features of a delete (SolidWorks' "Also delete absorbed features"): modules the deleted ones read, directly or only through
+    other absorbed modules, that nothing reads after the delete and that are not model outputs (the sketch of a cut, the tool body of a union).
+    Planes are reference geometry and stay, as in a CAD tree. Latest first: the order to delete them in."""
+    gone = [key for key in _rows(before) if key not in _rows(after)]
+    rows_before, rows = _rows(before), _rows(after)
+    named = re.compile(r'(?<![\w.])([A-Za-z_]\w*)\.[A-Za-z_]\w*')
+    def reads(text: str, row: dict) -> list[str]:
+        return [found.group(1) for start, end in row['binding_spans'].values() for found in named.finditer(text[start:end]) if found.group(1) in rows]
+    candidates = [key for name in gone for key in reads(before, rows_before[name])]
+    absorbed: list[str] = []
+    grew = True
+    while grew:
+        grew = False
+        for key in list(dict.fromkeys(candidates)):
+            if key in absorbed or str(rows[key].get('class') or '').startswith('Geometry.Planes.'):
+                continue
+            if any(user not in absorbed for user in _references(after, key, rows)):     # another module, a statement or a model output reads it
+                continue
+            if _suppressed_readers(after, r'(?<![\w.])' + re.escape(key) + r'\.\w+', skip=key):
+                continue
+            absorbed.append(key)
+            candidates += reads(after, rows[key])
+            grew = True
+    return sorted(absorbed, key=lambda key: rows[key]['span'][0], reverse=True)
+
+
+MADE_PLANE = re.compile(r'(?:plane_(?:xy|xz|yz)|plane_from_face|plane_on_face|tangent_plane)(?:_?\d+)?')
+
+
+def _plane_made_for(before: str, after: str) -> str | None:
+    """The plane commit_sketch made for a sketch that is gone in `after`: it has the name given to such a plane, it stood right before the sketch, and
+    nothing reads it any more. A plane of any other name, or one something still uses, stays."""
+    rows, left = _rows(before), _rows(after)
+    order = sorted(rows, key=lambda key: rows[key]['span'][0])
+    for name in (key for key in order if key not in left and rows[key]['class'] in ('Geometry.Sketches.Sketch', 'Geometry.Sketches.Sketch3D')):
+        read = re.fullmatch(r'\s*(\w+)\.plane\s*', _binding_text(before, rows[name], 'plane') or '')
+        plane = read and read[1]
+        if (plane in left and MADE_PLANE.fullmatch(plane) and rows[plane]['class'].startswith('Geometry.Planes.') and order.index(plane) + 1 == order.index(name)
+                and not _references(after, plane, left) and not _suppressed_readers(after, r'(?<![\w.])' + re.escape(plane) + r'\.\w+', skip=plane)):
+            return plane
+    return None
 
 
 def delete_module(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
+    """Delete a module (plain, bridge or cascade, _delete_one); absorbed: true also deletes the modules only it used (_absorbed), in one command
+    so one Undo brings them all back."""
+    from mtstudio.studio.link_delete import links_given_up, part_goes, said
+    kept = []
+    if not params.get('bridge') and (params.get('cascade') or part_goes(root, source, str(params.get('name') or ''))):      # what follows this part keeps a fixed copy and stays
+        source, kept = links_given_up(root, source, params['name'], path=str(params.get('source_path') or ''), readers=bool(params.get('cascade')))
+    changed, note, meta = _delete_one(root, source, params)
+    note += f'. {said(kept)}' if kept else ''
+    plane = _plane_made_for(source, changed)
+    if plane:      # the plane a sketch was started on goes with the sketch, when nothing else uses it (GAP-103)
+        changed, note = _delete_one(root, changed, {'name': plane})[0], f'{note} and {plane}, the plane made for it'
+    if any(row.get('mate_line') for row in _rows(source).values()):
+        from mtstudio.studio.mate_line_text import keep_names
+        changed = keep_names(source, changed, params['name'])
+    if not params.get('absorbed'):
+        return changed, note, meta
+    absorbed = _absorbed(source, changed)
+    for key in absorbed:
+        changed = _delete_one(root, changed, {'name': key})[0]
+    return changed, note + (f" (also deleted {', '.join(reversed(absorbed))}, which only {params['name']} used)" if absorbed else ''), meta
+
+
+def _module_cuts(source: str, row: dict) -> list[tuple[int, int, str]]:
+    """Taking a module out: its lines with their comments, and the comment above it when that is only about it."""
+    cuts = [_line_cut(source, start, end) for start, end in _ranges(source, row)]
+    last = cuts[-1][1]
+    if all(not source[a[1]:b[0]].strip() for a, b in zip(cuts, cuts[1:])):     # nothing of another module in between: the comment above can be judged
+        cuts = [_with_note_above(source, (cuts[0][0], last))]
+    return [(start, end, '') for start, end in cuts]
+
+
+def _delete_one(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
+    from mtstudio.studio.shown_members import give_back
+    from mtstudio.studio.shown_pairs import give_back as parts_back
     name = params['name']
+    source = parts_back(give_back(source, name), name, rewire=True)      # it stood in a shown list for the body it was made from
+    if params.get('bridge'):        # a feature in the middle of the history goes on its own: its readers work on what it worked on (_bridge)
+        rows = _rows(source)
+        _row(source, name)
+        if any(key != '(model output)' for key in _references(source, name, rows)) or _suppressed_readers(source, r'(?<![\w.])' + re.escape(name) + r'\.\w+', skip=name):
+            plan = _bridge(source, name, rows)
+            if not plan['possible']:
+                raise ValueError(f"Cannot delete '{name}' on its own: {plan['reason']}. Delete what reads it too (cascade), or rewire it first")
+            changed = delete_module(root, _apply(source, plan['edits']), {'name': name})[0]
+            moved: dict[str, list[str]] = {}
+            for rewire in plan['rewires']:
+                who = moved.setdefault(rewire['to'], [])
+                reader = 'the model output' if rewire['reader'] == '(model output)' else rewire['reader']
+                if reader not in who:
+                    who.append(reader)
+            said = lambda who: ' and '.join(who) if len(who) < 3 else ', '.join(who[:-1]) + ' and ' + who[-1]
+            return changed, f'Deleted {name}; ' + '; '.join(f"{said(who)} now work{'s' if len(who) == 1 else ''} on {to}" for to, who in moved.items()), {}
     if params.get('cascade'):       # the module and everything that reads it (delete_plan lists them first), readers first
         rows = _rows(source)
         _row(source, name)
         dependants = _dependants(source, name, rows)
-        plan = delete_plan(source, params)
+        plan = delete_plan(source, {'name': name})
         if "the model's last output" in plan['blocked']:
             raise ValueError(f"Cannot delete '{name}' with what reads it: that would take the model's last output. Make another module the output first")
         changed = source
@@ -1593,7 +2317,7 @@ def delete_module(root: Path, source: str, params: dict) -> tuple[str, str, dict
         return changed, f"Deleted {name}; the model's output is {', '.join(given)} again", {}
     if readers or hidden:
         raise ValueError(f"Cannot delete '{name}': used by {', '.join([*readers, *(f'{other} (suppressed)' for other in hidden)])}. Delete or rewire those first")
-    edits = [(*_line_cut(source, start, end), '') for start, end in _ranges(source, row)]
+    edits = _module_cuts(source, row)
     outputs = _output_statements(source, name) if '(model output)' in users else []
     edits += [(start, end, '') for start, end, _ in outputs]   # a solid that was only shown as a model output (Show in the 3D view) takes that line with it
     changed = _apply(source, edits)
@@ -1658,15 +2382,18 @@ def move_module(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
         end = target_ranges[-1][1]
         newline = source.find('\n', end)
         at = len(source) if newline < 0 else newline + 1
+    cuts = [(start, end) for start, end, _ in _module_cuts(source, row)]      # its comments move with it (MT review D3)
+    if any(start < target_ranges[0][0] < end for start, end in cuts):
+        cuts = [_line_cut(source, start, end) for start, end in ranges]
     pieces = []
-    for start, end in ranges:
+    for start, end in cuts:
         line_start = source.rfind('\n', 0, start) + 1
         indent = source[line_start:start] if not source[line_start:start].strip() else ''
-        pieces.append(f'{indent}{source[start:end]}')
+        pieces.append(f'{indent}{source[start:end]}'.rstrip('\r\n'))
     block = '\n'.join(pieces) + '\n'
     if at > 0 and source[at - 1] != '\n':
         block = '\n' + block
-    edits = [(*_line_cut(source, start, end), '') for start, end in ranges]
+    edits = [(start, end, '') for start, end in cuts]
     if any(cut_start < at < cut_end for cut_start, cut_end, _ in edits):
         raise ValueError(f"'{name}' is already there.")
     edits.append((at, at, block))
@@ -1693,18 +2420,22 @@ def remove_output(root: Path, source: str, params: dict) -> tuple[str, str, dict
     for row in sections(source):
         if row['name'] != 'methodSignature':
             continue
-        body = row['body']
-        found = re.search(r'(?m)^[ \t]*output\s+[\w<>, ]+?\s+' + re.escape(name) + r'\s+source\s+[^;]+;[ \t]*\r?\n?', body)
+        body = mask(source)[row['open'] + 1:row['end'] - 1]
+        found = re.search(r'\boutput\s+[\w<>, ]+?\s+' + re.escape(name) + r'\s*(?:\bsource\b[^;]*)?;', body)
         if not found:
             raise ValueError(f"There is no output called '{name}'")
-        start = row['open'] + 1 + found.start()
-        return source[:start] + source[start + len(found.group(0)):], f'Removed output {name}', {}
+        start, end = (row['open'] + 1 + at for at in found.span())
+        return _apply(source, [(*_line_cut(source, start, end), '')]), f'Removed output {name}', {}
     raise ValueError('The model has no methodSignature')
 
 
 def _passthrough(method: dict, row: dict, source: str) -> tuple[str, str]:
     outputs = [o['name'] for o in method.get('outputs', [])]
     port = next((p for p in PASS_THROUGH_INPUTS if p in row['binding_spans']), None)
+    if method.get('qualified_class') in MOVES_A_PART and port:      # a mate steps aside: the part stays where it was before it (AS-017)
+        moved = moved_output(method, {key: source[slice(*span)] for key, span in row['binding_spans'].items()})
+        if moved and moved['name'] in row['binding_spans']:
+            return moved['name'], source[slice(*row['binding_spans'][moved['name']])].strip()
     if len(outputs) != 1 or port is None:
         raise ValueError('It has no single input that can stand in for its output')
     start, end = row['binding_spans'][port]
@@ -1736,10 +2467,59 @@ def _suppress_with_dependants(root: Path, source: str, name: str) -> tuple[str, 
     return changed, f'Suppressed {name}' + (f' and {len(order)} that use it ({", ".join(order)})' if order else ''), {}
 
 
+OUTPUT_NAMED = re.compile(r'\boutput\s+[\w<>, ]+?\s+(\w+)\s*(?:source\b[^;]*)?;')
+
+
+def _signature_outputs(source: str) -> list[re.Match]:
+    signature = _section(source, 'methodSignature')
+    return list(OUTPUT_NAMED.finditer(mask(source), signature['open'] + 1, signature['end'] - 1))
+
+
+def _output_places(source: str, outputs: list[tuple[int, int, str]]) -> list[dict]:
+    """Where each output line set aside stood: the outputs before it, and its comment. A parent reads a part's outputs by number (`p.parts[0]`), so
+    they must come back in the same order (MT review A2, 2026-12-13)."""
+    every, places = _signature_outputs(source), []
+    for start, end, text in outputs:
+        own = next(m for m in every if start <= m.start() < end)
+        note = source[own.end():past_comment(source, own.end())].strip()
+        places.append({'after': [m.group(1) for m in every if m.start() < own.start()], **({'note': note} if note and '*/' not in note and '\n' not in note else {})})
+    return places
+
+
+def _put_outputs_back(source: str, outputs: list[str], places: list[dict]) -> str:
+    """The set-aside output lines back where they were: after the nearest output that stood before them and is still there, else first. A file
+    suppressed before places were kept gets them after the last output."""
+    for index, text in enumerate(outputs):
+        if text in source.replace('/*@suppressed', '\0').split('\0', 1)[0]:
+            continue
+        here = _signature_outputs(source)
+        place = places[index] if index < len(places) else {'after': [here[-1].group(1)] if here else []}
+        line = text + (f"   {place['note']}" if place.get('note') else '')
+        known = {m.group(1): m for m in here}
+        before = next((known[name] for name in reversed(place['after']) if name in known), None)
+        if before is not None:
+            at = past_comment(source, before.end())
+            source = source[:at] + '\n' + (_line_start(source, before.start()) or '    ') + line + source[at:]
+        elif here:
+            at = source.rfind('\n', 0, here[0].start()) + 1
+            if source[at:here[0].start()].strip():       # the first output shares its line with something else
+                at = here[0].start()
+                source = source[:at] + text + ' ' + source[at:]
+            else:
+                source = source[:at] + source[at:here[0].start()] + line + '\n' + source[at:]
+        else:
+            source = _append_line(source, _section(source, 'methodSignature'), line, '    ')
+    return source
+
+
 def suppress_module(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
+    from mtstudio.studio.shown_members import give_back
     name = params['name']
     if params.get('cascade'):
         return _suppress_with_dependants(root, source, name)
+    as_shown = source
+    from mtstudio.studio.shown_pairs import give_back as parts_back
+    source = parts_back(give_back(source, name), name)      # the body it stood for in a shown list is drawn until it is restored
     rows = _rows(source)
     row = _row(source, name)
     users = _references(source, name, rows)
@@ -1747,7 +2527,7 @@ def suppress_module(root: Path, source: str, params: dict) -> tuple[str, str, di
     edits: list[tuple[int, int, str]] = []
     if _only_outputs(users) and not params.get('bypass') and _spare_outputs(source, name):   # only shown as a model output: the output steps aside with it and comes back when the module does
         outputs = _output_statements(source, name)
-        meta = {'outputs': [text for _, _, text in outputs]}
+        meta = {'outputs': [text for _, _, text in outputs], 'places': _output_places(source, outputs)}
         edits += [(start, end, '') for start, end, _ in outputs]
         users = {}
     if users:
@@ -1781,8 +2561,10 @@ def suppress_module(root: Path, source: str, params: dict) -> tuple[str, str, di
             if not re.fullmatch(r'[A-Za-z_]\w*\.\w+', expression):
                 raise ValueError(f"Cannot bypass '{name}': the model output cannot point at '{expression}'")
             for start, end in users['(model output)']:
-                edits.append((start, end, f'algorithm.{expression}'))
+                edits.append((start, end, f'steps.{expression}'))
             meta['output'] = {'expr': expression, 'out': output}
+    if source != as_shown:
+        meta['stands'] = True
     pieces = _ranges(source, row)
     for index, (start, end) in enumerate(pieces):
         text = source[start:end]
@@ -1800,18 +2582,14 @@ def unsuppress_module(root: Path, source: str, params: dict) -> tuple[str, str, 
         raise ValueError(f"'{name}' is not suppressed")
     meta = json.loads(blocks[0][2])
     changed = _apply(source, [(m.start(), m.end(), m[3]) for m in blocks])
-    if meta.get('outputs'):   # the model outputs that were set aside with the module go back at the end of the signature
-        signature = next((row for row in sections(changed) if row['name'] == 'methodSignature'), None)
-        if signature:
-            at = signature['end'] - 1
-            lines = ''.join(f'    {text}\n' for text in meta['outputs'] if text not in changed)
-            changed = changed[:at] + ('' if changed[:at].endswith('\n') else '\n') + lines + changed[at:]
+    if meta.get('outputs'):   # the model outputs that were set aside with the module go back where they were
+        changed = _put_outputs_back(changed, meta['outputs'], meta.get('places') or [])
     if meta.get('output'):   # point the model output back at this module
         signature = next((row for row in sections(changed) if row['name'] == 'methodSignature'), None)
-        found = signature and re.search(r'(?<![\w.])algorithm\.' + re.escape(meta['output']['expr']) + r'(?![\w.])', mask(changed)[signature['open']:signature['end']])
+        found = signature and re.search(r'(?<![\w.])(?:steps|algorithm)\.' + re.escape(meta['output']['expr']) + r'(?![\w.])', mask(changed)[signature['open']:signature['end']])
         if found:
             at = signature['open']
-            changed = changed[:at + found.start()] + f"algorithm.{name}.{meta['output']['out']}" + changed[at + found.end():]
+            changed = changed[:at + found.start()] + f"steps.{name}.{meta['output']['out']}" + changed[at + found.end():]
     if meta.get('users'):
         rows = _rows(changed)
         edits = []
@@ -1824,6 +2602,9 @@ def unsuppress_module(root: Path, source: str, params: dict) -> tuple[str, str, 
                     text = changed[span[0]:span[1]]
                     edits.append((*span, re.sub(r'(?<![\w.])' + re.escape(meta['expr']) + r'(?!\w)', lambda _: f"{name}.{meta['out']}", text)))
         changed = _apply(changed, edits)
+    if meta.get('stands'):
+        row = _row(changed, name)
+        changed = _retarget_output(changed, name, _method(root, row['class']), {port: changed[slice(*span)].strip() for port, span in row['binding_spans'].items()})[0]
     return changed, f'Restored {name}', {}
 
 
@@ -1839,7 +2620,7 @@ def _config_rows(source: str) -> list[dict]:
 def _section(source: str, name: str) -> dict:
     found = next((row for row in sections(source) if row['name'] == name), None)
     if not found:
-        raise ValueError(f'This MT file has no {name} section')
+        raise ValueError(f'This MT file has no {word(name)} section')
     return found
 
 
@@ -1848,7 +2629,8 @@ def _statement_span(source: str, section_name: str, pattern: str) -> tuple[int, 
     offset = section['open'] + 1
     for statement in statements(section['body']):
         if re.match(pattern, mask(statement)):
-            return offset + (len(statement) - len(statement.lstrip())), offset + len(statement.rstrip())
+            clean = mask(statement)        # from the statement itself: a comment before it belongs to the line above (MT review D1)
+            return offset + (len(clean) - len(clean.lstrip())), offset + len(statement.rstrip())
         offset += len(statement)
     return None
 
@@ -1872,21 +2654,23 @@ def _input_users(source: str, name: str) -> list[str]:
 def list_parameters(source: str) -> list[dict]:
     try:
         rows = _config_rows(source)
+        from mtstudio.studio.parameter_tools import details
+        more = details(source)      # value, note, tolerance and limits (DM-070, DM-071, DM-095)
         return [{'name': row['name'], 'type': row['type'], 'default': row['default'], 'required': row['required'],
-                 'users': _input_users(source, row['name'])} for row in rows]
+                 'users': _input_users(source, row['name']), **more.get(row['name'], {})} for row in rows]
     except ValueError:
         return []
 
 
 def _one_line(source: str, section: dict) -> bool:
-    """A block written on one line: `configuration { }`, as the New file templates have it."""
+    """A block written on one line: `parameters { }`, as the New file templates have it."""
     return '\n' not in source[section['open']:section['end']]
 
 
 def _append_line(source: str, section: dict, line: str, indent: str) -> str:
     """`line` as the last statement of a block, on a line of its own before the closing brace. A block written on one line
-    (`configuration { }`) is opened up first, so its closing brace goes on a line of its own as everywhere else in the file: Drive joints
-    wrote `configuration {` + newline + `parameter ...; }` (hands-on HA-20, 2026-12-08)."""
+    (`parameters { }`) is opened up first, so its closing brace goes on a line of its own as everywhere else in the file: Drive joints
+    wrote `parameters {` + newline + `parameter ...; }` (hands-on HA-20, 2026-12-08)."""
     close = section['end'] - 1
     if not _one_line(source, section):
         at = close
@@ -1901,8 +2685,12 @@ def _append_line(source: str, section: dict, line: str, indent: str) -> str:
 
 
 def _declare(source: str, name: str, kind: str, default: str) -> str:
-    """Add ``parameter <kind> <name> default <default>;`` and its methodSignature value, or set an existing default."""
+    """Add ``parameter <kind> <name> default <default>;`` and its outputs value, or set an existing default."""
     from mtstudio.studio.studio_configuration import parameter_default_span
+    # a feature reads `inputs.w`, a parameter's own default `parameters.w`: `wall = inputs.w / 4` typed on a dimension was refused at Finish
+    default = re.sub(r'\b(?:inputs|configuration)\.(?=\w)', 'parameters.', default)
+    from mtstudio.studio.parameter_tools import with_space      # the plain name too (DM-067)
+    default = with_space(default, {row['name'] for row in _config_rows(source)} | {name}, 'parameters')
     parse_expression(default)
     if not NAME.match(name):
         raise ValueError(f"'{name}' is not a valid parameter name")
@@ -1921,12 +2709,12 @@ def _declare(source: str, name: str, kind: str, default: str) -> str:
         indent = first[1]
     changed = _append_line(source, config, f'parameter {kind} {name} default {default.strip()};', indent)
     signature = _section(changed, 'methodSignature')
-    if SHORT_VALUES.search(changed[signature['open']:signature['end']]):
-        return changed                    # `values configuration;` already exposes every parameter: a new one needs no value line
+    if every_parameter_is_an_input(changed):
+        return changed                    # a new parameter is an input by itself: no value line
     values = list(re.finditer(r'(?m)^([ \t]*)value\s[^;]*;', changed[signature['open']:signature['end']]))
     if values:
         last = values[-1]
-        pos = signature['open'] + last.end()
+        pos = past_comment(changed, signature['open'] + last.end())
         line = f'\n{last[1]}value {kind} {name} source configuration.{name};'
     elif _one_line(changed, signature):
         return _append_line(changed, signature, f'value {kind} {name} source configuration.{name};', '    ')
@@ -1937,6 +2725,10 @@ def _declare(source: str, name: str, kind: str, default: str) -> str:
 
 
 def add_parameter(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
+    held = next((row for row in _config_rows(source) if row['name'] == params['name']), None)
+    if held:
+        raise ValueError(f"There is already a parameter called '{params['name']}'" + (f" ({held['default']})" if held.get('default') else '')
+                         + '. Give the new one another name, or change the value with parameter.set')
     changed = _declare(source, params['name'], params.get('type', 'Length'), str(params['default']))
     return changed, f"Added parameter {params['name']}", {'name': params['name']}
 
@@ -1944,7 +2736,14 @@ def add_parameter(root: Path, source: str, params: dict) -> tuple[str, str, dict
 def edit_parameter(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
     if not any(row['name'] == params['name'] for row in _config_rows(source)):
         raise ValueError(f"No parameter named '{params['name']}'")
-    return _declare(source, params['name'], '', str(params['default'])), f"Set {params['name']} to {params['default']}", {}
+    value = _in_unit_of(source, params['name'], str(params['default']))       # as parameter.set writes it
+    if params.get('configurations'):      # DM-083: in every configuration with a value of its own, or in the ones named
+        from mtstudio.studio.studio_configurations import set_in_configurations
+        source, names = set_in_configurations(root, source, params['name'], value, params['configurations'])
+        if params.get('model') is False:
+            return source, f"Set {params['name']} to {value} in {', '.join(names)}", {}
+        return _declare(source, params['name'], '', value), f"Set {params['name']} to {value} in the model and {', '.join(names) or 'all configurations'}", {}
+    return _declare(source, params['name'], '', value), f"Set {params['name']} to {value}", {}
 
 
 def set_parameters(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
@@ -1994,8 +2793,8 @@ def delete_parameter(root: Path, source: str, params: dict) -> tuple[str, str, d
     if users:
         raise ValueError(f"Cannot delete parameter '{name}': used by {', '.join(users)}")
     first = _statement_span(source, 'configuration', r'\s*parameter\s+\S+\s+' + re.escape(name) + r'\b')
-    second = _statement_span(source, 'methodSignature', r'\s*value\s+\S+\s+' + re.escape(name) + r'\s+source\s+configuration\.' + re.escape(name) + r'\b')
-    edits = [(*_line_cut(source, *span), '') for span in (first, second) if span]
+    second = _statement_span(source, 'methodSignature', r'\s*value\s+\S+\s+' + re.escape(name) + r'\s+source\s+(?:parameters|configuration)\.' + re.escape(name) + r'\b')
+    edits = [(*_with_note_above(source, _line_cut(source, *span)), '') for span in (first, second) if span]
     return _apply(source, edits), f'Deleted parameter {name}', {}
 
 
@@ -2043,10 +2842,14 @@ def _drive_parameter(source: str, class_name: str, name: str, bindings: dict) ->
     return source, {**bindings, port: f'inputs.{parameter}'}
 
 
-def _lift_named_values(root: Path, source: str, class_name: str, bindings: dict) -> tuple[str, dict]:
+def _lift_named_values(root: Path, source: str, class_name: str, bindings: dict, editing: str | None = None) -> tuple[str, dict]:
     """``width = 40`` as a binding creates the parameter ``width`` (default 40) and binds ``inputs.width``."""
     known = {p['name']: p for p in _method(root, class_name).get('parameters', [])}
-    lifted = dict(bindings)
+    from mtstudio.studio.parameter_tools import names_free_for, with_space      # `w / 2` typed in a box is written `inputs.w / 2` (DM-067)
+    from mtstudio.studio.shared_sizes import lifted as shared_sizes
+    source, bindings = shared_sizes(root, source, bindings, editing)      # `box.sizeX / 2`: a size typed in another step (DM-078)
+    free = names_free_for(source)
+    lifted = {port: with_space(text, free, 'inputs') for port, text in bindings.items()}
     for port, text in bindings.items():
         match = TYPED_NAME.match(str(text)) if text is not None else None
         if not match:
@@ -2104,7 +2907,9 @@ def _face_plane(root: Path, source: str, face: dict) -> dict:
             port = None
     if port:
         pick = f"Pick({', '.join(f'{value:.9g}' for value in point + normal)})"   # metres; resolve_picks writes it in mm
-        return {'class': 'Geometry.Planes.PlaneFromFace', 'bindings': {'solid': f"{face['module']}.{port}", 'at': f'[{pick}]'}}
+        return {**({'pickNames': face['pickNames']} if face.get('pickNames') else {}),
+                'class': 'Geometry.Planes.TangentPlane' if face.get('curved') else 'Geometry.Planes.PlaneFromFace',      # a curved face: the plane touching it there (SK-003)
+                'bindings': {'solid': f"{face['module']}.{port}", 'at': f'[{pick}]'}}
     bindings = {key: f'{value:.9g} m' for key, value in zip('xyz', point)} | {f'n{axis}': f'{value:.9g}' for axis, value in zip('xyz', normal)}
     return {'class': 'Geometry.Planes.PlaneOnFace', 'bindings': bindings}
 
@@ -2118,11 +2923,66 @@ def plane_on_face(root: Path, source: str, params: dict) -> tuple[str, str, dict
     return changed, message, extra
 
 
+def _named_sizes(source: str, rows: list) -> tuple[str, list[str]]:
+    """(source, the entries of a sketch's sizes list) for [{name, value}]. A value typed as `height = 120 mm` makes a model parameter, as in the numbered lists."""
+    from mtstudio.kernel.sketch_sizes import keywords
+    out, names = [], set()
+    for row in rows:
+        if isinstance(row, str):      # "width = 80 mm", as part_sketch takes it and as the file has it
+            name, sign, value = row.partition('=')
+            if not sign or not value.strip() or value.startswith('='):
+                raise ValueError(f"Each size is a name and a value, such as width = 80 mm; this one is '{row}'")
+            row = {'name': name, 'value': value}
+        name, value = str(row['name']).strip(), str(row['value']).strip()
+        if not NAME.match(name):
+            raise ValueError(f"'{name}' is not a name for a size: use one word of letters, digits and _, starting with a letter")
+        if name in keywords():
+            raise ValueError(f'A size cannot be called {name}: the sketch language uses that word')
+        if name in names:
+            raise ValueError(f'Two sizes are called {name}. Give each its own name')
+        names.add(name)
+        typed = TYPED_NAME.match(value)
+        if typed:
+            kind = 'Angle' if re.search(r'\d\s*(?:deg|rad)\b', typed[2]) else 'Integer' if re.fullmatch(r'\d+', typed[2]) else 'Length'
+            source = _declare(source, typed[1], kind, typed[2])
+            value = f'inputs.{typed[1]}'
+        parse_expression(value)
+        out.append(f'{name} = {value}')
+    return source, out
+
+
+def _sizes_renamed(source: str, sketch: str, names: dict) -> str:
+    """The source with a sketch's sizes under their new names: in its list, and in every step that reads one (plate.sizes.width)."""
+    span = _row(source, sketch)['binding_spans'].get('sizes')
+    words = re.compile(rf"(?<![\w.])({'|'.join(map(re.escape, names))})(?!\w)")
+    reads = re.compile(rf"\b({re.escape(sketch)}\.sizes\.)({'|'.join(map(re.escape, names))})\b")
+    head, listed, tail = (source[:span[0]], source[span[0]:span[1]], source[span[1]:]) if span else (source, '', '')
+    head, tail = (reads.sub(lambda match: match[1] + names[match[2]], text) for text in (head, tail))
+    return head + words.sub(lambda match: names[match[1]], listed) + tail
+
+
+def _sizes_first(source: str, name: str) -> str:
+    """The sketch's named sizes above the statements that use them, as a new sketch is written: an old sketch that gets them has them added at its end."""
+    spans = _row(source, name).get('binding_statement_spans', {})
+    if 'sizes' not in spans or 'entities' not in spans or spans['sizes'][0] < spans['entities'][0]:
+        return source
+    (a, b), (c, d) = spans['entities'], spans['sizes']
+    if past_comment(source, d) != d or source[c - 1:c].strip():      # with a comment of its own it stays where it is
+        return source
+    lead = source[source.rfind('\n', 0, a) + 1:a]
+    if lead.strip():
+        return source
+    start, end = _line_cut(source, c, d)
+    return source[:a] + source[c:d] + ('\r\n' if '\r\n' in source else '\n') + lead + source[a:start] + source[end:]
+
+
 def commit_sketch(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
     """Write the sketch editor's result as one Sketch module: a new one on a plane, or new statements for an existing one."""
     entities = [str(row) for row in params.get('entities') or []]
     if not entities:
         raise ValueError('The sketch is empty')
+    if params.get('name') and 'held' in (_rows(source).get(params['name']) or {}).get('binding_spans', {}):      # SK-140
+        raise ValueError(f"{params['name']} is locked. Unlock it first")
     dimensions = []
     for text in params.get('dimensions') or []:
         named = TYPED_NAME.match(str(text))
@@ -2141,23 +3001,41 @@ def commit_sketch(root: Path, source: str, params: dict) -> tuple[str, str, dict
         else:
             parse_expression(str(text))
             angles.append(str(text).strip())
+    counts = []
+    for text in params.get('counts') or []:
+        named = TYPED_NAME.match(str(text))
+        if named:      # `n = 6` typed as a pattern's count makes a model parameter
+            source = _declare(source, named[1], 'Integer', named[2])
+            counts.append(f'inputs.{named[1]}')
+        else:
+            parse_expression(str(text))
+            counts.append(str(text).strip())
     indent = _indent(source, _rows(source))
-    entity_text = _list_text([json.dumps(row) for row in entities], indent)
+    entity_text = _list_text([json.dumps(row, ensure_ascii=False) for row in entities], indent)
     dimension_text = _list_text(dimensions, indent) if dimensions else None
     angle_text = _list_text(angles, indent) if angles else None
-    linked = {'references': '[' + ', '.join(params['references']) + ']'} if 'references' in params else {}
+    linked = {key: '[' + ', '.join(params[key]) + ']' if params[key] or params.get('name') and key == 'references' else None for key in ('references', 'sketches', 'curves', 'axes', 'marks') if key in params and (params[key] or params.get('name'))}
+    if counts or 'counts' in params and params.get('name'):
+        linked['counts'] = _list_text(counts, indent) if counts else None
+    if 'sizes' in params:
+        source, sizes = _named_sizes(source, params['sizes'] or [])
+        if sizes or params.get('name'):
+            linked['sizes'] = _list_text(sizes, indent) if sizes else None
+        if params.get('renamed') and params.get('name'):
+            source = _sizes_renamed(source, params['name'], {str(old): str(new) for old, new in params['renamed'].items()})
     def with_included_edges(text, name):
         if not any(row.startswith('include ') for row in entities):
             return text
         section = next(row for row in sections(text) if row['name'] == 'methodSignature')
-        if re.search(r'\bsource\s+algorithm\.' + re.escape(name) + r'\.included\s*;', section['body']):
+        if re.search(r'\bsource\s+(?:steps|algorithm)\.' + re.escape(name) + r'\.included\s*;', section['body']):
             return text
         label = _free_name(text, name + '_edges')
         at = section['end'] - 1
-        return text[:at] + f'\n    output List<Curve> {label} source algorithm.{name}.included;\n' + text[at:]
+        return text[:at] + f'\n    output List<Curve> {label} source steps.{name}.included;\n' + text[at:]
 
     if params.get('name'):
         changed, _, _ = edit_module(root, source, {'name': params['name'], 'bindings': {'entities': entity_text, 'dimensions': dimension_text, 'angles': angle_text, **linked}})
+        changed = _sizes_first(changed, params['name'])
         return with_included_edges(changed, params['name']), f"Updated sketch {params['name']}", {'name': params['name']}
     after = params.get('after')      # the History marker: the sketch (and a reference plane made for it) goes in after that feature
     known = set(_rows(source))
@@ -2226,17 +3104,33 @@ def pcb_layer_sketch(root: Path, source: str, params: dict) -> tuple[str, str, d
 
 
 def commit_sketch3d(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
-    """Write the 3D sketch editor's statements (point NAME X Y Z, line, arc, spline) as one Sketch3D module: a new one, or new statements for an existing one."""
+    """Write the 3D sketch editor's statements (point NAME X Y Z, line, arc, spline, and the sizes and relations that hold them) as one Sketch3D
+    module: a new one, or new statements for an existing one. dimensions and angles are the values of #0 and @0, as text: an expression, or
+    `reach = 50 mm`, which makes a model parameter. A list that is not given is left as it is."""
     entities = [str(row).strip() for row in params.get('entities') or [] if str(row).strip()]
     if not entities:
         raise ValueError('The 3D sketch is empty')
     if not any(row.split()[0] in ('line', 'arc', 'spline') for row in entities):
         raise ValueError('A 3D sketch needs at least one line, arc or spline')
-    entity_text = _list_text([json.dumps(row) for row in entities], _indent(source, _rows(source)))
+    lists = {}
+    for key, kind in (('dimensions', 'Length'), ('angles', 'Angle')):
+        if key not in params:
+            continue
+        lists[key] = []
+        for text in params.get(key) or []:
+            named = TYPED_NAME.match(str(text))
+            if named:      # `reach = 50 mm` typed as a size makes a model parameter
+                source = _declare(source, named[1], kind, named[2])
+            else:
+                parse_expression(str(text))
+            lists[key].append(f'inputs.{named[1]}' if named else str(text).strip())
+    lists.update({key: [str(text).strip() for text in params[key] or []] for key in ('references', 'picks', 'planes', 'axes', 'marks') if key in params})
+    indent = _indent(source, _rows(source))
+    bindings = {'entities': _list_text([json.dumps(row, ensure_ascii=False) for row in entities], indent), **{key: _list_text(rows, indent) if rows else None for key, rows in lists.items()}}
     if params.get('name'):
-        changed, _, _ = edit_module(root, source, {'name': params['name'], 'bindings': {'entities': entity_text}})
+        changed, _, _ = edit_module(root, source, {'name': params['name'], 'bindings': bindings})
         return changed, f"Updated 3D sketch {params['name']}", {'name': params['name']}
-    insert = {'class': 'Geometry.Sketches.Sketch3D', 'name': params.get('label'), 'bindings': {'entities': entity_text}}
+    insert = {'class': 'Geometry.Sketches.Sketch3D', 'name': params.get('label'), 'bindings': {key: text for key, text in bindings.items() if text is not None}}
     if params.get('after'):
         insert['after'] = params['after']
     changed, _, extra = insert_module(root, source, insert)
@@ -2246,7 +3140,7 @@ def commit_sketch3d(root: Path, source: str, params: dict) -> tuple[str, str, di
 # ------------------------------------------------------------------ parameter sweep
 def _shape_rows(meshes: list) -> list:
     """The solids of a variant to draw (the gallery's pictures, its 3D compare): id, label, colour, triangles and vertices rounded to 10 um."""
-    return [{**{key: m[key] for key in ('id', 'label', 'color') if key in m}, 'triangles': m['triangles'],
+    return [{**{key: m[key] for key in ('id', 'label', 'color', 'face_ends') if key in m}, 'triangles': m['triangles'],
              'vertices': [[round(c, 5) for c in v] for v in m['vertices']]} for m in meshes if m.get('vertices') and m.get('triangles')]
 
 
@@ -2414,7 +3308,7 @@ def _with_outputs(root: Path, modules: list[dict]) -> list[dict]:
 
 SOLID_TYPES = ('Solid', 'List<Solid>')
 WELD_WORDS = re.compile(r'Weld(?!ment)|Bead', re.I)
-PASS_THROUGH = re.compile(r'\.(AssignMaterial|BodyAppearance|SetProperty|AssignPlasticRule|FaceAppearance)$')
+PASS_THROUGH = re.compile(r'\.(AssignMaterial|BodyAppearance|SetProperty|AssignPlasticRule|FaceAppearance|SurfaceFinish|DatumFeature|GeometricTolerance)$')
 
 
 @lru_cache(maxsize=4)
@@ -2452,7 +3346,7 @@ def _builds_on(root: Path, method: dict, methods: dict, depth: int = 0) -> str |
         text = (root / path).read_text(encoding='utf-8-sig')
     except OSError:
         return None
-    match = re.search(r'output\s+(?:List<)?Solid>?\s+\w+\s+source\s+algorithm\.(\w+)\.\w+', text)
+    match = re.search(r'output\s+(?:List<)?Solid>?\s+\w+\s+source\s+(?:steps|algorithm)\.(\w+)\.\w+', text)
     rows = _rows(text)
     row = rows.get(match[1]) if match else None
     for _ in range(8):   # a step that only passes the solid on (a material, an appearance, a property): the step before it made the body
@@ -2524,12 +3418,18 @@ def _library_symbols(root: str, signature: tuple) -> tuple[dict, ...]:
             rows[qualified] = {'class': qualified, 'name': parts[-1], 'source_path': relative, 'summary': '', 'generic': False, 'inputs': [], 'outputs': [], 'ports_unknown': True}
     return tuple(sorted(rows.values(), key=lambda row: row['class']))
 
-from mtstudio.studio.studio_document import clear_layout, delete_view, document_properties, save_view, set_layout, set_binder, set_display, set_favourites, set_fixed, set_folders, set_lightweight, set_rollback, set_freeze, set_properties, set_tags
+from mtstudio.studio.studio_document import clear_layout, delete_view, document_properties, save_view, set_component_order, set_uncut, set_layout, set_binder, set_display, set_favourites, set_fixed, set_folders, set_lightweight, set_rollback, set_freeze, set_properties, set_tags
 from mtstudio.studio.studio_configurations import apply_configuration, save_configurations
+from mtstudio.studio import exploded_views
+from mtstudio.studio.component_marks import set_one_line, set_reference, set_unlisted
 
 def extract_module_class(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
     from mtstudio.studio.studio_extraction import extract_modules
     return extract_modules(root, source, params)
+
+
+from mtstudio.studio.shared_sizes import link_sizes, make_parameter  # noqa: E402
+from mtstudio.studio.model_sizes import set_marked as _mark_size  # noqa: E402
 
 
 # ------------------------------------------------------------------ registry
@@ -2537,41 +3437,57 @@ COMMANDS = {
     'commands.list': ('List every command', '', None),
     'module.describe': ('Inputs, defaults and outputs of an MT class', 'class: qualified class name', None),
     'part.bounds': ('The extent of a part of the library as it builds with its defaults, in its own coordinates (metres)', 'class: qualified class name', None),
-    'module.list': ('Modules of the algorithm, in source order, with suppressed ones', '', None),
+    'module.list': ('Modules of the steps section, in source order, with suppressed ones', '', None),
     'component.node': ('One component node: its part file (the class it is) and its transform (its placement), read as one', 'name', None),   # AS-014 round 3
     'assembly.mates': ('The assembly read as parts and mates: each part fixed, mated, in context, in its hole, placed or free (with loop counts), each mate with what it joins, how its target frame is given and the motion it leaves, the parts list, and what to change (skills/assembly-mating)', '', None),
     'module.catalog': ('Insertable classes of the geometry library, grouped for the ribbon', '', None),
     'module.symbols': ('Every library class with its source file, inputs and outputs, for the code editor', '', None),
-    'module.insert': ('Add a module instance', 'class; name?; bindings?: {input: expression}; after?: module', insert_module),
+    'module.insert': ('Add a module instance', 'class; name?; bindings?: {input: expression}; after?: module; afterLine?: the line of the after module, when several share its name', insert_module),
     'module.plane_on_face': ('Add a reference plane on a face clicked in the 3D view: Plane from face on the solid of the clicked module, or Plane on face with numbers', 'point: [x, y, z]; normal: [nx, ny, nz] (metres); module?: the module whose solid was clicked', plane_on_face),
     'pcb.layer_sketch': ('Make an editable sketch from Gerber layer artwork', 'path; height?; label?', pcb_layer_sketch),
-    'sketch.commit': ('Write a sketch as a Sketch module, new or existing', 'entities: [..]; dimensions?: [expression]; angles?: [expression]; name? (edit) | plane: {orientation | ref | face: {point, normal, module?}}; label?; after?: module', commit_sketch),
-    'sketch3d.commit': ('Write a 3D sketch as a Sketch3D module, new or existing', 'entities: [point NAME X Y Z | line NAME P Q | arc NAME P M Q | spline NAME P1 P2 ...]; name? (edit) | label?; after?: module', commit_sketch3d),
+    'sketch.commit': ('Write a sketch as a Sketch module, new or existing', 'entities: [..]; dimensions?: [expression]; angles?: [expression]; counts?: [whole number or parameter]; sizes?: [{name, value}] or ["width = 80 mm"] (named sizes the statements read by name); name? (edit) | plane: {orientation | ref | face: {point, normal, module?}}; label?; after?: module', commit_sketch),
+    'sketch3d.commit': ('Write a 3D sketch as a Sketch3D module, new or existing', 'entities: [point NAME X Y Z | line NAME P Q | arc NAME P M Q | spline NAME P1 P2 ... | a size, relation or fillet (docs/architecture/MT_SKETCH_GRAMMAR.md)]; dimensions?, angles?: [value of #0, @0 ...]; references?: [solid]; picks?: [Pick(...)]; planes?, axes?, marks?: [module.output]; name? (edit) | label?; after?: module', commit_sketch3d),
+    'file.new_words': ('Write the older section and input words of the file as they are called now (algorithm is steps, reverse is flip); the model stays the same', '', None),
     'history.upto': ('The draft as it was right after one feature, for replaying the history in 3D (the draft is not changed)', 'name: feature (module) name', None),
     'module.merge_series': ('Fold a chain of identical operations (same size holes, each on the result of the last) into one module over all the points', 'name?: any module of the chain (default: every chain)', merge_series),
     'module.inline_picks': ('Move picked-point modules of plain numbers (pick_17 and its six lines) to where they are used, as Pick(x, y, z, dx, dy, dz)', 'name?: one point module (default: all)', inline_picks),
     'module.expand': ('The reverse of tidy: split a merged hole list into one module per point, and write each inline Pick(...) as a point module', 'name?: one module (default: all)', expand_source),
     'module.tidy': ('Move picked-point modules inline, then merge chains of identical holes', '', tidy_source),
-    'module.edit': ('Change, add or remove (null) input bindings, or show/hide the result in 3D', 'name; bindings?: {input: expression | null}; expose?: true | false; class?: another class to switch to first (Multiple radius)', edit_module),
+    'module.edit': ('Change, add or remove (null) input bindings, or show/hide the result in 3D', 'name; bindings?: {input: expression | null}; expose?: true | false; class?: another class to switch to first (Multiple radius); line?: its line, when several modules share the name', edit_module),
+    'module.mate': ('Mate two parts with one line of MT: fix, hinge, slide or mate, with a face of each part by its side (top, bottom, front, back, left, right, round, wall)', 'line, such as fix lid.bottom on box.top;', _add_mate_line),
+    'module.mate_lines': ('Write the mates as lines: each mate of the file, or the one named, as one line of MT (hinge door.pin in frame.barrel;) when the parts stay where they are', 'name?: one mate', _write_mate_lines),
+    'module.mate_long': ('Write a mate line in its long form, as a module with its inputs', 'name', _write_mate_long),
     'module.rename': ('Rename a module and every reference to it', 'name; new_name', rename_module),
     'component.flexible': ('Sub-assembly rigid or flexible: its joint parameters lifted into this model (flexible) or left at its own values (rigid)', 'name; flexible?: true | false', flexible_component),
     'joint.pick_frame': ('Save a mate pick as a frame: a JointOrigin on the part at the picked point (snapped to the face), and the mate reads its point', 'name; side?: to | from', _pick_frame),
     'component.fix': ('Fix a part in place or Float it (free to move): a Component grounded input, or the file list of fixed parts for a part module', 'name; fixed?: true | false', set_fixed),
+    'section.uncut': ('The parts a section view leaves whole; the standard fasteners from the start', 'parts: [component, ...], fasteners? (true)', set_uncut),
+    'component.order': ('The order of the Components list in the Browser; the order the model is built in does not change', 'names: [component, ...] ([]: the build order)', set_component_order),
+    'component.reference': ('Reference only: a component that is shown but not counted in the mass, the clash check or the parts list (a neighbour, a space model), or a real part again', 'name | names: [..]; reference?: true | false', set_reference),
+    'component.unlisted': ('Not in parts list: a component left out of the parts list (a tool, a jig), or in it again', 'name | names: [..]; unlisted?: true | false', set_unlisted),
+    'component.one_line': ('One line in parts list: a component that is not taken apart (a panel with pressed-in nuts, a bought unit) as one line instead of its parts, or its parts again', 'name | names: [..]; oneLine?: true | false', set_one_line),
     'component.lightweight': ('Graphics only (lightweight): a component not built again while other parts are edited or driven (its last build is shown), or resolved', 'name | names: [..]; lightweight?: true | false', set_lightweight),
-    'component.pattern': ('Component pattern in a row or round an axis: copies of a component, each placed a step on', 'name; count; dx?; dy?; dz? (mm); along? (an edge direction or its Pick) and spacing? (mm); kind?: row | circular; angle? (deg); cx?; cy? (mm); axisAt? (a Pick on an edge or round face) and axisBody? (the module clicked)', pattern_component),
+    'component.pattern': ('Component pattern in a row, round an axis or along a curve: copies of a component, each placed a step on', 'name; count; dx?; dy?; dz? (mm); along? (an edge direction or its Pick) and spacing? (mm); kind?: row | circular | curve; path? (a curve, for curve); angle? (deg); cx?; cy? (mm); axisAt? (a Pick on an edge or round face) and axisBody? (the module clicked)', pattern_component),
     'cable.travel': ('Cable travel from one cable: the route copied at two values of the joint (steps ending _poseA, _poseB) and a Cable travel on the two', 'cable (a Cable run or a route step); joint; valueA; valueB (deg or mm); port? (the joint input); slack? (mm)', _cable_travel),   # tool guide TG-014
-    'explode.auto': ('Auto explode: an exploded step for each mated part, along its mate, the part mated last first', 'distance? (mm, 50)', _auto_explode),   # AS-022 round 3
+    'explode.auto': ('Auto explode: a named exploded view with a step for each mated part, along its mate, the part mated last first; the model does not change', 'distance? (mm, 50), name?, build? (true: ExplodeSolid steps in the model instead)', _auto_explode),
+    'explode.save': ('Add a named exploded view, or write it again. Only the 3D view shows it: what is built, checked and exported stays together', 'view: {name, trails? (true), steps: [{parts: [component, ...], move: [x, y, z] mm, turn? (deg), axis?, trail?}]}, was? (its name before)', exploded_views.save),
+    'explode.delete': ('Delete a named exploded view', 'name', exploded_views.delete),
+    'explode.take_out': ('Turn the ExplodeSolid steps built into the model into a named exploded view and take them out of the model', 'name?', exploded_views.take_out),   # AS-022 round 3
     'component.place': ('Place a component: its transform as placeDx/placeDy/placeDz/placeAngle on the part (or on its PlaceSolid, when the file places it with one)', 'name; dx?; dy?; dz? (mm); angle? (deg)', _component_place),   # AS-014
     'component.mirror': ('Mirror component: its mirror image across an origin plane', 'name; plane?: YZ | XZ | XY; offset? (mm)', mirror_component),   # audit AS-015 round 3
-    'module.replace': ('Replace component: put another class on a module, keeping its name and the inputs the new class has', 'name; class', replace_module),
+    'module.replace': ('Replace component: put another class on a module, keeping its name, its place and the inputs the new class has', 'name; class', replace_module),
     'module.move': ('Move a module before or after another one; refused when a module would come before one it reads', 'name; before?: module | after?: module', move_module),
-    'module.delete': ('Delete a module nothing else uses; cascade also deletes every module that reads it', 'name; cascade?: boolean', delete_module),
-    'module.delete_plan': ('Delete, dry run: what deleting a module would take with it (the modules that read it, model outputs) and why a plain delete refuses; nothing changes', 'name', None),
+    'module.delete': ('Delete a module nothing else uses; bridge deletes a feature in the middle of the history on its own, its readers then work on the solid it worked on '
+                      '(as deleting a feature in a CAD tree; module.delete_plan says if that is possible); absorbed also deletes what only it used (its sketch, a '
+                      'union tool body; delete_plan lists them); cascade also deletes every module that reads it',
+                      'name; bridge?: boolean; absorbed?: boolean; cascade?: boolean', delete_module),
+    'module.delete_plan': ('Delete, dry run: what deleting a module would take with it (the modules that read it, model outputs), why a plain delete refuses, '
+                           'whether bridge can delete it on its own (which readers move to which input), and the absorbed modules only it used; nothing changes', 'name', None),
     'module.suppress': ('Comment a module out, keeping its text; bypass routes its users to its input; cascade suppresses the modules that use it too', 'name; bypass?: boolean; cascade?: boolean', suppress_module),
     'module.unsuppress': ('Restore a suppressed module', 'name', unsuppress_module),
     'document.get': ('Units, precision, design properties and saved views kept in the file', '', None),
     'document.properties.set': ('Set units, precision and design properties kept in the file; empty text removes one', 'values: {units | precision | project | part_number | revision | author | organization | license | description: text; role: Part | Assembly}', set_properties),
-    'document.view.save': ('Save a named camera view in the file (same name replaces it), with its section cuts', 'name; position: [x, y, z]; target: [x, y, z]; section: the cuts or null (optional)', save_view),
+    'document.view.save': ('Save a named camera view in the file (same name replaces it), with its section cuts and what is hidden, faded and coloured', 'name; position: [x, y, z]; target: [x, y, z]; section: the cuts or null (optional); display: {hidden, ghost: [body keys], colours: {body key: #rrggbb}} (optional)', save_view),
     'module.folder': ('Set the user folders of the Features list (only how the tree is drawn; the model does not change)', 'folders: [{name, members: [module]}]', set_folders),
     'document.favourites.set': ('Set the starred rows of the Browser (kept in the file; the model does not change)', 'favourites: ["module:Name" | "body:Key", ...]', set_favourites),
     'document.rollback.set': ('Keep where the roll-back bar is in the file (the Browser opens rolled back to it; the model does not change)', 'name?: feature the bar sits under; none = the end', set_rollback),
@@ -2593,9 +3509,12 @@ COMMANDS = {
     'pick.edge_words': ('Selector words that name picked edges on a solid by the two faces they join (edge:top/normal:-y), if every pick has one', 'solid: module.port; picks: [{point: [x, y, z]}] (metres)', None),
     'pick.corner_words': ('Selector words that name picked corners on a solid by the three faces that meet there (corner:top/normal:-x/normal:-y), if every pick has one', 'solid: module.port; picks: [{point: [x, y, z]}] (metres)', None),
     'parameter.list': ('Configuration parameters with their defaults and the modules that use them', '', None),
-    'parameter.add': ('Add a configuration parameter', 'name; type?: Length; default: expression', add_parameter),
-    'parameter.edit': ('Set a parameter default', 'name; default: expression', edit_parameter),
+    'parameter.add': ('Add a parameter', 'name; type?: Length; default: expression', add_parameter),
+    'parameter.edit': ('Set a parameter default', "name; default: expression; configurations: 'all' or [name, ...] (change it there too); model: false (only there)", edit_parameter),
     'parameter.set': ('Set several parameter defaults at once', 'values: {name: expression}', set_parameters),
+    'size.link': ('Make two or more sizes of steps one value: a parameter they all read', 'sizes: [{module, field}, ...], the first one gives the value', link_sizes),
+    'size.on_drawing': ('Place a length of the model first on its drawing, or stop doing so', 'name: module.input, or a parameter; on?: boolean', _mark_size),
+    'size.parameter': ('Make one size of a step a parameter it reads (a mate limit that differs between configurations)', 'module; field', make_parameter),
     'parameter.delete': ('Delete a parameter nothing uses', 'name', delete_parameter),
     'inspect.sweep': ('Rebuild at several values of a parameter and report what holds', 'parameter; from, to, steps? | values: [..]', None),
     'inspect.variant_difference': ('The exact material removed and added between two variants (Explore > Gallery)', 'a, b: {parameter: value} or {configuration: name} or {values: {...}}', None),
@@ -2610,11 +3529,31 @@ COMMANDS.update({key: (row[0], row[1], None) for key, row in _P13_READS.items()}
 # Drag a part through its mates, stopping at contact (audit AS-017): mtstudio/motion/part_drag.py
 from mtstudio.motion.part_drag import EDIT_COMMANDS as _DRAG_EDITS, READ_COMMANDS as _DRAG_READS  # noqa: E402
 COMMANDS.update({**_DRAG_EDITS, **{key: (row[0], row[1], None) for key, row in _DRAG_READS.items()}})
+# Couple two joints by clicking them (gap audit AS-062): mtstudio/studio/joint_couple.py
+from mtstudio.studio.joint_couple import EDIT_COMMANDS as _COUPLE_EDITS, READ_COMMANDS as _COUPLE_READS  # noqa: E402
+COMMANDS.update({**_COUPLE_EDITS, **{key: (row[0], row[1], None) for key, row in _COUPLE_READS.items()}})
 # Edit in context: a component's inputs from picks on the other parts (audit AS-025): mtstudio/studio/edit_in_context.py
 from mtstudio.studio.edit_in_context import READ_COMMANDS as _CONTEXT_READS  # noqa: E402
 COMMANDS.update({key: (row[0], row[1], None) for key, row in _CONTEXT_READS.items()})
+# Parameters: rename, note, tolerance, a table read back, the part at its limits (dimensioning audit 2026-12-13): mtstudio/studio/parameter_tools.py
+from mtstudio.studio.parameter_tools import EDIT_COMMANDS as _PARAMETER_EDITS, READ_COMMANDS as _PARAMETER_READS  # noqa: E402
+COMMANDS.update({**_PARAMETER_EDITS, **{key: (row[0], row[1], None) for key, row in _PARAMETER_READS.items()}})
+# Put in, copy, replace, move and link the parts of an assembly (gap audit 2026-12-13): mtstudio/studio/assembly_commands.py
+from mtstudio.studio.assembly_commands import EDIT_COMMANDS as _PART_EDITS, READ_COMMANDS as _PART_READS  # noqa: E402
+COMMANDS.update({**_PART_EDITS, **{key: (row[0], row[1], None) for key, row in _PART_READS.items()}})
+# The Insert shape list, own shapes, and a sketch given out of a part (audit SK-030, SK-114, SK-115): mtstudio/studio/sketch_shapes.py
+from mtstudio.studio.sketch_shapes import EDIT_COMMANDS as _SHAPE_EDITS, READ_COMMANDS as _SHAPE_READS  # noqa: E402
+COMMANDS.update({**_SHAPE_EDITS, **{key: (row[0], row[1], None) for key, row in _SHAPE_READS.items()}})
 from mtstudio.studio.studio_knowledge_edit import KNOWLEDGE_COMMANDS   # knowledge.add, .edit, .remove, .review
 COMMANDS.update(KNOWLEDGE_COMMANDS)
+from mtstudio.studio.sketch_memory import keep_before, keep_edges, keep_edges_command  # noqa: E402   # what a sketch's linked edges were, written beside them (audit SK-078)
+from mtstudio.studio.sketch_move import move_to_face, set_frame, tangent_at  # noqa: E402
+from mtstudio.studio.sketch_lock import EDIT_COMMANDS as _LOCKS  # noqa: E402
+COMMANDS.update(_LOCKS)
+COMMANDS['sketch.set_frame'] = ('Put the origin of a sketch on a corner or a round edge, or turn its horizontal along a straight edge', 'name; origin?: {point, kind: vertex | edge, module} | {ref} | null; along?: {point, kind: edge, module} | {ref} | null', set_frame)
+COMMANDS['face.tangent'] = ('Where the plane touching a curved face at a click lies: {origin, normal}', 'point: [x, y, z]; normal: [x, y, z]; module', None)
+COMMANDS['sketch.move_to_face'] = ('Move a sketch to a flat face clicked in the 3D view: writes the plane of the face and puts the sketch on it', 'name; face: {point: [x, y, z], normal: [x, y, z], module?}', move_to_face)
+COMMANDS['sketch.keep_edges'] = ('Keep the linked edges a sketch uses (face r 0, then r.e2) by where they are, not by number: writes `was ...` beside them', '', keep_edges_command)
 
 
 def _unknown(command: str) -> ValueError:
@@ -2622,7 +3561,10 @@ def _unknown(command: str) -> ValueError:
     return ValueError(f"unknown command '{command}'" + (f'; did you mean {", ".join(near)}?' if near else ''))
 
 
-def run_command(root: Path, payload: dict) -> dict:
+_LONG_MATES = {'component.fix', 'joint.pick_frame', 'cable.travel', 'explode.auto', 'module.extract'}
+
+
+def run_command(root: Path, payload: dict, for_window: bool = False) -> dict:
     command = str(payload.get('command', ''))
     params = payload.get('params') or {}
     if command not in COMMANDS:
@@ -2642,8 +3584,8 @@ def run_command(root: Path, payload: dict) -> dict:
         return {'modules': _with_outputs(root, list_modules(source))}
     if command == 'assembly.mates':
         from mtstudio.harness.assembly_evaluators import mate_record
-        from mtstudio.studio.assembly_mates import build_findings, findings
-        found = mate_record(root, source)
+        from mtstudio.studio.assembly_mates import build_findings, built_record, findings
+        found = built_record(root, payload.get('source_path') or '', source, mate_record(root, source))
         return {**found, 'findings': findings(found) + build_findings(root, payload.get('source_path') or '', source)}   # and the mates the build found undone (AS-002)
     if command == 'component.node':      # one component: its part file and its transform (audit AS-014 round 3)
         from mtstudio.studio.component_node import node
@@ -2651,13 +3593,20 @@ def run_command(root: Path, payload: dict) -> dict:
     if command == 'parameter.list':
         return {'parameters': list_parameters(source)}
     if command == 'module.delete_plan':
-        return {'plan': delete_plan(source, params)}
+        return {'plan': delete_plan(source, params, root)}
     if command == 'knowledge.suggest':   # the kind a sentence most likely is, and the documents it names
         from mtstudio.studio.studio_knowledge_edit import suggest
         return suggest(root, payload.get('source_path') or '', str(params.get('statement') or ''), params.get('onto'))
     if command == 'knowledge.list':   # the knowledge objects of the text being edited, with their issues
         from mtstudio.studio.studio_knowledge import draft_knowledge
         return draft_knowledge(root, payload['source_path'], source)
+    if command == 'file.new_words':      # the Problems list's fix for a file in the words of before 2026-12-14; nothing is built: the model is the same
+        from mtstudio.language.mt_words import rename
+        changed = rename(source)
+        if changed == source:
+            raise ValueError('The older words of this file could not be changed: it has a step called steps or parameters. Rename that step first')
+        parse_descriptor(changed)
+        return {'source': changed, 'summary': 'The file uses the new words', 'modules': _with_outputs(root, list_modules(changed)), 'parameters': list_parameters(changed), 'document': document_properties(changed, root)}
     if command == 'document.get':
         return {'document': document_properties(source, root)}
     if command == 'history.upto':
@@ -2682,18 +3631,55 @@ def run_command(root: Path, payload: dict) -> dict:
         return _ASSEMBLY_READS[command][2](root, payload)
     if command in _DRAG_READS:
         return _DRAG_READS[command][2](root, payload)
+    if command in _COUPLE_READS:
+        return _COUPLE_READS[command][2](root, payload)
     if command in _CONTEXT_READS:
         return _CONTEXT_READS[command][2](root, payload)
-    if command in ('module.extract', 'joint.pick_frame') or command in _ASSEMBLY_EDITS or command in _DRAG_EDITS or command in KNOWLEDGE_COMMANDS:
+    if command in _PART_READS:
+        return _PART_READS[command][2](root, payload)
+    if command == 'face.tangent':
+        return tangent_at(root, payload)
+    if command in _SHAPE_READS:
+        return _SHAPE_READS[command][2](root, payload)
+    if command in _PARAMETER_READS:
+        return _PARAMETER_READS[command][2](root, payload)
+    if command in ('module.mate_lines', 'module.extract', 'parameter.rename', 'joint.pick_frame', 'sketch.keep_edges', 'sketch.lock', 'module.rename', 'module.replace', 'module.delete') or command in _PART_EDITS or command in _ASSEMBLY_EDITS or command in _DRAG_EDITS or command in KNOWLEDGE_COMMANDS:
         params = {**params, 'source_path': payload['source_path']}
-    changed, summary, extra = COMMANDS[command][2](root, source, params)
+    elif command == 'joint.couple' or command == 'explode.auto':      # it builds the file to read the teeth of its gears (TR-093), or the way each mate looks
+        params = {**params, 'source_path': payload.get('source_path') or ''}
+    elif command in ('module.insert', 'module.edit') and payload.get('source_path'):
+        params = {**params, 'pickNames': payload['source_path']}      # its picks are named in the file, whoever makes the edit (SK-125)
+    elif command in ('module.plane_on_face', 'sketch.set_frame') and payload.get('source_path'):
+        params = {**params, 'pickNames': payload['source_path']}
+    elif command == 'sketch.move_to_face' and params.get('face') and payload.get('source_path'):
+        params = {**params, 'face': {**params['face'], 'pickNames': payload['source_path']}}
+    elif command == 'sketch.commit' and isinstance(params.get('plane'), dict) and params['plane'].get('face') and payload.get('source_path'):
+        params = {**params, 'plane': {**params['plane'], 'face': {**params['plane']['face'], 'pickNames': payload['source_path']}}}
+    written = source
+    if command != 'sketch.keep_edges':
+        source = keep_before(root, payload['source_path'], source)      # the edges a linked sketch speaks of, as they are before this edit (SK-078)
+    if command in _LONG_MATES:      # it rewrites mates: it gets the mate lines in the long form, and they are lines again after it
+        from mtstudio.studio.mates_both_ways import closed, opened
+        changed, summary, extra = COMMANDS[command][2](root, opened(source), params)
+        changed = closed(root, payload['source_path'], source, changed)
+    else:
+        changed, summary, extra = COMMANDS[command][2](root, source, params)
+    from mtstudio.studio.file_words import kept_true
+    changed = kept_true(source, changed) if command != 'knowledge.edit_in' else changed      # the starter's summary and hints (GAP-010, GAP-012)
+    if '\r\n' in source and not re.search(r'(?<!\r)\n', source):      # a Windows file keeps one kind of line end (MT review C8)
+        changed = re.sub(r'(?<!\r)\n', '\r\n', changed)
     if command == 'knowledge.edit_in':    # another file was changed and saved; the open model's text is as it was, so whether it builds is not this edit's business
         return {'source': changed, 'summary': summary, 'modules': _with_outputs(root, list_modules(changed)), 'parameters': list_parameters(changed), 'document': document_properties(changed, root), **extra}
     parse_descriptor(changed)
     from mtstudio.studio.studio_source_editing import authored_workspace
-    result = authored_workspace(root, payload['source_path'], changed)
+    from mtstudio.studio.open_parts import window
+    with window(for_window):      # the window builds only the parts that are open (AS-151); everyone else builds the whole model
+        result = authored_workspace(root, payload['source_path'], changed)
     if result.get('compilation_error'):
         raise ValueError(result['compilation_error'])
-    if result.get('evaluation_error') and 'unresolved value input' not in result['evaluation_error']:
+    from mtstudio.studio.missing_parts import still_allowed
+    if result.get('evaluation_error') and 'unresolved value input' not in result['evaluation_error'] and not still_allowed(root, result, source):      # AS-103
         raise ValueError(result['evaluation_error'])
+    if not result.get('evaluation_error'):
+        changed = keep_edges(root, payload['source_path'], changed, result, before=written)[0]      # and those of a sketch this edit wrote
     return {'source': changed, 'summary': summary, 'modules': _with_outputs(root, list_modules(changed)), 'parameters': list_parameters(changed), 'document': document_properties(changed, root), **extra}

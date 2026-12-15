@@ -1,7 +1,7 @@
 """Document settings kept in the MT file: display units, precision, design properties, named views and the file's rules
 (angle and mass units, a default material, sheet metal thickness and bend radius, the drawing projection).
 
-They live in the class's own ``descriptor { ... }`` block (and the description in ``naturalLanguage { summary }``), so
+They live in the class's own ``descriptor { ... }`` block (and the description in ``about { summary }``), so
 they travel with the file and read as plain MT. The parser accepts any ``descriptor`` key, but ``role``, ``execution``,
 ``usage`` and ``designId`` change how a class is read, and a mistyped key would be accepted silently. So only the keys
 below can be written by a command, each checked, and nothing else in the block is touched.
@@ -15,11 +15,11 @@ from mtstudio.language.mt_source_document import replace_section, sections, stat
 
 UNITS = ('mm', 'cm', 'm', 'in', 'ft')
 TEXT_KEYS = ('project', 'part_number', 'revision', 'author', 'organization', 'license')
-DESCRIPTION = 'description'                       # stored as `naturalLanguage { summary "..." }`, the class summary
+DESCRIPTION = 'description'                       # stored as `about { summary "..." }`, the class summary
 # Rules: what the file says angles and masses are shown in and how its drawings are projected (fixed choices), what a body
 # without its own material is made of (a name from materials.json), and the sheet metal thickness and bend radius new sheet
 # metal features start with (a length with its unit, kept as written).
-CHOICES = {'angle_units': ('deg', 'rad'), 'mass_units': ('g', 'kg', 'lb'), 'projection': ('first', 'third')}
+CHOICES = {'angle_units': ('deg', 'rad', 'dms'), 'mass_units': ('g', 'kg', 'lb'), 'projection': ('first', 'third'), 'drawing_standard': ('ISO', 'ASME'), 'general_tolerance': ('f', 'm', 'c', 'v')}
 MATERIAL = 'material'
 LENGTH_KEYS = ('sheet_thickness', 'bend_radius')
 K_FACTOR = 'k_factor'                              # where the neutral axis sits in a bend, 0 to 1; kept as written
@@ -44,7 +44,8 @@ def _quote(text: str) -> str:
 
 
 def _block(source: str, name: str):
-    return next((row for row in sections(source) if row['name'] == name), None)
+    found = [row for row in sections(source) if row['name'] == name]
+    return next((row for row in found if row['word'] == name), found[0] if found else None)      # an older document has `about` and `naturalLanguage`: the summary is in the last
 
 
 def _read_block(source: str, name: str) -> dict[str, str]:
@@ -152,6 +153,85 @@ def _store_sections(descriptor: dict, found: dict) -> None:
         descriptor.pop(VIEW_SECTIONS, None)
 
 
+# Display states (gap audit AS-146): what was hidden, faded and coloured when a view was saved, one JSON row for each view. Colours are for the
+# picture only: the model keeps its own.
+VIEW_STATES = 'viewStates'
+COLOUR = re.compile(r'#[0-9a-fA-F]{6}')
+
+
+def _clean_state(state) -> dict:
+    if not isinstance(state, dict):
+        raise ValueError('A view keeps display: {hidden: [...], ghost: [...], colours: {body: "#rrggbb"}}')
+
+    def keys(rows):
+        rows = sorted({str(key).strip() for key in rows or [] if str(key).strip()})
+        if len(rows) > MAX_DISPLAY or any(len(key) > 200 or re.search(r'[\x00-\x1f"\\]', key) for key in rows):
+            raise ValueError('A display state names bodies of the model')
+        return rows
+    colours = state.get('colours') or {}
+    if not isinstance(colours, dict) or not all(COLOUR.fullmatch(str(colour)) for colour in colours.values()):
+        raise ValueError('A colour is written as #rrggbb')
+    keys(colours)
+    return {'hidden': keys(state.get('hidden')), 'ghost': keys(state.get('ghost')), 'colours': {key: colours[key] for key in sorted(colours)}}
+
+
+def _states_from(expression) -> dict:
+    import json
+    found = {}
+    for text in STRING.findall(expression or ''):
+        try:
+            row = json.loads(_unquote(text))
+            found[str(row['name'])] = _clean_state(row)
+        except (ValueError, KeyError, TypeError):
+            continue
+    return found
+
+
+def _store_states(descriptor: dict, found: dict) -> None:
+    import json
+    if found:
+        descriptor[VIEW_STATES] = _list_expression([json.dumps({'name': name, **state}, separators=(',', ':'), ensure_ascii=False) for name, state in found.items()])
+    else:
+        descriptor.pop(VIEW_STATES, None)
+
+
+def _with_states(views: list[dict], expression) -> list[dict]:
+    found = _states_from(expression)
+    return [{**view, 'display': found[view['name']]} if view['name'] in found else view for view in views]
+
+
+# The parts a section view leaves whole (gap audit AS-144): `do_not_cut ["*fasteners", "shaft"]`. Nothing written: the fasteners, as on a drawing;
+# a list without "*fasteners" cuts them too, and ["*nothing"] cuts everything.
+DO_NOT_CUT, UNCUT_FASTENERS, UNCUT_NOTHING = 'do_not_cut', '*fasteners', '*nothing'
+
+
+def do_not_cut(source: str) -> dict:
+    try:
+        expression = _read_block(source, 'descriptor').get(DO_NOT_CUT)
+    except ValueError:
+        expression = None
+    if expression is None:
+        return {'fasteners': True, 'parts': []}
+    rows = [_unquote(text) for text in STRING.findall(expression)]
+    return {'fasteners': UNCUT_FASTENERS in rows, 'parts': [row for row in rows if re.fullmatch(r'[A-Za-z_]\w*', row)]}
+
+
+def set_uncut(root, source: str, params: dict) -> tuple[str, str, dict]:
+    """section.uncut: the parts a section view does not cut, as one list: parts [component names], fasteners (true from the start)."""
+    from mtstudio.studio.studio_commands import list_modules
+    if not isinstance(params.get('parts', []), list):
+        raise ValueError('Give parts: [component names] and fasteners: true or false')
+    known = {row['name'] for row in list_modules(source)}
+    parts = list(dict.fromkeys(str(name) for name in params.get('parts') or []))
+    unknown = [name for name in parts if name not in known]
+    if unknown:
+        raise ValueError(f"No component called '{unknown[0]}'")
+    fasteners = params.get('fasteners', True) not in (False, 'false', 0)
+    rows = ([UNCUT_FASTENERS] if fasteners else []) + parts
+    words = ', '.join((['fasteners'] if fasteners else []) + parts)
+    return _store(source, DO_NOT_CUT, [] if rows == [UNCUT_FASTENERS] else rows or [UNCUT_NOTHING]), f'Sections leave whole: {words}' if words else 'Sections cut every part', {}
+
+
 def _material_names(root) -> list[str]:
     from mtstudio.kernel import materials
     try:
@@ -169,6 +249,7 @@ def document_properties(source: str, root=None) -> dict:
     except ValueError:
         return {'layout': None, 'units': None, 'precision': None, 'properties': {}, 'views': [], 'folders': [], 'favourites': [], 'tags': {}, 'binder': [], ROLLBACK: None, **{key: None for key in (*CHOICES, MATERIAL, *LENGTH_KEYS, K_FACTOR)},
                 **({'materials': _material_names(root)} if root is not None else {})}
+    from mtstudio.studio import open_parts      # which parts the window builds, and which it draws simplified (AS-150, AS-151)
     units = _unquote(STRING.fullmatch(descriptor.get('units', '')).group(1)) if STRING.fullmatch(descriptor.get('units', '')) else None
     precision = int(descriptor['precision']) if re.fullmatch(r'\d', descriptor.get('precision', '')) else None
     properties = {key: _unquote(match.group(1)) for key in TEXT_KEYS if (match := STRING.fullmatch(descriptor.get(key, '')))}
@@ -180,10 +261,14 @@ def document_properties(source: str, root=None) -> dict:
     rules[MATERIAL] = text.get(MATERIAL)
     rules[K_FACTOR] = k_factor if re.fullmatch(r'(?:0(?:\.\d+)?|1(?:\.0+)?)', k_factor) else None
     rules.update({key: text.get(key) if text.get(key) and LENGTH.fullmatch(text[key]) else None for key in LENGTH_KEYS})
+    from mtstudio.studio.component_marks import marks_of
+    from mtstudio.studio.layout_parts import layout_names
+    from mtstudio.studio.model_sizes import marked as marked_sizes
+    from mtstudio.studio.exploded_views import KEY as EXPLODED, views_of
     from mtstudio.studio.studio_configurations import configurations_of
-    return {'layout': _layout_from(descriptor.get(LAYOUT)), 'units': units if units in UNITS else None, 'precision': precision, 'properties': properties, 'views': _with_sections(_views_from(descriptor.get('views')), descriptor.get(VIEW_SECTIONS)),
+    return {'layout': _layout_from(descriptor.get(LAYOUT)), 'units': units if units in UNITS else None, 'precision': precision, 'properties': properties, 'views': _with_states(_with_sections(_views_from(descriptor.get('views')), descriptor.get(VIEW_SECTIONS)), descriptor.get(VIEW_STATES)), 'doNotCut': do_not_cut(source), 'notOpen': open_parts.not_open(source), 'simplified': open_parts.simplified(source),
             'folders': _folders_from(descriptor.get('folders')), 'favourites': _favourites_from(descriptor.get('favourites')),
-            'tags': _tags_from(descriptor.get('tags')), 'binder': _binder_from(descriptor.get('binder')), ROLLBACK: _rollback_from(descriptor.get(ROLLBACK)), FREEZE: _rollback_from(descriptor.get(FREEZE)), 'display': display_settings(source), FIXED: fixed_parts(source), LIGHTWEIGHT: lightweight_components(source), **rules, **configurations_of(source), **({'materials': _material_names(root)} if root is not None else {})}
+            'tags': _tags_from(descriptor.get('tags')), 'binder': _binder_from(descriptor.get('binder')), ROLLBACK: _rollback_from(descriptor.get(ROLLBACK)), FREEZE: _rollback_from(descriptor.get(FREEZE)), 'display': display_settings(source), FIXED: fixed_parts(source), LIGHTWEIGHT: lightweight_components(source), **marks_of(source), 'layout_parts': layout_names(source), 'drawingSizes': marked_sizes(source), EXPLODED: views_of(source), COMPONENT_ORDER: component_order(source), **rules, **configurations_of(source), **({'materials': _material_names(root)} if root is not None else {})}
 
 
 def length_metres(text: str | None) -> float | None:
@@ -212,7 +297,7 @@ def _checked(key: str, value, root=None) -> str | None:
         return str(value).strip()
     if key in CHOICES:
         if value not in CHOICES[key]:
-            label = {'angle_units': 'Angles', 'mass_units': 'Mass', 'projection': 'Projection'}[key]
+            label = {'angle_units': 'Angles', 'mass_units': 'Mass', 'projection': 'Projection', 'drawing_standard': 'Drawing standard', 'general_tolerance': 'General tolerance'}[key]
             raise ValueError(f'{label} must be one of {", ".join(CHOICES[key])}')
         return _quote(value)
     if key == MATERIAL:
@@ -274,6 +359,8 @@ def _view(params: dict) -> dict:
     view = {'name': name, 'position': [float(v) for v in numbers[:3]], 'target': [float(v) for v in numbers[3:]]}
     if 'section' in params:      # PF-060: the cuts on screen go with the view (null: no cut)
         view['section'] = _clean_section(params.get('section'))
+    if params.get('display') is not None:      # AS-146: what is hidden, faded and coloured
+        view['display'] = _clean_state(params['display'])
     return view
 
 
@@ -288,6 +375,10 @@ def save_view(root, source: str, params: dict) -> tuple[str, str, dict]:
     if 'section' in view:
         found[view['name']] = view['section']
     _store_sections(descriptor, found)
+    states = {name: state for name, state in _states_from(descriptor.get(VIEW_STATES)).items() if name != view['name']}
+    if 'display' in view:
+        states[view['name']] = view['display']
+    _store_states(descriptor, states)
     return _write_block(source, 'descriptor', descriptor), f"Saved view {view['name']}", {}
 
 
@@ -303,6 +394,7 @@ def delete_view(root, source: str, params: dict) -> tuple[str, str, dict]:
     else:
         descriptor.pop('views', None)
     _store_sections(descriptor, {key: cut for key, cut in _sections_from(descriptor.get(VIEW_SECTIONS)).items() if key != name})
+    _store_states(descriptor, {key: state for key, state in _states_from(descriptor.get(VIEW_STATES)).items() if key != name})
     return _write_block(source, 'descriptor', descriptor), f'Deleted view {name}', {}
 
 
@@ -545,7 +637,7 @@ def set_binder(root, source: str, params: dict) -> tuple[str, str, dict]:
 # What the 3D view draws of the construction geometry (sketches, profiles, curves, lines, planes, points), as CATIA keeps hide/show in the
 # part: `hide_construction [kinds]` hides whole kinds (the view toolbar's button), `hidden [modules]` hides single features and `shown
 # [modules]` shows one even after a feature used it (the Browser's eye). Only how the model is drawn: the model, its outputs and its
-# interface (methodSignature) do not change, so a caller of this class sees none of it. ui/src/constructionGeometry.js draws from it.
+# interface (outputs) do not change, so a caller of this class sees none of it. ui/src/constructionGeometry.js draws from it.
 CONSTRUCTION_KINDS = ('sketches', 'profiles', 'curves', 'lines', 'planes', 'points')
 MAX_DISPLAY = 256
 
@@ -666,9 +758,10 @@ def set_lightweight(root, source: str, params: dict) -> tuple[str, str, dict]:
 # ------------------------------------------------------------------ fixed parts (audit AS-005 round 3)
 # Fix / Float on a part's row. A Component has its own `grounded` input; a part inserted as a plain module (`module Bottle.Cup cup;`) has none, so
 # the file keeps it as `fixed ["cup"];` in the descriptor. The assembly check reads it (the part is the base: fixed), and a drag in the 3D view
-# leaves a fixed part where it is (motion/part_drag.py). The build itself does not change: mates already move the other parts onto it.
+# leaves a fixed part where it is (motion/part_drag.py). A mate that would move it moves the other part instead (fixed_base.py).
 FIXED = 'fixed'
 COMPONENT = 'Geometry.Assembly.Component'
+COMPONENT_ORDER = 'component_order'
 
 
 def fixed_parts(source: str) -> list[str]:
@@ -677,6 +770,30 @@ def fixed_parts(source: str) -> list[str]:
     except ValueError:
         return []
     return [row for row in (_unquote(text) for text in STRING.findall(descriptor.get(FIXED) or '')) if re.fullmatch(r'[A-Za-z_]\w*', row)]
+
+
+def component_order(source: str) -> list[str]:
+    """The order the Browser lists the components in (`component_order [...]`), when it is not the build order (gap audit AS-019)."""
+    try:
+        return re.findall(r'"([A-Za-z_]\w*)"', _read_block(source, 'descriptor').get(COMPONENT_ORDER) or '')
+    except ValueError:
+        return []
+
+
+def set_component_order(root, source: str, params: dict) -> tuple[str, str, dict]:
+    """component.order: the Components list in this order (`names`); the build order does not change. No names: the build order again."""
+    from mtstudio.studio.studio_commands import list_modules
+    if not isinstance(params.get('names'), list):
+        raise ValueError('Give names: the components in the order to list them, or [] for the build order')
+    built = [row['name'] for row in list_modules(source)]
+    names = list(dict.fromkeys(str(name) for name in params['names']))
+    unknown = [name for name in names if name not in built]
+    if unknown:
+        raise ValueError(f"No component called '{unknown[0]}'")
+    if len(names) > 2000:
+        raise ValueError('That list is too long to keep in a file')
+    same = names == sorted(names, key=built.index)
+    return _store(source, COMPONENT_ORDER, [] if same else names), 'The components are listed in the build order' if same else 'Changed the order of the Components list', {}
 
 
 def set_fixed(root, source: str, params: dict) -> tuple[str, str, dict]:
@@ -688,6 +805,11 @@ def set_fixed(root, source: str, params: dict) -> tuple[str, str, dict]:
         raise ValueError(f"No part called '{name}'")
     on = params.get('fixed', True) not in (False, 'false', 0)
     word = 'fixed in place' if on else 'floating: free to move'
+    if on:
+        from mtstudio.studio.fixed_base import fix_mated
+        source, turned = fix_mated(root, source, name)      # its mates turn round: the part it was mated to is mated onto it
+        if turned:
+            word += f'; its mates now move {" and ".join(turned)}'
     if rows[name].get('class') == COMPONENT:
         changed, _, _ = edit_module(root, source, {'name': name, 'bindings': {'grounded': 'true' if on else 'false'}})
         return changed, f'{name} {word}', {'name': name, 'fixed': on}
@@ -726,18 +848,33 @@ def set_rollback(root, source: str, params: dict) -> tuple[str, str, dict]:
     return _write_block(source, 'descriptor', descriptor), f'Rolled back to {name}', {}
 
 
+NAME_LISTS = ('not_open', 'simplified_box', 'simplified_outline', 'simplified_outer', 'do_not_cut', 'component_order', 'fixed', 'lightweight', 'hidden', 'shown', 'reference_only', 'not_in_parts_list', 'one_line_in_parts_list', 'layout_parts')
+
+
 def rename_rollback(source: str, old: str, new: str) -> str:
-    """A renamed feature keeps the roll-back bar under it (module.rename calls this)."""
+    """A renamed feature keeps the roll-back bar under it, and its place in the lists of names the descriptor keeps (module.rename calls this)."""
     try:
         descriptor = _read_block(source, 'descriptor')
     except ValueError:
         return source
+    from mtstudio.studio.model_sizes import renamed      # the sizes marked for the drawing (DM-155)
+    after = renamed(source, old, new)
+    if after != source:
+        source, descriptor = after, _read_block(after, 'descriptor')
     changed = False
     for key in (ROLLBACK, FREEZE):      # the freeze bar follows its feature too (Round 3 PF-057)
         if _rollback_from(descriptor.get(key)) == old:
             descriptor[key] = _quote(new)
             changed = True
-    return _write_block(source, 'descriptor', descriptor) if changed else source
+    for key in NAME_LISTS:      # fixed, graphics only, reference only ...: the part keeps its marks under its new name
+        rows = [_unquote(text) for text in STRING.findall(descriptor.get(key) or '')]
+        if old in rows:
+            descriptor[key] = _list_expression([new if row == old else row for row in rows])
+            changed = True
+    source = _write_block(source, 'descriptor', descriptor) if changed else source
+    from mtstudio.studio import exploded_views
+    views = exploded_views.views_of(source)
+    return exploded_views._write(source, views) if exploded_views.rename_part(views, old, new) else source
 
 
 # ------------------------------------------------------------------ the freeze bar (Round 3 PF-057, 2026-12-09)

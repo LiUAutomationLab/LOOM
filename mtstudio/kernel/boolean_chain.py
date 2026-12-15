@@ -12,7 +12,7 @@ Declining costs a failed attempt, never a different answer. The spec is not chan
 features, feature copy) and the models saved on disk stay as they were."""
 
 MIN_STEPS = 2    # a run shorter than this is one ordinary Boolean
-LOST = 1e-9      # share of the volume: a union that did not grow, or a cut that took nothing away, is looked at again by the step-by-step build
+LOST = 1e-6      # share of the volume: a union that did not grow, or a cut that took nothing away (see geometry_kernel.LOST_TOOL), is looked at again by the step-by-step build
 
 
 def run_of(spec):

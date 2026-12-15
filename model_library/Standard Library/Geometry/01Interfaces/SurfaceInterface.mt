@@ -1,6 +1,6 @@
 MT SurfaceInterface {
   descriptor { role Interface; }
-  naturalLanguage {
+  about {
     summary "Carries one target surface as a geometric connection contract.";
     concepts {
       Interfaces.GeometryInterface;

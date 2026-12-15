@@ -42,6 +42,17 @@ export function attachAgentMirror({ THREE, scene, getCamera, controls, perspecti
   layer.renderOrder = 45;
   scene.add(layer);
   let placed = null, afterFollow = 0;
+  // the person's last picks (a face, edge or corner clicked in pick mode: the Chat's pointer, a question card, the live build card), sent with
+  // the window's view so view_person_selection gives them to the agent as Pick(...) (harness/select_tools.py)
+  let picks = [];
+  const onPicked = event => {
+    const detail = event.detail || {};
+    if (!['face', 'edge', 'vertex'].includes(detail.kind) || !Array.isArray(detail.point)) return;
+    picks = [...picks, { kind: detail.kind === 'vertex' ? 'point' : detail.kind, at_mm: detail.point.map(v => Math.round(v * 1e6) / 1000),
+      ...(Array.isArray(detail.direction) ? { normal: detail.direction } : {}), ...(detail.objectId ? { body: String(detail.objectId) } : {}) }].slice(-6);
+    if (following) report();
+  };
+  window.addEventListener('mt-point-picked', onPicked);
   let following = false, seq = 0, timer = 0, reportTimer = 0, lastReport = 0, busy = false, applied = null, changedVisibility = new Map(), mirroredSection = false, userMoved = false;
 
   const clearLayer = () => {
@@ -150,7 +161,7 @@ export function attachAgentMirror({ THREE, scene, getCamera, controls, perspecti
     }
     height /= ROOM;
     const position = target.clone().add(camera.position.clone().sub(controls.target));
-    const body = { source_path: sourcePath() || '', selected: selected() || [], size_px: [Math.round(box.width - covered) || 800, Math.round(box.height) || 600],
+    const body = { source_path: sourcePath() || '', selected: selected() || [], picks, size_px: [Math.round(box.width - covered) || 800, Math.round(box.height) || 600],
       camera: still ? { ...placed.camera, projection: camera.isOrthographicCamera ? 'orthographic' : 'perspective' }       // where the agent put it, exactly
         : windowCamera(position.toArray(), target.toArray(), height, camera.isOrthographicCamera ? 'orthographic' : 'perspective') };
     try { await fetcher('/api/view-mirror/window', { method: 'POST', headers: TRANSPORT, body: JSON.stringify(body) }); } catch { /* next time */ }
@@ -187,7 +198,7 @@ export function attachAgentMirror({ THREE, scene, getCamera, controls, perspecti
     moved: () => userMoved,
     dispose: () => {
       window.clearInterval(timer); window.clearInterval(reportTimer); window.clearTimeout(settle); window.clearTimeout(afterFollow);
-      controls.removeEventListener('start', onUserStart); controls.removeEventListener('end', onUserEnd);
+      controls.removeEventListener('start', onUserStart); controls.removeEventListener('end', onUserEnd); window.removeEventListener('mt-point-picked', onPicked);
       clearLayer(); restoreVisibility(); scene.remove(layer);
     },
   };

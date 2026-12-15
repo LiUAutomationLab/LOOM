@@ -57,7 +57,7 @@ assert.equal(nextTutorial({ done: {}, last: 't1' }, list).id, 't1');
 assert.equal(nextTutorial({ done: { t0: ['a'] }, last: 't0' }, list).id, 't1');
 assert.equal(nextTutorial({ done: { t0: ['a'], t1: ['a', 'b'] }, last: 't1' }, list), null);
 
-// GitLab page
+// GitHub page
 const form = { user: 'abcde123', project: 'my-MT', host: 'gitlab.liu.se' };
 assert.deepEqual(gitProblems(form), []);
 assert.equal(remoteUrl(form), 'https://gitlab.liu.se/abcde123/my-MT.git');
@@ -71,10 +71,10 @@ assert.deepEqual(commands, ['git remote -v', 'git remote set-url origin https://
 assert.equal(gitCommands(form, '   ')[3].command, 'git commit -m "My modifications"');
 assert.equal(remoteIsOwn('https://gitlab.liu.se/abcde123/my-MT.git', form), true);
 assert.equal(remoteIsOwn('https://gitlab.liu.se/ABCDE123/other', form), true);
-assert.equal(remoteIsOwn('https://gitlab.liu.se/mehta77/cadagent.git', form), false);
+assert.equal(remoteIsOwn('https://github.com/LiUAutomationLab/LOOM', form), false);
 assert.equal(remoteIsOwn('https://gitlab.liu.se/abcde1234/my-MT.git', form), false);
 assert.equal(remoteIsOwn('', form), false);
-assert.equal(remoteIsOwn('https://gitlab.liu.se/mehta77/cadagent.git', { ...form, user: '' }), false);
+assert.equal(remoteIsOwn('https://github.com/LiUAutomationLab/LOOM', { ...form, user: '' }), false);
 
 // the Learn ribbon offers the panel
 const learn = COMMAND_TABS.find(tab => tab.id === 'learn').panels.flatMap(panel => panel.commands).map(command => command.action);
@@ -95,7 +95,7 @@ console.log('learn: ok');
   const list = [{ id: 't0', shelf: 'course', steps: ['a'] }, { id: 't7', shelf: 'workshop', steps: ['a'] }, { id: 't9', shelf: 'workshop', steps: ['a'] }, { id: 't12', shelf: 'workshop', steps: ['a', 'b'] }];
   assert.deepEqual(shelves(list).map(shelf => [shelf.id, shelf.items.map(item => item.id)]), [['course', ['t0']], ['workshop', ['t7', 't9', 't12']]]);
   const fresh = readProgress({ getItem() { return null; } });
-  const sheet = 'MT Bracket {\n  algorithm {\n    module Geometry.Sketches.Sketch s;\n    module Geometry.SheetMetal.SheetMetalFlange flange;\n  }\n}';
+  const sheet = 'MT Bracket {\n  steps {\n    module Geometry.Sketches.Sketch s;\n    module Geometry.SheetMetal.SheetMetalFlange flange;\n  }\n}';
   assert.equal(suggestTutorial(sheet, list, fresh)?.id, 't12');   // sheet metal wins over the sketch in it
   assert.equal(suggestTutorial('    module Geometry.Hardware.HoleWizard holes;', list, fresh)?.id, 't9');
   assert.equal(suggestTutorial('    module Geometry.Solids.Box box;', list, fresh), null);

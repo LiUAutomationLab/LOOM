@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bot, FileText, Info, Keyboard, LayoutPanelTop, Monitor, Mouse, Palette, Plug, Ruler, Search, SlidersHorizontal, Sparkles, Sun, Trash2, Wrench, X } from 'lucide-react';
+import { Bot, FileText, Keyboard, LayoutPanelTop, Monitor, Mouse, Palette, Plug, Ruler, Search, SlidersHorizontal, Sparkles, Sun, Trash2, Volume2, Wrench, X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 import { BY_ID, PAGES, SETTINGS, applyProfile, deleteProfile, exportProfile, getValues, parseProfile, readProfiles, resetPage, saveProfile, searchSettings, setValues, withChange } from './settings.js';
 import { parseTheme } from './applySettings.js';
+import { api } from './model.js';
+import { LOCAL_URL } from './chatModel.js';
 import { allCommands } from './commandRegistry.js';
 import { profileList } from './profilePresets.js';
 import ShortcutsEditor from './ShortcutsEditor.jsx';
@@ -12,6 +15,8 @@ import OutsideAgentsSettings from './OutsideAgentsSettings.jsx';
 import LayoutManager from './LayoutManager.jsx';
 import ChatModelSettings from './ChatModelSettings.jsx';
 import DialogCard from './DialogCard.jsx';
+import { PERSONAS, kokoroVoiceFor } from './help/personas.js';
+import { speak } from './help/voice.js';
 
 const pageOf = row => row.page;
 const PAGE_ICONS = { general: SlidersHorizontal, appearance: Palette, layout: LayoutPanelTop, graphics: Monitor, lighting: Sun, design: Ruler, tools: Wrench, documents: FileText, navigation: Mouse, shortcuts: Keyboard, assistant: Sparkles, plugins: Plug, outside: Bot };
@@ -24,12 +29,12 @@ export const segmentedFits = options => options.length <= 4 && options.every(opt
 // A two-way choice labelled Off / On is a switch like every other on/off setting.
 const onOff = options => options.length === 2 && options.map(option => String(option.label).toLowerCase()).join('/') === 'off/on';
 
-const Help = ({ text }) => text ? <span className="pref-help" title={text} aria-label={text}><Info size={12} /></span> : null;
+const Help = ({ text, about }) => text ? <InfoTip about={about} hover={text} className="pref-help">{text}</InfoTip> : null;   // hovering shows it too, as before
 const Switch = ({ id, checked, onChange }) => <input id={id} className="pref-switch" type="checkbox" role="switch" checked={checked} onChange={event => onChange(event.target.checked)} />;
 
 function Field({ row, value, onChange }) {
   const id = `pref-${row.id}`;
-  const label = <label htmlFor={id}><span className="pref-label-text">{row.label}</span><Help text={row.help} /></label>;
+  const label = <label htmlFor={id}><span className="pref-label-text">{row.label}</span><Help text={row.help} about={row.label} /></label>;
   if (row.type === 'toggle') return <div className="pref-row pref-toggle">{label}<Switch id={id} checked={Boolean(value)} onChange={onChange} /></div>;
   if (row.type === 'choice' && !row.cards && onOff(row.options)) return <div className="pref-row pref-toggle">{label}<Switch id={id} checked={value === row.options[1].value} onChange={on => onChange(row.options[on ? 1 : 0].value)} /></div>;
   return <div className={`pref-row${row.cards ? ' pref-row-wide' : ''}`}>{label}
@@ -39,14 +44,53 @@ function Field({ row, value, onChange }) {
     {row.type === 'choice' && !row.cards && (segmentedFits(row.options)
       ? <div className="segmented" role="radiogroup" aria-label={row.label}>{row.options.map(option => <button key={option.value} type="button" role="radio" aria-checked={value === option.value} className={value === option.value ? 'active' : ''} onClick={() => onChange(option.value)}>{option.label}</button>)}</div>
       : <select id={id} className="pref-select" value={value} onChange={event => onChange(event.target.value)}>{row.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>)}
+    {row.hear && <HearButton person={PERSONAS[row.hear]} voice={value} />}
     {row.type === 'number' && <span className="pref-number"><input id={id} type="number" min={row.min} max={row.max} step={row.step} value={value} onChange={event => event.target.value !== '' && onChange(Number(event.target.value))} />{row.unit && <small>{row.unit}</small>}</span>}
-    {row.type === 'text' && <input id={id} className="pref-text" type="text" value={value} maxLength={row.max || 200} placeholder={row.placeholder || ''} spellCheck={false} onChange={event => onChange(event.target.value)} />}
+    {row.type === 'text' && row.models && <ModelSelect id={id} value={value} placeholder={row.placeholder} onChange={onChange} />}
+    {row.type === 'text' && !row.models && <input id={id} className="pref-text" type="text" value={value} maxLength={row.max || 200} placeholder={row.placeholder || ''} spellCheck={false} onChange={event => onChange(event.target.value)} />}
     {row.type === 'slider' && <span className="pref-slider"><input id={id} type="range" min={row.min} max={row.max} step={row.step} value={value} onChange={event => onChange(Number(event.target.value))} /><output htmlFor={id}>{value}{row.unit}</output></span>}
   </div>;
 }
 
+// Say a line in the voice picked for a helper, before it is saved.
+function HearButton({ person, voice }) {
+  const [said, setSaid] = useState('');
+  const hear = async () => {
+    setSaid('…');
+    try {
+      const done = await speak(`Hi, I am ${person.name}.`, { engine: 'kokoro', kokoroVoice: kokoroVoiceFor(person, '', voice), persona: person });
+      setSaid(done.engine === 'browser' ? done.fallback || 'Kokoro cannot speak here.' : '');
+    } catch (failure) { setSaid(failure.message); }
+  };
+  return <><button type="button" className="icon-button" title={`Hear ${person.name}`} aria-label={`Hear ${person.name}`} disabled={said === '…'} onClick={hear}><Volume2 size={14} /></button>
+    {said && said !== '…' && <small className="dialog-hint" role="status">{said}</small>}</>;
+}
+
+// A model setting (Agent model, Drawing reader model): a list of the models Ollama has on this computer, local and cloud, as the Chat's own
+// model menu lists them; empty is "the Chat model". A name typed earlier that Ollama no longer lists stays in the list (the user, 2026-12-11:
+// "why can't I choose from the box").
+let modelList = null;
+function ModelSelect({ id, value, placeholder, onChange }) {
+  const [models, setModels] = useState(modelList);
+  useEffect(() => {
+    if (modelList) return undefined;
+    let live = true;
+    api(`/api/chat/model/models?base_url=${encodeURIComponent(LOCAL_URL)}`).then(listing => {
+      modelList = (listing?.models || []).filter(item => !item.embedding_only).map(item => ({ name: item.name, note: [item.parameters, item.vision ? 'sees pictures' : '', /[:-]cloud$/.test(item.name) ? 'cloud' : 'on this PC'].filter(Boolean).join(' · ') }));
+      if (live) setModels(modelList);
+    }).catch(() => { if (live) setModels([]); });
+    return () => { live = false; };
+  }, []);
+  const rows = models || [];
+  return <select id={id} className="pref-select" value={value} onChange={event => onChange(event.target.value)}>
+    <option value="">{placeholder ? `Default: ${placeholder}` : 'Default'}</option>
+    {value && !rows.some(row => row.name === value) && <option value={value}>{value}{models ? ' (not installed)' : ''}</option>}
+    {rows.map(row => <option key={row.name} value={row.name}>{row.name}{row.note ? ` (${row.note})` : ''}</option>)}
+  </select>;
+}
+
 // An on/off setting as one cell of a checklist card.
-const Check = ({ row, value, onChange }) => <label className="pref-check" htmlFor={`pref-${row.id}`}><input id={`pref-${row.id}`} type="checkbox" checked={Boolean(value)} onChange={event => onChange(event.target.checked)} /><span className="pref-label-text">{row.label}</span><Help text={row.help} /></label>;
+const Check = ({ row, value, onChange }) => <label className="pref-check" htmlFor={`pref-${row.id}`}><input id={`pref-${row.id}`} type="checkbox" checked={Boolean(value)} onChange={event => onChange(event.target.checked)} /><span className="pref-label-text">{row.label}</span><Help text={row.help} about={row.label} /></label>;
 
 function ThemeBox({ value, onChange, onError }) {
   const [text, setText] = useState(''), file = useRef(null);
@@ -54,13 +98,13 @@ function ThemeBox({ value, onChange, onError }) {
   const load = source => { try { parseTheme(source); onChange(source); setText(''); } catch (failure) { onError(failure.message); } };
   return <div className="pref-block pref-theme">
     <div className="pref-bar">
-      <button type="button" className="button" onClick={() => file.current?.click()}>Import theme…</button>
+      <button type="button" className="button" onClick={() => file.current?.click()}>Import theme…</button> <InfoTip about="theme files">A theme is a JSON file of colour variables, for example <code>{'{ "name": "Gruvbox", "dark": { "--c18765c": "#b8bb26" } }'}</code>.</InfoTip>
       <input ref={file} type="file" accept="application/json,.json" hidden onChange={async event => { const chosen = event.target.files?.[0]; event.target.value = ''; if (chosen) load(await chosen.text()); }} />
       <input className="pref-input" aria-label="Paste a theme" placeholder="…or paste theme JSON" value={text} onChange={event => setText(event.target.value)} />
       <button type="button" className="button" disabled={!text.trim()} onClick={() => load(text)}>Use pasted</button>
       <button type="button" className="button" disabled={!value} onClick={() => onChange('')}>Remove</button>
     </div>
-    <p className="pref-hint">{theme ? <>Imported theme: <strong>{theme.name}</strong> ({Object.keys(theme.light).length} light and {Object.keys(theme.dark).length} dark colours).</> : 'A theme is a JSON file of colour variables, for example { "name": "Gruvbox", "dark": { "--c18765c": "#b8bb26" } }.'}</p>
+    {theme && <p className="pref-hint">Imported theme: <strong>{theme.name}</strong> ({Object.keys(theme.light).length} light and {Object.keys(theme.dark).length} dark colours).</p>}
   </div>;
 }
 
@@ -69,18 +113,17 @@ function Profiles({ values, onApply, onError, commands = [] }) {
   const profileScoped = PAGES.filter(page => { const rows = SETTINGS.filter(row => pageOf(row) === page.id); return rows.length && rows.every(row => row.scope === 'profile'); });
   const ready = useMemo(() => profileList({ saved: [], commands, current: values }), [commands, values]);
   return <div className="pref-profiles">
-    <ul className="pref-list" aria-label="Ready-made profiles">{ready.map(profile => <li key={profile.name} className="pref-list-row"><span className="pref-list-text"><b>{profile.name}</b><small>{profile.note}</small></span>
+    <ul className="pref-list" aria-label="Ready-made profiles">{ready.map(profile => <li key={profile.name} className="pref-list-row"><span className="pref-list-text"><b>{profile.name}</b><small>{profile.note}{profile.about && <> <InfoTip about={profile.name}>{profile.about}</InfoTip></>}</small></span>
       <button type="button" className="button" onClick={() => onApply(profile)}>Apply</button></li>)}</ul>
     {profiles.length > 0 && <ul className="pref-list" aria-label="Your profiles">{profiles.map(profile => <li key={profile.name} className="pref-list-row"><span className="pref-list-text"><b>{profile.name}</b><small>Saved on this computer</small></span>
       <button type="button" className="button" onClick={() => onApply(profile)}>Apply</button>
       <button type="button" className="icon-button" aria-label={`Delete profile ${profile.name}`} title="Delete" onClick={() => setProfiles(deleteProfile(profile.name))}><Trash2 size={13} /></button></li>)}</ul>}
     <div className="pref-block">
       <div className="pref-bar"><input className="pref-input" aria-label="Profile name" placeholder="Name this setup" value={name} maxLength={40} onChange={event => setName(event.target.value)} />
-        <button type="button" className="button primary" disabled={!name.trim()} onClick={() => { setProfiles(saveProfile(name, values)); setName(''); }}>Save as new</button>
+        <button type="button" className="button primary" disabled={!name.trim()} onClick={() => { setProfiles(saveProfile(name, values)); setName(''); }}>Save as new</button> <InfoTip about="profiles">A profile holds {profileScoped.map(page => page.label).join(', ')}. Graphics, files and the assistant stay with this computer.</InfoTip>
         <button type="button" className="button" onClick={() => file.current?.click()}>Import…</button>
         <button type="button" className="button" onClick={() => { const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([exportProfile(values, name.trim())], { type: 'application/json' })); link.download = 'mt-studio-profile.json'; link.click(); URL.revokeObjectURL(link.href); }}>Export current</button>
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={async event => { const chosen = event.target.files?.[0]; event.target.value = ''; if (!chosen) return; try { const profile = parseProfile(await chosen.text()); onApply(profile); if (profile.name) setProfiles(saveProfile(profile.name, applyProfile(values, profile))); } catch (failure) { onError(failure.message); } }} /></div>
-      <p className="pref-hint">A profile holds {profileScoped.map(page => page.label).join(', ')}. Graphics, files and the assistant stay with this computer.</p>
     </div>
   </div>;
 }
@@ -107,7 +150,7 @@ export default function PreferencesDialog({ catalog, file = null, startPage = 'g
   const rows = SETTINGS.filter(row => pageOf(row) === page && row.type !== 'keymap' && row.type !== 'theme' && row.type !== 'gestures' && !row.id.startsWith('layout.tab.') && !row.id.startsWith('layout.nav.'));
   const sections = [...new Set(rows.map(row => row.section))];
   const tabRows = SETTINGS.filter(row => row.id.startsWith('layout.tab.')), navRows = SETTINGS.filter(row => row.id.startsWith('layout.nav.'));
-  const current = PAGES.find(item => item.id === page);
+  const current = PAGES.find(item => item.id === page) || PAGES[0];   // a link to a page that is not there opens the first, it does not stop the app
   const pageRows = SETTINGS.filter(row => pageOf(row) === page), badge = pageRows.length > 0 && pageRows.every(row => row.scope === 'profile');   // Plugins and Outside agents hold no profile settings
   const groups = [...new Set(PAGES.map(item => item.group))];
   const renderSection = (title, list, extra) => {
@@ -133,10 +176,10 @@ export default function PreferencesDialog({ catalog, file = null, startPage = 'g
               <div className="pref-title"><h3>{current.label}</h3>{badge && <span className="pref-badge" title="Saved with a profile">In profile</span>}</div>
               {page === 'general' && <DialogCard title="Profiles" remember="pref-Profiles" className="pref-section"><Profiles commands={commands} values={working} onError={setError} onApply={profile => { setWorking(previous => applyProfile(previous, profile)); setError(''); }} /></DialogCard>}
               {page === 'shortcuts' ? <ShortcutsEditor commands={commands} overrides={working['shortcuts.bindings']} onError={setError} onChange={value => change('shortcuts.bindings', value)} />
-                : sections.map(section => renderSection(section, rows.filter(row => row.section === section), page === 'appearance' && section === 'Theme' ? <ThemeBox value={working['appearance.customTheme']} onChange={value => change('appearance.customTheme', value)} onError={setError} /> : null))}
+                : sections.map(section => <React.Fragment key={section}>{renderSection(section, rows.filter(row => row.section === section), page === 'appearance' && section === 'Theme' ? <ThemeBox value={working['appearance.customTheme']} onChange={value => change('appearance.customTheme', value)} onError={setError} /> : null)}
+                {page === 'assistant' && section === 'Chat' && <ChatModelSettings onError={setError} />}</React.Fragment>)}
               {page === 'navigation' && <DialogCard title="Mouse gestures" remember="pref-Gestures" className="pref-section"><GestureTable preset={working['nav.mapping']} overrides={working['nav.gestures']} lit={lit} onChange={value => change('nav.gestures', value)} />
                 <GesturePad preset={working['nav.mapping']} overrides={working['nav.gestures']} reverseZoom={working['nav.reverseZoom']} toCursor={working['nav.zoomToCursor']} onGesture={setLit} /></DialogCard>}
-              {page === 'assistant' && <ChatModelSettings onError={setError} />}
               {page === 'plugins' && <PluginsSettings onError={setError} />}
               {page === 'outside' && <OutsideAgentsSettings onError={setError} />}
               {page === 'layout' && <><DialogCard title="Saved layouts" remember="pref-Layouts" className="pref-section"><LayoutManager values={working} file={file} onError={setError} onApplied={() => setWorking(getValues())} /></DialogCard>{renderSection('Toolbar tabs', tabRows)}{renderSection('View tools', navRows)}</>}

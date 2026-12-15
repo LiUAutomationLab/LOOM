@@ -6,6 +6,8 @@ knowledge Geometry.Operations.RevolvedRib {
   input thickness "width of the rib, half on each side of its plane";
   input axisSolid "the solid you click to take the axis from; the solid itself when not given";
   input axisAt "clicks that give the axis: a round face, circular edge or straight edge";
+  input path "the free edge drawn as a sketch on a plane through the axis, instead of points";
+  needs "always: points | path";
   aliases { "revolved rib"; "rib on round part"; }
   works "a rib from an open edge in a plane through the axis, filled out to the part";
   returns "changed";

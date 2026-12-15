@@ -1,14 +1,14 @@
 MT BentBracket {
   descriptor { usage Template; }
-  naturalLanguage { summary "A flat steel plate, 100 by 60 millimetres, as a sheet-metal base flange."; }
-  methodSignature {
-    value Length thickness source configuration.thickness;
-    output Solid plate source algorithm.sheet.solid;
+  about { summary "A flat steel plate, 100 by 60 millimetres, as a sheet-metal base flange."; }
+  outputs {
+    value Length thickness source parameters.thickness;
+    output Solid plate source steps.sheet.solid;
   }
-  configuration {
+  parameters {
     parameter Length thickness domain [1 mm,6 mm] default 2 mm;
   }
-  algorithm {
+  steps {
     module Geometry.Points.PointXYZ a;
     a.x = 0 m;
     a.y = 0 m;

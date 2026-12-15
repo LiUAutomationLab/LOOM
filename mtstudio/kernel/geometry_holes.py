@@ -47,7 +47,9 @@ def drill_chart():
 
 # ---------------------------------------------------------------- fits and machining data
 def fit_info(name, nominal_mm=0.0):
-    """The fit named in the hole_fits pack: its kind (clearance or reamed) and, for a reamed fit, the tolerance (micrometres) and the drill allowance (mm) for the size."""
+    """The fit named in the hole_fits pack: its kind (clearance or reamed) and, for a reamed fit, the tolerance (micrometres) and the drill allowance (mm) for the size.
+    `tolerance` is the width of the band, `lower` and `upper` its ends (micrometres from the nominal size). The ends come from the ISO 286 table (kernel/tolerances.py), so every
+    class works at every size up to 500 mm; a band written in the pack goes first. A size past the last band took the last band, which is too tight (audit DM-096)."""
     fits = _pack('hole_fits.json')
     key = str(name or 'normal').strip()
     if key not in fits:
@@ -55,11 +57,18 @@ def fit_info(name, nominal_mm=0.0):
     entry = fits[key]
     info = {'name': key, 'kind': entry.get('kind', 'clearance'), 'grade': entry.get('grade', ''), 'tolerance': 0.0, 'allowance': 0.0}
     if info['kind'] == 'reamed':
+        from mtstudio.kernel.tolerances import CLASS, iso_286
         bands = sorted((float(upper), values) for upper, values in (entry.get('bands') or {}).items())
-        if not bands:
-            raise ValueError(f'fit {key} has no tolerance bands in the hole_fits pack')
-        upper, values = next(((u, v) for u, v in bands if nominal_mm <= u), bands[-1])
-        info['tolerance'], info['allowance'] = float(values[0]), float(values[1])
+        values = next((v for u, v in bands if nominal_mm <= u), None)
+        own = {3: 0.1, 6: 0.2, 10: 0.3, 18: 0.4, 30: 0.5, 50: 0.8, 80: 1.0}
+        info['allowance'] = float(values[1]) if values else next((left for top, left in own.items() if nominal_mm <= top), 1.5)
+        if values:
+            info['lower'], info['upper'] = 0.0, float(values[0])
+        elif CLASS.match(key) and nominal_mm > 0:
+            info['lower'], info['upper'] = (value * 1e6 for value in iso_286(key, nominal_mm / 1000))
+        elif not CLASS.match(key):
+            raise ValueError(f'fit {key} has no tolerance band for {nominal_mm:g} mm in the hole_fits pack')
+        info['tolerance'] = info.get('upper', 0.0) - info.get('lower', 0.0)
     return info
 
 
@@ -97,7 +106,7 @@ def build_operations(kind, diameter, nominal, fit, depth, thread='', cbore=None,
 
 
 # ---------------------------------------------------------------- the hole records
-def add_record(result, solid_spec, at, **info):
+def add_record(result, solid_spec, at, facing=None, **info):
     """Append a hole record to a result solid: the point carried onto the face, the way in, and the distance from the axis to the nearest edge of that face."""
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
     from OCP.BRepExtrema import BRepExtrema_DistShapeShape
@@ -109,7 +118,7 @@ def add_record(result, solid_spec, at, **info):
     from mtstudio.kernel.geometry_hardware import _hole_start
     from mtstudio.kernel.geometry_kernel import build_shape
     base = build_shape(solid_spec)
-    face, normal = _end_face(base, list(at))
+    face, normal = _end_face(base, list(at), facing)
     start = _hole_start(face, normal, list(at))
     vertex = BRepBuilderAPI_MakeVertex(gp_Pnt(*start)).Vertex()
     edge_distance = math.inf
@@ -128,6 +137,8 @@ def add_record(result, solid_spec, at, **info):
         slot['a'] = [p - c * half for p, c in zip(record['position'], u)]
         slot['b'] = [p + c * half for p, c in zip(record['position'], u)]
         record['slot'] = slot
+    from mtstudio.kernel.geometry_exchange_tools import _hole_callout_text
+    record['callout'] = _hole_callout_text(record)      # what the 3D view writes beside it (audit DM-145): the words of the STEP file's callout
     result['holes'] = [*(result.get('holes') or []), record]
     return result
 

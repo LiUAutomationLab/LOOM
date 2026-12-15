@@ -61,10 +61,13 @@ export const INSERT_SIZES = {
 };
 // Lengths that are not sizes of the feature and are not shrunk to the model: joint limits (offsetMin -1000 m means no limit) and the length of stock bars (6 m).
 const KEEP_LENGTH = /(?:Min|Max)$|^stockLength$/;
+// Made for people to walk on: a ladder beside a small model is still 3 m high (audit TR-030).
+const PERSON_SIZED = /^(?:Ladder|StairFlight|Handrail)$/;
 
 // The lengths to prefill when inserting `className`, from its Length rows ([{ name, metres }], metres the class default): { port: metres } where the panel
 // starts at another size, null where the class default is shown as it is. Rows in KEEP_LENGTH are left out (the class default is written unchanged).
 export function insertLengths(className, rows, modelReach = reach) {
+  if (PERSON_SIZED.test(String(className || '').split('.').pop())) return Object.fromEntries(rows.filter(row => !KEEP_LENGTH.test(row.name)).map(row => [row.name, null]));
   const own = INSERT_SIZES[String(className || '').split('.').pop()] || {};
   const factor = Math.min(1, ...rows.filter(row => Number.isFinite(own[row.name])).map(row => { const scaled = scaledDefault(own[row.name], modelReach); return scaled === null ? 1 : scaled / own[row.name]; }));
   const result = {};

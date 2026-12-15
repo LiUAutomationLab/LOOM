@@ -1,23 +1,26 @@
 // What a click on the drawing does under each tool (draw, dimension, relate, trim, extend, fillet, mirror ...). Moved out of
 // SketchEditor.jsx unchanged (audit SK-046, 2026-12-09).
+import { ROUNDED } from './sketchCurveFillet.js';
+import { copyOf } from './blockText.js';
 import { lastValue, sharedCorner } from './sketchCorners.js';
-import { arcBetween, arcEndsDimension, midpointOf } from './sketchDimKinds.js';
+import { arcBetween, arcEndsDimension, midpointOf, runPick } from './sketchDimKinds.js';
 import { arcPrompt } from './DimPromptBox.jsx';
 import { getValues } from '../settings.js';
 import { lineGap, pointLine, pointsAngle, angleOf, addDimension, addEdge, addPoint, addRectangle, addRule, arcThrough, edgesOf, extendEdge, extendEdgeToSegments, mirrorEdges, pointAt, cornerEdges, addCentreRectangle, ellipseFrom, addPolygon, addSlot } from './sketchModel.js';
 import { clickToolOf, meshSection } from './sketchTools.js';
 import { planeAxes } from './sketchUnderlay.js';
-import { trimWithOptions, cornerTrimWith, trimBetweenWith, ignoredByTrim } from './sketchGaps.js';
+import { trimWithOptions, cornerTrimWith, trimBetweenWith, trimNote, ignoredByTrim } from './sketchGaps.js';
 import { rimTarget, rimPairTarget } from './sketchArcCondition.js';
+import { ORDINATE_STRAIGHT, isSlanted, lineStep } from './sketchRuns.js';
 import { ARC_IN_LINE, ZERO_SIZE } from './sketchHints.js';
-import { heldSquare, placedTarget, axisSide, partnerLine } from './sketchModel.js';
+import { isCentreLine, heldSquare, placedTarget, axisSide, partnerLine } from './sketchModel.js';
 import { SNAP_PX, constraintClick, sizePoint, placementKind, angleSideChoice, tangentArcFrom, pointToLineKind, toggleSelection } from './sketchInput.js';
 
 // `ctx`: the editor's state, setters and helpers this reads (SketchEditor.jsx makes it when the handler runs).
 export function runClick(ctx, at) {
-  const { live, tool, variants, runClickTool, commit, CONSTRAINT_TOOLS, draft, applyRule, nearestEdge, applyConstraint, setDraft, setProblem, palette, setSelection, session, meshes, setPrompt, FILLET_KEY, filletFirst, setInferred, dynamicPick, mirrorLineAt, dynSeen, setDynMirror, setDynamicPick, setTool, selectedEdges, shownLength, allPoints, v, shownAngle, startPlacing, askDimension, shownRef, curveOverPoint, prompt, resolveStart, ensure, startValue, relateOn, autoRule, holdCorner, toWorld, slotHalf, toScreen, finishSpline, offsetPick, pickKey } = ctx;
+  const { live, tool, variants, runClickTool, commit, CONSTRAINT_TOOLS, draft, applyRule, nearestEdge, applyConstraint, setDraft, setProblem, palette, setSelection, session, meshes, setPrompt, FILLET_KEY, filletFirst, setInferred, dynamicPick, mirrorLineAt, dynSeen, setDynMirror, setDynamicPick, setTool, selectedEdges, shownLength, allPoints, v, shownAngle, startPlacing, askDimension, shownRef, curveOverPoint, prompt, resolveStart, ensure, startValue, relateOn, autoRule, holdCorner, toWorld, slotHalf, toScreen, finishSpline, offsetPick, pickKey, askPathLength } = ctx;
   const current = live.current.model;
-  const clickTool = clickToolOf(tool, variants);
+  const clickTool = clickToolOf(tool, variants), said = next => { const note = trimNote(current, next, live.current.solved?.samples); if (note) setInferred(note); };
   if (clickTool) { runClickTool(clickTool, at); return; }
   if (tool === 'point') { if (!at.point) commit(addPoint(current, at.world[0], at.world[1])[0]); return; }
   if (CONSTRAINT_TOOLS.includes(tool)) {
@@ -30,15 +33,17 @@ export function runClick(ctx, at) {
   }
   if (tool === 'trim' && ['corner', 'inside', 'outside'].includes(variants.trim)) {      // S-i: corner trim, and trim inside or outside two bounds
     const edge = nearestEdge(at.x, at.y), picks = draft?.trimPicks || [];
-    if (!edge || !['line', 'arc', 'circle'].includes(edge.t)) { setProblem(variants.trim === 'corner' ? 'Click a line or an arc.' : 'Click a line or circle to bound, then the lines to trim.'); return; }
-    const trimOptions = { keepConstruction: !!palette.trimKeep, ignoreConstruction: !!palette.trimIgnore };
+    const bounding = variants.trim !== 'corner' && picks.length < 2;
+    if (!edge || !['line', 'arc', 'spline', 'circle', 'ellipse'].includes(edge.t)) { setProblem(variants.trim === 'corner' ? 'Click a line, an arc or a spline.' : bounding ? 'Click a shape to bound, then the shapes to trim.' : 'Click a line, arc, circle, ellipse or spline to trim.'); return; }
+    const trimOptions = { samples: live.current.solved?.samples, keepConstruction: !!palette.trimKeep, ignoreConstruction: !!palette.trimIgnore };
     if (variants.trim === 'corner') {
-      if (edge.t !== 'line' && edge.t !== 'arc') { setProblem('Corner trim works on lines and arcs (not a full circle: it has no end to cut back).'); return; }
+      if (edge.t === 'ellipse') { setProblem('Corner trim works on lines, arcs and splines (not a whole ellipse: it has no end to cut back. Trim it at a line first).'); return; }
+      if (edge.t === 'circle') { setProblem('Corner trim works on lines, arcs and splines (not a full circle: it has no end to cut back).'); return; }
       if (!picks.length) { setProblem(''); setDraft({ trimPicks: [{ name: edge.name, world: at.world }] }); setSelection(new Set([`e:${edge.name}`])); return; }
       const next = cornerTrimWith(current, picks[0].name, picks[0].world, edge.name, at.world, trimOptions);
       setDraft(null); setSelection(new Set());
       if (next === current && ignoredByTrim(current, [picks[0].name, edge.name], trimOptions)) setProblem('Construction geometry is ignored (Trim options): nothing was cut.');
-      else if (next === current) setProblem('Those two cannot meet at a corner (parallel lines, the same edge, or curves that never cross).'); else { setProblem(''); commit(next); }
+      else if (next === current) setProblem('Those two cannot meet at a corner (parallel lines, the same edge, or curves that never cross).'); else { setProblem(''); commit(next); said(next); }
       return;
     }
     if (picks.length < 2) {      // the two bounds
@@ -48,34 +53,36 @@ export function runClick(ctx, at) {
     }
     const next = trimBetweenWith(current, picks[0].name, picks[1].name, edge.name, variants.trim === 'inside' ? 'outside' : 'inside', at.world, trimOptions);
     if (next === current && ignoredByTrim(current, [edge.name], trimOptions)) setProblem('Construction geometry is ignored (Trim options): nothing was cut.');
-    else if (next === current) setProblem('That shape does not cross both of the bounds.'); else { setProblem(''); commit(next); }
+    else if (next === current) setProblem('That shape does not cross both of the bounds.'); else { setProblem(''); commit(next); said(next); }
     return;
   }
   if (tool === 'trim' || tool === 'extend') {
     const edge = nearestEdge(at.x, at.y);
     const toSurfaceNow = tool === 'extend' && variants.extend === 'surface';
-    const fits = tool === 'trim' ? ['line', 'arc', 'circle', 'spline'] : toSurfaceNow ? ['line', 'arc'] : ['line', 'arc', 'spline'];
-    if (!edge || !fits.includes(edge.t)) { setProblem(tool === 'trim' ? 'Trim works on lines, arcs, circles and splines.' : toSurfaceNow ? 'Extend to a surface works on lines and arcs.' : 'Extend works on lines, arcs and open splines. A circle is already closed.'); return; }
+    const fits = tool === 'trim' ? ['line', 'arc', 'circle', 'ellipse', 'spline'] : toSurfaceNow ? ['line', 'arc'] : ['line', 'arc', 'spline'];
+    if (edge && copyOf(current, edge.name)) { setProblem('That line belongs to a block or a derived sketch. Right-click it to edit the block, explode this copy or unlink it.'); return; }      // SK-114
+    if (!edge || !fits.includes(edge.t)) { setProblem(tool === 'trim' ? 'Trim works on lines, arcs, circles, ellipses and splines.' : toSurfaceNow ? 'Extend to a surface works on lines and arcs.' : 'Extend works on lines, arcs and open splines. A circle is already closed.'); return; }
     setProblem('');
     const toSurface = tool === 'extend' && variants.extend === 'surface';   // up to the body where the sketch plane cuts it
     const section = () => { const n = session.plane.normal, l = Math.hypot(...n) || 1; return meshSection(meshes, session.plane, { origin: session.plane.origin || [0, 0, 0], ...planeAxes(session.plane), n: n.map(c => c / l) }); };
     const next = tool === 'trim' ? trimWithOptions(current, edge.name, at.world[0], at.world[1], live.current.solved?.samples, { keepConstruction: !!palette.trimKeep, ignoreConstruction: !!palette.trimIgnore })
       : toSurface ? extendEdgeToSegments(current, edge.name, at.world[0], at.world[1], section()) : extendEdge(current, edge.name, at.world[0], at.world[1], live.current.solved?.samples);
-    if (next === current) setProblem(tool === 'trim' ? 'Nothing to trim there.' : toSurface ? 'That end does not run into the body on this sketch plane.' : 'There is nothing ahead of that end to meet.'); else commit(next);
+    if (next === current) setProblem(tool === 'trim' ? 'Nothing to trim there.' : toSurface ? 'That end does not run into the body on this sketch plane.' : 'There is nothing ahead of that end to meet.'); else { commit(next); if (tool === 'trim') said(next); }
     return;
   }
   if (tool === 'fillet') {      // a corner point, or two lines (or arcs) that meet at one; several corners are selected first, then Fillet is picked
     const open = names => setPrompt({ fillet: names, x: at.x, y: at.y, text: lastValue(window.localStorage, FILLET_KEY, '5 mm') });
     const rows = edgesOf(current), edge = at.point ? null : nearestEdge(at.x, at.y);
     if (at.point && cornerEdges(current, at.point.name)) { filletFirst.current = null; setProblem(''); open([at.point.name]); return; }
-    if (edge && (edge.t === 'line' || edge.t === 'arc')) {
-      if (!filletFirst.current) { filletFirst.current = edge.name; setSelection(new Set([`e:${edge.name}`])); setProblem(''); setInferred('Now click the other line at the corner you want to round (or click the corner itself).'); return; }
-      const corner = sharedCorner(rows, filletFirst.current, edge.name);
+    if (edge && ROUNDED.includes(edge.t) && !copyOf(current, edge.name)) {
+      if (!filletFirst.current) { filletFirst.current = { name: edge.name, world: at.world }; setSelection(new Set([`e:${edge.name}`])); setProblem(''); setInferred('Now click the other shape, on the side that should stay (or click the corner itself).'); return; }
+      const first = filletFirst.current, corner = sharedCorner(rows, first.name, edge.name);
+      if (first.name === edge.name) return;
       filletFirst.current = null; setSelection(new Set());
-      if (!corner || !cornerEdges(current, corner)) { setProblem('Those two do not meet at a corner. Click two lines that share an end, or click the corner itself.'); return; }
+      if (!corner || !cornerEdges(current, corner)) { setProblem(''); setPrompt({ fillet: [], curves: [first, { name: edge.name, world: at.world }], x: at.x, y: at.y, text: lastValue(window.localStorage, FILLET_KEY, '5 mm') }); return; }      // no plain corner: an arc of its own, tangent to both (SK-039)
       setProblem(''); open([corner]); return;
     }
-    setProblem('Click a corner, or two lines that meet at one. To round several corners, select them first, then pick Fillet.');
+    setProblem('Click a corner, or the two shapes to round between. To round several corners, select them first, then pick Fillet.');
     return;
   }
   if (tool === 'mirror' && dynamicPick) {
@@ -93,12 +100,39 @@ export function runClick(ctx, at) {
   }
   if (tool === 'dimension' && variants.dimension && variants.dimension !== 'smart') {     // a run of dimensions: chain, baseline or ordinate
     const mode = variants.dimension;
-    if (!draft?.series && !at.point) { setProblem('Click the point the run starts from (its zero), then where its row goes, then each point to measure. Esc ends the run.'); return; }
+    // a line or a round shape instead of a point (DM-027): an upright or level line is measured along the run square to it, a circle or arc at its centre
+    const shape = !at.point && (!draft?.series || draft.series.along || draft.series.slanted) ? nearestEdge(at.x, at.y) : null;
+    if (shape && !draft?.series && isSlanted(current, shape)) {      // DM-027: a run square to a slanted line
+      if (mode === 'ordinate') { setProblem(ORDINATE_STRAIGHT); return; }
+      setProblem(''); setDraft({ series: { slanted: true, line: shape.name, last: { line: shape.name }, row: null, count: 0 } }); setInferred('A run square to that line. Click where its values go, or the next line, point or circle.'); return;
+    }
+    if (draft?.series?.slanted && !shape && !at.point) {
+      if (draft.series.count) { setProblem('Click a line, a point or a circle to measure, or Esc to end the run.'); return; }
+      setProblem(''); setDraft({ series: { ...draft.series, row: at.world } }); setInferred('Now click each line, point or circle to measure.'); return;
+    }
+    const toSide = shape && at.shift && (shape.t === 'circle' || shape.t === 'arc') && draft?.series;
+    if (toSide && !draft.series.slanted && !draft.series.line) { setProblem('The side of a circle is measured from a line. Start the run on a line.'); return; }
+    if (draft?.series?.slanted || toSide) {
+      const series = draft.series, gap = 24 / v.scale, spots = allPoints.slice(1).filter(Boolean), level = series.along === 'dx';
+      const row = series.slanted ? series.row : series.row !== null ? (level ? [0, series.row] : [series.row, 0]) : level ? [0, Math.min(...spots.map(q => q.v)) - 1.6 * gap] : [Math.max(...spots.map(q => q.u)) + 1.6 * gap, 0];
+      const made = lineStep(current, { ...series, row, last: series.slanted ? series.last : series.lastLine ? { line: series.lastLine } : { point: series.last } }, mode, { point: at.point, edge: shape, shift: at.shift, world: at.world }, { step: gap, spots, write: shownLength });
+      if (made.problem) { setProblem(made.problem); return; }
+      commit(made.model); setProblem(''); setInferred(`${shownLength(made.length)}. Click the next one, or Esc to end the run.`);
+      setDraft({ series: series.slanted ? { ...made.run, row: series.row } : { ...series, last: made.run.last.point || series.last, lastLine: made.run.last.line || null, count: made.run.count } });
+      return;
+    }
+    if (shape) {
+      const picked = runPick(current, shape, draft?.series?.along);
+      if (picked.problem) { setProblem(picked.problem); return; }
+      at = { ...at, point: picked.point };
+      if (!draft?.series) { setProblem(''); setDraft({ series: { zero: at.point.name, last: at.point.name, along: picked.along, row: null, count: 0, ...(shape.t === 'line' || shape.t === 'axis' ? { line: shape.name, lastLine: shape.name } : {}) } }); setInferred('Now click where the row of values goes, or the next point or line.'); return; }
+    }
+    if (!draft?.series && !at.point) { setProblem('Click the point or line the run starts from (its zero), then where its row goes, then each point to measure. Esc ends the run.'); return; }
     if (!draft?.series) { setProblem(''); setDraft({ series: { zero: at.point.name, last: at.point.name, along: null, row: null, count: 0 } }); setInferred('Now click where the row of values goes: below or above for a horizontal run, to a side for a vertical one (or click the next point straight away).'); return; }
     const run = draft.series;
     if (!at.point) {     // the placement click, as in SolidWorks: where it lands says which way the run goes and where its values sit
       if (run.count) { setProblem('Click a point to measure, or Esc to end the run.'); return; }
-      const zero = pointAt(current, run.zero), du = at.world[0] - zero.u, dv = at.world[1] - zero.v, along = Math.abs(dv) >= Math.abs(du) ? 'dx' : 'dy';
+      const zero = pointAt(current, run.zero), du = at.world[0] - zero.u, dv = at.world[1] - zero.v, along = run.along || (Math.abs(dv) >= Math.abs(du) ? 'dx' : 'dy');
       setDraft({ series: { ...run, along, row: along === 'dx' ? at.world[1] : at.world[0] } }); setProblem('');
       setInferred(`A ${along === 'dx' ? 'horizontal' : 'vertical'} run. Now click each point to measure${mode === 'chain' ? ', each from the one before' : ''}.`);
       return;
@@ -119,7 +153,7 @@ export function runClick(ctx, at) {
     const row = base + away * shift, spot = along === 'dx' ? [mode === 'ordinate' ? p.u : mid[0], row] : [row, mode === 'ordinate' ? p.v : mid[1]];
     const added = addDimension(current, { kind: along, a, b }, text), last = added.items.length - 1;
     commit({ ...added, items: added.items.map((item, index) => index === last ? { ...item, at: [spot[0] - mid[0], spot[1] - mid[1]], ...(mode === 'ordinate' ? { ordinate: true } : {}) } : item) });
-    setProblem(''); setDraft({ series: { ...run, last: p.name, along, count: run.count + 1 } });
+    setProblem(''); setDraft({ series: { ...run, last: p.name, lastLine: shape?.t === 'line' || shape?.t === 'axis' ? shape.name : null, along, count: run.count + 1 } });
     setInferred(`${text} ${mode === 'ordinate' ? 'from the zero' : mode === 'chain' ? 'from the last point' : 'from the first point'}. Click the next point, or Esc to end the run.`);
     return;
   }
@@ -148,6 +182,15 @@ export function runClick(ctx, at) {
       if (placed && found) { setProblem(''); setPrompt({ ...(kind === 'gap' ? { gapOf: { point: a, line: b } } : { betweenOf: { line: a, other: b } }), at: placed.at, x: at.x, y: at.y, text: shownLength(found.distance) }); }
       return;
     }
+    // a point (or a circle's centre) to a line, square to it; one more click places it. False when the point is an end of the line.
+    const measureToLine = (model, point, line) => {
+      if (line.a === point || line.b === point) return false;
+      const kind = pointToLineKind(pointAt(model, line.a), pointAt(model, line.b));
+      if (kind) { startPlacing({ a: point, b: line.a, kind, toLine: line.name }); return true; }
+      if (!pointLine(model, point, line.name)) return false;      // a sloping line
+      setProblem(''); setPrompt(null); setDraft({ placeApart: { kind: 'gap', a: point, b: line.name } });
+      return true;
+    };
     if (draft?.placeBetween) {     // a line and a centre line: beyond the centre line measures to the line's mirror image (the full width), as SolidWorks does
       const { line, axis } = draft.placeBetween, edge = edgesOf(current).find(row => row.name === line), p = edge && pointAt(current, edge.a), q = edge && pointAt(current, edge.b);
       const side = p && q ? axisSide(current, axis, [(p.u + q.u) / 2, (p.v + q.v) / 2]) : 0, beyond = side !== 0 && axisSide(current, axis, at.world) === -side;
@@ -165,6 +208,13 @@ export function runClick(ctx, at) {
       // a circle or arc, then a point or another circle or arc: the distance between them, centre or (Shift) rim, as SolidWorks (audit SK-010)
       const rims = target.edge && rimPairTarget(current, target, { pointName: at.point?.name, other: near && near.name !== target.edge ? near.name : null, shift: at.shift, world: at.world });
       if (rims) { startPlacing(rims); return; }
+      // a circle or arc and a straight line, in either order: from its centre square to the line, as SolidWorks, Fusion and Onshape do. It gave the
+      // circle's diameter, or the line's length, over-defining the sketch (hand trial 2026-12-13)
+      const round = row => row?.t === 'circle' || row?.t === 'arc', straight = row => row?.t === 'line' || row?.t === 'axis';
+      const firstEdge = near && edgesOf(current).find(row => row.name === (target.edge || target.line)), pairOf = [firstEdge, near], ring = pairOf.find(round), side = pairOf.find(straight);
+      if (ring && side && measureToLine(current, ring.c, side)) return;
+      // a line, then a point: the distance between them, as the point first gives. It placed the line's own length (found by hand, 2026-12-14). Ctrl places.
+      if (target.line && at.point && !at.noAuto && measureToLine(current, at.point.name, edgesOf(current).find(row => row.name === target.line))) return;
       if (!anotherLine && !thirdPoint) { setDraft(null); const placed = placedTarget(current, target, at.world); if (placed) askDimension(placed, at); return; }
     }
     if (draft?.place && at.point && ![draft.a, draft.b].includes(at.point.name)) {     // a third point: the angle at the second one between the rays to the first and the third (as before the placement click existed)
@@ -198,13 +248,7 @@ export function runClick(ctx, at) {
       startPlacing(rimTarget(current, draft.a, edge.name, at.shift, at.world)); return;
     }
     if (draft?.a && (edge?.t === 'line' || edge?.t === 'axis')) {      // a point, then a line: its distance to the line, square to it
-      const kind = edge.a !== draft.a && edge.b !== draft.a && pointToLineKind(pointAt(current, edge.a), pointAt(current, edge.b));
-      if (kind) startPlacing({ a: draft.a, b: edge.a, kind, toLine: edge.name });
-      else {     // a sloping line: the distance square to it
-        const found = edge.a !== draft.a && edge.b !== draft.a && pointLine(current, draft.a, edge.name);
-        if (found) { setProblem(''); setDraft({ placeApart: { kind: 'gap', a: draft.a, b: edge.name } }); }     // one more click places it
-        else setProblem('A point cannot be measured to a line that it is an end of.');
-      }
+      if (!measureToLine(current, draft.a, edge)) setProblem('A point cannot be measured to a line that it is an end of.');
       return;
     }
     // a line while the box for another line's length is still open: the angle between the two (hand build item 9), unless they are parallel
@@ -216,13 +260,14 @@ export function runClick(ctx, at) {
         return;
       }
       const apart = Number.isFinite(between) && lineGap(current, first.name, edge.name);     // parallel lines: the distance between them
-      const axisPick = [first, edge].find(row => row.t === 'axis'), linePick = [first, edge].find(row => row.t === 'line');
+      const axisPick = [first, edge].find(row => row.t === 'axis') || [first, edge].find(row => isCentreLine(current, row)), linePick = [first, edge].find(row => row !== axisPick && row.t === 'line');
       if (apart && axisPick && linePick) {     // a line and a centre line: one more click, on its side (to the centre line) or beyond (the full width)
         setProblem(''); setPrompt(null); setDraft({ placeBetween: { line: linePick.name, axis: axisPick.name } }); return;
       }
       if (apart) { setProblem(''); setPrompt(null); setDraft({ placeApart: { kind: 'between', a: first.name, b: edge.name } }); return; }     // one more click places it
     }
-    if (edge?.t === 'line' || edge?.t === 'axis') startPlacing({ a: edge.a, b: edge.b, line: edge.name });
+    if (edge?.t === 'spline') askPathLength([edge.name], [at.x, at.y]);      // DM-019: its length
+    else if (edge?.t === 'line' || edge?.t === 'axis') startPlacing({ a: edge.a, b: edge.b, line: edge.name });
     else if (edge?.t === 'arc' || edge?.t === 'circle') startPlacing({ edge: edge.name, ...(at.shift ? { rim: at.world } : {}) });     // Shift: a distance from it goes to its side (SK-010)
     else if (edge?.t === 'ellipse') {     // an ellipse: the half-axis the click is nearer to (the long one near an end of it, the short one near a side)
       const c = pointAt(current, edge.c), turn = edge.turn || 0;
@@ -253,7 +298,8 @@ export function runClick(ctx, at) {
     if (a === b) return;
     const [next, name] = addEdge(m, tool, { a, b }); m = next;
     const p = pointAt(m, a), q = pointAt(m, b), wide = Math.abs(q.u - p.u), tall = Math.abs(q.v - p.v);
-    const auto = getValues()['sketch.autoConstrain'] !== false && !at.noAuto;
+    const held = value => value.onEdges?.some(edge => edge.startsWith('mid:'));
+    const auto = getValues()['sketch.autoConstrain'] !== false && !at.noAuto && !(held(draft.start) && !at.point && held(at));      // from middle to middle: both ends are held, so level would say it again
     const level = auto && tool === 'line' && tall <= wide * 0.05, upright = auto && !level && wide <= tall * 0.05;
     // A line snapped square or parallel to one that is already held level or upright gets only its own H or V, as in SolidWorks: the
     // Perpendicular or Parallel rule would say the same again, and the two together made a plain L of six lines Over-defined.
@@ -263,7 +309,8 @@ export function runClick(ctx, at) {
     else if (upright) { m = addRule(m, 'vertical', [name]); setInferred('Made the line vertical because it is nearly upright. Select the V relation and press Delete to undo that.'); }
     const rule = m.items.find(item => (item.t === 'horizontal' || item.t === 'vertical') && item.refs?.length === 1 && item.refs[0] === name);
     if (direction) setInferred(`Made the line ${at.direction.kind} to ${at.direction.edge}. Select its relation and press Delete to undo that.`);      // said after the automatic level or upright rule's note, so this one is the one read
-    if (!at.point && at.onEdges?.length) setInferred(`The new point is on ${at.onEdges.join(' and ')}${at.onEdges.length > 1 ? ' (their crossing)' : ''}, held there by a relation. Select it and press Delete to undo that.`);
+    if (!at.point && held(at)) setInferred(`The new point is at the middle of ${at.onEdges[0].slice(4)}, held there by a relation. Select it and press Delete to undo that.`);
+    else if (!at.point && at.onEdges?.length) setInferred(`The new point is on ${at.onEdges.join(' and ')}${at.onEdges.length > 1 ? ' (their crossing)' : ''}, held there by a relation. Select it and press Delete to undo that.`);
     commit(m);
     if (rule) autoRule.current = [...autoRule.current, { t: rule.t, line: name, text: `${rule.t} ${name}` }];
     const closed = at.point && draft.first?.name === at.point.name;

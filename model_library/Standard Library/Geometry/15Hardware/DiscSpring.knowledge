@@ -1,0 +1,15 @@
+knowledge Geometry.Hardware.DiscSpring {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "A stack of disc springs of DIN 2093 (series A stiff, B softer) on an axis line";
+  input type "the series of DIN 2093: A is stiff, B softer";
+  input diameter "the outside diameter";
+  input parallel "how many discs lie in each other";
+  input series "how many packs stand against each other";
+  input travel "how far the stack is pressed";
+  input material "the material, for the weight";
+  input axis "the axis line: starts where the part begins and runs the way it goes";
+  input axisSolid "the body whose round face, rim or edge is clicked for the axis";
+  input axisAt "a click on that round face, rim or edge";
+  aliases { "belleville washer"; "belleville spring"; "cup spring"; "conical washer"; }
+  shows { section component; kind add; why "a machine part of its own"; }
+}

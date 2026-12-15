@@ -415,11 +415,11 @@ class Part:
 
     def source(self, outputs: list | None = None) -> str:
         outputs = outputs if outputs is not None else [name for name in [self.part, *self.pieces] if name]
-        ports = ''.join(f'    output {self.kinds.get(name, "Solid")} {("part" if index == 0 else f"piece{index}")} source algorithm.{self.refs[name]};\n'
+        ports = ''.join(f'    output {self.kinds.get(name, "Solid")} {("part" if index == 0 else f"piece{index}")} source steps.{self.refs[name]};\n'
                         for index, name in enumerate(outputs))
         body = ''.join(f'    {line}\n' for line in self.lines)
-        return (f'MT {self.class_name} {{\n  descriptor {{ usage Template; }}\n  methodSignature {{\n{ports}  }}\n  configuration {{ }}\n'
-                f'  algorithm {{\n{body}  }}\n}}\n')
+        return (f'MT {self.class_name} {{\n  descriptor {{ usage Template; }}\n  outputs {{\n{ports}  }}\n  parameters {{ }}\n'
+                f'  steps {{\n{body}  }}\n}}\n')
 
     def report(self, measured: dict | None) -> str:
         if not self.calls:
@@ -1152,7 +1152,7 @@ class StepAgent:
                 inputs.update(placing.extrude_inputs(call['extent'], facts, role, refs, part_box))
                 said = [{'relation': next(iter(call['extent'])), 'mine': 'extrude', 'to': call['extent'].get('up_to', 'part'),
                          **({'mm': call['extent']['depth']} if 'depth' in call['extent'] else {})}]
-                kept = {'written': {key: inputs[key] for key in ('distance', 'reverse', 'plane')}}
+                kept = {'written': {key: inputs[key] for key in ('distance', 'flip', 'plane')}}
                 extent = call['extent']
                 note = '// placed: ' + (f'{extent["depth"]:g} deep' if 'depth' in extent else 'through the part' if extent.get('through') else f'up to {extent["up_to"]}')
         except relations.Unresolved as error:

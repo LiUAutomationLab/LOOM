@@ -1,0 +1,12 @@
+knowledge Geometry.Operations.PlyDrape {
+  source "written by Claude with the class, 2026-12-14; not reviewed by a person";
+  works "One ply of woven cloth laid on a face: its shear and its flat pattern";
+  notFor "the lay-up, thickness and mass of all the plies together: use PlyStack. A bent sheet-metal part: use FlatPattern";
+  input surface "the one face the ply is laid on";
+  input at "the point where the ply is laid down first; empty is the middle of the face";
+  input angle "the angle of the fibres from the 0 degree direction, turning left as seen from outside the face";
+  input lockingAngle "the shear at which the cloth begins to wrinkle: 40 degrees is typical, not a value of your material";
+  input cell "the size of one cell of the net; 0 gives about 1200 cells";
+  input thickness "the thickness of the flat ply";
+  aliases { "drape"; "draping"; "flat ply"; "ply flat pattern"; "ply shear"; "fishnet"; "ply book"; }
+}

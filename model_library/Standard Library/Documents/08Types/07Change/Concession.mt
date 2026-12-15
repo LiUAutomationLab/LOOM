@@ -1,6 +1,6 @@
 MT Concession extends Documents.Profiles.FormProfile {
   descriptor { role Declaration; spsMapping "placeholder"; layer "catalogue"; profile "form"; family ""; catalogue ""; effectivity "required"; act "authority signed effective"; }
-  naturalLanguage {
+  about {
     summary "Permission to use or release something that does not meet its requirement.";
     concepts {
       Documents.Type;

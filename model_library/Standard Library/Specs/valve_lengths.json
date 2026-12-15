@@ -1,0 +1,43 @@
+{
+ "EN 1092-1": {
+  "note": "Face to face of flanged valves, EN 558: basic series 14 gate, 1 globe, ball and check, 20 butterfly between flanges (nominal bore mm: length mm).",
+  "valves": {
+   "gate": ["EN 558 series 14", {"15": 115, "20": 120, "25": 125, "32": 130, "40": 140, "50": 150, "65": 170, "80": 180, "100": 190, "125": 200, "150": 210, "200": 230, "250": 250, "300": 270}],
+   "globe": ["EN 558 series 1", {"15": 130, "20": 150, "25": 160, "32": 180, "40": 200, "50": 230, "65": 290, "80": 310, "100": 350, "125": 400, "150": 480, "200": 600, "250": 730, "300": 850}],
+   "ball": ["EN 558 series 1", {"15": 130, "20": 150, "25": 160, "32": 180, "40": 200, "50": 230, "65": 290, "80": 310, "100": 350, "125": 400, "150": 480, "200": 600, "250": 730, "300": 850}],
+   "check": ["EN 558 series 1", {"15": 130, "20": 150, "25": 160, "32": 180, "40": 200, "50": 230, "65": 290, "80": 310, "100": 350, "125": 400, "150": 480, "200": 600, "250": 730, "300": 850}],
+   "butterfly": ["EN 558 series 20", {"50": 43, "65": 46, "80": 46, "100": 52, "125": 56, "150": 56, "200": 60, "250": 68, "300": 78}]
+  },
+  "sources": {
+   "series 1": "ARI-Armaturen data sheet 040010-2, FTF series 1 to DIN EN 558, DN15 to DN300",
+   "series 14": "Spirax Sarco product handbook, DIN 3202 F4, DN15 to DN40; AVK data sheets 26/35 and 06/75, EN 558 series 14, DN40 to DN200; DN250 and DN300 from two tender lists that name series 14",
+   "series 20": "Landefeld catalogue page 547, EN 558-1 series 20, DN50 to DN150; Tianjin Union Valve sheet, ISO 5752 wafer, DN50 to DN300"
+  }
+ },
+ "Class 150": {
+  "note": "Face to face of flanged valves, ASME B16.10 Class 150 (nominal bore mm: length mm). Gate solid wedge, globe, swing check, ball short pattern.",
+  "valves": {
+   "gate": ["ASME B16.10", {"15": 108, "20": 117, "25": 127, "32": 140, "40": 165, "50": 178, "65": 190, "80": 203, "100": 229, "125": 254, "150": 267, "200": 292, "250": 330, "300": 356}],
+   "globe": ["ASME B16.10", {"15": 108, "20": 117, "25": 127, "32": 140, "40": 165, "50": 203, "65": 216, "80": 241, "100": 292, "125": 356, "150": 406, "200": 495, "250": 622, "300": 698}],
+   "check": ["ASME B16.10", {"15": 108, "20": 117, "25": 127, "32": 140, "40": 165, "50": 203, "65": 216, "80": 241, "100": 292, "125": 330, "150": 356, "200": 495, "250": 622, "300": 698}],
+   "ball": ["ASME B16.10", {"15": 108, "20": 117, "25": 127, "32": 140, "40": 165, "50": 178, "65": 190, "80": 203, "100": 229, "150": 267, "200": 292, "250": 330, "300": 356}],
+   "butterfly": ["", {}]
+  },
+  "sources": {
+   "ASME B16.10": "wermac.org/valves/dim_valves_ff.html and blog.projectmaterials.com/valves/asme-b16-10-valve-face-to-face, the same values on both; swing check NPS 5 and 6 from the note on wermac.org"
+  }
+ },
+ "Class 300": {
+  "note": "Face to face of flanged valves, ASME B16.10 Class 300 (nominal bore mm: length mm). Gate solid wedge, globe, swing check (from NPS 1), ball short pattern.",
+  "valves": {
+   "gate": ["ASME B16.10", {"15": 140, "20": 152, "25": 165, "32": 178, "40": 190, "50": 216, "65": 241, "80": 282, "100": 305, "125": 381, "150": 403, "200": 419, "250": 457, "300": 502}],
+   "globe": ["ASME B16.10", {"15": 152, "20": 178, "25": 203, "32": 216, "40": 229, "50": 267, "65": 292, "80": 318, "100": 356, "125": 400, "150": 444, "200": 559, "250": 622, "300": 711}],
+   "check": ["ASME B16.10", {"25": 216, "32": 229, "40": 241, "50": 267, "65": 292, "80": 318, "100": 356, "125": 400, "150": 444, "200": 533, "250": 622, "300": 711}],
+   "ball": ["ASME B16.10", {"15": 140, "20": 152, "25": 165, "32": 178, "40": 190, "50": 216, "65": 241, "80": 282, "100": 305, "150": 403, "200": 419, "250": 457, "300": 502}],
+   "butterfly": ["", {}]
+  },
+  "sources": {
+   "ASME B16.10": "blog.projectmaterials.com/valves/asme-b16-10-valve-face-to-face, one page only"
+  }
+ }
+}

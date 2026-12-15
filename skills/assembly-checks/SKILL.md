@@ -1,9 +1,11 @@
 ---
 name: assembly-checks
-description: Check an assembly the way an engineer does: how it is held, overlaps, loose parts, flush faces, fastener fit, missing welds, mass and tipping, motion. Fix the model, not the check. Use when an assembly is built and must be shown sound before it is called done, or when parts collide, float, tip over or a check fails.
-when: [check the assembly, assembly checks, assembly review, interference, interfere, collide, parts collide, collision, clash, parts overlap, every part connected, part connected, floating part, touches nothing, held together, flush faces, flicker, fastener fit, missing weld, weld coverage, centre of mass, center of mass, tip over, sweep clear]
+description: Check an assembly the way an engineer does: how it is held, overlaps, loose parts, flush faces, fastener fit, missing welds, mass and tipping, motion. Fix the model, not the check. Use when an assembly is built and must be shown sound before it is called done, or when parts collide, float, tip over or a check fails. Not for checking one part against its description (check-against-description).
+when: [check the assembly, assembly checks, assembly review, interference, interfere, collide, parts collide, collision, clash, parts overlap, every part connected, part connected, floating part, touches nothing, held together, flush faces, flicker, fastener fit, missing weld, weld coverage, centre of mass, center of mass, tip over, sweep clear, overlap, overlaps]
+says: [in the assembly overlap]
 tools: [eval.list, draft.measure, draft.verify, draft.state, draft.insert, draft.set_input, mt.describe_class, project.rules, view.look, skill.read]
 checks: [model.builds, assembly.mates, assembly.connected, geometry.interference, faces.coplanar]
+kinds: [assembly]
 uses: [assembly-mating, check-by-looking]
 ---
 # Checking an assembly
@@ -19,7 +21,7 @@ the part) before the next. Never "fix" a finding by changing the check's argumen
 |---|---|---|
 | `assembly.mates` | no: reads the text | 1 s |
 | `model.builds` | yes | a few s |
-| `geometry.interference`, `assembly.connected`, `faces.coplanar` | yes (one build, shared) | 1-20 s |
+| `geometry.interference`, `assembly.connected`, `faces.coplanar`, `assembly.holes` | yes (one build, shared) | 1-20 s |
 | `fasteners.fit`, `weld.coverage` | yes | 5-20 s |
 | `geometry.mass`, `geometry.stability`, `motion.tip_margin` | yes | a few s |
 | `motion.joint_reach`, `motion.sweep_clear` | rebuild once per frame | 10-90 s |
@@ -31,7 +33,7 @@ on one draft share one build, so after `model.builds` the geometric ones are qui
 
 ## The order, and what each check answers
 
-In order: `assembly.mates` (how it is held: a base, every part mated, in context, in hole or on layout, mates onto frames the parts give), `assembly.connected` (parts that touch nothing, or hang on one neighbour), `geometry.interference` (parts that overlap), `faces.coplanar` (flush faces that flicker), `fasteners.fit` (fasteners that fit their holes and threads), `weld.coverage` (joints missing a weld), `geometry.mass` and `geometry.stability` (mass, centre of mass, whether it stands), and for a mechanism `motion.sweep_clear` and `motion.joint_reach`. What each failing result looks like, what it means and the change to make in the model is in the reference file checks (`skill_read assembly-checks` with `reference=checks`).
+In order: `assembly.mates` (how it is held: a base, every part mated, in context, in hole or on layout, mates onto frames the parts give), `assembly.connected` (parts that touch nothing, or hang on one neighbour), `geometry.interference` (parts that overlap), `faces.coplanar` (flush faces that flicker), `assembly.holes` (holes of neighbouring parts on one line), `fasteners.fit` (fasteners that fit their holes and threads), `weld.coverage` (joints missing a weld), `geometry.mass` and `geometry.stability` (mass, centre of mass, whether it stands), `watch.values` (limits the user set by hand: none may leave its range), and for a mechanism `motion.sweep_clear` and `motion.joint_reach`. What each failing result looks like, what it means and the change to make in the model is in the reference file checks (`skill_read assembly-checks` with `reference=checks`).
 
 ## The faults, and the change to make in the model
 
@@ -44,6 +46,7 @@ In order: `assembly.mates` (how it is held: a base, every part mated, in context
 | connected: floating part | an offset or frame leaves a gap | put the frame on the face the part sits on; offset 0 |
 | connected: dangling where it should sit on two | it reaches only one support | size or place it from the parameters of both supports |
 | coplanar pair | a part drawn twice, or a thin part inside a face | remove the copy; set the thin part on the face, not in it |
+| holes: 0.5 mm off, "move the second part's hole by (...)" | the two parts place their holes from different numbers | one parameter or one frame for both holes; not a nudge of one number |
 | fasteners: overlaps, no clearance hole | screw placed without a hole | a hole feature at the screw; FastenerInHole |
 | weld: unwelded joint | members touch, no bead | WeldAtContact on that pair (or say it is bolted) |
 | stability: tips, low tip angle | centre of mass high or outside the footprint | wider base, heavier parts lower |
@@ -65,7 +68,9 @@ frames, `wallSeat` and `gussetSeat`, worked out from the same parameters (`wallF
   wall touches only the gusset it overlaps), and assembly.mates still passes: the mates are well formed, the frames are in the
   wrong place. That is why the text check comes first but never alone.
 
-## Checks before finishing
+## Check before you finish
+
+Run each with `draft_measure` (design agent) or `measure` (Chat); a person can rerun any with `/check <id>`.
 
 - `assembly.mates`: 0 issues (text only: run it after every mate you add).
 - `model.builds` with 0 warnings; `geometry.interference` 0 (or only overlaps a person allowed).

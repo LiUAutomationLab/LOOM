@@ -17,8 +17,11 @@ from __future__ import annotations
 
 import math
 
+from mtstudio.kernel.geometry_mechanism import touching
+
 KINDS = ('coincident', 'distance', 'angle', 'parallel', 'perpendicular', 'tangent', 'concentric', 'insert', 'point on axis', 'flush')
 MET = 1e-7          # a mate is met when every residual (lengths over the assembly size, angles in radians) is below this
+STEP = math.radians(15)      # a hinge is driven at most this far at once
 RANK = 1e-6         # singular values below this x the largest are no condition
 
 
@@ -55,9 +58,9 @@ def conditions(kind, a, b):
     pair = {ka, kb}
     if kind == 'insert':
         return 5
-    if kind == 'parallel':
-        return 2
-    if kind in ('perpendicular', 'angle'):
+    if kind in ('parallel', 'perpendicular'):      # an axis lying along a face is one condition, standing on it two; two of a kind the other way round
+        return 2 if (kind == 'parallel') == (ka == kb) else 1
+    if kind == 'angle':
         return 1
     if kind == 'tangent':
         if pair == {'axis'}:
@@ -103,18 +106,23 @@ def residuals(mate, a, b, scale, signs):
     out = []
     if kind == 'insert':
         target = b['d'] * signs[0] * (-1 if flip else 1)
-        return [*(a['d'] - target), *((a['p'] - b['p'] - b['d'] * gap) / scale)]
+        return [*(a['d'] - target), *((a['p'] - b['p'] - b['d'] * gap * b.get('outward', 1.0)) / scale)]     # the gap goes out of the target part
     if kind == 'flush':
         flip = not flip
     if kind == 'tangent':
-        gap = gap + a['r'] + b['r']
+        gap = gap + touching(a, b)
     elif kind in ('coincident', 'concentric'):
         gap = 0.0
-    if kind == 'parallel':
+    mixed = {ka, kb} == {'plane', 'axis'}      # a face is compared as a face: its normal stands square to it
+    if kind == 'parallel' and not mixed or kind == 'perpendicular' and mixed:
         return list(np.cross(a['d'], b['d']))
-    if kind == 'perpendicular':
+    if kind in ('parallel', 'perpendicular'):
         return [float(np.dot(a['d'], b['d']))]
     if kind == 'angle':
+        if mixed:       # 0 lies along the face, 90 deg stands on it
+            return [float(np.dot(a['d'], b['d'])) - math.sin(angle) * (-1.0 if flip else 1.0)]
+        if mate.get('hinge') is not None:       # about the hinge the two parts share: the angle with its sign, so the linkage is not mirrored
+            return [_wrapped(_turn_about(b['d'], a['d'], mate['hinge']) - mate['turn'])]
         if ka == kb == 'plane':
             return [float(np.dot(a['d'], b['d'] if flip else -b['d'])) - math.cos(angle)]
         return [signs[0] * float(np.dot(a['d'], b['d'])) - math.cos(angle)]
@@ -126,7 +134,8 @@ def residuals(mate, a, b, scale, signs):
         plane, other = (a, b) if ka == 'plane' else (b, a)
         if other['kind'] == 'axis':
             out.append(float(np.dot(other['d'], plane['d'])))
-        out.append((float(np.dot(other['p'] - plane['p'], plane['d'])) - signs[0] * gap) / scale)
+        side = (-1.0 if flip else 1.0) if kind == 'tangent' else signs[0]      # a shaft on a face lies outside it, wherever it was drawn
+        out.append((float(np.dot(other['p'] - plane['p'], plane['d'])) - side * gap) / scale)
         return out
     if ka == kb == 'axis':
         out += list(np.cross(a['d'], b['d']))
@@ -146,6 +155,50 @@ def residuals(mate, a, b, scale, signs):
     if kind in ('distance', 'tangent'):
         return [(float(np.linalg.norm(off)) - gap) / scale]
     return list(off / scale)
+
+
+def _wrapped(angle):
+    return (angle + math.pi) % (2 * math.pi) - math.pi
+
+
+def _turn_about(b, a, axis):
+    """The angle from direction b to direction a about `axis`, counter-clockwise seen from the end `axis` points to."""
+    np = _np()
+    return math.atan2(float(np.dot(np.cross(b, a), axis)), float(np.dot(a, b)))
+
+
+def _hinged(mates, base):
+    """The mates with, for each angle mate between two parts that also share an axis (a hinge) square to both directions, that axis (`hinge`), the
+    signed angle to reach (`turn`) and the one the parts are drawn at (`drawn`). The cosine alone does not know +120 from -120 degrees: a crank
+    driven past a quarter turn came out on the other side. The side is the one the parts are drawn on; drawn in line, counter-clockwise about the
+    hinge taken along +x, +y or +z. A negative angle is the other side."""
+    np = _np()
+    out = []
+    for mate, (a, b) in zip(mates, base):
+        kinds = (a['kind'], b['kind'])
+        out.append(mate)
+        if mate['kind'] != 'angle' or kinds[0] != kinds[1] or kinds[0] == 'point':
+            continue
+        pair = {mate['from'], mate['to']}
+        for other, (c, d) in zip(mates, base):
+            if {other['from'], other['to']} != pair or other['kind'] not in ('concentric', 'insert', 'coincident') or c['kind'] != 'axis' or d['kind'] != 'axis':
+                continue
+            side = d if other['to'] == mate['to'] else c
+            own = c if side is d else d
+            if abs(float(np.dot(side['d'], b['d']))) > 1e-6 or abs(float(np.dot(own['d'], a['d']))) > 1e-6:
+                continue
+            axis = side['d'] * (1.0 if side['d'][int(np.argmax(np.abs(side['d'])))] > 0 else -1.0)
+            # the directions as they stand once the part is on its hinge: where the axes are not in line yet, the part is laid onto it first
+            lead = own['d'] * (1.0 if float(np.dot(own['d'], axis)) >= 0 else -1.0)
+            bend = np.cross(lead, axis)
+            size = float(np.linalg.norm(bend))
+            laid = rotation(bend / size * math.atan2(size, float(np.dot(lead, axis)))) @ a['d'] if size > 1e-9 else a['d']
+            straight = math.pi if kinds[0] == 'plane' and not mate['flip'] else 0.0      # two faces at 0 stand against each other
+            drawn = _wrapped(_turn_about(b['d'], laid, axis) - straight)
+            side_of = -1.0 if -math.pi + 1e-6 < drawn < -1e-6 else 1.0
+            out[-1] = {**mate, 'hinge': axis, 'turn': side_of * mate['angle'] + straight, 'drawn': drawn + straight}
+            break
+    return out
 
 
 def _signs(mate, a, b):
@@ -175,9 +228,11 @@ def solve(entities, mates, moving, iterations=200, fixed=()):
         for key in ('from', 'to'):
             if not 0 <= mate[key] <= moving:
                 raise ValueError(f'Mate {index + 1}: part {mate[key]} does not exist (0 is the fixed part, 1 to {moving} the parts that move)')
-    base = [({'kind': a['kind'], 'p': np.array(a['p'], float), 'd': None if a.get('d') is None else np.array(a['d'], float), 'r': float(a.get('r') or 0.0)},
-             {'kind': b['kind'], 'p': np.array(b['p'], float), 'd': None if b.get('d') is None else np.array(b['d'], float), 'r': float(b.get('r') or 0.0)})
-            for a, b in entities]
+    def plain(e):
+        return {'kind': e['kind'], 'p': np.array(e['p'], float), 'd': None if e.get('d') is None else np.array(e['d'], float), 'r': float(e.get('r') or 0.0),
+                'outside': e.get('outside'), 'outward': e.get('outward', 1.0)}
+    base = [(plain(a), plain(b)) for a, b in entities]
+    mates = _hinged(mates, base)
     points = [e['p'] for pair in base for e in pair]
     span = float(np.max(np.ptp(np.array(points), axis=0))) if points else 0.0
     scale = max(span, 1e-3)
@@ -194,10 +249,18 @@ def solve(entities, mates, moving, iterations=200, fixed=()):
         k = slots[part]
         w, t = x[k:k + 3], x[k + 3:k + 6] * scale
         R, c = rotation(w), centres[part - 1]
-        return {'kind': e['kind'], 'p': R @ (e['p'] - c) + c + t, 'd': None if e['d'] is None else R @ e['d'], 'r': e['r']}
+        return {**e, 'p': R @ (e['p'] - c) + c + t, 'd': None if e['d'] is None else R @ e['d']}
+
+    share = [1.0]        # how far the angles with a sign have been turned from where they are drawn (see the steps below)
+
+    def turned(mate, x):
+        if mate.get('hinge') is None:
+            return mate
+        hinge = posed(x, mate['to'], {'kind': 'axis', 'p': np.zeros(3), 'd': mate['hinge'], 'r': 0.0})['d']
+        return {**mate, 'hinge': hinge, 'turn': mate['drawn'] + share[0] * (mate['turn'] - mate['drawn'])}
 
     def each(x):
-        return [residuals(mate, posed(x, mate['from'], a), posed(x, mate['to'], b), scale, sign) for mate, (a, b), sign in zip(mates, base, signs)]
+        return [residuals(turned(mate, x), posed(x, mate['from'], a), posed(x, mate['to'], b), scale, sign) for mate, (a, b), sign in zip(mates, base, signs)]
 
     def F(x):
         return np.array([v for rows in each(x) for v in rows], float)
@@ -211,36 +274,90 @@ def solve(entities, mates, moving, iterations=200, fixed=()):
             J[:, i] = (F(step) - f0) / h
         return J
 
-    x = np.zeros(6 * len(slots))
-    f = F(x)
-    cost = float(f @ f)
-    damping, used = 1e-3, 0
-    for used in range(1, iterations + 1):
-        if cost < 1e-28 or not slots:
-            break
-        J = jacobian(x, f)
-        A, g = J.T @ J, J.T @ f
-        improved = False
-        for _ in range(12):
-            try:
-                dx = -np.linalg.solve(A + damping * (np.diag(np.diag(A)) + np.eye(len(x))), g)
-            except np.linalg.LinAlgError:
-                damping *= 10
-                continue
-            trial = x + dx
-            ft = F(trial)
-            ct = float(ft @ ft)
-            if ct < cost:
-                small = float(np.linalg.norm(dx)) < 1e-14
-                x, f, cost = trial, ft, ct
-                damping = max(damping / 5, 1e-12)
-                improved = True
-                if small:
-                    improved = False
+    def descend(x):
+        """(the pose nearest x where the residuals are smallest, the residuals, their square sum, the steps taken)."""
+        f = F(x)
+        cost = float(f @ f)
+        damping, used = 1e-3, 0
+        for used in range(1, iterations + 1):
+            if cost < 1e-28 or not slots:
                 break
-            damping *= 6
-        if not improved:
-            break
+            J = jacobian(x, f)
+            A, g = J.T @ J, J.T @ f
+            improved = False
+            for _ in range(12):
+                try:
+                    dx = -np.linalg.solve(A + damping * (np.diag(np.diag(A)) + np.eye(len(x))), g)
+                except np.linalg.LinAlgError:
+                    damping *= 10
+                    continue
+                trial = x + dx
+                ft = F(trial)
+                ct = float(ft @ ft)
+                if ct < cost:
+                    small = float(np.linalg.norm(dx)) < 1e-14
+                    x, f, cost = trial, ft, ct
+                    damping = max(damping / 5, 1e-12)
+                    improved = True
+                    if small:
+                        improved = False
+                    break
+                damping *= 6
+            if not improved:
+                break
+        return x, f, cost, used
+
+    # A hinge driven far is turned there in steps, each solved from the last, so the parts hung on it follow and a linkage keeps the way it is
+    # put together (a four-bar in one go could end up crossed). Where the steps end short of the mates, one go from the drawn places is tried too.
+    far = max((abs(mate['turn'] - mate['drawn']) for mate in mates if mate.get('hinge') is not None), default=0.0)
+    rest = np.zeros(6 * len(slots))
+    steps = math.ceil(far / STEP) if far > STEP else 0
+    x, used = rest, 0
+    for k in range(steps):
+        share[0] = k / steps
+        x, _, _, count = descend(x)
+        used += count
+    share[0] = 1.0
+    x, f, cost, count = descend(x)
+    used += count
+    if steps and max((abs(float(v)) for v in f), default=0.0) > MET:
+        again = descend(rest)
+        if again[2] < cost:
+            x, f, cost, _ = again
+    # A part drawn exactly the wrong way round is first turned half round about one of its own ways across (x, or y, or z), so it lands straight: the
+    # small turns below leave it at a chance angle (a block came out askew on its plate, gap audit AS-079).
+    def straight():
+        first = rest.copy()
+        for mate, (a, b) in zip(mates, base):
+            if a['kind'] != 'plane' or b['kind'] != 'plane' or mate['kind'] not in ('coincident', 'distance', 'flush'):
+                continue
+            part, own = (mate['from'], a) if mate['from'] in slots else (mate['to'], b)
+            same = float(np.dot(a['d'], b['d']))
+            wrong = same < -0.9999 if bool(mate['flip']) != (mate['kind'] == 'flush') else same > 0.9999
+            if part in slots and wrong:
+                across = next(i for i in range(3) if abs(float(own['d'][i])) < 0.9 and abs(abs(float(own['d'][i]))) == min(abs(float(v)) for v in own['d']))
+                turn = np.zeros(3)
+                turn[across] = 1.0
+                turn = turn - own['d'] * float(np.dot(turn, own['d']))
+                first[slots[part]:slots[part] + 3] = turn / float(np.linalg.norm(turn)) * math.pi
+        return first
+    if slots and np.any(straight()):
+        again = descend(straight())
+        if again[2] < max(cost, MET * MET):
+            x, f, cost, _ = again
+    # A part drawn exactly the wrong way round (a top face to go onto a top face) has no slope to turn along: it is started a little turned, about
+    # each axis, then well turned, until the mates are met.
+    for size in (0.1, 1.2):
+        for axis in range(3):
+            if max((abs(float(v)) for v in f), default=0.0) <= MET or not slots:
+                break
+            first = rest.copy()
+            for k in slots.values():
+                first[k + axis] = size
+                first[k + (axis + 1) % 3] = size / 7
+            again = descend(first)
+            if again[2] < cost:
+                x, f, cost, _ = again
     J = jacobian(x, f)
     values = np.linalg.svd(J, compute_uv=False) if J.size else np.zeros(0)
     rank = int(np.sum(values > RANK * max(1.0, float(values[0]) if len(values) else 1.0)))

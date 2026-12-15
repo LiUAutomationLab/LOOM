@@ -1,0 +1,21 @@
+# The web page with models to turn (ui/page). Runs only when someone starts it by hand under Actions.
+# It needs GitHub Pages switched on first: Settings > Pages > Source: GitHub Actions.
+name: Publish the web page
+on: workflow_dispatch
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: pages
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.out.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: ui/package-lock.json }
+      - run: npm ci && npm run build:page
+        working-directory: ui
+        env: { VITE_REPOSITORY: '${{ github.server_url }}/${{ github.repository }}' }
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: ui/dist-page }
+      - id: out
+        uses: actions/deploy-pages@v4

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Eraser, Pin, Plus, RotateCcw, Upload, X } from 'lucide-react';
+import InfoTip from './InfoTip.jsx';
 import { bind, conflicts, effectiveKeys, eventChord, exportBindings, filterCommands, parseBindings, resetCommand, unbind } from './keybindings.js';
 import { inBar, modeOf, toggleInBar } from './shortcutBar.js';
 import { updateSetting } from './settings.js';
@@ -52,7 +53,7 @@ export default function ShortcutsEditor({ commands, overrides, onChange, onError
       <button type="button" className="button" onClick={download}><Download size={13} />Export…</button>
       <input ref={file} type="file" accept="application/json,.json" hidden onChange={importFile} />
     </div>
-    <p className="dialog-hint">Click + or a key, then press the new keys. Escape cancels. Esc itself always closes the current window and cannot be reassigned. The pin puts a command in the S bar, the ring of commands that Shift+S (or a right-drag) opens at the pointer. Sketch keys work only in a sketch, so they never clash with the 3D view's.</p>
+    <p className="dialog-hint">Click +, then press the new keys. <InfoTip about="changing keys">Click a key to change it. Escape cancels. Esc itself always closes the current window and cannot be reassigned. The pin puts a command in the S bar, the ring of commands that Shift+S (or a right-drag) opens at the pointer. Sketch keys work only in a sketch, so they never clash with the 3D view's.</InfoTip></p>
     {pending && <div className="shortcuts-confirm" role="alert"><span><kbd>{pending.chord}</kbd> is used by {pending.clash.map(row => row.label).join(', ')}. Move it to {commands.find(row => row.id === pending.id)?.label}?</span>
       <button type="button" className="button primary" onClick={() => { onChange(bind(commands, overrides, pending.id, pending.chord, { replace: pending.replace })); setPending(null); }}>Move it</button>
       <button type="button" className="button" onClick={() => setPending(null)}>Cancel</button></div>}

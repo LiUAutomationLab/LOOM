@@ -6,7 +6,7 @@ import { directionSpec, directionChoices, currentDirection, applyDirection, dire
 const extrude = [
   { name: 'curve', type: 'Curve' }, { name: 'dx', type: 'Real', default: '1' }, { name: 'dy', type: 'Real', default: '0' }, { name: 'dz', type: 'Real', default: '0' },
   { name: 'length', type: 'Length' }, { name: 'directionFrom', type: 'String', default: '"xyz"', domain: { options: ['xyz', 'plane normal', 'line or edge'] } },
-  { name: 'plane', type: 'Plane' }, { name: 'axis', type: 'Line' }, { name: 'axisSolid', type: 'Solid' }, { name: 'axisAt', type: 'List<Point>' }, { name: 'reverse', type: 'Boolean', default: 'false' },
+  { name: 'plane', type: 'Plane' }, { name: 'axis', type: 'Line' }, { name: 'axisSolid', type: 'Solid' }, { name: 'axisAt', type: 'List<Point>' }, { name: 'flip', type: 'Boolean', default: 'false' },
 ];
 const spec = directionSpec(extrude);
 
@@ -20,7 +20,7 @@ test('a tool with dx dy dz gets the row; one whose numbers default to 0 0 0 (Thi
 test('the numbers read as a named direction, Reverse included', () => {
   assert.equal(currentDirection(spec, {}), '+x');                                   // the defaults
   assert.equal(currentDirection(spec, { dx: '0', dy: '1', dz: '0' }), '+y');
-  assert.equal(currentDirection(spec, { dx: '0', dy: '2', dz: '0', reverse: 'true' }), '-y');
+  assert.equal(currentDirection(spec, { dx: '0', dy: '2', dz: '0', flip: 'true' }), '-y');
   assert.equal(currentDirection(spec, { dx: '1', dy: '1', dz: '0' }), 'custom');
   assert.equal(currentDirection(spec, { dx: 'inputs.d', dy: '0', dz: '0' }), 'custom');
 });
@@ -38,7 +38,7 @@ test('Normal to sketch is offered for a sketch curve and binds that sketch plane
 });
 
 test('an axis choice writes the numbers and clears Reverse; custom keeps them', () => {
-  assert.deepEqual(applyDirection(spec, '-z', { reverse: 'true' }), { directionFrom: '"xyz"', reverse: 'false', dx: '0', dy: '0', dz: '-1' });
+  assert.deepEqual(applyDirection(spec, '-z', { flip: 'true' }), { directionFrom: '"xyz"', flip: 'false', dx: '0', dy: '0', dz: '-1' });
   assert.deepEqual(applyDirection(spec, 'custom', { dx: '3' }), { directionFrom: '"xyz"' });
   assert.deepEqual(applyDirection(spec, 'line', {}), { directionFrom: '"line or edge"' });
 });
@@ -62,7 +62,7 @@ test('a tool that already names its direction keeps its own list; Custom names t
   assert.equal(directionSpec(mirror), null);   // its plane wins over the numbers
   const torus = [{ name: 'nx', type: 'Real', default: '0' }, { name: 'ny', type: 'Real', default: '0' }, { name: 'nz', type: 'Real', default: '1' },
     { name: 'directionFrom', type: 'String', default: '"xyz"', domain: { options: ['xyz', 'plane normal', 'line or edge'] } },
-    { name: 'plane', type: 'Plane' }, { name: 'axis', type: 'Line' }, { name: 'axisSolid', type: 'Solid' }, { name: 'axisAt', type: 'List<Point>' }, { name: 'reverse', type: 'Boolean', default: 'false' }];
+    { name: 'plane', type: 'Plane' }, { name: 'axis', type: 'Line' }, { name: 'axisSolid', type: 'Solid' }, { name: 'axisAt', type: 'List<Point>' }, { name: 'flip', type: 'Boolean', default: 'false' }];
   const own = directionSpec(torus);
   assert.equal(currentDirection(own, {}), '+z');
   const labels = directionChoices(own, {}).map(choice => choice.label);

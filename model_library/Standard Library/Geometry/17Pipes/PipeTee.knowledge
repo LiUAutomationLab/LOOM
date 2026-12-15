@@ -14,6 +14,7 @@ knowledge Geometry.Pipes.PipeTee {
   input headerLength "the header length; 0 means three diameters";
   input branchLength "the branch length; 0 means two diameters";
   input material "the pipe material";
+  input header "the pipe it stands on; the header output is that pipe cut for it";
   aliases { "pipe tee"; "tee fitting"; "tee"; }
   works "a header through at with a branch leaving at about a right angle";
   input colour "display colour of the part; empty uses the default";

@@ -1,11 +1,10 @@
 MT Engrave {
   descriptor { version "0.2"; usage Template; }
-  naturalLanguage { summary "Cut a closed profile into a face: shallow pockets, recessed labels, engraved marks. The profile lies in the plane of the face and the plane's normal points out of the part; the shape is extruded that deep against the normal, into the part, and cut away (ExtrudeClosedProfile, then Cut). follow true cuts it into a curved face instead (a cylinder, a dome, a fillet): the profile is projected along the plane normal onto the face and cut depth deep everywhere, following its shape (down to the part shrunk by depth with OffsetSolid); reach is how far below the plane (into the part) the face is followed: put the plane on or above the face, and keep reach short of the far side of the part. To make it stand proud instead use Emboss. wrap true wraps the outline round a cylinder face instead of projecting it: it keeps its true lengths round the face and along its axis (not stretched where the face turns away) and stands depth deep following the face; the plane must touch the cylinder; reach as for follow."; useWhen "Use it to cut a closed profile into a face to a specific depth, for a pocket that stops at a face use CutToFace."; }
-  methodSignature {
-    values configuration;
-    output Solid solid source algorithm.cut.solid;
+  about { summary "Cut a closed profile into a face: shallow pockets, recessed labels, engraved marks. The profile lies in the plane of the face and the plane's normal points out of the part; the shape is extruded that deep against the normal, into the part, and cut away (ExtrudeClosedProfile, then Cut). follow true cuts it into a curved face instead (a cylinder, a dome, a fillet): the profile is projected along the plane normal onto the face and cut depth deep everywhere, following its shape (down to the part shrunk by depth with OffsetSolid); reach is how far below the plane (into the part) the face is followed: put the plane on or above the face, and keep reach short of the far side of the part. To make it stand proud instead use Emboss. wrap true wraps the outline round a cylinder face instead of projecting it: it keeps its true lengths round the face and along its axis (not stretched where the face turns away) and stands depth deep following the face; the plane must touch the cylinder; reach as for follow."; useWhen "Use it to cut a closed profile into a face to a specific depth, for a pocket that stops at a face use CutToFace."; }
+  outputs {
+    output Solid solid source steps.cut.solid;
   }
-  configuration {
+  parameters {
     parameter Solid solid required;
     parameter ClosedProfile profile required;
     parameter Plane plane required;
@@ -14,7 +13,7 @@ MT Engrave {
     parameter Boolean wrap default false;
     parameter Length reach domain [0.000001 m,1000 m] default 10 mm;
   }
-  algorithm {
+  steps {
     let List<Solid> cutters = [];
     if inputs.wrap {
       module Geometry.Profiles.WrapProfile laid;

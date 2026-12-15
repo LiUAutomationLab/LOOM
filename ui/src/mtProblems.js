@@ -1,9 +1,11 @@
+import { findingText, isStage, unmatedNote } from './unmatedParts.js';
+import { NEW_WORDS_FIX, oldWords, oldWordsText } from './mtOldWords.js';
 import { diagnosticsFrom } from './diagnosticsFrom.js';
 import { localDiagnostics } from './mtSymbols.js';
 import { efficiencyDiagnostics } from './mtEfficiency.js';
 import { moduleBuildStatus } from './mtBuildStatus.js';
 import { friendlyWarning } from './workspaceMessages.js';
-import { limitFix } from './jointLimitFix.js';
+import { limitFix, offsetFlipFix } from './jointLimitFix.js';
 
 // One list of everything that is wrong with the open model: the MT's own error, the checks the editor runs while you
 // type (unknown names, missing inputs ...), what each module did when it built (failed, warning, not built), and the
@@ -114,6 +116,8 @@ export function fixesFor(problem, ctx) {
   } else if (problem.kind === 'unused' && problem.actions) {
     found.push({ id: 'remove-unused', label: problem.actions[0].name, apply: problem.actions[0].apply });
   }
+  else if (problem.kind === 'not mated') found.push(unmatedNote(ctx.findings || []).fix);
+  else if (problem.kind === 'old-words') found.push(NEW_WORDS_FIX);
   // the evaluator's own suggestion: "no declared field or input named 'tableLenth'. Did you mean 'tableLength'?"
   const mean = problem.source === 'build' && problem.line ? /named '([^']+)'[\s\S]*?Did you mean '([^']+)'/.exec(problem.message) : null;
   if (mean) {
@@ -130,6 +134,10 @@ export function fixesFor(problem, ctx) {
     const line = new RegExp(`(^|[^\\w.])(${flat[1]}\\.sheet[ \t]*=[ \t]*)([^;\n]+)`).exec(text);   // also after the module on its line: `module ... flat; flat.sheet = tray.solid;`
     if (line) { const from = line.index + line[1].length + line[2].length; edit('flat-to-end', `Unfold ${flat[2]} too (${flat[1]}.sheet = ${flat[2]}.solid)`, from, from + line[3].length, `${flat[2]}.solid`); }
   }
+  // a sketch typed as text, or by an agent, uses a linked edge by its number only: the server writes what each was beside it (audit SK-078)
+  if (/is known only by its number, and the solid can number its edges/.test(problem.message || '')) found.push({ id: 'keep-edges', label: 'Keep edges by place', command: 'sketch.keep_edges', params: {} });
+  const flip = problem.module && offsetFlipFix(problem.message, problem.module, text);
+  if (flip) found.push(flip);
   if (problem.module && problem.source === 'build' && problem.severity === 'error') {
     const stop = limitFix(problem.message, problem.module, text);   // a joint value typed past its stop: set it at the stop (Audit AS-018)
     if (stop) found.push(stop);
@@ -158,6 +166,8 @@ export function collectProblems({ text = '', index, classes = new Map(), validat
   const list = [];
   const push = problem => list.push({ line: 0, from: null, to: null, module: '', fixes: [], ...problem });
   for (const item of diagnosticsFrom(validationError)) push({ severity: 'error', source: 'syntax', message: item.message, line: item.line, column: item.column });
+  const old = oldWords(index);
+  if (old) push({ severity: 'warning', source: 'words', kind: 'old-words', message: oldWordsText(old), from: old.from, to: old.to, line: lineOfOffset(index, old.from) });
   const checks = diagnosticsOverride || localDiagnostics(text, index, classes);
   for (const item of checks) {
     const kind = kindOfCheck(item);
@@ -179,10 +189,15 @@ export function collectProblems({ text = '', index, classes = new Map(), validat
     }
   }
   // the server's assembly check (studio/assembly_mates.py findings): each says what to change; it goes to the module it names (audit AS-004)
+  const open = unmatedNote(assemblyFindings || []);      // parts not mated yet: one quiet line, not a warning for each (GAP-053)
+  if (open) push({ severity: 'info', source: 'assembly', kind: 'not mated', message: open.names.length ? `${open.text}: ${open.names.join(', ')}` : open.text });
   for (const finding of assemblyFindings || []) {
-    if (!finding?.detail) continue;
+    if (!finding?.detail || isStage(finding)) continue;
     const name = finding.item && finding.item !== 'assembly' ? finding.item : '', symbol = name ? index.instances.get(name) : null;
-    push({ severity: 'warning', source: 'assembly', kind: finding.kind, message: finding.detail, module: symbol ? name : '', from: symbol ? symbol.from : null, to: symbol ? symbol.to : null, line: symbol ? lineOfOffset(index, symbol.from) : 0 });
+    // the build may have told it already: "mate_2: no longer holds ..." and "mate_2 no longer holds ..." are one fault, one row
+    const bare = message => String(message || '').replace(new RegExp(`^${name}\\W+`), '').trim();
+    if (symbol && list.some(row => row.module === name && bare(row.message) === bare(finding.detail))) continue;
+    push({ severity: 'warning', source: 'assembly', kind: finding.kind, message: findingText(finding), module: symbol ? name : '', from: symbol ? symbol.from : null, to: symbol ? symbol.to : null, line: symbol ? lineOfOffset(index, symbol.from) : 0 });
   }
   if (hints) for (const item of efficiencyDiagnostics(text, index, evaluation?.module_timings)) {
     push({ severity: item.severity === 'info' ? 'info' : 'hint', source: 'efficiency', message: item.message, from: item.from, to: item.to, line: lineOfOffset(index, item.from), module: moduleAt(index, item.from), kind: item.actions ? 'unused' : 'repeat', actions: item.actions });
@@ -207,7 +222,7 @@ export function collectProblems({ text = '', index, classes = new Map(), validat
   const seen = new Set(), unique = list.filter(item => { const key = `${item.severity}|${item.message}|${item.from}|${item.line}`; if (seen.has(key)) return false; seen.add(key); return true; });
   unique.sort((a, b) => RANK[a.severity] - RANK[b.severity] || (a.line || 1e9) - (b.line || 1e9));
   unique.forEach((item, at) => { item.id = `${item.source}:${item.severity}:${at}`; });
-  for (const item of unique) item.fixes = fixesFor(item, { index, classes, text });
+  for (const item of unique) item.fixes = fixesFor(item, { index, classes, text, findings: assemblyFindings || [] });
   return unique;
 }
 

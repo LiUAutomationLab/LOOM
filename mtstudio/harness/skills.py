@@ -5,10 +5,12 @@ A skill is a folder (see `skills/README.md`):
     skills/<name>/SKILL.md            front matter (name, description, when, tools, checks, optional uses) and a markdown body
     skills/<name>/examples/*.mt       complete MT models that build; each starts with `// expected volume: <number> mm3`
     skills/<name>/references/*.md     detail read only when needed (skill.read with reference=...), not loaded with the body
+    skills/<name>/evals/triggers.json tasks that must pick the skill and near misses that must not (tests/test_skill_triggers.py)
     skills/<name>/evals/evals.json    task prompts the skill is judged on, with and without it (tools/skill_evals.py)
 
 It is the layout of Anthropic's Agent Skills (a folder with SKILL.md whose front matter has name and description, and files loaded only
-when needed) with three additions: `when` (the words a task must hold, so a small model is handed the right skill without choosing),
+when needed) with three additions: `when` (the words a task must hold, so a small model is handed the right skill without choosing; `says` and
+`unless` are optional phrases matched word for word, to pick a skill or to keep it out),
 `checks` (the evaluators the result must pass) and `uses`. Loading is in levels: every skill's name and description are always cheap to
 show; the body comes when the skill is picked; examples and references when asked for.
 
@@ -24,6 +26,7 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 
 from mtstudio.harness import search
@@ -34,8 +37,10 @@ PROJECT = ('harness', 'skills')   # inside a User Library project folder
 FILE = 'SKILL.md'
 NAME = re.compile(r'^[a-z0-9][a-z0-9-]{0,62}$')
 REQUIRED = ('name', 'description', 'when', 'tools', 'checks')
-LISTS = ('when', 'tools', 'checks', 'uses')
-OPTIONAL = ('uses',)
+LISTS = ('when', 'tools', 'checks', 'uses', 'says', 'unless', 'kinds')
+OPTIONAL = ('uses', 'says', 'unless', 'kinds', 'user-invocable')
+KINDS = ('part', 'assembly', 'document', 'drawing')   # the kinds of file a skill can go with (file_kind.pointer names them when an agent opens one)
+FLAGS = ('user-invocable',)   # true or false; user-invocable: false hides a reference skill from the Chat's /<skill> commands
 VOLUME = re.compile(r'^\s*//\s*expected volume:\s*([0-9]+(?:\.[0-9]+)?)\s*mm3\s*$', re.M | re.I)
 DESCRIPTION_LIMIT = 1024   # Anthropic's limit for an Agent Skill's description: what the skill does and when to use it
 
@@ -66,11 +71,15 @@ class Skill:
     folder: Path
     scope: str           # 'project' or 'standard'
     examples: tuple = field(default=())
+    says: tuple = field(default=(), kw_only=True)     # phrases a task says word for word, where `when` is too loose ("does not build")
+    unless: tuple = field(default=(), kw_only=True)   # phrases that say the task is not for this skill
     references: tuple = field(default=())     # names of the files in references/, read one at a time when needed
+    kinds: tuple = field(default=(), kw_only=True)    # the kinds of file this skill goes with: named when an agent opens such a file
+    invocable: bool = True    # offered as /<name> in the Chat; false for a reference skill that comes in through `uses`
 
     def brief(self) -> dict:
-        return {'name': self.name, 'description': self.description, 'when': list(self.when), 'scope': self.scope, 'uses': list(self.uses),
-                'examples': [example.name for example in self.examples], 'references': list(self.references)}
+        return {'name': self.name, 'description': self.description, 'when': list(self.when), 'scope': self.scope, 'uses': list(self.uses), 'kinds': list(self.kinds),
+                'examples': [example.name for example in self.examples], 'references': list(self.references), 'invocable': self.invocable}
 
     def reference(self, name: str) -> str:
         """The text of one reference file, by its name with or without .md."""
@@ -127,11 +136,17 @@ def validate(meta: dict, where: str, folder_name: str | None = None) -> dict:
         raise SkillError(f'{where}: missing {", ".join(missing)}.')
     clean = {}
     for key in REQUIRED + OPTIONAL:
+        if key in FLAGS:
+            value = str(meta.get(key, 'true')).strip().lower()
+            if value not in ('true', 'false'):
+                raise SkillError(f'{where}: {key} is true or false.')
+            clean[key] = value == 'true'
+            continue
         value = meta.get(key, [] if key in LISTS else '')
         if key in LISTS:
             if isinstance(value, str):
                 value = [value] if value else []
-            if key != 'uses' and not value:
+            if key in REQUIRED and not value:
                 raise SkillError(f'{where}: {key} must list at least one entry, as [a, b].')
             clean[key] = tuple(value)
         else:
@@ -144,6 +159,9 @@ def validate(meta: dict, where: str, folder_name: str | None = None) -> dict:
         raise SkillError(f'{where}: name {clean["name"]!r} must match its folder {folder_name!r}.')
     if len(clean['description']) > DESCRIPTION_LIMIT:
         raise SkillError(f'{where}: the description is one line of at most {DESCRIPTION_LIMIT} characters: what the skill does and when to use it.')
+    for kind in clean['kinds']:
+        if kind not in KINDS:
+            raise SkillError(f'{where}: {kind!r} is not a kind of file; kinds has {", ".join(KINDS)}.')
     for tool_id in clean['tools']:
         if not re.match(r'^[a-z_]+\.[a-z_.]+$', tool_id):
             raise SkillError(f'{where}: {tool_id!r} is not a tool id (such as mt.grammar).')
@@ -170,7 +188,7 @@ def load(folder: Path, scope: str = 'standard') -> Skill:
     clean = validate(meta, where, folder.name)
     references = tuple(sorted(path.stem for path in (folder / 'references').glob('*.md')))
     return Skill(clean['name'], clean['description'], clean['when'], clean['tools'], clean['checks'], clean['uses'], body, folder, scope,
-                 examples_of(folder, where), references)
+                 examples_of(folder, where), references, clean['user-invocable'], says=clean['says'], unless=clean['unless'], kinds=clean['kinds'])
 
 
 # ---- discovery --------------------------------------------------------------------------------------------------------------------
@@ -236,14 +254,52 @@ def _stem(word: str) -> str:
     return word
 
 
+def _plain(text: str) -> str:
+    return ' '.join(re.findall(r'[a-z0-9]+', str(text or '').lower()))
+
+
 def _terms(text: str) -> list[str]:
     return [_stem(word) for word in search.words(text)]
 
 
+@lru_cache(maxsize=4096)
+def _phrase(phrase: str) -> tuple:
+    """(pattern, not before, words) of one `says` or `unless` phrase. Three marks widen or narrow it: `m#` is any metric size (M6, M2.5,
+    M6 x 20), `*` at most one word of any kind, and `!word` a word that must not come within the three words before the phrase (written
+    first) or right after it (written last), one or many: "m# screw !hole" is "an M6 screw" and not "M6 screw holes"."""
+    parts, before, after, words = [], [], [], 0
+    for token in str(phrase).lower().split():
+        if token.startswith('!'):
+            (after if words else before).append(_plain(token))
+        elif token == '*':
+            parts.append(r'(?:[a-z0-9]+ )?')
+        elif token == 'm#':
+            parts.append(r'm\d+(?:(?: x |x| )\d+)* ')
+            words += 1
+        elif _plain(token):
+            parts.append(re.escape(_plain(token)) + ' ')
+            words += len(_plain(token).split())
+    ends = ''.join(rf'(?!{re.escape(word)}s? )' for word in after)
+    return re.compile(r'(?<= )' + ''.join(parts) + ends) if words else None, frozenset(before), words
+
+
+def _says(phrase: str, said: str) -> int:
+    """How many words of the phrase the task (plain, with a space on both sides) says, 0 when it does not."""
+    pattern, before, words = _phrase(phrase)
+    if pattern is None:
+        return 0
+    return words if any(not before & set(said[:found.start()].split()[-3:]) for found in pattern.finditer(said)) else 0
+
+
 def score(skill: Skill, task: str) -> int:
-    """How well a skill's `when` phrases fit a task: each phrase whose words all appear in the task scores its word count."""
+    """How well a skill's `when` phrases fit a task: each phrase whose words all appear in the task scores its word count, and so
+    does each `says` phrase the task holds word for word and in order (small words count there: "does not build").
+    A task that says one of its `unless` phrases, also word for word, is not for this skill ("make a drawing" is not "from a drawing")."""
+    said = f' {_plain(task)} '
+    if any(_says(phrase, said) for phrase in skill.unless):
+        return 0
     words = set(_terms(task))
-    total = 0
+    total = sum(_says(phrase, said) for phrase in skill.says)
     for phrase in skill.when:
         terms = set(_terms(phrase))
         if terms and terms <= words:
@@ -284,6 +340,24 @@ def match(task: str, skills: dict, limit: int = 3) -> list[tuple[Skill, int]]:
     return picked[:limit]
 
 
+CHANGE = 'model-editing'
+FILE_SKILLS = (('Geometry.SheetMetal.', 'sheet-metal-part'), ('Geometry.Weldments.', 'weldment'))   # how the open part is made, by its classes
+
+
+def for_change(task: str, skills: dict, kind: str = '', classes=()) -> list[Skill]:
+    """The skills for a change to a file that already holds something, best first: those the words fit, with model-editing after them.
+    When the words fit none ("make it more complex"), model-editing and the skill for what the file is: sheet metal or a weldment by the
+    classes it uses, else an assembly or a part. Agent runs and outside agents use this; the Chat's change turns have their own rule (chat/sight.py)."""
+    picked = [skill for skill, _ in match(task, skills)]
+    if CHANGE not in skills or not str(task or '').strip():
+        return picked
+    if picked:
+        return picked if any(skill.name == CHANGE for skill in picked) else [*picked, skills[CHANGE]]
+    made = next((name for start, name in FILE_SKILLS if name in skills and any(str(used).startswith(start) for used in classes)), '')
+    second = skills.get('assembly-structure' if kind == 'assembly' else made or 'part-modelling')
+    return [skills[CHANGE], *([second] if second is not None else [])]
+
+
 def best_example(skill: Skill, task: str):
     """The worked example that fits the task best: the one whose name and header comment (its leading // lines) share the most words
     with the task, the first in name order (the skill's main example) unless
@@ -313,6 +387,25 @@ def read(skill: Skill, *, examples: int | None = None, reference: str | None = N
     rows = skill.examples if examples is None else skill.examples[:examples]
     return {**skill.brief(), 'tools': list(skill.tools), 'checks': list(skill.checks), 'body': skill.body,
             'examples': [{'name': row.name, 'expected_volume_mm3': row.volume_mm3, 'source': row.text()} for row in rows]}
+
+
+DESIGNER = 'working-with-the-designer'   # the process skill whose short form goes into every change and build turn
+SHORT_FORM = 'short-form'                 # its reference that holds the short form
+SHORT_CAP = 900                           # characters: a few lines, whatever the file says
+
+
+def short_form(skills: dict, name: str = DESIGNER) -> str:
+    """The few lines of a process skill that go into every change and build turn (the Chat's notes, the design agent's opening), from
+    its `references/short-form.md` without the heading. '' when the skill or the file is not there: nothing breaks without it."""
+    skill = skills.get(name)
+    if skill is None or SHORT_FORM not in skill.references:
+        return ''
+    try:
+        text = skill.reference(SHORT_FORM)
+    except (OSError, SkillError):
+        return ''
+    lines = [line for line in text.splitlines() if not line.lstrip().startswith('#')]
+    return ' '.join(' '.join(lines).split())[:SHORT_CAP]
 
 
 def catalog(skills: dict) -> str:
@@ -348,7 +441,7 @@ def _project_of(context) -> str | None:
 def _skill_list(context):
     from mtstudio.harness.tools import result, source
     found, problems = discover(context.root, _project_of(context))
-    rows = [{key: value for key, value in skill.brief().items() if key in ('name', 'description', 'when', 'scope', 'uses', 'references')}
+    rows = [{key: value for key, value in skill.brief().items() if key in ('name', 'description', 'when', 'scope', 'uses', 'kinds', 'references')}
             for skill in sorted(found.values(), key=lambda item: item.name)]
     return result({'skills': rows, 'problems': problems, 'note': 'Read one with skill_read: its how-to and worked examples.' if rows else 'There are no skills here.'},
                   [source('skill', f'{skill.scope}:{skill.name}', skill.description) for skill in found.values()])

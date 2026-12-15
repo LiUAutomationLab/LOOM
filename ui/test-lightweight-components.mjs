@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { sectionMenu } from './src/browserRowMenus.js';
 
 const tree = readFileSync(new URL('./src/BrowserTree.jsx', import.meta.url), 'utf8');
 
@@ -14,6 +15,12 @@ test('the component menu toggles graphics only and resolve', () => {
 
 test('a graphics-only component says so on its row', () => {
   assert.match(tree, /const lightweight = moduleTools\?\.document\?\.lightweight \|\| \[\]/);
-  assert.match(tree, /`\$\{note\} · graphics only`/);
-  assert.equal((tree.match(/withLight\(row\.module\.name, row\.note \|\| classWords\(row\.module\.class\)\)/g) || []).length, 2);   // plain and sub-assembly rows
+  assert.match(tree, /lightweight\.includes\(name\) && 'graphics only'/);
+  assert.match(tree, /withLight\(module\.name, row\.note \|\| classWords\(module\.class\)\)/);   // one row for a part and a sub-assembly
+});
+
+test('the Components list marks or resolves all parts at once (AS-149)', () => {
+  const items = lightweight => sectionMenu('components', { hasModel: true, parts: ['a', 'b'], lightweight }).filter(item => item.do === 'partsLight').map(item => [item.arg, Boolean(item.disabled)]);
+  assert.deepEqual(items([]), [[true, false], [false, true]]);
+  assert.deepEqual(items(['a', 'b']), [[true, true], [false, false]]);
 });
