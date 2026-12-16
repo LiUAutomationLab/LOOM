@@ -3,7 +3,7 @@
 Change the code, the node graph or the 3D view: all of them edit the same <code>.mt</code> file.</p>
 
 <p align="center"><img src="docs/images/gas-turbine.jpg" alt="A gas turbine: its casing fades away over the compressor, the burners and the combustor" width="100%"><br>
-<sub>A gas turbine written as text, about 3,600 parts. A study model of our own design; the model itself is not in this repository.</sub></p>
+<sub>A gas turbine written as text. <a href="model_library/User%20Library/GasTurbine/README.md">The model is here</a>, about 4,200 parts: a study model of our own design.</sub></p>
 
 <p align="center">
 <a href="https://liuautomationlab.github.io/LOOM/"><b>Turn a model in your browser</b></a> ·
@@ -112,6 +112,7 @@ Open it yourself: **User Library → FirstPlate**. Change `count` from 4 to 6, a
 
 | Model | What it is |
 |---|---|
+| [GasTurbine](<model_library/User Library/GasTurbine/README.md>) | A 50 MW gas turbine, about 4,200 parts. Lift the casing off or turn the rotor. Start with a smaller model: this one needs 16 GB of memory or more, and took 3 minutes to open the first time on our workstation. |
 | [Bicycle](<model_library/User Library/Bicycle/Bicycle.mt>) | A road bike with hollow tubes, cassette, chain, wheels and cables. Change the wheelbase and it all follows. |
 | [ToolBox](<model_library/User Library/ToolBox/ToolBox.mt>) | A cantilever tool box with its tools. The trays open on a linkage. |
 | [FoldingScooter](<model_library/User Library/FoldingScooter/FoldingScooter.mt>) | An e-scooter that folds. Drop it or sweep its joints in Simulation → Motion. |
