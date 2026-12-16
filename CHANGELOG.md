@@ -8,6 +8,7 @@ Versions are numbered 0.x while the MT language may still change. The version th
 - **Heavy models no longer stop the app from answering**: their geometry is worked out beside it.
 - **Stop** also ends the geometry work that an agent's run or a job had started.
 - **Cleaner lofts**: outlines that match edge by edge give one true face for each line or arc.
+- **About names the licence**, Apache License 2.0: it said that none was chosen.
 
 ## 0.4.1
 
