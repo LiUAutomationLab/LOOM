@@ -168,7 +168,7 @@ must be safe.
 ## People and licence
 
 LOOM comes out of research and teaching at Linköping University, Sweden: Mehdi Tarkian, Oscar Ikechukwu, Aref Aghaee Hakkak and Hamideh
-Pourrasoul Ouzi. To cite it, use **Cite this repository** on the GitHub page.
+Pourrasoul Ouzi. To cite it, use [**Cite this repository**](CITATION.cff) on the GitHub page.
 
 [Apache License 2.0](LICENSE). Packages that LOOM installs keep their own licences; **File → About → Licence** lists them. Two optional ones are copyleft:
 PyMuPDF (AGPL-3.0, reads PDF drawings) and eSpeak NG (GPL-3.0, the helper's voice). `-SkipModels` leaves both out.
