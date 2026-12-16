@@ -4,7 +4,7 @@ type: software
 title: "LOOM: Lab for Object-Oriented Modeling"
 abstract: >-
   Parametric CAD where the model is a text file. Code, node graph and 3D view edit the same source, and Open CASCADE builds the solids.
-version: 0.4.1
+version: 0.4.2
 license: Apache-2.0
 repository-code: https://github.com/LiUAutomationLab/LOOM
 keywords: [parametric CAD, computer-aided design, modelling language, knowledge graph, engineering design]

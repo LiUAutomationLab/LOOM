@@ -32,11 +32,11 @@ LOOM (Lab for Object-Oriented Modeling) runs on your own computer, in your brows
 **Change a word or a number in the code, and the 3D model follows:**
 
 <p align="center"><img src="docs/images/turbine-film.gif" alt="In the code of the gas turbine, closed becomes open: the upper casing lifts off and shows the rotor with its blades" width="100%"><br>
-<sub>The gas turbine in LOOM: <code>casing</code> goes from closed to open. The wait is cut out: on a model this big a change takes about a minute.</sub></p>
+<sub>The gas turbine in LOOM: <code>casing</code> goes from closed to open. The wait is cut out: on a model this big a change takes a minute or two.</sub></p>
 
 ## Try it
 
-**Windows, without installing anything:** [download LOOM 0.4.1](https://github.com/LiUAutomationLab/LOOM/releases/tag/v0.4.1) (272 MB), unpack the zip and double-click **Start LOOM.cmd**.
+**Windows, without installing anything:** [download LOOM 0.4.2](https://github.com/LiUAutomationLab/LOOM/releases/tag/v0.4.2) (272 MB), unpack the zip and double-click **Start LOOM.cmd**.
 It is not signed, so Windows may warn you the first time, and a work or school PC may block it.
 
 **Windows, from the source,** needs Git. Setup finds Python 3.12 and Node.js, or installs them for your user only.
