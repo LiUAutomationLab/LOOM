@@ -1,13 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Box, ChevronDown, ChevronRight, ChevronsUp, FolderInput, FolderOpen, PanelLeftClose, Clock, Code2, Copy, FileText, Library, Link2, Lock, MoreVertical, MousePointerClick, Package, Pencil, Pin, PinOff, Plus, Search, Star, Trash2 } from 'lucide-react';
 import { api, apiLibrary, apiShared } from './model.js';
 import { libraryBranch } from './libraryTree.js';
 import TablerIcon from './TablerIcon.jsx';
 import { startPartWork } from './partWork.js';
 import { folderIconFor, libraryIconFor } from './libraryIcons.js';
+import { fileTitle, placeFiles } from './libraryFiles.js';
 import LibraryDocuments from './documents/LibraryDocuments.jsx';
 import { runAction } from './actions.js';
 import { openAction, proposalText, waitingIn } from './proposalCounts.js';
+
+const LibraryFileView = lazy(() => import('./LibraryFileView.jsx'));   // read when the first picture or text document is opened
 
 export const MT_METHOD_DRAG = 'application/x-mt-method';
 export const MT_CLASS_DRAG = 'application/x-mt-class';   // a part dragged from the library onto an open model: its qualified class name
@@ -53,6 +56,7 @@ export default function LibraryPanel({ selectedPath, onSelect, onKeep, onSource,
   const [foldDocuments, setFoldDocuments] = useState(0);
   const [entries, setEntries] = useState([]);
   const [folders, setFolders] = useState([]);
+  const [files, setFiles] = useState([]), [viewed, setViewed] = useState(null);   // the pictures and text documents beside the models, and the one open to look at
   const [query, setQuery] = useState('');
   // Insert design opened the library to put parts in (GAP-044): the + beside each part stays on until the library closes or another file is opened
   const [inserting, setInserting] = useState(false);
@@ -126,7 +130,7 @@ export default function LibraryPanel({ selectedPath, onSelect, onKeep, onSource,
   const projectNames = useMemo(() => folders.map(path => /^User Library\/([^/]+)$/.exec(path)?.[1]).filter(name => name && name !== 'old'), [folders]);
   useEffect(() => {
     let cancelled = false;
-    const apply = ({ entries: items, folders: paths, tags, modified: changed }, event, stale = false) => {
+    const apply = ({ entries: items, folders: paths, files: others, tags, modified: changed }, event, stale = false) => {
       if (cancelled) return;
       if (!stale) setError('');   // a fresh list means the library answers again: an old failure no longer applies
       setEntries(items);
@@ -135,6 +139,7 @@ export default function LibraryPanel({ selectedPath, onSelect, onKeep, onSource,
       const old = Object.entries(oldBrowserTags()).filter(([project, tag]) => TAGS[tag] && !(tags || {})[project] && (paths || []).includes(`User Library/${project}`));
       if (old.length && !stale) Promise.all(old.map(([project, tag]) => api('/api/library/tag', { method: 'POST', body: JSON.stringify({ project, tag }) }))).then(rows => { setSavedTags(rows[rows.length - 1].tags || {}); try { localStorage.removeItem(TAGS_KEY); } catch { /* nothing to drop */ } }).catch(() => {});
       setFolders(paths || []);
+      setFiles(others || []);
       if (event?.detail?.created_project) {
         setExpanded(current => new Set([...current, 'User Library', `User Library.${event.detail.created_project}`]));
       }
@@ -199,10 +204,11 @@ export default function LibraryPanel({ selectedPath, onSelect, onKeep, onSource,
       });
       branch.entries.push(entry);
     });
+    placeFiles(root, files, needle);
     root.children['Standard Library'] ||= { children: {}, entries: [] };
     root.children['User Library'] ||= { children: {}, entries: [] };
     return root;
-  }, [entries, folders, query]);
+  }, [entries, folders, files, query]);
   const partsIn = useMemo(() => { const counts = {}; for (const entry of entries) { const match = /^User Library\/([^/]+)\//.exec(entry.source_path || ''); if (match) counts[match[1]] = (counts[match[1]] || 0) + 1; } return counts; }, [entries]);
   const tagCounts = useMemo(() => { const counts = {}; for (const project of Object.keys(partsIn)) { const tag = tagOf(project, savedTags); counts[tag] = (counts[tag] || 0) + 1; } return counts; }, [partsIn, savedTags]);
   const sampleCount = Object.entries(tagCounts).filter(([tag]) => SAMPLE_TAGS.includes(tag)).reduce((sum, [, count]) => sum + count, 0), projectCount = Object.entries(tagCounts).filter(([tag]) => sectionOf(tag) === 'projects').reduce((sum, [, count]) => sum + count, 0);
@@ -211,10 +217,10 @@ export default function LibraryPanel({ selectedPath, onSelect, onKeep, onSource,
     const branch = { children: {}, entries: [] };
     for (const [name, child] of Object.entries(tree.children['User Library'].children)) {
       if (tagOf(name, savedTags) !== 'draft') continue;
-      if (child.entries.length === 1 && partsIn[name] === 1) branch.entries.push(child.entries[0]); else branch.children[name] = child;
+      if (child.entries.length === 1 && partsIn[name] === 1 && !files.some(file => file.path.startsWith(`User Library/${name}/`))) branch.entries.push(child.entries[0]); else branch.children[name] = child;
     }
     return branch;
-  }, [tree, savedTags, partsIn]);
+  }, [tree, savedTags, partsIn, files]);
   const draftCount = draftBranch.entries.length + Object.keys(draftBranch.children).length, draftsOpen = Boolean(query.trim()) || !expanded.has('Drafts closed');
   const userClassesOpen = Boolean(query.trim()) || expanded.has('User Library'), samplesOpen = Boolean(query.trim()) || expanded.has('Samples'), referencesOpen = Boolean(query.trim()) || expanded.has('References');
   const quick = [...favourites, ...recent.filter(path => !favourites.includes(path))].map(path => entries.find(entry => entry.source_path === path)).filter(Boolean).slice(0, 6);
@@ -222,7 +228,7 @@ export default function LibraryPanel({ selectedPath, onSelect, onKeep, onSource,
   const toggleFolder = name => setExpanded(current => {
     const next = new Set(current); next.has(name) ? next.delete(name) : next.add(name); return next;
   });
-  const folderCounts = useMemo(() => { const counts = {}; for (const entry of entries) { const parts = (entry.source_path || '').split('/').slice(0, -1); for (let index = 1; index <= parts.length; index++) { const key = parts.slice(0, index).join('/'); counts[key] = (counts[key] || 0) + 1; } } return counts; }, [entries]);
+  const folderCounts = useMemo(() => { const counts = {}; for (const place of [...entries.map(entry => entry.source_path), ...files.map(file => file.path)]) { const parts = (place || '').split('/').slice(0, -1); for (let index = 1; index <= parts.length; index++) { const key = parts.slice(0, index).join('/'); counts[key] = (counts[key] || 0) + 1; } } return counts; }, [entries, files]);
   // The projects a section lists: pinned first, then the most recently changed. Only the first few show (more on request), so a library of
   // hundreds of models stays quick to draw; a search shows every match.
   const listedProjects = (branch, prefix, section) => {
@@ -291,10 +297,14 @@ export default function LibraryPanel({ selectedPath, onSelect, onKeep, onSource,
       {isShipped(entry.source_path) && <button className={`icon-button fav-button${favourites.includes(entry.source_path) ? ' on' : ''}`} title={favourites.includes(entry.source_path) ? 'Remove from favourites' : 'Add to favourites'} aria-pressed={favourites.includes(entry.source_path)} onClick={() => toggleFavourite(entry.source_path)}><Star size={13} /></button>}
       <button className="icon-button" title={`View ${entry.name} MT source`} onClick={() => { setContextMenu(null); onSource(entry.source_path); }}><Code2 size={13} /></button>
     </div>)}
+    {(branch.files || []).map(file => <div className={`library-leaf library-file${inside ? ' in-project' : ''}`} style={inside ? { '--tag': inside.colour } : undefined} key={file.path} data-file-path={file.path}>
+      <button className="library-entry" style={{ paddingLeft: 12 + depth * 13 }} title={`Look at ${file.path}`} onClick={() => setViewed(file)}><TablerIcon name={file.kind === 'picture' ? 'photo' : 'file-text'} size={14} className="entry-icon" /><span className="entry-name">{fileTitle(file)}</span></button>
+    </div>)}
     {depth === 1 && moreRow(section, hidden)}
   </>;
   };
   return <aside ref={panelRef} className={`library-panel ${collapsed ? 'collapsed' : ''}${inserting ? ' inserting' : ''}`} aria-label="MT Library">
+    {viewed && <Suspense fallback={<div className="library-file-opening" role="status">Opening {fileTitle(viewed)}…</div>}><LibraryFileView file={viewed} files={files} onOpen={setViewed} onClose={() => setViewed(null)} /></Suspense>}
     <div className="library-panel-heading"><Library size={17} />{!collapsed && <strong>Library</strong>}
       {!collapsed && <span className="library-heading-actions">
         <button type="button" className="icon-button" title="Collapse all folders" aria-label="Collapse all folders" onClick={() => side === 'documents' ? setFoldDocuments(Date.now()) : setExpanded(new Set())}><ChevronsUp size={15} /></button>

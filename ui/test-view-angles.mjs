@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SNAP, SPIN_STOPS, TILT_STOPS, anglesOf, arcPoint, clampTilt, normaliseSpin, positionFor, snapTo, spinDelta, stepSpin, stepStop, tapeTicks, tiltFromPoint } from './src/viewAngles.js';
+import { LENS, SNAP, SPIN_STOPS, TILT_STOPS, anglesOf, arcPoint, clampTilt, lensDistance, lensFromDrag, lensLabel, standBack, normaliseSpin, positionFor, snapTo, spinDelta, stepLens, stepSpin, stepStop, tapeTicks, tiltFromPoint } from './src/viewAngles.js';
 import { presetPose } from './src/namedViews.js';
 
 const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) <= tolerance, `${a} is not ${b}`);
@@ -88,4 +88,31 @@ test('the view button counts the camera as isometric at the preset and at the co
   assert.ok(atIsometric({ spin: 45, tilt: 35 }), 'the tilt stop that says isometric height');
   assert.ok(atIsometric({ spin: 44, tilt: 33.5 }));
   assert.ok(!atIsometric({ spin: 45, tilt: 60 }) && !atIsometric({ spin: 90, tilt: 35 }) && !atIsometric({ spin: 45, tilt: 20 }));
+});
+
+test('dragging the perspective number: up for more, flat below the smallest, never an angle between', () => {
+  assert.equal(lensFromDrag(45, 0), 45);
+  assert.equal(lensFromDrag(45, 25), 60); assert.equal(lensFromDrag(45, 500), LENS.max);
+  assert.equal(lensFromDrag(45, 24), 60, 'pulled onto the stop'); assert.equal(lensFromDrag(45, 24, true), 59, 'Shift drags freely');
+  assert.equal(lensFromDrag(45, -500), 0); assert.equal(lensFromDrag(0, 5), 0); assert.equal(lensFromDrag(0, 20), LENS.min);
+  for (let up = -200; up < 200; up++) { const got = lensFromDrag(45, up); assert.ok(got === 0 || (got >= LENS.min && got <= LENS.max), `${up} px gave ${got}`); }
+  assert.equal(lensLabel(0), 'Flat'); assert.equal(lensLabel(45), '45°');
+});
+
+test('the arrow keys step the perspective by 5 degrees, with flat at the bottom', () => {
+  assert.equal(stepLens(0, 1), 20); assert.equal(stepLens(20, -1), 0); assert.equal(stepLens(0, -1), 0);
+  assert.equal(stepLens(45, 1), 50); assert.equal(stepLens(47, 1), 50); assert.equal(stepLens(47, -1), 45); assert.equal(stepLens(90, 1), 95); assert.equal(stepLens(120, 1), 120);
+});
+
+test('the model keeps its size when the perspective changes', () => {
+  const height = (angle, distance) => 2 * distance * Math.tan(angle * Math.PI / 360);
+  for (const to of [20, 60, 90, 120]) near(height(to, 3 * lensDistance(45, to)), height(45, 3), 1e-12);
+});
+
+test('a wide angle does not bring the camera into the model, unless it was in it already', () => {
+  const at120 = 2.4 * lensDistance(45, 120);
+  assert.ok(at120 < 0.87, 'it would stand inside a cube of size 1 seen from a corner');
+  assert.equal(standBack(at120, 120, 1), 1, 'it stops just outside');
+  assert.equal(standBack(2.4, 45, 1), 2.4); assert.equal(standBack(2.4 * lensDistance(45, 20), 20, 1), 2.4 * lensDistance(45, 20));
+  near(standBack(0.5 * lensDistance(45, 120), 120, 1), 0.5, 1e-12);   // zoomed in to 0.5 at the usual angle: it may come no nearer than that, and is not pushed out
 });

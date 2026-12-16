@@ -114,3 +114,28 @@ test('it stays open while the model is orbited with the mouse', async () => {
     await context.close();
   } finally { await browser.close(); }
 });
+
+test('the perspective number is dragged, clicked flat and back, and kept; spin and tilt stay where they are', async () => {
+  const browser = await chromium.launch({ executablePath, headless: true });
+  try {
+    const { context, page } = await open(browser);
+    await page.locator('.three-gizmo .gizmo-home').click();
+    await waitFor(page, 'spin', v => v === 45);
+    await page.waitForTimeout(700);
+    const number = page.locator('[data-readout="lens"]'), shown = () => number.textContent(), view = async () => [await read(page, 'spin'), await read(page, 'tilt')];
+    const kept = () => page.evaluate(() => { const { values } = JSON.parse(localStorage.getItem('mt-studio.settings.v1')); return [values['graphics.projection'] ?? 'perspective', values['graphics.fov'] ?? 45]; });
+    const before = await view(), box = await page.locator('.va-lens-box').boundingBox(), x = box.x + 18, y = box.y + box.height / 2;
+    const drag = async up => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - up, { steps: 5 }); await page.mouse.up(); };
+    assert.equal(await shown(), '45°');
+    await drag(200); assert.equal(await shown(), '120°'); assert.deepEqual(await kept(), ['perspective', 120]);
+    await page.mouse.click(x, y); assert.equal(await shown(), 'Flat'); assert.deepEqual(await kept(), ['orthographic', 120]);
+    await page.mouse.click(x, y); assert.equal(await shown(), '120°', 'back to the angle from before');
+    await drag(-300); assert.equal(await shown(), 'Flat');
+    await page.locator('[aria-label="Perspective angle"]').focus();
+    await page.keyboard.press('ArrowUp'); assert.equal(await shown(), '20°');
+    await page.keyboard.press('ArrowUp'); assert.equal(await shown(), '25°'); assert.deepEqual(await kept(), ['perspective', 25]);
+    await page.waitForTimeout(300);
+    assert.deepEqual(await view(), before);
+    await context.close();
+  } finally { await browser.close(); }
+});

@@ -61,6 +61,34 @@ export function stepSpin(value, direction) {
   return normaliseSpin(next * 45);
 }
 
+// The perspective angle, the third number of the control: how wide the camera sees, in degrees (the preference graphics.fov), with 0 for flat: the
+// orthographic view, where parallel lines stay parallel. The camera has no angles between flat and 20, so a drag goes from one to the other.
+export const LENS = { min: 20, max: 120, usual: 45, perPixel: 0.6, snap: 2 };
+export const LENS_STOPS = [20, 45, 60, 90, 120];
+
+/** The angle a drag has got to: `from` (0 for flat) and `up` px moved upward. `free` leaves out the pull onto the stops. */
+export function lensFromDrag(from, up, free = false) {
+  const raw = from + up * LENS.perPixel;
+  if (raw < LENS.min / 2) return 0;
+  const angle = Math.min(LENS.max, Math.max(LENS.min, raw));
+  return Math.round(free ? angle : snapTo(angle, LENS_STOPS, LENS.snap));
+}
+
+/** The next angle for the arrow keys: 5 degrees at a time, with flat below the smallest. */
+export function stepLens(value, direction) {
+  if (direction > 0) return value < LENS.min ? LENS.min : Math.min(LENS.max, (Math.floor(value / 5) + 1) * 5);
+  return value <= LENS.min ? 0 : Math.max(LENS.min, (Math.ceil(value / 5) - 1) * 5);
+}
+
+/** How many times further away the camera has to stand when its angle goes from `from` to `to`, for the model to keep its size on screen. */
+export const lensDistance = (from, to) => Math.tan(from * RAD / 2) / Math.tan(to * RAD / 2);
+
+/** Where the camera stands when it wants to be `wanted` away at `angle`: a wide angle brings it so near that it would stand inside the model, so it stops
+ *  at `clear`, just outside, and the model gets a little smaller instead. Someone who zoomed into the model at the usual angle stays in it. */
+export const standBack = (wanted, angle, clear) => Math.max(wanted, Math.min(clear, wanted * lensDistance(angle, LENS.usual)));
+
+export const lensLabel = value => (value ? `${Math.round(value)}°` : 'Flat');
+
 /** The tape of ticks under the notch: every 45 degrees that falls within `halfWidth` px of the notch, as { angle, x, corner } with x measured from the
  *  notch (negative to the left). A tape that follows the pointer puts a larger spin to the left: dragging right turns the model back. */
 export function tapeTicks(spin, halfWidth, pxPerDegree) {

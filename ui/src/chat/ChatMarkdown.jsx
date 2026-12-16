@@ -7,14 +7,14 @@ import MtCode from '../MtCode.jsx';
 const MermaidView = lazy(() => import('../agentic/MermaidView.jsx'));   // a ```mermaid block in a reply is drawn, with its text below
 
 // `links` makes an answer's references live: cite(numbers, key) draws a citation [2] of the turn's tool results, code(text, key) a module name
-// of the open file as a link (null when it is not one). Without them a citation stays the text it was written as.
+// of the open file as a link (null when it is not one), link(part, key, label) an address of its own (null for an ordinary web link). Without them a citation stays the text it was written as.
 // A library file named in an answer (`User Library/Table/SimpleTable.mt`) opens that file; a web link opens in the browser, never in the app.
 const LIBRARY_FILE = /^(?:User|Standard) Library\/[^\n`]+\.mt$/;
 const openFile = path => window.dispatchEvent(new CustomEvent('mt-open-model', { detail: { path } }));
 const refBefore = (parts, i) => { let at = i - 1; while (at >= 0 && parts[at].t === 'text' && !parts[at].v.trim()) at--; return parts[at]?.t === 'ref' ? parts[at].v : ''; };   // two lines of one document side by side: the second chip leaves its name out
 const inline = (parts, key = '', links = null) => parts.map((part, i) => part.t === 'bold' ? <strong key={key + i}>{inline(part.children, `${key}${i}.`, links)}</strong>
   : part.t === 'italic' ? <em key={key + i}>{inline(part.children, `${key}${i}.`, links)}</em>
-  : part.t === 'link' ? <a key={key + i} className="chat-link" href={part.href} target="_blank" rel="noopener noreferrer" title={part.href}>{inline(part.children, `${key}${i}.`, links)}<ArrowUpRight size={11} aria-hidden="true" /></a>
+  : part.t === 'link' ? links?.link?.(part, key + i, inline(part.children, `${key}${i}.`, links)) || <a key={key + i} className="chat-link" href={part.href} target="_blank" rel="noopener noreferrer" title={part.href}>{inline(part.children, `${key}${i}.`, links)}<ArrowUpRight size={11} aria-hidden="true" /></a>
   : part.t === 'code' && LIBRARY_FILE.test(part.v) ? <button key={key + i} type="button" className="chat-file-link" title={`Open ${part.v}`} onClick={() => openFile(part.v)}>
       <FileText size={12} aria-hidden="true" /><code>{part.v.split('/').pop()}</code></button>
   : part.t === 'code' ? (links?.code?.(part.v, key + i) || <code key={key + i}>{part.v}</code>)

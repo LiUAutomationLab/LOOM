@@ -120,7 +120,7 @@ import { sourceLinkIndex } from './sourceLinks.js';
 import { VIEW_PRESETS, deleteView, onViewsChanged, presetPose, readViews, saveView } from './namedViews.js';
 import { GIZMO_DIAGONALS, GIZMO_ENDS, GIZMO_RINGS, gizmoEnds, gizmoRing, isFarEnd } from './viewGizmo.js';
 import ViewAngles from './ViewAngles.jsx';
-import { anglesOf, atIsometric, positionFor } from './viewAngles.js';
+import { anglesOf, atIsometric, positionFor, LENS, lensDistance, standBack } from './viewAngles.js';
 import { CELL_PX, cellLabel, frameCornerMarks, frameGridLines, frameHalfTarget, gridForView, groundReach, lengthLabel, niceStepIn, roundedLength, softGridLines } from './gridExtent.js';
 import { useDisplayUnits } from './documentSettings.js';
 import { createOriginRig } from './originRig.js';
@@ -435,17 +435,40 @@ function Scene3D({
       controls.update();
     };
     renderer.domElement.addEventListener('wheel', wheelPad, { capture: true, passive: false });
+    // How far from `target` the camera stands in the direction `toward` (length 1) when it wants to be `wanted` away: never inside the model only because
+    // the angle is wide (standBack). What it wanted is remembered, so going back to a smaller angle gives the size from before.
+    let stood = null;
+    const stand = (target, toward, wanted) => {
+      let clear = 0;
+      for (let corner = 0; corner < 8; corner++) clear = Math.max(clear, new THREE.Vector3(corner & 1 ? currentBox.max.x : currentBox.min.x, corner & 2 ? currentBox.max.y : currentBox.min.y, corner & 4 ? currentBox.max.z : currentBox.min.z).sub(target).dot(toward));
+      stood = { wanted, at: standBack(wanted, perspective.fov, clear * 1.15) };
+      return stood.at;
+    };
+    const wantedFrom = distance => (stood && Math.abs(stood.at - distance) < 1e-4 * distance ? stood.wanted : distance);
     // Changing between the two cameras keeps what is on screen the same size: an orthographic view is as tall as a perspective one is at some distance.
     const useCamera = next => {
       if (next === camera) return;
       if (next.isPerspectiveCamera && camera.isOrthographicCamera) {
         const height = (camera.top - camera.bottom) / camera.zoom, away = camera.position.clone().sub(controls.target);
         const distance = Math.max(height / (2 * Math.tan(THREE.MathUtils.degToRad(next.fov / 2))), 0.01);
-        next.position.copy(controls.target).add(away.normalize().multiplyScalar(distance));
+        away.normalize();
+        next.position.copy(controls.target).addScaledVector(away, stand(controls.target, away, distance));
       } else next.position.copy(camera.position);
       next.quaternion.copy(camera.quaternion); camera = next; controls.object = camera; fitOrtho();
       if (renderPass) renderPass.camera = camera;
       if (aoPass) aoPass.camera = camera;
+    };
+    // The perspective angle: the camera steps nearer or further so the model keeps its size on screen, and only the perspective changes.
+    const setFov = degrees => {
+      if (degrees === perspective.fov) return;
+      const away = lensDistance(perspective.fov, degrees);
+      perspective.fov = degrees; perspective.updateProjectionMatrix();
+      const move = (position, target) => {
+        const toward = position.clone().sub(target), distance = toward.length();
+        if (distance > 0) position.copy(target).addScaledVector(toward.divideScalar(distance), stand(target, toward, wantedFrom(distance) * away));
+      };
+      if (tween) { move(...tween.from); move(...tween.to); }   // on its way somewhere: it still gets there
+      else move(camera.position, controls.target);
     };
     let restoreTimer = 0;
     const orbitWithPerspective = () => getValues()['nav.orbitPerspective'] && getValues()['graphics.projection'] === 'orthographic';
@@ -719,7 +742,7 @@ function Scene3D({
     const onSettings = () => {   // live preferences: projection, field of view, grid, shadow, points, style, navigation, colours
       const v = getValues();
       syncPlanesRef(v);
-      if (v['graphics.fov'] !== applied['graphics.fov']) { perspective.fov = v['graphics.fov']; perspective.updateProjectionMatrix(); }
+      if (v['graphics.fov'] !== applied['graphics.fov']) setFov(v['graphics.fov']);
       if (v['graphics.projection'] !== applied['graphics.projection']) useCamera(v['graphics.projection'] === 'orthographic' ? orthographic : perspective);
       grid.visible = v['graphics.grid']; shadow.visible = v['graphics.groundShadow']; rig.setValues(v); scaleLabel.style.display = grid.visible ? '' : 'none'; gridLabels.forEach(label => { label.sprite.visible = grid.visible; });
       markers.forEach(marker => { marker.visible = v['graphics.points']; });
@@ -2418,7 +2441,8 @@ function Scene3D({
       const box=container.getBoundingClientRect(),span=container.clientWidth>0?freeSpan(box,viewCovers(container.closest('.three-viewport'))):null;
       const narrow=span&&span.shift?Math.max(1,0.56*container.clientHeight/span.width):1;   // a tall, narrow stretch beside the panels: further away, so the model fits across it too
       const radius=Math.max(size.x,size.y,size.z,0.05,ground)*narrow,s=fitScale();
-      const position=new THREE.Vector3(center.x+radius*1.4*s,center.y+radius*.9*s,center.z+radius*1.65*s),target=center.clone();
+      const toward=new THREE.Vector3(1.4,.9,1.65),far=toward.length()*radius*s*lensDistance(LENS.usual,perspective.fov);toward.normalize();   // the same size on screen at every perspective angle
+      const position=center.clone().addScaledVector(toward,stand(center,toward,far)),target=center.clone();
       // The Browser (left) and a command panel (right, or left) cover part of the view: slide the camera sideways so the model sits in the part that is left (viewFreeArea.js, HA-16).
       if(span&&span.shift){
         const toward=target.clone().sub(position),right=new THREE.Vector3().crossVectors(toward,camera.up).normalize();
@@ -2443,9 +2467,18 @@ function Scene3D({
         return true;
       },
       orient:(spin,tilt,immediate=false)=>{const target=controls.target.clone(),distance=Math.max(camera.position.distanceTo(target),1e-3);animateTo(positionFor(spin,tilt,target.toArray(),distance),target.toArray(),immediate);},   // turn about the target to a spin and tilt (viewAngles.js), keeping the distance
+      lens:()=>camera.isOrthographicCamera?0:perspective.fov,   // the perspective angle, 0 for flat (ViewAngles.jsx)
+      setLens:(value,keep)=>{   // `keep` writes it to the preferences; while the number is dragged only the view changes
+        if(sketchInView.drawing())return camera.isOrthographicCamera?0:perspective.fov;   // a sketch is drawn flat
+        if(value){setFov(value);useCamera(perspective);}else useCamera(orthographic);
+        wake();
+        if(keep)for(const [id,next] of [['graphics.projection',value?'perspective':'orthographic'],...(value?[['graphics.fov',value]]:[])])if(getValues()[id]!==next)updateSetting(id,next);
+        return value;
+      },
       preset:id=>{
         const c=currentBox.getCenter(new THREE.Vector3()),sz=currentBox.getSize(new THREE.Vector3());
-        const next=presetPose(id,c.toArray(),Math.max(sz.x,sz.y,sz.z,0.05)*2.4*fitScale());
+        const far=Math.max(sz.x,sz.y,sz.z,0.05)*2.4*fitScale()*lensDistance(LENS.usual,perspective.fov),side=presetPose(id,c.toArray(),1);
+        const next=side&&presetPose(id,c.toArray(),stand(c,new THREE.Vector3().fromArray(side.position).sub(c).normalize(),far));
         if(next)animateTo(next.position,next.target);
       },
     };
@@ -2540,7 +2573,7 @@ function Scene3D({
         captureBox=(captureBox||currentBox.clone()).union(live.isEmpty()?currentBox:live);const frameBox=captureBox;   // kept between captures, so every step of a build is framed the same
         const props=[grid,rig.group,shadow,...gridLabels.map(label=>label.sprite)].filter(Boolean),was=props.map(item=>item.visible),saved={position:camera.position.clone(),target:controls.target.clone(),zoom:camera.zoom,orthoHalf};   // orthoHalf too: the capture refits it
         props.forEach(item=>{item.visible=false;});
-        const c=frameBox.getCenter(new THREE.Vector3()),sz=frameBox.getSize(new THREE.Vector3()),r=Math.max(sz.x,sz.y,sz.z,0.05),k=event.detail.zoom||0.72;
+        const c=frameBox.getCenter(new THREE.Vector3()),sz=frameBox.getSize(new THREE.Vector3()),r=Math.max(sz.x,sz.y,sz.z,0.05),k=(event.detail.zoom||0.72)*Math.max(1,lensDistance(LENS.usual,perspective.fov));
         controls.target.copy(c);camera.position.set(c.x+r*1.4*k,c.y+r*.9*k,c.z+r*1.65*k);controls.update();if(camera.isOrthographicCamera)fitOrtho();
         let url=null;
         try{
