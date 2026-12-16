@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import Logo from './Logo.jsx';
 import { api } from './model.js';
 import { DEVELOPED_AT, GROUP_RESEARCH, NEXT, PRODUCT_REALISATION, RESEARCH, whereIs } from './aboutContent.js';
-import { OWN, PARTS } from './licences.js';
+import { OWN, OWN_NAME, PARTS } from './licences.js';
 import './aboutDialog.css';
 
 // About LOOM, the research behind it and how to contribute: one dialog, four tabs, reached from the Start screen, the File menu and the command palette.
@@ -25,7 +25,7 @@ function About({ info, onResearch, onLicence }) {
       <dt>People</dt><dd>{PEOPLE.map(([name, role]) => role ? `${name} (${role})` : name).join(', ')}</dd>
       <dt>Research group</dt><dd>{[...new Set(GROUP_RESEARCH.flatMap(item => item.people.split(/, | and /)))].join(', ')}: digital twins, computer vision, optimisation, agentic documentation and lighting. <button type="button" className="about-link" onClick={onResearch}>Read about their work</button>.</dd>
       <dt>Source</dt><dd><a href={REPOSITORY} target="_blank" rel="noreferrer">{REPOSITORY.replace('https://', '')}</a></dd>
-      <dt>Licence</dt><dd>None chosen yet. <button type="button" className="about-link" onClick={onLicence}>What that means, and what it is built with</button>.</dd>
+      <dt>Licence</dt><dd>{OWN_NAME}. <button type="button" className="about-link" onClick={onLicence}>What that means, and what it is built with</button>.</dd>
     </dl>
   </div>;
 }

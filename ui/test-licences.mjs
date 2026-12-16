@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { OWN, PARTS } from './src/licences.js';
+import { OWN, OWN_NAME, PARTS } from './src/licences.js';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const listed = new Set(PARTS.flatMap(([, , rows]) => rows.flatMap(row => row[3])));
@@ -13,6 +13,11 @@ test('every Python package, needed or optional, has a licence line', () => {
 });
 test('every package built into the interface has one', () => {
   assert.deepEqual(Object.keys(JSON.parse(read('./package.json')).dependencies).filter(name => !listed.has(name)), []);
+});
+test('About > About names the same licence as the Licence tab', () => {
+  assert.match(OWN_NAME, /licen[cs]e/i);
+  assert.ok(OWN.startsWith(`${OWN_NAME}. `));
+  assert.match(read('./src/AboutDialog.jsx'), /<dt>Licence<\/dt><dd>\{OWN_NAME\}\./);
 });
 test('About has a Licence tab that says what LOOM itself allows', () => {
   assert.match(read('./src/AboutDialog.jsx'), /\['licence', 'Licence'\]/);
