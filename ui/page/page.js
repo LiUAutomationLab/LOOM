@@ -57,16 +57,17 @@ function show(stop) {
   for (const { shape, colour, list } of places.values()) {
     const made = model.shapes[shape] ||= geometryOf(model.data.shapes[shape]);
     const mesh = new THREE.InstancedMesh(made.geometry, model.materials[colour], list.length);
+    const own = made.edges.attributes.position, all = new Float32Array(own.array.length * list.length), point = new THREE.Vector3();
     list.forEach((numbers, i) => {
       const matrix = new THREE.Matrix4().set(...numbers);
       mesh.setMatrixAt(i, matrix);
-      const edge = new THREE.LineSegments(made.edges, line);
-      edge.matrixAutoUpdate = false; edge.matrix.copy(matrix); group.add(edge);
+      for (let k = 0; k < own.count; k++) point.fromBufferAttribute(own, k).applyMatrix4(matrix).toArray(all, i * own.array.length + k * 3);
     });
-    group.add(mesh);
+    const edges = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(all, 3)), line);   // one draw for all copies: a turbine has over a thousand
+    group.add(mesh, edges);
   }
   scene.add(group);
-  if (old) { scene.remove(old); old.traverse(o => o.isInstancedMesh && o.dispose()); }
+  if (old) { scene.remove(old); old.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.isLineSegments) o.geometry.dispose(); }); }
   const values = model.data.stops[stop];
   $('value').textContent = valueText(values);
   $('slider').setAttribute('aria-valuetext', valueText(values));
@@ -120,4 +121,4 @@ $('slider').addEventListener('input', event => { if (model) { show(Number(event.
 const rows = await fetch(files['./data/index.json']).then(reply => reply.json());
 $('models').append(...rows.map(row => Object.assign(document.createElement('button'), { type: 'button', textContent: row.title, onclick: () => open(row.name) })));
 [...$('models').children].forEach((button, i) => { button.dataset.name = rows[i].name; });
-open(rows.find(row => `#${row.name}` === location.hash)?.name || 'ToolBox');
+open(rows.find(row => `#${row.name}` === location.hash)?.name || rows[0].name);

@@ -23,6 +23,8 @@ LIBRARY = REPO / 'model_library'
 
 # name, title, one line, what the slider is called, and its stops: the parameters each stop sets, written as in the file
 MODELS = [
+    ('GasTurbine', 'Gas turbine', 'Lift the upper casing off and turn the rotor. Every fourth blade is drawn, every eighth with the casing on.', 'Casing and rotor',
+     [{'casing': '"closed"', 'rotorAngle': '0 deg'}, *({'casing': '"open"', 'rotorAngle': f'{a} deg'} for a in range(0, 61, 10))], 1),
     ('FirstPlate', 'First plate', 'A plate with a row of holes, in about thirty lines.', 'Number of holes', [{'count': str(n)} for n in range(1, 9)], 3),
     ('ToolBox', 'Tool box', 'The lids turn and the trays swing out on their link arms. The tools ride along.', 'Open the box',
      [{'lidAngle': f'{a} deg', 'openFraction': f} for a, f in ((0, '0'), (35, '0'), (70, '0'), (105, '0'), (105, '0.25'), (105, '0.5'), (105, '0.75'), (105, '1'))], 7),

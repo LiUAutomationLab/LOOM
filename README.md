@@ -26,13 +26,17 @@ an API key or an AI subscription.
 - **Agents can use it, if you want.** The Chat, or your own Claude Code or OpenCode over MCP, can build and change models. Every step is
   rebuilt and measured, and nothing is saved until you save. It also runs with local models through Ollama.
 
-**Change a number in the code, and the 3D model follows:**
+**Change a word or a number in the code, and the 3D model follows:**
 
-<p align="center"><img src="docs/images/toolbox-film.gif" alt="A number changes in the code of a LOOM model and the 3D model beside it follows" width="100%"></p>
+<p align="center"><img src="docs/images/turbine-film.gif" alt="In the code of the gas turbine, closed becomes open: the upper casing lifts off and shows the rotor with its blades" width="100%"><br>
+<sub>The gas turbine in LOOM: <code>casing</code> goes from closed to open. The wait is cut out: on a model this big a change takes about a minute.</sub></p>
 
 ## Try it
 
-**Windows** needs Git. Setup finds Python 3.12 and Node.js, or installs them for your user only.
+**Windows, without installing anything:** [download LOOM 0.4.0](https://github.com/LiUAutomationLab/LOOM/releases/tag/v0.4.0) (272 MB), unpack the zip and double-click **Start LOOM.cmd**.
+It is not signed, so Windows may warn you the first time, and a work or school PC may block it.
+
+**Windows, from the source,** needs Git. Setup finds Python 3.12 and Node.js, or installs them for your user only.
 
 ```powershell
 git clone --depth 1 https://github.com/LiUAutomationLab/LOOM.git
@@ -53,8 +57,8 @@ cd LOOM
 Then open **http://127.0.0.1:3031/**. Setup downloads the geometry kernel and the other packages: it took under 4 minutes here with some packages already downloaded, so allow longer the first time, and about 2 GB of disk.
 Add `-SkipModels` (`--skip-models`) for a smaller install without motion simulation, PDF drawings and the helper's voice. Next time only the last line is needed. **Ctrl+C** stops it.
 
-**Just want a look?** [Five models to turn](https://liuautomationlab.github.io/LOOM/), each with a slider and its text, nothing to install. To make that page yourself: `cd ui`, `npm ci` and `npm run build:page` write it to
-`ui/dist-page`, plain files for any web host. **One zip for Windows**, for people without Python or Node.js: `tools/build_windows_download.py`.
+**Just want a look?** [Six models to turn, the gas turbine among them](https://liuautomationlab.github.io/LOOM/), each with a slider and its text, nothing to install. To make that page yourself: `cd ui`, `npm ci` and `npm run build:page` write it to
+`ui/dist-page`, plain files for any web host. `tools/build_windows_download.py` makes the Windows download.
 
 Development happens on Windows. macOS is used less, and Linux is new here: please [tell us](https://github.com/LiUAutomationLab/LOOM/issues) what breaks.
 
@@ -112,7 +116,7 @@ Open it yourself: **User Library → FirstPlate**. Change `count` from 4 to 6, a
 
 | Model | What it is |
 |---|---|
-| [GasTurbine](<model_library/User Library/GasTurbine/README.md>) | A 50 MW gas turbine, about 4,200 parts. Lift the casing off or turn the rotor. Start with a smaller model: this one needs 16 GB of memory or more, and took 3 minutes to open the first time on our workstation. |
+| [GasTurbine](<model_library/User Library/GasTurbine/README.md>) | A 50 MW gas turbine, about 4,200 parts. Lift the casing off or turn the rotor. [Turn it on the web page](https://liuautomationlab.github.io/LOOM/#GasTurbine) first: in LOOM it is heavy. the first opening took 3 minutes and 8.5 GB of memory here, and a change up to 31 GB. |
 | [Bicycle](<model_library/User Library/Bicycle/Bicycle.mt>) | A road bike with hollow tubes, cassette, chain, wheels and cables. Change the wheelbase and it all follows. |
 | [ToolBox](<model_library/User Library/ToolBox/ToolBox.mt>) | A cantilever tool box with its tools. The trays open on a linkage. |
 | [FoldingScooter](<model_library/User Library/FoldingScooter/FoldingScooter.mt>) | An e-scooter that folds. Drop it or sweep its joints in Simulation → Motion. |
