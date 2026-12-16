@@ -549,6 +549,7 @@ class DesignAgent:
     def work(self, root, run: dict, job=None) -> dict:
         """Execute a created run: fills in and saves the run record as it goes, and returns it."""
         self.run = run
+        self.context.stop = None if job is None else (lambda: bool(job.cancelled))   # ends geometry work under way too (mt_cancel.stopping_when)
         started, usage = time.monotonic(), run['usage']
         self.activity = run_activity.for_run(root, run)   # what it does, live on its card
         save = lambda message, progress: (run.update(message=message, progress=progress), runs.save(root, run))
@@ -829,6 +830,7 @@ class DesignAgent:
             except Exception:   # noqa: BLE001  (the piece is built without its record)
                 record = None
         job = runs.RunCancel(root, run['project'], record, job=parent_job) if record else parent_job
+        context.stop = None if job is None else (lambda: bool(job.cancelled))
         said, stopped, failure = '', False, ''
         try:
             said = helper._loop(root, helper.run, messages, started, usage, job, lambda message, progress: None)

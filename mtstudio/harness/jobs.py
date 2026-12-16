@@ -14,6 +14,8 @@ import time
 import uuid
 from typing import Callable
 
+from mtstudio.language.mt_cancel import BuildCancelled, stopping_when
+
 STATES = ('queued', 'running', 'done', 'failed', 'cancelled')
 FINAL = {'done', 'failed', 'cancelled'}
 # Jobs that hold a model for minutes queue in their own lane, so a Brief check after a save or a skill's evals never waits behind two agent
@@ -103,10 +105,14 @@ class JobManager:
 
     def _run(self, job: Job, work: Callable) -> None:
         try:
-            job.result = work(job)
+            with stopping_when(lambda: job.cancelled):      # a Cancel also ends the geometry work under way
+                job.result = work(job)
             job.status = 'cancelled' if job.cancelled else 'done'
         except Exception as error:   # a job's failure belongs to that job
-            job.status, job.error = 'failed', f'{type(error).__name__}: {error}'
+            if job.cancelled and isinstance(error, BuildCancelled):
+                job.status = 'cancelled'
+            else:
+                job.status, job.error = 'failed', f'{type(error).__name__}: {error}'
         finally:
             job.finished = time.time()
             with self._lock:

@@ -2,6 +2,11 @@
 
 Each lease belongs to one request. A blocked Open CASCADE call holds the
 worker's GIL; the Studio server can still report progress or stop that worker.
+
+Open CASCADE holds the interpreter for as long as a call runs, so one long call made in the server's own process stops every request
+(2026-12-15: a mirror step's check on a box of 640 flat faces froze the Studio for minutes, and Stop could not end it). Besides the builds
+a person waits for (`interactive`), anything the server does with a heavy body goes to a worker (`serving`): a step that takes one
+(geometry_kernel.run_kernel), a solid's facts and mesh, and an exact shape a pick, a check or an export asks for (geometry_kernel._shape_cached).
 """
 import atexit
 import multiprocessing
@@ -34,6 +39,39 @@ def enable():
             _slots.put(None)
         _enabled = True
         atexit.register(close)
+
+
+def serving():
+    """Is this the Studio server's own process, which must go on answering: heavy work belongs in a worker, in a build or not."""
+    return _enabled
+
+
+# A body with this many faces is heavy: a boolean on it takes a quarter of a second or more. A round trip to a worker is about 3 ms.
+HEAVY_FACES = 60
+HEAVY_SPEC = 6000       # characters of a build spec whose solid has not been made yet (so its faces are not known)
+# Steps that only place, mark or list bodies: nothing long is done with their shape, and an assembly has hundreds of them.
+LIGHT_OPERATIONS = frozenset({
+    'placeOnPath', 'mateFaces', 'asBuiltJoint', 'placeByMatrix', 'translateSolid', 'placeSolid', 'mateSolid', 'mateSolids', 'rigidJoint',
+    'revoluteJoint', 'sliderJoint', 'cylindricalJoint', 'ballJoint', 'planarJoint', 'pinSlotJoint', 'screwJoint', 'originJoint', 'explodeSolid',
+    'rotateSolid', 'mirrorSolid', 'groundMove', 'moveCopy', 'constrainSolid', 'mateSet', 'alignSolid', 'layOnFace', 'universalJoint',
+    'generalJoint', 'pathMate', 'mateInside', 'jointOrigin', 'originPoint', 'coordinateSystem', 'partLink', 'gearRatio', 'gearPair', 'rackPinion',
+    'assignMaterial', 'bodyAppearance', 'faceAppearance', 'setProperty', 'surfaceFinish', 'datumFeature', 'geometricTolerance',
+    'assignPlasticRule', 'bodyOfSolid', 'bodyCount', 'portAt', 'portIn', 'explodeTrail',
+    'componentPattern', 'componentMirror', 'patternAtPoints', 'rectangularPattern', 'harnessBundles',
+})
+
+
+def _faces(value):
+    if isinstance(value, dict):
+        return int(value.get('face_count') or 0) if 'build' in value else 0
+    if isinstance(value, (list, tuple)):
+        return sum(_faces(each) for each in value[:200] if isinstance(each, dict))
+    return 0
+
+
+def heavy(operation, raw):
+    """Does this step do geometry on bodies with so many faces that it belongs in a worker?"""
+    return operation not in LIGHT_OPERATIONS and sum(_faces(value) for value in raw.values()) >= HEAVY_FACES
 
 
 def interactive():
@@ -72,6 +110,8 @@ def _serve(channel):
             if task == 'difference':       # the preview's removed and added material (mtstudio.kernel.preview_difference)
                 from mtstudio.kernel import preview_difference
                 fn = preview_difference.compute
+            elif task == 'shape':          # an exact shape the server's own process needs, as OCC binary
+                fn = lambda key: kernel._shape_to_bytes(kernel._shape_cached(key))
             elif task == 'contact':        # a weld pair's contact search, shapes in and beads out as OCC binary (mtstudio.kernel.weld_prefetch)
                 from mtstudio.kernel import weld_prefetch
                 fn = weld_prefetch.search_bytes
@@ -167,10 +207,10 @@ def _makers_for(process):
 
 def run(task, label, *args):
     from mtstudio.kernel import geometry_kernel as kernel, pick_memory
-    from mtstudio.language.mt_cancel import CURRENT, BuildCancelled
-    token = CURRENT.get()
+    from mtstudio.language.mt_cancel import CURRENT, BuildCancelled, Token, stopped
+    token = CURRENT.get() or Token('')      # outside a build (a check, an export): nothing to report to, but it can still be stopped
     def check():
-        if token.cancelled.is_set():
+        if stopped():
             raise BuildCancelled('Build cancelled')
     while True:
         check()

@@ -21,6 +21,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from mtstudio.language.mt_cancel import stopping_when
+
 ACCESS = ('read', 'propose', 'act', 'reach', 'screen')   # see docs/harness/04: what a tool may touch, least to most
 PARAM_TYPES = {'string': str, 'integer': int, 'number': (int, float), 'boolean': bool, 'object': dict, 'array': (list, str), 'value': (str, list, int, float)}   # value: an MT expression, or a JSON list for a list input (no MT list inside a JSON string, 2026-12-10)   # an array of strings; one string (one item per line) is accepted too
 UNSET = object()
@@ -95,6 +97,7 @@ class ToolContext:
         self._providers = dict(PROVIDERS)
         self._providers.update(providers or {})
         self._made: dict = {}
+        self.stop: Callable | None = None   # () -> has a person stopped the run this context serves?
         self.state: dict = {}   # what a run keeps between tool calls (an open draft); never shared with another run
 
     def get(self, name: str):
@@ -254,7 +257,8 @@ def call(tool_id: str, context: ToolContext, args: dict | None = None) -> dict:
         envelope['tool'] = tool.id
         if tool.access not in context.allow and tool.id not in getattr(context, 'granted', ()):
             raise ToolError(f'{tool.id} is a {tool.access} tool and this run may only use: {", ".join(sorted(context.allow))}.')
-        output = tool.run(context, **_arguments(tool, args))
+        with stopping_when(getattr(context, 'stop', None)):      # the run's Cancel also ends the geometry work this call started
+            output = tool.run(context, **_arguments(tool, args))
         envelope.update(ok=True, data=output['data'], sources=output.get('sources', []))
     except ToolError as error:
         envelope.update(error=str(error), hint=error.hint, suggestions=error.suggestions)

@@ -4,7 +4,7 @@ from contextvars import copy_context
 import time
 
 from mtstudio.kernel import native_workers
-from mtstudio.language.mt_cancel import BuildCancelled, CURRENT
+from mtstudio.language.mt_cancel import BuildCancelled, stopped
 
 
 def independent_modules(runtime, statements, start, env, scopes, definition, path):
@@ -57,12 +57,11 @@ def independent_modules(runtime, statements, start, env, scopes, definition, pat
             completed[index] = worker, local[row['id']], time.perf_counter() - started
         return completed
 
-    token = CURRENT.get()
     with ThreadPoolExecutor(max_workers=len(group)) as pool:
         futures = [pool.submit(copy_context().run, evaluate, branch) for branch in group]
         results = {}
         for branch, future in zip(group, futures):
-            if token.cancelled.is_set():
+            if stopped():
                 raise BuildCancelled('Build cancelled')
             try:
                 results.update(future.result())
