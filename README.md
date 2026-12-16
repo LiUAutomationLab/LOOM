@@ -154,12 +154,6 @@ Open it yourself: **User Library → FirstPlate**. Change `count` from 4 to 6, a
 
 More are in the [user guide](docs/USER_GUIDE.md#examples-to-explore).
 
-## How it compares
-
-- **OpenSCAD** also keeps the model as text. LOOM makes exact solids, and the 3D view writes back to the text.
-- **CadQuery and build123d** are Python libraries on the same geometry kernel. LOOM has a language of its own and a full interface around it.
-- **FreeCAD** is older, better tested and does more beyond design: finite element analysis, full CNC machining and buildings. In LOOM you describe a part, AI builds it, and the model stays text you can read and edit.
-
 ## Where it stands
 
 This is a development release from a research group. The MT language may still change between versions, and large models can be slow to
