@@ -30,7 +30,9 @@ makes the body, holes and fillets after. Only the base feature changes.
 
 - Each loft section is a closed sketch on its own plane: `Geometry.Planes.OffsetPlane` along the run (`distance` from a base plane),
   the sections in order from one end to the other. The same statement names in every section (`rectangle s centre O ...`) keep them
-  easy to read; LoftSketches resamples each outline to `points` points, so sections may differ in shape (a square to a circle).
+  easy to read; LoftSketches keeps the lines and arcs of outlines
+  that match edge by edge (round the same corners in every section): smooth, exact faces. Sections that differ in shape (a square to a
+  circle) are joined by flat strips, `points` of them; leave it at 64, because every later cut gets slower with more.
 - Dimension the sections from parameters (`inputs.inlet`), so the part changes by its sections.
 
 ## Check the volume by hand

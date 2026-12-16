@@ -42,7 +42,7 @@ READ_ME = '''{app} {version} for Windows (64-bit)
 3. Close the black window to stop it.
 
 Windows may say "Windows protected your PC", because this download is not signed. Choose More info, then Run anyway, only if you got the zip
-from the project's own page.
+from the project's own page. On a work or school PC, its rules may block "Start {app}.cmd" altogether: ask the people who manage it.
 
 Your models are in app\\model_library\\User Library. To move to a newer version, unpack it into a new folder and copy your own projects over.
 Not in this download: reading PDF drawings, and the Kokoro voice. The full setup in the README has them.

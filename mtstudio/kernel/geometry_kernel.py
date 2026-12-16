@@ -1045,6 +1045,36 @@ def _make_loft(s):
     return occ_solid(solid.Reversed()) if properties.Mass() < 0 else solid   # sections listed tail first give an inside-out shell
 
 
+def _make_loft_edges(s):
+    """A ruled loft whose sections keep their own straight lines and arcs: one face between each pair of matching edges (a plane, a cone or
+    a ruled face), instead of a flat strip per sampled point."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeWire
+    from OCP.BRepOffsetAPI import BRepOffsetAPI_ThruSections
+    from mtstudio.kernel.geometry_mesh import is_valid
+    builder = BRepOffsetAPI_ThruSections(True, True, 1e-7)
+    builder.CheckCompatibility(False)
+    for loop in s['loops']:
+        wire = BRepBuilderAPI_MakeWire()
+        for segment in loop:
+            wire.Add(_sketch_edge(segment, None))
+        if not wire.IsDone():
+            raise ValueError('A loft section could not be joined into a closed outline')
+        builder.AddWire(wire.Wire())
+    builder.Build()
+    if not builder.IsDone() or builder.Shape().IsNull() or not is_valid(builder.Shape()):
+        raise ValueError('Open CASCADE could not loft the edges of the drawn sections')
+    return _outward(_single_solid(builder.Shape(), 'Loft'))
+
+
+def _outward(solid):
+    """The solid the right way out: sections listed tail first give an inside-out one."""
+    from OCP.GProp import GProp_GProps
+    from mtstudio.kernel.occ_compat import volume_properties
+    properties = GProp_GProps()
+    volume_properties(solid, properties)
+    return occ_solid(solid.Reversed()) if properties.Mass() < 0 else solid
+
+
 def _make_loft_outlines(s):
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakePolygon
     from OCP.BRepOffsetAPI import BRepOffsetAPI_ThruSections
@@ -2002,7 +2032,7 @@ def _make_step(s):
 
 _BUILDERS = {'step_copies': _make_step_copies, 'transform': _make_transform, 'box': _make_box, 'cone': _make_cone, 'torus': _make_torus, 'revolve': _make_revolve, 'sketch_extrude': _make_sketch_extrude,
              'pipe': _make_pipe, 'sweep': _make_sweep, 'coil': _make_coil, 'trim': _make_trim, 'rib': _make_rib, 'deleteFaces': _make_delete_faces, 'pressPull': _make_press_pull, 'draft': _make_draft, 'boolean': _make_boolean, 'mirror_feature': lambda s: _make_mirror_feature(s), 'edges': _make_edge_treatment,
-             'shell': _make_shell, 'upto': lambda s: __import__('mtstudio.kernel.geometry_upto', fromlist=['x']).make_up_to_face(s), 'upto_next': lambda s: __import__('mtstudio.kernel.geometry_upto', fromlist=['x']).make_up_to_next(s), 'repair': lambda s: __import__('mtstudio.kernel.geometry_heal', fromlist=['x']).make_repair(s), 'scale': lambda s: __import__('mtstudio.kernel.geometry_scale_offset', fromlist=['x']).make_scale(s), 'offset': lambda s: __import__('mtstudio.kernel.geometry_scale_offset', fromlist=['x']).make_offset(s), 'thicken': lambda s: __import__('mtstudio.kernel.geometry_thicken', fromlist=['x']).make_thicken(s), 'flange': _make_flange, 'sheet_bend': lambda s: _make_sheet_bend(s), 'sheet_strip': lambda s: _make_sheet_strip(s), 'member': lambda s: _make_member(s), 'end_cap': lambda s: _frame_builder('_make_end_cap', s), 'gusset': lambda s: _frame_builder('_make_gusset', s), 'weld': lambda s: _frame_builder('_make_weld', s), 'contact_weld': lambda s: __import__('mtstudio.kernel.geometry_contact_weld', fromlist=['x']).make_contact_weld(s), 'tapped_series': lambda s: __import__('mtstudio.kernel.geometry_thread', fromlist=['x'])._make_tapped_series(s), 'hole_series': lambda s: __import__('mtstudio.kernel.geometry_hardware', fromlist=['x'])._make_hole_series(s), 'slot_prism': lambda s: __import__('mtstudio.kernel.geometry_hardware', fromlist=['x'])._make_slot_prism(s), 'hole_wizard': lambda s: __import__('mtstudio.kernel.geometry_hardware', fromlist=['x'])._make_hole(s), 'fastener': lambda s: __import__('mtstudio.kernel.geometry_hardware', fromlist=['x'])._make_fastener(s), 'base_plate': lambda s: _frame_builder('_make_base_plate', s), 'bent_tube': lambda s: __import__('mtstudio.kernel.geometry_tube', fromlist=['x'])._make_bent_tube(s), 'threaded_rod': lambda s: __import__('mtstudio.kernel.geometry_thread', fromlist=['x'])._make_threaded_rod(s), 'tapped_hole': lambda s: __import__('mtstudio.kernel.geometry_thread', fromlist=['x'])._make_tapped_hole(s), 'pipe_piece': lambda s: __import__('mtstudio.kernel.geometry_pipefit', fromlist=['x']).make_piece(s), 'pipe_tee': lambda s: __import__('mtstudio.kernel.geometry_pipefit', fromlist=['x']).make_tee(s), 'pipe_olet': lambda s: __import__('mtstudio.kernel.geometry_pipefit', fromlist=['x']).make_olet(s), 'spline_cable': lambda s: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).make_spline_cable(s), 'pipe_flange': lambda s: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).make_flange(s), 'pipe_cap': lambda s: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).make_cap(s), 'pipe_reducer': lambda s: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).make_reducer(s), 'beam': _make_beam, 'step': _make_step, 'loft': _make_loft, 'loft_outlines': _make_loft_outlines,
+             'shell': _make_shell, 'upto': lambda s: __import__('mtstudio.kernel.geometry_upto', fromlist=['x']).make_up_to_face(s), 'upto_next': lambda s: __import__('mtstudio.kernel.geometry_upto', fromlist=['x']).make_up_to_next(s), 'repair': lambda s: __import__('mtstudio.kernel.geometry_heal', fromlist=['x']).make_repair(s), 'scale': lambda s: __import__('mtstudio.kernel.geometry_scale_offset', fromlist=['x']).make_scale(s), 'offset': lambda s: __import__('mtstudio.kernel.geometry_scale_offset', fromlist=['x']).make_offset(s), 'thicken': lambda s: __import__('mtstudio.kernel.geometry_thicken', fromlist=['x']).make_thicken(s), 'flange': _make_flange, 'sheet_bend': lambda s: _make_sheet_bend(s), 'sheet_strip': lambda s: _make_sheet_strip(s), 'member': lambda s: _make_member(s), 'end_cap': lambda s: _frame_builder('_make_end_cap', s), 'gusset': lambda s: _frame_builder('_make_gusset', s), 'weld': lambda s: _frame_builder('_make_weld', s), 'contact_weld': lambda s: __import__('mtstudio.kernel.geometry_contact_weld', fromlist=['x']).make_contact_weld(s), 'tapped_series': lambda s: __import__('mtstudio.kernel.geometry_thread', fromlist=['x'])._make_tapped_series(s), 'hole_series': lambda s: __import__('mtstudio.kernel.geometry_hardware', fromlist=['x'])._make_hole_series(s), 'slot_prism': lambda s: __import__('mtstudio.kernel.geometry_hardware', fromlist=['x'])._make_slot_prism(s), 'hole_wizard': lambda s: __import__('mtstudio.kernel.geometry_hardware', fromlist=['x'])._make_hole(s), 'fastener': lambda s: __import__('mtstudio.kernel.geometry_hardware', fromlist=['x'])._make_fastener(s), 'base_plate': lambda s: _frame_builder('_make_base_plate', s), 'bent_tube': lambda s: __import__('mtstudio.kernel.geometry_tube', fromlist=['x'])._make_bent_tube(s), 'threaded_rod': lambda s: __import__('mtstudio.kernel.geometry_thread', fromlist=['x'])._make_threaded_rod(s), 'tapped_hole': lambda s: __import__('mtstudio.kernel.geometry_thread', fromlist=['x'])._make_tapped_hole(s), 'pipe_piece': lambda s: __import__('mtstudio.kernel.geometry_pipefit', fromlist=['x']).make_piece(s), 'pipe_tee': lambda s: __import__('mtstudio.kernel.geometry_pipefit', fromlist=['x']).make_tee(s), 'pipe_olet': lambda s: __import__('mtstudio.kernel.geometry_pipefit', fromlist=['x']).make_olet(s), 'spline_cable': lambda s: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).make_spline_cable(s), 'pipe_flange': lambda s: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).make_flange(s), 'pipe_cap': lambda s: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).make_cap(s), 'pipe_reducer': lambda s: __import__('mtstudio.kernel.geometry_splines', fromlist=['x']).make_reducer(s), 'beam': _make_beam, 'step': _make_step, 'loft': _make_loft, 'loft_outlines': _make_loft_outlines, 'loft_edges': _make_loft_edges,
              'drafted_extrude': lambda s: __import__('mtstudio.kernel.geometry_extrude_options', fromlist=['x'])._make_drafted_extrude(s), 'thin_extrude': lambda s: __import__('mtstudio.kernel.geometry_extrude_options', fromlist=['x'])._make_thin_extrude(s)}
 
 
@@ -2044,6 +2074,13 @@ def _shape_from_bytes(data):
     return None if shape.IsNull() else shape
 
 
+def _heavy_shape(key):
+    """Is the solid of this build spec a heavy one: many faces where its facts are known, else a long spec."""
+    from mtstudio.kernel.native_workers import HEAVY_FACES, HEAVY_SPEC
+    facts = _solid_store().get(f'facts|{key}')
+    return facts.get('face_count', 0) >= HEAVY_FACES if facts else len(key) >= HEAVY_SPEC
+
+
 @lru_cache(maxsize=4096)
 def _shape_cached(key):
     spec = json.loads(key)
@@ -2058,6 +2095,9 @@ def _shape_cached(key):
                 return shape
         except Exception:     # a file that cannot be read back is only a cache miss
             pass
+        from mtstudio.kernel import native_workers
+        if native_workers.serving() and _heavy_shape(key):      # built here it would hold the whole server (native_workers)
+            return _shape_from_bytes(native_workers.run('shape', 'Building ' + str(spec.get('op')), key))
     started = time.perf_counter()
     shape = _build_shape(spec)
     if persist and time.perf_counter() - started >= SHAPE_PERSIST_SECONDS:
@@ -2241,7 +2281,7 @@ def _solid_cached(key, quality='normal'):
     from mtstudio.kernel import native_workers
     if spec is None:
         spec = json.loads(key)
-    if native_workers.interactive() and spec['op'] not in IN_PROCESS_OPS:
+    if (native_workers.interactive() or native_workers.serving()) and spec['op'] not in IN_PROCESS_OPS:
         return native_workers.run('mesh', 'Preparing solid mesh', key, quality)
     made = _mesh_made(spec, key, quality)
     _solid_store().put_later(f'{quality}|{key}', made)   # written by a thread of the cache: the request does not wait for the disk (the solid is never changed afterwards)
@@ -2323,7 +2363,7 @@ def _solid_facts(key, quality='normal'):
         from mtstudio.kernel import native_workers
         from mtstudio.kernel.geometry_mesh import solid_facts
         spec = json.loads(key)
-        if native_workers.interactive() and spec['op'] not in IN_PROCESS_OPS:
+        if (native_workers.interactive() or native_workers.serving()) and spec['op'] not in IN_PROCESS_OPS:
             return native_workers.run('facts', 'Building ' + spec['op'], key, quality)
         shape = build_shape(spec)          # outside the try, as in _solid_cached: a failed build says so in its own words
         try:
@@ -2510,9 +2550,72 @@ def _aligned_to(loop, previous):
     return loop[best:] + loop[:best]
 
 
+def _matching_edges(profiles, reference):
+    """The outer outlines of sketch profiles as edge loops that match edge by edge (the same lines and arcs in the same order, running the
+    same way round and starting at matching corners), or None when they do not: a circle, a spline, or a different number of edges."""
+    loops = []
+    for p in profiles:
+        loop = (p.get('loops') or [None])[0]
+        if not loop or len(loop) < 2 or any(e.get('kind') not in ('line', 'arc') for e in loop):
+            return None
+        if any(math.dist(e['b'], f['a']) > 1e-7 for e, f in zip(loop, loop[1:] + loop[:1])):
+            return None
+        u, v, _ = _basis_about(p['normal'], reference)
+        ring = [(sum(a * b for a, b in zip(q, u)), sum(a * b for a, b in zip(q, v))) for e in loop for q in ([e['a'], e['m']] if e['kind'] == 'arc' else [e['a']])]
+        if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:] + ring[:1])) < 0:
+            loop = [{**e, 'a': e['b'], 'b': e['a']} for e in reversed(loop)]
+        if loops:
+            before = loops[-1]
+            if len(before) != len(loop):
+                return None
+            def about(rows):
+                centre = [sum(e['a'][i] for e in rows) / len(rows) for i in range(3)]
+                return [[e['a'][i] - centre[i] for i in range(3)] for e in rows]
+            there, here, best = about(before), about(loop), None
+            for shift in range(len(loop)):
+                turned = loop[shift:] + loop[:shift]
+                if all(a['kind'] == b['kind'] for a, b in zip(before, turned)):
+                    cost = sum(math.dist(a, b) for a, b in zip(there, here[shift:] + here[:shift]))
+                    if best is None or cost < best[0] - 1e-12:
+                        best = cost, turned
+            if best is None:
+                return None
+            loop = best[1]
+        loops.append(loop)
+    return loops
+
+
+def _loft_edges(profiles, reference):
+    """The loft with true faces: one per edge when the outlines match edge by edge, cones when every section is a circle. None when the
+    sections have to be sampled instead (_loft_through_outlines)."""
+    circles = []
+    for p in profiles:
+        loop = (p.get('loops') or [None])[0] if 'samples' in p else None
+        if 'samples' not in p:
+            circles.append((*p['center'], *p['normal'], p['radius']))
+        elif loop and len(loop) == 1 and loop[0].get('kind') == 'circle':
+            circles.append((*loop[0]['center'], *p['normal'], loop[0]['radius']))
+    if len(circles) == len(profiles):
+        from mtstudio.kernel.geometry_backend import _sections
+        spec = {'op': 'loft', 'sections': [list(row) for row in _sections([{'center': r[:3], 'normal': r[3:6], 'radius': r[6]} for r in circles])]}
+    else:
+        loops = None if circles else _matching_edges(profiles, reference)
+        if loops is None:
+            return None
+        spec = {'op': 'loft_edges', 'loops': [[{key: [round(c, 9) for c in e[key]] if key != 'kind' else e[key] for key in ('kind', 'a', 'm', 'b') if key in e}
+                                               for e in loop] for loop in loops]}
+    try:
+        return native_solid(spec)
+    except BuildCancelled:
+        raise
+    except ValueError:       # edges Open CASCADE cannot rule between: the sampled sections are tried instead
+        return None
+
+
 def _loft_through_outlines(profiles, count=LOFT_POINTS):
-    """A loft whose sections are drawn outlines (sketch profiles), alone or mixed with circles: every section is resampled to the same
-    number of points, all running the same way round and starting on the same side, and the points are joined by straight sides."""
+    """A loft whose sections are drawn outlines (sketch profiles), alone or mixed with circles. Outlines that match edge by edge keep their
+    edges (_loft_edges: one true face each, quick to cut and to fillet). Others are resampled to the same number of points, all running the
+    same way round and starting on the same side, and the points are joined by flat strips."""
     if len(profiles) < 2 or len(profiles) > 64:
         raise ValueError('LoftSketches requires 2..64 ordered profiles')
     first = next(p for p in profiles if 'samples' in p)
@@ -2536,6 +2639,9 @@ def _loft_through_outlines(profiles, count=LOFT_POINTS):
     for a, b in zip(loops, loops[1:]):
         if max(math.dist(x, y) for x, y in zip(a, b)) <= 1e-9:
             raise ValueError('LoftSketches needs distinct consecutive sections')
+    exact = _loft_edges(profiles, reference)
+    if exact is not None:
+        return exact
     return native_solid({'op': 'loft_outlines', 'loops': [[[round(c, 9) for c in p] for p in loop] for loop in loops]})
 
 
@@ -4131,6 +4237,8 @@ def run_kernel(operation, raw):
     from mtstudio.kernel import native_workers
     _check_profiles(operation, raw)
     if native_workers.interactive() and (operation in native_workers.BRANCH_OPERATIONS or 'Surface' in KERNEL[operation][1].values()):
+        return native_workers.run('operation', operation, operation, raw)
+    if native_workers.serving() and native_workers.heavy(operation, raw):
         return native_workers.run('operation', operation, operation, raw)
     from mtstudio.kernel import pick_memory
     names = pick_memory.NAMES.set([])

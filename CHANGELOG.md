@@ -2,6 +2,13 @@
 
 Versions are numbered 0.x while the MT language may still change. The version that the About window shows is the one in `ui/package.json`.
 
+## 0.4.1
+
+- **New Start page**: it begins with asking the Chat to build a part.
+- **Perspective angle beside the view button**: drag the number up or down, or click it to go flat and back, from 20 to 120 degrees. The model keeps its size.
+- **The Library shows pictures and text documents** (`.jpg`, `.png`, `.md`) in a project's folders. Click one to look at it; the arrow keys go through the pictures.
+- The editor no longer warns about inputs that are given in a step's brackets.
+
 ## 0.4.0
 
 - **A gas turbine to open**: a study model of about 4,200 parts, with every compressor and turbine stage in detail.

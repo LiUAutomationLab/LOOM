@@ -8,18 +8,49 @@ the studio server answers /api/library/progress and /api/library/cancel from the
 """
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import threading
 import time
 
 CURRENT = contextvars.ContextVar('mt_build_token', default=None)
+STOP = contextvars.ContextVar('mt_stop', default=None)      # () -> has the work this build belongs to (an agent's run, a job) been stopped?
 _lock = threading.Lock()
 _tokens: dict[str, list['Token']] = {}
 _primers: dict[str, 'Token'] = {}      # background builds nobody waits for (workspace_prime); never listed in _tokens
 
 
 class BuildCancelled(ValueError):
-    """The build was cancelled by the user (Cancel on the 'Updating the model' notice)."""
+    """The build was cancelled by the user (Cancel on the 'Updating the model' notice), or the run it belongs to was stopped."""
+
+
+GRACE = 1.0      # seconds a build goes on after its run was stopped: a quick step is finished and kept, as before; a long one ends
+
+
+@contextlib.contextmanager
+def stopping_when(check):
+    """Inside, every build and every piece of native geometry work also stops as soon as `check()` says so: an agent's run passes its
+    Cancel, so stopping the run ends the geometry work it started instead of leaving it to run on. It ends GRACE seconds after the Stop is
+    first heard: the step an agent is in is kept when it is a quick one. None changes nothing."""
+    if check is None:
+        yield
+        return
+    outer, heard = STOP.get(), []
+    def over():
+        if not heard and check():
+            heard.append(time.monotonic())
+        return bool(heard) and time.monotonic() - heard[0] >= GRACE or outer is not None and outer()
+    reset = STOP.set(over)
+    try:
+        yield
+    finally:
+        STOP.reset(reset)
+
+
+def stopped() -> bool:
+    """Has the current build been cancelled, or the work it belongs to stopped?"""
+    token, check = CURRENT.get(), STOP.get()
+    return bool(token is not None and token.cancelled.is_set() or check is not None and check())
 
 
 class Token:
@@ -91,7 +122,7 @@ def step(index: int, total: int) -> None:
     if token is None:
         return
     token.done, token.total = index, total
-    if token.cancelled.is_set():
+    if stopped():
         raise BuildCancelled('Build cancelled')
 
 

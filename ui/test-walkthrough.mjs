@@ -15,7 +15,7 @@ test('a step is ticked once, and the same state comes back when it is ticked aga
   assert.equal(first.done.open, 1000);
   assert.equal(again, first);
   assert.equal(markStep(first, 'nonsense'), first);
-  assert.equal(progress(first).next.id, 'change');
+  assert.equal(progress(first).next.id, 'ask');
 });
 
 test('every step ticked is finished, with nothing next', () => {

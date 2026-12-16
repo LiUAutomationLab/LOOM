@@ -10,7 +10,7 @@ export function pointsOf(shape) {
 export const matrixOf = twelve => [...twelve, 0, 0, 0, 1];
 
 // What the slider says: the one value, or the one that tells the stops apart when a stop sets two.
-export const valueText = values => Object.values(values).join(', ');
+export const valueText = values => Object.values(values).join(', ').replaceAll('"', '');
 
 export const stopFor = data => Math.min(Math.max(0, data.start || 0), data.stops.length - 1);
 

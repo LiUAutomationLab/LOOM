@@ -213,10 +213,10 @@ export default function HomeHero({ onNewFile }) {
   const typed = showcase ? live.lines.slice(-VISIBLE_LINES) : [];
   return <section className={`home-hero ${ready ? 'ready' : ''}`} ref={host} aria-label="LOOM">
     <div className="hero-copy">
-      <h1>Parametric CAD, <span>written as text.</span></h1>
-      <p>Every feature is a line you can read, edit and replay. Change a number and the whole model follows.</p>
+      <h1>Give your AI agent <span>a CAD workshop.</span></h1>
+      <p>Say what you need in the Chat and an agent builds it, with your own local LLM if you like. Every step is a line you can read and change.</p>
       <div className="hero-actions">
-        <button type="button" className="hero-button primary" onClick={onNewFile}>New MT file</button>
+        <button type="button" className="hero-button primary" onClick={onNewFile} title="Make a new file; the Chat opens beside it">Build a part with the Chat</button>
       </div>
     </div>
     <div className="hero-stage">

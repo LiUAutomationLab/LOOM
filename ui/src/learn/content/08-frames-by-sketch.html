@@ -51,8 +51,8 @@
   <h3><span class="tag build">Build</span>Loft the frames</h3>
   <p>Back on the <b class="ui">Model</b> tab click <b class="ui">Loft sketches</b> in the <b class="ui">Form</b> panel. Set <strong>name</strong> to <code>body</code> and type this in <strong>profiles</strong>:</p>
 <pre><code>[sketch1.profile, sketch2.profile]</code></pre>
-  <p>Insert it. The status bar reports one closed solid of 3000 × 400 × 300 mm and a volume of 209 829 101.56 mm³, about 0.21 m³ (210 litres). Press Ctrl+S to save: until you do, the changes are only a draft.</p>
-  <p><span class="tag look">Look</span>The exact volume of a straight-sided body through a 400 × 300 and a 200 × 150 rectangle, 3 m apart, is 210 000 000 mm³. The loft comes out 0.08% under that because the outlines are resampled to 64 points each, which rounds the corners very slightly. That is the price of lofting any shape, and <code>LoftSketches</code> says so in its description.</p>
+  <p>Insert it. The status bar reports one closed solid of 3000 × 400 × 300 mm and a volume of 210 000 000.00 mm³, about 0.21 m³ (210 litres). Press Ctrl+S to save: until you do, the changes are only a draft.</p>
+  <p><span class="tag look">Look</span>The exact volume of a straight-sided body through a 400 × 300 and a 200 × 150 rectangle, 3 m apart, is 210 000 000 mm³, and the loft gives just that. Both frames have the same four edges, so <code>LoftSketches</code> joins them edge by edge: four flat sides and two ends.</p>
 </div></li>
 
 <li id="read"><div>
@@ -77,7 +77,7 @@
 
 <li id="configure"><div>
   <h3><span class="tag build">Build</span>Change the shape</h3>
-  <p>In the Inspect panel set <code>width</code> to <code>500 mm</code>. The frame widens on both sides, because it is centred, and the volume becomes 247 241 210.94 mm³. Put it back, then set <code>length</code> to <code>5 m</code>: the body stretches to 349 715 169.27 mm³.</p>
+  <p>In the Inspect panel set <code>width</code> to <code>500 mm</code>. The frame widens on both sides, because it is centred, and the volume becomes 247 500 000.00 mm³. Put it back, then set <code>length</code> to <code>5 m</code>: the body stretches to 350 000 000.00 mm³.</p>
 </div></li>
 
 <li id="mistakes"><div>
@@ -92,7 +92,7 @@
 <li id="own"><div>
   <h3><span class="tag build">Build</span>Changes of your own</h3>
   <ul>
-    <li><strong>A round nose.</strong> Delete the second sketch's rectangle and draw a circle instead, centred 75 mm above the origin with a radius of 75 mm. The body now goes from a rectangle to a circle, and its volume is 184 397 723.93 mm³. Circles and rectangles mix because every frame is resampled the same way.</li>
+    <li><strong>A round nose.</strong> Delete the second sketch's rectangle and draw a circle instead, centred 75 mm above the origin with a radius of 75 mm. The body now goes from a rectangle to a circle, and its volume is 184 397 723.93 mm³. A circle and a rectangle have no matching edges, so both are resampled to 64 points and joined by flat strips, which rounds the corners very slightly.</li>
     <li><strong>A third frame.</strong> Add a plane at 1.5 m, a third sketch on it that is wider than the first, and add it to the list: <code>[sketch1.profile, sketch3.profile, sketch2.profile]</code>. Frames are joined in the order you list them, so the body bulges in the middle.</li>
     <li><strong>Make the frames equal.</strong> Draw a square and use <b class="ui">Equal</b> on two neighbouring sides so that one dimension is enough.</li>
   </ul>

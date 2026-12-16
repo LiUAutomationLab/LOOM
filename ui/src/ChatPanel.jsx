@@ -850,6 +850,7 @@ export default function ChatPanel({ visible, active = true, onShowDraft, compact
   }, [commandTick, canSend, visible, active]);
   // attached: the box's files ({ kind: 'image' | 'step' }) and, for Ask again, the turn's pick ({ kind: 'pick', pick })
   const send = async (message, action, preserveDraft = false, attached = [], extra = {}) => {   // extra: { skill } or { plan_only } from a / command
+    window.dispatchEvent(new CustomEvent('mt-walkthrough', { detail: { step: 'ask' } }));   // ticks "Ask the Chat" on the Start page
     const steps = attached.filter(item => item.kind === 'step'), images = attached.filter(item => item.kind === 'image').slice(0, MAX_IMAGES);
     const givenPick = attached.find(item => item.kind === 'pick')?.pick || null;
     if (steps.length) {   // a STEP file needs no model: the Studio imports and rebuilds it, shown on its own card

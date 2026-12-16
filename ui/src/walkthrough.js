@@ -2,6 +2,7 @@
 // The steps and the saved state live here, pure; useWalkthrough.js feeds it the events and Walkthrough.jsx draws it.
 
 export const STEPS = [
+  { id: 'ask', title: 'Ask the Chat to build a part', hint: 'Make a new file. The Chat opens beside it: say what you need, with the sizes.', tutorial: null },
   { id: 'open', title: 'Open a model', hint: 'Click one under Featured, or press Ctrl+K and type its name.', tutorial: 't0' },
   { id: 'change', title: 'Change something', hint: 'Edit a value in the Inspect panel or a parameter in the code: the whole model follows.', tutorial: 't0' },
   { id: 'sketch', title: 'Draw a sketch', hint: 'Sketch > New sketch, pick a plane, draw a closed shape and press Finish.', tutorial: 't7' },
