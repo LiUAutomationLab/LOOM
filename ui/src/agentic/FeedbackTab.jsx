@@ -25,7 +25,7 @@ function Destination({ config, onSaved, setNotice, setProblems }) {
       {[['none', 'Only this computer'], ['folder', 'A folder that syncs'], ['webhook', 'A web address']].map(([value, label]) =>
         <label key={value}><input type="radio" name="fb-destination" checked={kind === value} onChange={() => setDraft({ ...draft, destination: { kind: value, target: value === config.destination.kind ? config.destination.target : '' } })} /> {label}</label>)}
     </div>
-    {kind === 'folder' && <label>Folder<input value={draft.destination.target} onChange={event => setDraft({ ...draft, destination: { kind, target: event.target.value } })} placeholder="C:\Users\you\OneDrive - Linköpings universitet\MT feedback" /></label>}
+    {kind === 'folder' && <label>Folder<input value={draft.destination.target} onChange={event => setDraft({ ...draft, destination: { kind, target: event.target.value } })} placeholder="C:\Users\you\OneDrive\LOOM feedback" /></label>}
     {kind === 'webhook' && <label>https address that accepts JSON<input value={draft.destination.target} onChange={event => setDraft({ ...draft, destination: { kind, target: event.target.value } })} placeholder="https://prod-00.westeurope.logic.azure.com/workflows/…" /></label>}
     {kind !== 'none' && <label className="fb-inline"><input type="checkbox" checked={draft.auto_share} onChange={event => setDraft({ ...draft, auto_share: event.target.checked })} /> Send each new report automatically</label>}
     <label>Collect from (for whoever reads the reports)<input value={draft.inbox} onChange={event => setDraft({ ...draft, inbox: event.target.value })} placeholder="The shared folder the students' reports arrive in" /></label>

@@ -44,10 +44,6 @@ assembly model (skill assembly-structure).
 
 What each thing an assembly drawing needs (views, exploded view, parts list, balloons, interfaces table, sequence, overall dimensions) is written as in an MT drawing file, and what is not there yet, is in the reference file syntax (`skill_read assembly-drawings` with `reference=syntax`).
 
-## Worked assembly: the Bottle
-
-The Bottle assembly drawing, its source and what it renders, is in the reference file bottle (`skill_read assembly-drawings` with `reference=bottle`).
-
 ## Worked example: a shaft support
 
 `examples/shaft_support.mt`: a plate (SS-01, steel) with a bore, a shaft (SS-02) down the bore 25 mm under the plate, and one collar
@@ -59,7 +55,7 @@ the same model lists the collars as two lines (1 and 4), numbered lowerCollar, p
 
 ## Faults
 
-- **Part sizes on the assembly**: `dimensions auto` on an assembly dimensions every part's features (the Bottle's flutes, every
+- **Part sizes on the assembly**: `dimensions auto` on an assembly dimensions every part's features (a glass bottle's flutes, every
   bore); the redraw test then counts Ø12, Ø24 ... as missing. Use `dimensions overall`.
 - **Two pictorials**: `iso` and `exploded` on one sheet is a problem ("a sheet has one pictorial view").
 - **`bom on` for an assembly**: lines per body, alphabetical numbering, the same part twice. Use `bom components`.

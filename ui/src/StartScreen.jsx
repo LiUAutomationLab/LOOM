@@ -28,7 +28,6 @@ export const FEATURED = [
   ['User Library/Robotics/UR10e.mt', 'UR10e', 'Robotics', 'Pose and simulate a six-joint arm.', '#4f8cff', '15 parameters · 484 lines of MT'],
   ['User Library/Smartphone/Smartphone.mt', 'Smartphone', 'Product', 'Enclosure to fasteners, four finishes.', '#d0566c', '3 parameters · 1,005 lines of MT'],
   ['User Library/Bicycle/Bicycle.mt', 'Bicycle', 'Assembly', 'About 930 parametric solids.', '#e0a43a', '18 parameters · 233 lines of MT'],
-  ['User Library/Bottle/Bottle.mt', 'Soda bottle', 'Assembly', 'Four revolved parts from a few numbers.', '#3fb58a', '5 parameters · 5 linked MT files'],
   ['User Library/DielessFolding/DielessFolding.mt', 'Dieless folding', 'Forming', 'A flat sheet folded step by step.', '#9b7bff', '3 parameters · 102 lines of MT'],
   ['User Library/GamingSet/GamingSetup.mt', 'Gaming setup', 'Furniture', 'Desk, chair and cabinet as one setup.', '#ff6b4a', '9 parameters · 3 linked MT files'],
   ['User Library/KernelShowcase/KernelShowcase.mt', 'Kernel showcase', 'Kernel', 'Booleans, fillets, sweeps, revolves.', '#38bdf8', '41 operations · 141 lines of MT'],

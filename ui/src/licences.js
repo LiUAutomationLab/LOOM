@@ -1,7 +1,7 @@
 // About > Licence: LOOM's own standing, and the licence of everything it is made with or can install. Written down by hand from each
 // package's own metadata (2026-12-13); ui/test-licences.mjs fails when a package of requirements.txt or ui/package.json is missing here.
-export const OWN = 'Private licence, all rights reserved. The people the authors gave access to may install it, run it and read its code for their own use. '
-  + 'Copying it otherwise, changing it for others, publishing it or passing it on needs written permission from the authors. Models you make with it are yours. The full text is in the file LICENSE.';
+export const OWN = 'Apache License 2.0. You may use, copy, change and pass on LOOM, also in commercial work, if you keep the licence and the notices and say what you changed. '
+  + 'It comes without any warranty. Models you make with it are yours. The full text is in the file LICENSE.';
 
 /** [group, note, [[name, licence, what it does, packages that stand for it]]] */
 export const PARTS = [

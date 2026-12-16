@@ -2,6 +2,12 @@
 
 Versions are numbered 0.x while the MT language may still change. The version that the About window shows is the one in `ui/package.json`.
 
+## Unreleased
+
+- **Heavy models no longer stop the app from answering**: their geometry is worked out beside it.
+- **Stop** also ends the geometry work that an agent's run or a job had started.
+- **Cleaner lofts**: outlines that match edge by edge give one true face for each line or arc.
+
 ## 0.4.1
 
 - **New Start page**: it begins with asking the Chat to build a part.

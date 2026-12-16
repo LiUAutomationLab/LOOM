@@ -3,7 +3,7 @@ import test from 'node:test';
 
 const store = new Map();
 globalThis.localStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)), removeItem: key => store.delete(key) };
-const { hydrateWorkspace, createDelta, deltaHeader, heldReplies, DeltaMiss } = await import('./src/workspaceTransport.js');
+const { hydrateWorkspace, createDelta, deltaHeader, heldReplies, DeltaMiss, dropLargeReplies } = await import('./src/workspaceTransport.js');
 const { api } = await import('./src/model.js');
 
 const envelope = (gen, meshes, fps, extra = {}) => ({ mt_transport: 'shared-workspace-v1', value: { geometry: { wireframe: { meshes, ports: extra.ports } } }, refs: [], delta: { gen, lists: [{ path: ['geometry', 'wireframe', 'meshes'], fps }, ...(extra.lists || [])] } });
@@ -161,4 +161,21 @@ test('api: the Code view edits that answer with the whole model name what the br
     await api('/api/library/' + route, { method: 'POST', body: '{}' });
   assert.deepEqual(sent.filter(([, header]) => header).map(([path]) => path.split('/library/')[1]),
     ['expression', 'module', 'connect', 'graph/add', 'collection', 'configuration', 'input', 'edit', 'evaluate']);
+});
+
+test('a very large model is kept once, not four times (a gas turbine froze the page at its third change)', () => {
+  const rows = count => Array.from({ length: count }, () => [0, 0, 0]), replies = made => ({ id: 'x', last: made.length, replies: new Map(made.map((reply, i) => [i + 1, new Map(Object.entries(reply))])) });
+  const large = replies([1, 2, 3].map(i => ({ ['f' + i]: { vertices: rows(60), triangles: rows(60) } })));
+  dropLargeReplies(large, 100);
+  assert.deepEqual([...large.replies.keys()], [3], 'the last one stays, however large');
+  assert.equal(deltaHeader(large), 'x.3', 'the server is not told of the ones let go');
+  const small = replies([1, 2, 3, 4].map(i => ({ ['f' + i]: { vertices: rows(20) } })));
+  dropLargeReplies(small, 100);
+  assert.equal(small.replies.size, 4, 'small ones are kept as before');
+  const shared = rows(80), same = replies([1, 2, 3, 4].map(i => ({ ['f' + i]: { vertices: shared } })));
+  dropLargeReplies(same, 100);
+  assert.equal(same.replies.size, 4, 'a list that several share counts once');
+  const mixed = replies([{ f1: { vertices: rows(80) } }, { f2: { vertices: rows(30) } }, { f3: { vertices: rows(30) } }]);
+  dropLargeReplies(mixed, 100);
+  assert.deepEqual([...mixed.replies.keys()], [2, 3], 'the oldest goes first');
 });

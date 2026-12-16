@@ -52,6 +52,9 @@ export function placedVertices(local, m) {
 // as before). A record that is not there is a DeltaMiss: the caller asks again for the whole reply.
 export class DeltaMiss extends Error {}
 const KEEP_REPLIES = 4;   // the same number the server remembers
+// A very large model is kept once, not four times: Chrome stops a page at about 4 GB, and a gas turbine got there at its second change (the undo
+// steps and old renders kept copies too: modelSignature.js, keptCallbacks.js). Counted in vertices and triangles, about 50 bytes each; a bicycle or a road bike has about a million.
+export const KEEP_ROWS = 6_000_000;
 export function createDelta() {
   const id = (globalThis.crypto?.randomUUID?.() || String(Math.random()).slice(2) + Date.now()).replace(/[^a-zA-Z0-9-]/g, '').slice(0, 40);
   return { id, last: 0, replies: new Map() };
@@ -149,4 +152,18 @@ function restoreHeld(root, section, delta, held) {
   delta.replies.set(section.gen,now);
   delta.last=section.gen;
   while(delta.replies.size>KEEP_REPLIES)delta.replies.delete(delta.replies.keys().next().value);
+  dropLargeReplies(delta);
+}
+// The oldest replies go until what the kept ones hold together is small enough; the last one always stays. A list that several share counts
+// once. The next request names only what is left (deltaHeader), so the server sends whatever this browser let go.
+export function dropLargeReplies(delta, most = KEEP_ROWS) {
+  const seen=new Set(), kept=[...delta.replies].reverse();
+  let rows=0, room=true;
+  kept.forEach(([gen,reply],index)=>{
+    if(room)for(const record of reply.values())for(const list of [record?.vertices,record?.triangles]){
+      if(Array.isArray(list)&&!seen.has(list)){ seen.add(list); rows+=list.length; }
+    }
+    if(index&&rows>most)room=false;
+    if(!room)delta.replies.delete(gen);
+  });
 }

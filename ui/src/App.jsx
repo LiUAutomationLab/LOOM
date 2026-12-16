@@ -568,7 +568,7 @@ export default function App() {
   useEffect(() => { if (createOpen) setCopyOpen(false); }, [createOpen]);   // the menus start closed each time the dialog opens
   const baseName = () => newFileName.replace(/\.mt$/, '') || 'NewModel';
   // Where the new file goes. A part made in an existing project, or in a new project named apart from it, goes into the project's library/
-  // folder with the other parts (as Bottle and TableAssembly keep theirs), so the project folder shows its assembly, documents and main
+  // folder with the other parts (as TableAssembly keeps its own), so the project folder shows its assembly, documents and main
   // model, not every part beside them. Any other file goes into the project folder itself.
   const placeOf = (project, fileName) => {
     if (project === DRAFTS) { const stem = fileName.replace(/\.mt$/, ''); return { folder: stem, path: `User Library/${stem}/${stem}.mt`, newProject: true, separate: false, draft: true }; }

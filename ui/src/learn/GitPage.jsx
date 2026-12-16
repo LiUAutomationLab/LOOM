@@ -40,20 +40,20 @@ export default function GitPage({ progress, onProgress, notify }) {
     </section>
 
     <ol className="learn-git-steps">
-      <li><h3>Create an empty project on GitHub</h3>
-        <ul><li>Log in to GitHub and choose <b className="ui">New project</b>, then <b className="ui">Create blank project</b>.</li>
+      <li><h3>Create an empty repository on GitHub</h3>
+        <ul><li>Log in to GitHub and choose <b className="ui">New repository</b>.</li>
           <li>Give it a name, for example <code>my-MT</code>, and set visibility to Private or Public.</li>
-          <li><strong>Untick</strong> <em>Initialize repository with a README</em>: you already have a project, and a README there makes the first push fail.</li>
-          <li>Click <b className="ui">Create project</b>.</li></ul>
-        <a className="button" href={newProjectUrl(form.host)} target="_blank" rel="noreferrer"><ExternalLink size={14} />Open GitHub: new project</a></li>
+          <li>Leave <em>Add README</em> <strong>off</strong>: you already have files, and a README there makes the first push fail.</li>
+          <li>Click <b className="ui">Create repository</b>.</li></ul>
+        <a className="button" href={newProjectUrl(form.host)} target="_blank" rel="noreferrer"><ExternalLink size={14} />Open GitHub: new repository</a></li>
 
       <li><h3>Point this folder at your repository</h3>
         <div className="learn-git-form">
-          <label><span>Your GitHub user name</span><input value={form.user} placeholder="abcde123" spellCheck={false} autoComplete="off" onChange={event => setForm({ user: event.target.value.trim() })} /></label>
-          <label><span>Project name</span><input value={form.project} placeholder="my-MT" spellCheck={false} autoComplete="off" onChange={event => setForm({ project: event.target.value })} /></label>
+          <label><span>Your GitHub user name</span><input value={form.user} placeholder="your-name" spellCheck={false} autoComplete="off" onChange={event => setForm({ user: event.target.value.trim() })} /></label>
+          <label><span>Repository name</span><input value={form.project} placeholder="my-MT" spellCheck={false} autoComplete="off" onChange={event => setForm({ project: event.target.value })} /></label>
         </div>
         {form.user && problems.length ? <p className="learn-git-warn"><TriangleAlert size={14} />{problems[0]}</p> : null}
-        <p className="learn-git-url">{url || 'https://gitlab.liu.se/YOUR_USERNAME/my-MT.git'}</p>
+        <p className="learn-git-url">{url || 'https://github.com/YOUR_USERNAME/my-MT.git'}</p>
         <button type="button" className={`button ${own ? '' : 'primary'}`} disabled={!ready || !url || Boolean(busy) || own} onClick={() => run('remote', '/api/git/remote', { url })}>
           {own ? <><Check size={14} />Already set</> : <><Link2 size={14} />{busy === 'remote' ? 'Setting…' : 'Use my repository'}</>}</button></li>
 
@@ -67,7 +67,7 @@ export default function GitPage({ progress, onProgress, notify }) {
       <li><h3>Push to GitHub <InfoTip about="the push">The first time, Git opens its own window and asks you to sign in to GitHub. Your branch is pushed as <code>main</code>.</InfoTip></h3>
         <button type="button" className={`button ${own && !state.changed ? 'primary' : ''}`} disabled={!ready || Boolean(busy) || !own} title={own ? '' : 'Point the folder at your own repository first (step 2)'} onClick={() => run('push', '/api/git/push')}>
           <CloudUpload size={14} />{busy === 'push' ? 'Pushing…' : 'Push'}</button>
-        {ready && !own && <p className="learn-git-note">Push unlocks when the folder points at your own repository, so nothing is ever pushed to the course repository by mistake.</p>}</li>
+        {ready && !own && <p className="learn-git-note">Push unlocks when the folder points at your own repository, so nothing is ever pushed to the repository you cloned from by mistake.</p>}</li>
     </ol>
     {error && <pre className="learn-git-error" role="alert">{error}</pre>}
 

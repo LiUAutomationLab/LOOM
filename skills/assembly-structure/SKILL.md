@@ -35,7 +35,7 @@ on the next. Build it so the tree says exactly that.
    `assembly_group(parts=["axle", "wheel"], name="WheelSet")` puts them, with their mates, in a file of their own. `assembly_ungroup` takes
    one apart again. An exploded view to show how it goes together: `assembly_explode`; it leaves the model as it is.
 
-Detail (how the Browser reads components, what not to do, the Bottle, FoldingScooter, RoadBike and ChessSet cases):
+Detail (how the Browser reads components, what not to do, the FoldingScooter, RoadBike and ChessSet cases):
 `skill_read assembly-structure` with `reference=detail`.
 
 ## Mistakes to avoid

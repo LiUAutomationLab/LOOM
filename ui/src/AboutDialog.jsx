@@ -67,13 +67,13 @@ function Contributing() {
       indexes are derived and may be thrown away.</p>
     <h4>Workflow</h4>
     <ol>
-      <li>Get access to the GitHub project, clone it and run <code>setup.ps1</code> once.</li>
+      <li>Fork the repository on GitHub, clone your fork and run <code>setup.ps1</code> (macOS and Linux: <code>setup-mac.sh</code>) once.</li>
       <li>Make a branch for one change. Do not commit to <code>main</code> directly.</li>
       <li>Keep the supplied examples working; experiment in your own User Library project.</li>
       <li>Run the checks below, then push the branch and open a pull request that says what you tested by hand.</li>
     </ol>
     <h4>Checks</h4>
-    <pre>.\.venv\Scripts\python.exe -B -m unittest discover -s tests -t .{'\n'}cd ui; node --test; npm.cmd run build</pre>
+    <pre>.\.venv\Scripts\python.exe -B tools/check_models.py{'\n'}cd ui; node run-tests.mjs; npm.cmd run build</pre>
     <p>Some UI tests depend on the machine: compare with a run on <code>main</code>. Open the models you touched and look at them.</p>
     <h4>Where things go</h4>
     <ul>
@@ -83,7 +83,7 @@ function Contributing() {
       <li><b>Ribbon commands</b> in <code>ui/src/commandMap.js</code>, with a tip.</li>
     </ul>
     <h4>Reporting a problem</h4>
-    <p>Open an issue or tell your teacher: the build shown under About, the model, the steps, and the error from the terminal
+    <p>Open an issue on GitHub: the build shown under About, the model, the steps, and the error from the terminal
       or browser console. A small MT file that shows it helps most. Never include credentials or API keys.</p>
     <p className="dialog-hint">The full guide is <code>CONTRIBUTING.md</code> in the repository.</p>
   </div>;

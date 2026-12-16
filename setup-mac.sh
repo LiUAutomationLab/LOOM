@@ -17,8 +17,8 @@ for argument in "$@"; do
     esac
 done
 
-if [[ "$(uname -s)" != "Darwin" ]]; then
-    printf 'This script is for macOS.\n' >&2
+if [[ "$(uname -s)" != "Darwin" && "$(uname -s)" != "Linux" ]]; then
+    printf 'This script is for macOS and Linux. On Windows run setup.ps1.\n' >&2
     exit 1
 fi
 
@@ -48,7 +48,7 @@ fi
 
 VENV_PYTHON="$ROOT_DIR/.venv/bin/python"
 if [[ -e "$ROOT_DIR/.venv" && ! -x "$VENV_PYTHON" ]]; then
-    printf 'An existing .venv is not a usable macOS virtual environment.\n' >&2
+    printf 'An existing .venv is not a usable virtual environment.\n' >&2
     printf 'Preserve or remove it yourself, then rerun this script.\n' >&2
     exit 1
 fi

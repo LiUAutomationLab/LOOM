@@ -1,7 +1,8 @@
 import { noteOpenWork } from './openWork.js';
 import { LIST_NAMES } from './sketch/linkedEdges.js';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { arrowLengths } from './directionArrows.js';
+import { useKeptCallback } from './keptCallbacks.js';
 import { useMoveArrow } from './useMoveArrow.js';   // tool guide batch F (2026-12-09)
 import { createPortal } from 'react-dom';
 import { historyMarker, rollTo, setHistoryMarker } from './historyMarker.js';
@@ -128,6 +129,20 @@ export function sketchFrame(plane, bounds) {
   return { center: plane.origin.map((value, i) => value + u[i] * cu + v[i] * cv), normal: plane.normal, half: Math.max((u1 - u0) / 2, (v1 - v0) / 2, 0.02) * 1.5 };
 }
 
+// What the workspace remembers between renders is made out here, from only what it needs: made inside, each kept a whole old render (keptCallbacks.js)
+const nodes3dToggle = setNodes3d => () => setNodes3d(value => { try { localStorage.setItem('mt-nodes-beside-3d', value ? '0' : '1'); } catch { /* not remembered */ } return !value; });
+const moduleFinder = links => Object.assign(objectId => (links.current?.keysById.get(objectId) || []).map(key => /^body:algorithm\.(\w+)$/.exec(key)?.[1]).find(Boolean) || null,
+  { output: objectId => links.current?.outputById.get(objectId) || null });
+const buildKeeper = (path, setBuilt) => value => setBuilt(value ? { path, value } : null);
+const layoutKeeper = setPositions => (changed, replace) => setPositions(current => replace ? changed : { ...current, ...changed });
+const parameterChanger = (locked, setGeometry) => (id, value) => {
+  if (locked) return;
+  setGeometry(current => ({ ...current, parameters: current.parameters.map(item => item.id === id ? { ...item, default_value: value } : item) }));
+};
+const snapshotKeeper = path => (text, reason) => addSnapshot(path, text, reason).then(row => { if (row) window.dispatchEvent(new CustomEvent('mt-history-snapshot', { detail: { path } })); return row; });
+const locationFinder = (locations, links) => id => locationForObject(id, locations, links);
+const objectFinder = links => key => objectForLocationKey(key, links);
+const thumbnailKeeper = path => url => { if (!readThumbnail(path)) saveThumbnail(path, url); };
 export default function LibraryWorkspace({
   onKind = null,
   sourcePath,
@@ -161,7 +176,7 @@ export default function LibraryWorkspace({
   onDelete
 }) {
   const [nodes3d, setNodes3d] = useState(() => { try { return localStorage.getItem('mt-nodes-beside-3d') === '1'; } catch { return false; } });   // Nodes view: the 3D model beside the graph
-  const toggleNodes3d = useCallback(() => setNodes3d(value => { try { localStorage.setItem('mt-nodes-beside-3d', value ? '0' : '1'); } catch { /* not remembered */ } return !value; }), []);
+  const toggleNodes3d = useMemo(() => nodes3dToggle(setNodes3d), []);
   const [graphPreview, setGraphPreview] = useState(null);   // the node graph from the declarations, shown while the model builds
   const [document, setDocument] = useState(null),
     [geometry, setGeometry] = useState(null);
@@ -302,8 +317,7 @@ export default function LibraryWorkspace({
   useEffect(() => { if (active) setSourceProvider(() => sourceForHelp.current); }, [active]);   // a bug report may attach the open model's text
   // which module of this file made a clicked body (the one nearest the output), so a panel can fill its body field from a click on one of its faces
   // (`moduleOfObject.output` says which output of it, `slide.slider`: a step can make more than one body)
-  const moduleOfObject = useMemo(() => Object.assign(objectId => (sourceLinksRef.current?.keysById.get(objectId) || []).map(key => /^body:algorithm\.(\w+)$/.exec(key)?.[1]).find(Boolean) || null,
-    { output: objectId => sourceLinksRef.current?.outputById.get(objectId) || null }), []);
+  const moduleOfObject = useMemo(() => moduleFinder(sourceLinksRef), []);
   // every panel gets it: the ribbon in the 3D view as well as the one the App shows (a Weld bead's face click filled no body: only the App's had it)
   const moduleTools = useMemo(() => commandTools && { ...commandTools, moduleOfObject, source: editing.source }, [commandTools, moduleOfObject, editing.source]);
   // the view of the model is named after what the file is: Part, Assembly or Document (App.jsx has the buttons)
@@ -338,7 +352,7 @@ export default function LibraryWorkspace({
   useEffect(() => { if (active) setModelReach(wireframe); }, [wireframe, active]);   // the size of the model, for defaults in proportion to it (modelScale.js)
   useEffect(() => { if (active && waitingView && wireframe) { const timer = setTimeout(flushView, 120); return () => clearTimeout(timer); } return undefined; }, [wireframe, active]);   // a finished sketch's plane is framed once its build has drawn (the replies that follow a command carry the same build, so a short pause is enough)
   const [built, setBuilt] = useState(null);   // the 3D view's latest build of this file: { path, value }, for the code view's module status
-  const rememberBuild = useCallback(value => setBuilt(value ? { path: sourcePath, value } : null), [sourcePath]);
+  const rememberBuild = useMemo(() => buildKeeper(sourcePath, setBuilt), [sourcePath]);
   const selectedPlane = useRef(null);   // the origin plane selected in the 3D view or the Browser, if any
   useEffect(() => { const on = event => { selectedPlane.current = event.detail?.plane || null; }; window.addEventListener('mt-origin-selected', on); return () => window.removeEventListener('mt-origin-selected', on); }, []);
   // audit SK-044: also kept on window, so a 3D view that mounts after the event (New sketch opens the view first) still lights the planes
@@ -613,20 +627,8 @@ export default function LibraryWorkspace({
     return () => window.clearTimeout(timer);
   }, [loader]);
   useEffect(() => { setReusePlan(null); setReuseStep(null); }, [editing.source]);
-  const rememberLayout = useCallback((changed, replace) => setPositions(current => replace ? changed : {
-    ...current,
-    ...changed
-  }), []);
-  const changeParameter = useCallback((id, value) => {
-    if (editing.locked) return;
-    setGeometry(current => ({
-      ...current,
-      parameters: current.parameters.map(item => item.id === id ? {
-        ...item,
-        default_value: value
-      } : item)
-    }));
-  }, [editing.locked]);
+  const rememberLayout = useMemo(() => layoutKeeper(setPositions), []);
+  const changeParameter = useMemo(() => parameterChanger(editing.locked, setGeometry), [editing.locked]);
   parameterSource.current={sourcePath,source:editing.source};
   const pendingEdit=useRef(null);
   const runEdit=async (control,change)=>{
@@ -668,7 +670,7 @@ export default function LibraryWorkspace({
     window.addEventListener('mt-chat-command', open);
     return () => window.removeEventListener('mt-chat-command', open);
   }, [active, onRightPanelChange]);
-  const selectObject = useCallback(id => {
+  const selectObject = useKeptCallback(id => {
     if (id) {   // an open Insert or Edit dialog fills the field being edited from this click
       const module = (sourceLinksRef.current?.keysById.get(id) || []).map(key => /^body:algorithm\.(\w+)$/.exec(key)?.[1]).find(Boolean);
       if (module) window.dispatchEvent(new CustomEvent('mt-object-picked', { detail: { module, output: sourceLinksRef.current?.outputById.get(id) || null } }));
@@ -677,7 +679,7 @@ export default function LibraryWorkspace({
     setSelectedMtSymbol(null);
     if (id && rightPanel !== 'chat' && !popoutTargets['panel:chat']) onRightPanelChange('inspector');
   }, [onRightPanelChange, rightPanel, popoutTargets]);
-  const inspectDocument = useCallback(asked => {   // a line chosen in a document: Inspect comes forward unless the person is in the Chat, as for a feature; `asked` is a button that names it
+  const inspectDocument = useKeptCallback(asked => {   // a line chosen in a document: Inspect comes forward unless the person is in the Chat, as for a feature; `asked` is a button that names it
     if (!asked && (rightPanel === 'chat' && !dockHidden)) return;
     onRightPanelChange?.('inspector'); if (asked) onDockHidden?.(false);
   }, [onRightPanelChange, onDockHidden, rightPanel, dockHidden]);
@@ -797,7 +799,7 @@ export default function LibraryWorkspace({
     return () => window.clearTimeout(timer);
   }, [editing.source, document, sourcePath, previewingSource]);
   // Local history: a snapshot when the file is opened, when it is saved, and after a pause in editing (localHistory.js)
-  const snapshot = useCallback((text, reason) => addSnapshot(sourcePath, text, reason).then(row => { if (row) window.dispatchEvent(new CustomEvent('mt-history-snapshot', { detail: { path: sourcePath } })); return row; }), [sourcePath]);
+  const snapshot = useMemo(() => snapshotKeeper(sourcePath), [sourcePath]);
   useEffect(() => { if (document?.saved_source) snapshot(document.saved_source, 'opened'); }, [document?.content_hash, sourcePath]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!document || !editing.source || editing.source === document.saved_source || previewingSource) return undefined;
@@ -833,9 +835,9 @@ export default function LibraryWorkspace({
   const sourceLinks = useMemo(() => sourceLinkIndex(geometry?.wireframe, sourcePath), [geometry?.wireframe, sourcePath]);
   sourceLinksRef.current = sourceLinks;
   useMoveArrow({ active, meshes: geometry?.wireframe?.meshes, links: sourceLinks.byKey });   // a Move's or a pattern's arrow starts on its body (TG-225)
-  const locationFor = useCallback(id => locationForObject(id, editing.locations, sourceLinks), [editing.locations, sourceLinks]);
-  const objectForKey = useCallback(key => objectForLocationKey(key, sourceLinks), [sourceLinks]);
-  const saveThumbnailOnce = useCallback(url => { if (!readThumbnail(sourcePath)) saveThumbnail(sourcePath, url); }, [sourcePath]);
+  const locationFor = useMemo(() => locationFinder(editing.locations, sourceLinks), [editing.locations, sourceLinks]);
+  const objectForKey = useMemo(() => objectFinder(sourceLinks), [sourceLinks]);
+  const saveThumbnailOnce = useMemo(() => thumbnailKeeper(sourcePath), [sourcePath]);
   useLayoutEffect(() => {
     const view = viewRef.current;
     let tabs = view?.querySelector('.dock-tabs'), panel = tabs?.parentElement;

@@ -9,7 +9,7 @@ Moved out of the assembly-structure body (2026-12-09) so the body and its worked
    onto a part mated onto it.
 2. **One file per part, in the project's `library/` folder** (New file > Part, or skill part-modelling), drawn at its **own origin**:
    the place it mates by at the origin (a pin's head underside, a piece's foot, a liner's lower face), its axis along Z. Never draw a
-   part where it will sit in the assembly: the Bottle's crown was drawn 187.7 mm up in its own file, so its joint had nothing to do.
+   part where it will sit in the assembly: a bottle's crown was once drawn 187.7 mm up in its own file, so its joint had nothing to do.
 3. **Parts give frames**: a part that others sit on gives the frames they mate to, as outputs of its file (`output Point lip ...`) or as
    named frames (`Geometry.Joints.JointOrigin`). The frames come from the same parameters as the feature, so they follow it.
 4. **Bring the parts in** (`module Project.library.Part name;`), and group what belongs together as a named component
@@ -55,8 +55,6 @@ x8"), Mates ("whitePawn -> board"), and the Parts list (each part file and how m
 - `examples/shelf.mt`: a shelf. The top is the grounded base (component "Top"), drawn with its underside at the origin; the leg is
   drawn once with its top face as its frame; a loop gives the top a frame at each corner and mates a leg (component "Leg") under each.
   `assembly.mates`: base top, Leg x4 mated, 0 issues. Volume 2880000 mm3.
-- `User Library/Bottle/`: four part files in `library/`; the glass is the base and gives `inside`, `floor` and `lip`; the cola is
-  made in context; the liner and the crown are mated in a chain onto the lip.
 - `User Library/FoldingScooter/`: layout-driven. The assembly's layout (deck height, wheelbase, head point) places every part, the
   fork, neck and cockpit are shaped between those points, the cables are made in context between ports, and the column folds on a
   RotateJoint about the hinge line with stops 0..80 deg. `assembly.mates`: 12 parts on layout, 2 in context, 0 issues.

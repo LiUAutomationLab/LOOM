@@ -16,6 +16,6 @@ test('every package built into the interface has one', () => {
 });
 test('About has a Licence tab that says what LOOM itself allows', () => {
   assert.match(read('./src/AboutDialog.jsx'), /\['licence', 'Licence'\]/);
-  assert.match(OWN, /Private licence, all rights reserved/);
-  assert.match(read('../LICENSE'), /private licence, all rights reserved/);
+  assert.match(OWN, /Apache License 2\.0/);
+  assert.match(read('../LICENSE'), /Apache License\s+Version 2\.0/);
 });

@@ -79,8 +79,6 @@ separate `Geometry.Operations.PlaceSolid` that reads it; that form is still read
 - `examples/pin_in_plate.mt`: a headed pin in a plate's hole. Two mate lines hold it: the pin's round face
   in the hole, the underside of its head on the plate's top. Change the hole's place or the plate's thickness
   and the pin follows. Volume 15443.0 mm3.
-- `User Library/Bottle/Bottle.mt`: the glass gives `lip` and `floor` as outputs; the liner is mated onto the lip, the crown onto
-  the liner (offset by its thickness); the cola is made from the glass's inside (in context, no mate). `assembly.mates`: 0 issues.
 - `User Library/ChessSet/ChessSet.mt`: the board grounded; each square a frame on the board (a JointOrigin in the loop over the
   squares); each piece and its felt pad a component with its foot as its frame, mated by an OriginJoint (knights turned).
 

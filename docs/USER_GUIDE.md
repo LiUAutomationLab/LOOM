@@ -47,17 +47,17 @@ following origin/main), so other people's half-finished edits never run in the S
 
 ### Updating by hand
 
-Stop the server and check you are on `main` (`git status`, `git branch --show-current`). Back up coursework first. If
+Stop the server and check you are on `main` (`git status`, `git branch --show-current`). Back up your own models first. If
 Git reports changes to supplied files, keep them with a local commit or stash before pulling:
 
 ```powershell
-git stash push --include-untracked -m "Student work before LOOM update"
+git stash push --include-untracked -m "My work before LOOM update"
 git pull --ff-only origin main
 git stash pop
 powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
 ```
 
-If a pull or stash reports conflicts, stop and ask your teacher for help. Avoid `reset --hard`, forced pulls and
+If a pull or stash reports conflicts, stop; `git merge --abort` goes back. Avoid `reset --hard`, forced pulls and
 deleting your work. Ignored local settings and runtime data are not included in the stash.
 
 The application binds to localhost. After setup, modelling works without an internet connection.
@@ -86,7 +86,6 @@ What the solid-modelling kernel can do:
 | [FoldingScooter](<../model_library/User Library/FoldingScooter/FoldingScooter.mt>) | An e-scooter that folds, for **Simulation → Motion**. |
 | [ChessSet](<../model_library/User Library/ChessSet/ChessSet.mt>) | A Staunton set: each turned or SubD piece is a component placed at its square. |
 | [Smartphone](<../model_library/User Library/Smartphone/Smartphone.mt>) | A phone built from a published dimensional drawing, with material-tagged solids in 17 groups; set `bodyMaterial` / `glassMaterial` to switch colours. Internal layout, corner radius and plateau rise are estimates. |
-| Bottle | A contour bottle as an assembly of four parts (glass, cola, liner, crown) placed by joints. The glass is built only from planes and sketches: open `library/Glass.mt` and use **Edit sketch…** to see its lines, arcs and dimensions. |
 | [CadTools](<../model_library/User Library/CadTools/>) | Small feature demos: a shelled tray, a sheet-metal bracket with a true bend, a welded tube frame. |
 | [GamingSet](<../model_library/User Library/GamingSet/GamingSetup.mt>) | A desk, chair and drawer unit placed as one scene; each piece is its own MT file. |
 | [Robotics](<../model_library/User Library/Robotics/>) | UR10e, UR15 and ABB YuMi arms built from their DH tables and URDF, for **Robotics → Digital twin**. |
@@ -100,7 +99,7 @@ Export any model from **File → Export** or with `/api/library/export?path=...&
 
 ## Finding your way around the Studio
 
-The model is always the MT text. The views at the top right (**Part**, **Assembly** or **Document**, named after
+The model is always the MT text. The views at the top (**Part**, **Assembly** or **Document**, named after
 what the open file is and showing it in 3D, then **Code**, **Split**, **Nodes** and **Graph**) are different ways of reading and editing it, and every edit made in a view is written back as MT lines. The workspace menu
 at the left of the ribbon chooses which tools the ribbon offers; the model and the views stay as they are.
 The Design and Review tabs have the same groups in the same order: Make, Change, Arrange, Reference, Check, then Output or
@@ -205,7 +204,7 @@ model_library/
   Standard Library/            Shared reusable MT definitions (Collections, Geometry, Engineering, Analysis, ...)
   User Library/
     B2SimpleTruss/             Supplied example project
-    Student_Alex/              Your project
+    MyProject/                 Your project
       MyModel.mt
       library/                 Your reusable MT classes
 output/                        Generated indexes, history and runtime data
@@ -295,7 +294,6 @@ server answers has taken.
 
 | Symptom | Action |
 |---|---|
-| GitHub clone denied | Check project access and authenticate with your own account. |
 | `python` opens the Microsoft Store or is missing | Install Python 3.12, put it on PATH, and reopen PowerShell. |
 | `npm.ps1 cannot be loaded` | Use the `powershell -ExecutionPolicy Bypass -File .\setup.ps1` command, or `npm.cmd` for manual npm commands. |
 | Dependency download fails | Check internet/proxy access and the first failing setup step; rerun setup. |
