@@ -83,11 +83,12 @@ The goal is anything. This is how far it is now:
 | | Local model | Strong online model |
 |---|---|---|
 | **Change a model**: a size, a hole, a limit to meet | Works well on small models | Works well |
-| **A simple part**, all sizes given | Often right: the best one built 19 of 24 correctly | 24 of 24 correct |
+| **A simple part**, all sizes given | Hit and miss: the same model built 19 of 24 correctly with step-by-step guidance, and 9 of 24 on its own | 24 of 24 correct |
 | **A harder part**, or one from a drawing | Mostly fails: 0 of 8, twice | Often works, but can misread a size |
 | **An assembly** | Not reliable: ask for one part at a time | A few parts work. Large ones: piece by piece |
 
-Our tests, December 2026, on a PC with two 16 GB graphics cards. They were not all run in the Chat as it is now, so expect different numbers there.
+Our tests, December 2026, on a PC with two 16 GB graphics cards. They were not all run in the Chat as it is now.
+In the Chat, two smaller local models have tried the flange above three times so far, and none came out right.
 A built part is a draft from an AI. Measure what matters before you make it.
 
 ## Your first five minutes
