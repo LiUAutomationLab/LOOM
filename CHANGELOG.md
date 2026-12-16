@@ -4,6 +4,7 @@ Versions are numbered 0.x while the MT language may still change. The version th
 
 ## Unreleased
 
+- **Very large models no longer freeze the page after a few changes**: the page kept old versions of the whole model. The gas turbine can now be opened up and turned twice at 1.5 GB in the page (it froze at 4 GB), and a road bike takes 0.5 GB after four changes (it was 2.1 GB).
 - **Heavy models no longer stop the app from answering**: their geometry is worked out beside it.
 - **Stop** also ends the geometry work that an agent's run or a job had started.
 - **Cleaner lofts**: outlines that match edge by edge give one true face for each line or arc.

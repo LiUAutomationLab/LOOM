@@ -3,16 +3,21 @@ import { api } from './model.js';
 import { built as previewBuilt } from './previewDifference.js';
 import { projectSourcePayload, expectEditReply } from './previewOutputs.js';
 import { revertSteps } from './editHistory.js';
+import { signatureOf, leanHistory } from './modelSignature.js';
+import { instanceRow } from './workspaceTransport.js';
 import { buildUptoFor } from './editRollback.js';   // Round 3 PF-031: a panel's preview built up to the edited feature
 // History copies. The meshes' big number lists (vertices, triangles and the like) are shared with the reply they came from: nothing changes
 // them in place, and copying them took 0.4 s at every edit of the Bicycle (P8, docs/benchmarks/FRAME_TIMES_2026-11-21.md). Everything else is still
-// a deep copy, in the same key order (the signatures below compare text).
+// a deep copy, in the same key order (the signatures compare it, modelSignature.js).
 const copyValue = value => value !== null && typeof value === 'object' ? structuredClone(value) : value;
 const cloneRow = row => {
   if (!row || typeof row !== 'object' || Array.isArray(row)) return copyValue(row);
-  const out = {};
-  for (const [key, value] of Object.entries(row)) out[key] = Array.isArray(value) ? value : copyValue(value);
-  return out;
+  const placed = Object.prototype.hasOwnProperty.call(row, 'localVertices'), out = {};
+  for (const key of Object.keys(row)) {
+    const value = placed && key === 'vertices' ? row.localVertices : row[key];      // a placed copy stays one: reading its `vertices` makes a list of its own
+    out[key] = Array.isArray(value) ? value : copyValue(value);
+  }
+  return placed && out.instance ? instanceRow(out) : out;
 };
 // The wireframe holds the bulk of a reply (on the Bicycle: 21 MB of meshes and a 31 MB program trace): its meshes are copied row by row as
 // above and its other lists (the program trace, points, edges, curves) are shared whole.
@@ -36,17 +41,6 @@ const clone = value => {
     return out;
   }
   return structuredClone(value);
-};
-// The whole model as text, to tell whether it changed. The geometry's text is kept per geometry object (a reply's geometry is not changed
-// after it arrives), so the model on screen is not turned into tens of MB of text twice per edit: once for the edit's reply and again when the
-// same geometry comes back as the view's prop (P8).
-const geometryTexts = new WeakMap();
-const signatureOf = model => {
-  const { geometry, ...rest } = model;
-  const keep = geometry !== null && typeof geometry === 'object';
-  let text = keep ? geometryTexts.get(geometry) : undefined;
-  if (text === undefined) { text = JSON.stringify(geometry) ?? ''; if (keep) geometryTexts.set(geometry, text); }
-  return `${text}\n${JSON.stringify(rest)}`;
 };
 function snapshot(geometry, recipe, positions) {
   const values = new Map((geometry?.parameters || []).map(row => [row.id, row.default_value]));
@@ -107,7 +101,7 @@ export default function useModelEditing({
     library_source_path: librarySourcePath,
     libraryDocument
   };
-  // the whole model as text (every mesh included): only when it changed, not on every render as before
+  // a short name of the whole model (every mesh included): only when it changed, not on every render as before
   const signature = useMemo(() => geometry && recipe ? signatureOf(snapshot(geometry, recipe, layoutPositions)) : '', [geometry, recipe, layoutPositions]);
   // `own`: the step is the edit that set the group (its build came back), so it takes the group and the OK mark. A step recorded for a model
   // seen from outside (the observation below) must not take them: it did, when the view changed while an OK was being built, and the OK's
@@ -128,6 +122,7 @@ export default function useModelEditing({
     if (entry.group && history.current[cursor.current]?.group === entry.group) history.current = [...history.current.slice(0, cursor.current), entry];
     else history.current = [...history.current.slice(0, cursor.current + 1), entry].slice(-80);
     cursor.current = history.current.length - 1;
+    history.current = leanHistory(history.current, cursor.current);
     setHistoryVersion(value => value + 1);
   }, []);
   useEffect(() => {
@@ -329,6 +324,7 @@ export default function useModelEditing({
         observed.current=signatureOf(refreshed);
         skipGeneration.current=observed.current;
         Object.assign(entry,clone(refreshed));
+        history.current=leanHistory(history.current,cursor.current);
         setLocations(result.source_map || {});
         current.current.onSourceWorkspace?.(result);
         return Boolean(current.current.onSourceWorkspace);

@@ -145,7 +145,7 @@ Open it yourself: **User Library → FirstPlate**. Change `count` from 4 to 6, a
 
 | Model | What it is |
 |---|---|
-| [GasTurbine](<model_library/User Library/GasTurbine/README.md>) | A 50 MW gas turbine, about 4,200 parts. Lift the casing off or turn the rotor. [Turn it on the web page](https://liuautomationlab.github.io/LOOM/#GasTurbine) first: in LOOM it is heavy. The first opening took 3 minutes and 8.5 GB of memory here, and a change up to 31 GB. |
+| [GasTurbine](<model_library/User Library/GasTurbine/README.md>) | A 50 MW gas turbine, about 4,200 parts. Lift the casing off or turn the rotor. [Turn it on the web page](https://liuautomationlab.github.io/LOOM/#GasTurbine) first: in LOOM it is heavy. The first opening took 3 minutes and 8.5 GB of memory here, and changes up to 34 GB. |
 | [Bicycle](<model_library/User Library/Bicycle/Bicycle.mt>) | A road bike with hollow tubes, cassette, chain, wheels and cables. Change the wheelbase and it all follows. |
 | [ToolBox](<model_library/User Library/ToolBox/ToolBox.mt>) | A cantilever tool box with its tools. The trays open on a linkage. |
 | [FoldingScooter](<model_library/User Library/FoldingScooter/FoldingScooter.mt>) | An e-scooter that folds. Drop it or sweep its joints in Simulation → Motion. |

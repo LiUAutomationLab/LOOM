@@ -10,8 +10,7 @@ each section is and what is missing.
 ![The casing fades away over the compressor, the burners and the combustor](Pictures/02-casing-fades-away.jpg)
 
 **It is a heavy model.** The first opening took 3 minutes and 8.5 GB of memory on our workstation, and 30 seconds after that. A computer with
-16 GB should manage that. Changing a parameter took about a minute and up to 31 GB, so have 32 GB or more for that, and make one change at a time: a second change
-right after opening the casing froze the page. To only look at it, use the [web page](https://liuautomationlab.github.io/LOOM/#GasTurbine).
+16 GB should manage that. Changing a parameter took one to two minutes, and after three changes LOOM used up to 34 GB, so have 64 GB for that. To only look at it, use the [web page](https://liuautomationlab.github.io/LOOM/#GasTurbine).
 
 Open `GasTurbine.mt`. Set `casing` to `open` to lift the upper half off, and change `rotorAngle` to turn the rotor. It opens with only some
 of the blades drawn, to keep the page quick: every eighth with the casing closed, every fourth with it open. Setting `rows` to `all` draws all 4,198 parts and
