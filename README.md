@@ -36,7 +36,7 @@ LOOM (Lab for Object-Oriented Modeling) runs on your own computer, in your brows
 
 ## Try it
 
-**Windows, without installing anything:** [download LOOM 0.4.0](https://github.com/LiUAutomationLab/LOOM/releases/tag/v0.4.0) (272 MB), unpack the zip and double-click **Start LOOM.cmd**.
+**Windows, without installing anything:** [download LOOM 0.4.1](https://github.com/LiUAutomationLab/LOOM/releases/tag/v0.4.1) (272 MB), unpack the zip and double-click **Start LOOM.cmd**.
 It is not signed, so Windows may warn you the first time, and a work or school PC may block it.
 
 **Windows, from the source,** needs Git. Setup finds Python 3.12 and Node.js, or installs them for your user only.
