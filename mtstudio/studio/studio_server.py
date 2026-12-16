@@ -923,9 +923,11 @@ class StudioHandler(BaseHTTPRequestHandler):
                 if whole:      # only the explicit whole-library read fills an empty cache on all cores (library_prewarm); the shape never does
                     from mtstudio.studio import library_prewarm
                     library_prewarm.prewarm(self.library_root)
+                from mtstudio.studio.library_files import library_files
+                folders = library_folders(self.library_root)
                 self.json_response({'entries': library_inventory(self.library_root) if whole else library_shape(self.library_root),
                                     'projects': library_projects(self.library_root),
-                                    'folders': library_folders(self.library_root), 'tags': project_tags(self.library_root),
+                                    'folders': folders, 'files': library_files(self.library_root, folders), 'tags': project_tags(self.library_root),
                                     'modified': library_modified(self.library_root), 'lazy': not whole})
             elif route.path == '/api/library/details':      # the parsed summaries of one folder's models, or of the named files: parsed now, kept in the index
                 query = parse_qs(route.query)
@@ -1026,6 +1028,20 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self.send_header('Cache-Control', 'no-cache')
                 self.end_headers()
                 self.wfile.write(native['data'])
+            elif route.path == '/api/library/file':   # a picture or a text document of a project, for the Library to show
+                from mtstudio.studio import library_files
+                try:
+                    kind, data = library_files.read_file(self.library_root, parse_qs(route.query).get('path', [''])[0])
+                except ValueError as error:
+                    self.json_response({'error': str(error)}, status=HTTPStatus.NOT_FOUND)
+                    return
+                self.send_response(HTTPStatus.OK)
+                self.send_header('Content-Type', kind)
+                self.send_header('Content-Length', str(len(data)))
+                self.send_header('X-Content-Type-Options', 'nosniff')
+                self.send_header('Cache-Control', 'no-cache')
+                self.end_headers()
+                self.wfile.write(data)
             elif route.path == '/api/library/asset':   # a decal's image, from inside the library
                 from mtstudio.kernel.geometry_decal import IMAGE_TYPES, asset_file
                 file = asset_file(parse_qs(route.query).get('path', [''])[0])

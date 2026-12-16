@@ -41,6 +41,7 @@ immediately, even before it contains an MT file.
 
 | Project | What it shows |
 | --- | --- |
+| GasTurbine | A 50 MW gas turbine of about 4,200 parts: a study model, not a design to build |
 | Bicycle | A parametric road/gravel bike from native cylinders, spheres and plates |
 | RoadBike | A road bike as an assembly of real parts, with cables, joints and drawings |
 | FoldingScooter | An e-scooter using every Design and Fabricate method |

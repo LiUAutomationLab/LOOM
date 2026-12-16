@@ -185,14 +185,36 @@ export function declarationAt(index, offset) {
   return hit?.local ? `${hit.kind}:${hit.local.name}` : null;
 }
 
+// The input names of a step's bracket form, `module X name(input: value, ...)`: only those at the first level, not the ones of a call inside a
+// value. { ports: [[from, to, name]], after: where the text goes on }.
+function bracketPorts(masked, start) {
+  let at = start, depth = 0, label = true;   // label: just after ( or a comma of this step's own, where an input's name stands
+  const ports = [];
+  while (/\s/.test(masked[at] || '')) at++;
+  if (masked[at] !== '(') return { ports, after: at };
+  for (; at < masked.length; at++) {
+    const mark = masked[at];
+    if ('([{'.includes(mark)) depth++;
+    else if (')]}'.includes(mark)) { if (--depth === 0) { at++; break; } }
+    else if (depth === 1 && mark === ',') label = true;
+    else if (depth === 1 && label && !/\s/.test(mark)) {
+      const name = /^([A-Za-z_]\w*)\s*:/.exec(masked.slice(at, at + 200));
+      if (name) ports.push([at, at + name[1].length, name[1]]);
+      label = false;
+    }
+  }
+  while (/\s/.test(masked[at] || '')) at++;
+  return { ports, after: at };
+}
+
 // The input names written on the left in a module's block form, `module X b { width = inputs.w; }`: [[from, to]]. They are ports of
 // that module, so renaming a parameter or let that happens to share the name must leave them alone.
 function blockPorts(index) {
   if (index.blockPorts) return index.blockPorts;
   const found = [];
   for (const symbol of index.instances.values()) {
-    let at = symbol.to;
-    while (/\s/.test(index.masked[at] || '')) at++;
+    const { ports, after: at } = bracketPorts(index.masked, symbol.to);
+    found.push(...ports.map(([from, to]) => [from, to]));
     if (index.masked[at] !== '{') continue;
     let depth = 0, close = at;
     for (; close < index.masked.length; close++) { if (index.masked[close] === '{') depth++; else if (index.masked[close] === '}' && --depth === 0) break; }
@@ -257,12 +279,12 @@ export function localDiagnostics(text, index, classes) {
       ? `${match[2]}.${match[3]}: ${match[3]} places a part's solids, and ${row.name} has no Solid or List<Solid> output, so there is nothing to place`
       : `${row.name} has no input ${match[3]}. Inputs: ${row.inputs.map(item => item.name).join(', ') || 'none'}` });
   });
-  // a required input that nothing sets: `name.input = ...;` anywhere, or `module X name { input = ...; }`
+  // a required input that nothing sets: `name.input = ...;` anywhere, `module X name { input = ...; }` or `module X name(input: ...);`
   const assigned = new Map([...index.instances.keys()].map(name => [name, new Set()]));
   for (const match of index.masked.matchAll(/(?:^|[;{}\s])([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*=(?!=)/g)) assigned.get(match[1])?.add(match[2]);
   for (const symbol of index.instances.values()) {
-    let at = symbol.to;
-    while (/\s/.test(index.masked[at] || '')) at++;
+    const { ports, after: at } = bracketPorts(index.masked, symbol.to);
+    for (const port of ports) assigned.get(symbol.name)?.add(port[2]);
     if (index.masked[at] !== '{') continue;
     let depth = 0, close = at;
     for (; close < index.masked.length; close++) { if (index.masked[close] === '{') depth++; else if (index.masked[close] === '}' && --depth === 0) break; }

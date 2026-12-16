@@ -4,6 +4,7 @@ Versions are numbered 0.x while the MT language may still change. The version th
 
 ## 0.4.0
 
+- **A gas turbine to open**: a study model of about 4,200 parts, with every compressor and turbine stage in detail.
 - **Plainer words in MT files**: `about`, `outputs`, `parameters` and `steps` (were `naturalLanguage`, `methodSignature`, `configuration` and
   `algorithm`). Files with the old words still open and build.
 - **Agents build whole assemblies** with one-step tools: attach, place, repeat, explode, group and fasten parts. A build ends with a check of how well the

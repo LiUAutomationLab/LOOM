@@ -189,6 +189,7 @@ export function attachSketchInView({ scene, getCamera, controls, container, wake
   window.addEventListener('mt-sketch-in-view', onSketch);
   return {
     moved, command,
+    drawing: () => Boolean(state && !state.orbit),   // the view is held flat and square to the sketch
     dispose: () => {
       end(); observer?.disconnect(); window.removeEventListener('mt-sketch-in-view', onSketch); scene.remove(group); scene.remove(drafts); clear();
       container.removeEventListener?.('pointerdown', onPress, true); container.removeEventListener?.('pointermove', onHover); window.removeEventListener('pointermove', onDrag, true); window.removeEventListener('pointerup', onRelease, true);
