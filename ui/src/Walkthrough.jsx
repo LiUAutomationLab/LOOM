@@ -3,7 +3,7 @@ import { Check, Circle, X } from 'lucide-react';
 import { STEPS } from './walkthrough.js';
 import './ideas.css';
 
-// "Get started" on the Start page: six things to do, ticked as you do them. A step's button opens the tutorial that teaches it.
+// "Get started" on the Start page: seven things to do, ticked as you do them. A step's button opens the tutorial that teaches it.
 export default function Walkthrough({ walk, onLearn }) {
   if (!walk || walk.dismissed) return null;
   const { state, done, total, finished, next } = walk;

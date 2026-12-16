@@ -1,30 +1,33 @@
-<h1 align="center">LOOM</h1>
-<p align="center"><b>Parametric CAD where the model is a text file.</b><br>
-Change the code, the node graph or the 3D view: all of them edit the same <code>.mt</code> file.</p>
+<p align="center"><b>LOOM</b></p>
+<h1 align="center">Give your AI agent a CAD workshop.</h1>
+<p align="center">Build anything parametrically with AI agents, using your own local LLM.<br>
+Say what you need. The agent writes the model as a text file, LOOM builds it as a real solid, and every size stays a number you can change.</p>
 
 <p align="center"><img src="docs/images/gas-turbine.jpg" alt="A gas turbine: its casing fades away over the compressor, the burners and the combustor" width="100%"><br>
-<sub>A gas turbine written as text. <a href="model_library/User%20Library/GasTurbine/README.md">The model is here</a>, about 4,200 parts: a study model of our own design.</sub></p>
+<sub>A gas turbine, about 4,200 parts, written as text by an AI agent under our direction: a study model of our own design. It took a large online model.
+Local models make simpler parts today: <a href="#what-works-today">what works</a>. <a href="model_library/User%20Library/GasTurbine/README.md">Open the model</a>.</sub></p>
 
 <p align="center">
-<a href="https://liuautomationlab.github.io/LOOM/"><b>Turn a model in your browser</b></a> ·
-<a href="#try-it">Try it</a> ·
-<a href="#models-to-open">Models to open</a> ·
-<a href="docs/USER_GUIDE.md">User guide</a> ·
-<a href="docs/architecture/ARCHITECTURE_AND_MT_GUIDE.md">The MT language</a> ·
-<a href="CONTRIBUTING.md">Contributing</a>
+<a href="#try-it"><b>Try it</b></a> ·
+<a href="#build-with-a-local-llm"><b>Build with a local LLM</b></a> ·
+<a href="https://liuautomationlab.github.io/LOOM/">Turn a model in your browser</a> ·
+<a href="#what-works-today">What works today</a> ·
+<a href="docs/USER_GUIDE.md">User guide</a>
 </p>
 
-LOOM (Lab for Object-Oriented Modeling) runs on your own computer, in your browser. You do not need CAD experience, an account,
-an API key or an AI subscription.
+## Why text
 
-- **The text is the model.** A parameter is one line with a unit and a range. Diff it, review it, keep it in Git.
-- **It works both ways.** Drag, sketch or pick a face in 3D, and LOOM writes the lines for you.
-- **Real solids.** Open CASCADE does the geometry: booleans, fillets, sweeps, lofts, sheet metal, welds, assemblies and drawings.
-  Export STEP, STL, DXF and a parts list.
+Language models are good at text, so in LOOM the model **is** text:
+
+- **An agent can write it.** It adds one step at a time, and LOOM builds and measures each one.
+- **You can check it.** Every step and every size is a line you can read, diff and keep in Git.
+- **It stays parametric.** Change a number and the part follows. Or drag, sketch and pick faces in 3D: LOOM writes the lines for you.
+- **You stay in charge.** The agent works in an unsaved draft. Stop it when you like, and nothing is saved until you save.
+- **It is real geometry.** Exact solids from Open CASCADE: fillets, sweeps, lofts, sheet metal, welds, assemblies and drawings. Export STEP, STL, DXF and a parts list.
 - **It can simulate.** Motion, flight, statics and sheet forming, and optimisation over any parameter.
-- **It teaches itself.** Tutorials inside the app, each with a file you can load if you get stuck.
-- **Agents can use it, if you want.** The Chat, or your own Claude Code or OpenCode over MCP, can build and change models. Every step is
-  rebuilt and measured, and nothing is saved until you save. It also runs with local models through Ollama.
+
+LOOM (Lab for Object-Oriented Modeling) runs on your own computer, in your browser. With a local model, your request and your design stay there too.
+**No AI?** Every model can also be made by hand, without an account or a key, and tutorials inside the app show you how.
 
 **Change a word or a number in the code, and the 3D model follows:**
 
@@ -61,6 +64,31 @@ Add `-SkipModels` (`--skip-models`) for a smaller install without motion simulat
 `ui/dist-page`, plain files for any web host. `tools/build_windows_download.py` makes the Windows download.
 
 Development happens on Windows. macOS is used less, and Linux is new here: please [tell us](https://github.com/LiUAutomationLab/LOOM/issues) what breaks.
+
+## Build with a local LLM
+
+1. Install [Ollama](https://ollama.com) and get a model that can use tools: `ollama pull <model>`.
+2. In LOOM, choose it under **Preferences → Assistant → Chat model**.
+3. Open the **Chat** and say what you want, with the sizes:
+
+> A 60 mm round flange, 15 mm thick, with a 25 mm centre bore and six 6 mm holes on a 44 mm bolt circle.
+
+**Want more power?** The same Chat works with [OpenCode](https://opencode.ai) (local or online models) and with an Anthropic API key. Online models receive your request,
+the pictures you attach and the model's code. You can also connect your own coding agent over MCP; what it builds waits for your yes.
+
+## What works today
+
+The goal is anything. This is how far it is now:
+
+| | Local model | Strong online model |
+|---|---|---|
+| **Change a model**: a size, a hole, a limit to meet | Works well on small models | Works well |
+| **A simple part**, all sizes given | Often right: the best one built 19 of 24 correctly | 24 of 24 correct |
+| **A harder part**, or one from a drawing | Mostly fails: 0 of 8, twice | Often works, but can misread a size |
+| **An assembly** | Not reliable: ask for one part at a time | A few parts work. Large ones: piece by piece |
+
+Our tests, December 2026, on a PC with two 16 GB graphics cards. They were not all run in the Chat as it is now, so expect different numbers there.
+A built part is a draft from an AI. Measure what matters before you make it.
 
 ## Your first five minutes
 
@@ -116,7 +144,7 @@ Open it yourself: **User Library → FirstPlate**. Change `count` from 4 to 6, a
 
 | Model | What it is |
 |---|---|
-| [GasTurbine](<model_library/User Library/GasTurbine/README.md>) | A 50 MW gas turbine, about 4,200 parts. Lift the casing off or turn the rotor. [Turn it on the web page](https://liuautomationlab.github.io/LOOM/#GasTurbine) first: in LOOM it is heavy. the first opening took 3 minutes and 8.5 GB of memory here, and a change up to 31 GB. |
+| [GasTurbine](<model_library/User Library/GasTurbine/README.md>) | A 50 MW gas turbine, about 4,200 parts. Lift the casing off or turn the rotor. [Turn it on the web page](https://liuautomationlab.github.io/LOOM/#GasTurbine) first: in LOOM it is heavy. The first opening took 3 minutes and 8.5 GB of memory here, and a change up to 31 GB. |
 | [Bicycle](<model_library/User Library/Bicycle/Bicycle.mt>) | A road bike with hollow tubes, cassette, chain, wheels and cables. Change the wheelbase and it all follows. |
 | [ToolBox](<model_library/User Library/ToolBox/ToolBox.mt>) | A cantilever tool box with its tools. The trays open on a linkage. |
 | [FoldingScooter](<model_library/User Library/FoldingScooter/FoldingScooter.mt>) | An e-scooter that folds. Drop it or sweep its joints in Simulation → Motion. |
