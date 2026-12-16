@@ -37,3 +37,6 @@ export const PARTS = [
     ['Kokoro', 'MIT; its voice model Apache-2.0', "the helper's voice. It brings in Phonemizer and eSpeak NG, which are GPL-3.0", ['kokoro-onnx', 'phonemizer', 'espeakng-loader']],
   ]],
 ];
+
+/** The licence's name alone, for About: the first sentence of OWN, so the two can never disagree. */
+export const OWN_NAME = OWN.split('. ')[0];
