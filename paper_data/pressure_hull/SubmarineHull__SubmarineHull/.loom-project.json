@@ -1,0 +1,8 @@
+{
+  "project_id": "SubmarineHull",
+  "display_name": "SubmarineHull",
+  "namespace": "SubmarineHull",
+  "path_aliases": [
+    "SubmarineHull"
+  ]
+}
