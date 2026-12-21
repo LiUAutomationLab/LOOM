@@ -1,0 +1,1020 @@
+{
+ "Floor fixture": [
+  {
+   "label": "length x0",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "FloorFixture.mt:47",
+    "FloorAssembly.mt:21"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/FloorFixture.mt:47: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/FloorAssembly.mt:21: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "length x0.25",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "FloorFixture.mt:47",
+    "FloorAssembly.mt:21"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/FloorFixture.mt:47: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/FloorAssembly.mt:21: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "length x0.5",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "FloorFixture.mt:47",
+    "FloorAssembly.mt:21"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/FloorFixture.mt:47: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/FloorAssembly.mt:21: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "length x2",
+   "outcome": "accepted, valid geometry",
+   "s": 0.58,
+   "traced": "-"
+  },
+  {
+   "label": "length x4",
+   "outcome": "accepted, valid geometry",
+   "s": 0.52,
+   "traced": "-"
+  },
+  {
+   "label": "length x-1",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "FloorFixture.mt:47",
+    "FloorAssembly.mt:21"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/FloorFixture.mt:47: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/FloorAssembly.mt:21: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "width x0",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "FloorFixture.mt:47",
+    "FloorAssembly.mt:21"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/FloorFixture.mt:47: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/FloorAssembly.mt:21: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "width x0.25",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "FloorFixture.mt:47",
+    "FloorAssembly.mt:21"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/FloorFixture.mt:47: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/FloorAssembly.mt:21: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "width x0.5",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "FloorFixture.mt:47",
+    "FloorAssembly.mt:21"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/FloorFixture.mt:47: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/FloorAssembly.mt:21: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "width x2",
+   "outcome": "accepted, valid geometry",
+   "s": 0.59,
+   "traced": "-"
+  },
+  {
+   "label": "width x4",
+   "outcome": "accepted, valid geometry",
+   "s": 0.53,
+   "traced": "-"
+  },
+  {
+   "label": "width x-1",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "FloorFixture.mt:47",
+    "FloorAssembly.mt:21"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/FloorFixture.mt:47: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/FloorAssembly.mt:21: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "height x0",
+   "outcome": "error",
+   "s": 0.09,
+   "chain": [
+    "FloorFixture.mt:52",
+    "FixtureAssembly.mt:45",
+    "FixtureAssembly.mt:52",
+    "FixtureAssembly.mt:53",
+    "SupportUnitFactory.mt:14",
+    "SupportUnit.mt:22",
+    "UnitBody.mt:27",
+    "Riser.mt:15"
+   ],
+   "where": "low-level",
+   "stage": "declared check",
+   "msg": ":14: Standard Library/Geometry/Fixtures/Units/SupportUnit.mt:22: Standard Library/Geometry/Fixtures/Components/UnitBody.mt:27: Standard Library/Geometry/Fixtures/Components/Riser.mt:15: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "height x0.25",
+   "outcome": "accepted, valid geometry",
+   "s": 0.47,
+   "traced": "-"
+  },
+  {
+   "label": "height x0.5",
+   "outcome": "accepted, valid geometry",
+   "s": 0.53,
+   "traced": "-"
+  },
+  {
+   "label": "height x2",
+   "outcome": "accepted, valid geometry",
+   "s": 0.47,
+   "traced": "-"
+  },
+  {
+   "label": "height x4",
+   "outcome": "accepted, valid geometry",
+   "s": 0.54,
+   "traced": "-"
+  },
+  {
+   "label": "height x-1",
+   "outcome": "error",
+   "s": 0.09,
+   "chain": [
+    "FloorFixture.mt:52",
+    "FixtureAssembly.mt:45",
+    "FixtureAssembly.mt:52",
+    "FixtureAssembly.mt:53",
+    "SupportUnitFactory.mt:14",
+    "SupportUnit.mt:22",
+    "UnitBody.mt:27",
+    "Riser.mt:15"
+   ],
+   "where": "low-level",
+   "stage": "declared check",
+   "msg": ":14: Standard Library/Geometry/Fixtures/Units/SupportUnit.mt:22: Standard Library/Geometry/Fixtures/Components/UnitBody.mt:27: Standard Library/Geometry/Fixtures/Components/Riser.mt:15: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "tunnelHeight x0",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "FloorFixture.mt:47",
+    "FloorAssembly.mt:21"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/FloorFixture.mt:47: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/FloorAssembly.mt:21: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "tunnelHeight x0.25",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "FloorFixture.mt:47",
+    "FloorAssembly.mt:21"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/FloorFixture.mt:47: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/FloorAssembly.mt:21: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "tunnelHeight x0.5",
+   "outcome": "accepted, valid geometry",
+   "s": 0.47,
+   "traced": "-"
+  },
+  {
+   "label": "tunnelHeight x2",
+   "outcome": "accepted, valid geometry",
+   "s": 0.53,
+   "traced": "-"
+  },
+  {
+   "label": "tunnelHeight x4",
+   "outcome": "accepted, valid geometry",
+   "s": 0.47,
+   "traced": "-"
+  },
+  {
+   "label": "tunnelHeight x-1",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "FloorFixture.mt:47",
+    "FloorAssembly.mt:21"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/FloorFixture.mt:47: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/FloorAssembly.mt:21: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "reach x0",
+   "outcome": "error",
+   "s": 0.08,
+   "chain": [
+    "FloorFixture.mt:52",
+    "FixtureAssembly.mt:45",
+    "FixtureAssembly.mt:52",
+    "FixtureAssembly.mt:53",
+    "SupportUnitFactory.mt:14",
+    "SupportUnit.mt:22",
+    "UnitBody.mt:19"
+   ],
+   "where": "low-level",
+   "stage": "declared check",
+   "msg": "d Library/Geometry/Fixtures/Factories/SupportUnitFactory.mt:14: Standard Library/Geometry/Fixtures/Units/SupportUnit.mt:22: Standard Library/Geometry/Fixtures/Components/UnitBody.mt:19: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "reach x0.25",
+   "outcome": "error",
+   "s": 0.07,
+   "chain": [
+    "FloorFixture.mt:52",
+    "FixtureAssembly.mt:45",
+    "FixtureAssembly.mt:52",
+    "FixtureAssembly.mt:53",
+    "SupportUnitFactory.mt:14",
+    "SupportUnit.mt:22",
+    "UnitBody.mt:19"
+   ],
+   "where": "low-level",
+   "stage": "declared check",
+   "msg": "d Library/Geometry/Fixtures/Factories/SupportUnitFactory.mt:14: Standard Library/Geometry/Fixtures/Units/SupportUnit.mt:22: Standard Library/Geometry/Fixtures/Components/UnitBody.mt:19: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "reach x0.5",
+   "outcome": "error",
+   "s": 0.07,
+   "chain": [
+    "FloorFixture.mt:52",
+    "FixtureAssembly.mt:45",
+    "FixtureAssembly.mt:52",
+    "FixtureAssembly.mt:53",
+    "SupportUnitFactory.mt:14",
+    "SupportUnit.mt:22",
+    "UnitBody.mt:19"
+   ],
+   "where": "low-level",
+   "stage": "declared check",
+   "msg": "d Library/Geometry/Fixtures/Factories/SupportUnitFactory.mt:14: Standard Library/Geometry/Fixtures/Units/SupportUnit.mt:22: Standard Library/Geometry/Fixtures/Components/UnitBody.mt:19: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "reach x2",
+   "outcome": "accepted, valid geometry",
+   "s": 0.52,
+   "traced": "-"
+  },
+  {
+   "label": "reach x4",
+   "outcome": "error",
+   "s": 0.13,
+   "chain": [
+    "FloorFixture.mt:52",
+    "FixtureAssembly.mt:45",
+    "FixtureAssembly.mt:52",
+    "FixtureAssembly.mt:53",
+    "SupportUnitFactory.mt:14",
+    "SupportUnit.mt:22",
+    "UnitBody.mt:19"
+   ],
+   "where": "low-level",
+   "stage": "declared check",
+   "msg": "d Library/Geometry/Fixtures/Factories/SupportUnitFactory.mt:14: Standard Library/Geometry/Fixtures/Units/SupportUnit.mt:22: Standard Library/Geometry/Fixtures/Components/UnitBody.mt:19: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "reach x-1",
+   "outcome": "error",
+   "s": 0.07,
+   "chain": [
+    "FloorFixture.mt:52",
+    "FixtureAssembly.mt:45",
+    "FixtureAssembly.mt:52",
+    "FixtureAssembly.mt:53",
+    "SupportUnitFactory.mt:14",
+    "SupportUnit.mt:22",
+    "UnitBody.mt:19"
+   ],
+   "where": "low-level",
+   "stage": "declared check",
+   "msg": "d Library/Geometry/Fixtures/Factories/SupportUnitFactory.mt:14: Standard Library/Geometry/Fixtures/Units/SupportUnit.mt:22: Standard Library/Geometry/Fixtures/Components/UnitBody.mt:19: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "clamp factory as locator",
+   "outcome": "accepted, valid geometry",
+   "s": 0.46,
+   "traced": "-"
+  },
+  {
+   "label": "locator factory as clamp",
+   "outcome": "error",
+   "s": 0.34,
+   "chain": [
+    "FloorFixture.mt:52",
+    "FixtureAssembly.mt:45",
+    "FixtureAssembly.mt:52",
+    "FixtureAssembly.mt:56",
+    "FixtureAssembly.mt:60",
+    "PinLocatorUnitFactory.mt:14",
+    "PinLocatorUnit.mt:31",
+    "CylinderAlongZ.mt:17"
+   ],
+   "where": "low-level",
+   "stage": "domain",
+   "msg": "its/PinLocatorUnit.mt:31: Standard Library/Geometry/06Solids/CylinderAlongZ.mt:17: preview.fixture.each_contact[7].if_3.else.if_4.else.algorithm.clamp.invoke.unit.pin.cylinder.radius: outside the declared MT domain limit",
+   "traced": "source line"
+  },
+  {
+   "label": "support factory as clamp",
+   "outcome": "accepted, valid geometry",
+   "s": 0.51,
+   "traced": "-"
+  },
+  {
+   "label": "unknown class as locator",
+   "outcome": "error",
+   "s": 0.0,
+   "chain": [],
+   "where": "untraced",
+   "stage": "class resolution",
+   "msg": "Unavailable or ambiguous method class Geometry.Fixtures.Factories.NoSuchFactory",
+   "traced": "message only"
+  }
+ ],
+ "Rail fixture": [
+  {
+   "label": "length x0",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "RailFixture.mt:46",
+    "RailAssembly.mt:23"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/RailFixture.mt:46: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/RailAssembly.mt:23: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "length x0.25",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "RailFixture.mt:46",
+    "RailAssembly.mt:23"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/RailFixture.mt:46: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/RailAssembly.mt:23: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "length x0.5",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "RailFixture.mt:46",
+    "RailAssembly.mt:23"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/RailFixture.mt:46: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/RailAssembly.mt:23: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "length x2",
+   "outcome": "accepted, valid geometry",
+   "s": 0.42,
+   "traced": "-"
+  },
+  {
+   "label": "length x4",
+   "outcome": "accepted, valid geometry",
+   "s": 0.46,
+   "traced": "-"
+  },
+  {
+   "label": "length x-1",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "RailFixture.mt:46",
+    "RailAssembly.mt:23"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/RailFixture.mt:46: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/RailAssembly.mt:23: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "width x0",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "RailFixture.mt:46",
+    "RailAssembly.mt:23"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/RailFixture.mt:46: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/RailAssembly.mt:23: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "width x0.25",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "RailFixture.mt:46",
+    "RailAssembly.mt:23"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/RailFixture.mt:46: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/RailAssembly.mt:23: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "width x0.5",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "RailFixture.mt:46",
+    "RailAssembly.mt:23"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/RailFixture.mt:46: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/RailAssembly.mt:23: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "width x2",
+   "outcome": "accepted, valid geometry",
+   "s": 0.39,
+   "traced": "-"
+  },
+  {
+   "label": "width x4",
+   "outcome": "accepted, valid geometry",
+   "s": 0.43,
+   "traced": "-"
+  },
+  {
+   "label": "width x-1",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "RailFixture.mt:46",
+    "RailAssembly.mt:23"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/RailFixture.mt:46: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/RailAssembly.mt:23: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "bend x0",
+   "outcome": "accepted, valid geometry",
+   "s": 0.41,
+   "traced": "-"
+  },
+  {
+   "label": "bend x0.25",
+   "outcome": "accepted, valid geometry",
+   "s": 0.42,
+   "traced": "-"
+  },
+  {
+   "label": "bend x0.5",
+   "outcome": "accepted, valid geometry",
+   "s": 0.46,
+   "traced": "-"
+  },
+  {
+   "label": "bend x2",
+   "outcome": "accepted, valid geometry",
+   "s": 0.42,
+   "traced": "-"
+  },
+  {
+   "label": "bend x4",
+   "outcome": "accepted, valid geometry",
+   "s": 0.42,
+   "traced": "-"
+  },
+  {
+   "label": "bend x-1",
+   "outcome": "error",
+   "s": 0.01,
+   "chain": [
+    "RailFixture.mt:46",
+    "RailAssembly.mt:23"
+   ],
+   "where": "case",
+   "stage": "declared check",
+   "msg": "User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/RailFixture.mt:46: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/RailAssembly.mt:23: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "height x0",
+   "outcome": "error",
+   "s": 0.11,
+   "chain": [
+    "RailFixture.mt:52",
+    "FixtureAssembly.mt:45",
+    "FixtureAssembly.mt:52",
+    "FixtureAssembly.mt:53",
+    "SupportUnitFactory.mt:14",
+    "SupportUnit.mt:22",
+    "UnitBody.mt:27",
+    "Riser.mt:15"
+   ],
+   "where": "low-level",
+   "stage": "declared check",
+   "msg": ":14: Standard Library/Geometry/Fixtures/Units/SupportUnit.mt:22: Standard Library/Geometry/Fixtures/Components/UnitBody.mt:27: Standard Library/Geometry/Fixtures/Components/Riser.mt:15: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "height x0.25",
+   "outcome": "accepted, valid geometry",
+   "s": 0.41,
+   "traced": "-"
+  },
+  {
+   "label": "height x0.5",
+   "outcome": "accepted, valid geometry",
+   "s": 0.37,
+   "traced": "-"
+  },
+  {
+   "label": "height x2",
+   "outcome": "accepted, valid geometry",
+   "s": 0.37,
+   "traced": "-"
+  },
+  {
+   "label": "height x4",
+   "outcome": "accepted, valid geometry",
+   "s": 0.37,
+   "traced": "-"
+  },
+  {
+   "label": "height x-1",
+   "outcome": "error",
+   "s": 0.1,
+   "chain": [
+    "RailFixture.mt:52",
+    "FixtureAssembly.mt:45",
+    "FixtureAssembly.mt:52",
+    "FixtureAssembly.mt:53",
+    "SupportUnitFactory.mt:14",
+    "SupportUnit.mt:22",
+    "UnitBody.mt:27",
+    "Riser.mt:15"
+   ],
+   "where": "low-level",
+   "stage": "declared check",
+   "msg": ":14: Standard Library/Geometry/Fixtures/Units/SupportUnit.mt:22: Standard Library/Geometry/Fixtures/Components/UnitBody.mt:27: Standard Library/Geometry/Fixtures/Components/Riser.mt:15: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "railHeight x0",
+   "outcome": "error",
+   "s": 0.1,
+   "chain": [
+    "RailFixture.mt:46",
+    "RailAssembly.mt:44",
+    "RailAssembly.mt:46",
+    "Panel.mt:18"
+   ],
+   "where": "low-level",
+   "stage": "kernel",
+   "msg": "library/RailAssembly.mt:44: User Library/BIWFixtures__e6b7020f955a4ebc88f0ebd3831c0492/library/RailAssembly.mt:46: Standard Library/Geometry/Fixtures/Components/Panel.mt:18: Extrusion requires nonzero normal and distance",
+   "traced": "source line"
+  },
+  {
+   "label": "railHeight x0.25",
+   "outcome": "accepted, valid geometry",
+   "s": 0.36,
+   "traced": "-"
+  },
+  {
+   "label": "railHeight x0.5",
+   "outcome": "accepted, valid geometry",
+   "s": 0.37,
+   "traced": "-"
+  },
+  {
+   "label": "railHeight x2",
+   "outcome": "accepted, valid geometry",
+   "s": 0.37,
+   "traced": "-"
+  },
+  {
+   "label": "railHeight x4",
+   "outcome": "accepted, valid geometry",
+   "s": 0.43,
+   "traced": "-"
+  },
+  {
+   "label": "railHeight x-1",
+   "outcome": "accepted, valid geometry",
+   "s": 0.37,
+   "traced": "-"
+  },
+  {
+   "label": "reach x0",
+   "outcome": "error",
+   "s": 0.09,
+   "chain": [
+    "RailFixture.mt:52",
+    "FixtureAssembly.mt:45",
+    "FixtureAssembly.mt:52",
+    "FixtureAssembly.mt:53",
+    "SupportUnitFactory.mt:14",
+    "SupportUnit.mt:22",
+    "UnitBody.mt:19"
+   ],
+   "where": "low-level",
+   "stage": "declared check",
+   "msg": "d Library/Geometry/Fixtures/Factories/SupportUnitFactory.mt:14: Standard Library/Geometry/Fixtures/Units/SupportUnit.mt:22: Standard Library/Geometry/Fixtures/Components/UnitBody.mt:19: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "reach x0.25",
+   "outcome": "error",
+   "s": 0.08,
+   "chain": [
+    "RailFixture.mt:52",
+    "FixtureAssembly.mt:45",
+    "FixtureAssembly.mt:52",
+    "FixtureAssembly.mt:53",
+    "SupportUnitFactory.mt:14",
+    "SupportUnit.mt:22",
+    "UnitBody.mt:19"
+   ],
+   "where": "low-level",
+   "stage": "declared check",
+   "msg": "d Library/Geometry/Fixtures/Factories/SupportUnitFactory.mt:14: Standard Library/Geometry/Fixtures/Units/SupportUnit.mt:22: Standard Library/Geometry/Fixtures/Components/UnitBody.mt:19: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "reach x0.5",
+   "outcome": "error",
+   "s": 0.08,
+   "chain": [
+    "RailFixture.mt:52",
+    "FixtureAssembly.mt:45",
+    "FixtureAssembly.mt:52",
+    "FixtureAssembly.mt:53",
+    "SupportUnitFactory.mt:14",
+    "SupportUnit.mt:22",
+    "UnitBody.mt:19"
+   ],
+   "where": "low-level",
+   "stage": "declared check",
+   "msg": "d Library/Geometry/Fixtures/Factories/SupportUnitFactory.mt:14: Standard Library/Geometry/Fixtures/Units/SupportUnit.mt:22: Standard Library/Geometry/Fixtures/Components/UnitBody.mt:19: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "reach x2",
+   "outcome": "accepted, valid geometry",
+   "s": 0.4,
+   "traced": "-"
+  },
+  {
+   "label": "reach x4",
+   "outcome": "error",
+   "s": 0.09,
+   "chain": [
+    "RailFixture.mt:52",
+    "FixtureAssembly.mt:45",
+    "FixtureAssembly.mt:52",
+    "FixtureAssembly.mt:53",
+    "SupportUnitFactory.mt:14",
+    "SupportUnit.mt:22",
+    "UnitBody.mt:19"
+   ],
+   "where": "low-level",
+   "stage": "declared check",
+   "msg": "d Library/Geometry/Fixtures/Factories/SupportUnitFactory.mt:14: Standard Library/Geometry/Fixtures/Units/SupportUnit.mt:22: Standard Library/Geometry/Fixtures/Components/UnitBody.mt:19: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "reach x-1",
+   "outcome": "error",
+   "s": 0.08,
+   "chain": [
+    "RailFixture.mt:52",
+    "FixtureAssembly.mt:45",
+    "FixtureAssembly.mt:52",
+    "FixtureAssembly.mt:53",
+    "SupportUnitFactory.mt:14",
+    "SupportUnit.mt:22",
+    "UnitBody.mt:19"
+   ],
+   "where": "low-level",
+   "stage": "declared check",
+   "msg": "d Library/Geometry/Fixtures/Factories/SupportUnitFactory.mt:14: Standard Library/Geometry/Fixtures/Units/SupportUnit.mt:22: Standard Library/Geometry/Fixtures/Components/UnitBody.mt:19: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "clamp factory as locator",
+   "outcome": "accepted, valid geometry",
+   "s": 0.42,
+   "traced": "-"
+  },
+  {
+   "label": "locator factory as clamp",
+   "outcome": "error",
+   "s": 0.29,
+   "chain": [
+    "RailFixture.mt:52",
+    "FixtureAssembly.mt:45",
+    "FixtureAssembly.mt:52",
+    "FixtureAssembly.mt:56",
+    "FixtureAssembly.mt:60",
+    "PinLocatorUnitFactory.mt:14",
+    "PinLocatorUnit.mt:31",
+    "CylinderAlongZ.mt:17"
+   ],
+   "where": "low-level",
+   "stage": "domain",
+   "msg": "its/PinLocatorUnit.mt:31: Standard Library/Geometry/06Solids/CylinderAlongZ.mt:17: preview.fixture.each_contact[5].if_3.else.if_4.else.algorithm.clamp.invoke.unit.pin.cylinder.radius: outside the declared MT domain limit",
+   "traced": "source line"
+  },
+  {
+   "label": "support factory as clamp",
+   "outcome": "accepted, valid geometry",
+   "s": 0.32,
+   "traced": "-"
+  },
+  {
+   "label": "unknown class as locator",
+   "outcome": "error",
+   "s": 0.0,
+   "chain": [],
+   "where": "untraced",
+   "stage": "class resolution",
+   "msg": "Unavailable or ambiguous method class Geometry.Fixtures.Factories.NoSuchFactory",
+   "traced": "message only"
+  }
+ ],
+ "Modular robot": [
+  {
+   "label": "axisCount 0",
+   "outcome": "error",
+   "s": 0.04,
+   "chain": [],
+   "where": "case",
+   "stage": "domain",
+   "msg": "preview.axisCount: outside the declared MT domain limit",
+   "traced": "parameter"
+  },
+  {
+   "label": "axisCount 3",
+   "outcome": "error",
+   "s": 0.04,
+   "chain": [],
+   "where": "case",
+   "stage": "domain",
+   "msg": "preview.axisCount: outside the declared MT domain limit",
+   "traced": "parameter"
+  },
+  {
+   "label": "axisCount 8",
+   "outcome": "error",
+   "s": 0.04,
+   "chain": [],
+   "where": "case",
+   "stage": "domain",
+   "msg": "preview.axisCount: outside the declared MT domain limit",
+   "traced": "parameter"
+  },
+  {
+   "label": "wall x0",
+   "outcome": "error",
+   "s": 0.04,
+   "chain": [],
+   "where": "case",
+   "stage": "domain",
+   "msg": "preview.wall: outside the declared MT domain limit",
+   "traced": "parameter"
+  },
+  {
+   "label": "wall x0.25",
+   "outcome": "error",
+   "s": 0.04,
+   "chain": [],
+   "where": "case",
+   "stage": "domain",
+   "msg": "preview.wall: outside the declared MT domain limit",
+   "traced": "parameter"
+  },
+  {
+   "label": "wall x4",
+   "outcome": "error",
+   "s": 0.04,
+   "chain": [],
+   "where": "case",
+   "stage": "domain",
+   "msg": "preview.wall: outside the declared MT domain limit",
+   "traced": "parameter"
+  },
+  {
+   "label": "wall x-1",
+   "outcome": "error",
+   "s": 0.05,
+   "chain": [],
+   "where": "case",
+   "stage": "domain",
+   "msg": "preview.wall: outside the declared MT domain limit",
+   "traced": "parameter"
+  },
+  {
+   "label": "clearance x0",
+   "outcome": "error",
+   "s": 0.04,
+   "chain": [],
+   "where": "case",
+   "stage": "domain",
+   "msg": "preview.clearance: outside the declared MT domain limit",
+   "traced": "parameter"
+  },
+  {
+   "label": "clearance x0.25",
+   "outcome": "accepted, valid geometry",
+   "s": 8.37,
+   "traced": "-"
+  },
+  {
+   "label": "clearance x4",
+   "outcome": "error",
+   "s": 0.05,
+   "chain": [],
+   "where": "case",
+   "stage": "domain",
+   "msg": "preview.clearance: outside the declared MT domain limit",
+   "traced": "parameter"
+  },
+  {
+   "label": "clearance x-1",
+   "outcome": "error",
+   "s": 0.04,
+   "chain": [],
+   "where": "case",
+   "stage": "domain",
+   "msg": "preview.clearance: outside the declared MT domain limit",
+   "traced": "parameter"
+  },
+  {
+   "label": "joint length x0",
+   "outcome": "error",
+   "s": 1.33,
+   "chain": [
+    "ModularIndustrialRobot.mt:43",
+    "ModularIndustrialRobot.mt:46",
+    "SerialJoint.mt:35"
+   ],
+   "where": "low-level",
+   "stage": "declared check",
+   "msg": "dustrialRobot.mt:43: User Library/ModularIndustrialRobot__c9a5cef82b644747ae86e2087869134b/ModularIndustrialRobot.mt:46: Standard Library/Geometry/Robotics/Components/SerialJoint.mt:35: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "joint length x0.25",
+   "outcome": "error",
+   "s": 1.65,
+   "chain": [
+    "ModularIndustrialRobot.mt:43",
+    "ModularIndustrialRobot.mt:46",
+    "SerialJoint.mt:38",
+    "SerialJoint.mt:40"
+   ],
+   "where": "low-level",
+   "stage": "declared check",
+   "msg": "82b644747ae86e2087869134b/ModularIndustrialRobot.mt:46: Standard Library/Geometry/Robotics/Components/SerialJoint.mt:38: Standard Library/Geometry/Robotics/Components/SerialJoint.mt:40: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "joint length x4",
+   "outcome": "accepted, valid geometry",
+   "s": 8.21,
+   "traced": "-"
+  },
+  {
+   "label": "joint length x-1",
+   "outcome": "error",
+   "s": 1.28,
+   "chain": [
+    "ModularIndustrialRobot.mt:43",
+    "ModularIndustrialRobot.mt:46",
+    "SerialJoint.mt:35"
+   ],
+   "where": "low-level",
+   "stage": "declared check",
+   "msg": "dustrialRobot.mt:43: User Library/ModularIndustrialRobot__c9a5cef82b644747ae86e2087869134b/ModularIndustrialRobot.mt:46: Standard Library/Geometry/Robotics/Components/SerialJoint.mt:35: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "joint angle 200 deg",
+   "outcome": "error",
+   "s": 1.62,
+   "chain": [
+    "ModularIndustrialRobot.mt:43",
+    "ModularIndustrialRobot.mt:46",
+    "SerialJoint.mt:36"
+   ],
+   "where": "low-level",
+   "stage": "declared check",
+   "msg": "dustrialRobot.mt:43: User Library/ModularIndustrialRobot__c9a5cef82b644747ae86e2087869134b/ModularIndustrialRobot.mt:46: Standard Library/Geometry/Robotics/Components/SerialJoint.mt:36: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "joint angle 400 deg",
+   "outcome": "error",
+   "s": 1.61,
+   "chain": [
+    "ModularIndustrialRobot.mt:43",
+    "ModularIndustrialRobot.mt:46",
+    "SerialJoint.mt:36"
+   ],
+   "where": "low-level",
+   "stage": "declared check",
+   "msg": "dustrialRobot.mt:43: User Library/ModularIndustrialRobot__c9a5cef82b644747ae86e2087869134b/ModularIndustrialRobot.mt:46: Standard Library/Geometry/Robotics/Components/SerialJoint.mt:36: MT compute check failed: condition",
+   "traced": "source line"
+  },
+  {
+   "label": "link class as actuator",
+   "outcome": "error",
+   "s": 0.0,
+   "chain": [],
+   "where": "untraced",
+   "stage": "type/interface",
+   "msg": "Geometry.Robotics.Links.StraightHollowLink must explicitly implement Geometry.Robotics.Interfaces.RotaryActuatorConstructor",
+   "traced": "message only"
+  },
+  {
+   "label": "actuator class as link",
+   "outcome": "error",
+   "s": 0.0,
+   "chain": [],
+   "where": "untraced",
+   "stage": "type/interface",
+   "msg": "Geometry.Robotics.Vendors.HarmonicDrive.FHA25C must explicitly implement Geometry.Robotics.Interfaces.RobotLinkConstructor",
+   "traced": "message only"
+  },
+  {
+   "label": "unknown actuator",
+   "outcome": "error",
+   "s": 0.0,
+   "chain": [],
+   "where": "untraced",
+   "stage": "class resolution",
+   "msg": "Unavailable or ambiguous method class Geometry.Robotics.Vendors.HarmonicDrive.NoSuch",
+   "traced": "message only"
+  }
+ ]
+}

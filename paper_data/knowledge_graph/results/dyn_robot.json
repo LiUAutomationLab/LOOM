@@ -1,0 +1,304 @@
+{
+ "case": "ModularIndustrialRobot",
+ "class": "ModularIndustrialRobot.ModularIndustrialRobot",
+ "outputs": [
+  "actuators",
+  "base",
+  "jointFrames",
+  "jointSettings",
+  "links",
+  "rotors",
+  "toolFrame"
+ ],
+ "classes": [
+  "ActuatorCarrier",
+  "ActuatorVolumes",
+  "AdaptiveLink",
+  "BooleanDifference",
+  "BooleanIntersection",
+  "BooleanUnion",
+  "BoxSolid",
+  "ClosedPolygonProfile",
+  "ComposeFrame",
+  "Cylinder",
+  "CylinderAlongZ",
+  "DrilledFlange",
+  "ExtrudeClosedProfile",
+  "FHA14CMini",
+  "FHA17C",
+  "FHA25C",
+  "HollowRectangularTubeBetween",
+  "HollowTubeBetween",
+  "HousingPrism",
+  "ModularIndustrialRobot",
+  "NextJointFrame",
+  "PlaceSolidInFrame",
+  "RobotBase",
+  "RotaryActuatorGeometry",
+  "RotateFrameZ",
+  "SerialAxisLayout",
+  "SerialJoint",
+  "SquareRootReal",
+  "StraightHollowLink"
+ ],
+ "nominal": {
+  "axisCount": 6,
+  "joints": [
+   {
+    "name": "joint_01",
+    "actuator": "Geometry.Robotics.Vendors.HarmonicDrive.FHA25C",
+    "length": 0.24,
+    "angle": 0.0,
+    "link": "Geometry.Robotics.Links.StraightHollowLink"
+   },
+   {
+    "name": "joint_02",
+    "actuator": "Geometry.Robotics.Vendors.HarmonicDrive.FHA25C",
+    "length": 0.36,
+    "angle": -0.5235987755982988,
+    "link": "Geometry.Robotics.Links.StraightHollowLink"
+   },
+   {
+    "name": "joint_03",
+    "actuator": "Geometry.Robotics.Vendors.HarmonicDrive.FHA17C",
+    "length": 0.32,
+    "angle": 1.0471975511965976,
+    "link": "Geometry.Robotics.Links.StraightHollowLink"
+   },
+   {
+    "name": "joint_04",
+    "actuator": "Geometry.Robotics.Vendors.HarmonicDrive.FHA17C",
+    "length": 0.24,
+    "angle": 0.0,
+    "link": "Geometry.Robotics.Links.StraightHollowLink"
+   },
+   {
+    "name": "joint_05",
+    "actuator": "Geometry.Robotics.Vendors.HarmonicDrive.FHA14CMini",
+    "length": 0.22,
+    "angle": -0.5235987755982988,
+    "link": "Geometry.Robotics.Links.StraightHollowLink"
+   },
+   {
+    "name": "joint_06",
+    "actuator": "Geometry.Robotics.Vendors.HarmonicDrive.FHA14CMini",
+    "length": 0.16,
+    "angle": 0.0,
+    "link": "Geometry.Robotics.Links.StraightHollowLink"
+   },
+   {
+    "name": "joint_07",
+    "actuator": "Geometry.Robotics.Vendors.HarmonicDrive.FHA14CMini",
+    "length": 0.14,
+    "angle": 0.0,
+    "link": "Geometry.Robotics.Links.StraightHollowLink"
+   }
+  ],
+  "wall": 0.006,
+  "clearance": 0.001
+ },
+ "results": [
+  {
+   "label": "axisCount",
+   "param": "axisCount",
+   "new": 7,
+   "changed_outputs": [
+    "actuators",
+    "jointFrames",
+    "jointSettings",
+    "links",
+    "rotors",
+    "toolFrame"
+   ],
+   "changed_classes": [
+    "ActuatorCarrier",
+    "ActuatorVolumes",
+    "AdaptiveLink",
+    "BooleanDifference",
+    "BooleanIntersection",
+    "BooleanUnion",
+    "BoxSolid",
+    "ClosedPolygonProfile",
+    "ComposeFrame",
+    "Cylinder",
+    "CylinderAlongZ",
+    "DrilledFlange",
+    "ExtrudeClosedProfile",
+    "FHA14CMini",
+    "HollowRectangularTubeBetween",
+    "HollowTubeBetween",
+    "HousingPrism",
+    "ModularIndustrialRobot",
+    "NextJointFrame",
+    "PlaceSolidInFrame",
+    "RotaryActuatorGeometry",
+    "RotateFrameZ",
+    "SerialAxisLayout",
+    "SerialJoint",
+    "SquareRootReal",
+    "StraightHollowLink"
+   ],
+   "s": 9.9
+  },
+  {
+   "label": "wall",
+   "param": "wall",
+   "new": 0.006600000000000001,
+   "changed_outputs": [
+    "base",
+    "links"
+   ],
+   "changed_classes": [
+    "ActuatorCarrier",
+    "AdaptiveLink",
+    "BooleanDifference",
+    "BooleanIntersection",
+    "BooleanUnion",
+    "BoxSolid",
+    "ClosedPolygonProfile",
+    "Cylinder",
+    "CylinderAlongZ",
+    "DrilledFlange",
+    "ExtrudeClosedProfile",
+    "HollowRectangularTubeBetween",
+    "HollowTubeBetween",
+    "HousingPrism",
+    "ModularIndustrialRobot",
+    "PlaceSolidInFrame",
+    "RobotBase",
+    "SerialJoint",
+    "SquareRootReal",
+    "StraightHollowLink"
+   ],
+   "s": 8.6
+  },
+  {
+   "label": "clearance",
+   "param": "clearance",
+   "new": 0.0011,
+   "changed_outputs": [
+    "base",
+    "links"
+   ],
+   "changed_classes": [
+    "ActuatorCarrier",
+    "ActuatorVolumes",
+    "AdaptiveLink",
+    "BooleanDifference",
+    "BooleanIntersection",
+    "BooleanUnion",
+    "BoxSolid",
+    "ClosedPolygonProfile",
+    "Cylinder",
+    "CylinderAlongZ",
+    "DrilledFlange",
+    "ExtrudeClosedProfile",
+    "FHA14CMini",
+    "FHA17C",
+    "FHA25C",
+    "HollowRectangularTubeBetween",
+    "HollowTubeBetween",
+    "HousingPrism",
+    "ModularIndustrialRobot",
+    "PlaceSolidInFrame",
+    "RobotBase",
+    "RotaryActuatorGeometry",
+    "SerialJoint",
+    "SquareRootReal",
+    "StraightHollowLink"
+   ],
+   "s": 8.5
+  },
+  {
+   "label": "joint length",
+   "param": "joints",
+   "new": null,
+   "changed_outputs": [
+    "actuators",
+    "jointFrames",
+    "jointSettings",
+    "links",
+    "rotors",
+    "toolFrame"
+   ],
+   "changed_classes": [
+    "AdaptiveLink",
+    "BooleanDifference",
+    "BooleanUnion",
+    "ClosedPolygonProfile",
+    "ComposeFrame",
+    "ExtrudeClosedProfile",
+    "HollowRectangularTubeBetween",
+    "HollowTubeBetween",
+    "ModularIndustrialRobot",
+    "NextJointFrame",
+    "PlaceSolidInFrame",
+    "RotateFrameZ",
+    "SerialJoint",
+    "SquareRootReal",
+    "StraightHollowLink"
+   ],
+   "s": 8.4
+  },
+  {
+   "label": "actuator",
+   "param": "joints",
+   "new": null,
+   "changed_outputs": [
+    "actuators",
+    "jointSettings",
+    "links",
+    "rotors"
+   ],
+   "changed_classes": [
+    "ActuatorCarrier",
+    "ActuatorVolumes",
+    "AdaptiveLink",
+    "BooleanDifference",
+    "BooleanUnion",
+    "BoxSolid",
+    "ClosedPolygonProfile",
+    "Cylinder",
+    "CylinderAlongZ",
+    "DrilledFlange",
+    "ExtrudeClosedProfile",
+    "FHA17C",
+    "FHA25C",
+    "HollowRectangularTubeBetween",
+    "HollowTubeBetween",
+    "HousingPrism",
+    "ModularIndustrialRobot",
+    "PlaceSolidInFrame",
+    "RotaryActuatorGeometry",
+    "SerialJoint",
+    "SquareRootReal",
+    "StraightHollowLink"
+   ],
+   "s": 8.5
+  },
+  {
+   "label": "link",
+   "param": "joints",
+   "new": null,
+   "changed_outputs": [
+    "jointSettings",
+    "links"
+   ],
+   "changed_classes": [
+    "AdaptiveLink",
+    "BooleanDifference",
+    "BooleanUnion",
+    "ClosedPolygonProfile",
+    "ExtrudeClosedProfile",
+    "HollowRectangularTubeBetween",
+    "HollowTubeBetween",
+    "ModularIndustrialRobot",
+    "OffsetHollowLink",
+    "SerialJoint",
+    "SquareRootReal",
+    "StraightHollowLink"
+   ],
+   "s": 8.4
+  }
+ ]
+}

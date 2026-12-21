@@ -1,0 +1,128 @@
+{
+ "Case1": {
+  "classes": {
+   "case": 29,
+   "low": 59
+  },
+  "lines": {
+   "case": 1081,
+   "low": 1485
+  },
+  "elements": {
+   "case": 1159,
+   "low": 1004
+  },
+  "bindings": {
+   "case": 1801,
+   "low": 1344
+  },
+  "checks": {
+   "case": 11,
+   "low": 29
+  },
+  "interfaces": {
+   "case": 1,
+   "low": 9
+  },
+  "implements": {
+   "case": 10,
+   "low": 10
+  },
+  "slots": {
+   "case": 25,
+   "low": 2
+  },
+  "params": {
+   "case": 164,
+   "low": 163
+  },
+  "ports": {
+   "case": 349,
+   "low": 235
+  }
+ },
+ "Case2": {
+  "classes": {
+   "case": 6,
+   "low": 15
+  },
+  "lines": {
+   "case": 359,
+   "low": 371
+  },
+  "elements": {
+   "case": 283,
+   "low": 312
+  },
+  "bindings": {
+   "case": 436,
+   "low": 386
+  },
+  "checks": {
+   "case": 3,
+   "low": 10
+  },
+  "interfaces": {
+   "case": 0,
+   "low": 1
+  },
+  "implements": {
+   "case": 0,
+   "low": 2
+  },
+  "slots": {
+   "case": 0,
+   "low": 1
+  },
+  "params": {
+   "case": 45,
+   "low": 43
+  },
+  "ports": {
+   "case": 72,
+   "low": 61
+  }
+ },
+ "Case3": {
+  "classes": {
+   "case": 2,
+   "low": 26
+  },
+  "lines": {
+   "case": 144,
+   "low": 741
+  },
+  "elements": {
+   "case": 100,
+   "low": 563
+  },
+  "bindings": {
+   "case": 203,
+   "low": 924
+  },
+  "checks": {
+   "case": 4,
+   "low": 14
+  },
+  "interfaces": {
+   "case": 0,
+   "low": 2
+  },
+  "implements": {
+   "case": 0,
+   "low": 2
+  },
+  "slots": {
+   "case": 2,
+   "low": 0
+  },
+  "params": {
+   "case": 8,
+   "low": 79
+  },
+  "ports": {
+   "case": 24,
+   "low": 115
+  }
+ }
+}

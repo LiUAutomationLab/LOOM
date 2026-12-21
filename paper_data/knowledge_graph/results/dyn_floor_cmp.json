@@ -1,0 +1,346 @@
+[
+ {
+  "param": "length",
+  "mode": "full",
+  "op": 6,
+  "ot": 7,
+  "oh": 6,
+  "cp": 23,
+  "ct": 25,
+  "ch": 22,
+  "miss": [
+   "MountingPlate",
+   "Riser",
+   "UnitBody"
+  ],
+  "extra": [
+   "CylinderAlongZ"
+  ]
+ },
+ {
+  "param": "length",
+  "mode": "masked",
+  "op": 7,
+  "ot": 7,
+  "oh": 7,
+  "cp": 7,
+  "ct": 25,
+  "ch": 7,
+  "miss": [
+   "BooleanDifference",
+   "ClosedPolygonProfile",
+   "ComposeFrame",
+   "Cylinder",
+   "FixtureBase",
+   "FramedFixtureBase",
+   "MountingPlate",
+   "OrientedBox",
+   "PinLocatorUnit",
+   "PinLocatorUnitFactory",
+   "PlaceSolidInFrame",
+   "Riser",
+   "RotateFrameZ",
+   "SupportUnit",
+   "SupportUnitFactory",
+   "SwingClamp",
+   "SwingClampFactory",
+   "UnitBody"
+  ],
+  "extra": []
+ },
+ {
+  "param": "width",
+  "mode": "full",
+  "op": 6,
+  "ot": 7,
+  "oh": 6,
+  "cp": 23,
+  "ct": 25,
+  "ch": 22,
+  "miss": [
+   "MountingPlate",
+   "Riser",
+   "UnitBody"
+  ],
+  "extra": [
+   "CylinderAlongZ"
+  ]
+ },
+ {
+  "param": "width",
+  "mode": "masked",
+  "op": 7,
+  "ot": 7,
+  "oh": 7,
+  "cp": 8,
+  "ct": 25,
+  "ch": 8,
+  "miss": [
+   "BooleanDifference",
+   "ComposeFrame",
+   "Cylinder",
+   "FixtureBase",
+   "FramedFixtureBase",
+   "MountingPlate",
+   "OrientedBox",
+   "PinLocatorUnit",
+   "PinLocatorUnitFactory",
+   "PlaceSolidInFrame",
+   "Riser",
+   "RotateFrameZ",
+   "SupportUnit",
+   "SupportUnitFactory",
+   "SwingClamp",
+   "SwingClampFactory",
+   "UnitBody"
+  ],
+  "extra": []
+ },
+ {
+  "param": "height",
+  "mode": "full",
+  "op": 5,
+  "ot": 5,
+  "oh": 4,
+  "cp": 21,
+  "ct": 22,
+  "ch": 20,
+  "miss": [
+   "Riser",
+   "UnitBody"
+  ],
+  "extra": [
+   "CylinderAlongZ"
+  ]
+ },
+ {
+  "param": "height",
+  "mode": "masked",
+  "op": 7,
+  "ot": 5,
+  "oh": 5,
+  "cp": 6,
+  "ct": 22,
+  "ch": 6,
+  "miss": [
+   "BooleanDifference",
+   "ClosedPolygonProfile",
+   "ComposeFrame",
+   "Cylinder",
+   "ExtrudeClosedProfile",
+   "OrientedBox",
+   "PinLocatorUnit",
+   "PinLocatorUnitFactory",
+   "PlaceSolidInFrame",
+   "Riser",
+   "RotateFrameZ",
+   "SupportUnit",
+   "SupportUnitFactory",
+   "SwingClamp",
+   "SwingClampFactory",
+   "UnitBody"
+  ],
+  "extra": []
+ },
+ {
+  "param": "tunnelHeight",
+  "mode": "full",
+  "op": 1,
+  "ot": 1,
+  "oh": 1,
+  "cp": 7,
+  "ct": 7,
+  "ch": 7,
+  "miss": [],
+  "extra": []
+ },
+ {
+  "param": "tunnelHeight",
+  "mode": "masked",
+  "op": 1,
+  "ot": 1,
+  "oh": 1,
+  "cp": 6,
+  "ct": 7,
+  "ch": 6,
+  "miss": [
+   "BooleanDifference"
+  ],
+  "extra": []
+ },
+ {
+  "param": "reach",
+  "mode": "full",
+  "op": 4,
+  "ot": 4,
+  "oh": 3,
+  "cp": 19,
+  "ct": 22,
+  "ch": 18,
+  "miss": [
+   "BooleanDifference",
+   "MountingPlate",
+   "Riser",
+   "UnitBody"
+  ],
+  "extra": [
+   "CylinderAlongZ"
+  ]
+ },
+ {
+  "param": "reach",
+  "mode": "masked",
+  "op": 5,
+  "ot": 4,
+  "oh": 4,
+  "cp": 2,
+  "ct": 22,
+  "ch": 2,
+  "miss": [
+   "BooleanDifference",
+   "BoxSolid",
+   "ClosedPolygonProfile",
+   "ComposeFrame",
+   "Cylinder",
+   "ExtrudeClosedProfile",
+   "FixtureBase",
+   "FramedFixtureBase",
+   "MountingPlate",
+   "OrientedBox",
+   "PinLocatorUnit",
+   "PinLocatorUnitFactory",
+   "PlaceSolidInFrame",
+   "Riser",
+   "RotateFrameZ",
+   "SupportUnit",
+   "SupportUnitFactory",
+   "SwingClamp",
+   "SwingClampFactory",
+   "UnitBody"
+  ],
+  "extra": []
+ },
+ {
+  "param": "open",
+  "mode": "full",
+  "op": 3,
+  "ot": 3,
+  "oh": 2,
+  "cp": 17,
+  "ct": 12,
+  "ch": 12,
+  "miss": [],
+  "extra": [
+   "BoxSolid",
+   "ClosedPolygonProfile",
+   "Cylinder",
+   "CylinderAlongZ",
+   "ExtrudeClosedProfile"
+  ]
+ },
+ {
+  "param": "open",
+  "mode": "masked",
+  "op": 5,
+  "ot": 3,
+  "oh": 3,
+  "cp": 2,
+  "ct": 12,
+  "ch": 2,
+  "miss": [
+   "ComposeFrame",
+   "OrientedBox",
+   "PinLocatorUnit",
+   "PinLocatorUnitFactory",
+   "PlaceSolidInFrame",
+   "RotateFrameZ",
+   "SupportUnit",
+   "SupportUnitFactory",
+   "SwingClamp",
+   "SwingClampFactory"
+  ],
+  "extra": []
+ },
+ {
+  "param": "locatorMethod",
+  "mode": "full",
+  "op": 3,
+  "ot": 3,
+  "oh": 3,
+  "cp": 13,
+  "ct": 11,
+  "ch": 11,
+  "miss": [],
+  "extra": [
+   "Cylinder",
+   "CylinderAlongZ"
+  ]
+ },
+ {
+  "param": "locatorMethod",
+  "mode": "masked",
+  "op": 5,
+  "ot": 3,
+  "oh": 3,
+  "cp": 4,
+  "ct": 11,
+  "ch": 4,
+  "miss": [
+   "BooleanIntersection",
+   "BoxSolid",
+   "ClosedPolygonProfile",
+   "ExtrudeClosedProfile",
+   "PinLocatorUnit",
+   "PlaceSolidInFrame",
+   "RelievedPinLocatorUnit"
+  ],
+  "extra": []
+ },
+ {
+  "param": "clampMethod",
+  "mode": "full",
+  "op": 3,
+  "ot": 3,
+  "oh": 3,
+  "cp": 13,
+  "ct": 19,
+  "ch": 13,
+  "miss": [
+   "BooleanDifference",
+   "Cylinder",
+   "CylinderAlongZ",
+   "MountingPlate",
+   "Riser",
+   "UnitBody"
+  ],
+  "extra": []
+ },
+ {
+  "param": "clampMethod",
+  "mode": "masked",
+  "op": 5,
+  "ot": 3,
+  "oh": 3,
+  "cp": 4,
+  "ct": 19,
+  "ch": 4,
+  "miss": [
+   "BooleanDifference",
+   "BoxSolid",
+   "ClosedPolygonProfile",
+   "ComposeFrame",
+   "Cylinder",
+   "CylinderAlongZ",
+   "ExtrudeClosedProfile",
+   "LongSwingClamp",
+   "MountingPlate",
+   "OrientedBox",
+   "PlaceSolidInFrame",
+   "Riser",
+   "RotateFrameZ",
+   "SwingClamp",
+   "UnitBody"
+  ],
+  "extra": []
+ }
+]

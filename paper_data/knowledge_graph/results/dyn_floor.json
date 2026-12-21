@@ -1,0 +1,354 @@
+{
+ "case": "FloorFixture",
+ "class": "BIWFixtures.FloorFixture",
+ "outputs": [
+  "base",
+  "contacts",
+  "feet",
+  "product",
+  "settings",
+  "tips",
+  "units"
+ ],
+ "classes": [
+  "BooleanDifference",
+  "BoxSolid",
+  "ClosedPolygonProfile",
+  "ComposeFrame",
+  "ContactHoles",
+  "Cylinder",
+  "CylinderAlongZ",
+  "ExtrudeClosedProfile",
+  "FixtureAssembly",
+  "FixtureBase",
+  "FloorAssembly",
+  "FloorFixture",
+  "FramedFixtureBase",
+  "MountingPlate",
+  "OrientedBox",
+  "PinLocatorUnit",
+  "PinLocatorUnitFactory",
+  "PlaceSolidInFrame",
+  "PlaceSolidInXY",
+  "Riser",
+  "RotateFrameZ",
+  "SupportUnit",
+  "SupportUnitFactory",
+  "SwingClamp",
+  "SwingClampFactory",
+  "UnitBody"
+ ],
+ "nominal": {
+  "length": 2.4,
+  "width": 1.45,
+  "height": 0.65,
+  "tunnelHeight": 0.22,
+  "reach": 0.18,
+  "open": false,
+  "overrides": [
+   {
+    "name": "floor_support_1",
+    "reach": [],
+    "open": []
+   },
+   {
+    "name": "floor_support_2",
+    "reach": [],
+    "open": []
+   },
+   {
+    "name": "floor_support_3",
+    "reach": [],
+    "open": []
+   },
+   {
+    "name": "floor_support_4",
+    "reach": [],
+    "open": []
+   },
+   {
+    "name": "floor_support_5",
+    "reach": [],
+    "open": []
+   },
+   {
+    "name": "floor_locator_1",
+    "reach": [],
+    "open": []
+   },
+   {
+    "name": "floor_locator_2",
+    "reach": [],
+    "open": []
+   },
+   {
+    "name": "floor_clamp_1",
+    "reach": [],
+    "open": []
+   },
+   {
+    "name": "floor_clamp_2",
+    "reach": [],
+    "open": []
+   },
+   {
+    "name": "floor_clamp_3",
+    "reach": [],
+    "open": []
+   }
+  ],
+  "supportMethod": "Geometry.Fixtures.Factories.SupportUnitFactory",
+  "locatorMethod": "Geometry.Fixtures.Factories.PinLocatorUnitFactory",
+  "clampMethod": "Geometry.Fixtures.Factories.SwingClampFactory"
+ },
+ "results": [
+  {
+   "param": "length",
+   "new": 2.64,
+   "changed_outputs": [
+    "base",
+    "contacts",
+    "feet",
+    "product",
+    "settings",
+    "tips",
+    "units"
+   ],
+   "changed_classes": [
+    "BooleanDifference",
+    "BoxSolid",
+    "ClosedPolygonProfile",
+    "ComposeFrame",
+    "ContactHoles",
+    "Cylinder",
+    "ExtrudeClosedProfile",
+    "FixtureAssembly",
+    "FixtureBase",
+    "FloorAssembly",
+    "FloorFixture",
+    "FramedFixtureBase",
+    "MountingPlate",
+    "OrientedBox",
+    "PinLocatorUnit",
+    "PinLocatorUnitFactory",
+    "PlaceSolidInFrame",
+    "PlaceSolidInXY",
+    "Riser",
+    "RotateFrameZ",
+    "SupportUnit",
+    "SupportUnitFactory",
+    "SwingClamp",
+    "SwingClampFactory",
+    "UnitBody"
+   ],
+   "s": 0.6
+  },
+  {
+   "param": "width",
+   "new": 1.595,
+   "changed_outputs": [
+    "base",
+    "contacts",
+    "feet",
+    "product",
+    "settings",
+    "tips",
+    "units"
+   ],
+   "changed_classes": [
+    "BooleanDifference",
+    "BoxSolid",
+    "ClosedPolygonProfile",
+    "ComposeFrame",
+    "ContactHoles",
+    "Cylinder",
+    "ExtrudeClosedProfile",
+    "FixtureAssembly",
+    "FixtureBase",
+    "FloorAssembly",
+    "FloorFixture",
+    "FramedFixtureBase",
+    "MountingPlate",
+    "OrientedBox",
+    "PinLocatorUnit",
+    "PinLocatorUnitFactory",
+    "PlaceSolidInFrame",
+    "PlaceSolidInXY",
+    "Riser",
+    "RotateFrameZ",
+    "SupportUnit",
+    "SupportUnitFactory",
+    "SwingClamp",
+    "SwingClampFactory",
+    "UnitBody"
+   ],
+   "s": 0.5
+  },
+  {
+   "param": "height",
+   "new": 0.7150000000000001,
+   "changed_outputs": [
+    "contacts",
+    "product",
+    "settings",
+    "tips",
+    "units"
+   ],
+   "changed_classes": [
+    "BooleanDifference",
+    "BoxSolid",
+    "ClosedPolygonProfile",
+    "ComposeFrame",
+    "ContactHoles",
+    "Cylinder",
+    "ExtrudeClosedProfile",
+    "FixtureAssembly",
+    "FloorAssembly",
+    "FloorFixture",
+    "OrientedBox",
+    "PinLocatorUnit",
+    "PinLocatorUnitFactory",
+    "PlaceSolidInFrame",
+    "PlaceSolidInXY",
+    "Riser",
+    "RotateFrameZ",
+    "SupportUnit",
+    "SupportUnitFactory",
+    "SwingClamp",
+    "SwingClampFactory",
+    "UnitBody"
+   ],
+   "s": 0.5
+  },
+  {
+   "param": "tunnelHeight",
+   "new": 0.24200000000000002,
+   "changed_outputs": [
+    "product"
+   ],
+   "changed_classes": [
+    "BooleanDifference",
+    "ClosedPolygonProfile",
+    "ContactHoles",
+    "ExtrudeClosedProfile",
+    "FloorAssembly",
+    "FloorFixture",
+    "PlaceSolidInXY"
+   ],
+   "s": 0.5
+  },
+  {
+   "param": "reach",
+   "new": 0.198,
+   "changed_outputs": [
+    "base",
+    "feet",
+    "settings",
+    "units"
+   ],
+   "changed_classes": [
+    "BooleanDifference",
+    "BoxSolid",
+    "ClosedPolygonProfile",
+    "ComposeFrame",
+    "Cylinder",
+    "ExtrudeClosedProfile",
+    "FixtureAssembly",
+    "FixtureBase",
+    "FloorFixture",
+    "FramedFixtureBase",
+    "MountingPlate",
+    "OrientedBox",
+    "PinLocatorUnit",
+    "PinLocatorUnitFactory",
+    "PlaceSolidInFrame",
+    "Riser",
+    "RotateFrameZ",
+    "SupportUnit",
+    "SupportUnitFactory",
+    "SwingClamp",
+    "SwingClampFactory",
+    "UnitBody"
+   ],
+   "s": 0.6
+  },
+  {
+   "param": "open",
+   "new": true,
+   "changed_outputs": [
+    "settings",
+    "tips",
+    "units"
+   ],
+   "changed_classes": [
+    "ComposeFrame",
+    "FixtureAssembly",
+    "FloorFixture",
+    "OrientedBox",
+    "PinLocatorUnit",
+    "PinLocatorUnitFactory",
+    "PlaceSolidInFrame",
+    "RotateFrameZ",
+    "SupportUnit",
+    "SupportUnitFactory",
+    "SwingClamp",
+    "SwingClampFactory"
+   ],
+   "s": 0.5
+  },
+  {
+   "param": "locatorMethod",
+   "new": "Geometry.Fixtures.Factories.RelievedPinLocatorUnitFactory",
+   "changed_outputs": [
+    "feet",
+    "tips",
+    "units"
+   ],
+   "changed_classes": [
+    "BooleanIntersection",
+    "BoxSolid",
+    "ClosedPolygonProfile",
+    "ExtrudeClosedProfile",
+    "FixtureAssembly",
+    "FloorFixture",
+    "PinLocatorUnit",
+    "PinLocatorUnitFactory",
+    "PlaceSolidInFrame",
+    "RelievedPinLocatorUnit",
+    "RelievedPinLocatorUnitFactory"
+   ],
+   "s": 0.5
+  },
+  {
+   "param": "clampMethod",
+   "new": "Geometry.Fixtures.Factories.LongSwingClampFactory",
+   "changed_outputs": [
+    "feet",
+    "tips",
+    "units"
+   ],
+   "changed_classes": [
+    "BooleanDifference",
+    "BoxSolid",
+    "ClosedPolygonProfile",
+    "ComposeFrame",
+    "Cylinder",
+    "CylinderAlongZ",
+    "ExtrudeClosedProfile",
+    "FixtureAssembly",
+    "FloorFixture",
+    "LongSwingClamp",
+    "LongSwingClampFactory",
+    "MountingPlate",
+    "OrientedBox",
+    "PlaceSolidInFrame",
+    "Riser",
+    "RotateFrameZ",
+    "SwingClamp",
+    "SwingClampFactory",
+    "UnitBody"
+   ],
+   "s": 0.6
+  }
+ ]
+}

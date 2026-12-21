@@ -1,0 +1,376 @@
+{
+ "edges": [
+  [
+   "BIWFixtures.FloorFixture",
+   "BIWFixtures.library.FloorAssembly",
+   "module"
+  ],
+  [
+   "BIWFixtures.FloorFixture",
+   "Geometry.Fixtures.Factories.PinLocatorUnitFactory",
+   "factory"
+  ],
+  [
+   "BIWFixtures.FloorFixture",
+   "Geometry.Fixtures.Factories.SupportUnitFactory",
+   "factory"
+  ],
+  [
+   "BIWFixtures.FloorFixture",
+   "Geometry.Fixtures.Factories.SwingClampFactory",
+   "factory"
+  ],
+  [
+   "BIWFixtures.FloorFixture",
+   "Geometry.Fixtures.FixtureAssembly",
+   "module"
+  ],
+  [
+   "BIWFixtures.library.FloorAssembly",
+   "Geometry.Fixtures.Components.ContactHoles",
+   "module"
+  ],
+  [
+   "BIWFixtures.library.FloorAssembly",
+   "Geometry.Profiles.ClosedPolygonProfile",
+   "module"
+  ],
+  [
+   "BIWFixtures.library.FloorAssembly",
+   "Geometry.Solids.BoxSolid",
+   "module"
+  ],
+  [
+   "BIWFixtures.library.FloorAssembly",
+   "Geometry.Solids.ExtrudeClosedProfile",
+   "module"
+  ],
+  [
+   "BIWFixtures.library.FloorAssembly",
+   "Geometry.Solids.PlaceSolidInXY",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Bases.FixtureBase",
+   "Geometry.Solids.BoxSolid",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Bases.FramedFixtureBase",
+   "Geometry.Fixtures.Bases.FixtureBase",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Bases.FramedFixtureBase",
+   "Geometry.Solids.BoxSolid",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Components.ContactHoles",
+   "Geometry.Boolean.BooleanDifference",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Components.ContactHoles",
+   "Geometry.Solids.Cylinder",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Components.OrientedBox",
+   "Geometry.Solids.BoxSolid",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Components.OrientedBox",
+   "Geometry.Solids.PlaceSolidInFrame",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Factories.LongSwingClampFactory",
+   "Geometry.Fixtures.Units.LongSwingClamp",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Factories.PinLocatorUnitFactory",
+   "Geometry.Fixtures.Units.PinLocatorUnit",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Factories.RelievedPinLocatorUnitFactory",
+   "Geometry.Fixtures.Units.RelievedPinLocatorUnit",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Factories.SupportUnitFactory",
+   "Geometry.Fixtures.Units.SupportUnit",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Factories.SwingClampFactory",
+   "Geometry.Fixtures.Units.SwingClamp",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.FixtureAssembly",
+   "Geometry.Fixtures.Bases.FramedFixtureBase",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.FixtureAssembly",
+   "Geometry.Fixtures.Factories.PinLocatorUnitFactory",
+   "factory"
+  ],
+  [
+   "Geometry.Fixtures.FixtureAssembly",
+   "Geometry.Fixtures.Factories.SupportUnitFactory",
+   "factory"
+  ],
+  [
+   "Geometry.Fixtures.FixtureAssembly",
+   "Geometry.Fixtures.Factories.SwingClampFactory",
+   "factory"
+  ],
+  [
+   "Geometry.Fixtures.Units.PinLocatorUnit",
+   "Geometry.Solids.CylinderAlongZ",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Units.PinLocatorUnit",
+   "Geometry.Solids.PlaceSolidInFrame",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Units.RelievedPinLocatorUnit",
+   "Geometry.Boolean.BooleanIntersection",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Units.RelievedPinLocatorUnit",
+   "Geometry.Solids.BoxSolid",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Units.RelievedPinLocatorUnit",
+   "Geometry.Solids.CylinderAlongZ",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Units.RelievedPinLocatorUnit",
+   "Geometry.Solids.PlaceSolidInFrame",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Units.SupportUnit",
+   "Geometry.Solids.CylinderAlongZ",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Units.SupportUnit",
+   "Geometry.Solids.PlaceSolidInFrame",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Units.SwingClamp",
+   "Geometry.Fixtures.Components.OrientedBox",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Units.SwingClamp",
+   "Geometry.Planes.ComposeFrame",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Units.SwingClamp",
+   "Geometry.Planes.RotateFrameZ",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Units.SwingClamp",
+   "Geometry.Solids.CylinderAlongZ",
+   "module"
+  ],
+  [
+   "Geometry.Fixtures.Units.SwingClamp",
+   "Geometry.Solids.PlaceSolidInFrame",
+   "module"
+  ],
+  [
+   "Geometry.Planes.RotateFrameZ",
+   "Geometry.Planes.ComposeFrame",
+   "module"
+  ],
+  [
+   "Geometry.Solids.BoxSolid",
+   "Geometry.Profiles.ClosedPolygonProfile",
+   "module"
+  ],
+  [
+   "Geometry.Solids.BoxSolid",
+   "Geometry.Solids.ExtrudeClosedProfile",
+   "module"
+  ],
+  [
+   "Geometry.Solids.CylinderAlongZ",
+   "Geometry.Solids.Cylinder",
+   "module"
+  ]
+ ],
+ "layer": {
+  "BIWFixtures.FloorFixture": "case",
+  "BIWFixtures.library.FloorAssembly": "case",
+  "Geometry.Profiles.ClosedPolygonProfile": "low",
+  "Geometry.Fixtures.Components.ContactHoles": "low",
+  "Geometry.Solids.Cylinder": "low",
+  "Geometry.Boolean.BooleanDifference": "low",
+  "Geometry.Solids.BoxSolid": "low",
+  "Geometry.Solids.ExtrudeClosedProfile": "low",
+  "Geometry.Solids.PlaceSolidInXY": "low",
+  "Geometry.Fixtures.FixtureAssembly": "low",
+  "Geometry.Fixtures.Bases.FramedFixtureBase": "low",
+  "Geometry.Fixtures.Bases.FixtureBase": "low",
+  "Geometry.Fixtures.Factories.SupportUnitFactory": "low",
+  "Geometry.Fixtures.Units.SupportUnit": "low",
+  "Geometry.Solids.CylinderAlongZ": "low",
+  "Geometry.Solids.PlaceSolidInFrame": "low",
+  "Geometry.Fixtures.Factories.PinLocatorUnitFactory": "low",
+  "Geometry.Fixtures.Units.PinLocatorUnit": "low",
+  "Geometry.Fixtures.Factories.SwingClampFactory": "low",
+  "Geometry.Fixtures.Units.SwingClamp": "low",
+  "Geometry.Planes.ComposeFrame": "low",
+  "Geometry.Planes.RotateFrameZ": "low",
+  "Geometry.Fixtures.Components.OrientedBox": "low",
+  "Geometry.Fixtures.Factories.RelievedPinLocatorUnitFactory": "low",
+  "Geometry.Fixtures.Units.RelievedPinLocatorUnit": "low",
+  "Geometry.Boolean.BooleanIntersection": "low",
+  "Geometry.Fixtures.Factories.LongSwingClampFactory": "low",
+  "Geometry.Fixtures.Units.LongSwingClamp": "low"
+ },
+ "res": {
+  "tunnelHeight": {
+   "pred": [
+    "BIWFixtures.FloorFixture",
+    "BIWFixtures.library.FloorAssembly",
+    "Geometry.Boolean.BooleanDifference",
+    "Geometry.Fixtures.Components.ContactHoles",
+    "Geometry.Profiles.ClosedPolygonProfile",
+    "Geometry.Solids.ExtrudeClosedProfile",
+    "Geometry.Solids.PlaceSolidInXY"
+   ],
+   "pred_masked": [
+    "BIWFixtures.FloorFixture",
+    "BIWFixtures.library.FloorAssembly",
+    "Geometry.Fixtures.Components.ContactHoles",
+    "Geometry.Profiles.ClosedPolygonProfile",
+    "Geometry.Solids.ExtrudeClosedProfile",
+    "Geometry.Solids.PlaceSolidInXY"
+   ],
+   "true": [
+    "BooleanDifference",
+    "ClosedPolygonProfile",
+    "ContactHoles",
+    "ExtrudeClosedProfile",
+    "FloorAssembly",
+    "FloorFixture",
+    "PlaceSolidInXY"
+   ],
+   "true_out": [
+    "product"
+   ],
+   "pred_out": [
+    "product"
+   ]
+  },
+  "reach": {
+   "pred": [
+    "BIWFixtures.FloorFixture",
+    "Geometry.Fixtures.Bases.FixtureBase",
+    "Geometry.Fixtures.Bases.FramedFixtureBase",
+    "Geometry.Fixtures.Components.OrientedBox",
+    "Geometry.Fixtures.Factories.PinLocatorUnitFactory",
+    "Geometry.Fixtures.Factories.SupportUnitFactory",
+    "Geometry.Fixtures.Factories.SwingClampFactory",
+    "Geometry.Fixtures.FixtureAssembly",
+    "Geometry.Fixtures.Units.PinLocatorUnit",
+    "Geometry.Fixtures.Units.SupportUnit",
+    "Geometry.Fixtures.Units.SwingClamp",
+    "Geometry.Planes.ComposeFrame",
+    "Geometry.Planes.RotateFrameZ",
+    "Geometry.Profiles.ClosedPolygonProfile",
+    "Geometry.Solids.BoxSolid",
+    "Geometry.Solids.Cylinder",
+    "Geometry.Solids.CylinderAlongZ",
+    "Geometry.Solids.ExtrudeClosedProfile",
+    "Geometry.Solids.PlaceSolidInFrame"
+   ],
+   "pred_masked": [
+    "BIWFixtures.FloorFixture",
+    "Geometry.Fixtures.FixtureAssembly"
+   ],
+   "true": [
+    "BooleanDifference",
+    "BoxSolid",
+    "ClosedPolygonProfile",
+    "ComposeFrame",
+    "Cylinder",
+    "ExtrudeClosedProfile",
+    "FixtureAssembly",
+    "FixtureBase",
+    "FloorFixture",
+    "FramedFixtureBase",
+    "MountingPlate",
+    "OrientedBox",
+    "PinLocatorUnit",
+    "PinLocatorUnitFactory",
+    "PlaceSolidInFrame",
+    "Riser",
+    "RotateFrameZ",
+    "SupportUnit",
+    "SupportUnitFactory",
+    "SwingClamp",
+    "SwingClampFactory",
+    "UnitBody"
+   ],
+   "true_out": [
+    "base",
+    "feet",
+    "settings",
+    "units"
+   ],
+   "pred_out": [
+    "base",
+    "feet",
+    "tips",
+    "units"
+   ]
+  }
+ },
+ "dyn_classes": [
+  "BooleanDifference",
+  "BoxSolid",
+  "ClosedPolygonProfile",
+  "ComposeFrame",
+  "ContactHoles",
+  "Cylinder",
+  "CylinderAlongZ",
+  "ExtrudeClosedProfile",
+  "FixtureAssembly",
+  "FixtureBase",
+  "FloorAssembly",
+  "FloorFixture",
+  "FramedFixtureBase",
+  "MountingPlate",
+  "OrientedBox",
+  "PinLocatorUnit",
+  "PinLocatorUnitFactory",
+  "PlaceSolidInFrame",
+  "PlaceSolidInXY",
+  "Riser",
+  "RotateFrameZ",
+  "SupportUnit",
+  "SupportUnitFactory",
+  "SwingClamp",
+  "SwingClampFactory",
+  "UnitBody"
+ ]
+}
