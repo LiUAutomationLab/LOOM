@@ -15,6 +15,8 @@ Local models make simpler parts today: <a href="#what-works-today">what works</a
 <a href="docs/USER_GUIDE.md">User guide</a>
 </p>
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/liuautomationlab-loom-9tggme?v=65c221891d83d5faf686aae4488cdfdd)](https://m8ven.ai/mcp/liuautomationlab-loom-9tggme?s=readme)
+
 ## Why text
 
 Language models are good at text, so in LOOM the model **is** text:
