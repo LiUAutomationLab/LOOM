@@ -8,7 +8,6 @@ latest run and writes it to `User Library/<project>/Studies/<id>.instance.json`,
     motion     Simulation.Dynamics.MotionStudy              from the last drop or sweep of the model, kept here in memory
     flight     Simulation.Fluids.FlightPerformance          from the last glide of the model, kept here in memory
     beam       Simulation.Structural.StaticAnalysis         from the newest structure.frame measurements in the project's evidence
-    forming    Optimization.Surrogates.Surrogate          from output/forming/result.json
     twin       Robotics.Twins.RobotTwin                   from the twin's current state
 """
 from __future__ import annotations
@@ -21,7 +20,7 @@ import threading
 
 from mtstudio.language import mt_instances
 
-WORKSPACES = ('optimise', 'motion', 'flight', 'beam', 'solid', 'large', 'buckling', 'thermal', 'thermal-stress', 'heat-over-time', 'forming', 'twin')
+WORKSPACES = ('optimise', 'motion', 'flight', 'beam', 'solid', 'large', 'buckling', 'thermal', 'thermal-stress', 'heat-over-time', 'twin')
 _LAST: dict[tuple[str, str], dict] = {}
 _LOCK = threading.Lock()
 LIST_LIMIT = 2000      # longer lists in `data` keep their first rows and say how many there were
@@ -365,22 +364,6 @@ def _at(point) -> str:
     return '' if not point else '(' + ', '.join(f'{v * 1000:.0f}' for v in point) + ') mm'
 
 
-def forming_record(root: Path) -> dict:
-    from mtstudio.forming import manager
-    path = Path(manager.FOLDER) / 'result.json'
-    if not path.is_file():
-        raise ValueError('Train the forming model first: there is no result to save yet.')
-    result = json.loads(path.read_text(encoding='utf-8'))
-    cases, nrmse = result.get('cases'), result.get('nrmse')
-    count = len(cases) if isinstance(cases, list) else cases
-    error = '; '.join(f'{key} {value:.3g}' for key, value in nrmse.items() if isinstance(value, (int, float))) if isinstance(nrmse, dict) else str(nrmse)
-    runs = mt_instances.make('Optimization.Interfaces.StudyResult', {'runs': f'{count} cases', 'status': 'done', 'best': f'NRMSE {error}'})
-    trees = (result.get('config') or {}).get('trees')
-    return mt_instances.make('Optimization.Surrogates.Surrogate', {'kind': 'random forest'}, {'runs': runs},
-                             title=f'Dieless folding surrogate, {count} cases' + (f', {trees} trees' if trees else ''),
-                             source='forming', data={'result': result})   # the whole result (about 40 kB): the study shows itself even after a new training
-
-
 def twin_record() -> dict:
     from mtstudio.robotics.twin import TWIN
     state = TWIN.state()
@@ -491,8 +474,6 @@ def build(root: Path, workspace: str, source_path: str = '', run: str | None = N
         return thermal_stress_record(root, source_path)
     if workspace == 'thermal':
         return thermal_record(root, source_path)
-    if workspace == 'forming':
-        return forming_record(root)
     if workspace == 'twin':
         return twin_record()
     raise ValueError(f'A study is saved from {", ".join(WORKSPACES)}, not {workspace!r}')
@@ -539,7 +520,7 @@ def margin_record(record: dict) -> dict | None:
                              about=record.get('about'))
 
 
-OPENS_IN = {'optimise': 'Optimise', 'motion': 'Motion', 'flight': 'Flight', 'forming': 'Forming', 'twin': 'Robot twin'}   # beam has no screen of its own
+OPENS_IN = {'optimise': 'Optimise', 'motion': 'Motion', 'flight': 'Flight', 'twin': 'Robot twin'}   # beam has no screen of its own
 
 
 def _run_changed(root: Path, record: dict, project: str) -> str:

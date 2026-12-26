@@ -14,7 +14,7 @@ test('about: says which division, department and university make the app', () =>
 });
 
 test('research: every study names its source, what it found, what the app does with it, and where to try it', () => {
-  assert.ok(RESEARCH.length >= 2);
+  assert.ok(RESEARCH.length >= 1);
   assert.equal(new Set(RESEARCH.map(item => item.id)).size, RESEARCH.length);
   for (const item of RESEARCH) {
     for (const key of ['title', 'source', 'study', 'inApp']) assert.ok(item[key] && item[key].length > 20, `${item.id} needs ${key}`);
@@ -24,11 +24,10 @@ test('research: every study names its source, what it found, what the app does w
   }
 });
 
-test('research: the where-line follows the ribbon, and the two papers the code cites are both here', () => {
+test('research: the where-line follows the ribbon, and the paper the code cites is here', () => {
   assert.equal(whereIs('prod_cut'), 'Production > Cut');
   assert.equal(whereIs('prod_packaging'), 'Production > Packaging');
   assert.equal(whereIs('nonsense'), '');
   const sources = RESEARCH.map(item => item.source).join(' ');
-  assert.match(sources, /Kheirandish, Jonsson and Tarkian/);
   assert.match(sources, /Jimenez Romanillos/);
 });

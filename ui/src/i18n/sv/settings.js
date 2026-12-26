@@ -109,7 +109,6 @@ export default {
   "Toolbar tabs": "Flikar i verktygsfältet",
   "Optional tools": "Valbara verktyg",
   "Flight, in Simulation > Dynamics": "Flygning, i Simulering > Dynamik",
-  "Forming, in Production > Cut": "Formning, i Produktion > Skär",
   "Reference": "Referens",
   "Surface": "Yta",
   "Assemble": "Montera",

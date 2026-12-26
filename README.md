@@ -28,7 +28,7 @@ Language models are good at text, so in LOOM the model **is** text:
 - **It stays parametric.** Change a number and the part follows. Or drag, sketch and pick faces in 3D: LOOM writes the lines for you.
 - **You stay in charge.** The agent works in an unsaved draft. Stop it when you like, and nothing is saved until you save.
 - **It is real geometry.** Exact solids from Open CASCADE: fillets, sweeps, lofts, sheet metal, welds, assemblies and drawings. Export STEP, STL, DXF and a parts list.
-- **It can simulate.** Motion, flight, statics and sheet forming, and optimisation over any parameter.
+- **It can simulate.** Motion, flight and statics, and optimisation over any parameter.
 
 LOOM (Lab for Object-Oriented Modeling) runs on your own computer, in your browser. With a local model, your request and your design stay there too.
 **No AI?** Every model can also be made by hand, without an account or a key, and tutorials inside the app show you how.

@@ -3,7 +3,6 @@
 //   parameters[:tab]      open the Parameters dialog       -> mt-open-parameters (the Browser tree)
 //   inspect:*, export:*   properties, interference, files  -> mt-action (the open model's workspace)
 //   opt:<command>         Optimise ribbon commands         -> mt-opt-command (the Optimise screen)
-//   forming:<tab>         dieless folding study dialog     -> mt-forming (the app)
 //   flight:<command>      throw the model as a glider      -> mt-flight (the app)
 //   motion:<command>      rigid-body drop and joint sweep  -> mt-motion (the app)
 //   robot:<page>[:<option>] a page of the Robotics panel     -> mt-robotics (the app)
@@ -33,7 +32,6 @@ export function runAction(action, target) {   // target: what a ribbon button na
   if (action.startsWith('twin:')) { fire('mt-twin-command', { command: action.slice(5) }); return; }   // the Robotics digital twin
   if (action.startsWith('robot:')) { fire('mt-robotics', { command: action.slice(6) }); return; }   // the Robotics panel: one page per button (robotics/pages.js)
   if (action.startsWith('opt:')) { fire('mt-opt-command', { command: action.slice(4) }); return; }   // the Optimise screen handles these
-  if (action.startsWith('forming:')) { fire('mt-forming', { tab: action.slice(8) }); return; }   // the dieless folding study dialog
   if (action === 'frame:check' || action === 'solid:check' || action === 'thermal:check' || action === 'thermal-stress:check' || action === 'heat-over-time:check' || action === 'large:check' || action === 'buckling:check') { fire('mt-frame-check', { kind: action.split(':')[0] }); return; }   // Simulation > Strength and heat > Frame check, Solid stress, Thermal (audit SIM-002, SIM-042, SIM-043)
   if (action === 'fatigue:check') { window.mtFatigueNext = true; fire('mt-frame-check', { kind: 'solid' }); return; }   // Simulation > Fatigue: Solid stress with a repeated load (audit SIM-044)
   if (action.startsWith('flight:')) { fire('mt-flight', { command: action.slice(7) }); return; }   // Simulation > Flight: the example model and the flight panel

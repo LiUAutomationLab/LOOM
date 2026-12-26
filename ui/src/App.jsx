@@ -80,12 +80,10 @@ const AboutDialog = defer(() => import('./AboutDialog.jsx'));
 const MoveDialog = defer(() => import('./MoveDialog.jsx')), MoveToFolder = defer(() => import('./MoveDialog.jsx').then(found => ({ default: found.MoveToFolder })));
 const PreferencesDialog = defer(() => import('./PreferencesDialog.jsx'));
 const FileLayoutBar = defer(() => import('./FileLayoutBar.jsx'));
-const FormingDialog = defer(() => import('./forming/FormingDialog.jsx'));
 const StudiesDialog = defer(() => import('./StudiesDialog.jsx'));
 const MaterialsDialog = defer(() => import('./MaterialsDialog.jsx'));
 const OptimizeStart = defer(() => import('./optimize/OptimizeWorkspace.jsx'));   // Optimise with no model open: its start page (OPT-021)
 const FormingToolsDrawer = defer(() => import('./FormingToolsDrawer.jsx'));
-const FoldPlayer = defer(() => import('./forming/FoldPlayer.jsx'));
 const FlightPlayer = defer(() => import('./flight/FlightPlayer.jsx'));
 const FrameCheck = defer(() => import('./simulation/FrameCheck.jsx'));
 const ThermalCheck = defer(() => import('./simulation/ThermalCheck.jsx'));
@@ -152,12 +150,6 @@ export default function App() {
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const setDockHidden = hide => { setDockHiddenState(hide); try { localStorage.setItem('mt-dock-hidden', hide ? '1' : '0'); } catch { /* private window */ } };
   const [pinned, setPinned] = useState(false), [homeHidden, setHomeHidden] = useState(true);   // homeHidden: the library is put away even on Home. Starts true: the app opens with the library closed (user, 2026-12-07); the books button opens it
-  const [forming, setForming] = useState(null), [foldPlayer, setFoldPlayer] = useState(false), [formingStudy, setFormingStudy] = useState(null);   // the dieless folding study, opened from Production > Cut > Forming (an optional tool)
-  useEffect(() => {
-    const open = event => { if (event.detail?.tab === 'play') setFoldPlayer(true); else { setFormingStudy(event.detail?.study || null); setForming(event.detail?.tab || 'study'); } };
-    window.addEventListener('mt-forming', open);
-    return () => window.removeEventListener('mt-forming', open);
-  }, []);
   const [sheetTools, setSheetTools] = useState(false);   // Sheet > Tool catalogue: the forming-tools drawer
   useEffect(() => {
     const open = () => setSheetTools(true);
@@ -532,7 +524,6 @@ export default function App() {
       else if (record.source === 'motion' && model && fromForces(record)) { open(model, 'three'); setFlightPlayer(false); setMotionPlayer(null); setKinematics(null); setDynamics({ tab: 'motors', set: fromForces(record), n: Date.now() }); }
       else if (record.source === 'motion' && model) { setKinematics(null); setDynamics(null); open(model, 'three'); setStudyStart(start => ({ n: start.n + 1, launch: null, joint: record.values?.joint || '' })); setFlightPlayer(false); setMotionPlayer(record.values?.kind === 'sweep' ? 'sweep' : 'drop'); }
       else if (record.source === 'optimise' && model) { setPendingStudy(model, { run: record.run, title: record.title, snapshot: record.data?.run }); setOptimiseTarget(model); open(model, 'optimize'); }
-      else if (record.source === 'forming') window.dispatchEvent(new CustomEvent('mt-forming', { detail: { tab: 'accuracy', study: record.data?.result ? { title: record.title, result: record.data.result } : null } }));
       else if (record.source === 'twin') window.dispatchEvent(new CustomEvent('mt-twin-command', { detail: { command: record.values?.arm ? `model:${record.values.arm}` : 'open' } }));
       else setNotice('This study has no workspace to open in.');
     };
@@ -1067,7 +1058,7 @@ export default function App() {
     { id: 'parameters', label: 'Parameters, sweep and configurations…', group: '3D view', keywords: 'parameter sweep configuration table dimensions', run: () => { setStartOpen(false); showThree(); window.setTimeout(() => window.dispatchEvent(new CustomEvent('mt-open-parameters')), 80); } },
     { id: 'about', label: 'About LOOM', group: 'Help', keywords: 'version build credits licence', run: () => setAboutTab('about') },
     { id: 'licence', label: 'Licence', group: 'Help', keywords: 'license licences third party open source credits copyright', run: () => setAboutTab('licence') },
-    { id: 'research', label: 'Research behind LOOM', group: 'Help', keywords: 'about product realisation PRO IEI Linköping dieless folding packaging papers digital twin computer vision optimisation agentic documentation lighting', run: () => setAboutTab('research') },
+    { id: 'research', label: 'Research behind LOOM', group: 'Help', keywords: 'about product realisation PRO IEI Linköping packaging papers digital twin computer vision optimisation agentic documentation lighting', run: () => setAboutTab('research') },
     { id: 'contributing', label: 'Contributing', group: 'Help', keywords: 'contribute develop pull request tests report bug', run: () => setAboutTab('contributing') },
     { id: 'helper-toggle', label: settings['assistant.helpBot'] === false ? 'Show the helper bot' : 'Hide the helper bot', group: 'Help', keywords: 'helper bot assistant oscar aref mehdi hamideh mascot corner turn on off show hide toggle', run: () => runAction('setting:assistant.helpBot') },
     { id: 'preferences', label: 'Preferences…', group: 'Help', keywords: 'settings options configure', run: () => setPrefs({}) },
@@ -1278,7 +1269,6 @@ export default function App() {
         {deleteError && <p role="alert" className="three-group-error">{deleteError}</p>}</div>
       <div className="modal-actions"><button type="button" className="button" disabled={deleting} onClick={() => setDeleteDialog(null)}>Cancel</button><button className="button primary" autoFocus disabled={deleting}><Trash2 size={15} />{deleting ? 'Deleting...' : `Delete ${deleteDialog.kind}`}</button></div>
     </form></div>}
-    {foldPlayer && <FoldPlayer onClose={() => setFoldPlayer(false)} />}
     {frameCheck === 'thermal' && <ThermalCheck path={startOpen ? '' : sourcePath} onClose={() => setFrameCheck(null)} />}
     {frameCheck === 'heat-over-time' && <HeatOverTime path={startOpen ? '' : sourcePath} onClose={() => setFrameCheck(null)} />}
     {frameCheck && !['thermal', 'heat-over-time'].includes(frameCheck) && <FrameCheck key={frameCheck} kind={frameCheck} path={startOpen ? '' : sourcePath} onClose={() => setFrameCheck(null)} />}
@@ -1291,7 +1281,6 @@ export default function App() {
     {studiesProject && <StudiesDialog project={studiesProject} onClose={() => setStudiesProject('')} />}
     {materials && <MaterialsDialog command={materials} onClose={() => setMaterials(null)} />}
     {sheetTools && <FormingToolsDrawer hasModel={Boolean(moduleTools) && !startOpen} onNoModel={() => showHint('noModel')} onClose={() => setSheetTools(false)} />}
-    {forming && <FormingDialog key={formingStudy?.title || 'forming'} startTab={forming} study={formingStudy} onClose={() => setForming(null)} />}
     <NoticeCenter notices={notices.notices} log={notices.log} onDismiss={notices.dismiss} onFold={notices.fold} onAction={onNoticeAction} onSeen={notices.markSeen} onForget={notices.forget} />
     {settings['assistant.helpBot'] !== false && <HelpBot getSource={currentSource} />}
   </div></SlotsContext.Provider>;

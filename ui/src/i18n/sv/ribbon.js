@@ -1143,7 +1143,6 @@ export default {
   "Motor": "Motor",
   "Forming": "Formning",
   "Process": "Process",
-  "Play fold": "Spela upp vikning",
   "Time steps": "Tidssteg",
   "Sample speeds": "Provhastigheter",
   "FEM results": "FEM-resultat",

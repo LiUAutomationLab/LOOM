@@ -730,9 +730,6 @@ class StudioHandler(BaseHTTPRequestHandler):
                 index=knowledge_index(self.library_root)
                 result=index.graph(project,query.get('path',[''])[0]) if route.path.endswith('/graph') else index.producers(project,query.get('type',[''])[0])
                 self.json_response(result)
-            elif route.path == '/api/forming/status':
-                from mtstudio.forming import manager as forming
-                self.json_response(forming.status())
             elif route.path == '/api/motion/simulate/status':
                 from mtstudio.motion import run as motion_run
                 self.json_response(motion_run.status())
@@ -1253,7 +1250,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                    '/api/profile-replacement/preview',
                    '/api/optimization/study', '/api/optimization/start', '/api/optimization/example', '/api/optimization/preview', '/api/optimization/cancel', '/api/optimization/apply', '/api/optimization/surrogate', '/api/optimization/verify', '/api/twin/configure',
                    '/api/optimization/resume', '/api/optimization/delete', '/api/optimization/check', '/api/optimization/robust', '/api/optimization/report',
-                   '/api/forming/start', '/api/forming/cancel', '/api/forming/predict', '/api/flight/simulate', '/api/simulation/frame', '/api/simulation/frame/check', '/api/simulation/solid', '/api/simulation/solid/check', '/api/simulation/joint-stress', '/api/simulation/joint-stress/check', '/api/simulation/joint-stress/parts', '/api/simulation/joint-stress/glue', '/api/simulation/large', '/api/simulation/large/check', '/api/simulation/buckling', '/api/simulation/buckling/check', '/api/simulation/thermal', '/api/simulation/thermal/check', '/api/simulation/thermal-stress', '/api/simulation/thermal-stress/check', '/api/simulation/heat-over-time', '/api/simulation/heat-over-time/check', '/api/motion/simulate', '/api/motion/simulate/start', '/api/motion/simulate/cancel', '/api/motion/clashes/start', '/api/motion/clashes/cancel', '/api/studies/save', '/api/studies/report', '/api/materials/import', '/api/materials/clear', '/api/materials/prices/refresh', '/api/materials/prices/apply', '/api/materials/prices/mine',
+                   '/api/flight/simulate', '/api/simulation/frame', '/api/simulation/frame/check', '/api/simulation/solid', '/api/simulation/solid/check', '/api/simulation/joint-stress', '/api/simulation/joint-stress/check', '/api/simulation/joint-stress/parts', '/api/simulation/joint-stress/glue', '/api/simulation/large', '/api/simulation/large/check', '/api/simulation/buckling', '/api/simulation/buckling/check', '/api/simulation/thermal', '/api/simulation/thermal/check', '/api/simulation/thermal-stress', '/api/simulation/thermal-stress/check', '/api/simulation/heat-over-time', '/api/simulation/heat-over-time/check', '/api/motion/simulate', '/api/motion/simulate/start', '/api/motion/simulate/cancel', '/api/motion/clashes/start', '/api/motion/clashes/cancel', '/api/studies/save', '/api/studies/report', '/api/materials/import', '/api/materials/clear', '/api/materials/prices/refresh', '/api/materials/prices/apply', '/api/materials/prices/mine',
                    '/api/git/remote', '/api/git/commit', '/api/git/push', '/api/studio/update',
                    '/api/versions/start', '/api/versions/checkpoint', '/api/versions/branch', '/api/versions/branch-switch', '/api/versions/branch-delete', '/api/versions/branch-compare', '/api/versions/branch-merge', '/api/versions/restore', '/api/versions/before-change', '/api/diagrams/save', '/api/agentic/model-diagram',
                    '/api/help/answer', '/api/help/outcome', '/api/help/model', '/api/help/speak', '/api/feedback/create', '/api/feedback/update', '/api/feedback/delete', '/api/feedback/share', '/api/feedback/config',
@@ -1725,9 +1722,6 @@ class StudioHandler(BaseHTTPRequestHandler):
             elif route.startswith('/api/chat/'):
                 chat = chat_service(self.library_root)
                 result = chat.drawing_pages(payload) if route == '/api/chat/drawing-pages' else chat.drawing_answer(payload) if route == '/api/chat/drawing-answer' else chat.thread_update(payload) if route == '/api/chat/thread' else chat.search(payload) if route == '/api/chat/search' else chat.notes(payload) if route == '/api/chat/notes' else chat.notes_save(payload) if route == '/api/chat/notes/save' else chat.agent_start(payload) if route.endswith('/agent/start') else chat.agent_status(payload) if route.endswith('/agent/status') else chat.agent_stop(payload) if route.endswith('/agent/stop') else chat.assembly_build(payload) if route.endswith('/assembly/build') else chat.guided_build(payload) if route.endswith('/guided/build') else chat.guided_check(payload) if route.endswith('/guided/check') else chat.send(payload) if route.endswith('/message') else chat.history(payload) if route.endswith('/history') else chat.delete(payload) if route.endswith('/delete') else chat.public_context(payload)
-            elif route.startswith('/api/forming/'):
-                from mtstudio.forming import manager as forming
-                result = forming.start(payload) if route.endswith('/start') else forming.cancel() if route.endswith('/cancel') else forming.predict(payload['left'], payload['right'])
             elif route == '/api/materials/import':
                 from mtstudio.kernel import materials_import
                 result = materials_import.import_table(self.library_root, str(payload.get('text', '')), bool(payload.get('replace')), payload.get('files') if isinstance(payload.get('files'), list) else None)
